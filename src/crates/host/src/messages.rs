@@ -9,7 +9,7 @@
 //! folder keeps their receipts, and the host follows a started Claude job
 //! into the desktop app itself.
 use crate::service::fair::Fair;
-use crate::{activity, backend::Backend, extension::Delivery};
+use crate::{activity, backend::Backend, extension::Delivery, tools::Published};
 use agent_hud_messaging::{
     Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns, QUERY_BUSY,
     QUERY_WAIT_MS,
@@ -28,6 +28,11 @@ mod own;
 use own::own_delivery;
 
 const LOOK: Duration = Duration::from_secs(5);
+/// How long one look's queries may wait for the application's data in all.
+/// A look holds the messages while it reads, so a collection pass that runs
+/// for seconds must not hold up the calls behind it (Open #211): once this
+/// is spent, a query answers `QUERY_BUSY` and the look tries again next time.
+const LOOK_WAIT: Duration = Duration::from_secs(2);
 /// How often a query with a bounded wait tries the application's lock again.
 const RETRY: Duration = Duration::from_millis(20);
 
@@ -46,6 +51,7 @@ pub(crate) struct AgentMessages {
     conversations: Option<Arc<dyn Turns>>,
     own: Option<Arc<Own>>,
     backend: Weak<Fair<Backend>>,
+    published: Published,
     looks: Mutex<Option<(mpsc::Sender<()>, JoinHandle<()>)>>,
 }
 
@@ -55,6 +61,7 @@ impl AgentMessages {
     pub(crate) fn start(
         app: &tauri::AppHandle,
         backend: Weak<Fair<Backend>>,
+        published: Published,
         product: Option<Delivery>,
         data: PathBuf,
     ) -> Result<Arc<Self>, String> {
@@ -85,6 +92,7 @@ impl AgentMessages {
             conversations: delivery.conversations,
             own,
             backend,
+            published,
             looks: Mutex::new(None),
         });
         let (stop, stopped) = mpsc::channel::<()>();
@@ -197,7 +205,7 @@ impl AgentMessages {
         if !messaging.waiting() {
             return;
         }
-        let query = self.query();
+        let query = self.query_until(Some(Instant::now() + LOOK_WAIT));
         let host = Host {
             snapshot: &snapshot,
             query: &query,
@@ -221,29 +229,40 @@ impl AgentMessages {
         self.delivered.notify_all();
     }
 
+    /// What the last pass published: never behind a pass under way.
     fn snapshot(&self) -> Result<Arc<Value>, String> {
-        let backend = self
-            .backend
-            .upgrade()
-            .ok_or("The application is stopping")?;
-        let backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
-        backend
-            .snapshot
+        if self.backend.strong_count() == 0 {
+            return Err("The application is stopping".into());
+        }
+        self.published
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
             .clone()
             .ok_or_else(|| "Application data is loading".into())
+    }
+
+    fn query(&self) -> impl Fn(&str, Value) -> Result<Value, String> {
+        self.query_until(None)
     }
 
     /// The app's queries (`session_detail` pages), each under the
     /// application's lock only while it runs. A query that names its
     /// `QUERY_WAIT_MS` waits for that lock only that long, and answers
-    /// `QUERY_BUSY` when a collection pass still holds it.
-    fn query(&self) -> impl Fn(&str, Value) -> Result<Value, String> {
+    /// `QUERY_BUSY` when a collection pass still holds it; one that names
+    /// none waits until `deadline`, or as long as it takes without one.
+    fn query_until(
+        &self,
+        deadline: Option<Instant>,
+    ) -> impl Fn(&str, Value) -> Result<Value, String> {
         let backend = self.backend.clone();
         move |method, mut params| {
             let wait = params
                 .as_object_mut()
                 .and_then(|params| params.remove(QUERY_WAIT_MS))
-                .map(|wait| Duration::from_millis(wait.as_u64().unwrap_or(0)));
+                .map(|wait| Duration::from_millis(wait.as_u64().unwrap_or(0)))
+                .or_else(|| {
+                    deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()))
+                });
             let backend = backend.upgrade().ok_or("The application is stopping")?;
             let mut backend = match wait {
                 Some(wait) => backend.lock_within(wait).ok_or(QUERY_BUSY)?,

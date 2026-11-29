@@ -80,6 +80,20 @@ impl Backend {
         }
     }
 
+    /// Settings an agent changed through the local tools, in the cached
+    /// snapshot and the published copy alike, so a call that reads the
+    /// published copy sees them before the next pass.
+    pub(crate) fn replace_settings(&mut self, settings: Value) {
+        let Some(snapshot) = self.snapshot.as_mut() else {
+            return;
+        };
+        Arc::make_mut(snapshot)["settings"] = settings;
+        *self
+            .latest_snapshot
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = self.snapshot.clone();
+    }
+
     pub(crate) fn publish_snapshot(&self, app: &tauri::AppHandle) {
         if let Some(snapshot) = &self.snapshot {
             activity::publish(app, "hud:snapshot", snapshot.as_ref());

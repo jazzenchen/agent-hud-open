@@ -71,9 +71,10 @@ impl Service {
         let tools = Arc::new(tools::ToolsChannel::new(
             app.clone(),
             Arc::downgrade(&backend),
+            Arc::clone(&latest_snapshot),
             tools_directory.clone(),
         ));
-        backend.lock().unwrap_or_else(PoisonError::into_inner).tools = Some(tools);
+        backend.lock().unwrap_or_else(PoisonError::into_inner).tools = Some(Arc::clone(&tools));
         let share = phones::start(
             share_directory,
             extension.as_deref(),
@@ -120,9 +121,11 @@ impl Service {
         let messages = messages::AgentMessages::start(
             &app,
             Arc::downgrade(&backend),
+            Arc::clone(&latest_snapshot),
             extension.as_ref().and_then(|product| product.delivery()),
             tools_directory,
         )?;
+        tools.set_messages(Arc::clone(&messages));
         backend
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
