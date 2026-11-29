@@ -429,7 +429,7 @@
   "Excl. cache reads —": "不含缓存读取 —",
   "Exhausted": "已耗尽",
   "Exhausts ~{{exhaustion}}": "耗尽 ~{{exhaustion}}",
-  "Existing coding-plan credentials could not read a verifiable quota; check the source client's login or API key": "现有 Coding Plan 凭据未能读到可核实的额度，请检查来源客户端的登录或 API Key",
+  "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "{{count, number}} 个已配置的 Coding Plan 账号无法读取：{{reason}}",
   "Existing sign-in expired or quota access is unavailable": "现有登录已失效或无额度读取权限",
   "Experimental": "实验性",
   "Expires at {{time}}": "{{time}} 失效",

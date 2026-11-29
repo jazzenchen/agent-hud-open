@@ -429,7 +429,7 @@
   "Excl. cache reads —": "キャッシュ読み取りを除く —",
   "Exhausted": "上限到達",
   "Exhausts ~{{exhaustion}}": "上限まで ~{{exhaustion}}",
-  "Existing coding-plan credentials could not read a verifiable quota; check the source client's login or API key": "既存のコーディングプランの認証情報では、確認可能な使用上限を読み取れませんでした。元のクライアントのログインまたは API キーを確認してください",
+  "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "設定済みのコーディングプランのアカウント {{count, number}} 件を読み取れませんでした：{{reason}}",
   "Existing sign-in expired or quota access is unavailable": "既存のサインインが期限切れか、使用上限にアクセスできません",
   "Experimental": "試験的",
   "Expires at {{time}}": "{{time}} に期限切れ",

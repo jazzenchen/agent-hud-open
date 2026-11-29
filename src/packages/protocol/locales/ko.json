@@ -429,7 +429,7 @@
   "Excl. cache reads —": "캐시 읽기 제외 —",
   "Exhausted": "소진됨",
   "Exhausts ~{{exhaustion}}": "~{{exhaustion}} 소진",
-  "Existing coding-plan credentials could not read a verifiable quota; check the source client's login or API key": "기존 코딩 플랜 자격 증명으로 확인 가능한 사용량 한도를 읽을 수 없습니다. 원래 클라이언트의 로그인이나 API 키를 확인하세요",
+  "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "설정된 코딩 플랜 계정 {{count, number}}개를 읽을 수 없습니다: {{reason}}",
   "Existing sign-in expired or quota access is unavailable": "기존 로그인이 만료되었거나 사용량 한도에 접근할 수 없습니다",
   "Experimental": "실험적",
   "Expires at {{time}}": "{{time}}에 만료",
