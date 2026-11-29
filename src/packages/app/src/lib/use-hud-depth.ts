@@ -43,8 +43,13 @@ export function wantedDepth(open: boolean, reach: number): number | null {
 
 /** Keeps this HUD's window only as deep as the HUD needs (agent-hud-open #84).
  * It grows at once, to the whole canvas the moment the pointer starts to open
- * the panel, and shrinks only after a collapse has played. */
-export function useHUDDepth(edge: HUDEdge | undefined, enabled: boolean) {
+ * the panel, and shrinks only after a collapse has played. The host takes the
+ * depth in its points, `zoom` to a CSS pixel (`hud-units`). */
+export function useHUDDepth(
+  edge: HUDEdge | undefined,
+  enabled: boolean,
+  zoom = 1,
+) {
   useEffect(() => {
     if (!enabled || !edge || !isTauri()) return;
     let asked: number | null | undefined;
@@ -54,7 +59,9 @@ export function useHUDDepth(edge: HUDEdge | undefined, enabled: boolean) {
     const send = (depth: number | null) => {
       if (depth === asked) return;
       asked = depth;
-      invoke("hud_set_depth", { depth }).catch((error) => {
+      invoke("hud_set_depth", {
+        depth: depth === null ? null : depth * zoom,
+      }).catch((error) => {
         asked = undefined;
         if (!disposed) console.error("HUD depth update failed", error);
       });
@@ -118,5 +125,5 @@ export function useHUDDepth(edge: HUDEdge | undefined, enabled: boolean) {
       cancelAnimationFrame(frame);
       if (shrink) clearTimeout(shrink);
     };
-  }, [edge, enabled]);
+  }, [edge, enabled, zoom]);
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { HUDNativePointer } from "@agent-hud/hud/HUDScene";
+import { pointerToPage, rectToHost } from "./hud-units";
 
 type NativePointerEvent = HUDNativePointer & { screenId: string };
 const outsidePointer: HUDNativePointer = {
@@ -83,12 +84,17 @@ function observeHUDContours(report: () => void) {
 
 /** The native pointer over this screen's HUD. The HUD reports its hit regions
  * to the host, which answers each report with where the pointer is, and sends
- * every move after. */
-export function useHUDPointer(screenId: string) {
+ * every move after. Both cross in the host's points: `zoom` of them to a CSS
+ * pixel (`hud-units`). */
+export function useHUDPointer(screenId: string, zoom = 1) {
   const [nativePointer, setNativePointer] = useState<
     HUDNativePointer | undefined
   >(() => (isTauri() ? outsidePointer : undefined));
   const pointerRevision = useRef(0);
+  const zoomRef = useRef(zoom);
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
   useEffect(() => {
     if (!isTauri()) return;
     let disposed = false;
@@ -98,7 +104,9 @@ export function useHUDPointer(screenId: string) {
       (event) => {
         if (disposed || event.payload.screenId !== screenId) return;
         pointerRevision.current += 1;
-        setNativePointer(offGuide(event.payload));
+        setNativePointer(
+          offGuide(pointerToPage(event.payload, zoomRef.current)),
+        );
       },
     );
     return () => {
@@ -132,7 +140,7 @@ export function useHUDPointer(screenId: string) {
           revision === pointerRevision.current &&
           status.pointer.screenId === screenId
         ) {
-          setNativePointer(offGuide(status.pointer));
+          setNativePointer(offGuide(pointerToPage(status.pointer, zoom)));
         }
       } catch (error) {
         previous = "";
@@ -146,8 +154,9 @@ export function useHUDPointer(screenId: string) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (disposed) return;
-        // In the canvas's coordinates, as the host's pointer is: the window
-        // may show only the part of the canvas next to the HUD's edge.
+        // In the canvas's coordinates and the host's points, as the host's
+        // pointer is: the window may show only the part of the canvas next
+        // to the HUD's edge.
         const scene = document
           .querySelector(".hud-scene")
           ?.getBoundingClientRect();
@@ -155,12 +164,15 @@ export function useHUDPointer(screenId: string) {
           .filter((element) => !folded(element))
           .map((element) => {
             const rect = element.getBoundingClientRect();
-            return {
-              x: rect.x - (scene?.left ?? 0),
-              y: rect.y - (scene?.top ?? 0),
-              width: rect.width,
-              height: rect.height,
-            };
+            return rectToHost(
+              {
+                x: rect.x - (scene?.left ?? 0),
+                y: rect.y - (scene?.top ?? 0),
+                width: rect.width,
+                height: rect.height,
+              },
+              zoom,
+            );
           })
           .filter((rect) => rect.width > 0 && rect.height > 0);
         const serialized = JSON.stringify(regions);
@@ -182,6 +194,6 @@ export function useHUDPointer(screenId: string) {
       // Native hide/reconciliation owns input teardown. A late empty report from a
       // disposed React effect could otherwise overwrite a replacement effect's regions.
     };
-  }, [screenId]);
+  }, [screenId, zoom]);
   return nativePointer;
 }
