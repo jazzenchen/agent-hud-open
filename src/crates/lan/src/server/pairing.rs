@@ -55,6 +55,20 @@ impl<R: Record + Send + 'static> LanServer<R> {
         }
     }
     pub fn invitation(&self, now: i64) -> Result<Value> {
+        self.invitation_with(now, None, None)
+    }
+    /// The invitation with what the host adds to it: `scanned` goes into the
+    /// QR code's payload, `copied` into the link meant to be copied. A host
+    /// with another way to reach this computer (a relay) names it there, and
+    /// tells by which of the two it gets back whether the phone saw this
+    /// computer's screen or was handed a link. A client that does not know
+    /// the added fields pairs over this listener as before.
+    pub fn invitation_with(
+        &self,
+        now: i64,
+        scanned: Option<Value>,
+        copied: Option<Value>,
+    ) -> Result<Value> {
         use base64::Engine;
         if self.shared.stop.load(Ordering::Acquire) {
             return Err("Turn on local network sharing before pairing".into());
@@ -76,11 +90,21 @@ impl<R: Record + Send + 'static> LanServer<R> {
             json!({"schemaVersion":1,"deviceID":self.shared.device,"deviceName":self.shared.name,"endpoint":endpoint,"certificateSHA256":self.shared.identity.fingerprint,"token":token,"expiresAtMs":expires}),
             &self.shared,
         );
-        let uri = format!(
-            "agenthud://pair?payload={}",
-            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(invitation.to_string())
-        );
-        let svg = qrcode::QrCode::new(uri.as_bytes())
+        let with = |extra: Option<Value>| {
+            let mut payload = invitation.clone();
+            if let (Some(Value::Object(extra)), Some(fields)) = (extra, payload.as_object_mut()) {
+                for (key, value) in extra {
+                    // The host adds; it never replaces what pairing here needs.
+                    fields.entry(key).or_insert(value);
+                }
+            }
+            format!(
+                "agenthud://pair?payload={}",
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string())
+            )
+        };
+        let (code, uri) = (with(scanned), with(copied));
+        let svg = qrcode::QrCode::new(code.as_bytes())
             .map_err(|_| "Pairing QR is too large")?
             .render::<qrcode::render::svg::Color>()
             .min_dimensions(256, 256)
@@ -91,6 +115,25 @@ impl<R: Record + Send + 'static> LanServer<R> {
             base64::engine::general_purpose::STANDARD.encode(svg)
         );
         Ok(json!({"invitation":invitation,"uri":uri,"image":image}))
+    }
+    /// `POST /v1/pair` for a host that carried the request here some other
+    /// way than this listener (a relay): what the listener would answer, or
+    /// none for an invitation that was used, replaced or has run out. The
+    /// client it pairs is not on this network, so no peer is noted for it.
+    pub fn pair_away(&self, token: &str, client: &str, now: i64) -> Result<Option<Value>> {
+        Ok(match pair(&self.shared, token, client, now)? {
+            Paired::Done(body, _) => Some(body),
+            Paired::Spent | Paired::NoAddress => None,
+        })
+    }
+    /// Whose credential `token` is, for a host that was handed it some other
+    /// way than this listener.
+    pub fn authorization(&self, token: &str) -> Option<crate::credentials::Authorization> {
+        self.shared
+            .credentials
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .authorization(token)
     }
     fn disconnect(&self) {
         self.shared.generation.fetch_add(1, Ordering::AcqRel);
@@ -119,4 +162,44 @@ impl<R: Record + Send + 'static> LanServer<R> {
             let _ = socket.shutdown(Shutdown::Both);
         }
     }
+}
+
+/// What became of a pairing request.
+pub(super) enum Paired {
+    /// The answer `POST /v1/pair` gives, and the client's own new credential.
+    Done(Value, String),
+    /// The invitation was used, replaced or has run out.
+    Spent,
+    /// This computer has no address to answer with just now; the invitation
+    /// is spent all the same.
+    NoAddress,
+}
+/// Pairs `client` with the invitation `token`.
+pub(super) fn pair<R>(
+    shared: &super::Shared<R>,
+    token: &str,
+    client: &str,
+    now: i64,
+) -> Result<Paired> {
+    let token = shared
+        .credentials
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .pair(token, client, now)?;
+    let Some(token) = token else {
+        return Ok(Paired::Spent);
+    };
+    let endpoint = shared
+        .endpoint
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let Some(endpoint) = endpoint else {
+        return Ok(Paired::NoAddress);
+    };
+    let body = with_alternates(
+        json!({"deviceID":shared.device,"deviceName":shared.name,"endpoint":endpoint,"certificateSHA256":shared.identity.fingerprint,"token":token}),
+        shared,
+    );
+    Ok(Paired::Done(body, token))
 }

@@ -1,7 +1,6 @@
 //! One phone's connection: the TLS request, pairing, authorization, the host's
 //! routes, and the snapshot, changes and event stream it asks for.
 use super::{
-    addresses::with_alternates,
     events::{next_frame, Told},
     now,
     peers::remember_peer,
@@ -112,21 +111,11 @@ pub(super) fn connection<R: Record>(
         else {
             return reply(400, &[], &[]);
         };
-        let token = shared
-            .credentials
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .pair(token, client, now())?;
-        let Some(token) = token else {
-            return reply(410, &[], &[]);
-        };
-        let endpoint = shared
-            .endpoint
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        let Some(endpoint) = endpoint else {
-            return reply(503, &[], &[]);
+        use super::pairing::Paired;
+        let (body, token) = match super::pairing::pair(shared, token, client, now())? {
+            Paired::Done(body, token) => (body, token),
+            Paired::Spent => return reply(410, &[], &[]),
+            Paired::NoAddress => return reply(503, &[], &[]),
         };
         if let Some(authorization) = shared
             .credentials
@@ -136,12 +125,7 @@ pub(super) fn connection<R: Record>(
         {
             remember_peer(shared, &request, address, &authorization, false);
         }
-        let body = with_alternates(
-            json!({"deviceID":shared.device,"deviceName":shared.name,"endpoint":endpoint,"certificateSHA256":shared.identity.fingerprint,"token":token}),
-            shared,
-        )
-        .to_string()
-        .into_bytes();
+        let body = body.to_string().into_bytes();
         return reply(200, &[("Content-Type", "application/json".into())], &body);
     }
     let Some(token) = request.bearer() else {
