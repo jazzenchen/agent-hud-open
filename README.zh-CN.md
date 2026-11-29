@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://agenthud.app">官网</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#支持的-agent">支持的 agent</a> · <a href="docs/README.md">文档</a>
+  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://agenthud.app">官网</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#社区">微信群</a> · <a href="#支持的-agent">支持的 agent</a> · <a href="docs/README.md">文档</a>
 </p>
 
 <p align="center">
@@ -189,6 +189,14 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 
 发行版发给 iPhone 与 Apple Watch 的内容，以及怎样加密：[你的数据](docs/data.zh-CN.md)。
 
+## 社区
+
+有问题、想法或 bug，欢迎到 [Discord](https://discord.gg/cpTPDgWwXR)、微信群或 [issues](https://github.com/jazzenchen/agent-hud-open/issues) 找我。用微信扫码加入微信群：
+
+<p><img src="https://agenthud.app/assets/community/wechat-group.png" alt="Agent HUD 微信交流群二维码" width="220"></p>
+
+二维码每周更新。如果已过期，可以先到 Discord 找我。
+
 ## 更多
 
-[即将推出](docs/roadmap.zh-CN.md) · [常见问题](docs/common-questions.zh-CN.md) · [从源码构建](docs/build-from-source.zh-CN.md) · [文档](docs/README.md) · [Discord](https://discord.gg/cpTPDgWwXR) · [微信群](docs/community.zh-CN.md) · [Apache-2.0](LICENSE)
+[即将推出](docs/roadmap.zh-CN.md) · [常见问题](docs/common-questions.zh-CN.md) · [从源码构建](docs/build-from-source.zh-CN.md) · [文档](docs/README.md) · [Discord](https://discord.gg/cpTPDgWwXR) · [微信群](#社区) · [Apache-2.0](LICENSE)

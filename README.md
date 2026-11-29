@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://agenthud.app">Website</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#supported-agents">Supported agents</a> · <a href="docs/README.md">Documentation</a>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://agenthud.app">Website</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#community">WeChat group</a> · <a href="#supported-agents">Supported agents</a> · <a href="docs/README.md">Documentation</a>
 </p>
 
 <p align="center">
@@ -189,6 +189,14 @@ Built with Tauri 2: a Rust core, a React interface, and a thin native layer for 
 
 What the release sends to your iPhone and Apple Watch, and how it is encrypted: [your data](docs/data.md).
 
+## Community
+
+Questions, ideas and bug reports are welcome on [Discord](https://discord.gg/cpTPDgWwXR), in the WeChat group, or in [issues](https://github.com/jazzenchen/agent-hud-open/issues). Scan the code with WeChat to join the group:
+
+<p><img src="https://agenthud.app/assets/community/wechat-group.png" alt="QR code to join the Agent HUD WeChat group" width="220"></p>
+
+The code changes every week. If it has expired, find me on Discord.
+
 ## More
 
-[Coming soon](docs/roadmap.md) · [Common questions](docs/common-questions.md) · [Build from source](docs/build-from-source.md) · [Documentation](docs/README.md) · [Discord](https://discord.gg/cpTPDgWwXR) · [WeChat group](docs/community.md) · [Apache-2.0](LICENSE)
+[Coming soon](docs/roadmap.md) · [Common questions](docs/common-questions.md) · [Build from source](docs/build-from-source.md) · [Documentation](docs/README.md) · [Discord](https://discord.gg/cpTPDgWwXR) · [WeChat group](#community) · [Apache-2.0](LICENSE)
