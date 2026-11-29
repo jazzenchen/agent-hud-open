@@ -166,6 +166,8 @@ export interface PlanValueAccount {
   /** The reported plan in words, for a plan the catalog does not price. */
   planLabel: string | null;
   plan: PlanTier | null;
+  /** The account is on the provider's free tier: no price, no multiple. */
+  free?: boolean;
   /** The provider's calls on this Mac over the stretch at API list prices,
    * by currency; calls through a relay or a coding plan are left out. */
   value: {

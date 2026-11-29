@@ -2,8 +2,8 @@
 //! `plans::CHECKED`). The reader reports `pro`, `max`, `max_5x`, `max_20x`,
 //! `team` and `enterprise` (`account::plan`). Anthropic renamed Max 5x
 //! "Max" and Max 20x "Ultra" in October 2026 at the same prices, so a bare
-//! `max` could be either and stays unpriced; Team and Enterprise are priced
-//! per seat.
+//! `max` could be either and stays unpriced; Team and Enterprise seats are
+//! left out.
 use crate::plans::{Catalog, Plan};
 
 pub static CATALOG: Catalog = Catalog {
@@ -16,6 +16,7 @@ pub static CATALOG: Catalog = Catalog {
             multiple: Some(1.0),
             short_multiple: None,
             spellings: &["pro"],
+            lineup: "",
         },
         Plan {
             id: "claude.max5x",
@@ -24,6 +25,7 @@ pub static CATALOG: Catalog = Catalog {
             multiple: Some(5.0),
             short_multiple: None,
             spellings: &["max5x"],
+            lineup: "",
         },
         Plan {
             id: "claude.max20x",
@@ -35,6 +37,8 @@ pub static CATALOG: Catalog = Catalog {
             multiple: Some(10.0),
             short_multiple: Some(20.0),
             spellings: &["max20x"],
+            lineup: "",
         },
     ],
+    free: &[],
 };

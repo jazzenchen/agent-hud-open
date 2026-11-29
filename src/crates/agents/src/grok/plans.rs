@@ -14,6 +14,7 @@ pub static CATALOG: Catalog = Catalog {
             multiple: None,
             short_multiple: None,
             spellings: &["supergrok"],
+            lineup: "",
         },
         Plan {
             id: "grok.heavy",
@@ -22,6 +23,8 @@ pub static CATALOG: Catalog = Catalog {
             multiple: None,
             short_multiple: None,
             spellings: &["supergrokheavy"],
+            lineup: "",
         },
     ],
+    free: &[],
 };

@@ -363,6 +363,7 @@ fn the_plan_comes_from_the_access_sku_before_copilot_plan() {
     assert_eq!(plan_of(Some("yearly_subscriber_quota")), "pro");
     assert_eq!(plan_of(Some("plus_monthly_subscriber_quota")), "pro_plus");
     assert_eq!(plan_of(Some("plus_yearly_subscriber_quota")), "pro_plus");
+    assert_eq!(plan_of(Some("max_monthly_subscriber_quota")), "max");
     assert_eq!(plan_of(Some("copilot_for_business_seat_quota")), "business");
     assert_eq!(plan_of(Some("copilot_enterprise_seat_quota")), "enterprise");
     assert_eq!(

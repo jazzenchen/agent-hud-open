@@ -19,6 +19,7 @@ pub static CATALOG: Catalog = Catalog {
             multiple: None,
             short_multiple: None,
             spellings: &["googleaiplus", "plus"],
+            lineup: "",
         },
         Plan {
             id: "antigravity.pro",
@@ -27,6 +28,7 @@ pub static CATALOG: Catalog = Catalog {
             multiple: Some(1.0),
             short_multiple: None,
             spellings: &["googleaipro", "pro"],
+            lineup: "",
         },
         Plan {
             id: "antigravity.ultra5x",
@@ -35,6 +37,7 @@ pub static CATALOG: Catalog = Catalog {
             multiple: Some(5.0),
             short_multiple: None,
             spellings: &["googleaiultra5x", "ultra5x"],
+            lineup: "",
         },
         Plan {
             id: "antigravity.ultra20x",
@@ -43,6 +46,8 @@ pub static CATALOG: Catalog = Catalog {
             multiple: Some(20.0),
             short_multiple: None,
             spellings: &["googleaiultra20x", "ultra20x"],
+            lineup: "",
         },
     ],
+    free: &[],
 };

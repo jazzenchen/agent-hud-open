@@ -68,7 +68,8 @@ pub(super) fn completed(
 /// under this plan, the cheapest with a stated multiple that would have held
 /// the busiest of them to `FITS`; a lower one when at least two such cycles
 /// all show their peak and the busiest use of every window of the account
-/// would still have fitted a cheaper tier with a stated multiple. `long` is
+/// would still have fitted a cheaper tier with a stated multiple. Only a
+/// tier of the plan's own lineup is advised (`Plan::lineup`). `long` is
 /// the longest window, `windows` every timed window of the account, each
 /// with its readings. None when unsure, or for a tier without a multiple.
 pub(super) fn advise(
@@ -95,9 +96,11 @@ pub(super) fn advise(
     // A window's use on another tier, by both tiers' multiples for a window
     // of its length (a tier may allow a different multiple in five hours).
     let fits = |tier: &Plan, used: f64, seconds: f64| {
-        plan.multiple_for(seconds)
-            .zip(tier.multiple_for(seconds))
-            .is_some_and(|(mine, other)| used * mine / other <= FITS)
+        tier.lineup == plan.lineup
+            && plan
+                .multiple_for(seconds)
+                .zip(tier.multiple_for(seconds))
+                .is_some_and(|(mine, other)| used * mine / other <= FITS)
     };
     let window = json!({"id":row["id"],"name":row["name"],"shortLabel":row["shortLabel"],"windowDurationSeconds":row["windowDurationSeconds"]});
     let advice = |kind: &str, tier: &Plan, used: f64| {
