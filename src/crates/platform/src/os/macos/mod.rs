@@ -8,6 +8,8 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
+mod git;
+pub(crate) use git::git_command;
 mod app_cookies;
 mod apps;
 mod launch_services;

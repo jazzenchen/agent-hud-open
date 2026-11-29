@@ -3,6 +3,7 @@
 use super::journal::Party;
 use agent_hud_core::l10n::{fill, tr_in, Language};
 use agent_hud_platform::delivery::PromptForm;
+use agent_hud_platform::repo::Commit;
 
 mod delivery;
 pub use delivery::*;
@@ -51,7 +52,8 @@ fn reply_tool(language: Language, client: &str) -> String {
 }
 
 /// The words delivered. Labelled: a first line naming the sender and the
-/// message, the text, and a last line saying how to reply: with send_message
+/// message, and the commit the sender's folder was at when it is in a git
+/// work tree, the text, and a last line saying how to reply: with send_message
 /// and reply_to, as the recipient's client names that tool, so the reply comes
 /// back as a message; the sender reads nothing else. The line has no
 /// condition in it: asked, the recipient always answers when it finishes,
@@ -66,6 +68,7 @@ pub fn compose(
     to_client: &str,
     id: &str,
     reply_to: Option<&str>,
+    commit: Option<&Commit>,
     text: &str,
 ) -> String {
     if form == PromptForm::Own {
@@ -120,6 +123,20 @@ pub fn compose(
             &[("session", &from.session_id.as_str())],
         );
         label.replacen(&format!(" · {id}"), &format!(" · {id} · {sender}"), 1)
+    };
+    // The commit the sender's folder was at, last: the recipient may compare
+    // it with its own before acting on a conclusion about code (#105).
+    let label = match commit {
+        Some(commit) => {
+            let at = if commit.dirty {
+                tr_in(language, "at commit {{commit}}, with uncommitted changes")
+            } else {
+                tr_in(language, "at commit {{commit}}")
+            };
+            let at = fill(&at, &[("commit", &commit.head.as_str())]);
+            format!("{} · {at}]", label.strip_suffix(']').unwrap_or(&label))
+        }
+        None => label,
     };
     if !ask {
         return format!("{label}\n\n{text}");

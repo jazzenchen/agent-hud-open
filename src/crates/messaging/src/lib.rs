@@ -26,6 +26,7 @@ mod outcome;
 mod pass;
 mod preferences;
 mod send;
+mod sender_commit;
 mod sent;
 mod snapshot;
 mod start;
@@ -38,6 +39,7 @@ mod words;
 
 pub use deliver::{Delivered, Pending, Step};
 pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
+pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
 pub use user::{UserTarget, USER_CLIENTS};
 
@@ -46,6 +48,7 @@ use agent_hud_platform::delivery::{
     self, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest, SessionStarts,
     SessionTarget, StartReceipt, StartRequest, Starts, CLAUDE_MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF,
 };
+use agent_hud_platform::repo::Commit;
 use deliver::Prepared;
 use extra_cache::ExtraCache;
 pub use extra_cache::{QUERY_BUSY, QUERY_WAIT_MS};
@@ -261,10 +264,11 @@ impl Messaging {
                     )))));
                 };
                 self.calling = call.map(str::to_owned);
+                let commit = sender_commit::sender_commit(params);
                 let answer = if name == "send_message" {
-                    self.send(&caller, arguments, host, &extras, now)
+                    self.send(&caller, commit.as_ref(), arguments, host, &extras, now)
                 } else {
-                    self.start(&caller, arguments, host, now)
+                    self.start(&caller, commit.as_ref(), arguments, host, now)
                 };
                 self.calling = None;
                 answer

@@ -124,6 +124,8 @@ impl AgentMessages {
     /// and the next message into the same session.
     pub(crate) fn call(&self, params: &Value) -> Result<Value, String> {
         let snapshot = self.snapshot()?;
+        // The sender's commit, with the messages not yet locked (#105).
+        let params = &agent_hud_messaging::with_sender_commit(params, &snapshot);
         let query = self.query();
         let host = Host {
             snapshot: &snapshot,

@@ -2658,6 +2658,7 @@ fn the_reply_line_names_the_tool_as_the_recipients_client_does() {
             client,
             "m-1",
             reply_to,
+            None,
             "Hi",
         )
         .lines()
@@ -2684,6 +2685,7 @@ fn the_reply_line_names_the_tool_as_the_recipients_client_does() {
             &from,
             "codex",
             "m-1",
+            None,
             None,
             "Hi"
         ),
@@ -2712,6 +2714,7 @@ fn a_message_from_grok_bot_pi_or_opencode_names_that_client_in_the_sender_label(
             &from,
             "codex",
             "m-1",
+            None,
             None,
             "Check the release notes.",
         );
@@ -2743,6 +2746,7 @@ fn every_message_asks_for_a_reply_with_send_message_and_no_tool_reads_answers() 
             &from,
             "codex",
             "m-1",
+            None,
             None,
             "Hi",
         )
@@ -2985,6 +2989,7 @@ fn an_antigravity_answer_flies_back_once_the_store_reads_it() {
         "antigravity",
         &id,
         None,
+        None,
         "Plan the opening shot",
     );
     world.antigravity_facts(vec![
@@ -3057,6 +3062,7 @@ fn an_antigravity_answer_the_store_cannot_tie_to_the_message_flies_only_its_repl
         &party(&world.snapshot, "claude", CLAUDE),
         "antigravity",
         &id,
+        None,
         None,
         "Got your message",
     );
@@ -3489,6 +3495,7 @@ fn reply_to_unindexed_codex_sender_requires_live_non_archived_root_thread() {
 }
 
 mod calls;
+mod commit;
 mod flying;
 mod models;
 mod steer;

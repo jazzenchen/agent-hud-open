@@ -6,6 +6,7 @@ impl Messaging {
     pub(crate) fn send(
         &mut self,
         caller: &Caller,
+        commit: Option<&Commit>,
         arguments: &Value,
         host: &Host<'_>,
         extras: &[Value],
@@ -175,6 +176,7 @@ impl Messaging {
             client,
             &id,
             reply_to,
+            commit,
             text,
         );
         // What is queued should the waiting turn end before it is steered.

@@ -6,6 +6,7 @@ impl Messaging {
     pub(crate) fn start(
         &mut self,
         caller: &Caller,
+        commit: Option<&Commit>,
         arguments: &Value,
         host: &Host<'_>,
         now: i64,
@@ -85,7 +86,7 @@ impl Messaging {
         let id = message_id();
         let (form, ask) = self.shape(arguments, false);
         let from = party(host.snapshot, &caller.client, &caller.session_id);
-        let delivered = words::compose(language, form, ask, &from, client, &id, None, text);
+        let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();
         let request = StartRequest {
             provider,

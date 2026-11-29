@@ -1,4 +1,6 @@
 use super::{variable, Environment, ProcessInfo};
+mod git;
+pub(crate) use git::git_command;
 mod acl;
 mod antigravity;
 mod apps;
