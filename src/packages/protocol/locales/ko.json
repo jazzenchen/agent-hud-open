@@ -1067,6 +1067,8 @@
   "The Claude Code engine returned unrecognised usage data": "Claude Code 엔진이 인식할 수 없는 사용량 데이터를 반환했습니다",
   "The Claude account changed during the quota query; retrying shortly": "사용량 한도를 조회하는 동안 Claude 계정이 바뀌었습니다. 곧 다시 시도합니다",
   "The Claude desktop app's sign-in returned unrecognised usage data": "Claude 데스크톱 앱의 로그인이 인식할 수 없는 사용량 데이터를 반환했습니다",
+  "Couldn't read the Claude desktop app's sign-in right now": "현재 Claude 데스크톱 앱의 로그인 정보를 읽을 수 없습니다",
+  "The Claude desktop app's sign-in token has expired or will expire soon. Open the Claude desktop app to renew it.": "Claude 데스크톱 앱의 로그인 토큰이 만료되었거나 곧 만료됩니다. Claude 데스크톱 앱을 열어 토큰을 갱신하세요.",
   "The HUD and its panel on each screen.": "각 화면의 HUD와 패널.",
   "The MiniMax plan reports no limited window right now": "MiniMax 요금제에 현재 제한된 구간이 없습니다",
   "The answer could not be left for the Claude Code plugin.": "답을 Claude Code 플러그인에 전달할 수 없습니다.",

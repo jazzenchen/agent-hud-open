@@ -1067,6 +1067,8 @@
   "The Claude Code engine returned unrecognised usage data": "Claude Code 引擎返回了无法识别的额度数据",
   "The Claude account changed during the quota query; retrying shortly": "读取额度时 Claude 登录账户发生了变化，稍后自动重试",
   "The Claude desktop app's sign-in returned unrecognised usage data": "Claude 桌面版的登录返回了无法识别的额度数据",
+  "Couldn't read the Claude desktop app's sign-in right now": "暂时无法读取 Claude 桌面版的登录状态",
+  "The Claude desktop app's sign-in token has expired or will expire soon. Open the Claude desktop app to renew it.": "Claude 桌面版的登录令牌已过期或即将过期。请打开 Claude 桌面版续期。",
   "The HUD and its panel on each screen.": "每块屏幕上的 HUD 和它的面板。",
   "The MiniMax plan reports no limited window right now": "MiniMax 套餐目前没有限额窗口",
   "The answer could not be left for the Claude Code plugin.": "回答没能交给 Claude Code 插件。",

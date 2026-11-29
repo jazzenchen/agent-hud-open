@@ -248,27 +248,128 @@ fn web_limits() -> Value {
 }
 
 #[test]
-fn a_desktop_sign_in_that_is_refused_or_ended_leaves_the_engines_reason() {
-    let signed_out = "Claude Code is signed out. Run claude to sign in again to update the quota";
-    // The user refused the keychain: nothing is asked.
-    let mut denied = signed_out_with_desktop();
-    denied.sealed.insert(b"v10sealed".to_vec(), Answer::Denied);
-    assert_eq!(
-        read(&denied).err().as_ref().map(Unread::reason),
-        Some(signed_out)
-    );
-    assert!(denied.asked.borrow().is_empty());
+fn an_unreadable_desktop_login_keeps_the_same_accounts_stale_reading() {
+    for sealed in [Answer::Failed, Answer::Found("not JSON".into())] {
+        let mut host = signed_out_with_desktop();
+        host.sealed.insert(b"v10sealed".to_vec(), sealed);
+        let fetched = record(&mut host, "/u/.claude.json", 2 * 3_600_000, None);
+        let reading = read(&host).unwrap();
+        let failure = reading.failure.unwrap();
+        assert_eq!(failure.kind(), "transient");
+        assert_eq!(
+            failure.reason(),
+            "Couldn't read the Claude desktop app's sign-in right now · Showing Claude Code's own reading from 2h ago"
+        );
+        assert_eq!(reading.quotas[0]["observedAt"], json!(crate::iso(fetched)));
+        assert!(host.asked.borrow().is_empty());
+    }
+}
 
+#[test]
+fn a_denied_safe_storage_read_keeps_the_claude_code_reason_without_a_request() {
+    let mut host = signed_out_with_desktop();
+    host.sealed.insert(b"v10sealed".to_vec(), Answer::Denied);
+    let failure = read(&host).err().unwrap();
+    assert_eq!(failure, Unread::SignedOut(SIGNED_OUT.into()));
+    assert!(host.asked.borrow().is_empty());
+}
+
+#[test]
+fn failed_or_invalid_desktop_config_reads_are_temporary_failures() {
+    for config in [
+        Answer::Denied,
+        Answer::Found(b"[".to_vec()),
+        Answer::Found(b"[]".to_vec()),
+    ] {
+        let mut host = signed_out();
+        host.files
+            .insert("/u/AppData/Claude/config.json".into(), config);
+        let failure = read(&host).err().unwrap();
+        assert_eq!(failure.kind(), "transient");
+        assert_eq!(
+            failure.reason(),
+            "Couldn't read the Claude desktop app's sign-in right now"
+        );
+        assert!(host.asked.borrow().is_empty());
+    }
+}
+
+#[test]
+fn expired_desktop_tokens_ask_the_user_to_open_the_desktop_app() {
+    let host = desktop_tokens(
+        signed_out(),
+        "user-1",
+        &[
+            ("old", "user:profile", "test-expired", -DAY),
+            ("soon", "user:profile", "test-nearly-expired", 30_000),
+            ("other", "user:inference", "test-no-profile-scope", DAY),
+        ],
+    );
+    let failure = read(&host).err().unwrap();
+    assert_eq!(failure.kind(), "failed");
+    assert!(failure.reason().contains("Open the Claude desktop app"));
+    assert!(host.asked.borrow().is_empty());
+}
+
+#[test]
+fn a_last_known_desktop_account_without_a_matching_token_keeps_the_cli_sign_out() {
+    let path = "/u/AppData/Claude/config.json";
+    let other = desktop_tokens(signed_out(), "user-2", &[DESKTOP_TOKEN]);
+    let mut config = read_json(&other, Path::new(path)).unwrap();
+    config["lastKnownAccountUuid"] = json!("user-1");
+    for host in [
+        signed_out().file(path, r#"{"lastKnownAccountUuid":"user-1"}"#),
+        signed_out().file(
+            path,
+            r#"{"lastKnownAccountUuid":"user-1","oauth:tokenCacheV2":""}"#,
+        ),
+        desktop_tokens(signed_out(), "user-1", &[]),
+        other.file(path, &config.to_string()),
+    ] {
+        let failure = read(&host).err().unwrap();
+        assert_eq!(failure, Unread::SignedOut(SIGNED_OUT.into()));
+        assert!(host.asked.borrow().is_empty());
+    }
+}
+
+#[test]
+fn a_desktop_token_without_quota_scope_keeps_the_cli_reason() {
+    let host = desktop_tokens(
+        signed_out(),
+        "user-1",
+        &[("org", "user:inference", "test-no-quota-scope", DAY)],
+    );
+    let failure = read(&host).err().unwrap();
+    assert_eq!(failure, Unread::SignedOut(SIGNED_OUT.into()));
+    assert!(host.asked.borrow().is_empty());
+}
+
+#[test]
+fn a_missing_desktop_login_keeps_the_claude_code_sign_out() {
+    for host in [
+        signed_out(),
+        signed_out().file("/u/AppData/Claude/config.json", "{}"),
+    ] {
+        let failure = read(&host).err().unwrap();
+        assert_eq!(failure, Unread::SignedOut(SIGNED_OUT.into()));
+        assert!(host.asked.borrow().is_empty());
+    }
+}
+
+#[test]
+fn a_refused_desktop_token_leaves_the_engines_reason_and_is_not_sent_again() {
     // A token the service refuses is not sent again while the desktop app
     // keeps the same one.
-    let ended = signed_out_with_desktop().answer(TOKEN_USAGE, Err(HttpFailure::Status(401)));
-    for _ in 0..2 {
-        assert_eq!(
-            read(&ended).err().as_ref().map(Unread::reason),
-            Some(signed_out)
-        );
+    for status in [401, 403] {
+        let ended = signed_out_with_desktop().answer(TOKEN_USAGE, Err(HttpFailure::Status(status)));
+        for _ in 0..2 {
+            assert_eq!(
+                read(&ended).err().unwrap(),
+                Unread::SignedOut(SIGNED_OUT.into())
+            );
+        }
+        assert_eq!(ended.asked.borrow().len(), 1);
     }
-    assert_eq!(ended.asked.borrow().len(), 1);
 }
 
 /// A token reading that only missed an answer passes, and waits its pace
@@ -412,8 +513,18 @@ fn an_added_folder_never_reads_the_desktop_apps_sign_in() {
         )));
     }
 
-    // Without the desktop app's sign-in both folders are signed out.
-    host.sealed.clear();
+    // An unreadable desktop sign-in affects only the default folder.
+    host.sealed.insert(b"v10sealed".to_vec(), Answer::Failed);
+    let error = read(&host).err().unwrap();
+    assert_eq!(error.kind(), "failed");
+    assert!(error
+        .reason()
+        .contains("Couldn't read the Claude desktop app's sign-in right now"));
+    assert_eq!(error.reason().matches(signed_out).count(), 1);
+
+    // Without a desktop sign-in both folders are signed out.
+    host.files
+        .remove(Path::new("/u/AppData/Claude/config.json"));
     let error = read(&host).err().unwrap();
     assert!(matches!(error, Unread::SignedOut(_)));
     assert_eq!(error.reason().matches(signed_out).count(), 2);

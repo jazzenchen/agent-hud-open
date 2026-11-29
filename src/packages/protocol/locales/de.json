@@ -1077,6 +1077,8 @@
   "The Claude Code engine returned unrecognised usage data": "Die Claude Code-Engine hat unbekannte Nutzungsdaten zurückgegeben",
   "The Claude account changed during the quota query; retrying shortly": "Der Claude-Account hat sich während der Kontingentabfrage geändert; gleich erneuter Versuch",
   "The Claude desktop app's sign-in returned unrecognised usage data": "Die Anmeldung der Claude-Desktop-App hat unbekannte Nutzungsdaten zurückgegeben",
+  "Couldn't read the Claude desktop app's sign-in right now": "Die Anmeldedaten der Claude-Desktop-App konnten gerade nicht gelesen werden",
+  "The Claude desktop app's sign-in token has expired or will expire soon. Open the Claude desktop app to renew it.": "Das Anmeldetoken der Claude-Desktop-App ist abgelaufen oder läuft bald ab. Öffnen Sie die Claude-Desktop-App, um es zu erneuern.",
   "The HUD and its panel on each screen.": "Das HUD und sein Fenster auf jedem Bildschirm.",
   "The MiniMax plan reports no limited window right now": "Der MiniMax-Tarif meldet derzeit kein begrenztes Zeitfenster",
   "The answer could not be left for the Claude Code plugin.": "Die Antwort konnte nicht für das Claude Code-Plug-in hinterlegt werden.",

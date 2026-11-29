@@ -12,6 +12,8 @@
   "Approve requests and answer questions without switching apps.": "Approve requests and answer questions without switching apps.",
   "Back [step]": "Back",
   "ByteDance": "ByteDance",
+  "Couldn't read the Claude desktop app's sign-in right now": "Couldn't read the Claude desktop app's sign-in right now",
+  "The Claude desktop app's sign-in token has expired or will expire soon. Open the Claude desktop app to renew it.": "The Claude desktop app's sign-in token has expired or will expire soon. Open the Claude desktop app to renew it.",
   "Dismiss [acknowledge]": "Dismiss",
   "Expiry unavailable for {{count}} resets_one": "Expiry unavailable for {{count, number}} reset",
   "Expiry unavailable for {{count}} resets_other": "Expiry unavailable for {{count, number}} resets",

@@ -2,21 +2,25 @@
 //! Claude Code's own.
 use super::account::{profile, Folder};
 use super::desktop_pace::paced;
-use super::desktop_token::{from_token, has_token};
+use super::desktop_token::{desktop_sign_in, from_token};
 use crate::account::{add_readers, append_notice, legacy_account, merge, names_none, read_by};
 use crate::account::{read_json, Host, QuotaReading};
 use crate::account::{Reading, Unread};
-use serde_json::json;
+use serde_json::{json, Value};
 
 /// The Claude desktop app's data folder, where it keeps its sign-in.
 pub(super) const DESKTOP: &str = "Claude";
 
-/// The account the Claude desktop app last signed in to.
-pub(super) fn desktop_user(host: &dyn Host) -> Option<String> {
-    read_json(host, &host.app_data(DESKTOP).join("config.json"))?["lastKnownAccountUuid"]
+pub(super) fn user_in(config: &Value) -> Option<&str> {
+    config["lastKnownAccountUuid"]
         .as_str()
         .filter(|user| !user.is_empty())
-        .map(str::to_owned)
+}
+
+/// The account the Claude desktop app last signed in to.
+pub(super) fn desktop_user(host: &dyn Host) -> Option<String> {
+    let config = read_json(host, &host.app_data(DESKTOP).join("config.json"))?;
+    user_in(&config).map(str::to_owned)
 }
 /// Whether the desktop app last signed in to the account Claude Code last
 /// signed in to in `folder`.
@@ -35,13 +39,12 @@ pub(super) fn from_desktop(host: &dyn Host, folder: &Folder) -> Option<Result<Re
     {
         return None;
     }
-    // A desktop app that signed out keeps nothing to read with, and what was
-    // read with its sign-in before no longer stands.
-    if !has_token(host) {
-        return None;
-    }
-    paced(host, desktop_user(host).as_deref(), |last| {
-        from_token(host, folder, last)
+    let desktop = match desktop_sign_in(host) {
+        Ok(desktop) => desktop?,
+        Err(failure) => return Some(Err(failure)),
+    };
+    paced(host, desktop.user.as_deref(), |last| {
+        from_token(host, folder, &desktop, last)
     })
 }
 
