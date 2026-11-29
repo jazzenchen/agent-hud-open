@@ -58,10 +58,10 @@ Every claimer of the shared prompts folder follows the same rules: the Claude Co
 
 ### Claude Code
 
-Through Agent HUD's Claude Code plugin (`src/crates/platform/src/claude_plugin`), installed from its page in Settings → Agents. Every session running it checks in to the folder it shares with the app every 5 seconds; a check-in counts for 20 seconds. A send is left in that folder, and the plugin claims it before calling `$.prompt.submit`. The words wait for the session to go idle while check-ins go on, and the receipt reads taken, started or refused.
+Through Agent HUD's Claude Code plugin (`src/crates/platform/src/claude_plugin`), installed from its page in Settings → Agents. Every session running it checks in to the folder it shares with the app every 5 seconds; a check-in counts for 20 seconds. A send is left in that folder. While the session's main loop runs a turn (`turn.start` to `turn.complete`; a sub-agent's turns do not count) the plugin leaves it there, so it can still be withdrawn and a prompt the person types meanwhile goes first (Open #145). Once the session is idle, an interrupted turn or one an API error ended included, the plugin claims the oldest and calls `$.prompt.submit`, one per turn: the next waits for that turn to end, unless Claude Code dropped the prompt. The receipt reads queued while it waits, then taken, started (the turn began) or refused. A session started before this plugin version keeps the earlier one, which submits at once, until it starts again; a plugin that reloads mid-turn counts the session idle.
 
 - Only automatic and enqueue sends; slash commands are refused. Words nobody claimed within an hour expire.
-- Cancelling is a request until the plugin acknowledges it; words already taken cannot be promised withdrawn.
+- Cancelling is a request until the plugin acknowledges it, which it does within a second, a turn running or not; words already taken cannot be promised withdrawn.
 - `maintain` captures the plugin's last states before it removes taken files a minute later. It is housekeeping, not a collector.
 - "Send messages" on the plugin's row (`claudeMessages`, on by default) decides whether any message from Agent HUD goes into a Claude Code session. Senders check it and refuse with `delivery::CLAUDE_MESSAGES_OFF`.
 
