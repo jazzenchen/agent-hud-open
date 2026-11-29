@@ -439,6 +439,100 @@ fn a_reply_goes_into_the_turn_of_its_sender_that_waits_for_it() {
     assert_eq!(parent.replied_by.as_deref(), reply["id"].as_str());
 }
 
+#[test]
+fn an_automatic_harness_steer_leaves_the_expected_turn_unset() {
+    let mut world = World::on();
+    running_harness(&mut world, "7");
+    sent_from_turn(&mut world);
+    let asked = world.send(("deepseek", HARNESS_OWN), CLAUDE, "Review the parser");
+    let query = world.transcripts.query();
+    let step = world.messaging.begin(
+        &json!({
+            "name":"send_message",
+            "arguments":{"text":"Looks fine","reply_to":asked["id"]},
+            "caller":{"client":"claude","sessionId":CLAUDE},
+        }),
+        &Host {
+            snapshot: &world.snapshot,
+            query: &query,
+            conversations: None,
+        },
+        1_792_600_000_000,
+    );
+    let Step::Deliver(pending) = step else {
+        panic!("expected a steer delivery");
+    };
+    let crate::deliver::Work::Send { request, .. } = &pending.work else {
+        panic!("expected a send");
+    };
+    assert_eq!(request.operation, Operation::Steer);
+    assert!(request.expected_turn_id.is_none());
+}
+
+#[test]
+fn a_codex_reply_to_a_replaced_turn_falls_back_to_queue() {
+    let mut world = World::on();
+    let asked = world.send(("codex", CODEX), CLAUDE, "Review the parser");
+    world.state(CODEX, "running");
+    world.live(
+        CODEX,
+        json!({"turnId":"old-turn","turnStartedAt":"2026-10-01T00:00:00Z","endedAt":null}),
+    );
+    // The snapshot still says old-turn, but the owner now runs new-turn.
+    *world.codex.3.lock().unwrap() = Some("new-turn".into());
+    let reply = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":asked["id"]}),
+    );
+    assert_eq!(reply["state"], "queued", "{reply}");
+    let requests = world.codex.0.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0].operation, Operation::Steer);
+    assert_eq!(requests[0].expected_turn_id.as_deref(), Some("old-turn"));
+    assert_eq!(requests[1].operation, Operation::Enqueue);
+    assert!(requests[1].expected_turn_id.is_none());
+    assert_ne!(requests[0].request_id, requests[1].request_id);
+    assert!(!requests[1].text.contains("into your current turn"));
+}
+
+#[test]
+fn a_codex_reply_without_a_known_turn_queues_directly() {
+    let mut world = World::on();
+    let asked = world.send(("codex", CODEX), CLAUDE, "Review the parser");
+    world.state(CODEX, "running");
+    world.live(
+        CODEX,
+        json!({"turnStartedAt":"2026-10-01T00:00:00Z","endedAt":null}),
+    );
+    let reply = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":asked["id"]}),
+    );
+    assert_eq!(reply["state"], "queued", "{reply}");
+    let requests = world.codex.0.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].operation, Operation::Enqueue);
+    assert!(requests[0].expected_turn_id.is_none());
+}
+
+#[test]
+fn a_direct_turn_rejection_permits_fallback_but_uncertain_acceptance_does_not() {
+    use crate::deliver::steer_was_refused;
+    for reason in [
+        delivery::EXPECTED_DESKTOP_TURN_GONE,
+        delivery::NO_TURN_TO_STEER,
+    ] {
+        assert!(steer_was_refused(&Err(delivery::Failure::Rejected(
+            reason.into()
+        ))));
+    }
+    assert!(!steer_was_refused(&Err(
+        delivery::Failure::AcceptanceUncertain
+    )));
+}
+
 /// The waiting turn ended just before the reply reached it: the reply is
 /// queued, as any reply, and not lost.
 #[test]

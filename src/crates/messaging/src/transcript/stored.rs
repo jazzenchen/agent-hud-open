@@ -89,19 +89,27 @@ pub(super) fn current(
 /// turns are read for that one.
 /// It is done once the store saw it end, a later turn began, or the
 /// collector's live facts say its latest turn, ours, ended.
-pub(super) fn answer(store: &dyn Turns, snapshot: &Value, message: &Message) -> Option<Found> {
+pub(super) fn answer(
+    store: &dyn Turns,
+    snapshot: &Value,
+    message: &Message,
+    confirming: bool,
+) -> Option<Found> {
     let id = &message.to.session_id;
     let steered = message.steered_into.as_deref();
     let since = steered.is_none().then_some(message.sent_at_ms - SLACK_MS);
-    let turns = turns_for(store, &message.to.client, id, since, TURNS, true)?;
+    let turns = turns_for(store, &message.to.client, id, since, TURNS, !confirming)?;
     let known = steered.or(message.turn.as_ref().and_then(|turn| turn.id.as_deref()));
     let index = known
+        .filter(|_| !confirming)
         .and_then(|known| turns.iter().position(|turn| turn.id == known))
         .or_else(|| {
             turns.iter().position(|turn| {
-                turn.prompt
-                    .as_deref()
-                    .is_some_and(|prompt| is_words(prompt, message))
+                (!confirming || !super::predates_send(message, turn.started_at_ms, true))
+                    && turn
+                        .prompt
+                        .as_deref()
+                        .is_some_and(|prompt| is_words(prompt, message))
             })
         })?;
     let ours = &turns[index];

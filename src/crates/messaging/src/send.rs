@@ -155,8 +155,13 @@ impl Messaging {
         // parent goes into that turn: the turn waits for it, and a queued
         // reply would wait for the turn to end. Agent HUD decides this, not
         // the agent; should the turn end first, it is queued after all.
+        let waiting_turn = target["liveFacts"]["turnId"]
+            .as_str()
+            .filter(|turn| !turn.trim().is_empty());
         let into_waiting = !steer
             && Provider::parse(client).is_some_and(Provider::takes_steer)
+            // Without a turn to pin, a Codex reply goes straight to queue.
+            && (client != "codex" || waiting_turn.is_some())
             && replied
                 .as_ref()
                 .is_some_and(|parent| waits_for_reply(target, parent, client, to));
@@ -200,13 +205,17 @@ impl Messaging {
             request_id: id.clone(),
             text: delivered.clone(),
             form,
-            // A steer names no turn: it goes into the one in progress, if any.
             operation: if steer {
                 Operation::Steer
             } else {
                 Operation::Enqueue
             },
-            expected_turn_id: None,
+            // Harness resolves its own turn and refuses requests that name one.
+            expected_turn_id: if into_waiting && client == "codex" {
+                waiting_turn.map(str::to_owned)
+            } else {
+                None
+            },
             model,
         };
         let fallback = queued.map(|text| {
@@ -216,18 +225,11 @@ impl Messaging {
                 request_id: format!("{id}-queued"),
                 text,
                 operation: Operation::Enqueue,
+                expected_turn_id: None,
                 ..request.clone()
             };
             (request, fingerprint)
         });
-        // A reply that goes back to its parent's sender settles the parent:
-        // the journal names this reply, and its plane is the one back, so the
-        // end of the turn that sent it throws no second.
-        let settles = replied
-            .filter(|parent| {
-                same_identity((&parent.from.client, &parent.from.session_id), (client, to))
-            })
-            .map(|parent| parent.id);
         let message = Message {
             id: id.clone(),
             kind: Kind::Send,
@@ -251,7 +253,9 @@ impl Messaging {
             asked: ask && !own_steer,
             ended_at_ms: None,
             checked: false,
+            check_retry_used: false,
             followed: false,
+            follow_up_retry_used: false,
             follows: None,
         };
         Ok(Prepared::Deliver(Box::new(Pending {
@@ -264,7 +268,6 @@ impl Messaging {
             surface: caller.surface(),
             steer,
             language,
-            settles,
             plane: Some((sender, recipient, from_left)),
         })))
     }

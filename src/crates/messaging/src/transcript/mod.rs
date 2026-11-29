@@ -88,9 +88,29 @@ pub struct Found {
 /// Where `message` landed in its recipient, and the answer once its turn
 /// ended. None while the conversation does not show it yet.
 pub fn answer(host: &Host<'_>, message: &Message) -> Option<Found> {
+    read_answer(host, message, false)
+}
+
+/// An old, identical prompt sent as the user is not a delivery confirmation.
+pub fn received(host: &Host<'_>, message: &Message) -> Option<Turn> {
+    read_answer(host, message, true).map(|found| found.turn)
+}
+
+fn read_answer(host: &Host<'_>, message: &Message, confirming: bool) -> Option<Found> {
     match stored(host, &message.to.client) {
-        Some(store) => stored::answer(store, host.snapshot, message),
-        None => paged::answer(host, message),
+        Some(store) => stored::answer(store, host.snapshot, message, confirming),
+        None => paged::answer(host, message, confirming),
+    }
+}
+
+fn predates_send(message: &Message, began: Option<i64>, confirming: bool) -> bool {
+    if message.form != PromptForm::Own || message.steered_into.is_some() {
+        return false;
+    }
+    if confirming {
+        began.is_none_or(|time| time < message.sent_at_ms)
+    } else {
+        began.is_some_and(|time| time > 0 && time < message.sent_at_ms - SLACK_MS)
     }
 }
 

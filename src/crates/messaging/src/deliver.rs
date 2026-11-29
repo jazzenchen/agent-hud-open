@@ -50,8 +50,6 @@ pub struct Pending {
     pub(crate) surface: Surface,
     pub(crate) steer: bool,
     pub(crate) language: Language,
-    /// A reply that went back to its parent's sender settles the parent.
-    pub(crate) settles: Option<String>,
     /// Sender, recipient and from-left of the paper plane; none for a follow-up.
     pub(crate) plane: Option<(Party, Party, bool)>,
 }
@@ -65,6 +63,23 @@ pub enum Delivered {
     Started(std::result::Result<StartReceipt, String>),
 }
 
+/// LocalClients usually journals a rejection as Failed. The two exact
+/// preflight rejections can also arrive directly. An uncertain steer may
+/// have landed, so it never falls back to queueing a second copy.
+pub(crate) fn steer_was_refused(receipt: &delivery::Result<Receipt>) -> bool {
+    match receipt {
+        Ok(receipt) => matches!(
+            receipt.state,
+            DeliveryState::Failed | DeliveryState::Refused
+        ),
+        Err(delivery::Failure::Rejected(reason)) => matches!(
+            reason.as_str(),
+            delivery::NO_TURN_TO_STEER | delivery::EXPECTED_DESKTOP_TURN_GONE
+        ),
+        Err(_) => false,
+    }
+}
+
 impl Pending {
     /// Hands the words over. Runs with the messages' lock let go.
     pub fn deliver(&self, now: i64) -> Delivered {
@@ -74,21 +89,14 @@ impl Pending {
                 request,
                 fallback,
             } => {
-                let receipt = clients.send(request.clone()).map_err(|e| e.to_string());
+                let receipt = clients.send(request.clone());
                 if let Ok(receipt) = &receipt {
                     clients.delivered(receipt, &self.surface, now);
                 }
                 // The waiting turn ended before the reply reached it: nothing
                 // went in, so it is queued as any reply.
-                let missed = receipt.as_ref().is_ok_and(|receipt| {
-                    receipt.state == DeliveryState::Failed
-                        || receipt.state == DeliveryState::Refused
-                        || receipt
-                            .reason
-                            .as_deref()
-                            .is_some_and(|reason| reason.contains(delivery::NO_TURN_TO_STEER))
-                });
-                if let (true, Some((queued, fingerprint))) = (missed, fallback) {
+                if let (true, Some((queued, fingerprint))) = (steer_was_refused(&receipt), fallback)
+                {
                     let receipt = clients.send(queued.clone()).map_err(|e| e.to_string());
                     if let Ok(receipt) = &receipt {
                         clients.delivered(receipt, &self.surface, now);
@@ -99,7 +107,7 @@ impl Pending {
                         fingerprint.clone(),
                     );
                 }
-                Delivered::Sent(receipt)
+                Delivered::Sent(receipt.map_err(|error| error.to_string()))
             }
             Work::Start {
                 starts,
@@ -198,7 +206,6 @@ impl Messaging {
             mut message,
             steer,
             language,
-            settles,
             plane,
             ..
         } = pending;
@@ -211,7 +218,7 @@ impl Messaging {
             self.flying.remove(at);
         }
         let start = message.kind == Kind::Start;
-        let (state, reason) = match &delivered {
+        let (mut state, reason) = match &delivered {
             Delivered::Sent(receipt) => {
                 message.steered_into = receipt
                     .as_ref()
@@ -238,25 +245,42 @@ impl Messaging {
                 Err(error) => ("refused", Some(plain(error))),
             },
         };
-        message.state = state.into();
-        message.reason = reason.clone();
-        if state != "refused" {
-            if let Some(parent) = settles.as_deref() {
-                self.settle(parent, &message.id);
+        // A queue accepting a reply is not confirmation that it reached
+        // the sender. Unconfirmed replies keep their link for maintenance.
+        let confirmed = match &delivered {
+            Delivered::Sent(Ok(receipt)) | Delivered::Queued(Ok(receipt), ..) => {
+                matches!(reply_delivery_state(receipt), "started" | "steered")
+            }
+            _ => false,
+        };
+        if confirmed {
+            if let Some(parent) = self.journal.reply_target(&message) {
+                let parent = parent.id.clone();
+                if state == "queued" {
+                    state = "started";
+                }
+                self.settle(&parent, &message.id);
             }
         }
+        if matches!(state, "refused" | "expired") {
+            if let Some(parent) = message.follows.as_deref() {
+                self.retry_failed_follow_up(parent, steer);
+            }
+        }
+        message.state = state.into();
+        message.reason = reason;
         let recipient = message.to.clone();
-        let session = (!recipient.session_id.is_empty()).then(|| recipient.session_id.clone());
+        let answer = receipt(&message);
         self.journal.add(message);
+        self.persist_journal();
         if let Some((sender, to, from_left)) = plane {
             let to = if start { recipient } else { to };
             (self.fly)(flight(&sender, &to, from_left, start, state == "refused"));
         }
-        let mut answer = json!({"state": state, "reason": reason});
-        if start {
-            answer["sessionId"] = session.map_or(Value::Null, Value::from);
-        }
-        Ok(handed(answer))
+        Ok(handed(with_journal_warning(
+            answer,
+            self.journal.persistence_failed(),
+        )))
     }
 
     /// What became of the relay's sending call `call`, asked when its answer
@@ -266,7 +290,7 @@ impl Messaging {
     /// be: a call that has not begun yet is refused when it does.
     pub(crate) fn call_result(&mut self, call: &str) -> Value {
         if let Some(message) = self.journal.by_call(call) {
-            return json!({"found": true, "result": handed(receipt(message))});
+            return json!({"found": true, "result": handed(self.recorded_receipt(message))});
         }
         if !self.given_up.iter().any(|given_up| given_up == call) {
             if self.given_up.len() >= GIVEN_UP_KEPT {
@@ -279,7 +303,7 @@ impl Messaging {
 
     /// `parent` was answered by `reply`; a reply to a follow-up answers the
     /// message it follows up as well.
-    fn settle(&mut self, parent: &str, reply: &str) {
+    pub(super) fn settle(&mut self, parent: &str, reply: &str) {
         let Some(parent) = self.journal.messages_mut().find(|m| m.id == parent) else {
             return;
         };

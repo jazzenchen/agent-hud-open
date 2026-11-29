@@ -14,7 +14,12 @@ impl Messaging {
     /// reply flew). A reply's plain answer flies nothing: it reaches no one,
     /// only a reply to the reply does, with its own plane. True when the
     /// journal changed.
-    pub(crate) fn fly_answers(&mut self, host: &Host<'_>, now: i64) -> bool {
+    pub(crate) fn fly_answers(
+        &mut self,
+        host: &Host<'_>,
+        now: i64,
+        pending_replies: &BTreeSet<String>,
+    ) -> bool {
         let mut flights = Vec::new();
         let mut changed = false;
         let replies = self.journal.replies();
@@ -25,9 +30,12 @@ impl Messaging {
             {
                 continue;
             }
-            if now - message.sent_at_ms > 2 * 3_600_000 {
+            if now.saturating_sub(message.sent_at_ms) > MESSAGE_WAIT_MS {
                 message.answered = true;
                 changed = true;
+                continue;
+            }
+            if message.awaiting_reply_delivery(now) {
                 continue;
             }
             let Some(session) = find_in(host.snapshot, &message.to.client, &message.to.session_id)
@@ -68,6 +76,9 @@ impl Messaging {
             {
                 message.ended_at_ms = Some(ended_at(&found, live, now));
                 changed = true;
+            }
+            if pending_replies.contains(&message.id) {
+                continue;
             }
             if replies.contains(&message.id) {
                 message.answered = true;

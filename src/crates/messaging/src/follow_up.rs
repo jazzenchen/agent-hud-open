@@ -1,6 +1,7 @@
 //! Following up a message that asked for a reply, on the sender's behalf, so
 //! a sender never waits on a recipient that finished without answering.
-//! Twice at most for each message, and neither is a pass of its own:
+//! One of each for each message, with one retry each after a definite
+//! failure. Neither is a pass of its own:
 //! - while the message's own turn still runs `RUNNING_CHECK_MS` after it was
 //!   sent, a short check steered into that turn (Codex and DeepSeek Harness,
 //!   the clients that take a steer), saying the sender waits for a reply;
@@ -21,6 +22,24 @@ pub(crate) const RUNNING_CHECK_MS: i64 = 10 * 60_000;
 pub(crate) const FOLLOW_UP_LATEST_MS: i64 = ANSWER_WAIT_MS + 5 * 60_000;
 
 impl Messaging {
+    pub(super) fn retry_failed_follow_up(&mut self, parent: &str, steer: bool) {
+        if let Some(message) = self
+            .journal
+            .messages_mut()
+            .find(|message| message.id == parent)
+        {
+            let (marked, retry_used) = if steer {
+                (&mut message.checked, &mut message.check_retry_used)
+            } else {
+                (&mut message.followed, &mut message.follow_up_retry_used)
+            };
+            if !*retry_used {
+                *retry_used = true;
+                *marked = false;
+            }
+        }
+    }
+
     /// Plans the checks and follow-ups now due, each to be delivered with
     /// the lock let go (`Pending`). A message is marked checked or followed
     /// here, so the next look plans it no second time; one whose recipient
@@ -30,6 +49,7 @@ impl Messaging {
         &mut self,
         host: &Host<'_>,
         now: i64,
+        pending_replies: &BTreeSet<String>,
         planned: &mut Vec<deliver::Pending>,
     ) -> bool {
         if !self.preferences.enabled {
@@ -39,7 +59,11 @@ impl Messaging {
         let mut due = Vec::new();
         let mut let_go = Vec::new();
         for message in self.journal.messages() {
-            if !message.asked || message.follows.is_some() || message.replied_by.is_some() {
+            if !message.asked
+                || message.follows.is_some()
+                || message.replied_by.is_some()
+                || pending_replies.contains(&message.id)
+            {
                 continue;
             }
             let owed = !replies.contains(&message.id)
@@ -193,7 +217,9 @@ impl Messaging {
             asked: false,
             ended_at_ms: None,
             checked: false,
+            check_retry_used: false,
             followed: false,
+            follow_up_retry_used: false,
             follows: Some(message.id.clone()),
         };
         deliver::Pending {
@@ -209,7 +235,6 @@ impl Messaging {
             ),
             steer,
             language,
-            settles: None,
             plane: None,
         }
     }

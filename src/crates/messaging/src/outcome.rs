@@ -51,6 +51,16 @@ pub(crate) fn delivered(state: DeliveryState) -> &'static str {
         Uncertain => "uncertain",
     }
 }
+
+pub(crate) fn reply_delivery_state(receipt: &delivery::Receipt) -> &'static str {
+    match (receipt.provider, receipt.state) {
+        // Harness's plugin records startedAt when its queue accepts the prompt.
+        (Provider::DeepSeek, DeliveryState::Started) => "taken",
+        (_, DeliveryState::Steered) => "steered",
+        (_, state) => delivered(state),
+    }
+}
+
 pub(crate) fn delivered_or_refused(state: DeliveryState) -> &'static str {
     match delivered(state) {
         "taken" | "started" => "queued",

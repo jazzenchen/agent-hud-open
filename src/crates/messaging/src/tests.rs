@@ -45,7 +45,12 @@ fn compressed(session: &str) -> bool {
 /// With `.2`, nothing that takes a steer answers, as with the current
 /// desktop app (#178).
 #[derive(Default)]
-struct Codex(Mutex<Vec<SendRequest>>, AtomicBool, AtomicBool);
+struct Codex(
+    Mutex<Vec<SendRequest>>,
+    AtomicBool,
+    AtomicBool,
+    Mutex<Option<String>>,
+);
 impl CodexTransport for Codex {
     fn deliver(
         &self,
@@ -64,13 +69,25 @@ impl CodexTransport for Codex {
                 delivery::NO_TURN_TO_STEER.into(),
             ));
         }
+        let active = self.3.lock().unwrap();
+        let active = active.as_deref().unwrap_or("turn-in-progress");
+        if steer
+            && request
+                .expected_turn_id
+                .as_deref()
+                .is_some_and(|id| id != active)
+        {
+            return Err(delivery::Failure::Rejected(
+                delivery::EXPECTED_DESKTOP_TURN_GONE.into(),
+            ));
+        }
         Ok(Receipt {
             provider: Provider::Codex,
             session_id: target.session_id.clone(),
             thread_id: target.thread_id.clone(),
             request_id: request.request_id.clone(),
             client_request_id: format!("agent-hud:{}", request.request_id),
-            turn_id: steer.then(|| "turn-in-progress".into()),
+            turn_id: steer.then(|| active.into()),
             owner_client_id: None,
             state: if steer {
                 DeliveryState::Steered
@@ -663,6 +680,13 @@ impl World {
         let file = self.channel.join(format!("prompts/{session}/{id}.json"));
         let left: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
         left["text"].as_str().unwrap().to_owned()
+    }
+    fn claude_receipt(&self, session: &str, reply: &Value, event: &str) {
+        let id = reply["id"].as_str().unwrap();
+        let file = self.channel.join(format!("prompts/{session}/{id}.json"));
+        let mut left: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        left[event] = json!(1);
+        std::fs::write(file, serde_json::to_vec(&left).unwrap()).unwrap();
     }
     /// The words the Harness session was left in its plugin's folder.
     fn harness_words(&self, id: &str) -> String {
@@ -1552,6 +1576,9 @@ fn a_deepseek_harness_reply_to_a_start_or_a_message_settles_it() {
             json!({"text":"Done.","reply_to":parent}),
         );
         assert_eq!(reply["state"], "queued", "{reply}");
+        assert!(world.replied_by(parent).is_none());
+        world.claude_receipt(QUIET, &reply, "startedAt");
+        world.maintain(1_792_600_005_000);
         assert_eq!(
             world.replied_by(parent),
             reply["id"].as_str().map(str::to_owned)
@@ -2435,7 +2462,10 @@ fn an_answer_that_never_reads_is_given_up_a_minute_after_its_own_turn() {
     );
     world.maintain(sent + 5_000);
     world.maintain(sent + 70_000);
-    assert!(world.messaging.waiting(), "its own turn was never found");
+    assert!(
+        world.messaging.waiting(sent + 70_000),
+        "its own turn was never found"
+    );
     assert_eq!(flown(&world).len(), 1);
     // Its own turn comes and ends with only a tool call: nothing to read.
     world
@@ -2448,11 +2478,19 @@ fn an_answer_that_never_reads_is_given_up_a_minute_after_its_own_turn() {
     );
     world.maintain(sent + 120_000);
     assert!(
-        world.messaging.waiting(),
+        world.messaging.waiting(sent + 120_000),
         "still looking, within the minute"
     );
     world.maintain(sent + 151_000);
-    assert!(!world.messaging.waiting(), "given up");
+    let original = world.messaging.journal.find(&id).unwrap();
+    assert!(original.answered, "the search for an answer stopped");
+    assert!(
+        world.messaging.waiting(sent + 151_000),
+        "watching the follow-up"
+    );
+    assert!(!world
+        .messaging
+        .waiting(sent + 90_000 + FOLLOW_UP_LATEST_MS + 1));
     assert_eq!(flown(&world).len(), 1, "no plane back");
 }
 
@@ -2482,13 +2520,20 @@ fn a_reply_settles_the_message_it_answers_and_is_the_one_plane_back() {
     // An answer ends the exchange: no reply line, so the two do not answer
     // each other back and forth.
     assert!(words.ends_with("\n\nLooks fine"), "{words}");
-    assert_eq!(world.replied_by(&id), Some(reply_id.clone()));
+    assert!(world.replied_by(&id).is_none());
     world.live(
         QUIET,
         json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
     );
     world.transcripts.reply(QUIET, "q1", "Sent my reply");
-    world.maintain(sent + 5_000);
+    world.maintain(sent + 65_000);
+    assert!(world.replied_by(&id).is_none());
+    assert!(follow_up_of(&mut world, &id).is_empty());
+    world.claude_receipt(CLAUDE, &reply, "takenAt");
+    world.maintain(sent + 70_000);
+    assert!(world.replied_by(&id).is_none(), "taking is not starting");
+    world.claude_receipt(CLAUDE, &reply, "startedAt");
+    world.maintain(sent + 75_000);
     assert_eq!(
         flown(&world)[1..],
         [json!({"from":"claude","to":"claude","fromLeft":false,"arrives":false,"falls":false})],
@@ -2498,6 +2543,216 @@ fn a_reply_settles_the_message_it_answers_and_is_the_one_plane_back() {
     let original = world.read(&json!(id));
     assert_eq!(original["state"], "done", "{original}");
     assert_eq!(world.replied_by(&id), Some(reply_id));
+}
+
+#[test]
+fn an_expired_reply_leaves_its_original_due_for_follow_up() {
+    let mut world = World::on();
+    world.check_in(QUIET);
+    let sent = 1_792_600_000_000i64;
+    let original = world.send(("claude", CLAUDE), QUIET, "Review this");
+    let id = original["id"].as_str().unwrap();
+    world
+        .transcripts
+        .prompt(QUIET, "q1", &world.claude_words(QUIET, id));
+    let reply = world.call(
+        Some(("claude", QUIET)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":id}),
+    );
+    world.live(
+        QUIET,
+        json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
+    );
+    world.maintain(sent + 65_000);
+    assert!(follow_up_of(&mut world, id).is_empty());
+
+    world.claude_receipt(CLAUDE, &reply, "expiredAt");
+    world.maintain(sent + 70_000);
+    assert!(world.replied_by(id).is_none());
+    assert_eq!(world.read(&reply["id"])["state"], "expired");
+    assert_eq!(follow_up_of(&mut world, id).len(), 1);
+    assert_eq!(handed(json!({"state":"expired"}))["delivered"], false);
+}
+
+/// A queued reply expires about an hour on (the channel's lifetime), long
+/// after the six minutes a follow-up may still go once the turn ended. The
+/// message it answered is followed up when the expiry is seen, not let go.
+#[test]
+fn a_reply_that_expires_an_hour_later_still_gets_its_original_followed_up() {
+    let mut world = World::on();
+    world.check_in(QUIET);
+    let sent = 1_792_600_000_000i64;
+    let original = world.send(("claude", CLAUDE), QUIET, "Review this");
+    let id = original["id"].as_str().unwrap().to_owned();
+    world
+        .transcripts
+        .prompt(QUIET, "q1", &world.claude_words(QUIET, &id));
+    let reply = world.call(
+        Some(("claude", QUIET)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":id}),
+    );
+    assert_eq!(reply["state"], "queued", "{reply}");
+    world.live(
+        QUIET,
+        json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
+    );
+    world.maintain(sent + 65_000);
+    world.maintain(sent + 30 * 60_000);
+    assert!(follow_up_of(&mut world, &id).is_empty());
+    assert!(
+        !world.messaging.journal.find(&id).unwrap().followed,
+        "not let go while its reply may still arrive"
+    );
+
+    world.claude_receipt(CLAUDE, &reply, "expiredAt");
+    world.maintain(sent + 61 * 60_000);
+    assert_eq!(world.read(&reply["id"])["state"], "expired");
+    assert!(world.replied_by(&id).is_none());
+    assert_eq!(
+        follow_up_of(&mut world, &id).len(),
+        1,
+        "followed up at once"
+    );
+    world.maintain(sent + 63 * 60_000);
+    assert_eq!(follow_up_of(&mut world, &id).len(), 1, "and only once");
+}
+
+/// The follow-up already went: a reply to it that expires late is no reason
+/// for a second one.
+#[test]
+fn a_reply_to_a_follow_up_that_expires_late_brings_no_second_follow_up() {
+    let mut world = World::on();
+    world.check_in(QUIET);
+    let sent = 1_792_600_000_000i64;
+    let first = world.send(("claude", CLAUDE), QUIET, "Fix the retry loop");
+    let id = first["id"].as_str().unwrap().to_owned();
+    world
+        .transcripts
+        .prompt(QUIET, "q1", &world.claude_words(QUIET, &id));
+    world.transcripts.reply(QUIET, "q1", "Fixed it.");
+    world.live(
+        QUIET,
+        json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
+    );
+    world.maintain(sent + 5_000);
+    world.maintain(sent + 65_000);
+    let follow_up = follow_up_of(&mut world, &id).remove(0);
+    let reply = world.call(
+        Some(("claude", QUIET)),
+        "send_message",
+        json!({"text":"Done.","reply_to":follow_up.id}),
+    );
+    assert_eq!(reply["state"], "queued", "{reply}");
+    world.claude_receipt(CLAUDE, &reply, "expiredAt");
+    world.maintain(sent + 61 * 60_000);
+    world.maintain(sent + 63 * 60_000);
+    assert!(world.replied_by(&id).is_none());
+    assert_eq!(follow_up_of(&mut world, &id).len(), 1);
+}
+
+#[test]
+fn a_codex_reply_is_confirmed_by_its_prompt_after_reloading_the_journal() {
+    let mut world = World::new(Preferences {
+        enabled: true,
+        as_user: true,
+        ..every_message_asks()
+    });
+    world.state(CODEX, "idle");
+    let sent = 1_792_600_000_000i64;
+    let original = world.send(("codex", CODEX), CLAUDE, "Review this");
+    let id = original["id"].as_str().unwrap();
+    let reply = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":id}),
+    );
+    let reply_id = reply["id"].as_str().unwrap();
+    assert_eq!(reply["state"], "queued");
+    assert!(world.replied_by(id).is_none());
+
+    world.messaging.journal =
+        Journal::load(world.fixture.root.join("data/messaging/messages.json"));
+    let words = world.codex.0.lock().unwrap().last().unwrap().text.clone();
+    assert_eq!(words, "Looks fine");
+    world.transcripts.push(
+        CODEX,
+        json!({"role":"user","isPrompt":true,"turnId":"c1","text":words,"turnStartedAt":at(sent - 1_000)}),
+    );
+    world.maintain(sent + 5_000);
+    assert!(world.replied_by(id).is_none());
+
+    world.state(CODEX, "running");
+    world.transcripts.push(
+        CODEX,
+        json!({"role":"user","isPrompt":true,"turnId":"c2","text":words,"turnStartedAt":at(sent + 8_000)}),
+    );
+    world.maintain(sent + 10_000);
+    assert_eq!(world.replied_by(id).as_deref(), Some(reply_id));
+}
+
+#[test]
+fn an_uncertain_reply_waits_for_evidence_in_the_recipient() {
+    let mut world = World::new_with_antigravity(
+        Preferences {
+            enabled: true,
+            ..every_message_asks()
+        },
+        true,
+    );
+    world.antigravity();
+    let sent = 1_792_600_000_000i64;
+    let original = world.send(("antigravity", ANTIGRAVITY), CLAUDE, "Review this");
+    let id = original["id"].as_str().unwrap();
+    let reply = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":id}),
+    );
+    assert_eq!(reply["state"], "uncertain");
+    assert!(reply["delivered"].is_null());
+    assert!(world.replied_by(id).is_none());
+    world.maintain(sent + 5_000);
+    assert!(world.replied_by(id).is_none());
+
+    let reply_id = reply["id"].as_str().unwrap();
+    world.transcripts.prompt(
+        ANTIGRAVITY,
+        "a2",
+        &format!("[Agent HUD · from Claude Code · {reply_id}]\n\nLooks fine"),
+    );
+    world.maintain(sent + 10_000);
+    assert_eq!(world.replied_by(id).as_deref(), Some(reply_id));
+}
+
+#[test]
+fn a_harness_queue_acceptance_is_not_a_reply_delivery_confirmation() {
+    let mut world = World::on();
+    world.harness();
+    let sent = 1_792_600_000_000i64;
+    let original = world.send(("deepseek", HARNESS_OWN), CLAUDE, "Review this");
+    let id = original["id"].as_str().unwrap();
+    let reply = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":id}),
+    );
+    let reply_id = reply["id"].as_str().unwrap();
+    let words = world.harness_words(reply_id);
+    std::fs::write(
+        world
+            .harness_channel
+            .join(format!("prompts/{HARNESS_OWN}/{reply_id}.json")),
+        json!({"takenAt":1,"startedAt":2}).to_string(),
+    )
+    .unwrap();
+    world.maintain(sent + 5_000);
+    assert!(world.replied_by(id).is_none());
+
+    world.transcripts.prompt(HARNESS, "h1", &words);
+    world.maintain(sent + 10_000);
+    assert_eq!(world.replied_by(id).as_deref(), Some(reply_id));
 }
 
 /// reply_to with another recipient is no reply to the sender: the caller has
@@ -2589,7 +2844,8 @@ fn a_harness_reply_joins_its_chain_settles_the_message_and_flies_back_once() {
     );
     let words = world.claude_words(CLAUDE, &reply_id);
     assert!(words.ends_with("\n\nGot it"), "{words}");
-    assert_eq!(world.replied_by(&first_id), Some(reply_id.clone()));
+    assert!(world.replied_by(&first_id).is_none());
+    world.claude_receipt(CLAUDE, &reply, "startedAt");
     // The Harness turn ends: no second plane for the message the reply settled.
     let sent = 1_792_600_000_000i64;
     world.live(
@@ -2819,9 +3075,12 @@ fn harness_answers_come_back_through_open_s_pending_pages() {
         "both, in one round"
     );
     // Neither answered with a reply: each is owed its follow-up a minute on.
-    assert!(world.messaging.waiting());
+    assert!(world.messaging.waiting(sent + 5_000));
     world.maintain(sent + 65_000);
-    assert!(!world.messaging.waiting());
+    assert!(
+        world.messaging.waiting(sent + 65_000),
+        "watching queued follow-ups"
+    );
     // Read in turn, each read starting the decoder over for its own log.
     for _ in 0..2 {
         assert_eq!(world.read(&json!(one))["answer"], "Ported.");
@@ -2962,7 +3221,7 @@ fn a_plain_answer_to_a_reply_flies_nothing_back() {
     world.maintain(sent + 10_000);
     world.maintain(sent + 15_000);
     assert_eq!(flown(&world).len(), 2, "no third plane");
-    assert!(!world.messaging.waiting(), "settled");
+    assert!(!world.messaging.waiting(sent + 15_000), "settled");
     let read = world.read(&json!(reply_id));
     assert_eq!(read["state"], "done", "{read}");
     assert_eq!(read["answer"], "Fixed both, thanks.");
@@ -3113,7 +3372,10 @@ fn an_antigravity_answer_the_store_cannot_tie_to_the_message_flies_only_its_repl
         "no plane for an answer that cannot be read"
     );
     assert!(world.read(&json!(id))["answer"].is_null());
-    assert!(world.messaging.waiting(), "not given up either");
+    assert!(
+        world.messaging.waiting(sent + 70_000),
+        "not given up either"
+    );
     let reply = world.call(
         Some(("antigravity", ANTIGRAVITY)),
         "send_message",
@@ -3122,6 +3384,8 @@ fn an_antigravity_answer_the_store_cannot_tie_to_the_message_flies_only_its_repl
     assert_eq!(reply["state"], "queued", "{reply}");
     assert_eq!(flown(&world).len(), 2);
     assert_eq!(flown(&world)[1]["from"], "antigravity");
+    world.claude_receipt(CLAUDE, &reply, "startedAt");
+    world.maintain(sent + 75_000);
     assert_eq!(
         world.replied_by(&id),
         reply["id"].as_str().map(str::to_owned)
@@ -3177,10 +3441,13 @@ fn an_answer_whose_turn_ended_while_the_next_runs_still_flies_back() {
     );
     world.maintain(now + 4_000);
     assert_eq!(flown(&world).len(), 2, "sent and back");
-    // Answered with no reply: settled once its follow-up went a minute on.
-    assert!(world.messaging.waiting(), "a follow-up is owed");
+    // The follow-up went a minute on; its channel can still refuse it.
+    assert!(world.messaging.waiting(now + 4_000), "a follow-up is owed");
     world.maintain(now + 64_000);
-    assert!(!world.messaging.waiting(), "settled");
+    assert!(
+        world.messaging.waiting(now + 64_000),
+        "watching the follow-up"
+    );
 }
 
 /// The row list_sessions gives for a session.
@@ -3497,6 +3764,8 @@ fn reply_to_unindexed_codex_sender_requires_live_non_archived_root_thread() {
 mod calls;
 mod commit;
 mod flying;
+mod follow_up_delivery;
+mod journal_recovery;
 mod models;
 mod steer;
 
@@ -3531,7 +3800,7 @@ fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_se
         follow_up_of(&mut world, &id).is_empty(),
         "not before a minute"
     );
-    assert!(world.messaging.waiting(), "a follow-up is owed");
+    assert!(world.messaging.waiting(sent + 5_000), "a follow-up is owed");
     world.maintain(sent + 30_000);
     assert!(follow_up_of(&mut world, &id).is_empty());
     world.maintain(sent + 65_000);
@@ -3548,7 +3817,10 @@ fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_se
     // Once only.
     world.maintain(sent + 120_000);
     assert_eq!(follow_up_of(&mut world, &id).len(), 1);
-    assert!(!world.messaging.waiting());
+    assert!(
+        world.messaging.waiting(sent + 120_000),
+        "watching the follow-up"
+    );
     // The follow-up began the recipient's next turn; its reply names the
     // message and settles it, counted as a reply to it would be.
     world.transcripts.prompt(QUIET, "q2", &words);
@@ -3559,6 +3831,8 @@ fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_se
     );
     assert_eq!(reply["state"], "queued", "{reply}");
     assert_eq!(reply["pass"], 2);
+    world.claude_receipt(CLAUDE, &reply, "startedAt");
+    world.maintain(sent + 125_000);
     assert_eq!(
         world.replied_by(&id),
         reply["id"].as_str().map(str::to_owned)
@@ -3583,11 +3857,11 @@ fn a_turn_that_ended_long_ago_is_not_followed_up_late() {
     );
     // Seen ended in time, then no look until two days on.
     world.maintain(sent + 5_000);
-    assert!(world.messaging.waiting(), "a follow-up is owed");
+    assert!(world.messaging.waiting(sent + 5_000), "a follow-up is owed");
     world.maintain(sent + 2 * 86_400_000);
     assert!(follow_up_of(&mut world, &id).is_empty());
     assert!(world.messaging.journal.find(&id).unwrap().followed);
-    assert!(!world.messaging.waiting());
+    assert!(!world.messaging.waiting(sent + 2 * 86_400_000));
     // Seen first only past the latest a follow-up may go.
     let second = world.send(("claude", CLAUDE), QUIET, "And the timeout");
     let id = second["id"].as_str().unwrap().to_owned();
@@ -3601,7 +3875,9 @@ fn a_turn_that_ended_long_ago_is_not_followed_up_late() {
     );
     world.maintain(later + 4_000 + FOLLOW_UP_LATEST_MS + 1_000);
     assert!(follow_up_of(&mut world, &id).is_empty());
-    assert!(!world.messaging.waiting());
+    assert!(!world
+        .messaging
+        .waiting(later + 4_000 + FOLLOW_UP_LATEST_MS + 1_000));
 }
 
 /// With messages into Claude Code turned off, the follow-up owed one of its
@@ -3629,7 +3905,7 @@ fn a_follow_up_into_a_client_turned_off_is_let_go() {
     .settings();
     world.maintain(sent + 65_000);
     assert!(follow_up_of(&mut world, &id).is_empty());
-    assert!(!world.messaging.waiting());
+    assert!(!world.messaging.waiting(sent + 65_000));
     world.snapshot["settings"] = Preferences {
         enabled: true,
         ..every_message_asks()
@@ -3662,6 +3938,9 @@ fn a_reply_to_the_follow_up_itself_settles_the_message_it_follows_up() {
         json!({"text":"Done.","reply_to":follow_up.id}),
     );
     assert_eq!(reply["state"], "queued", "{reply}");
+    assert!(world.replied_by(&id).is_none());
+    world.claude_receipt(CLAUDE, &reply, "startedAt");
+    world.maintain(sent + 70_000);
     assert_eq!(
         world.replied_by(&id),
         reply["id"].as_str().map(str::to_owned)
