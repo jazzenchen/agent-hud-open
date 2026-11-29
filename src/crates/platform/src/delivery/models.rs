@@ -165,11 +165,10 @@ impl Models {
 }
 
 /// Whether a message into a session it already runs can name the model it
-/// goes on in: Antigravity takes a model with each message and Harness's
-/// plugin switches the session first. Codex's queue and Claude Code's channel
-/// carry words only.
+/// goes on in (`Abilities::model_per_message`). Codex's queue and Claude
+/// Code's channel carry words only.
 pub fn per_message(provider: Provider) -> bool {
-    matches!(provider, Provider::Antigravity | Provider::DeepSeek)
+    provider.abilities().model_per_message
 }
 /// A string field of `value`, when it holds one that is not blank.
 pub(crate) fn text(value: &Value) -> Option<String> {

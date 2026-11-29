@@ -31,15 +31,13 @@ mod workspaces;
 use commands::environment;
 pub use handoff::ClaudeMove;
 
-/// The clients Agent HUD starts sessions in, in the order they are offered.
-pub const STARTED: [Provider; 6] = [
-    Provider::Claude,
-    Provider::Codex,
-    Provider::Antigravity,
-    Provider::DeepSeek,
-    Provider::Pi,
-    Provider::OpenCode,
-];
+/// The clients Agent HUD starts sessions in (`Abilities::starts`), in the
+/// order they are offered.
+pub fn started() -> impl Iterator<Item = Provider> {
+    Provider::ALL
+        .into_iter()
+        .filter(|provider| provider.abilities().starts != crate::delivery::Starts::Nobody)
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

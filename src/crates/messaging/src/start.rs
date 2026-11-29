@@ -16,7 +16,7 @@ impl Messaging {
         if is_sub_agent(host.snapshot, caller) {
             return Ok(refused(&words::from_sub_agent(language)).into());
         }
-        if !matches!(client, "claude" | "codex" | "antigravity" | "deepseek") {
+        if !Provider::parse(client).is_some_and(|p| p.abilities().starts == Starts::Agents) {
             return Ok(refused(&words::other_client(language)).into());
         }
         // "Send messages" off on the Harness plugin's row: the first message

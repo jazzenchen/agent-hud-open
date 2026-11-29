@@ -109,7 +109,7 @@ pub const DEEPSEEK_MESSAGES_OFF: &str =
 /// progress, so nothing was sent.
 pub const NO_TURN_TO_STEER: &str = "No turn is in progress to steer";
 
-pub use provider::Provider;
+pub use provider::{Abilities, Provider, Starts, Takes};
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]

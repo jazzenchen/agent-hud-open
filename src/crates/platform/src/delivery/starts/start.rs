@@ -11,7 +11,7 @@ impl SessionStarts {
     }
     /// Starts in one of `offers` instead of the phone's.
     pub fn start_with(&self, request: StartRequest, offers: &[StartOffer]) -> Result<StartReceipt> {
-        if !STARTED.contains(&request.provider) {
+        if request.provider.abilities().starts == crate::delivery::Starts::Nobody {
             return Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
                 request.provider.as_str()

@@ -45,17 +45,12 @@ impl Messaging {
             .collect::<Vec<_>>();
         rows.sort_by(|a, b| b["updatedAt"].as_str().cmp(&a["updatedAt"].as_str()));
         // The clients `start_session` starts; the phone and the person's own
-        // window also start Pi and OpenCode.
+        // window also start Pi and OpenCode (`Starts::Person`).
         let starts = self
             .starts
             .offers_for(&all_sessions(host.snapshot))
             .into_iter()
-            .filter(|offer| {
-                matches!(
-                    offer.provider,
-                    Provider::Claude | Provider::Codex | Provider::Antigravity | Provider::DeepSeek
-                )
-            })
+            .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {
                 (
                     offer.provider.as_str().to_owned(),
@@ -74,7 +69,7 @@ impl Messaging {
     /// plugin checked in and is new enough to take one. Read from the
     /// snapshot, so a send still finds out for itself (a headless Harness,
     /// for one, refuses it then).
-    fn steerable(
+    pub(crate) fn steerable(
         &self,
         client: &str,
         id: &str,

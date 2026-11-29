@@ -820,6 +820,29 @@ fn the_group_lists_its_five_tools_only_while_it_is_on() {
 }
 
 #[test]
+fn start_session_offers_the_clients_the_table_lets_agents_start() {
+    let tools = Messaging::tools(&Preferences {
+        enabled: true,
+        ..every_message_asks()
+    });
+    let start = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "start_session")
+        .unwrap();
+    let agents = Provider::ALL
+        .into_iter()
+        .filter(|p| p.abilities().starts == Starts::Agents)
+        .map(|p| json!(p.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        start["inputSchema"]["properties"]["client"]["enum"],
+        json!(agents)
+    );
+}
+
+#[test]
 fn the_outbox_lists_this_sessions_own_sends_newest_first() {
     let mut world = World::on();
     world.check_in(QUIET);
@@ -3693,12 +3716,23 @@ fn a_codex_turn_still_running_ten_minutes_on_gets_one_check_steered_in_then_a_fo
         CODEX,
         json!({"turnId":"c1","turnStartedAt":at(sent + 1_000),"endedAt":null,"prompt":delivered}),
     );
+    // The Codex app has the thread open.
+    let locks = world.fixture.home().join(".codex/thread-writer-locks");
+    std::fs::create_dir_all(&locks).unwrap();
+    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
+    lock.lock().unwrap();
     world.maintain(sent + RUNNING_CHECK_MS - 1_000);
     assert!(
         follow_up_of(&mut world, &id).is_empty(),
         "not before ten minutes"
     );
+    // An app that no longer answers on its socket takes no steer (#178):
+    // no check is steered at it while that lasts.
+    world.codex.2.store(true, AtomicOrdering::SeqCst);
     world.maintain(sent + RUNNING_CHECK_MS);
+    assert!(follow_up_of(&mut world, &id).is_empty(), "no steer taken");
+    world.codex.2.store(false, AtomicOrdering::SeqCst);
+    world.maintain(sent + RUNNING_CHECK_MS + 5_000);
     let checks = follow_up_of(&mut world, &id);
     assert_eq!(checks.len(), 1);
     assert_eq!(checks[0].state, "steered");

@@ -104,17 +104,23 @@ impl Messaging {
         }
     }
 
-    /// Whether the recipient takes a steer and is running the message's own
-    /// turn now, not waiting on an approval or a question.
+    /// Whether the recipient takes a steer now, as `list_sessions` says
+    /// (`steerable`: a Codex app that no longer answers on its socket takes
+    /// none, #178), and is running the message's own turn, not waiting on an
+    /// approval or a question.
     fn own_turn_runs(&self, host: &Host<'_>, message: &Message) -> bool {
-        if !Provider::parse(&message.to.client).is_some_and(Provider::takes_steer) {
-            return false;
-        }
         let Some(session) = find_in(host.snapshot, &message.to.client, &message.to.session_id)
         else {
             return false;
         };
         if session["state"] != "running" {
+            return false;
+        }
+        let (client, id) = (&message.to.client, &message.to.session_id);
+        if !self
+            .steerable(client, id, session, &self.loaded(), language(host.snapshot))
+            .0
+        {
             return false;
         }
         let live = &session["liveFacts"];

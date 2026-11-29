@@ -44,7 +44,7 @@ pub use user::{UserTarget, USER_CLIENTS};
 use agent_hud_core::l10n::Language;
 use agent_hud_platform::delivery::{
     self, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest, SessionStarts,
-    SessionTarget, StartReceipt, StartRequest, CLAUDE_MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF,
+    SessionTarget, StartReceipt, StartRequest, Starts, CLAUDE_MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF,
 };
 use deliver::Prepared;
 use extra_cache::ExtraCache;

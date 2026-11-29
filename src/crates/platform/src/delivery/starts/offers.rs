@@ -24,7 +24,7 @@ impl SessionStarts {
         });
         let mut offers = Vec::new();
         let mut claude = None;
-        for provider in STARTED {
+        for provider in started() {
             // Each only where it is installed: Antigravity's app alone will
             // do; Pi and OpenCode need their command line.
             let offered = match provider {
