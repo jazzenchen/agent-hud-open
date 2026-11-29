@@ -108,6 +108,8 @@ pub const DEEPSEEK_MESSAGES_OFF: &str =
 /// Why a steer that names no turn was refused: the session has no turn in
 /// progress, so nothing was sent.
 pub const NO_TURN_TO_STEER: &str = "No turn is in progress to steer";
+/// The desktop owner no longer has the named turn. No steer was submitted.
+pub const EXPECTED_DESKTOP_TURN_GONE: &str = "Desktop no longer owns the expected active turn";
 
 pub use provider::{Abilities, Provider, Starts, Takes};
 

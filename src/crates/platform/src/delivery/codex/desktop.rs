@@ -102,11 +102,7 @@ pub(super) fn deliver(
                 (None, Some(turn)) => expected = Some(turn),
                 (None, None) => return Err(Failure::Rejected(NO_TURN_TO_STEER.into())),
                 (Some(named), Some(turn)) if *named == turn => {}
-                _ => {
-                    return Err(Failure::Rejected(
-                        "Desktop no longer owns the expected active turn".into(),
-                    ))
-                }
+                _ => return Err(Failure::Rejected(EXPECTED_DESKTOP_TURN_GONE.into())),
             }
         }
         request.operation

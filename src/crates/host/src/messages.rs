@@ -204,7 +204,8 @@ impl AgentMessages {
             Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(TryLockError::WouldBlock) => return,
         };
-        if !messaging.waiting() {
+        let now = chrono::Utc::now().timestamp_millis();
+        if !messaging.waiting(now) {
             return;
         }
         let query = self.query_until(Some(Instant::now() + LOOK_WAIT));
@@ -213,7 +214,6 @@ impl AgentMessages {
             query: &query,
             conversations: self.conversations.as_deref(),
         };
-        let now = chrono::Utc::now().timestamp_millis();
         let planned = messaging.plan_maintenance(&host, now);
         drop(messaging);
         if planned.is_empty() {

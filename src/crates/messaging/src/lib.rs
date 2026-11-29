@@ -25,6 +25,7 @@ mod models;
 mod outcome;
 mod pass;
 mod preferences;
+mod receipts;
 mod send;
 mod sender_commit;
 mod sent;
@@ -60,6 +61,7 @@ use outcome::*;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use snapshot::*;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -68,6 +70,8 @@ pub type Result<T> = std::result::Result<T, String>;
 /// How long after the message's own turn ended its answer is looked for, to
 /// throw its plane back: about twelve looks of the 5-second maintenance.
 const ANSWER_WAIT_MS: i64 = 60_000;
+/// Stop looking for an unobserved delivery or answer after two hours.
+const MESSAGE_WAIT_MS: i64 = 2 * 3_600_000;
 
 /// What a sending call is told when the relay stopped waiting for it before
 /// it began.
@@ -90,6 +94,22 @@ fn receipt(message: &Message) -> Value {
     answer
 }
 
+fn with_journal_warning(mut result: Value, failed: bool) -> Value {
+    if failed {
+        let warning =
+            "Message journal changes could not be saved. Do not resend based on this warning.";
+        result["reason"] = result["reason"]
+            .as_str()
+            .filter(|reason| !reason.is_empty())
+            .map_or_else(
+                || warning.to_owned(),
+                |reason| format!("{reason} {warning}"),
+            )
+            .into();
+    }
+    result
+}
+
 /// What a sending call tells its agent: `delivered` true once Agent HUD
 /// handed the words over (queued, steered, or a session started with them),
 /// with a reason when they still wait for the client to open the session,
@@ -99,7 +119,7 @@ fn receipt(message: &Message) -> Value {
 /// for it or reads it.
 fn handed(result: Value) -> Value {
     let delivered = match result["state"].as_str() {
-        Some("refused") => Value::Bool(false),
+        Some("refused" | "expired") => Value::Bool(false),
         Some("uncertain") => Value::Null,
         _ => Value::Bool(true),
     };
@@ -248,7 +268,7 @@ impl Messaging {
             }
             // The same call again: what it sent the first time, sent once.
             if let Some(message) = self.journal.by_call(call) {
-                return Ok(Prepared::Answer(receipt(message)));
+                return Ok(Prepared::Answer(self.recorded_receipt(message)));
             }
         }
         let extras = self.live_extras(host);
@@ -282,40 +302,31 @@ impl Messaging {
     /// they are taken), and forgets messages older than a week.
     /// Whether any message still waits for something maintenance does: its
     /// delivery to be captured, or its answer to be thrown back.
-    pub fn waiting(&self) -> bool {
-        self.journal.pending()
+    pub fn waiting(&self, now: i64) -> bool {
+        self.journal.needs_save() || self.journal.pending(now)
+    }
+
+    fn persist_journal(&mut self) {
+        if let Err(error) = self.journal.save() {
+            self.journal.note_save_failure(error);
+        }
+    }
+
+    fn recorded_receipt(&self, message: &Message) -> Value {
+        with_journal_warning(receipt(message), self.journal.persistence_failed())
     }
     /// The 5-second look under the lock; the checks and follow-ups it plans
     /// are delivered with the lock let go, then `finish`ed.
     pub fn plan_maintenance(&mut self, host: &Host<'_>, now: i64) -> Vec<Pending> {
         self.preferences = Preferences::read(&host.snapshot["settings"]);
-        let clients = self.clients.clone();
         let mut planned = Vec::new();
         let mut changed = self.journal.prune(now);
-        changed |= self.fly_answers(host, now);
-        changed |= self.follow_ups(host, now, &mut planned);
-        for message in self.journal.messages_mut() {
-            if message.kind != Kind::Send
-                || !Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel)
-                || !matches!(message.state.as_str(), "queued" | "taken")
-            {
-                continue;
-            }
-            if let Ok(Some(receipt)) = clients.receipt(
-                provider(&message.to.client),
-                &message.to.session_id,
-                &message.request_id,
-            ) {
-                let state = delivered(receipt.state).to_owned();
-                if state != message.state {
-                    message.state = state;
-                    message.reason = receipt.reason.clone();
-                    changed = true;
-                }
-            }
-        }
-        if changed {
-            self.journal.save();
+        changed |= self.refresh_deliveries(host, now);
+        let pending_replies = self.journal.pending_reply_targets(now);
+        changed |= self.fly_answers(host, now, &pending_replies);
+        changed |= self.follow_ups(host, now, &pending_replies, &mut planned);
+        if changed || self.journal.needs_save() {
+            self.persist_journal();
         }
         planned
     }

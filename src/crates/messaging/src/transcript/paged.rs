@@ -1,9 +1,8 @@
 //! Transcript pages from the app's `session_detail` query: the caller's
 //! turn and a message's turn read from the session's log.
 use super::{
-    after, at, is_message, is_words, prompt_row, Caller, Found, Host, Message, Turn, SLACK_MS,
+    after, at, is_message, is_words, predates_send, prompt_row, Caller, Found, Host, Message, Turn,
 };
-use agent_hud_platform::delivery::PromptForm;
 use pages::pages;
 use serde_json::Value;
 
@@ -59,26 +58,31 @@ pub(super) fn current(
     }
 }
 
-pub(super) fn answer(host: &Host<'_>, message: &Message) -> Option<Found> {
+pub(super) fn answer(host: &Host<'_>, message: &Message, confirming: bool) -> Option<Found> {
     let id = &message.to.session_id;
-    let from = message
-        .turn
-        .as_ref()
-        .map(|turn| turn.cursor)
-        .or(message.cursor);
+    let from = if confirming {
+        message.cursor
+    } else {
+        message
+            .turn
+            .as_ref()
+            .map(|turn| turn.cursor)
+            .or(message.cursor)
+    };
     // Words sent as the user may also be an earlier prompt of the same words
     // on the pages read (a log with no tail page is read from its start, and
     // a later look starts at the page the turn was found on): only a turn
     // that began after the send is the message's. A steer's row carries the
     // start of the turn it went into, which began before it.
     let before = |row: &Value| {
-        message.form == PromptForm::Own
-            && message.steered_into.is_none()
-            && row["turnStartedAt"]
+        predates_send(
+            message,
+            row["turnStartedAt"]
                 .as_str()
                 .or(row["timestamp"].as_str())
-                .map(at)
-                .is_some_and(|began| began > 0 && began < message.sent_at_ms - SLACK_MS)
+                .map(at),
+            confirming,
+        )
     };
     let mut turn: Option<(Turn, Option<String>)> = None;
     let mut last = None;
@@ -103,6 +107,7 @@ pub(super) fn answer(host: &Host<'_>, message: &Message) -> Option<Found> {
                         .or(row["timestamp"].as_str())
                         .map(str::to_owned),
                 ));
+                return !confirming;
             }
             return true;
         };
@@ -142,7 +147,7 @@ pub(super) fn answer(host: &Host<'_>, message: &Message) -> Option<Found> {
     // or not at all) says nothing of how the turn ended: it counts as not
     // found, and the next look reads it again.
     let Some((found, started)) = turn.filter(|_| read.is_some()) else {
-        return live.and_then(|live| live_answer(live, message));
+        return live.and_then(|live| live_answer(live, message, confirming));
     };
     let ended_at = live
         .map(|live| &live["endedAt"])
@@ -193,19 +198,21 @@ fn live_only(client: &str) -> bool {
     )
 }
 
-fn live_answer(live: &Value, message: &Message) -> Option<Found> {
+fn live_answer(live: &Value, message: &Message, confirming: bool) -> Option<Found> {
     if !live_only(&message.to.client) {
         return None;
     }
     let saved_id = message.turn.as_ref().and_then(|t| t.id.as_deref());
     let live_id = live["turnId"].as_str().filter(|s| !s.is_empty());
-    let matches_saved = saved_id.is_some() && saved_id == live_id;
+    let matches_saved = !confirming && saved_id.is_some() && saved_id == live_id;
     // The stop hook that handed the message over names it (`delivered`).
     // A turn is never tied to a message by its time alone.
     let matches_prompt = live["delivered"].as_str() == Some(message.id.as_str())
-        || live["prompt"]
+        || (live["prompt"]
             .as_str()
-            .is_some_and(|prompt| is_words(prompt, message));
+            .is_some_and(|prompt| is_words(prompt, message))
+            && (!confirming
+                || !predates_send(message, live["turnStartedAt"].as_str().map(at), true)));
     if !matches_saved && !matches_prompt {
         return None;
     }
@@ -294,7 +301,7 @@ mod tests {
             id: Some("3".into()),
             cursor: 40,
         });
-        let found = answer(&host, &message).unwrap();
+        let found = answer(&host, &message, false).unwrap();
         assert_eq!(found.turn.id.as_deref(), Some("3"));
         assert!(found.done);
         assert_eq!(found.answer.as_deref(), Some("hello back"));
@@ -335,6 +342,6 @@ mod tests {
             "sentAtMs": 1, "cursor": 40, "fingerprint": "f", "state": "started"
         }))
         .unwrap();
-        assert!(answer(&host, &message).is_none());
+        assert!(answer(&host, &message, false).is_none());
     }
 }

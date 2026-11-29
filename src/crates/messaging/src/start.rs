@@ -120,7 +120,9 @@ impl Messaging {
             asked: ask,
             ended_at_ms: None,
             checked: false,
+            check_retry_used: false,
             followed: false,
+            follow_up_retry_used: false,
             follows: None,
         };
         Ok(Prepared::Deliver(Box::new(Pending {
@@ -135,7 +137,6 @@ impl Messaging {
             surface: caller.surface(),
             steer: false,
             language,
-            settles: None,
             plane: Some((sender, newcomer, from_left)),
         })))
     }
