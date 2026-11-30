@@ -105,10 +105,26 @@ pub const CLAUDE_MESSAGES_OFF: &str = "Sending messages to Claude Code is off (S
 pub const DEEPSEEK_MESSAGES_OFF: &str =
     "Sending messages to DeepSeek Harness is off (Settings → Agents)";
 
+/// Refuses `what` with `provider` while Agent HUD has closed it
+/// (`agents::access`), whoever asks.
+fn check_open(access: Access, provider: Provider, what: Use) -> Result<()> {
+    match access.closed(provider.as_str(), what) {
+        Some(_) => Err(Failure::Unsupported(closed_notice(provider))),
+        None => Ok(()),
+    }
+}
+fn closed_notice(provider: Provider) -> String {
+    format!(
+        "Agent HUD has paused this because of {}'s terms",
+        provider.as_str()
+    )
+}
+
 /// Why a steer that names no turn was refused: the session has no turn in
 /// progress, so nothing was sent.
 pub const NO_TURN_TO_STEER: &str = "No turn is in progress to steer";
 
+pub use agent_hud_agents::access::{Access, Use};
 pub use provider::{Abilities, Provider, Starts, Takes};
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -211,6 +227,8 @@ pub struct LocalClients {
     /// The folder whose hook inbox records which of Agent HUD's surfaces
     /// sent each prompt (`delivered`); none records nothing.
     deliveries: Option<PathBuf>,
+    /// What Agent HUD has closed; tests of closed code open it.
+    access: Access,
 }
 
 /// Whether the client with this id hands a session a message even while it

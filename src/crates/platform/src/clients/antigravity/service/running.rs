@@ -39,6 +39,7 @@ fn flag(command: &str, name: &str) -> Option<String> {
 }
 
 pub(super) fn servers() -> Result<Vec<Server>, String> {
+    super::check_open()?;
     let processes = crate::os::processes()?;
     let env = std::env::vars().collect::<crate::os::Environment>();
     let saved = crate::os::home_dir()

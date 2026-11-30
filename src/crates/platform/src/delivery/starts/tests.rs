@@ -928,7 +928,7 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
 
     // Antigravity without a CLI executable is offered as a desktop app once
     // Antigravity.exe is present, while Claude remains CLI-only on Windows.
-    let mut starts = fixture.starts();
+    let mut starts = fixture.starts().with_access(Access::OPEN);
     assert!(!starts
         .offers_for(&fixture.sessions())
         .iter()
@@ -945,6 +945,48 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
     assert_eq!(find_app(Provider::Antigravity), Some("desktop"));
     assert_eq!(find_app(Provider::Codex), Some("desktop"));
     assert_eq!(find_app(Provider::Claude), Some("cli"));
+
+    // Closed, it is not offered however it is installed.
+    let starts = starts.with_access(Access::BUILT_IN);
+    assert!(!starts
+        .offers_for(&fixture.sessions())
+        .iter()
+        .any(|offer| offer.provider == Provider::Antigravity));
+}
+
+/// Neither the language server nor `agy -p` starts a closed client's
+/// session, even in a folder an older list offered.
+#[test]
+fn a_closed_client_starts_nothing_and_lists_no_models() {
+    let fixture = StartFixture::new();
+    let mut config = fixture.config();
+    config.antigravity_executable = Some(fixture.root.join("bin/agy"));
+    let starts =
+        SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone()).unwrap();
+    let request = StartRequest {
+        provider: Provider::Antigravity,
+        request_id: REQUEST.into(),
+        text: "Look at the failing test".into(),
+        folder: String::new(),
+        title: None,
+        model: None,
+        reasoning_effort: None,
+    };
+    let offer = StartOffer {
+        provider: Provider::Antigravity,
+        folders: Vec::new(),
+        without_folder: true,
+        app: "cli".into(),
+    };
+    assert!(matches!(
+        starts.start_with(request, &[offer]),
+        Err(Failure::Unsupported(_))
+    ));
+    assert!(matches!(
+        starts.models(Provider::Antigravity),
+        Err(Failure::Unsupported(_))
+    ));
+    assert!(!fixture.root.join("tasks/antigravity").exists());
 }
 
 #[test]

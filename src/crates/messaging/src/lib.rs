@@ -46,7 +46,8 @@ pub use user::{UserTarget, USER_CLIENTS};
 use agent_hud_core::l10n::Language;
 use agent_hud_platform::delivery::{
     self, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest, SessionStarts,
-    SessionTarget, StartReceipt, StartRequest, Starts, CLAUDE_MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF,
+    SessionTarget, StartReceipt, StartRequest, Starts, Use, CLAUDE_MESSAGES_OFF,
+    DEEPSEEK_MESSAGES_OFF,
 };
 use agent_hud_platform::repo::Commit;
 use deliver::Prepared;
@@ -256,7 +257,9 @@ impl Messaging {
         let caller = caller.map(|caller| self.canonical_caller(host.snapshot, &extras, caller));
         match name {
             "list_sessions" => Ok(Prepared::Answer(self.list(caller.as_ref(), host, &extras))),
-            "list_models" => self.models(arguments).map(Prepared::Answer),
+            "list_models" => self
+                .models(arguments, language(host.snapshot))
+                .map(Prepared::Answer),
             "send_message" | "start_session" => {
                 let Some(caller) = caller else {
                     return Ok(Prepared::Answer(refused(&words::no_caller(language(

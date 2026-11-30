@@ -34,6 +34,9 @@ impl LocalClients {
                 return self.refresh_receipt(attempt, &file, now);
             }
         }
+        // After the lookup: an attempt made before the use was closed still
+        // reads as it went.
+        check_open(self.access, request.provider, Use::Messages)?;
         let target = self
             .targets
             .lock()

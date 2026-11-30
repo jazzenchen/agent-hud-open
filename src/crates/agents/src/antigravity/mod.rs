@@ -2,6 +2,7 @@
 pub mod account;
 mod cli;
 mod hooks;
+mod merge;
 pub mod permissions;
 pub mod plans;
 pub mod process;

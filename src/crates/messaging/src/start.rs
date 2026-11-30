@@ -17,6 +17,9 @@ impl Messaging {
         if is_sub_agent(host.snapshot, caller) {
             return Ok(refused(&words::from_sub_agent(language)).into());
         }
+        if let Some(reason) = self.closed(client, Use::Starts, language) {
+            return Ok(refused(&reason).into());
+        }
         if !Provider::parse(client).is_some_and(|p| p.abilities().starts == Starts::Agents) {
             return Ok(refused(&words::other_client(language)).into());
         }
@@ -24,6 +27,9 @@ impl Messaging {
         // would go in through that plugin.
         if client == "deepseek" && !self.preferences.deepseek {
             return Ok(refused(DEEPSEEK_MESSAGES_OFF).into());
+        }
+        if let Some(reason) = self.reply_cannot_return(caller, arguments, language) {
+            return Ok(refused(&reason).into());
         }
         if let Some(reason) = check_text(text, language) {
             return Ok(refused(&reason).into());
@@ -84,7 +90,7 @@ impl Messaging {
             return Ok(refused(&words::limit(language, limit)).into());
         }
         let id = message_id();
-        let (form, ask) = self.shape(arguments, false);
+        let (form, ask) = self.shape(&caller.client, arguments, false);
         let from = party(host.snapshot, &caller.client, &caller.session_id);
         let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();

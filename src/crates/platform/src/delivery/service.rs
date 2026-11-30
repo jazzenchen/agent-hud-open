@@ -38,7 +38,18 @@ impl LocalClients {
             deepseek: None,
             timeout,
             deliveries: None,
+            access: Access::BUILT_IN,
         })
+    }
+    /// Which uses of a client Agent HUD has closed.
+    pub fn access(&self) -> Access {
+        self.access
+    }
+    /// Tests run the code behind a closed use; the app never does.
+    #[cfg(any(test, feature = "fixtures"))]
+    pub fn with_access(mut self, access: Access) -> Self {
+        self.access = access;
+        self
     }
     pub fn with_antigravity_transport(
         mut self,

@@ -30,14 +30,8 @@ mod trust;
 mod workspaces;
 use commands::environment;
 pub use handoff::ClaudeMove;
-
-/// The clients Agent HUD starts sessions in (`Abilities::starts`), in the
-/// order they are offered.
-pub fn started() -> impl Iterator<Item = Provider> {
-    Provider::ALL
-        .into_iter()
-        .filter(|provider| provider.abilities().starts != crate::delivery::Starts::Nobody)
-}
+#[cfg(test)]
+pub(super) use offers::started;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -148,6 +142,8 @@ pub struct SessionStarts {
     /// Pi's and OpenCode's command lines as a test names them; none, and
     /// they are looked up on disk at every offer and start (`command`).
     commands: Option<HashMap<Provider, PathBuf>>,
+    /// What Agent HUD has closed; tests of closed code open it.
+    access: Access,
 }
 impl SessionStarts {
     pub fn new(config: StartConfig, receipts: PathBuf) -> Result<Self> {
@@ -179,6 +175,7 @@ impl SessionStarts {
             codex_projects: Default::default(),
             deepseek: None,
             commands: None,
+            access: Access::BUILT_IN,
         })
     }
     /// Harness sessions start through Agent HUD's plugin and the folder it
@@ -195,6 +192,12 @@ impl SessionStarts {
                 && (channel.hosted(std::time::SystemTime::now())
                     || self.desktop(Provider::DeepSeek))
         })
+    }
+    /// Tests run the code behind a closed use; the app never does.
+    #[cfg(any(test, feature = "fixtures"))]
+    pub fn with_access(mut self, access: Access) -> Self {
+        self.access = access;
+        self
     }
     /// Tests look for desktop apps in fixture folders instead of this computer's.
     #[cfg(any(test, feature = "fixtures"))]

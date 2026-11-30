@@ -6,6 +6,7 @@
 //! this crate.
 use serde_json::Value;
 
+pub mod access;
 pub mod account;
 mod agent;
 mod change;

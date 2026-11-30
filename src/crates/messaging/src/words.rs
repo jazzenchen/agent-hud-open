@@ -176,7 +176,7 @@ pub fn unknown(language: Language) -> String {
     )
 }
 pub fn other_client(language: Language) -> String {
-    tr_in(language, "Messages go to Claude Code, Codex, Antigravity, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.")
+    tr_in(language, "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.")
 }
 pub fn child(language: Language) -> String {
     tr_in(
@@ -229,6 +229,27 @@ pub fn client_off(language: Language, which: &str) -> String {
         &tr_in(
             language,
             "{{client}} is turned off in Agent HUD (Settings → Agents).",
+        ),
+        &[("client", &client(which))],
+    )
+}
+/// Agent HUD has closed messages and starts for the client
+/// (`delivery::Access`).
+pub fn closed(language: Language, which: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.",
+        ),
+        &[("client", &client(which))],
+    )
+}
+/// The sender passed `require_reply`, and its own client takes no messages.
+pub fn no_reply_to(language: Language, which: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.",
         ),
         &[("client", &client(which))],
     )

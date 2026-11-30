@@ -3,6 +3,14 @@
 //! and a task with no project.
 use super::*;
 
+/// The clients Agent HUD starts sessions in (`Abilities::starts`), in the
+/// order they are offered.
+pub(in crate::delivery) fn started() -> impl Iterator<Item = Provider> {
+    Provider::ALL
+        .into_iter()
+        .filter(|provider| provider.abilities().starts != crate::delivery::Starts::Nobody)
+}
+
 impl SessionStarts {
     pub fn update_offers(&mut self, sessions: &[Value]) -> Vec<StartOffer> {
         let offers = self.offers_for(sessions);
@@ -25,6 +33,9 @@ impl SessionStarts {
         let mut offers = Vec::new();
         let mut claude = None;
         for provider in started() {
+            if check_open(self.access, provider, Use::Starts).is_err() {
+                continue;
+            }
             // Each only where it is installed: Antigravity's app alone will
             // do; Pi and OpenCode need their command line.
             let offered = match provider {
