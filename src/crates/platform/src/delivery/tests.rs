@@ -99,6 +99,96 @@ fn codex_targets_defer_owner_availability_until_submission() {
     assert_eq!(service.targets(SystemTime::now())[0].reachable, Some(false));
 }
 
+/// Who asked is kept in the message's own file, for what hands it over, and
+/// is no part of the request: the same one sent again for someone else is
+/// still that attempt, and the file says who asked first.
+#[test]
+fn who_asked_is_kept_with_the_message_and_out_of_its_identity() {
+    let fixture = Fixture::new();
+    let service = fixture.service(Provider::Cursor);
+    let channel =
+        crate::claude_plugin::ClaudeChannel::new(fixture.paths().receipts.join("hook-channel"));
+    let key = hook_session_key(Provider::Cursor, SESSION).unwrap();
+    let now = SystemTime::now();
+    let ask = |by| Asked { by, agent: None };
+    let first = service
+        .send_as(request(Provider::Cursor), ask(By::Remote), now)
+        .unwrap();
+    assert_eq!(first.state, DeliveryState::Waiting);
+    assert_eq!(channel.asked_by(&key, REQUEST), By::Remote);
+    let again = service
+        .send_as(request(Provider::Cursor), ask(By::Agent), now)
+        .unwrap();
+    assert_eq!(again.state, DeliveryState::Waiting);
+    assert_eq!(channel.asked_by(&key, REQUEST), By::Remote);
+
+    // Nobody named, a file from before this was kept, one that says something
+    // else and no file at all: an agent.
+    let unnamed = "00000000-0000-4000-8000-000000000004";
+    let mut plain = request(Provider::Cursor);
+    plain.request_id = unnamed.into();
+    service.send(plain).unwrap();
+    assert_eq!(channel.asked_by(&key, unnamed), By::Agent);
+    let file = channel
+        .directory()
+        .join("prompts")
+        .join(&key)
+        .join(format!("{REQUEST}.json"));
+    let mut prompt: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    for by in [Some(json!("owner")), Some(json!(1)), None] {
+        match by {
+            Some(by) => prompt["by"] = by,
+            None => drop(prompt.as_object_mut().unwrap().remove("by")),
+        }
+        fs::write(&file, prompt.to_string()).unwrap();
+        assert_eq!(channel.asked_by(&key, REQUEST), By::Agent, "{prompt}");
+    }
+    assert_eq!(channel.asked_by(&key, "missing"), By::Agent);
+}
+
+/// A rule for agents alone stops only them, and whoever does not say; a
+/// session whose id names its edition is read under that edition's rule.
+#[test]
+fn a_rule_for_agents_leaves_the_person_and_the_other_edition() {
+    static RULES: [Closed; 1] = [Closed {
+        agent: "trae-cn",
+        uses: &[Use::Messages],
+        by: &[By::Agent],
+        basis: Basis::Terms,
+        policy: "",
+        about: None,
+        checked: "",
+    }];
+    let fixture = Fixture::new();
+    let targets = ["trae-cn:a", "trae:b", "c"].map(|session| SessionTarget {
+        session_id: session.into(),
+        ..target(Provider::Trae)
+    });
+    let service = LocalClients::new(fixture.paths(), targets.into())
+        .unwrap()
+        .with_access(Access::of(&RULES));
+    let mut sent = 0;
+    let mut send = |session: &str, by, agent| {
+        sent += 1;
+        let mut request = request(Provider::Trae);
+        request.session_id = session.into();
+        request.request_id = format!("00000000-0000-4000-8000-00000000010{sent}");
+        service.send_as(request, Asked { by, agent }, SystemTime::now())
+    };
+    let refused = |sent: Result<Receipt>| matches!(sent, Err(Failure::Unsupported(_)));
+    assert!(refused(send("trae-cn:a", By::Agent, None)));
+    assert!(!refused(send("trae-cn:a", By::Here, None)));
+    assert!(!refused(send("trae-cn:a", By::Remote, Some("trae-cn"))));
+    assert!(!refused(send("trae:b", By::Agent, None)));
+    assert!(refused(send("c", By::Agent, None)), "edition not known");
+    assert!(!refused(send("c", By::Agent, Some("trae"))));
+    // Open to the person, so the client is not shown as closed.
+    assert!(service
+        .capabilities()
+        .iter()
+        .all(|capability| !capability.notice.contains("trae-cn")));
+}
+
 /// Agent HUD has closed Antigravity: nothing reaches its route or the
 /// journal, whoever sends and whatever the operation. What went before it was
 /// closed still reads as it went.

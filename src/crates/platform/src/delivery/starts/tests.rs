@@ -954,6 +954,51 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
         .any(|offer| offer.provider == Provider::Antigravity));
 }
 
+/// A rule for agents alone: the person is offered the client and starts it,
+/// while an agent, and whoever does not say who asks, is neither offered nor
+/// started one.
+#[test]
+fn starts_closed_for_agents_stay_open_to_the_person() {
+    static RULES: [Closed; 1] = [Closed {
+        agent: "claude",
+        uses: &[Use::Starts],
+        by: &[By::Agent],
+        basis: Basis::Unclear,
+        policy: "",
+        about: None,
+        checked: "",
+    }];
+    let fixture = StartFixture::new();
+    let starts = fixture.starts().with_access(Access::of(&RULES));
+    let sessions = fixture.sessions();
+    let claude = |offers: &[StartOffer]| {
+        offers
+            .iter()
+            .any(|offer| offer.provider == Provider::Claude)
+    };
+    let offers = starts.offers_by(&sessions, By::Here);
+    assert!(claude(&offers) && claude(&starts.offers_by(&sessions, By::Remote)));
+    assert!(!claude(&starts.offers_by(&sessions, By::Agent)));
+    assert!(!claude(&starts.offers_for(&sessions)));
+
+    for refused in [
+        starts.start_as(fixture.request(), &offers, By::Agent),
+        starts.start_with(fixture.request(), &offers),
+        starts.start(fixture.request()),
+    ] {
+        assert!(matches!(refused, Err(Failure::Unsupported(_))));
+    }
+    let started = starts
+        .start_as(fixture.request(), &offers, By::Here)
+        .unwrap();
+    assert_eq!(started.state, "started");
+    // Once started, asking again gives that receipt, whoever asks.
+    let again = starts
+        .start_as(fixture.request(), &offers, By::Agent)
+        .unwrap();
+    assert_eq!(again.session_id, started.session_id);
+}
+
 /// Neither the language server nor `agy -p` starts a closed client's
 /// session, even in a folder an older list offered.
 #[test]

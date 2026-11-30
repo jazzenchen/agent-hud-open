@@ -80,9 +80,10 @@ sources: PerOs {
 - Raising an entry to *Verified* needs fixtures from a real machine. That entry is how a Windows contributor finds open work and closes it.
 
 **Access decides what may run.** Support says whether something works on an
-OS. `access` says whether Agent HUD lets itself do it at all, for the vendor's
-terms: a closed use keeps its code and tests, and nothing but a new version
-opens it. See [What Agent HUD has closed](agent-messages.md#what-agent-hud-has-closed).
+OS. `access` says whether Agent HUD lets itself do it at all, and for whom:
+because of the vendor's terms, or because its terms limit automated use and its
+docs do not say. A closed use keeps its code and tests, and nothing but a new
+version opens it. See [What Agent HUD has closed](agent-messages.md#what-agent-hud-has-closed).
 
 **The host returns why, not just nothing.** `Host` results are `Found`,
 `Missing`, `Unsupported`, `Denied` or `Failed`. A credential store this OS

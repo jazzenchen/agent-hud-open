@@ -20,6 +20,13 @@ impl SessionStarts {
     /// What `sessions` offer to start in, without keeping it as the phone's
     /// offers: the latest ten folders per client, and its own task folder.
     pub fn offers_for(&self, sessions: &[Value]) -> Vec<StartOffer> {
+        self.offers_by(sessions, By::default())
+    }
+    /// What `offers_for` gives when `by` asks: no client Agent HUD has closed
+    /// starts of for them. `offers_for` does not say, and gives what an agent
+    /// may start.
+    pub fn offers_by(&self, sessions: &[Value], by: By) -> Vec<StartOffer> {
+        let asked = Asked { by, agent: None };
         let mut rows = sessions
             .iter()
             .filter(|session| session["parentId"].is_null())
@@ -33,7 +40,7 @@ impl SessionStarts {
         let mut offers = Vec::new();
         let mut claude = None;
         for provider in started() {
-            if check_open(self.access, provider, Use::Starts).is_err() {
+            if check_open(self.access, provider, Use::Starts, asked).is_err() {
                 continue;
             }
             // Each only where it is installed: Antigravity's app alone will

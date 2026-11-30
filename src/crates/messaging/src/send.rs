@@ -134,8 +134,8 @@ impl Messaging {
         let recipient = party_any(host.snapshot, extras, client, to);
         // One that cannot take it now is refused before anything is queued.
         if let (Value::Bool(false), reason) = self.reachable(
-            client,
-            to,
+            (client, to),
+            By::Agent,
             &self.loaded(),
             (target, host.snapshot),
             language,

@@ -433,6 +433,8 @@
   "Excl. cache reads —": "캐시 읽기 제외 —",
   "Exhausted": "소진됨",
   "Exhausts ~{{exhaustion}}": "~{{exhaustion}} 소진",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "{{client}} 약관은 자동화된 사용을 제한하며, 다른 에이전트가 이 방식으로 새 세션을 시작할 수 있는지는 문서에 나와 있지 않습니다. 그래서 Agent HUD는 현재 이 기능을 꺼 두었습니다.",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "{{client}} 약관은 자동화된 사용을 제한하며, 다른 에이전트가 이 방식으로 세션을 깨울 수 있는지는 문서에 나와 있지 않습니다. 그래서 Agent HUD는 현재 이 기능을 꺼 두었습니다. 메시지는 턴이 끝날 때 계속 전달됩니다.",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "설정된 코딩 플랜 계정 {{count, number}}개를 읽을 수 없습니다: {{reason}}",
   "Existing sign-in expired or quota access is unavailable": "기존 로그인이 만료되었거나 사용량 한도에 접근할 수 없습니다",
   "Experimental": "실험적",

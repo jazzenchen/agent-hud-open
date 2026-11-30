@@ -2,7 +2,7 @@
 //! the app's language.
 use super::journal::Party;
 use agent_hud_core::l10n::{fill, tr_in, Language};
-use agent_hud_platform::delivery::PromptForm;
+use agent_hud_platform::delivery::{Basis, PromptForm, Use};
 use agent_hud_platform::repo::Commit;
 
 mod delivery;
@@ -233,16 +233,24 @@ pub fn client_off(language: Language, which: &str) -> String {
         &[("client", &client(which))],
     )
 }
-/// Agent HUD has closed messages and starts for the client
-/// (`delivery::Access`).
-pub fn closed(language: Language, which: &str) -> String {
-    fill(
-        &tr_in(
+/// Agent HUD has closed `what` for the client (`delivery::Access`). Only a
+/// rule that rests on the vendor's terms names them as the reason.
+pub fn closed(language: Language, basis: Basis, what: Use, which: &str) -> String {
+    let words = match (basis, what) {
+        (Basis::Terms, _) => tr_in(
             language,
             "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.",
         ),
-        &[("client", &client(which))],
-    )
+        (Basis::Unclear, Use::Wake) => tr_in(
+            language,
+            "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.",
+        ),
+        (Basis::Unclear, _) => tr_in(
+            language,
+            "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.",
+        ),
+    };
+    fill(&words, &[("client", &client(which))])
 }
 /// The sender passed `require_reply`, and its own client takes no messages.
 pub fn no_reply_to(language: Language, which: &str) -> String {

@@ -201,7 +201,7 @@ impl Hooks {
             })
             .transpose()?;
         let asks = agents::access::Access::BUILT_IN
-            .closed(agents::antigravity::AGENT.id, agents::access::Use::Requests)
+            .closed_for_all(agents::antigravity::AGENT.id, agents::access::Use::Requests)
             .is_none();
         if asks && clients::runs(&agents::antigravity::LOCAL_SERVICE) {
             self.antigravity = Some(antigravity::permissions::Observer::start(

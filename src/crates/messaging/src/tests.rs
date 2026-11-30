@@ -852,7 +852,11 @@ fn start_session_offers_the_open_clients_the_table_lets_agents_start() {
     let agents = Provider::ALL
         .into_iter()
         .filter(|p| p.abilities().starts == Starts::Agents)
-        .filter(|p| Access::BUILT_IN.closed(p.as_str(), Use::Starts).is_none())
+        .filter(|p| {
+            Access::BUILT_IN
+                .closed(p.as_str(), Use::Starts, By::Agent)
+                .is_none()
+        })
         .map(|p| json!(p.as_str()))
         .collect::<Vec<_>>();
     assert_eq!(

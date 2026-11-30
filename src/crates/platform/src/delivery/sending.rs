@@ -9,6 +9,16 @@ impl LocalClients {
         self.send_at(request, SystemTime::now())
     }
     pub fn send_at(&self, request: SendRequest, now: SystemTime) -> Result<Receipt> {
+        self.send_as(request, Asked::default(), now)
+    }
+    /// Sends for `asked`, which is no part of the request: the same request
+    /// is one attempt whoever asks. `send` and `send_at` say nothing of it.
+    pub fn send_as(
+        &self,
+        request: SendRequest,
+        asked: Asked<'_>,
+        now: SystemTime,
+    ) -> Result<Receipt> {
         validate(&request)?;
         let gate = self.gate(request.provider, &request.session_id);
         let _guard = gate
@@ -36,7 +46,13 @@ impl LocalClients {
         }
         // After the lookup: an attempt made before the use was closed still
         // reads as it went.
-        check_open(self.access, request.provider, Use::Messages)?;
+        let asked = Asked {
+            agent: asked
+                .agent
+                .or_else(|| asked::session_agent(request.provider, &request.session_id)),
+            ..asked
+        };
+        check_open(self.access, request.provider, Use::Messages, asked)?;
         let target = self
             .targets
             .lock()
@@ -120,7 +136,10 @@ impl LocalClients {
                 // ends; nothing here reaches into the client.
                 hook_session_key(request.provider, &request.session_id)
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))
-                    .and_then(|key| self.hook_channel().leave_key(&key, &request, now))
+                    .and_then(|key| {
+                        self.hook_channel()
+                            .leave_asked(&key, &request, asked.by, now)
+                    })
                     .map(|state| {
                         receipt.state = state;
                         receipt.reason = None;

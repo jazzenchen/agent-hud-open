@@ -82,7 +82,7 @@ impl ClaudeChannel {
         }
         Ok(())
     }
-    pub(super) fn leave_key(
+    fn leave_key(
         &self,
         key: &str,
         request: &SendRequest,
@@ -93,6 +93,24 @@ impl ClaudeChannel {
             &request.request_id,
             &request.text,
             request.form == PromptForm::Own,
+            now,
+        )?;
+        Ok(DeliveryState::Waiting)
+    }
+    /// Leaves a message in the hook channel, with who asked for it.
+    pub(super) fn leave_asked(
+        &self,
+        key: &str,
+        request: &SendRequest,
+        by: By,
+        now: SystemTime,
+    ) -> Result<DeliveryState> {
+        self.0.leave_with(
+            key,
+            &request.request_id,
+            &request.text,
+            request.form == PromptForm::Own,
+            Some(("by", serde_json::json!(by))),
             now,
         )?;
         Ok(DeliveryState::Waiting)

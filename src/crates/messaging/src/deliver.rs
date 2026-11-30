@@ -66,15 +66,26 @@ pub enum Delivered {
 }
 
 impl Pending {
-    /// Hands the words over. Runs with the messages' lock let go.
+    /// Hands the words over. Runs with the messages' lock let go. What an
+    /// agent's call or Agent HUD's follow-up planned is asked for by an agent,
+    /// also where it goes as the user's own words ("Send as me").
     pub fn deliver(&self, now: i64) -> Delivered {
+        let send = |clients: &LocalClients, request: &SendRequest| {
+            let asked = Asked {
+                by: By::Agent,
+                agent: Some(&self.message.to.client),
+            };
+            clients
+                .send_as(request.clone(), asked, std::time::SystemTime::now())
+                .map_err(|e| e.to_string())
+        };
         match &self.work {
             Work::Send {
                 clients,
                 request,
                 fallback,
             } => {
-                let receipt = clients.send(request.clone()).map_err(|e| e.to_string());
+                let receipt = send(clients, request);
                 if let Ok(receipt) = &receipt {
                     clients.delivered(receipt, &self.surface, now);
                 }
@@ -89,7 +100,7 @@ impl Pending {
                             .is_some_and(|reason| reason.contains(delivery::NO_TURN_TO_STEER))
                 });
                 if let (true, Some((queued, fingerprint))) = (missed, fallback) {
-                    let receipt = clients.send(queued.clone()).map_err(|e| e.to_string());
+                    let receipt = send(clients, queued);
                     if let Ok(receipt) = &receipt {
                         clients.delivered(receipt, &self.surface, now);
                     }
@@ -109,7 +120,7 @@ impl Pending {
                 offers,
             } => {
                 let receipt = starts
-                    .start_with(request.clone(), offers)
+                    .start_as(request.clone(), offers, By::Agent)
                     .map_err(|e| e.to_string());
                 if let Ok(receipt) = &receipt {
                     clients.started(receipt, &self.surface, now);

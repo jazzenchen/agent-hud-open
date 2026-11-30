@@ -17,7 +17,7 @@ impl Messaging {
         if is_sub_agent(host.snapshot, caller) {
             return Ok(refused(&words::from_sub_agent(language)).into());
         }
-        if let Some(reason) = self.closed(client, Use::Starts, language) {
+        if let Some(reason) = self.closed(client, Use::Starts, By::Agent, language) {
             return Ok(refused(&reason).into());
         }
         if !Provider::parse(client).is_some_and(|p| p.abilities().starts == Starts::Agents) {
@@ -50,7 +50,9 @@ impl Messaging {
             },
         };
         let provider = provider(client);
-        let offers = self.starts.offers_for(&all_sessions(host.snapshot));
+        let offers = self
+            .starts
+            .offers_by(&all_sessions(host.snapshot), By::Agent);
         let Some(offer) = offers.iter().find(|offer| offer.provider == provider) else {
             return Ok(refused(&if client == "deepseek" {
                 words::deepseek_cannot_start(language)

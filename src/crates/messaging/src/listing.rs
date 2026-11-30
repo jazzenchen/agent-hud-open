@@ -23,8 +23,13 @@ impl Messaging {
             .map(|session| {
                 let id = session["id"].as_str().unwrap_or_default();
                 let client = session["source"].as_str().unwrap_or_default();
-                let (reachable, reason) =
-                    self.reachable(client, id, &loaded, (session, host.snapshot), language);
+                let (reachable, reason) = self.reachable(
+                    (client, id),
+                    By::Agent,
+                    &loaded,
+                    (session, host.snapshot),
+                    language,
+                );
                 let (steerable, steer_reason) =
                     self.steerable(client, id, session, &loaded, language);
                 json!({
@@ -48,7 +53,7 @@ impl Messaging {
         // window also start Pi and OpenCode (`Starts::Person`).
         let starts = self
             .starts
-            .offers_for(&all_sessions(host.snapshot))
+            .offers_by(&all_sessions(host.snapshot), By::Agent)
             .into_iter()
             .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {
@@ -108,27 +113,35 @@ impl Messaging {
         }
     }
 
-    /// Why Agent HUD does not use `client` for `what`, where it has closed
-    /// that (`delivery::Access`).
-    pub(crate) fn closed(&self, client: &str, what: Use, language: Language) -> Option<String> {
-        let agent = Provider::parse(client)?.as_str();
-        self.clients
-            .access()
-            .closed(agent, what)
-            .map(|_| words::closed(language, client))
-    }
-
-    /// Whether `id` takes a message now, and why not or how. `rows` is the
-    /// session's snapshot row and the snapshot itself.
-    pub(crate) fn reachable(
+    /// Why Agent HUD does not use `client` for `what` when `by` asks, where
+    /// it has closed that (`delivery::Access`). `client` is the session's own
+    /// source, so TRAE and TRAE CN are told apart.
+    pub(crate) fn closed(
         &self,
         client: &str,
-        id: &str,
+        what: Use,
+        by: By,
+        language: Language,
+    ) -> Option<String> {
+        let asked = Asked {
+            by,
+            agent: Some(client),
+        };
+        delivery::closed(self.clients.access(), Provider::parse(client)?, what, asked)
+            .map(|rule| words::closed(language, rule.basis, what, client))
+    }
+
+    /// Whether the session takes a message from `by` now, and why not or how.
+    /// `rows` is the session's snapshot row and the snapshot itself.
+    pub(crate) fn reachable(
+        &self,
+        (client, id): (&str, &str),
+        by: By,
         loaded: &std::collections::BTreeSet<String>,
         rows: (&Value, &Value),
         language: Language,
     ) -> (Value, String) {
-        if let Some(reason) = self.closed(client, Use::Messages, language) {
+        if let Some(reason) = self.closed(client, Use::Messages, by, language) {
             return (json!(false), reason);
         }
         match client {

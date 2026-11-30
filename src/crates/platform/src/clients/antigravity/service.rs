@@ -62,7 +62,9 @@ static SERVICE: OnceLock<Result<Service, String>> = OnceLock::new();
 /// reads its credentials (`running::servers`), so every caller is covered.
 fn check_open() -> Result<(), String> {
     use agent_hud_agents::access::{Access, Use};
-    match Access::BUILT_IN.closed(agent_hud_agents::antigravity::AGENT.id, Use::LocalService) {
+    match Access::BUILT_IN
+        .closed_for_all(agent_hud_agents::antigravity::AGENT.id, Use::LocalService)
+    {
         Some(_) => Err("Agent HUD does not use Antigravity's local service".into()),
         None => Ok(()),
     }

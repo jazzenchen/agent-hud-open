@@ -93,7 +93,8 @@ impl Messaging {
 
     /// Whether a reply can come back into `client`'s sessions.
     pub(crate) fn takes_replies(&self, client: &str) -> bool {
-        self.closed(client, Use::Messages, Language::En).is_none()
+        self.closed(client, Use::Messages, By::Agent, Language::En)
+            .is_none()
     }
 
     /// Why a message that needs a reply is not sent: its sender's client

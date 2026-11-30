@@ -435,6 +435,8 @@
   "Excl. cache reads —": "Sin lecturas de caché —",
   "Exhausted": "Agotada",
   "Exhausts ~{{exhaustion}}": "Se agota ~{{exhaustion}}",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "Las condiciones de {{client}} limitan el uso automatizado y su documentación no indica si otros agentes pueden iniciar sesiones de esta forma. Agent HUD lo ha desactivado por ahora.",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "Las condiciones de {{client}} limitan el uso automatizado y su documentación no indica si otros agentes pueden reactivar una sesión de esta forma. Agent HUD lo ha desactivado por ahora. Los mensajes se siguen entregando cuando termina un turno.",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_many": "No se pudieron leer {{count, number}} cuentas configuradas del plan de programación: {{reason}}",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_one": "No se pudo leer {{count, number}} cuenta configurada del plan de programación: {{reason}}",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "No se pudieron leer {{count, number}} cuentas configuradas del plan de programación: {{reason}}",

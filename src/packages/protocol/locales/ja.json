@@ -433,6 +433,8 @@
   "Excl. cache reads —": "キャッシュ読み取りを除く —",
   "Exhausted": "上限到達",
   "Exhausts ~{{exhaustion}}": "上限まで ~{{exhaustion}}",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "{{client}} の利用規約では自動化された利用が制限されており、ほかのエージェントがこの方法で新しいセッションを開始できるかどうかはドキュメントに記載されていません。そのため、Agent HUD ではこの機能を一時的にオフにしています。",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "{{client}} の利用規約では自動化された利用が制限されており、ほかのエージェントがこの方法でセッションを再開できるかどうかはドキュメントに記載されていません。そのため、Agent HUD ではこの機能を一時的にオフにしています。メッセージは引き続き、ターンの終了時に届きます。",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "設定済みのコーディングプランのアカウント {{count, number}} 件を読み取れませんでした：{{reason}}",
   "Existing sign-in expired or quota access is unavailable": "既存のサインインが期限切れか、使用上限にアクセスできません",
   "Experimental": "試験的",

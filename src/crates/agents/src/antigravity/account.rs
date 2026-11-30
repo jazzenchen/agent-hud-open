@@ -36,7 +36,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
 
 /// `read`, through the routes `access` leaves open.
 pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unread> {
-    let open = |what| access.closed(AGENT.id, what).is_none();
+    let open = |what| access.closed_for_all(AGENT.id, what).is_none();
     let mut reading = Reading::empty("antigravity");
     let mut partial = false;
     for report in host.account_reports("antigravity") {

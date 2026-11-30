@@ -1,6 +1,6 @@
 use super::super::merge::timestamp;
 use super::*;
-use crate::access::Closed;
+use crate::access::{Basis, By, Closed};
 use crate::account::fake::FakeHost;
 use crate::account::{account_id, legacy_account, legacy_unresolved};
 use crate::Os;
@@ -76,8 +76,10 @@ fn with_only_its_command_open_the_cli_is_found_without_the_service() {
     static NO_SERVICE: [Closed; 1] = [Closed {
         agent: "antigravity",
         uses: &[Use::LocalService, Use::SavedSignIn],
+        by: &[By::Here, By::Remote, By::Agent],
+        basis: Basis::Terms,
         policy: "",
-        about: "",
+        about: None,
         checked: "",
     }];
     let host = everything_there();
