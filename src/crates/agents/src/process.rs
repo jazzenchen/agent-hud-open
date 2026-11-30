@@ -3,6 +3,7 @@
 //! facts the OS's way; each client's rules here say where a session started
 //! and whether anyone watches it. A caller's own claim about its host is
 //! never trusted, and a parent's environment is never read.
+use crate::Location;
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -12,6 +13,8 @@ use std::{
 /// A process a hook callback runs under.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ancestor {
+    /// None where it could not be read.
+    pub pid: Option<u32>,
     /// Its executable, as the kernel reports it.
     pub executable: PathBuf,
     /// The same path with links resolved, when it resolves.
@@ -29,11 +32,48 @@ pub struct Caller<'a> {
     pub env: &'a HashMap<String, String>,
     /// Whether a path is the client's installed program, links resolved.
     pub installed: &'a dyn Fn(&Path) -> bool,
+    pub system: &'a dyn System,
+}
+
+/// What a rule may ask about this computer, where the caller's processes
+/// do not tell its clients apart. What cannot be read proves nothing.
+pub trait System {
+    /// Whether a process's stdin and stdout are terminals.
+    fn terminal(&self, pid: u32) -> bool;
+    /// Whether a path is the program `name` this copy of Agent HUD is
+    /// packaged with, links resolved.
+    fn packaged(&self, name: &str, path: &Path) -> bool;
+    /// A small file of the client's, `name` in the folder at `location`:
+    /// the user's own, and no link.
+    fn file(&self, location: &Location, name: &str) -> Option<Vec<u8>>;
+}
+
+/// A computer nothing can be read of, for the tests of rules that ask
+/// nothing.
+#[cfg(test)]
+pub(crate) struct Unread;
+
+#[cfg(test)]
+impl System for Unread {
+    fn terminal(&self, _pid: u32) -> bool {
+        false
+    }
+    fn packaged(&self, _name: &str, _path: &Path) -> bool {
+        false
+    }
+    fn file(&self, _location: &Location, _name: &str) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 impl Caller<'_> {
     pub fn env(&self, key: &str) -> Option<&str> {
         self.env.get(key).map(String::as_str)
+    }
+    /// The nearest process of the program `name`.
+    pub fn nearest(&self, name: &str) -> Option<&Ancestor> {
+        let of = |process: &&Ancestor| native_program(&process.executable, name);
+        self.ancestors.iter().find(of)
     }
     /// Whether any caller is the app with this bundle identifier.
     pub fn under_bundle(&self, bundle: &str) -> bool {

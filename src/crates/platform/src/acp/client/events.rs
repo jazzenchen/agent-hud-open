@@ -1,0 +1,105 @@
+//! What the helper says: each reply goes to its order, which sessions have
+//! a turn running is kept, and its questions are put to the person.
+use super::*;
+use crate::acp::{
+    wire::{Event, Outcome},
+    PermissionAsk, Withdrawn,
+};
+use std::{
+    io::{BufRead, BufReader, Read},
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+impl Client {
+    /// Follows the helper's events until it ends.
+    pub(super) fn read(&self, launch: u64, events: Box<dyn Read + Send>, orders: &Orders) {
+        let mut lines = BufReader::new(events).lines().map_while(Result::ok);
+        // The questions asked, each with the mark that nobody waits for its
+        // answer any more.
+        let mut asked: HashMap<u64, Arc<AtomicBool>> = HashMap::new();
+        let (off, error) = match lines.next().map(|line| serde_json::from_str(&line)) {
+            // Its hello comes before it reads an order: it read none.
+            None => (None, stopped()),
+            Some(Ok(Event::Hello { protocol })) if protocol == PROTOCOL => {
+                for line in lines {
+                    match serde_json::from_str(&line) {
+                        Ok(Event::Ask { ask, question }) => {
+                            // Only those still asked are kept.
+                            asked.retain(|_, gone| Arc::strong_count(gone) > 1);
+                            let gone = Arc::new(AtomicBool::new(false));
+                            asked.insert(ask, gone.clone());
+                            self.ask(ask, question, gone, orders.clone());
+                        }
+                        Ok(Event::Withdrawn { ask }) => {
+                            if let Some(gone) = asked.remove(&ask) {
+                                gone.store(true, Ordering::SeqCst);
+                            }
+                        }
+                        Ok(event) => self.hear(launch, event),
+                        Err(_) => {}
+                    }
+                }
+                (None, unanswered())
+            }
+            first => {
+                let off = tr!("This copy of Agent HUD has another version's ACP helper.");
+                // One that says another protocol refuses the app's hello too,
+                // before it reads an order.
+                let error = match first {
+                    Some(Ok(Event::Hello { .. })) => AcpError::Unsupported(off.clone()),
+                    _ => unanswered(),
+                };
+                (Some(off), error)
+            }
+        };
+        for gone in asked.values() {
+            gone.store(true, Ordering::SeqCst);
+        }
+        self.ended(launch, off, error);
+    }
+
+    /// Notes an event of the helper started `launch`th, unless that one was
+    /// ended meanwhile and these are the last lines it wrote.
+    fn hear(&self, launch: u64, event: Event) {
+        let mut state = self.lock();
+        if state.helper.as_ref().is_none_or(|h| h.launch != launch) {
+            return;
+        }
+        match event {
+            Event::Reply { id, outcome } => {
+                if let Some(reply) = state.waiting.remove(&id) {
+                    let _ = reply.send(match outcome {
+                        Outcome::Ok(session) => Ok(session),
+                        Outcome::Error(error) => Err(error),
+                    });
+                }
+            }
+            Event::Running {
+                client,
+                session,
+                running: true,
+            } => {
+                state.turns.insert((client, session));
+            }
+            Event::Running {
+                client, session, ..
+            } => {
+                state.turns.remove(&(client, session));
+            }
+            Event::Hello { .. } | Event::Ask { .. } | Event::Withdrawn { .. } => {}
+        }
+    }
+
+    /// Puts a question to the person on a thread of its own, since an answer
+    /// can take minutes and the events must be read meanwhile.
+    fn ask(&self, ask: u64, question: PermissionAsk, gone: Arc<AtomicBool>, orders: Orders) {
+        let permissions = self.permissions.clone();
+        std::thread::spawn(move || {
+            let withdrawn = Withdrawn::new(move || gone.load(Ordering::SeqCst));
+            let option = permissions.ask(question, withdrawn);
+            if let Ok(line) = line(&Order::Answer { ask, option }) {
+                orders.write(line);
+            }
+        });
+    }
+}

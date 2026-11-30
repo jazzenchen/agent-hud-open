@@ -4,7 +4,8 @@
 //! command through the shell with the event's JSON on stdin: `session_id`
 //! (`session_<uuid>`), `hook_event_name` and, for a prompt, `prompt`.
 //!
-//! A prompt says a turn runs, and `Stop` ends it. `Stop` is also how a
+//! `SessionStart` and a prompt also say who runs the session
+//! (`super::process`). A prompt says a turn runs, and `Stop` ends it. `Stop` is also how a
 //! message from another agent goes in: its reply `{"hookSpecificOutput":
 //! {"permissionDecision":"deny","permissionDecisionReason":<text>}}` makes
 //! Kimi append the text as a user message and go on, once per turn
@@ -39,11 +40,12 @@ pub static HOOKS: Hooks = Hooks {
             read: began,
         }),
     }),
-    origin: None,
+    origin: Some(super::process::origin),
     attention: false,
     compaction: None,
     rewake: None,
     prefixed_sessions: true,
+    session: Some(session),
     launch: crate::hooks::POSIX_ONLY,
 };
 
@@ -240,6 +242,42 @@ mod tests {
         assert!(patch(original, &edit(&events, Some(COMMAND))).is_err());
         assert_eq!(patch(original, &edit(&events, None)).unwrap(), original);
         assert!(patch("not = = toml", &edit(&events, Some(COMMAND))).is_err());
+    }
+
+    /// Both events that say who runs a session are ones Kimi takes in its
+    /// settings, and they name the session as its reader does.
+    #[test]
+    fn a_session_start_and_a_prompt_say_who_runs_the_session() {
+        let flag = "--session-origin-hook";
+        let hook = crate::configuration("kimi", flag).unwrap();
+        assert_eq!(hook.events, ["SessionStart", "UserPromptSubmit"]);
+        for name in &hook.events {
+            let payload = json!({"hook_event_name":name,"session_id":"session_7d1e","cwd":"/w"});
+            let event = parse_event("kimi", flag, &payload, 1).unwrap().unwrap();
+            assert_eq!(event.session_id, "kimi:session_7d1e:main");
+            assert_eq!(
+                (event.kind.as_str(), &event.data["cwd"]),
+                ("origin", &json!("/w"))
+            );
+        }
+        let payload = json!({"hook_event_name":"SessionStart","session_id":"7d1e"});
+        assert!(parse_event("kimi", flag, &payload, 1).unwrap().is_none());
+    }
+
+    /// The prompt's two handlers, one for each hook, change apart.
+    #[test]
+    fn each_hook_changes_only_its_own_handler_of_an_event() {
+        let set = |original: &str, flag: &str, on: bool| {
+            let command = format!("'/Applications/Agent HUD.app/x' {flag} kimi");
+            crate::patch_text("kimi", flag, original, on.then_some(command.as_str())).unwrap()
+        };
+        let completion = set("", "--completion-hook", true);
+        let both = set(&completion, "--session-origin-hook", true);
+        assert_eq!(both.matches("UserPromptSubmit").count(), 2);
+        assert_eq!(both.matches("--session-origin-hook kimi").count(), 2);
+        assert_eq!(both.matches("--completion-hook kimi").count(), 2);
+        assert_eq!(set(&both, "--completion-hook", true), both);
+        assert_eq!(set(&both, "--session-origin-hook", false), completion);
     }
 
     #[test]

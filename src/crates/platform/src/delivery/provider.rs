@@ -68,29 +68,42 @@ impl Provider {
         Self::Pi,
         Self::OpenCode,
     ];
-    /// What the client can do with Agent HUD's messages: one row per client,
-    /// which every place that decides it reads.
-    #[rustfmt::skip]
+    /// What the client can do with Agent HUD's messages. Where its clients
+    /// differ it is the command line's row, and whoever asks for a session
+    /// must ask for the client that is proven to have it (`abilities_of`).
     pub fn abilities(self) -> Abilities {
-        use {Starts::*, Takes::*};
-        let row = |takes, steer, model_per_message, starts| Abilities {
-            takes, steer, model_per_message, starts,
+        self.abilities_of(Client::Cli)
+    }
+    /// The table: a row per client, and two where an agent's clients differ,
+    /// which every place that decides one of these reads.
+    #[rustfmt::skip]
+    pub fn abilities_of(self, client: Client) -> Abilities {
+        use {Idle::*, Starts::*, Takes::*};
+        let row = |takes, steer, model_per_message, starts, idle| Abilities {
+            takes, steer, model_per_message, starts, idle,
         };
-        match self {
-            //                     takes     steer  model  starts
-            Self::Claude      => row(Plugin,   false, false, Agents),
-            Self::Codex       => row(App,      true,  false, Agents),
-            Self::Antigravity => row(App,      false, true,  Agents),
-            Self::DeepSeek    => row(Plugin,   true,  true,  Agents),
-            Self::Cursor      => row(StopHook, false, false, Nobody),
-            Self::Trae        => row(StopHook, false, false, Nobody),
-            Self::WorkBuddy   => row(StopHook, false, false, Nobody),
-            Self::ZCode       => row(StopHook, false, false, Nobody),
-            Self::Qoder       => row(StopHook, false, false, Nobody),
-            Self::Kimi        => row(StopHook, false, false, Nobody),
-            Self::Pi          => row(Observer, false, false, Person),
-            Self::OpenCode    => row(Observer, false, false, Person),
+        match (self, client) {
+            //                               turn ends  steer  model  starts  idle
+            (Self::Claude, _)            => row(Plugin,   false, false, Agents, Same),
+            (Self::Codex, _)             => row(App,      true,  false, Agents, Same),
+            (Self::Antigravity, _)       => row(App,      false, true,  Agents, Same),
+            (Self::DeepSeek, _)          => row(Plugin,   true,  true,  Agents, Same),
+            (Self::Cursor, _)            => row(StopHook, false, false, Nobody, Nothing),
+            (Self::Trae, _)              => row(StopHook, false, false, Nobody, Nothing),
+            (Self::WorkBuddy, _)         => row(StopHook, false, false, Nobody, Nothing),
+            (Self::ZCode, _)             => row(StopHook, false, false, Nobody, Nothing),
+            (Self::Qoder, Client::Cli)   => row(StopHook, false, false, Nobody, Rewake),
+            (Self::Qoder, Client::Other) => row(StopHook, false, false, Nobody, Nothing),
+            (Self::Kimi, Client::Cli)    => row(StopHook, false, false, Agents, Acp),
+            (Self::Kimi, Client::Other)  => row(StopHook, false, false, Nobody, Nothing),
+            (Self::Pi, _)                => row(Observer, false, false, Person, Same),
+            (Self::OpenCode, _)          => row(Observer, false, false, Person, Same),
         }
+    }
+    /// Whether Agent HUD drives the client's command line over ACP
+    /// (`agents::acp::Acp`), into its idle sessions and to start one.
+    pub fn over_acp(self) -> bool {
+        self.abilities().idle == Idle::Acp
     }
     /// Whether the session takes a message through Agent HUD's hook channel:
     /// its own stop hook, or Agent HUD's observer in the client.
@@ -115,7 +128,40 @@ impl Provider {
     }
 }
 
-/// How a client's session takes a message from Agent HUD.
+/// Which of an agent's clients a row is for, where they differ. This is
+/// never an id: an agent's own is its command line's as well, so an id
+/// cannot say whether that is proven.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Client {
+    /// The command line, where that is proven.
+    Cli,
+    /// Any other, and one that is not known.
+    Other,
+}
+
+impl Client {
+    /// The client whose hooks the agent `id` has: only Qoder's command line
+    /// has a hook that waits in a session (`Idle::Rewake`).
+    fn with_hooks_of(id: &str) -> Self {
+        match id {
+            "qoder" | "qoder-cn" => Self::Cli,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Whether the client with this id hands a session a message even while it
+/// is idle, by what is in the session itself: Agent HUD's observer, or a
+/// rewake hook that waits there (Qoder CLI's).
+pub fn wakes_idle(client: &str) -> bool {
+    Provider::parse(client).is_some_and(|provider| {
+        let row = provider.abilities_of(Client::with_hooks_of(client));
+        row.takes == Takes::Observer || row.idle == Idle::Rewake
+    })
+}
+
+/// How a client's session takes a message from Agent HUD when a turn ends,
+/// or, where it does not matter, at any time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Takes {
     /// Agent HUD's plugin in the client submits it once the session is idle
@@ -132,10 +178,28 @@ pub enum Takes {
     Observer,
 }
 
+/// How a message gets into a client's idle session. Whether one can now is
+/// decided live, from what runs and whose the session is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Idle {
+    /// As when a turn ends (`Takes`).
+    Same,
+    /// A rewake hook, where one waits in the session.
+    Rewake,
+    /// Agent HUD opens the session over the client's ACP server, where it
+    /// may (`LocalClients::may_wake`). Its stop hook takes one too, when a
+    /// turn ends; the claim in the hook channel lets only one have it.
+    Acp,
+    /// It does not: the message waits for a turn to end.
+    Nothing,
+}
+
 /// Who may start a new session of a client through Agent HUD.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Starts {
-    /// An agent with `start_session`, the phone and the person's own window.
+    /// An agent with `start_session`. The phone and the person's own window
+    /// too, where they offer the client: the window leaves Kimi Code out
+    /// (messaging's `USER_CLIENTS`).
     Agents,
     /// Only the phone and the person's own window.
     Person,
@@ -158,11 +222,13 @@ pub struct Abilities {
     /// plugin switches the session first.
     pub model_per_message: bool,
     pub starts: Starts,
+    pub idle: Idle,
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Provider::*, *};
+    use agent_hud_agents::access::{Access, Basis, By, Closed, Use};
 
     fn with(test: impl Fn(Provider) -> bool) -> Vec<Provider> {
         Provider::ALL.into_iter().filter(|p| test(*p)).collect()
@@ -205,13 +271,133 @@ mod tests {
             with(|p| p.abilities().model_per_message),
             [Antigravity, DeepSeek]
         );
+        assert_eq!(with(Provider::over_acp), [Kimi]);
         assert_eq!(
             with(|p| p.abilities().starts == Starts::Agents),
-            [Claude, Codex, Antigravity, DeepSeek]
+            [Claude, Codex, Antigravity, DeepSeek, Kimi]
         );
         assert_eq!(
             super::super::starts::started().collect::<Vec<_>>(),
-            [Claude, Codex, Antigravity, DeepSeek, Pi, OpenCode]
+            [Claude, Codex, Antigravity, DeepSeek, Kimi, Pi, OpenCode]
         );
+    }
+
+    /// Every other client takes a message, and may be started, as before
+    /// there was a way into an idle Kimi Code CLI session.
+    #[test]
+    fn only_kimis_clients_differ_from_what_they_were() {
+        use super::{Client::*, Idle, Starts, Takes};
+        let was = |provider| match provider {
+            Claude => (Takes::Plugin, false, false, Starts::Agents),
+            Codex => (Takes::App, true, false, Starts::Agents),
+            Antigravity => (Takes::App, false, true, Starts::Agents),
+            DeepSeek => (Takes::Plugin, true, true, Starts::Agents),
+            Cursor | Trae | WorkBuddy | ZCode | Qoder | Kimi => {
+                (Takes::StopHook, false, false, Starts::Nobody)
+            }
+            Pi | OpenCode => (Takes::Observer, false, false, Starts::Person),
+        };
+        for provider in Provider::ALL {
+            for client in [Cli, Other] {
+                let row = provider.abilities_of(client);
+                let is = (row.takes, row.steer, row.model_per_message, row.starts);
+                let (takes, steer, model, mut starts) = was(provider);
+                if (provider, client) == (Kimi, Cli) {
+                    starts = Starts::Agents;
+                }
+                assert_eq!(is, (takes, steer, model, starts), "{provider:?} {client:?}");
+                let idle = match (provider, client) {
+                    (Kimi, Cli) => Idle::Acp,
+                    (Qoder, Cli) => Idle::Rewake,
+                    _ if takes == Takes::StopHook => Idle::Nothing,
+                    _ => Idle::Same,
+                };
+                assert_eq!(row.idle, idle, "{provider:?} {client:?}");
+            }
+        }
+    }
+
+    /// Whom a rule closes waking `agent` to, and not messages, though its
+    /// sessions have no way in for an idle one beside the one for a turn's
+    /// end (`Idle::Rewake`, `Idle::Acp`): `Use::Wake` is none of its.
+    fn wake_rules_that_do_not_fit(access: Access) -> Vec<(&'static str, By)> {
+        let mut found = Vec::new();
+        for agent in agent_hud_agents::ALL.iter().map(|agent| agent.id) {
+            let apart = Provider::parse(agent).is_some_and(|provider| {
+                let hooks = provider.abilities_of(Client::with_hooks_of(agent));
+                hooks.idle == Idle::Rewake || provider.over_acp()
+            });
+            for by in [By::Here, By::Remote, By::Agent] {
+                let closed = |what| access.closed(agent, what, by).is_some();
+                if !apart && closed(Use::Wake) && !closed(Use::Messages) {
+                    found.push((agent, by));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn a_rule_closes_waking_alone_only_where_it_is_a_way_in_of_its_own() {
+        assert_eq!(wake_rules_that_do_not_fit(Access::BUILT_IN), []);
+        assert_eq!(wake_rules_that_do_not_fit(Access::OPEN), []);
+        const fn rule(agent: &'static str, uses: &'static [Use]) -> Closed {
+            Closed {
+                agent,
+                uses,
+                by: &[By::Remote],
+                basis: Basis::Unclear,
+                policy: "",
+                about: None,
+                checked: "",
+            }
+        }
+        macro_rules! of {
+            ($agent:literal, $($what:ident),+) => {{
+                static RULES: [Closed; 1] = [rule($agent, &[$(Use::$what),+])];
+                wake_rules_that_do_not_fit(Access::of(&RULES))
+            }};
+        }
+        // With a way of its own: Kimi Code's ACP server, Qoder CLI's hook.
+        assert_eq!(of!("kimi", Wake), []);
+        assert_eq!(of!("qoder", Wake), []);
+        assert_eq!(of!("qoder-cn", Wake), []);
+        // Without one: QoderWork has no such hook, TRAE only its stop hook,
+        // and one way does both in Pi and Codex. Grok takes no messages.
+        for (found, agent) in [
+            (of!("qoder-work", Wake), "qoder-work"),
+            (of!("trae-cn", Wake), "trae-cn"),
+            (of!("pi", Wake), "pi"),
+            (of!("codex", Wake), "codex"),
+            (of!("grok-cli", Wake, Starts), "grok-cli"),
+        ] {
+            assert_eq!(found, [(agent, By::Remote)]);
+        }
+        // Closing messages closes waking too, which fits any client.
+        assert_eq!(of!("trae", Messages), []);
+        assert_eq!(of!("pi", Messages, Wake), []);
+    }
+
+    /// The table says what `wakes_idle` worked out from the agents' hooks.
+    #[test]
+    fn the_same_clients_wake_an_idle_session_as_before() {
+        let before = |id: &str| {
+            Provider::parse(id).is_some_and(Provider::uses_observer)
+                || agent_hud_agents::hooks::hooks_by_id(id).is_some_and(|h| h.rewake.is_some())
+        };
+        let agents = agent_hud_agents::ALL.iter().map(|agent| agent.id);
+        let split = agent_hud_agents::split::SPLIT.iter().copied().flatten();
+        let mut waking = Vec::new();
+        for id in agents
+            .chain(split.map(|client| client.id))
+            .chain(["nobody"])
+        {
+            assert_eq!(wakes_idle(id), before(id), "{id}");
+            if wakes_idle(id) && !waking.contains(&id) {
+                waking.push(id);
+            }
+        }
+        waking.sort();
+        assert_eq!(waking, ["opencode", "pi", "qoder", "qoder-cn"]);
     }
 }

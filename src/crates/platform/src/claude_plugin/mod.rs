@@ -33,6 +33,10 @@ pub use replies::ClaudeReplies;
 pub const CHECK_IN_LIFETIME: Duration = Duration::from_secs(20);
 /// Words not taken within an hour expire.
 pub const PROMPT_LIFETIME: Duration = Duration::from_secs(3600);
+/// A prompt a sender claimed (`ClaudeChannel::claim`) and said nothing more
+/// of is kept this long, well past the minute or so its send may take, so
+/// it is still there to give back.
+pub const CLAIM_LIFETIME: Duration = Duration::from_secs(300);
 /// How Claude Code names the plugin once installed: plugin@marketplace.
 pub const PLUGIN_ID: &str = "agent-hud@agent-hud";
 const SCRIPT: &str = include_str!("register.ts");
@@ -255,6 +259,64 @@ impl ClaudeChannel {
         }
         Ok(None)
     }
+
+    /// Claims the waiting prompt `id` for `session`, so no hook can take it
+    /// as well, and returns its text: for a sender that hands it over itself
+    /// (Kimi Code CLI over ACP) and then says so with `started`, or gives it
+    /// back with `put_back`. It reads taken until then, and is kept for
+    /// `CLAIM_LIFETIME`. None when it no longer waits: taken, withdrawn,
+    /// expired or gone.
+    pub fn claim(
+        &self,
+        session: &str,
+        id: &str,
+        now: SystemTime,
+    ) -> Result<Option<String>, Refusal> {
+        if !matches!(
+            self.state(session, id, now)?,
+            Some((PromptState::Waiting, _))
+        ) {
+            return Ok(None);
+        }
+        let path = self.prompt(session, id)?;
+        match crate::os::private_file(&path.with_extension("claim"), true) {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(None),
+            Err(error) => return Err(error.into()),
+        }
+        let mut value = read_prompt(&path)?;
+        value["takenAt"] = serde_json::json!(millis(now));
+        value["claimed"] = serde_json::json!(true);
+        write_json(&path, &value)?;
+        Ok(value["text"].as_str().map(str::to_owned))
+    }
+
+    /// The session took the prompt `claim` took for it: its turn began.
+    pub fn started(&self, session: &str, id: &str, now: SystemTime) -> Result<(), Refusal> {
+        let path = self.prompt(session, id)?;
+        let mut value = read_prompt(&path)?;
+        value["startedAt"] = serde_json::json!(millis(now));
+        write_json(&path, &value)
+    }
+
+    /// Gives back a prompt `claim` took and could not hand over: it waits
+    /// for the session's own hook again.
+    pub fn put_back(&self, session: &str, id: &str) -> Result<(), Refusal> {
+        let path = self.prompt(session, id)?;
+        let mut value = read_prompt(&path)?;
+        if let Some(prompt) = value.as_object_mut() {
+            for key in ["takenAt", "startedAt", "claimed"] {
+                prompt.remove(key);
+            }
+        }
+        write_json(&path, &value)?;
+        fs::remove_file(path.with_extension("claim"))?;
+        Ok(())
+    }
+}
+
+fn read_prompt(path: &Path) -> Result<Value, Refusal> {
+    serde_json::from_slice(&fs::read(path)?).map_err(|e| Refusal::Protocol(e.to_string()))
 }
 
 #[cfg(test)]

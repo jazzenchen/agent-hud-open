@@ -1,6 +1,6 @@
-//! `list_sent_messages`: what this session sent, for the call whose own answer
-//! was lost (the relay timed out) and that must know whether the words went and
-//! where. Newest first; only the caller's own messages.
+//! What was sent, for the call whose own answer was lost (the relay timed out)
+//! and that must know whether the words went and where: `list_sent_messages`,
+//! newest first and only the caller's own, and the relay's `call_result`.
 use super::*;
 
 /// How many rows a call gets when it names no limit, and the most it may ask
@@ -9,6 +9,24 @@ const DEFAULT_LIMIT: u64 = 20;
 const MAX_LIMIT: u64 = 100;
 
 impl Messaging {
+    /// What became of the relay's sending call `call`, asked when its answer
+    /// never reached the relay. Asked while the call is still delivered, it
+    /// waits for it (`begin`). `found` with the answer the call
+    /// gave when it sent a message; else nothing was sent, and nothing will
+    /// be: a call that has not begun yet is refused when it does.
+    pub(crate) fn call_result(&mut self, call: &str) -> Value {
+        if let Some(message) = self.journal.by_call(call) {
+            return json!({"found": true, "result": handed(receipt(message))});
+        }
+        if !self.given_up.iter().any(|given_up| given_up == call) {
+            if self.given_up.len() >= GIVEN_UP_KEPT {
+                self.given_up.pop_front();
+            }
+            self.given_up.push_back(call.to_owned());
+        }
+        json!({"found": false})
+    }
+
     pub(crate) fn sent(
         &self,
         caller: Option<&Caller>,

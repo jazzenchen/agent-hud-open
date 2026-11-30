@@ -1,5 +1,16 @@
 use super::*;
 
+/// A rewake hook and an observer claim messages past what holds one back in
+/// a turn Agent HUD's ACP helper runs (`platform::hooks::completion`), so a
+/// client driven over ACP has neither, unless that is held back there too.
+#[test]
+fn no_client_driven_over_acp_claims_past_its_stop_hook() {
+    for agent in crate::ALL.iter().filter(|agent| agent.acp.is_some()) {
+        let rewake = agent.hooks.is_some_and(|hooks| hooks.rewake.is_some());
+        assert!(!rewake && agent.observer.is_none(), "{}", agent.id);
+    }
+}
+
 #[test]
 fn flags_follow_each_clients_hooks() {
     let flags = |id: &str| hooks_by_id(id).unwrap().flags();
@@ -18,6 +29,10 @@ fn flags_follow_each_clients_hooks() {
     );
     assert_eq!(
         flags("antigravity"),
+        ["--completion-hook", "--session-origin-hook"]
+    );
+    assert_eq!(
+        flags("kimi"),
         ["--completion-hook", "--session-origin-hook"]
     );
     assert_eq!(

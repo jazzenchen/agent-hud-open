@@ -1,11 +1,11 @@
 //! The descriptor every client has, and the registry of them all.
 use crate::hooks::{Hooks, Observer};
+use crate::{acp::Acp, Channel, Discovery, PerOs, Replies, Source};
 use crate::{
     antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, droid, glm,
     goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen, trae,
     zcode,
 };
-use crate::{Channel, Discovery, PerOs, Replies, Source};
 
 /// What Agent HUD knows about one client. Each behaviour the contract names
 /// (docs/agent-contract.md) joins this descriptor as its step lands.
@@ -29,6 +29,9 @@ pub struct Agent {
     pub program: Option<&'static str>,
     /// How words reach its sessions, when they can.
     pub replies: Option<&'static Replies>,
+    /// Its own ACP server, when Agent HUD drives the client through it: a
+    /// client has this only once it is chosen for it (`acp::Acp`).
+    pub acp: Option<&'static Acp>,
     /// Which lines of its transcript start its turns, when it states its
     /// own rule; others are read with `transcript::turns::SHARED`.
     pub turns: Option<&'static crate::transcript::turns::Turns>,

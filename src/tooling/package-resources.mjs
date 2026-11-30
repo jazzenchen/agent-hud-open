@@ -35,22 +35,35 @@ const debug = process.env.TAURI_ENV_DEBUG === "true";
 const targetDirectory = process.env.CARGO_TARGET_DIR
   ? resolve(root, process.env.CARGO_TARGET_DIR)
   : join(root, "target");
-run("cargo", [
-  "build",
-  "-p",
-  "agent-hud-engine",
-  ...(debug ? [] : ["--release"]),
-  ...(triple ? ["--target", triple] : []),
-]);
-copyFileSync(
-  join(
+// The ACP helper is a workspace of its own (src/apps/acp/Cargo.toml), built
+// into the same target folder.
+for (const [name, ...source] of [
+  ["agent-hud-engine", "-p", "agent-hud-engine"],
+  [
+    "agent-hud-acp",
+    "--locked",
+    "--manifest-path",
+    "src/apps/acp/Cargo.toml",
+    "--target-dir",
     targetDirectory,
-    ...(triple ? [triple] : []),
-    debug ? "debug" : "release",
-    `agent-hud-engine${extension}`,
-  ),
-  join(output, `agent-hud-engine${extension}`),
-);
+  ],
+]) {
+  run("cargo", [
+    "build",
+    ...source,
+    ...(debug ? [] : ["--release"]),
+    ...(triple ? ["--target", triple] : []),
+  ]);
+  copyFileSync(
+    join(
+      targetDirectory,
+      ...(triple ? [triple] : []),
+      debug ? "debug" : "release",
+      `${name}${extension}`,
+    ),
+    join(output, `${name}${extension}`),
+  );
+}
 run(process.env.BUN_EXECUTABLE ?? "bun", [
   "build",
   "--compile",
@@ -61,5 +74,6 @@ run(process.env.BUN_EXECUTABLE ?? "bun", [
 ]);
 if (platform !== "windows") {
   chmodSync(join(output, "agent-hud-engine"), 0o755);
+  chmodSync(join(output, "agent-hud-acp"), 0o755);
   chmodSync(join(output, "agent-hud-mcp"), 0o755);
 }

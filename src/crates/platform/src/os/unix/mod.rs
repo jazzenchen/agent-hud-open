@@ -6,7 +6,7 @@ pub(crate) mod folders;
 mod pids;
 pub(crate) use files::{
     hook_configuration, hook_text, owned_by_user, owner_only, private_append, private_directory,
-    private_file, read_stdin, user_transcript,
+    private_file, read_stdin, small_file, user_transcript,
 };
 pub(crate) use pids::pid_runs;
 use std::{
@@ -149,6 +149,16 @@ pub(super) fn listening_ports(script: &str, pid: u32) -> Result<Vec<u16>, String
 /// The visible entries of `directory`, highest version number first:
 /// numbers within names compare by value, so 2.0.10 comes before 2.0.9
 /// (agent-hud-native-open ClaudeEngineLocator.newestFirst).
+/// Where Kimi Code's installer puts its command line: `bin/kimi` in its
+/// folder (`$KIMI_CODE_HOME`, else `~/.kimi-code`), before any `kimi` on
+/// `PATH`, which may be the older Kimi CLI.
+pub(super) fn kimi_code(home: &Path, env: &Environment) -> PathBuf {
+    environment_value(env, "KIMI_CODE_HOME")
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".kimi-code"))
+        .join("bin/kimi")
+}
 pub(super) fn newest(directory: &Path) -> Vec<PathBuf> {
     let mut entries = std::fs::read_dir(directory)
         .into_iter()

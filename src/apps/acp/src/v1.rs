@@ -1,0 +1,210 @@
+//! Protocol v1: the response to a `session/prompt` comes when its turn ends.
+use crate::{
+    agents::Jobs,
+    link::{choice_kind, lock, wire_name, Link},
+    turns::{self, open_error},
+    wire::{AcpError, PermissionAsk, PermissionChoice},
+};
+use agent_client_protocol::{
+    schema::ProtocolVersion,
+    v1::{schema, ConnectionTo, Responder},
+    Agent, Client, DynConnectTo, Error,
+};
+use futures::{
+    channel::oneshot,
+    future::{self, BoxFuture, Either},
+    FutureExt,
+};
+use std::{
+    collections::HashMap,
+    future::Future,
+    path::Path,
+    sync::{Arc, Mutex},
+};
+
+/// Who waits for the turn in a session, by its id, to show itself.
+type Unshown = Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>;
+
+/// The agent at the other end of a v1 connection.
+#[derive(Clone)]
+struct Peer {
+    link: Link,
+    cx: ConnectionTo<Agent>,
+    unshown: Unshown,
+    /// It offers `session/resume`.
+    resume: bool,
+    /// It offers `session/load`.
+    load: bool,
+    /// It offers `session/close`.
+    close: bool,
+}
+
+/// Serves `jobs` over a v1 connection until none are left.
+pub async fn serve(
+    link: &Link,
+    transport: DynConnectTo<Client>,
+    jobs: &mut Jobs,
+) -> Result<(), Error> {
+    let unshown = Unshown::default();
+    let (updated, asked, asking) = (unshown.clone(), unshown.clone(), link.clone());
+    Client
+        .v1()
+        .name("agent-hud")
+        .on_receive_notification(
+            async move |notification: schema::SessionNotification, _cx: ConnectionTo<Agent>| {
+                if in_turn(&notification.update) {
+                    shown(&updated, &notification.session_id.to_string());
+                }
+                Ok(())
+            },
+            agent_client_protocol::on_receive_notification!(),
+        )
+        .on_receive_request(
+            async move |request: schema::RequestPermissionRequest,
+                        responder: Responder<schema::RequestPermissionResponse>,
+                        cx: ConnectionTo<Agent>| {
+                let call = request.tool_call.fields;
+                let options = request.options.iter().map(|option| PermissionChoice {
+                    id: option.option_id.to_string(),
+                    name: option.name.clone(),
+                    kind: choice_kind(&option.kind),
+                });
+                let ask = PermissionAsk {
+                    client: asking.client.to_string(),
+                    session: request.session_id.to_string(),
+                    title: call.title.unwrap_or_default(),
+                    kind: call.kind.as_ref().and_then(wire_name),
+                    input: call.raw_input.unwrap_or_default(),
+                    options: options.collect(),
+                };
+                shown(&asked, &ask.session);
+                // The person can take minutes, and the connection must keep
+                // reading meanwhile.
+                let chosen = asking.ask(ask, responder.cancellation());
+                cx.spawn(async move {
+                    let outcome = match chosen.await {
+                        Some(id) => schema::RequestPermissionOutcome::Selected(
+                            schema::SelectedPermissionOutcome::new(id),
+                        ),
+                        None => schema::RequestPermissionOutcome::Cancelled,
+                    };
+                    let _ = responder.respond(schema::RequestPermissionResponse::new(outcome));
+                    Ok(())
+                })
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .connect_with(transport, async |cx: ConnectionTo<Agent>| {
+            let info = schema::Implementation::new("agent-hud", env!("CARGO_PKG_VERSION"));
+            let initialize = schema::InitializeRequest::new(ProtocolVersion::V1).client_info(info);
+            let agent = cx
+                .send_request(initialize)
+                .block_task()
+                .await?
+                .agent_capabilities;
+            let peer = Peer {
+                link: link.clone(),
+                cx,
+                unshown,
+                resume: agent.session_capabilities.resume.is_some(),
+                load: agent.load_session,
+                close: agent.session_capabilities.close.is_some(),
+            };
+            turns::serve(peer, jobs).await
+        })
+        .await
+}
+
+/// The turn in `session` showed itself, so the agent took its prompt.
+fn shown(unshown: &Unshown, session: &str) {
+    let shown = lock(unshown).remove(session);
+    let _ = shown.map(|shown| shown.send(()));
+}
+
+/// Whether `update` is part of a turn. An agent sends the others at any
+/// time, as when it opens a session.
+fn in_turn(update: &schema::SessionUpdate) -> bool {
+    use schema::SessionUpdate::*;
+    matches!(
+        update,
+        UserMessageChunk(_)
+            | AgentMessageChunk(_)
+            | AgentThoughtChunk(_)
+            | ToolCall(_)
+            | ToolCallUpdate(_)
+            | Plan(_)
+    )
+}
+
+impl turns::Peer for Peer {
+    fn link(&self) -> &Link {
+        &self.link
+    }
+
+    fn spawn(
+        &self,
+        task: impl Future<Output = Result<(), Error>> + Send + 'static,
+    ) -> Result<(), Error> {
+        self.cx.spawn(task)
+    }
+
+    async fn gone(&self) {
+        self.cx.incoming_closed().await;
+    }
+
+    async fn make(&self, folder: &Path) -> Result<String, AcpError> {
+        let make = schema::NewSessionRequest::new(folder);
+        match self.cx.send_request(make).block_task().await {
+            Ok(made) => Ok(made.session_id.to_string()),
+            Err(error) => Err(AcpError::Failed(error.to_string())),
+        }
+    }
+
+    /// With resume, else load, which replays the session's history before
+    /// it answers.
+    async fn open(&self, session: &str, folder: &Path) -> Result<(), AcpError> {
+        let session = session.to_owned();
+        let opened = if self.resume {
+            let resume = schema::ResumeSessionRequest::new(session, folder);
+            self.cx.send_request(resume).block_task().await.map(drop)
+        } else if self.load {
+            let load = schema::LoadSessionRequest::new(session, folder);
+            self.cx.send_request(load).block_task().await.map(drop)
+        } else {
+            let client = &self.link.client;
+            return Err(AcpError::Unsupported(format!(
+                "{client} cannot open an existing session"
+            )));
+        };
+        opened.map_err(|error| open_error(self.link.command(), error))
+    }
+
+    /// The agent answers a prompt only when its turn ends. It took one once
+    /// the turn shows itself, or when it has not turned it down after
+    /// `Link::quiet`.
+    async fn prompt(&self, session: &str, text: &str) -> Result<BoxFuture<'static, ()>, Error> {
+        // Waited for from before it is sent, so nothing shown is missed, and
+        // not from before that: a history replayed meanwhile is no turn.
+        let (show, shown) = oneshot::channel();
+        lock(&self.unshown).insert(session.to_owned(), show);
+        let prompt = schema::PromptRequest::new(session.to_owned(), vec![text.into()]);
+        // Kept until it ends: dropped, it would cancel the prompt.
+        let turn = self.cx.send_request(prompt).block_task().boxed();
+        let quiet = async_io::Timer::after(self.link.quiet());
+        let answer = future::select(turn, future::select(shown, quiet)).await;
+        // What the turn showed was handled before its answer came.
+        let unshown = lock(&self.unshown).remove(session).is_some();
+        match answer {
+            Either::Left((Err(error), _)) if unshown => Err(error),
+            Either::Left(_) => Ok(future::ready(()).boxed()),
+            Either::Right((_, turn)) => Ok(turn.map(drop).boxed()),
+        }
+    }
+
+    async fn close(&self, session: &str) {
+        if self.close {
+            let close = schema::CloseSessionRequest::new(session.to_owned());
+            let _ = self.cx.send_request(close).block_task().await;
+        }
+    }
+}

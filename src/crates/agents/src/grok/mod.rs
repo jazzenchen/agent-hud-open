@@ -65,6 +65,7 @@ pub static CLI: Agent = Agent {
     channel: None,
     program: None,
     replies: None,
+    acp: None,
     turns: None,
     items: None,
     sources: crate::everywhere(&CLI_SOURCES),
@@ -80,6 +81,7 @@ pub static BOT: Agent = Agent {
     channel: None,
     program: None,
     replies: None,
+    acp: None,
     turns: None,
     items: None,
     sources: PerOs {

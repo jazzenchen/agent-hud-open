@@ -76,6 +76,7 @@ mod tests {
 
     fn unattended_under(program: &str, arguments: &[&str]) -> bool {
         let ancestors = [Ancestor {
+            pid: None,
             executable: PathBuf::from(program),
             resolved: Some(PathBuf::from(program)),
             arguments: arguments.iter().map(|s| (*s).to_owned()).collect(),
@@ -87,6 +88,7 @@ mod tests {
             ancestors: &ancestors,
             env: &env,
             installed: &installed,
+            system: &crate::process::Unread,
         })
     }
 

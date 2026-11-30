@@ -98,12 +98,16 @@ pub fn parse_event(
             ) {
                 return Ok(None);
             }
-            let Some(session) = text(&payload["session_id"]) else {
+            let session = match hooks.session {
+                Some(session) => session(payload),
+                None => text(&payload["session_id"]).map(str::to_owned),
+            };
+            let Some(session) = session else {
                 return Ok(None);
             };
             Ok(Some(event(
                 source,
-                session,
+                &session,
                 now_ms,
                 "origin",
                 json!({"eventName":payload["hook_event_name"],"cwd":payload["cwd"].as_str()}),

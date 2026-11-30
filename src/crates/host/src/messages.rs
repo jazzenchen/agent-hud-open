@@ -11,7 +11,7 @@
 use crate::service::fair::Fair;
 use crate::{activity, backend::Backend, extension::Delivery, tools::Published};
 use agent_hud_messaging::{
-    Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns, QUERY_BUSY,
+    hand_over, Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns, QUERY_BUSY,
     QUERY_WAIT_MS,
 };
 use agent_hud_runtime::delivery::{Handoffs, LocalClients, SessionStarts};
@@ -49,6 +49,8 @@ pub(crate) struct AgentMessages {
     /// calls that wait on it (Open #192).
     delivered: Condvar,
     conversations: Option<Arc<dyn Turns>>,
+    /// The senders in use: the product's, or the host's own.
+    clients: Arc<LocalClients>,
     own: Option<Arc<Own>>,
     backend: Weak<Fair<Backend>>,
     published: Published,
@@ -57,17 +59,20 @@ pub(crate) struct AgentMessages {
 
 impl AgentMessages {
     /// Agent messages over the product's senders, else the host's own in
-    /// `data` (the app's data folder; the demo's own folder in the demo).
+    /// `data` (the app's data folder; the demo's own folder in the demo),
+    /// which put the permission requests of what they drive over ACP to the
+    /// person as `requests`.
     pub(crate) fn start(
         app: &tauri::AppHandle,
         backend: Weak<Fair<Backend>>,
         published: Published,
         product: Option<Delivery>,
         data: PathBuf,
+        requests: agent_hud_runtime::Requests,
     ) -> Result<Arc<Self>, String> {
         let (delivery, own) = match product {
             Some(delivery) => (delivery, None),
-            None => own_delivery(app, data)?,
+            None => own_delivery(app, data, requests)?,
         };
         let places = Places {
             codex_data: delivery.starts.codex_data.clone(),
@@ -76,7 +81,9 @@ impl AgentMessages {
         };
         let starts = SessionStarts::new(delivery.starts, delivery.start_receipts)
             .map_err(|error| error.to_string())?
-            .with_deepseek_channel(delivery.clients.deepseek_channel());
+            .with_deepseek_channel(delivery.clients.deepseek_channel())
+            .with_acp(delivery.clients.acp());
+        let clients = delivery.clients.clone();
         let flights = app.clone();
         let messaging = Messaging::new(
             &delivery.directory,
@@ -90,6 +97,7 @@ impl AgentMessages {
             messaging: Mutex::new(messaging),
             delivered: Condvar::new(),
             conversations: delivery.conversations,
+            clients,
             own,
             backend,
             published,
@@ -185,7 +193,7 @@ impl AgentMessages {
     /// the messages that still wait for something while the group is on.
     /// While a call holds the messages (a slow send, say), this round is
     /// skipped rather than waited for; the next comes 5 seconds later.
-    fn look(&self) {
+    fn look(self: &Arc<Self>) {
         if let Some(own) = &self.own {
             let _ = own.clients.maintain(SystemTime::now());
             own.handoffs
@@ -219,16 +227,11 @@ impl AgentMessages {
         if planned.is_empty() {
             return;
         }
-        let delivered = planned
-            .iter()
-            .map(|pending| deliver(pending, now))
-            .collect::<Vec<_>>();
-        let mut messaging = self.lock();
-        for (pending, delivered) in planned.into_iter().zip(delivered) {
-            let _ = messaging.finish(pending, delivered);
-        }
-        drop(messaging);
-        self.delivered.notify_all();
+        let owner = Arc::clone(self);
+        hand_over(planned, now, deliver, move |pending, delivered| {
+            let _ = owner.lock().finish(pending, delivered);
+            owner.delivered.notify_all();
+        });
     }
 
     /// What the last pass published: never behind a pass under way.
@@ -284,6 +287,8 @@ impl AgentMessages {
             let _ = stop.send(());
             let _ = thread.join();
         }
+        // Closes the sessions open over ACP and ends the ACP helper.
+        self.clients.stop();
     }
 }
 

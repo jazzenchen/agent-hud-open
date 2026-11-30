@@ -78,7 +78,7 @@ fn concurrent_account_callbacks_keep_the_newest_report() {
     let directory = data.join("hooks/inbox");
     prepare(&data.join("hooks")).unwrap();
     prepare(&directory).unwrap();
-    let lock = account_lock(&directory).unwrap();
+    let lock = lock(&directory, ACCOUNT_LOCK).unwrap();
     let (started_tx, started_rx) = mpsc::channel();
     let (done_tx, done_rx) = mpsc::channel();
     let at = now_ms() - 1_000;
@@ -124,9 +124,144 @@ fn concurrent_account_callbacks_keep_the_newest_report() {
     let (event, _) = read(&records[0]).unwrap();
     assert_eq!(event.at_ms, at + 15);
     assert_eq!(event.data["sample"], 15);
-    assert!(changed_paths(
-        &directory,
-        Ok(Event::new(EventKind::Any).add_path(directory.join(ACCOUNT_LOCK)))
-    )
-    .is_none());
+    for lock in [ACCOUNT_LOCK, STANDING_LOCK] {
+        let event = Event::new(EventKind::Any).add_path(directory.join(lock));
+        assert!(changed_paths(&directory, Ok(event)).is_none(), "{lock}");
+    }
+}
+
+mod standings {
+    use super::super::*;
+    use agent_hud_agents::acp::standing::{Hook, Prompted, Runner};
+    use serde_json::json;
+
+    const KIMI: (&str, &str) = ("kimi", "kimi:session_1:main");
+
+    fn hook(runner: Runner) -> Hook {
+        Hook {
+            id: None,
+            runner: Some(runner),
+            process: Some("7@1".into()),
+        }
+    }
+
+    /// Whether the session is proven, its latest prompt come at `at`.
+    fn proven(data: &Path, session: (&str, &str), at: i64) -> bool {
+        standing(data, session).proven(&Prompted {
+            at: Some(at),
+            desktop_at: None,
+        })
+    }
+
+    #[test]
+    fn a_sessions_standing_is_kept_on_disk_and_is_its_own() {
+        let root = tempfile::tempdir().unwrap();
+        let (data, now) = (root.path().join("data"), now_ms());
+        assert!(!proven(&data, KIMI, now), "none is kept");
+        note_turn(&data, KIMI, Event::Began(hook(Runner::Cli)), now).unwrap();
+        // Another process notes the turn's end, from what the first kept.
+        let ended = Event::Ended(Hook {
+            id: None,
+            runner: None,
+            process: Some("7@1".into()),
+        });
+        note_turn(&data, KIMI, ended, now + 1).unwrap();
+        assert!(proven(&data, KIMI, now));
+        for other in [
+            ("kimi", "kimi:session_2:main"),
+            ("claude", "kimi:session_1:main"),
+        ] {
+            assert!(!proven(&data, other, now), "{other:?}");
+        }
+        note_turn(&data, KIMI, Event::Ended(hook(Runner::Other)), now + 2).unwrap();
+        assert!(!proven(&data, KIMI, now));
+    }
+
+    /// What says where a session started, whenever it comes and whatever it
+    /// says, is no proof and takes none away; nor does it have to come.
+    #[test]
+    fn no_origin_changes_whose_a_session_is() {
+        let root = tempfile::tempdir().unwrap();
+        let now = now_ms();
+        for (runner, expected) in [(Runner::Cli, true), (Runner::Other, false)] {
+            let data = root.path().join(format!("{runner:?}"));
+            note_turn(&data, KIMI, Event::Began(hook(runner)), now).unwrap();
+            note_turn(&data, KIMI, Event::Ended(hook(runner)), now + 10).unwrap();
+            assert_eq!(proven(&data, KIMI, now), expected, "none came");
+            for (event_name, host, surface, at) in [
+                // A session's start, where there is no lock yet.
+                ("SessionStart", "unsupported", None, now + 20),
+                // The same prompt's, done after the one that reports it.
+                ("UserPromptSubmit", "unsupported", None, now + 5),
+                (
+                    "UserPromptSubmit",
+                    "desktop",
+                    Some("desktop:kimi"),
+                    now + 30,
+                ),
+                ("UserPromptSubmit", "cli", Some("cli:iterm"), now + 40),
+            ] {
+                let origin = HookEvent {
+                    source: KIMI.0.into(),
+                    session_id: KIMI.1.into(),
+                    at_ms: at,
+                    kind: "origin".into(),
+                    data: json!({"eventName":event_name,"host":host,"surface":surface}),
+                };
+                record_event(&data, &origin).unwrap();
+                assert_eq!(proven(&data, KIMI, now), expected, "{event_name} {host}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_standing_that_cannot_be_read_or_is_old_proves_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let (data, now) = (root.path().join("data"), now_ms());
+        let month = 30 * 86_400_000;
+        note_turn(
+            &data,
+            KIMI,
+            Event::Ended(hook(Runner::Cli)),
+            now - month + 60_000,
+        )
+        .unwrap();
+        assert!(proven(&data, KIMI, now - month));
+        note_turn(
+            &data,
+            ("kimi", "old"),
+            Event::Ended(hook(Runner::Cli)),
+            now - month,
+        )
+        .unwrap();
+        assert!(!proven(&data, ("kimi", "old"), now - month));
+        let path = data
+            .join("hooks/inbox")
+            .join(format!("{}.json", key(&standing_record(KIMI.0, KIMI.1))));
+        for spoilt in ["", "{", "[]"] {
+            fs::write(&path, spoilt).unwrap();
+            assert!(!proven(&data, KIMI, now - month), "{spoilt}");
+        }
+        // The next turn proves it again.
+        note_turn(&data, KIMI, Event::Ended(hook(Runner::Cli)), now).unwrap();
+        assert!(proven(&data, KIMI, now));
+    }
+
+    /// Many hooks at once each add to what the others kept.
+    #[test]
+    fn notes_made_at_once_are_all_kept() {
+        let root = tempfile::tempdir().unwrap();
+        let (data, now) = (root.path().join("data"), now_ms());
+        note_turn(&data, KIMI, Event::Ended(hook(Runner::Cli)), now).unwrap();
+        std::thread::scope(|scope| {
+            for n in 0..16 {
+                let data = &data;
+                scope.spawn(move || match n {
+                    7 => note_turn(data, KIMI, Event::Ended(hook(Runner::Other)), now + 1),
+                    _ => note_turn(data, KIMI, Event::Sent, now + n),
+                });
+            }
+        });
+        assert!(!proven(&data, KIMI, now), "{:?}", standing(&data, KIMI));
+    }
 }

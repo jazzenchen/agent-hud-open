@@ -1,7 +1,8 @@
 pub(crate) use super::unix::folders::{is_reparse_point, link_folder, other_volume};
 pub(crate) use super::unix::{
     engine_command, environment_value, hook_configuration, hook_text, is_shell, owned_by_user,
-    owner_only, private_append, private_directory, private_file, read_stdin, user_transcript,
+    owner_only, private_append, private_directory, private_file, read_stdin, small_file,
+    user_transcript,
 };
 use super::{joined_path, path_entries, Environment, ProcessInfo};
 use std::{
@@ -21,7 +22,8 @@ pub(crate) use apps::{activate_app, app_running, launch_app, ACTIVATES_APPS};
 pub use launch_services::registered_applications;
 pub(crate) use launch_services::{default_browser, registered_bundle, registered_url};
 pub(crate) use process::{
-    app_ancestors, codex_cli_on_port, parent_processes, process_runs, process_start, terminal_io,
+    app_ancestors, codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start,
+    terminal_io,
 };
 pub(crate) use secrets::stored_secret;
 /// Darwin exposes another process's environment through KERN_PROCARGS2.
@@ -107,6 +109,9 @@ pub(crate) fn spawn(command: &mut Command) -> std::io::Result<std::process::Chil
 }
 pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
     let mut paths = Vec::new();
+    if name == "kimi" {
+        paths.push(super::unix::kimi_code(home, env));
+    }
     // WorkBuddy's key is read only by the WorkBuddy app itself, never by
     // whatever else on PATH carries the name.
     if name == "workbuddy-app" {

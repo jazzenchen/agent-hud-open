@@ -1,6 +1,6 @@
 use super::{
     file_age, identity, millis, valid_name, write_json, write_private, PromptState, Refusal,
-    CHECK_IN_LIFETIME, PROMPT_LIFETIME, SCRIPT,
+    CHECK_IN_LIFETIME, CLAIM_LIFETIME, PROMPT_LIFETIME, SCRIPT,
 };
 use agent_hud_agents::access::By;
 use serde_json::{json, Value};
@@ -265,7 +265,8 @@ impl ClaudeChannel {
     }
 
     /// Removes check-ins older than a day, and words taken a minute ago or
-    /// older than an hour.
+    /// older than an hour. Words a sender claimed and has not handed over or
+    /// given back yet stay for `CLAIM_LIFETIME`.
     pub fn sweep(&self, now: SystemTime) {
         if let Ok(files) = fs::read_dir(self.directory.join("sessions")) {
             for entry in files.flatten() {
@@ -281,11 +282,18 @@ impl ClaudeChannel {
                     for entry in files.flatten() {
                         let path = entry.path();
                         let age = file_age(&path, now);
-                        let taken = fs::read(&path)
+                        let value = fs::read(&path)
                             .ok()
                             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-                            .is_some_and(|value| value.get("takenAt").is_some());
-                        if age > PROMPT_LIFETIME || (taken && age > Duration::from_secs(60)) {
+                            .unwrap_or_default();
+                        let taken = value.get("takenAt").is_some();
+                        let claimed = value["claimed"] == true && value.get("startedAt").is_none();
+                        let kept = if claimed {
+                            CLAIM_LIFETIME
+                        } else {
+                            Duration::from_secs(60)
+                        };
+                        if age > PROMPT_LIFETIME || (taken && age > kept) {
                             let _ = fs::remove_file(path);
                         }
                     }

@@ -1,7 +1,8 @@
 pub(crate) use super::unix::folders::{is_reparse_point, link_folder, other_volume};
 pub(crate) use super::unix::{
     engine_command, environment_value, hook_configuration, hook_text, is_shell, owned_by_user,
-    owner_only, private_append, private_directory, private_file, read_stdin, user_transcript,
+    owner_only, private_append, private_directory, private_file, read_stdin, small_file,
+    user_transcript,
 };
 use super::{config_home, data_home, joined_path, path_entries, Environment, ProcessInfo};
 use std::{
@@ -15,7 +16,7 @@ mod process;
 mod secrets;
 pub(crate) use apps::{activate_app, app_running, launch_app, ACTIVATES_APPS};
 pub(crate) use process::{
-    codex_cli_on_port, parent_processes, process_runs, process_start, terminal_io,
+    codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,
 };
 /// No application bundles here: an MCP call is matched by its own parent.
 pub(crate) fn app_ancestors(_pid: u32) -> Vec<u32> {
@@ -137,12 +138,16 @@ pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> V
         .map(PathBuf::from)
         .to_vec();
     }
-    let mut paths = vec![
+    let mut paths = Vec::new();
+    if name == "kimi" {
+        paths.push(super::unix::kimi_code(home, env));
+    }
+    paths.extend([
         home.join(".local/bin").join(name),
         home.join(".bun/bin").join(name),
         home.join(".claude/local").join(name),
         PathBuf::from("/usr/local/bin").join(name),
-    ];
+    ]);
     if name == "claude" {
         paths.extend(super::unix::newest(
             &home.join(".local/share/claude/versions"),

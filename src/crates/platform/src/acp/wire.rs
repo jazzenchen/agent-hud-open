@@ -1,0 +1,173 @@
+//! What Agent HUD and its ACP helper (`agent-hud-acp`) say to each other:
+//! one JSON object a line, orders on the helper's standard input and events
+//! on its standard output. Each side's first line is its hello, and each
+//! refuses a hello that names another protocol. The two share no crate, so
+//! this file is kept the same word for word in both (the app's
+//! `src/crates/platform/src/acp/wire.rs`, the helper's
+//! `src/apps/acp/src/wire.rs`); a test of the app's compares them.
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{collections::BTreeMap, path::PathBuf};
+
+/// Raised with every change the other side could misread.
+pub const PROTOCOL: u32 = 1;
+
+/// From the app to the helper.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Order {
+    /// The first line. `grace_ms` is how long an agent's process stays up
+    /// after its last order.
+    Hello { protocol: u32, grace_ms: u64 },
+    /// A new session in `folder` with `text` as its first prompt. The reply
+    /// is the session's id, once the agent took the prompt.
+    Start {
+        id: u64,
+        command: AgentCommand,
+        folder: PathBuf,
+        text: String,
+    },
+    /// `text` into the existing `session`, opened in `folder` for it.
+    /// Replied to once the agent took it.
+    Send {
+        id: u64,
+        command: AgentCommand,
+        session: String,
+        folder: PathBuf,
+        text: String,
+    },
+    /// The app waits no longer for the order `id`, which gets its reply at
+    /// once. `Failed` when its words had not left for the agent, or it had
+    /// turned them down: they never leave again. `Uncertain` otherwise.
+    GiveUp { id: u64 },
+    /// The person's answer to `Event::Ask`: an option's id, or null to
+    /// cancel the request.
+    Answer { ask: u64, option: Option<String> },
+    /// Close every open session, end every agent and exit. The end of the
+    /// input means the same.
+    Stop,
+}
+
+/// From the helper to the app.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Event {
+    /// The first line.
+    Hello { protocol: u32 },
+    /// What became of the order `id`. Each start and send gets one.
+    Reply {
+        id: u64,
+        #[serde(flatten)]
+        outcome: Outcome,
+    },
+    /// A permission request to put to the person.
+    Ask {
+        ask: u64,
+        #[serde(flatten)]
+        question: PermissionAsk,
+    },
+    /// Nobody waits for that answer any more: the agent withdrew its
+    /// request, or its connection ended.
+    Withdrawn { ask: u64 },
+    /// Whether a turn Agent HUD sent runs in a session, which is open in
+    /// the agent meanwhile. It is sent before the reply to the order.
+    Running {
+        client: String,
+        session: String,
+        running: bool,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Outcome {
+    /// A started session's id; nothing for a send.
+    Ok(Option<String>),
+    Error(AcpError),
+}
+
+/// How to run an agent's protocol server, such as `kimi acp`, and to
+/// understand it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentCommand {
+    /// The agent's provider id ("kimi"): one process serves each.
+    pub client: String,
+    pub executable: PathBuf,
+    pub arguments: Vec<String>,
+    /// Added to Agent HUD's own environment.
+    pub environment: BTreeMap<String, String>,
+    /// How the agent says that another of its processes changed a session
+    /// since it was opened, and that it took nothing.
+    pub stale: ErrorMark,
+    /// The same, that the session is busy: another of its processes has it,
+    /// or a turn runs there.
+    pub in_use: ErrorMark,
+}
+
+/// How one of an agent's own errors is told, as the protocol has no code for
+/// it: by the code in its data, one of `codes`, or by a text of its that
+/// holds all `words`, which are in lower case. One with neither marks no
+/// error.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ErrorMark {
+    pub codes: Vec<String>,
+    pub words: Vec<String>,
+}
+
+/// Why an agent did not take a session or a message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "words", rename_all = "camelCase")]
+pub enum AcpError {
+    /// The session is busy: another instance of the agent has it, or a turn
+    /// runs there; the agent's words.
+    InUse(String),
+    /// It cannot be done here: the agent offers no way to open an existing
+    /// session, say, or this copy of Agent HUD has no ACP helper.
+    Unsupported(String),
+    /// It was not done, as the agent or the helper reported, or it never
+    /// left for the agent.
+    Failed(String),
+    /// Nobody can tell whether the agent took it: its words may have left,
+    /// and no answer came. It must not be sent again.
+    Uncertain(String),
+}
+
+/// A tool call the agent wants the person to allow or refuse.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PermissionAsk {
+    pub client: String,
+    pub session: String,
+    pub title: String,
+    /// The tool's kind as the protocol names it ("execute", "edit"), when given.
+    pub kind: Option<String>,
+    /// The tool's input as the agent reports it, or null.
+    pub input: Value,
+    pub options: Vec<PermissionChoice>,
+}
+
+/// One answer the agent offers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionChoice {
+    pub id: String,
+    pub name: String,
+    pub kind: ChoiceKind,
+}
+
+/// What choosing an option does, as the agent labels it: the names are the
+/// Agent Client Protocol's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChoiceKind {
+    AllowOnce,
+    AllowAlways,
+    RejectOnce,
+    RejectAlways,
+    /// A kind of the agent's own, which protocol v2 allows: its wire name.
+    #[serde(untagged)]
+    Other(String),
+}

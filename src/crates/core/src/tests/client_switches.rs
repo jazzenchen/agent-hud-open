@@ -108,3 +108,38 @@ fn a_client_split_off_starts_from_its_agents_switch() {
     assert_eq!(client(&snapshot, "codex")["enabled"], true);
     assert_eq!(client(&snapshot, "codex-desktop")["enabled"], false);
 }
+
+/// Turning off answering in the HUD hides a client's requests, but not one
+/// only the HUD can answer (`hudOnly`).
+#[test]
+fn a_request_only_the_hud_can_answer_is_shown_while_answering_is_off() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut backend = fixture(temp.path());
+    let requests = backend.requests();
+    let at = Utc::now().timestamp_millis();
+    let mut tickets = Vec::new();
+    for (id, hud_only) in [("hook", false), ("acp", true)] {
+        let view = json!({"source":"kimi","kind":"permission","sessionId":"kimi:s:main","hudOnly":hud_only});
+        tickets.push(requests.register_native(id.into(), view, at).unwrap());
+    }
+    let shown = |snapshot: &Value| {
+        let approvals = snapshot["approvals"].as_array().unwrap().iter();
+        approvals.map(|card| card["id"].clone()).collect::<Vec<_>>()
+    };
+    let snapshot = backend.request("snapshot", json!({})).unwrap();
+    assert_eq!(shown(&snapshot), ["hook", "acp"]);
+    for (key, off, on) in [
+        ("answerInHud", json!(false), json!(true)),
+        // Off for each of the agent's clients: no session says whose it is.
+        ("answerOff", json!(["kimi", "kimi-desktop"]), json!([])),
+    ] {
+        backend
+            .request("set_setting", json!({"key":key,"value":off}))
+            .unwrap();
+        let snapshot = backend.request("snapshot", json!({})).unwrap();
+        assert_eq!(shown(&snapshot), ["acp"], "{key}");
+        backend
+            .request("set_setting", json!({"key":key,"value":on}))
+            .unwrap();
+    }
+}

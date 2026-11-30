@@ -26,6 +26,7 @@ pub static AGENT: Agent = Agent {
     channel: None,
     program: None,
     replies: None,
+    acp: None,
     turns: None,
     items: None,
     sources: crate::everywhere(&[]),

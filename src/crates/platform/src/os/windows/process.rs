@@ -318,6 +318,12 @@ pub(crate) fn process_start(pid: i32) -> Option<i64> {
     creation_unix_seconds(handle.0)
 }
 
+/// Not read on Windows yet: no client's hooks whose process is told by it
+/// (Kimi Code's) are launched here.
+pub(crate) fn process_stamp(_pid: u32) -> Option<String> {
+    None
+}
+
 /// Not asked on Windows yet: no process counts as reading a terminal, so a
 /// hook that waits only beside one leaves at once.
 pub(crate) fn terminal_io(_pid: i32) -> bool {

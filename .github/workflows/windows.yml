@@ -32,6 +32,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+          # The ACP helper (src/apps/acp) is a workspace of its own.
+          workspaces: |
+            .
+            src/apps/acp
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: pnpm run check:platform
@@ -48,6 +52,11 @@ jobs:
           cargo clippy --workspace --tests --locked -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --workspace --locked --no-fail-fast
+      - name: Check and test the ACP helper
+        run: |
+          cargo clippy --manifest-path src/apps/acp/Cargo.toml --tests --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src/apps/acp/Cargo.toml --locked --no-fail-fast
       - name: Build Windows NSIS installer
         run: pnpm run build:windows -- --bundle
       - name: Record installer provenance and checksum

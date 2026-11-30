@@ -72,6 +72,7 @@ pub static AGENT: Agent = Agent {
     channel: None,
     program: Some("claude"),
     replies: Some(&REPLIES),
+    acp: None,
     turns: Some(&transcript::TURNS),
     items: Some(&transcript::ITEMS),
     sources: crate::everywhere(&SOURCES),

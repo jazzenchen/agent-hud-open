@@ -2,7 +2,7 @@
 //! the app's language.
 use super::journal::Party;
 use agent_hud_core::l10n::{fill, tr_in, Language};
-use agent_hud_platform::delivery::{Basis, PromptForm, Use};
+use agent_hud_platform::delivery::{acp, Basis, PromptForm, Provider, Use};
 use agent_hud_platform::repo::Commit;
 
 mod delivery;
@@ -31,6 +31,13 @@ fn client(client: &str) -> &'static str {
         "grok-bot" => "Grok Bot",
         _ => "Codex",
     }
+}
+
+/// A client as a start names it: of one Agent HUD drives over ACP, the
+/// command line alone is started (Kimi Code CLI).
+fn started(which: &str) -> &'static str {
+    let driven = Provider::parse(which).filter(|provider| provider.over_acp());
+    driven.map_or_else(|| client(which), acp::name)
 }
 
 /// Agent HUD's send_message as the recipient's client names it to its model.
@@ -219,7 +226,18 @@ pub fn limit(language: Language, limit: u32) -> String {
 pub fn cannot_start(language: Language, which: &str) -> String {
     fill(
         &tr_in(language, "Agent HUD cannot start a {{client}} session on this computer: its command line was not found, or there is no folder to start in."),
-        &[("client", &client(which))],
+        &[("client", &started(which))],
+    )
+}
+/// Agent HUD cannot drive the client over ACP now, for `reason`, a sentence
+/// of its own.
+pub fn acp_cannot_start(language: Language, which: &str, reason: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Agent HUD cannot start a {{client}} session now. {{reason}}",
+        ),
+        &[("client", &started(which)), ("reason", &reason)],
     )
 }
 /// The person turned the agent off in Agent HUD: the clipboard window offers

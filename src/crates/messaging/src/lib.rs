@@ -35,6 +35,7 @@ mod tests;
 mod tools;
 mod transcript;
 mod user;
+mod wake;
 mod words;
 
 pub use deliver::{Delivered, Pending, Step};
@@ -42,6 +43,7 @@ pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
 pub use user::{UserTarget, USER_CLIENTS};
+pub use wake::hand_over;
 
 use agent_hud_core::l10n::Language;
 use agent_hud_platform::delivery::{
@@ -190,6 +192,8 @@ pub struct Messaging {
     /// Deliveries under way with the lock let go: the relay's call, and the
     /// session the words go into (none for a new one).
     flying: Vec<(Option<String>, Option<(String, String)>)>,
+    /// The tries to open an idle session over ACP (`wake`).
+    wakes: wake::Wakes,
 }
 
 impl Messaging {
@@ -213,6 +217,7 @@ impl Messaging {
             given_up: Default::default(),
             extra_cache: ExtraCache::default(),
             flying: Vec::new(),
+            wakes: Default::default(),
         }
     }
 
@@ -284,9 +289,10 @@ impl Messaging {
     /// while the plugin's file still says it (its files go a minute after
     /// they are taken), and forgets messages older than a week.
     /// Whether any message still waits for something maintenance does: its
-    /// delivery to be captured, or its answer to be thrown back.
+    /// delivery to be captured, its answer to be thrown back, or its session
+    /// to be opened for it.
     pub fn waiting(&self) -> bool {
-        self.journal.pending()
+        self.journal.pending() || self.wakeable().next().is_some()
     }
     /// The 5-second look under the lock; the checks and follow-ups it plans
     /// are delivered with the lock let go, then `finish`ed.
@@ -320,6 +326,7 @@ impl Messaging {
         if changed {
             self.journal.save();
         }
+        self.plan_wakes(host, now, &mut planned);
         planned
     }
 }

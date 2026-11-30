@@ -34,6 +34,7 @@ pub static HOOKS: Hooks = Hooks {
     }),
     rewake: None,
     prefixed_sessions: false,
+    session: None,
     launch: PerOs {
         macos: Support::Verified(Launch::Command),
         windows: Support::Unverified(Launch::CommandArgs),

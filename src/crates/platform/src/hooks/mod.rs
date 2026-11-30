@@ -14,6 +14,8 @@ pub use clients::{launches_here, launches_on, os_name, system_name};
 mod completion;
 mod endpoint;
 mod entry;
+#[cfg(test)]
+mod hand_over_tests;
 mod inbox;
 mod install;
 pub mod mailbox;
@@ -45,7 +47,7 @@ use callback::wait_for_answer;
 const CLIENT_KEY: &str = "agentHudClient";
 pub(crate) use callback::{handed_event, settles_in_transcript};
 pub use entry::{entry, handle_with_io};
-pub use inbox::{record_delivery, record_event};
+pub use inbox::{note_turn, record_delivery, record_event, standing};
 pub use install::{apply_plan, install_plans, InstallContext, InstallPlan};
 pub(crate) use install::{target as settings_target, write_contents as write_settings};
 pub use statusline::account_reports;

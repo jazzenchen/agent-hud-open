@@ -221,6 +221,15 @@ impl SessionStarts {
             Err(error) => Err(error),
         }
     }
+    /// Whether a Harness session can start now: the plugin is installed, and
+    /// a Harness host runs it or the Desktop app is there to open.
+    pub(super) fn starts_deepseek(&self) -> bool {
+        self.deepseek.as_ref().is_some_and(|channel| {
+            channel.installed()
+                && (channel.hosted(std::time::SystemTime::now())
+                    || self.desktop(Provider::DeepSeek))
+        })
+    }
     pub(super) fn start_deepseek(
         &self,
         folder: &Path,

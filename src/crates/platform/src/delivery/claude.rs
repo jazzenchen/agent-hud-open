@@ -136,6 +136,28 @@ impl ClaudeChannel {
             Err(refusal) => Err(refusal.into()),
         }
     }
+    /// Who asked for the message `request` (`plugin::ClaudeChannel::asked_by`).
+    pub(super) fn asked_by(&self, key: &str, request: &str) -> By {
+        self.0.asked_by(key, request)
+    }
+    /// Claims the waiting message `request` for a sender that hands it
+    /// over itself (`plugin::ClaudeChannel::claim`): its text, or None.
+    pub(super) fn claim(
+        &self,
+        key: &str,
+        request: &str,
+        now: SystemTime,
+    ) -> Result<Option<String>> {
+        Ok(self.0.claim(key, request, now)?)
+    }
+    /// The session took what `claim` took for it.
+    pub(super) fn started(&self, key: &str, request: &str, now: SystemTime) -> Result<()> {
+        Ok(self.0.started(key, request, now)?)
+    }
+    /// Gives back what `claim` took: the session's own hook takes it again.
+    pub(super) fn put_back(&self, key: &str, request: &str) -> Result<()> {
+        Ok(self.0.put_back(key, request)?)
+    }
     pub fn sweep(&self, now: SystemTime) -> Result<()> {
         self.0.sweep(now);
         Ok(())

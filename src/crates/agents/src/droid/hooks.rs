@@ -65,6 +65,7 @@ pub static HOOKS: Hooks = Hooks {
     compaction: Some(Compaction { legacy_flag: None }),
     rewake: None,
     prefixed_sessions: true,
+    session: None,
     launch: PerOs {
         macos: Support::Unverified(Launch::Command),
         windows: Support::Unsupported("no verified Windows hook launch contract"),
@@ -367,6 +368,7 @@ mod tests {
                 ancestors: &ancestors,
                 env: &env,
                 installed: &installed,
+                system: &crate::process::Unread,
             })
         };
         assert!(run(&["droid", "exec", "--auto", "low", "fix it"]));

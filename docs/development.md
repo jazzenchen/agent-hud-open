@@ -9,6 +9,7 @@ src/
   apps/
     desktop/             React workspace + Tauri shell
     mcp/                 MCP server (stdio) for agents
+    acp/                 The ACP helper: drives agents over their protocol, a Cargo workspace of its own
   crates/
     agents/              One folder per client: descriptors, transcript parsers, account readers, hook formats
     core/                Portable ingestion, SQLite ledger, accounting, sessions and the snapshot
@@ -30,7 +31,7 @@ src/
   tooling/               Build entry points and repository checks
 ```
 
-The root holds workspace manifests, lockfiles, documentation and build configuration. Rust `core` does not depend on Tauri, Swift, React or system frameworks. OS-specific operations belong to `platform`; desktop and MCP do not implement their own transcript readers or state machines. The desktop embeds one `runtime`. MCP’s engine relay attaches to that running application’s local channel and never starts another collector; the browser development adapter uses a standalone engine.
+The root holds workspace manifests, lockfiles, documentation and build configuration. Rust `core` does not depend on Tauri, Swift, React or system frameworks. OS-specific operations belong to `platform`; desktop and MCP do not implement their own transcript readers or state machines. The desktop embeds one `runtime`. The ACP helper (`agent-hud-acp`) is the only program that links the Agent Client Protocol SDK. The SDK turns on `serde_json`'s `preserve_order`, and Cargo turns a feature on for every crate it builds together, so the helper has its own workspace and `Cargo.lock`: with it in the root one, Agent HUD's own JSON would no longer keep its keys sorted. It shares no crate with the app; they talk in lines of JSON (`wire.rs`, the same file on both sides, which a test compares). The app starts it with the first order and it ends with the app. MCP’s engine relay attaches to that running application’s local channel and never starts another collector; the browser development adapter uses a standalone engine.
 
 Every native app and standalone engine takes the data directory's exclusive
 lock before opening its database. A build that owns client hooks also takes
@@ -58,6 +59,7 @@ Demo is enabled only by the native process argument `--demo`. Without that argum
 ```sh
 pnpm run build             # React + MCP type/build checks
 pnpm run desktop:build     # Compile the Tauri executable; does not launch it
+pnpm run test:acp          # Test the ACP helper, which the root's cargo test leaves out
 pnpm --silent run mcp      # MCP stdio service; stdout is protocol-only
 ```
 

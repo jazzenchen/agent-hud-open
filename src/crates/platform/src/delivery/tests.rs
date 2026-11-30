@@ -441,6 +441,7 @@ fn claude_unavailable_receipt_recovers_without_retrying_other_failures() {
                     at_ms: millis(SystemTime::now()),
                     reason: Some(reason),
                 },
+                settled: false,
             },
             true,
         )

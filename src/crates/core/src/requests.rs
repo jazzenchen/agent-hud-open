@@ -55,6 +55,9 @@ struct Pending {
     content: Content,
     created_ms: i64,
     deadline_ms: i64,
+    /// It waits the time the person set (`approvalWaitMinutes`): a hook,
+    /// which holds its client, or a native card registered held.
+    timed: bool,
     sender: mpsc::Sender<Option<Value>>,
 }
 pub struct Ticket {
@@ -113,6 +116,7 @@ impl Requests {
                 content: Content::Hook(request),
                 created_ms: now_ms,
                 deadline_ms,
+                timed: true,
                 sender,
             });
             state.revision = state.revision.wrapping_add(1);
@@ -127,7 +131,18 @@ impl Requests {
     }
     /// Native adapters provide the standardized display and receive the user's
     /// standardized decision. Their source-specific reply remains in the adapter.
-    pub fn register_native(&self, id: String, mut view: Value, now_ms: i64) -> Option<Ticket> {
+    /// The client asks in its own window and keeps waiting there, so the card
+    /// stays until its adapter settles it (answered, or no longer asked).
+    pub fn register_native(&self, id: String, view: Value, now_ms: i64) -> Option<Ticket> {
+        self.native(id, view, now_ms, false)
+    }
+    /// A native card that waits only the time the person set, as a hook's
+    /// does: for a client with no window of its own to answer in (an agent
+    /// Agent HUD drives over ACP), whose request is then turned down.
+    pub fn register_native_held(&self, id: String, view: Value, now_ms: i64) -> Option<Ticket> {
+        self.native(id, view, now_ms, true)
+    }
+    fn native(&self, id: String, mut view: Value, now_ms: i64, timed: bool) -> Option<Ticket> {
         let (sender, response) = mpsc::channel();
         let ticket = {
             let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -150,16 +165,18 @@ impl Requests {
                     deadline_ms: now_ms,
                 });
             }
-            // The client asks in its own window and keeps waiting there, so the
-            // card stays until its adapter settles it (answered, or no longer
-            // asked); the wait time is for hooks, which hold the client.
-            let deadline_ms = NEVER;
+            let deadline_ms = if timed {
+                now_ms.saturating_add(state.hold_ms as i64)
+            } else {
+                NEVER
+            };
             view["id"] = Value::String(id.clone());
             state.pending.push_back(Pending {
                 id: id.clone(),
                 content: Content::Native(view),
                 created_ms: now_ms,
                 deadline_ms,
+                timed,
                 sender,
             });
             state.revision = state.revision.wrapping_add(1);
@@ -276,10 +293,8 @@ impl Requests {
                 false
             } else {
                 state.hold_ms = hold_ms;
-                for item in &mut state.pending {
-                    if matches!(item.content, Content::Hook(_)) {
-                        item.deadline_ms = item.created_ms.saturating_add(hold_ms as i64);
-                    }
+                for item in state.pending.iter_mut().filter(|item| item.timed) {
+                    item.deadline_ms = item.created_ms.saturating_add(hold_ms as i64);
                 }
                 true
             }
@@ -309,5 +324,30 @@ mod tests {
         assert_eq!(requests.next_deadline(), None);
         requests.settle_native("q");
         assert!(requests.views(24 * 3_600_000).is_empty());
+    }
+
+    /// A held card waits the time the person set, which a change re-times,
+    /// and is then taken away with no answer and never shown again.
+    #[test]
+    fn a_held_native_card_expires_after_the_wait_time() {
+        let requests = Requests::default();
+        requests.set_hold_ms(60_000);
+        let call = json!({"source":"kimi","kind":"permission"});
+        let ticket = requests
+            .register_native_held("k".into(), call.clone(), 1_000)
+            .unwrap();
+        assert_eq!(requests.deadline("k"), Some(61_000));
+        assert_eq!(requests.next_deadline(), Some(61_000));
+        requests.set_hold_ms(180_000);
+        assert_eq!(requests.next_deadline(), Some(181_000));
+        requests.expire(180_999);
+        assert_eq!(requests.views(180_999).len(), 1);
+        requests.expire(181_000);
+        assert!(requests.views(181_000).is_empty());
+        assert_eq!(ticket.response.try_recv(), Ok(None));
+        assert_eq!(requests.next_deadline(), None);
+        assert!(requests
+            .register_native_held("k".into(), call, 2_000)
+            .is_none());
     }
 }

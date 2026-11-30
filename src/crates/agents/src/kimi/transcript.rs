@@ -48,6 +48,13 @@ impl Log {
                     self.cwd = Some(cwd.to_owned());
                 }
             } else if kind == "turn.prompt" && agent == "main" {
+                let desktop = typed_in_desktop(v);
+                self.client = desktop.then(|| "Desktop".into());
+                self.prompted.at = at(&v["time"]);
+                if desktop {
+                    // Without a time it is the latest there can be.
+                    self.prompted.desktop_at = Some(self.prompted.at.unwrap_or(i64::MAX));
+                }
                 let prompt = v["input"]
                     .as_array()
                     .and_then(|items| items.iter().find_map(|item| text(&item["text"])))
@@ -192,6 +199,13 @@ impl Log {
     }
 }
 
+/// Whether a prompt was typed into Kimi Code Desktop, whose composer marks
+/// it. One without the mark came from anywhere, the desktop app included.
+fn typed_in_desktop(prompt: &Value) -> bool {
+    let metadata = &prompt["origin"]["clientMetadata"];
+    metadata.to_string().contains("kimi_code_composer")
+}
+
 /// A Kimi turn starts at `turn.prompt` or the loop's `step.begin` event.
 pub static TURNS: crate::transcript::turns::Turns = crate::transcript::turns::Turns {
     start: |value| {
@@ -285,6 +299,48 @@ mod tests {
         log.read_kept_name();
         log.parse(&serde_json::json!({"type":"turn.prompt","agentId":"main","input":[{"type":"text","text":"fix the login form"}],"origin":{"kind":"user"},"promptId":"msg_1","turnId":0,"time":T0}));
         log
+    }
+
+    /// The latest prompt says whether it was typed into the desktop app;
+    /// one that does not say takes back what the one before said.
+    #[test]
+    fn a_prompt_typed_into_the_desktop_app_names_it_until_the_next() {
+        let mut log = kept("{}");
+        assert_eq!(log.client, None);
+        let mut prompt = |metadata: Value| {
+            log.parse(&serde_json::json!({"type":"turn.prompt","input":[{"type":"text","text":"next"}],"origin":{"kind":"user","clientMetadata":metadata},"turnId":1,"time":T0}));
+            log.client.clone()
+        };
+        let desktop = Some("Desktop".to_owned());
+        assert_eq!(
+            prompt(serde_json::json!({"source":"kimi_code_composer"})),
+            desktop
+        );
+        assert_eq!(prompt(Value::Null), None);
+        assert_eq!(prompt(serde_json::json!(["kimi_code_composer"])), desktop);
+        assert_eq!(prompt(serde_json::json!({"source":"another"})), None);
+    }
+
+    /// When the latest prompt came and when the desktop app last marked one,
+    /// which a later prompt without the mark does not take back.
+    #[test]
+    fn the_latest_prompt_and_the_latest_marked_one_are_kept_apart() {
+        let mut log = kept("{}");
+        let mut prompt = |marked: bool, time: Value| {
+            let metadata = marked.then_some("kimi_code_composer");
+            log.parse(&serde_json::json!({"type":"turn.prompt","input":[{"type":"text","text":"next"}],"origin":{"clientMetadata":metadata},"turnId":1,"time":time}));
+            (log.prompted.at, log.prompted.desktop_at)
+        };
+        assert_eq!(prompt(false, (T0 + 1).into()), (Some(T0 + 1), None));
+        assert_eq!(prompt(true, (T0 + 2).into()), (Some(T0 + 2), Some(T0 + 2)));
+        assert_eq!(prompt(false, (T0 + 3).into()), (Some(T0 + 3), Some(T0 + 2)));
+        // One whose time is not known proves nothing from then on.
+        assert_eq!(prompt(false, Value::Null), (None, Some(T0 + 2)));
+        assert_eq!(prompt(true, Value::Null), (None, Some(i64::MAX)));
+        assert_eq!(
+            prompt(false, (T0 + 4).into()),
+            (Some(T0 + 4), Some(i64::MAX))
+        );
     }
 
     #[test]

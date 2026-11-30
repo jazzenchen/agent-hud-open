@@ -23,6 +23,7 @@ Use `build:windows` or `build:linux` on those systems; each command builds only 
 | --- | --- |
 | `pnpm run check` | Build the interface and MCP server, check the platform boundary and the parity ledger, type-check Rust |
 | `cargo test --workspace` | Run the Rust tests |
+| `pnpm run test:acp` | Run the ACP helper's tests, a Cargo workspace of its own |
 | `pnpm run dev` | Run the interface in a browser at `http://127.0.0.1:1420` on live data (run `pnpm run engine:build` first) |
 | `pnpm run build:macos` / `build:windows` / `build:linux` | Build the app for the system you are on |
 | `pnpm --silent run mcp` | Run the MCP server over stdio |

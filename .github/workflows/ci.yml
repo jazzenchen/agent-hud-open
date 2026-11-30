@@ -58,7 +58,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      # The ACP helper (src/apps/acp) is a workspace of its own.
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            src/apps/acp
       # tauri-build requires the bundled resource folder; the packaged engine
       # and MCP relay are not needed to check or test.
       - name: Resource folder
@@ -66,5 +71,7 @@ jobs:
         run: mkdir -p src/apps/desktop/src-tauri/resources
       # Each host's own adapters only compile, and are only linted, on that host.
       - run: cargo clippy --workspace --tests --locked -- -D warnings
+      - run: cargo clippy --manifest-path src/apps/acp/Cargo.toml --tests --locked -- -D warnings
       # Every crate runs, so one run shows every failure.
       - run: cargo test --workspace --locked --no-fail-fast
+      - run: cargo test --manifest-path src/apps/acp/Cargo.toml --locked --no-fail-fast

@@ -415,54 +415,27 @@ impl World {
         installed: &[Provider],
         access: Access,
     ) -> Self {
+        Self::build_with(preferences, uncertain, installed, access, None)
+    }
+    /// With `kimi` as the ACP helper and the Kimi Code it runs.
+    fn build_with(
+        preferences: Preferences,
+        uncertain: bool,
+        installed: &[Provider],
+        access: Access,
+        kimi: Option<&Arc<agent_hud_platform::acp::fake::Fake>>,
+    ) -> Self {
         let fixture = StartFixture::new();
         let channel = fixture.root.join("claude-channel");
         let harness_channel = fixture.root.join("deepseek-channel");
         let codex = Arc::new(Codex::default());
-        let clients = Arc::new(
-            LocalClients::with_transport(
-                LocalClientPaths {
-                    claude_channel: channel.clone(),
-                    codex_data: fixture.home().join(".codex"),
-                    receipts: fixture.root.join("client-receipts"),
-                },
-                Vec::new(),
-                codex.clone(),
-                Duration::from_secs(1),
-            )
-            .unwrap()
-            .with_deepseek_channel(Some(harness_channel.clone()))
-            .with_antigravity_transport(Arc::new(Antigravity { uncertain }))
-            .with_access(access),
-        );
         let followed = Arc::new(Mutex::new(Vec::new()));
-        let follow = followed.clone();
         let flights = Arc::new(Mutex::new(Vec::new()));
-        let fly = flights.clone();
-        let messaging = Messaging::new(
-            &fixture.root.join("data"),
-            Places {
-                codex_data: fixture.home().join(".codex"),
-                applications: vec![fixture.root.join("Applications")],
-                codex_command: true,
-            },
-            clients.clone(),
-            {
-                let mut starts = fixture.starts();
-                starts.set_commands(
-                    installed
-                        .iter()
-                        .map(|provider| {
-                            (*provider, fixture.root.join("bin").join(provider.as_str()))
-                        })
-                        .collect(),
-                );
-                starts
-                    .with_deepseek_channel(clients.deepseek_channel())
-                    .with_access(access)
-            },
-            Arc::new(move |receipt| follow.lock().unwrap().push(receipt)),
-            Arc::new(move |flight| fly.lock().unwrap().push(flight)),
+        let (clients, messaging) = Self::run(
+            &fixture,
+            (uncertain, installed, access, kimi),
+            &codex,
+            (&followed, &flights),
         );
         let project = fixture.home().join("project");
         let root = fixture.root.clone();
@@ -487,6 +460,74 @@ impl World {
         };
         world.check_in(CLAUDE);
         world
+    }
+    /// Agent HUD run over the files of `fixture`: again, it knows of the run
+    /// before what that kept there.
+    fn run(
+        fixture: &StartFixture,
+        (uncertain, installed, access, kimi): (
+            bool,
+            &[Provider],
+            Access,
+            Option<&Arc<agent_hud_platform::acp::fake::Fake>>,
+        ),
+        codex: &Arc<Codex>,
+        (followed, flights): (&Arc<Mutex<Vec<StartReceipt>>>, &Arc<Mutex<Vec<Flight>>>),
+    ) -> (Arc<LocalClients>, Messaging) {
+        let kimi = kimi.map(|fake| {
+            agent_hud_platform::delivery::acp::AcpDriver::with_helper(
+                Default::default(),
+                fake.launcher(),
+                fixture.config(),
+                fixture.root.join("bin/kimi"),
+            )
+        });
+        let clients = Arc::new(
+            LocalClients::with_transport(
+                LocalClientPaths {
+                    claude_channel: fixture.root.join("claude-channel"),
+                    codex_data: fixture.home().join(".codex"),
+                    receipts: fixture.root.join("client-receipts"),
+                },
+                Vec::new(),
+                codex.clone(),
+                Duration::from_secs(1),
+            )
+            .unwrap()
+            .with_deepseek_channel(Some(fixture.root.join("deepseek-channel")))
+            .with_antigravity_transport(Arc::new(Antigravity { uncertain }))
+            .with_acp(kimi)
+            .with_access(access),
+        );
+        let follow = followed.clone();
+        let fly = flights.clone();
+        let messaging = Messaging::new(
+            &fixture.root.join("data"),
+            Places {
+                codex_data: fixture.home().join(".codex"),
+                applications: vec![fixture.root.join("Applications")],
+                codex_command: true,
+            },
+            clients.clone(),
+            {
+                let mut starts = fixture.starts();
+                starts.set_commands(
+                    installed
+                        .iter()
+                        .map(|provider| {
+                            (*provider, fixture.root.join("bin").join(provider.as_str()))
+                        })
+                        .collect(),
+                );
+                starts
+                    .with_deepseek_channel(clients.deepseek_channel())
+                    .with_acp(clients.acp())
+                    .with_access(access)
+            },
+            Arc::new(move |receipt| follow.lock().unwrap().push(receipt)),
+            Arc::new(move |flight| fly.lock().unwrap().push(flight)),
+        );
+        (clients, messaging)
     }
     fn on() -> Self {
         Self::new(Preferences {
@@ -863,6 +904,15 @@ fn start_session_offers_the_open_clients_the_table_lets_agents_start() {
         start["inputSchema"]["properties"]["client"]["enum"],
         json!(agents)
     );
+    // Its words name the same clients, each as Agent HUD does, and no other.
+    let words = start["description"].as_str().unwrap();
+    for provider in Provider::ALL {
+        let off = words::client_off(Language::En, provider.as_str());
+        let name = off.split(" is turned off").next().unwrap();
+        let named = words.contains(name);
+        let offered = agents.contains(&json!(provider.as_str()));
+        assert_eq!(named, offered, "{name}: {words}");
+    }
 }
 
 #[test]
@@ -3521,6 +3571,7 @@ mod calls;
 mod closed;
 mod commit;
 mod flying;
+mod kimi;
 mod models;
 mod steer;
 

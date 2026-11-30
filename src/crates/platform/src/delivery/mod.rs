@@ -2,6 +2,7 @@
 //! DeepSeek Harness) and starts new ones. The host supplies the sessions it
 //! knows; nothing here discovers transcripts, starts a collector, resumes a
 //! second engine or installs clients.
+pub mod acp;
 mod antigravity;
 mod asked;
 mod claude;
@@ -113,7 +114,7 @@ pub const NO_TURN_TO_STEER: &str = "No turn is in progress to steer";
 pub use agent_hud_agents::access::{Access, Basis, By, Closed, Use};
 use asked::{check_open, closed_entirely, closed_for_all, closed_notice};
 pub use asked::{closed, Asked};
-pub use provider::{Abilities, Provider, Starts, Takes};
+pub use provider::{wakes_idle, Abilities, Client, Idle, Provider, Starts, Takes};
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -215,15 +216,11 @@ pub struct LocalClients {
     /// The folder whose hook inbox records which of Agent HUD's surfaces
     /// sent each prompt (`delivered`); none records nothing.
     deliveries: Option<PathBuf>,
+    /// The clients driven through their ACP servers; none, and an idle
+    /// session of theirs waits for its next turn's end (`acp::AcpDriver`).
+    acp: Option<acp::AcpDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
-}
-
-/// Whether the client with this id hands a session a message even while it
-/// is idle, through a rewake hook waiting in the session (Qoder CLI's).
-pub fn wakes_idle(client: &str) -> bool {
-    Provider::parse(client).is_some_and(Provider::uses_observer)
-        || agent_hud_agents::hooks::hooks_by_id(client).is_some_and(|hooks| hooks.rewake.is_some())
 }
 
 pub(crate) fn valid_name(value: &str) -> bool {

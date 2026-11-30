@@ -47,6 +47,9 @@ pub struct Hooks {
     pub rewake: Option<Rewake>,
     /// Its session ids carry the client's id in front (`codebuddy:<id>`).
     pub prefixed_sessions: bool,
+    /// The session a payload names, as the client's reader names it before
+    /// that prefix; None for a client whose payloads' `session_id` is it.
+    pub session: Option<fn(&Value) -> Option<String>>,
     /// How a hook is launched on each OS.
     pub launch: PerOs<Launch>,
 }

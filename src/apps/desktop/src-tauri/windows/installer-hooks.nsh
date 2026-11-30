@@ -2,13 +2,14 @@
 ;
 ; An agent such as Codex or DeepSeek Harness keeps Agent HUD's helpers
 ; running after the app quits: its `Agent HUD.exe --mcp` relay, the MCP
-; helper and the engine. An update then could not write their files
-; (Open #146). Before the files are copied, stop those that run from this
-; install's folder, then move aside any helper still held (a running
-; program can be renamed, not replaced), so the new one is always written.
-; The main app is left to the installer's own check that follows, which asks
-; before closing it. If the install stops after that, the moved programs are
-; put back, so a failed update never leaves the old install without them.
+; helper and the engine; the ACP helper ends a few seconds after the app.
+; An update then could not write their files (Open #146). Before the files
+; are copied, stop those that run from this install's folder, then move
+; aside any helper still held (a running program can be renamed, not
+; replaced), so the new one is always written. The main app is left to the
+; installer's own check that follows, which asks before closing it. If the
+; install stops after that, the moved programs are put back, so a failed
+; update never leaves the old install without them.
 
 !macro AGENT_HUD_MOVE_ASIDE NAME
   Delete "$INSTDIR\${NAME}.old"
@@ -25,23 +26,26 @@
 !macro AGENT_HUD_DELETE_MOVED
   Delete "$INSTDIR\agent-hud-engine.exe.old"
   Delete "$INSTDIR\agent-hud-mcp.exe.old"
+  Delete "$INSTDIR\agent-hud-acp.exe.old"
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
   ; A failed earlier update may have left them moved aside.
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-engine.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-mcp.exe"
+  !insertmacro AGENT_HUD_PUT_BACK "agent-hud-acp.exe"
   ; Only processes run from this folder: other installs and test builds keep
   ; running. The installer is 32-bit, so processes are matched through WMI,
   ; which gives a 64-bit process's path where Get-Process does not. The
   ; folder goes through the environment, so no character in it can break
   ; the command.
   System::Call 'Kernel32::SetEnvironmentVariable(t "AGENT_HUD_INSTALL_DIR", t "$INSTDIR")'
-  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d = [IO.Path]::GetFullPath($$env:AGENT_HUD_INSTALL_DIR).TrimEnd('\') + '\'; Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, [StringComparison]::OrdinalIgnoreCase) -and ($$_.Name -in 'agent-hud-engine.exe','agent-hud-mcp.exe' -or ($$_.Name -eq 'Agent HUD.exe' -and $$_.CommandLine -match '--mcp')) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d = [IO.Path]::GetFullPath($$env:AGENT_HUD_INSTALL_DIR).TrimEnd('\') + '\'; Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, [StringComparison]::OrdinalIgnoreCase) -and ($$_.Name -in 'agent-hud-engine.exe','agent-hud-mcp.exe','agent-hud-acp.exe' -or ($$_.Name -eq 'Agent HUD.exe' -and $$_.CommandLine -match '--mcp')) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
   Pop $0
   Sleep 500
   !insertmacro AGENT_HUD_MOVE_ASIDE "agent-hud-engine.exe"
   !insertmacro AGENT_HUD_MOVE_ASIDE "agent-hud-mcp.exe"
+  !insertmacro AGENT_HUD_MOVE_ASIDE "agent-hud-acp.exe"
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
@@ -72,4 +76,5 @@
 Function .onInstFailed
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-engine.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-mcp.exe"
+  !insertmacro AGENT_HUD_PUT_BACK "agent-hud-acp.exe"
 FunctionEnd

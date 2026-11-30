@@ -165,6 +165,7 @@ impl SessionStarts {
             Provider::DeepSeek => self.start_deepseek(&folder, &request),
             Provider::Pi => self.start_pi(&folder, &request),
             Provider::OpenCode => self.start_opencode(&folder, &request),
+            provider if provider.over_acp() => self.start_over_acp(&folder, &request),
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy

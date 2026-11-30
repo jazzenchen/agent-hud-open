@@ -9,6 +9,11 @@ use std::{fs, path::Path, sync::PoisonError};
 pub(super) struct Attempt {
     pub(super) fingerprint: String,
     pub(super) receipt: Receipt,
+    /// The receipt is the last word: the channel's file knows less. Nobody
+    /// can tell what became of a message Agent HUD claimed and handed over
+    /// itself (`acp::wake`), where the file says only that it was taken.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) settled: bool,
 }
 
 impl LocalClients {
@@ -65,7 +70,8 @@ impl LocalClients {
         file: &Path,
         now: SystemTime,
     ) -> Result<Receipt> {
-        if attempt.receipt.provider.queues_in_channel()
+        if !attempt.settled
+            && attempt.receipt.provider.queues_in_channel()
             && matches!(
                 attempt.receipt.state,
                 DeliveryState::Waiting

@@ -51,6 +51,7 @@ impl SessionStarts {
                     self.executable(provider).is_some() || self.desktop(provider)
                 }
                 Provider::Pi | Provider::OpenCode => self.command(provider).is_some(),
+                _ if provider.over_acp() => self.starts_over_acp(provider),
                 Provider::Codex => self.can_start_codex(),
                 _ => self.executable(provider).is_some(),
             };

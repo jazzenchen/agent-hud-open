@@ -2,41 +2,84 @@
 //! read only from this callback; parent process environments are never decoded.
 //! Platform gathers the caller; each client's descriptor rules decide the host
 //! (`agents::process`).
+use crate::os::ProcessAncestor;
+use agent_hud_agents::acp::standing::{Event, Hook, Runner};
 use agent_hud_agents::naming::surfaces::{self, Surface};
-use agent_hud_agents::process::{self, Ancestor, Caller};
+use agent_hud_agents::process::{self, Ancestor, Caller, System};
+use agent_hud_agents::{HookEvent, Location};
 use serde_json::{json, Value};
 use std::{
     cell::OnceCell,
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
 };
-/// The callback's parent processes, nearest first, shells left out.
-fn ancestors() -> Vec<Ancestor> {
-    crate::os::parent_processes()
-        .into_iter()
+/// `parents`, the callback's, nearest first, shells left out.
+fn ancestors(parents: &[ProcessAncestor]) -> Vec<Ancestor> {
+    parents
+        .iter()
         .filter(|process| !crate::os::is_shell(&process.executable))
         .map(|process| Ancestor {
+            pid: process.pid,
             resolved: process.executable.canonicalize().ok(),
-            executable: process.executable,
-            arguments: process.arguments,
-            bundle: process.bundle,
+            executable: process.executable.clone(),
+            arguments: process.arguments.clone(),
+            bundle: process.bundle.clone(),
         })
         .collect()
 }
+/// The largest file of a client's that a rule reads.
+const FILE_LIMIT: u64 = 4096;
+
+/// This computer, as a rule asks about it (`process::System`): a client's
+/// files are where the callback's own environment says.
+struct Computer<'a> {
+    home: Option<&'a Path>,
+    env: &'a HashMap<String, String>,
+}
+
+impl System for Computer<'_> {
+    fn terminal(&self, pid: u32) -> bool {
+        i32::try_from(pid).is_ok_and(crate::os::terminal_io)
+    }
+    fn packaged(&self, name: &str, path: &Path) -> bool {
+        let packaged = crate::packaged(name).and_then(|path| path.canonicalize().ok());
+        packaged.is_some() && packaged == path.canonicalize().ok()
+    }
+    fn file(&self, location: &Location, name: &str) -> Option<Vec<u8>> {
+        // Only a file of the folder itself.
+        if Path::new(name).file_name() != Some(name.as_ref()) {
+            return None;
+        }
+        crate::os::resolve(self.home?, self.env, location)
+            .into_iter()
+            .find_map(|folder| crate::os::small_file(&folder.join(name), FILE_LIMIT))
+    }
+}
+
 /// The client a hook names, by its id or an older name.
 fn agent_of(source: &str) -> Option<&'static agent_hud_agents::Agent> {
     agent_hud_agents::by_id(agent_hud_agents::hooks::hooks_of(source).ok()?.0)
 }
-/// Runs `rule` on the hook's caller. Whether a path is the client's
-/// installed program is worked out only if the rule asks; without a home
-/// folder, none is.
+/// Runs `rule` on the hook's caller, as its parent processes are now.
 fn with_caller<T>(
     agent: &agent_hud_agents::Agent,
     home: Option<&Path>,
     env: &HashMap<String, String>,
     rule: impl FnOnce(&Caller) -> T,
 ) -> T {
-    let ancestors = ancestors();
+    with_parents(agent, home, env, &crate::os::parent_processes(), rule)
+}
+/// Runs `rule` on the hook's caller, with `parents` above it. Whether a path
+/// is the client's installed program is worked out only if the rule asks;
+/// without a home folder, none is.
+fn with_parents<T>(
+    agent: &agent_hud_agents::Agent,
+    home: Option<&Path>,
+    env: &HashMap<String, String>,
+    parents: &[ProcessAncestor],
+    rule: impl FnOnce(&Caller) -> T,
+) -> T {
+    let ancestors = ancestors(parents);
     let candidates: OnceCell<HashSet<PathBuf>> = OnceCell::new();
     let installed = |path: &Path| {
         let candidates = candidates.get_or_init(|| {
@@ -56,6 +99,7 @@ fn with_caller<T>(
         ancestors: &ancestors,
         env,
         installed: &installed,
+        system: &Computer { home, env },
     };
     rule(&caller)
 }
@@ -64,20 +108,56 @@ pub(super) fn agent_id(source: &str) -> Option<&'static str> {
     agent_of(source).map(|agent| agent.id)
 }
 /// The client a hook's caller is (`agents::split::of_caller`), when its
-/// agent's rule can tell the surface it runs in.
+/// agent's rule can tell the surface it runs in; `session` is the session's
+/// raw id.
 pub(super) fn caller_client(
-    source: &str,
+    (source, session): (&str, &str),
     home: Option<&Path>,
     env: &HashMap<String, String>,
 ) -> Option<&'static str> {
     let agent = agent_of(source)?;
     let rule = agent.hooks?.origin?;
     let (category, app) = with_caller(agent, home, env, |caller| {
-        let origin = rule(caller, "");
+        let origin = rule(caller, session);
         let app = origin.app.or_else(|| host_app(env, caller.ancestors));
         (origin.category, app)
     });
     agent_hud_agents::split::of_caller(agent.id, category, app)
+}
+/// Notes who ran the hook that reports `event`, a turn's begin or its end,
+/// by the same rule as its origin: whose its session is, for a client whose
+/// sessions Agent HUD may open over ACP. The hook that reports the turn does
+/// this itself, so it needs no origin hook, installed or run, and none
+/// changes it. `session` is the session's raw id, and `parents` the
+/// processes above the hook.
+pub(super) fn note_turn(
+    data: &Path,
+    event: &HookEvent,
+    session: &str,
+    home: Option<&Path>,
+    env: &HashMap<String, String>,
+    parents: &[ProcessAncestor],
+) {
+    let noted: fn(Hook) -> Event = match event.kind.as_str() {
+        "session-observation" => Event::Began,
+        "completion" => Event::Ended,
+        _ => return,
+    };
+    let Some((agent, rule)) = agent_of(&event.source)
+        .filter(|agent| agent.acp.is_some())
+        .and_then(|agent| Some((agent, agent.hooks?.origin?)))
+    else {
+        return;
+    };
+    let hook = with_parents(agent, home, env, parents, |caller| Hook {
+        id: super::completion::stop_id(event).map(str::to_owned),
+        runner: Runner::of(&rule(caller, session)),
+        process: (agent.program)
+            .and_then(|program| caller.nearest(program)?.pid)
+            .and_then(crate::os::process_stamp),
+    });
+    let session = (&*event.source, &*event.session_id);
+    let _ = super::note_turn(data, session, noted(hook), event.at_ms);
 }
 pub(super) fn origin(
     source: &str,
@@ -232,6 +312,21 @@ mod tests {
         assert_eq!(imported_by("no-such-client", None, &env, &devin), None);
     }
 
+    /// No program is packaged with a test, whatever another is called.
+    #[test]
+    fn a_program_of_a_packaged_ones_name_is_not_it() {
+        let root = tempfile::tempdir().unwrap();
+        let named = root.path().join("agent-hud-none");
+        std::fs::write(&named, "").unwrap();
+        let computer = Computer {
+            home: None,
+            env: &HashMap::new(),
+        };
+        assert!(!computer.packaged("agent-hud-none", &named));
+        assert!(!computer.packaged("agent-hud-none", &root.path().join("missing")));
+        assert!(!computer.terminal(u32::MAX));
+    }
+
     #[test]
     fn iterm_is_a_target_outside_tmux() {
         let env = |pairs: &[(&str, &str)]| {
@@ -257,3 +352,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "origins_tests_unix.rs"]
+mod tests_unix;

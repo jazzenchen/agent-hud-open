@@ -54,7 +54,9 @@ impl Messaging {
             .starts
             .offers_by(&all_sessions(host.snapshot), By::Agent);
         let Some(offer) = offers.iter().find(|offer| offer.provider == provider) else {
-            return Ok(refused(&if client == "deepseek" {
+            return Ok(refused(&if let Some(off) = self.clients.acp_off(provider) {
+                words::acp_cannot_start(language, client, &off)
+            } else if client == "deepseek" {
                 words::deepseek_cannot_start(language)
             } else {
                 words::cannot_start(language, client)

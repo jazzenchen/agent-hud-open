@@ -100,6 +100,7 @@ impl LocalClients {
         let mut attempt = Attempt {
             fingerprint,
             receipt: receipt.clone(),
+            settled: false,
         };
         write_attempt(&file, &attempt, true)?;
         let sent = match request.provider {

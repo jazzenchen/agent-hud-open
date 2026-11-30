@@ -23,6 +23,7 @@ pnpm run build:macos -- --bundle
 | --- | --- |
 | `pnpm run check` | 构建界面与 MCP 服务，检查平台边界与对齐清单，对 Rust 做类型检查 |
 | `cargo test --workspace` | 运行 Rust 测试 |
+| `pnpm run test:acp` | 运行 ACP 辅助程序的测试（它是单独的 Cargo 工作区） |
 | `pnpm run dev` | 在浏览器中以实时数据运行界面，地址 `http://127.0.0.1:1420`（先运行 `pnpm run engine:build`） |
 | `pnpm run build:macos` / `build:windows` / `build:linux` | 为当前系统构建应用 |
 | `pnpm --silent run mcp` | 通过 stdio 运行 MCP 服务 |
