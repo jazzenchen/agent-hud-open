@@ -16,6 +16,7 @@ impl Messaging {
         if preferences.steer_on_own {
             steer_choice(&mut tools);
         }
+        describe_wiscode(&mut tools);
         tools
     }
 
@@ -37,6 +38,29 @@ impl Messaging {
              "description":"List what this session sent through Agent HUD, newest first by the time each was sent: id, to (client, sessionId, title), state, sentAtMs, replyTo, follows (on a follow-up Agent HUD sent on your behalf: the message it follows up), pass and reason. Use it when send_message's answer did not come back (the relay timed out): the message may already be queued, and this shows its id and where it went, so it is not sent twice. Only the calling session's own messages are shown; they are kept for a week. A message whose call died before its record was written does not appear: an empty list is not proof it was not sent.",
              "inputSchema":{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100,"description":"How many messages, newest first. 20 unless given."},"since":{"type":"integer","description":"Only messages sent at or after this Unix time in milliseconds."}},"additionalProperties":false}}
         ]})
+    }
+}
+
+/// Keep the additional client capability separate from the upstream tool
+/// descriptions, whose wording can change independently between releases.
+fn describe_wiscode(tools: &mut Value) {
+    for tool in tools["tools"].as_array_mut().into_iter().flatten() {
+        let require_reply = tool["inputSchema"]["properties"]
+            .get("require_reply")
+            .is_some();
+        let extra = match tool["name"].as_str() {
+            Some("list_sessions") => " WisCode sessions are also listed when observed.",
+            Some("send_message") if require_reply => {
+                " WisCode accepts messages in existing idle sessions. Pass require_reply true to have the verified result returned to the original sending session."
+            }
+            Some("send_message") => {
+                " WisCode accepts messages in existing idle sessions. Read the result in WisCode."
+            }
+            _ => continue,
+        };
+        if let Some(description) = tool["description"].as_str() {
+            tool["description"] = json!(format!("{description}{extra}"));
+        }
     }
 }
 

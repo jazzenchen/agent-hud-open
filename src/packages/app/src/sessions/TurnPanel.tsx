@@ -40,19 +40,26 @@ export function TurnPanel({
   const t = useT();
   const { language } = useFormat();
   const settled = useSettled();
-  const calls: SessionCall[] | undefined =
-    entry.calls ??
-    (detail.turnCalls?.turn === entry.id ? detail.turnCalls.calls : undefined);
+  const hasCallDetails = detail.session.source !== "wiscode";
+  const calls: SessionCall[] | undefined = hasCallDetails
+    ? (entry.calls ??
+      (detail.turnCalls?.turn === entry.id
+        ? detail.turnCalls.calls
+        : undefined))
+    : undefined;
   const summary =
-    detail.turnCalls?.turn === entry.id ? detail.turnCalls.summary : undefined;
+    hasCallDetails && detail.turnCalls?.turn === entry.id
+      ? detail.turnCalls.summary
+      : undefined;
   const span =
     entry.end && Date.parse(entry.end) > Date.parse(entry.timestamp)
       ? countdown((Date.parse(entry.end) - Date.parse(entry.timestamp)) / 1000)
       : null;
-  const notes = turnNotes(entry, language);
+  const notes = turnNotes(entry, language, hasCallDetails);
+  const leadingCount = hasCallDetails && entry.callCount != null;
   const facts = [
     // The calls first, as Open's line starts.
-    ...(entry.callCount != null ? notes.slice(0, 1) : []),
+    ...(leadingCount ? notes.slice(0, 1) : []),
     span,
     summary && summary.subagentCalls > 0
       ? t("{{calls}} by {{count}} sub-agents", {
@@ -66,7 +73,7 @@ export function TurnPanel({
           share: Math.round(summary.largestShare * 100),
         })
       : null,
-    ...(entry.callCount != null ? notes.slice(1) : notes),
+    ...(leadingCount ? notes.slice(1) : notes),
   ].filter(Boolean);
   return (
     <Card
@@ -176,7 +183,9 @@ export function TurnPanel({
           />
         </Arrival>
       )}
-      {byPrompt && calls === undefined && <CallsPlaceholder theme={theme} />}
+      {byPrompt && hasCallDetails && calls === undefined && (
+        <CallsPlaceholder theme={theme} />
+      )}
       {calls && calls.length === 0 && (
         <div style={{ color: theme.secondary, fontSize: 11 }}>
           {t("The usage ledger holds no calls of this turn")}

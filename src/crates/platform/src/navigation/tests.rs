@@ -1,6 +1,19 @@
 use super::*;
 
 #[test]
+fn wiscode_app_navigation_uses_only_the_registered_macos_link() {
+    let target = json!({"kind":"wiscode-app","id":"session","url":"https://example.com"});
+    assert_eq!(
+        session_url_on(&target, Os::MacOs, |url| url == "wiscode://open"),
+        Some("wiscode://open".into())
+    );
+    assert_eq!(session_url_on(&target, Os::MacOs, |_| false), None);
+    for os in [Os::Windows, Os::Linux] {
+        assert_eq!(session_url_on(&target, os, |_| true), None);
+    }
+}
+
+#[test]
 fn harness_opens_only_its_main_window_when_the_link_is_registered() {
     for os in [Os::MacOs, Os::Windows] {
         for target in [

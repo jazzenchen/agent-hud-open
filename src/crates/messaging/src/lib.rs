@@ -35,6 +35,7 @@ mod tests;
 mod tools;
 mod transcript;
 mod user;
+mod wiscode_returns;
 mod words;
 
 pub use deliver::{Delivered, Pending, Step};
@@ -266,7 +267,14 @@ impl Messaging {
                 self.calling = call.map(str::to_owned);
                 let commit = sender_commit::sender_commit(params);
                 let answer = if name == "send_message" {
-                    self.send(&caller, commit.as_ref(), arguments, host, &extras, now)
+                    self.send(
+                        &caller,
+                        send::Origin::Agent(commit.as_ref()),
+                        arguments,
+                        host,
+                        &extras,
+                        now,
+                    )
                 } else {
                     self.start(&caller, commit.as_ref(), arguments, host, now)
                 };
@@ -292,6 +300,7 @@ impl Messaging {
         let clients = self.clients.clone();
         let mut planned = Vec::new();
         let mut changed = self.journal.prune(now);
+        changed |= self.plan_wiscode_answer(host, now, &mut planned);
         changed |= self.fly_answers(host, now);
         changed |= self.follow_ups(host, now, &mut planned);
         for message in self.journal.messages_mut() {

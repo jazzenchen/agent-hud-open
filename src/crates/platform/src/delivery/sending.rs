@@ -69,7 +69,11 @@ impl LocalClients {
             session_id: request.session_id.clone(),
             thread_id: target.thread_id.clone(),
             request_id: request.request_id.clone(),
-            client_request_id: format!("agent-hud:{}", request.request_id),
+            client_request_id: if request.provider == Provider::WisCode {
+                wiscode::request_id(&request)
+            } else {
+                format!("agent-hud:{}", request.request_id)
+            },
             turn_id: None,
             owner_client_id: None,
             state: DeliveryState::Uncertain,
@@ -96,6 +100,9 @@ impl LocalClients {
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout)
             }
             Provider::Antigravity => self.antigravity.deliver(&target, &request, self.timeout),
+            Provider::WisCode => {
+                wiscode::deliver(&request, &receipt, &self.paths.receipts, self.timeout)
+            }
             Provider::DeepSeek => self
                 .deepseek()
                 .and_then(|channel| channel.leave(&request, now))
@@ -187,6 +194,11 @@ impl LocalClients {
             Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
                 .cancel(session_id, request_id)?,
             Provider::DeepSeek => self.deepseek()?.cancel(session_id, request_id)?,
+            Provider::WisCode => {
+                return Err(Failure::Unsupported(
+                    "Agent HUD does not withdraw a WisCode submission".into(),
+                ));
+            }
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy

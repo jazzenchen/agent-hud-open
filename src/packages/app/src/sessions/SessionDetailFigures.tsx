@@ -31,8 +31,13 @@ export function DetailFigures({
 }) {
   const t = useT();
   const { language } = useFormat();
+  const meteredByTurn = session.source === "wiscode";
   const context =
-    detail?.contextTokens ?? detail?.turns.at(-1)?.context ?? null;
+    detail?.contextTokens ??
+    (meteredByTurn ? session.contextTokens : undefined) ??
+    detail?.turns.at(-1)?.context ??
+    null;
+  const contextWindow = detail?.contextWindow ?? session.contextWindow ?? null;
   // Every share reads as a percent, so one from the list carries on into Core's.
   const percent =
     detail?.contextFill != null
@@ -41,7 +46,11 @@ export function DetailFigures({
         ? session.contextPercent
         : null;
   // The session with its sub-agents, as Core counts it on its row too.
-  const totals = detail?.usage ?? session.usage ?? null;
+  const usageAvailable =
+    (detail?.session.usageAvailable ?? session.usageAvailable) !== false;
+  const totals = usageAvailable
+    ? (detail?.usage ?? session.usage ?? null)
+    : null;
   // A Project counts only what its workers ran on this Mac.
   const localOnly =
     (detail?.session.desktopProject?.localWorkerCount ??
@@ -64,21 +73,29 @@ export function DetailFigures({
   const items = [
     {
       title: t("Tokens"),
-      value: (
+      value: usageAvailable ? (
         <Tween value={totals?.total ?? session.tokens} format={tokensAt} />
+      ) : (
+        t("Unavailable")
       ),
-      note: localOnly
-        ? t("Local execution sessions only")
-        : detail?.subagents
-          ? t("Sub-agents {{tokens}}", {
-              tokens: compact(detail.subagents.total),
-            })
-          : totals
-            ? t("Excl. cache reads {{tokens}}", {
-                tokens: compact(totals.total - totals.cacheRead),
+      note: !usageAvailable
+        ? undefined
+        : localOnly
+          ? t("Local execution sessions only")
+          : detail?.subagents
+            ? t("Sub-agents {{tokens}}", {
+                tokens: compact(detail.subagents.total),
               })
-            : t("Excl. cache reads —"),
-      help: t("All five kinds, cache reads included"),
+            : totals
+              ? t("Excl. cache reads {{tokens}}", {
+                  tokens: compact(totals.total - totals.cacheRead),
+                })
+              : t("Excl. cache reads —"),
+      help: !usageAvailable
+        ? t("No recorded usage")
+        : meteredByTurn
+          ? t("Recorded usage from the shared ledger")
+          : t("All five kinds, cache reads included"),
     },
     account
       ? {
@@ -143,31 +160,42 @@ export function DetailFigures({
             : []),
         ]
       : []),
-    breakdown
+    meteredByTurn
       ? {
-          title: t("Turns"),
-          value: detail?.turnCount ? (
-            <Tween value={detail.turnCount} format={integerAt} />
-          ) : (
-            "—"
-          ),
-          note: t("{{count}} calls", { count: calls }),
-          help: t("Each prompt starts a turn"),
-        }
-      : {
           title: t("Usage entries"),
-          value: detail ? (
-            <Tween value={detail.turns.length} format={integerAt} />
-          ) : (
-            "—"
-          ),
-          note: detail
-            ? t("{{count}} calls loaded", { count: detail.calls.length })
-            : "—",
-          help: t(
-            "Recorded usage changes; these are not assumed to be prompt-defined turns.",
-          ),
-        },
+          value:
+            usageAvailable && detail?.callCount != null ? (
+              <Tween value={detail.callCount} format={integerAt} />
+            ) : (
+              "—"
+            ),
+          help: t("Recorded usage from the shared ledger"),
+        }
+      : breakdown
+        ? {
+            title: t("Turns"),
+            value: detail?.turnCount ? (
+              <Tween value={detail.turnCount} format={integerAt} />
+            ) : (
+              "—"
+            ),
+            note: t("{{count}} calls", { count: calls }),
+            help: t("Each prompt starts a turn"),
+          }
+        : {
+            title: t("Usage entries"),
+            value: detail ? (
+              <Tween value={detail.turns.length} format={integerAt} />
+            ) : (
+              "—"
+            ),
+            note: detail
+              ? t("{{count}} calls loaded", { count: detail.calls.length })
+              : "—",
+            help: t(
+              "Recorded usage changes; these are not assumed to be prompt-defined turns.",
+            ),
+          },
     {
       title: t("Context"),
       value:
@@ -179,13 +207,19 @@ export function DetailFigures({
           "—"
         ),
       note:
-        detail?.contextWindow != null && detail.contextWindow > 0
-          ? t("Of {{tokens}}", { tokens: compact(detail.contextWindow) })
-          : t("Latest call"),
-      help: t(
-        "The latest model call's input: fresh, cache writes and cache reads",
-      ),
-      warn: detail?.contextFill != null && detail.contextFill >= 0.8,
+        contextWindow != null && contextWindow > 0
+          ? t("Of {{tokens}}", { tokens: compact(contextWindow) })
+          : meteredByTurn
+            ? undefined
+            : t("Latest call"),
+      help: meteredByTurn
+        ? t("Context window")
+        : t(
+            "The latest model call's input: fresh, cache writes and cache reads",
+          ),
+      warn: meteredByTurn
+        ? percent != null && percent >= 80
+        : detail?.contextFill != null && detail.contextFill >= 0.8,
     },
     {
       title: t("Cache hits"),
@@ -195,12 +229,13 @@ export function DetailFigures({
         ) : (
           "—"
         ),
-      note: detail?.usage
-        ? t("{{read}} read · {{write}} write", {
-            read: compact(detail.usage.cacheRead),
-            write: compact(detail.usage.cacheWrite),
-          })
-        : t("Of prompts, from cache"),
+      note:
+        usageAvailable && detail?.usage
+          ? t("{{read}} read · {{write}} write", {
+              read: compact(detail.usage.cacheRead),
+              write: compact(detail.usage.cacheWrite),
+            })
+          : t("Of prompts, from cache"),
       help: t(
         "Cache reads as a share of every prompt: fresh input, cache writes and cache reads",
       ),

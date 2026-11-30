@@ -3,7 +3,7 @@ use crate::hooks::{Hooks, Observer};
 use crate::{
     antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, droid, glm,
     goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen, trae,
-    zcode,
+    wiscode, zcode,
 };
 use crate::{Channel, Discovery, PerOs, Replies, Source};
 
@@ -57,6 +57,7 @@ pub static ALL: &[&Agent] = &[
     &buddy::CODEBUDDY,
     &buddy::CODEBUDDY_CN,
     &buddy::WORKBUDDY,
+    &wiscode::AGENT,
     &qwen::AGENT,
     &opencode::AGENT,
     &kimi::AGENT,
@@ -115,6 +116,7 @@ pub static ACCOUNTS: &[&crate::account::Provider] = &[
     &crate::buddy::account::CODEBUDDY_CN,
     &trae::account::TRAE,
     &trae::account::TRAE_CN,
+    &wiscode::account::PROVIDER,
 ];
 
 /// Where a session of `source` opens, as its agent says (`Discovery::session_target`):

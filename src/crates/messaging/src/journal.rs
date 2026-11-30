@@ -66,6 +66,10 @@ pub struct Message {
     /// that message's id, never its words.
     #[serde(default)]
     pub replied_by: Option<String>,
+    /// The original caller explicitly requested an automatic return for
+    /// this WisCode message. Its reply is read from the native receipt.
+    #[serde(default)]
+    pub wiscode_return: bool,
     /// The turn in progress a steer went into (`delivery: steer`). It began
     /// before the send, so its answer is looked for there, not in a turn
     /// that began after.

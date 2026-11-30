@@ -25,8 +25,16 @@ export interface Quota {
   account: string | null;
   /** When the window was read; none before its first reading. */
   observedAt?: string | null;
+  /** Exact amounts from the client, when it exposes a tally for this window. */
+  nativeUsage?: QuotaConsumption;
   /** Derived by the runtime for this exact window and its model consumers. */
   metrics?: QuotaMetrics;
+}
+export interface QuotaConsumption {
+  used: number;
+  capacity: number | null;
+  unit?: string;
+  remaining?: number;
 }
 export type QuotaMeasure = "quota" | "burn" | "tokens" | "consumed" | "cost";
 export interface QuotaMetrics {
@@ -42,7 +50,7 @@ export interface QuotaMetrics {
     lowerBound?: boolean;
   } | null;
   /** Source tally first; otherwise matching ledger usage within the known cycle. */
-  consumed: { used: number; capacity: number | null; unit?: string } | null;
+  consumed: QuotaConsumption | null;
   /** List-price estimate, by currency without conversion; not a subscription charge. */
   cost: { amounts: Record<string, number>; hours: number } | null;
   sampling: { elapsed: number; required: number; afterReset: boolean } | null;

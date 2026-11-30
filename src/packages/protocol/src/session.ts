@@ -49,11 +49,15 @@ export interface Session {
   state: SessionState;
   /** From Core: the session's tokens with its sub-agents' at any depth (decided 2026-10-21, as Open); a sub-agent's own row still counts once in every total. */
   tokens: number;
+  /** False when this session has no observed token reading; absent for earlier snapshots. */
+  usageAvailable?: boolean;
   turnCount?: number | null;
   /** From Core, on the Sessions page's rows (`turnBars: true`): the newest turns a row draws. */
   turnBars?: SessionTurnBars;
   /** From Core, on the Sessions page's rows: the latest own call's prompt. */
   contextTokens?: number | null;
+  /** From Core, when the client reports its context window size. */
+  contextWindow?: number | null;
   /** From Core, on the Sessions page's rows: contextTokens / the model's window, 0…1. */
   contextFill?: number | null;
   /** From Core: `tokens` by kind, sub-agents' included. */

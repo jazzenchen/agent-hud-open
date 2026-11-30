@@ -47,6 +47,18 @@ pub fn antigravity_waits(language: Language) -> String {
         "Antigravity delivers the message through its running local service when sent.",
     )
 }
+pub fn wiscode_waits(language: Language) -> String {
+    tr_in(language, "Agent HUD verifies the signed WisCode control CLI and the session's idle state before handing the message to WisCode.")
+}
+pub fn wiscode_missing(language: Language) -> String {
+    tr_in(
+        language,
+        "Install the WisCode desktop app to deliver messages to its sessions.",
+    )
+}
+pub fn wiscode_busy(language: Language) -> String {
+    tr_in(language, "This WisCode session takes a new message once it is idle. Wait for its current turn to finish.")
+}
 /// How a client is named in a reason.
 pub fn client_name(client: &str) -> &'static str {
     match client {
@@ -54,6 +66,7 @@ pub fn client_name(client: &str) -> &'static str {
         "trae" => "TRAE",
         "trae-cn" => "TRAE CN",
         "workbuddy" => "WorkBuddy",
+        "wiscode" => "WisCode",
         "codebuddy" => "CodeBuddy",
         "zcode" => "ZCode",
         "qoder" | "qoder-work" => "Qoder",

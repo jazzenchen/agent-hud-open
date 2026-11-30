@@ -62,6 +62,18 @@ impl LocalClients {
                 automatic_installation: false,
                 notice: "Requires Agent HUD's plugin loaded in the DeepSeek Harness host. Input joins the session's own queue; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
             },
+            Capability {
+                provider: Provider::WisCode,
+                supported: wiscode::installed(),
+                operations: if wiscode::installed() {
+                    vec![Operation::Automatic, Operation::Enqueue]
+                } else {
+                    Vec::new()
+                },
+                plugin_preparation: false,
+                automatic_installation: false,
+                notice: "Uses the installed WisCode CLI for a known, idle WisCode session on macOS.".into(),
+            },
             hook_capability(Provider::Cursor),
             hook_capability(Provider::Trae),
             hook_capability(Provider::WorkBuddy),
@@ -117,6 +129,7 @@ impl LocalClients {
                         None
                     }
                     Provider::Antigravity => Some(false),
+                    Provider::WisCode if wiscode::installed() && wiscode::session_id(&target.session_id).is_some() => None,
                     provider if provider.uses_hook_channel() => Some(
                         hook_supported_on(provider, crate::os::OS)
                             && valid_session_id(provider, &target.session_id),
@@ -141,6 +154,9 @@ impl LocalClients {
                     ),
                     Provider::Antigravity => Cow::Borrowed(
                         "Known cascade; local language server availability is verified at submission",
+                    ),
+                    Provider::WisCode if wiscode::installed() => Cow::Borrowed(
+                        "Known WisCode session; the native CLI verifies identity and idle state at submission",
                     ),
                     provider
                         if provider.uses_observer()
@@ -216,6 +232,9 @@ pub fn takes_messages_on(client: &str, os: agent_hud_agents::Os) -> bool {
     let Some(provider) = Provider::parse(client) else {
         return false;
     };
+    if provider == Provider::WisCode {
+        return os == agent_hud_agents::Os::MacOs;
+    }
     !provider.uses_hook_channel() || client_hook_supported_on(client, provider, os)
 }
 

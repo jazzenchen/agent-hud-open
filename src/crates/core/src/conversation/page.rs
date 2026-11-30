@@ -54,7 +54,7 @@ pub(crate) fn page(
     // A page that goes on where this transcript's last page ended keeps its
     // turn; any other page looks back for it once it knows its first line.
     let remembered = (!tail).then(|| contexts.take(path, cursor)).flatten();
-    let look_back = remembered.is_none() && !archive;
+    let look_back = remembered.is_none() && !archive && source != "wiscode";
     let rule = turns::of(source);
     let reader_items = items::of(source);
     let mut context = remembered.unwrap_or_else(|| Context {
@@ -114,10 +114,18 @@ pub(crate) fn page(
             continue;
         }
         if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
-            context.read(rule, &value);
+            let turn = if source == "wiscode" {
+                let Some(turn) = agent_hud_agents::wiscode::message_turn(id, &value) else {
+                    continue;
+                };
+                Some(turn)
+            } else {
+                context.read(rule, &value);
+                context.turn_id.clone()
+            };
             for item in (reader_items.read)(&value, start) {
                 let mut entry = row(item);
-                entry["turnId"] = json!(context.turn_id);
+                entry["turnId"] = json!(turn);
                 entry["turnStartedAt"] = json!(context.started);
                 messages.push(entry);
             }

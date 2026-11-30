@@ -108,6 +108,7 @@ impl AgentHudCore {
         let (usage, _) = family.usage(head);
         value["tokens"] = json!(usage.total());
         value["usage"] = usage.json();
+        head.native_usage_metadata(value);
         value["cost"] = json!(family.list_cost(head));
         let (priced, unpriced) = family.priced_cost(head);
         value["pricedCost"] = json!(priced);
@@ -175,13 +176,24 @@ impl AgentHudCore {
         if builder.is_empty() {
             return Ok(None);
         }
-        let usage = builder.build(|source, model, reported| {
+        let mut usage = builder.build(|source, model, reported| {
             let largest = reported
                 .is_none()
                 .then(|| metering::largest_context(db, source, model).ok().flatten())
                 .flatten();
             pricing::context_window(source, model, reported, largest)
         });
+        if let Some(head) = own.last().filter(|head| head.source == "wiscode") {
+            // These reports aggregate a turn's calls. Its token total is not
+            // the last call's context and cannot establish cache churn.
+            usage.context = head.wiscode_context.map(|[used, _]| used);
+            usage.context_window = head.wiscode_context.map(|[_, window]| window);
+            for turn in &mut usage.turns {
+                turn.context = None;
+                turn.peak_context = None;
+                turn.recached = None;
+            }
+        }
         Ok(Some((usage, rows)))
     }
 

@@ -66,6 +66,7 @@ pub mod pi;
 pub mod qoder;
 pub mod qwen;
 pub mod trae;
+pub mod wiscode;
 pub mod zcode;
 
 pub use antigravity::permissions::{antigravity_permissions, AntigravityPermission};

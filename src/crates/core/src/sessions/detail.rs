@@ -196,21 +196,38 @@ impl AgentHudCore {
             .map(PathBuf::as_path)
             .chain([log.origin_path.as_deref().unwrap_or(&path)])
             .collect::<Vec<_>>();
-        let page = conversation::segmented_page(
-            &paths,
-            &source,
-            &log.id,
-            cursor,
-            limit,
-            params["messageTail"] == true,
-            &mut self.conversations,
-            &mut self.conversation_context,
-        );
+        // The desktop asks for WisCode words only when opening the session.
+        // Read-only MCP session detail has no parameter for these bodies.
+        let page = if source == "wiscode" && params["readWisCodeMessages"] != true {
+            Ok(json!({"messages":[],"messagesComplete":true}))
+        } else {
+            conversation::segmented_page(
+                &paths,
+                &source,
+                &log.id,
+                cursor,
+                limit,
+                params["messageTail"] == true,
+                &mut self.conversations,
+                &mut self.conversation_context,
+            )
+        };
         let usage = session["usage"].clone();
         let mut result = json!({"session":session,"usage":usage,"own":own,"subagents":subagent_usage.map(tokens),"reviews":reviews,"turns":log.turns,"calls":[],"parent":parent,"children":children,"credits":credits});
         // The ledger's breakdown replaces the parser's recent usage entries.
         if let Some(breakdown) = breakdown {
             for (key, value) in breakdown.as_object().unwrap() {
+                result[key] = value.clone();
+            }
+        }
+        for key in [
+            "usageAvailable",
+            "contextTokens",
+            "contextWindow",
+            "contextFill",
+            "contextPercent",
+        ] {
+            if let Some(value) = totals.get(key) {
                 result[key] = value.clone();
             }
         }

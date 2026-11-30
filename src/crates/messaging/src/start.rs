@@ -115,6 +115,7 @@ impl Messaging {
             turn: None,
             answered: false,
             replied_by: None,
+            wiscode_return: false,
             steered_into: None,
             call: self.calling.clone(),
             asked: ask,

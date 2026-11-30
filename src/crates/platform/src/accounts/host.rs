@@ -43,6 +43,12 @@ impl Host for AccountContext {
     fn account_reports(&self, agent: &str) -> Vec<Value> {
         crate::hooks::account_reports(&self.data_dir, agent, &self.account_homes(agent))
     }
+    fn wiscode_visible_quota(&self) -> Answer<Value> {
+        match super::wiscode::read(self) {
+            Ok(reading) => Answer::Found(reading),
+            Err(_) => Answer::Missing,
+        }
+    }
     fn read_file(&self, path: &Path, limit: u64) -> Answer<Vec<u8>> {
         let mut bytes = Vec::new();
         match fs::File::open(path).and_then(|file| file.take(limit + 1).read_to_end(&mut bytes)) {

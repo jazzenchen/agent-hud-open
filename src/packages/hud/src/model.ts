@@ -149,6 +149,16 @@ export function vendorKey(source: string): string {
   return agentArtworkKey(source);
 }
 
+/** An app-only navigation target brings the client forward without opening the exact session. */
+export function sessionNavigationApp(target: unknown): string | null {
+  return target &&
+    typeof target === "object" &&
+    "kind" in target &&
+    target.kind === "wiscode-app"
+    ? agentVendorName("wiscode")
+    : null;
+}
+
 export { clientID, restingAgents, sourceID } from "./resting-agents.ts";
 
 const vendorProjections = new WeakMap<Snapshot, Map<HUDMode, HUDVendor[]>>();

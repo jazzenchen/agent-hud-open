@@ -74,6 +74,45 @@ test("a passed reset waits for its reading, and one inside a minute reads <1m", 
   );
 });
 
+test("WisCode shows exact native credits or tokens and omits stale balances", () => {
+  const live = {
+    vendor: "wiscode",
+    name: "360 内网 · 每月额度",
+    observedAt: "2026-10-21T11:59:00Z",
+    resetAt: null,
+    nativeUsage: {
+      used: 12.500001,
+      capacity: 10000,
+      remaining: 9987.499999,
+      unit: "credits",
+    },
+  };
+  const credit = quotaMetric(row(live), "quota", now, zh);
+  assert.equal(credit.nativeBalance, "剩余 9,987.499999 积分");
+  assert.match(credit.hint, /已用 12\.500001 \/ 10,000 积分/);
+  assert.match(credit.hint, /额度读取于 .*11:59/);
+  assert.equal(credit.detail, "—");
+  assert.equal(
+    quotaMetric(row({ ...live, status: "stale" }), "quota", now, zh)
+      .nativeBalance,
+    undefined,
+  );
+  assert.equal(
+    quotaMetric(row({ ...live, vendor: "codex" }), "quota", now, zh)
+      .nativeBalance,
+    undefined,
+  );
+  const token = row({
+    ...live,
+    nativeUsage: { used: 1000, capacity: 1000, remaining: 0, unit: "tokens" },
+  });
+  assert.equal(
+    quotaMetric(token, "quota", now, zh).nativeBalance,
+    "剩余 0 Token",
+  );
+  assert.equal(quotaMetric(token, "consumed", now, zh).available, true);
+});
+
 test("burn rate: sampling is the detail, a run-out before the reset is its time, replies are counted in words", () => {
   const sampling = row({
     metrics: {

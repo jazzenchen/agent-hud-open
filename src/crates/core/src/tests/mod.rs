@@ -12,6 +12,7 @@ mod plan_value;
 mod quota_history;
 mod sessions;
 mod statistics;
+mod wiscode;
 mod workbuddy;
 
 #[test]

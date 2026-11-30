@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { IslandEvent, Session, Snapshot } from "@agent-hud/protocol";
 import { usePanelServices } from "../PanelContext";
+import { sessionNavigationApp } from "../model";
 import {
   clientDisplayName,
   compactDuration,
@@ -48,6 +49,9 @@ export function CompletionAlertView({
   const session = snapshot.sessions.find((s) => s.id === event.sessionId);
   const hasSession = Boolean(
     session?.navigationTarget || event.navigationTarget,
+  );
+  const navigationApp = sessionNavigationApp(
+    session?.navigationTarget ?? event.navigationTarget,
   );
   const ground = useGround(light);
   const ink = (alpha: number) => alertInk(alpha, ground);
@@ -221,7 +225,9 @@ export function CompletionAlertView({
       <div style={cardColumn(8)}>
         {failed && hasSession ? (
           <span style={{ fontSize: 11, color: ink(0.65) }}>
-            {t("Couldn't return to session. Retry or view token usage.")}
+            {navigationApp
+              ? t("Unavailable")
+              : t("Couldn't return to session. Retry or view token usage.")}
           </span>
         ) : (
           !hasSession && (
@@ -253,7 +259,11 @@ export function CompletionAlertView({
               ) : (
                 <ArrowUpRight size={9} strokeWidth={2.6} />
               )}
-              {failed ? t("Retry session") : t("Return to session")}
+              {navigationApp
+                ? t("Open {{name}}", { name: navigationApp })
+                : failed
+                  ? t("Retry session")
+                  : t("Return to session")}
             </CardButton>
           )}
         </div>

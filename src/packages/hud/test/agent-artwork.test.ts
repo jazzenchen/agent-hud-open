@@ -10,6 +10,9 @@ test("an agent without its own artwork keeps its vendor's name", () => {
   assert.equal(agentVendorName("droid"), "Factory Droid");
   // It is drawn with the fallback mark.
   assert.equal(agentArtwork("droid"), null);
+  assert.equal(agentArtworkKey("WisCode"), "wiscode");
+  assert.equal(agentVendorName("wiscode"), "WisCode");
+  assert.equal(agentArtwork("wiscode"), null);
   assert.equal(agentVendorName("qoder-cn"), "Qoder CN");
   assert.equal(agentVendorName("QoderWork"), "QoderWork");
   assert.equal(agentVendorName("codebuddy-cn"), "CodeBuddy CN");

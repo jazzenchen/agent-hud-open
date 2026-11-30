@@ -70,6 +70,8 @@ pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
     } else if source == "antigravity" {
         // 2: trajectory_metadata_blob cwd, parent_id, role, duration_ms, archived.
         2
+    } else if source == "wiscode" {
+        agent_hud_agents::wiscode::READER_VERSION
     } else {
         1
     }

@@ -201,6 +201,11 @@ export function SessionRow({
         }}
       >
         <strong
+          title={
+            session.usageAvailable === false
+              ? t("No recorded usage")
+              : undefined
+          }
           style={{
             fontSize: 13,
             fontWeight: 600,
@@ -208,7 +213,8 @@ export function SessionRow({
             ...numeric,
           }}
         >
-          {session.tokens > 0 ? (
+          {session.usageAvailable !== false &&
+          (session.usageAvailable === true || session.tokens > 0) ? (
             <Tween value={session.tokens} format={tokensAt} />
           ) : (
             "—"

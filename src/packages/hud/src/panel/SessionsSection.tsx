@@ -186,6 +186,11 @@ export function SourceSessions({
             untitled={t("(untitled session)")}
           />
           <span
+            title={
+              session.usageAvailable === false
+                ? t("No recorded usage")
+                : undefined
+            }
             style={{
               ...tabular,
               fontSize: 12,
@@ -193,7 +198,9 @@ export function SourceSessions({
               flexShrink: 0,
             }}
           >
-            {tokensShort(session.tokens)} tok
+            {session.usageAvailable === false
+              ? t("Unavailable")
+              : `${tokensShort(session.tokens)} tok`}
           </span>
         </button>
       ))}

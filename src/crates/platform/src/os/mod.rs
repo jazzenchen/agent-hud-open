@@ -211,6 +211,23 @@ pub(super) fn portable_cli_roots(home: &Path) -> Vec<agent_hud_core::SourceRoot>
 mod tests {
     use super::*;
 
+    #[test]
+    fn wiscode_uses_its_canonical_session_directory() {
+        let directory = tempfile::tempdir().unwrap();
+        let home = directory.path().join("home");
+        let sources = agent_source_roots(&home, &Environment::new());
+        let wiscode = sources
+            .iter()
+            .filter(|source| source.provider == "wiscode")
+            .map(|source| source.path.as_path())
+            .collect::<Vec<_>>();
+        if OS == agent_hud_agents::Os::MacOs {
+            assert_eq!(wiscode, [home.join(".wiscode/runtime/canonical/codex")]);
+        } else {
+            assert!(wiscode.is_empty());
+        }
+    }
+
     /// The sources every agent's descriptor names, under a home without
     /// variables set (Grok Bot's cache is left out: only macOS has it;
     /// Cursor's, Goose's and the editors' places differ by OS and are
@@ -267,6 +284,7 @@ mod tests {
             ("codebuddy", ".codebuddy/projects"),
             ("workbuddy", ".workbuddy/projects"),
             ("workbuddy", ".workbuddy-ai/projects"),
+            ("wiscode", ".wiscode/runtime/canonical/codex"),
             ("qwen", ".qwen/projects"),
             ("opencode", ".local/share/opencode"),
             ("opencode", ".local/share/opencode/storage/message"),
@@ -296,6 +314,7 @@ mod tests {
         let app = app.strip_prefix(home).unwrap();
         let expected = expected
             .iter()
+            .filter(|(provider, _)| *provider != "wiscode" || OS == agent_hud_agents::Os::MacOs)
             .map(|(provider, path)| match path.strip_prefix("<app>/") {
                 Some(rest) => (*provider, app.join(rest)),
                 None => (*provider, PathBuf::from(path)),

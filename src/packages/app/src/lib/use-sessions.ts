@@ -201,7 +201,11 @@ export function useSessionDetail(
     if (!current.current) setLoading(true);
     setError(null);
     void actionRef
-      .current("session_detail", turn ? { id, turn } : { id })
+      .current("session_detail", {
+        id,
+        ...(turn ? { turn } : {}),
+        ...(id.startsWith("wiscode:") ? { readWisCodeMessages: true } : {}),
+      })
       .then((value) => {
         if (sequence.current !== version) return;
         successful.current = { id, facts, refresh, turn };
@@ -238,6 +242,7 @@ export function useSessionDetail(
         id,
         messageCursor: before.nextMessageCursor,
         messageLimit: 100,
+        ...(id.startsWith("wiscode:") ? { readWisCodeMessages: true } : {}),
       })) as SessionDetail;
       if (sequence.current !== version) return;
       setDetail((previous) =>

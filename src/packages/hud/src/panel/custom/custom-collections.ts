@@ -106,7 +106,7 @@ export function collections(snapshot: Snapshot): Collections {
     project: session.project ?? null,
     state: session.state,
     updatedAt: session.lastMessageAt ?? session.updatedAt,
-    tokens: session.tokens,
+    tokens: session.usageAvailable === false ? null : session.tokens,
     cost: session.cost ?? null,
     model: session.modelName ?? session.model ?? null,
     session,

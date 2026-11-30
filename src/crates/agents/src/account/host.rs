@@ -210,6 +210,10 @@ pub trait Host {
     fn account_reports(&self, _agent: &str) -> Vec<Value> {
         Vec::new()
     }
+    /// Quota amounts visible in WisCode's signed-in usage screen.
+    fn wiscode_visible_quota(&self) -> Answer<Value> {
+        Answer::Unsupported
+    }
     /// A file's first `limit + 1` bytes, so the caller can tell a file over
     /// its limit from one that fits.
     fn read_file(&self, path: &Path, limit: u64) -> Answer<Vec<u8>>;

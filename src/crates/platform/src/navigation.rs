@@ -11,6 +11,15 @@ mod antigravity_host;
 #[path = "navigation/antigravity_unix.rs"]
 mod antigravity_host;
 mod claude_job;
+
+impl crate::NativePlatform {
+    /// Opens the exact recorded WisCode session through the already running
+    /// signed desktop application. Returns false for the normal app fallback.
+    pub fn open_wiscode_session(&self, id: &str) -> bool {
+        crate::accounts::open_wiscode_session(id)
+    }
+}
+
 pub(super) fn open_antigravity(
     home: &std::path::Path,
     id: &str,

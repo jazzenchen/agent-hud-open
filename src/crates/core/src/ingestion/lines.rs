@@ -46,6 +46,10 @@ pub(crate) fn read_lines(
         } else {
             bytes
         };
+        if log.source == "wiscode" {
+            agent_hud_agents::wiscode::ingest(log, &bytes);
+            continue;
+        }
         match serde_json::from_slice::<Value>(&bytes) {
             Ok(value) => {
                 let before = conversation

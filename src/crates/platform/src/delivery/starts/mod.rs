@@ -235,6 +235,7 @@ impl SessionStarts {
             Provider::Codex => self.config.codex_executable.as_deref(),
             Provider::Antigravity => self.config.antigravity_executable.as_deref(),
             Provider::DeepSeek
+            | Provider::WisCode
             | Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy
@@ -293,6 +294,7 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
         Provider::Cursor
         | Provider::Trae
         | Provider::WorkBuddy
+        | Provider::WisCode
         | Provider::ZCode
         | Provider::Qoder
         | Provider::Kimi

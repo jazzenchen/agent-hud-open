@@ -188,6 +188,7 @@ impl Messaging {
             turn: None,
             answered: true,
             replied_by: None,
+            wiscode_return: false,
             steered_into: None,
             call: None,
             asked: false,

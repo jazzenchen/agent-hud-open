@@ -27,6 +27,7 @@ export interface QuotaMetricReading {
   selectable: boolean;
   runsOut: boolean;
   projectedPercent: number | null;
+  nativeBalance?: string;
   /** Where Core's budget, a steady pace through the cycle, has the used
    * share now, for a mark on the bar; null without one. */
   budgetPercent: number | null;
@@ -60,6 +61,7 @@ export function quotaMetric(
 ): QuotaMetricReading {
   const { language, calendar } = settings;
   const metrics = row.metrics;
+  const nativeUsage = row.vendor === "wiscode" ? row.nativeUsage : undefined;
   const result: QuotaMetricReading = {
     value: "—",
     detail: "—",
@@ -86,6 +88,44 @@ export function quotaMetric(
         row.status === "stale"
           ? stale
           : `${row.name}: ${result.value} · ${quotaDisplayLabel(settings.quotaDisplay, language)} · ${result.detail}${budgetLine ? ` · ${budgetLine}` : ""}`;
+      if (
+        row.status !== "stale" &&
+        nativeUsage?.remaining != null &&
+        (nativeUsage.unit === "credits" || nativeUsage.unit === "tokens")
+      ) {
+        const unit = translate(
+          language,
+          nativeUsage.unit === "credits" ? "Credits" : "Tokens",
+        );
+        const numbers = numberFormat(locale(language), {
+          maximumFractionDigits: 6,
+        });
+        result.nativeBalance = translate(
+          language,
+          "{{amount}} {{unit}} remaining",
+          {
+            amount: numbers.format(nativeUsage.remaining),
+            unit,
+          },
+        );
+        const observedAt = row.observedAt ? Date.parse(row.observedAt) : NaN;
+        const exact =
+          nativeUsage.capacity == null
+            ? null
+            : translate(language, "{{used}} / {{total}} {{unit}} used", {
+                used: numbers.format(nativeUsage.used),
+                total: numbers.format(nativeUsage.capacity),
+                unit,
+              });
+        const when = Number.isFinite(observedAt)
+          ? translate(language, "Quota read at {{time}}", {
+              time: monthDayTime(observedAt, calendar, language),
+            })
+          : null;
+        result.hint = [result.hint, result.nativeBalance, exact, when]
+          .filter(Boolean)
+          .join("\n");
+      }
     }
     return result;
   }
@@ -188,22 +228,21 @@ export function quotaMetric(
           "{{tokens}} output tokens over {{calls}} replies from this window's models, each timed by its own call as the client's log records it, without tool runs or your time. Latest hour when available, otherwise the last seven days.",
           { tokens, calls },
         );
-  } else if (
-    measure === "consumed" &&
-    metrics?.consumed &&
-    metrics.consumed.used >= 0
-  ) {
-    const used = metrics.consumed;
+  } else if (measure === "consumed") {
+    const used = nativeUsage ?? metrics?.consumed;
+    if (!used || used.used < 0) return result;
     result.value = tokensShort(used.used);
     // With a capacity the line reads "used / cap"; without one, the pace.
     result.detail =
       used.capacity != null && used.capacity >= 0
         ? `/ ${tokensShort(used.capacity)}`
-        : metrics.tokensPerHour != null
+        : metrics?.tokensPerHour != null
           ? `${tokensShort(Math.round(metrics.tokensPerHour))}/h`
           : "—";
     result.available = result.selectable = true;
-    const since = metrics.observedFrom ? Date.parse(metrics.observedFrom) : NaN;
+    const since = metrics?.observedFrom
+      ? Date.parse(metrics.observedFrom)
+      : NaN;
     result.hint = Number.isFinite(since)
       ? used.unit
         ? translate(

@@ -20,6 +20,7 @@ mod setup;
 mod starts;
 mod targets;
 pub mod undelivered;
+mod wiscode;
 // What sending and starting need from the operating system: private files
 // and folders, where apps and command lines are installed, and how a client
 // link opens. macOS and Linux share `unix.rs`.
@@ -63,6 +64,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 pub use targets::{takes_messages_on, Capability, ReachableTarget};
+pub use wiscode::installed as wiscode_delivery_installed;
 
 pub type Result<T> = std::result::Result<T, Failure>;
 

@@ -22,6 +22,7 @@ fn client(client: &str) -> &'static str {
         "cursor" => "Cursor",
         "trae" | "trae-cn" => "TRAE",
         "workbuddy" => "WorkBuddy",
+        "wiscode" => "WisCode",
         "codebuddy" => "CodeBuddy",
         "zcode" => "ZCode",
         "qoder" | "qoder-cn" | "qoder-work" => "Qoder",

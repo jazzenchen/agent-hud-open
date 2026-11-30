@@ -114,13 +114,15 @@ export function TurnChartCard({
 }) {
   const t = useT();
   const entries = detail.turns;
+  const hasCallDetails = detail.session.source !== "wiscode";
   // Cost bars only when every turn has a list price, so no turn looks free.
   const priced =
     byPrompt &&
     entries.length > 0 &&
     entries.every((entry) => entry.listCost != null);
   const shown: Measure = priced ? measure : "tokens";
-  const hasContext = entries.some((entry) => entry.context != null);
+  const hasContext =
+    hasCallDetails && entries.some((entry) => entry.context != null);
   return (
     <Card style={{ ...card(theme, "12px 14px 10px"), gap: 8 }}>
       <CardTitle
@@ -188,7 +190,7 @@ export function TurnChartCard({
         }}
       >
         <ChartLegend entries={entries} measure={shown} theme={theme} />
-        {entries.length > 0 && (
+        {entries.length > 0 && hasCallDetails && (
           <span
             style={{
               color: theme.secondary,
@@ -208,7 +210,13 @@ export function TurnChartCard({
           onSelect={(entry) =>
             onEntry(selectedEntry === entry.id ? null : entry.id)
           }
-          hover={(entry) => <TurnHover entry={entry} theme={theme} />}
+          hover={(entry) => (
+            <TurnHover
+              entry={entry}
+              theme={theme}
+              hasCallDetails={hasCallDetails}
+            />
+          )}
           theme={theme}
         />
       ) : (

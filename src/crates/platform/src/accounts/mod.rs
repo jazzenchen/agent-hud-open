@@ -36,6 +36,12 @@ mod sign_in;
 mod sources;
 mod status;
 mod web;
+#[cfg(target_os = "macos")]
+mod wiscode;
+#[cfg(not(target_os = "macos"))]
+#[path = "wiscode_unsupported.rs"]
+mod wiscode;
+pub(crate) use wiscode::open_exact_session as open_wiscode_session;
 mod worker;
 
 pub use sign_in::WebSignInDesk;

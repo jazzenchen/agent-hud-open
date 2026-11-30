@@ -152,9 +152,11 @@ export function SessionTranscript({
       )}
       {detail.calls.length > 0 && (
         <Folded
-          title={t("Recorded calls ({{total}})", {
-            total: detail.calls.length,
-          })}
+          title={
+            detail.session.source === "wiscode"
+              ? t("Usage entries")
+              : t("Recorded calls ({{total}})", { total: detail.calls.length })
+          }
           theme={theme}
         >
           {detail.calls.map((call, index) => (

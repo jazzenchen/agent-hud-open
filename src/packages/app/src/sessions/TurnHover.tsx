@@ -16,7 +16,12 @@ import { translator, type Language } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 
 /** The facts Core gives a turn, as Open's chart notes them. */
-export function turnNotes(entry: Entry, language: Language): string[] {
+export function turnNotes(
+  entry: Entry,
+  language: Language,
+  hasCallDetails = true,
+): string[] {
+  if (!hasCallDetails) return [];
   const t = translator(language);
   const notes: string[] = [];
   if (entry.callCount != null)
@@ -53,7 +58,15 @@ export function turnNotes(entry: Entry, language: Language): string[] {
 }
 
 /** What one turn holds, beside the bar the pointer is on. */
-export function TurnHover({ entry, theme }: { entry: Entry; theme: Theme }) {
+export function TurnHover({
+  entry,
+  theme,
+  hasCallDetails = true,
+}: {
+  entry: Entry;
+  theme: Theme;
+  hasCallDetails?: boolean;
+}) {
   const t = useT();
   const { language } = useFormat();
   return (
@@ -102,7 +115,7 @@ export function TurnHover({ entry, theme }: { entry: Entry; theme: Theme }) {
           </span>
         </span>
       ))}
-      {turnNotes(entry, language).map((note) => (
+      {turnNotes(entry, language, hasCallDetails).map((note) => (
         <span key={note} style={{ color: theme.secondary }}>
           {note}
         </span>

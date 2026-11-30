@@ -92,6 +92,7 @@ export const SourceProviderBlock = memo(function SourceProviderBlock({
     });
   }, [rows, accountInfo]);
   const missingReading = !snapshot.quotas.some((row) => row.vendor === vendor);
+  const missingWisCodeQuota = missingReading && vendor === "wiscode";
   // Without readings the block still says why, as a signed-out Claude Code
   // asks to be signed in again.
   const missingNotice = missingReading
@@ -175,6 +176,9 @@ export const SourceProviderBlock = memo(function SourceProviderBlock({
       ) : missingReading ? (
         <>
           {missingNotice && <BlockNotice text={missingNotice} light={light} />}
+          {missingWisCodeQuota && !missingNotice && (
+            <BlockNotice text={t("Quota unavailable")} light={light} />
+          )}
           {recent ? (
             <div
               className="hud-source-recent"
@@ -203,7 +207,7 @@ export const SourceProviderBlock = memo(function SourceProviderBlock({
                 {recentMoney ? ` · ${recentMoney}` : ""}
               </strong>
             </div>
-          ) : (
+          ) : !missingWisCodeQuota ? (
             <div
               style={{
                 display: "flex",
@@ -214,7 +218,7 @@ export const SourceProviderBlock = memo(function SourceProviderBlock({
               <span>{t("Quota")}</span>
               <strong>--</strong>
             </div>
-          )}
+          ) : null}
         </>
       ) : (
         sections.map(({ key, rows: sectionRows, account, current }, index) => {

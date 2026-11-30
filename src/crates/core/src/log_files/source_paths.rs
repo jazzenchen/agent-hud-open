@@ -15,6 +15,7 @@ pub(super) fn accepts(path: &Path, roots: &[(PathBuf, &'static str)]) -> bool {
 /// that are no sessions.
 pub(super) fn hides_files(source: &str) -> bool {
     source == "codex"
+        || source == "wiscode"
         || agent_hud_agents::transcript::claude_lines(source)
         || agent_hud_agents::pi::hides_copies(source)
 }
@@ -67,6 +68,7 @@ pub(crate) fn accepts_source(path: &Path, source: &str) -> bool {
         "codebuddy" | "workbuddy" => {
             name.ends_with(".jsonl") && !path.components().any(|p| p.as_os_str() == "tool-results")
         }
+        "wiscode" => agent_hud_agents::wiscode::accepts(path),
         "kimi" => name == "wire.jsonl",
         "openclaw" => {
             path.parent()

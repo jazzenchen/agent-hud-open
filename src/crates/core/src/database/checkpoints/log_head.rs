@@ -40,6 +40,10 @@ pub(crate) struct LogHead {
     pub prompts: crate::naming::surfaces::PromptStamps,
     pub updated: String,
     pub usage: Usage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage_available: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wiscode_context: Option<[u64; 2]>,
     pub offset: u64,
     pub length: u64,
     pub modified: Option<SystemTime>,
@@ -110,6 +114,11 @@ impl LogHead {
             prompts: log.prompts.clone(),
             updated: log.updated.clone(),
             usage: log.usage,
+            usage_available: (log.source == "wiscode")
+                .then(|| agent_hud_agents::wiscode::usage_observed(log)),
+            wiscode_context: (log.source == "wiscode")
+                .then(|| agent_hud_agents::wiscode::reported_context(log))
+                .flatten(),
             offset: log.offset,
             length: log.length,
             modified: log.modified,
@@ -166,6 +175,8 @@ impl LogHead {
         self.cwd.hash(&mut hash);
         self.activity_at(None).hash(&mut hash);
         self.usage.total().hash(&mut hash);
+        self.usage_available.hash(&mut hash);
+        self.wiscode_context.hash(&mut hash);
         self.list_cost.hash(&mut hash);
         self.priced_cost.hash(&mut hash);
         self.unpriced_tokens.hash(&mut hash);
@@ -254,6 +265,7 @@ impl LogHead {
         // These are the log's own; `AgentHudCore::session_totals` adds its
         // sub-agents' wherever a session is shown.
         session["usage"] = self.usage.json();
+        self.native_usage_metadata(&mut session);
         crate::client_switches::name_client(&mut session, &self.source, self.client.as_deref());
         // Where its first and latest prompts were typed, as the log tells;
         // the presentation adds what hooks and deliveries report.
@@ -283,6 +295,19 @@ impl LogHead {
             session["liveFacts"] = facts;
         }
         session
+    }
+
+    pub fn native_usage_metadata(&self, session: &mut Value) {
+        if self.source == "wiscode" {
+            session["usageAvailable"] = json!(self.usage_available.unwrap_or(false));
+        }
+        if let Some([used, window]) = self.wiscode_context {
+            let fill = used as f64 / window as f64;
+            session["contextTokens"] = json!(used);
+            session["contextWindow"] = json!(window);
+            session["contextFill"] = json!(fill);
+            session["contextPercent"] = json!(100.0 * fill);
+        }
     }
 
     pub fn listed_recent(&self, now: i64, days: i64, child: Option<i64>) -> bool {

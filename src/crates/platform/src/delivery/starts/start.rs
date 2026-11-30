@@ -156,6 +156,7 @@ impl SessionStarts {
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy
+            | Provider::WisCode
             | Provider::ZCode
             | Provider::Qoder
             | Provider::Kimi => Err(Failure::Unsupported(format!(

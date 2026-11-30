@@ -147,6 +147,7 @@ pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
     match provider {
         Provider::Antigravity => valid_uuid(antigravity_cascade_id(value)),
         Provider::DeepSeek => deepseek::valid_session(value),
+        Provider::WisCode => wiscode::session_id(value).is_some(),
         Provider::Claude | Provider::Codex => valid_uuid(value),
         Provider::Cursor
         | Provider::Trae

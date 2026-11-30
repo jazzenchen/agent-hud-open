@@ -8,6 +8,7 @@ pub enum Provider {
     Codex,
     Antigravity,
     DeepSeek,
+    WisCode,
     Cursor,
     Trae,
     WorkBuddy,
@@ -26,6 +27,7 @@ impl Provider {
             Self::Codex => "codex",
             Self::Antigravity => "antigravity",
             Self::DeepSeek => "deepseek",
+            Self::WisCode => "wiscode",
             Self::Cursor => "cursor",
             Self::Trae => "trae",
             Self::WorkBuddy => "workbuddy",
@@ -42,6 +44,7 @@ impl Provider {
             "codex" => Some(Self::Codex),
             "antigravity" => Some(Self::Antigravity),
             "deepseek" => Some(Self::DeepSeek),
+            "wiscode" => Some(Self::WisCode),
             "cursor" => Some(Self::Cursor),
             "trae" | "trae-cn" => Some(Self::Trae),
             "workbuddy" | "codebuddy" => Some(Self::WorkBuddy),
@@ -54,7 +57,7 @@ impl Provider {
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 12] = [
+    pub const ALL: [Provider; 13] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -67,6 +70,7 @@ impl Provider {
         Self::Kimi,
         Self::Pi,
         Self::OpenCode,
+        Self::WisCode,
     ];
     /// What the client can do with Agent HUD's messages: one row per client,
     /// which every place that decides it reads.
@@ -90,6 +94,7 @@ impl Provider {
             Self::Kimi        => row(StopHook, false, false, Nobody),
             Self::Pi          => row(Observer, false, false, Person),
             Self::OpenCode    => row(Observer, false, false, Person),
+            Self::WisCode     => row(App,      false, false, Nobody),
         }
     }
     /// Whether the session takes a message through Agent HUD's hook channel:
@@ -184,6 +189,7 @@ mod tests {
             Kimi => 9,
             Pi => 10,
             OpenCode => 11,
+            WisCode => 12,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);

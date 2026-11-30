@@ -30,6 +30,11 @@ impl Messaging {
                 changed = true;
                 continue;
             }
+            // A WisCode return reads the native request id and has its own
+            // reply flight. Its prompt file does not echo in the transcript.
+            if message.wiscode_return {
+                continue;
+            }
             let Some(session) = find_in(host.snapshot, &message.to.client, &message.to.session_id)
             else {
                 continue;

@@ -65,11 +65,12 @@ for (const mode of ["notch", "simple"] as const) {
       providers: [
         { id: "codex", name: "Codex", enabled: true, detected: true },
         { id: "chatgpt", name: "ChatGPT", enabled: true, detected: true },
+        { id: "wiscode", name: "WisCode", enabled: true, detected: true },
         { id: "claude", name: "Claude", enabled: false, detected: true },
         { id: "cursor", name: "Cursor", enabled: true, detected: false },
       ],
     } as never;
-    assert.deepEqual(restingAgents(onlyInstalled, mode), ["codex"]);
+    assert.deepEqual(restingAgents(onlyInstalled, mode), ["codex", "wiscode"]);
   });
 }
 

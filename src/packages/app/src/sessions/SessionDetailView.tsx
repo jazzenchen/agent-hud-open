@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { Card } from "@agent-hud/ui/components/card";
+import { sessionNavigationApp } from "@agent-hud/hud/model";
 import { sessionClient } from "../lib/sessions";
 import type { Session, SessionDetail, Snapshot } from "@agent-hud/protocol";
 import type { Measure } from "./TurnBarsChart";
@@ -60,6 +61,7 @@ export function InlineDetail({
   const t = useT();
   const [measure, setMeasure] = useState<Measure>("tokens");
   const client = sessionClient(session, snapshot.providers);
+  const navigationApp = sessionNavigationApp(session.navigationTarget);
   const now = Date.parse(snapshot.generatedAt);
   const entries = detail?.turns ?? [];
   const byPrompt = detail?.turnsBy === "prompt";
@@ -99,11 +101,13 @@ export function InlineDetail({
           )}
           revealLabel={
             session.desktopProject?.openLabel ??
-            (session.navigationTarget
-              ? t("Return to session")
-              : snapshot.connection.platform === "macos"
-                ? t("Reveal log in Finder")
-                : t("Reveal log"))
+            (navigationApp
+              ? t("Open {{name}}", { name: navigationApp })
+              : session.navigationTarget
+                ? t("Return to session")
+                : snapshot.connection.platform === "macos"
+                  ? t("Reveal log in Finder")
+                  : t("Reveal log"))
           }
         />
         <DetailFigures session={session} detail={detail} theme={theme} />

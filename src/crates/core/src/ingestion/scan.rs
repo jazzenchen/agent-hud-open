@@ -185,13 +185,16 @@ impl AgentHudCore {
             }
             let modified = metadata.modified;
             let original = self.logs.get(&path).cloned();
+            let reader_version = source_db::reader_version(&path, source);
             let reset = original.as_ref().is_none_or(|log| {
                 log.parser_version != PARSER_VERSION
+                    || log.reader_version != reader_version
                     || metadata.length < log.length
                     || (metadata.length == log.length && modified != log.modified)
             });
             let mut log = if reset {
                 let mut draft = Log::new(path.clone(), source);
+                draft.reader_version = reader_version;
                 if let Some(previous) = original.as_ref().filter(|previous| {
                     previous.length == metadata.length && previous.modified == modified
                 }) {

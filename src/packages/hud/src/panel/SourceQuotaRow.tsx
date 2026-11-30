@@ -63,6 +63,9 @@ export function SourceQuotaRow({
   // The value is text: the level's text shade (darker on a light HUD).
   const valueColor = levelText(level, ground);
   const showsTrack = measure === "quota" || measure === "burn";
+  const showsDetail =
+    measure !== "quota" ||
+    (showReset && (!reading.nativeBalance || Boolean(row.resetAt)));
   return (
     <div
       className="hud-source-quota-row"
@@ -187,6 +190,8 @@ export function SourceQuotaRow({
         style={{
           ...tabular,
           minWidth: 62,
+          display: "flex",
+          flexDirection: "column",
           flexShrink: 0,
           textAlign: "right",
           fontSize: reading.available ? 13 : 12,
@@ -196,8 +201,15 @@ export function SourceQuotaRow({
         }}
       >
         {reading.value}
+        {reading.nativeBalance && (
+          <span
+            style={{ fontSize: 11, fontWeight: 400, color: colors.secondary }}
+          >
+            {reading.nativeBalance}
+          </span>
+        )}
       </span>
-      {(showReset || measure !== "quota") && (
+      {showsDetail && (
         <span
           style={{
             ...tabular,

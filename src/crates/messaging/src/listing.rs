@@ -128,6 +128,11 @@ impl Messaging {
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),
             "antigravity" => (Value::Null, words::antigravity_waits(language)),
+            "wiscode" if !delivery::wiscode_delivery_installed() => {
+                (json!(false), words::wiscode_missing(language))
+            }
+            "wiscode" if state(rows.0) != "idle" => (json!(false), words::wiscode_busy(language)),
+            "wiscode" => (Value::Null, words::wiscode_waits(language)),
             // Pi and OpenCode: Agent HUD's observer in the client takes it.
             _ if Provider::parse(client).is_some_and(Provider::uses_observer) => {
                 let name = words::client_name(client);

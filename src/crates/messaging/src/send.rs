@@ -2,16 +2,25 @@
 use super::*;
 use deliver::{Pending, Work};
 
+pub(crate) enum Origin<'a> {
+    Agent(Option<&'a Commit>),
+    WisCodeReply(String),
+}
+
 impl Messaging {
     pub(crate) fn send(
         &mut self,
         caller: &Caller,
-        commit: Option<&Commit>,
+        origin: Origin<'_>,
         arguments: &Value,
         host: &Host<'_>,
         extras: &[Value],
         now: i64,
     ) -> Result<Prepared> {
+        let (commit, automatic_id) = match origin {
+            Origin::Agent(commit) => (commit, None),
+            Origin::WisCodeReply(id) => (None, Some(id)),
+        };
         let language = language(host.snapshot);
         let text = arguments["text"].as_str().ok_or("text is required")?;
         if is_sub_agent(host.snapshot, caller) {
@@ -150,7 +159,6 @@ impl Messaging {
             (self.fly)(flight(&sender, &recipient, from_left, false, true));
             return Ok(refused(&words::limit(language, limit)).into());
         }
-        let id = message_id();
         // A reply whose parent's sender is still in the turn that sent the
         // parent goes into that turn: the turn waits for it, and a queued
         // reply would wait for the turn to end. Agent HUD decides this, not
@@ -161,9 +169,17 @@ impl Messaging {
                 .as_ref()
                 .is_some_and(|parent| waits_for_reply(target, parent, client, to));
         let steer = steer || into_waiting;
+        let automatic = automatic_id.is_some();
+        let id = automatic_id.unwrap_or_else(message_id);
+        let wiscode_return = client == "wiscode" && arguments["require_reply"] == true;
         // Another agent's words never read as the user's in the middle of a
         // turn: a steer carries Agent HUD's label even under "Send as me".
         let (form, ask) = self.shape(arguments, steer);
+        let form = if automatic {
+            PromptForm::Labelled
+        } else {
+            form
+        };
         // A steer the agent chose itself ends with its own last line, which
         // asks for no reply, in place of the reply line.
         let own_steer = steer && self.preferences.steer_on_own;
@@ -171,7 +187,7 @@ impl Messaging {
         let delivered = words::compose(
             language,
             form,
-            ask && !own_steer,
+            ask && !own_steer && client != "wiscode" && !automatic,
             &from,
             client,
             &id,
@@ -246,9 +262,10 @@ impl Messaging {
             turn: None,
             answered: false,
             replied_by: None,
+            wiscode_return,
             steered_into: None,
             call: self.calling.clone(),
-            asked: ask && !own_steer,
+            asked: ask && !own_steer && !wiscode_return && !automatic,
             ended_at_ms: None,
             checked: false,
             followed: false,
@@ -261,7 +278,12 @@ impl Messaging {
                 fallback,
             },
             message,
-            surface: caller.surface(),
+            surface: if automatic {
+                use agent_hud_core::naming::surfaces::{Category, Surface, AGENT_HUD};
+                Surface::new(Category::Desktop, AGENT_HUD)
+            } else {
+                caller.surface()
+            },
             steer,
             language,
             settles,

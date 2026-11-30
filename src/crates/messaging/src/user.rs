@@ -13,11 +13,12 @@ use super::*;
 use agent_hud_core::naming::surfaces::{Category, Surface, AGENT_HUD};
 
 /// The clients the clipboard window sends to.
-pub const USER_CLIENTS: [&str; 6] = [
+pub const USER_CLIENTS: [&str; 7] = [
     "claude",
     "codex",
     "antigravity",
     "deepseek",
+    "wiscode",
     "pi",
     "opencode",
 ];

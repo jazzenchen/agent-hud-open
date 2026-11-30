@@ -33,11 +33,10 @@ pub fn open_cached_session(snapshot: &Value, id: &str, demo: bool) -> CachedOpen
     if target.is_null() {
         return CachedOpen::Reveal;
     }
-    let opened =
-        crate::NativePlatform::new().and_then(|platform| platform.navigate_session(target));
+    let opened = crate::NativePlatform::new().and_then(|platform| navigate(&platform, target, id));
     match opened {
-        Ok(true) => CachedOpen::Done(Ok(json!({"opened":true,"action":"native_session"}))),
-        Ok(false) => CachedOpen::Reveal,
+        Ok(Some(receipt)) => CachedOpen::Done(Ok(receipt)),
+        Ok(None) => CachedOpen::Reveal,
         Err(error) => CachedOpen::Done(Err(error)),
     }
 }
@@ -52,11 +51,9 @@ impl Runtime {
             // A demo session has nowhere to go; the HUD hands over as it would.
             return Ok(json!({"opened":true,"action":"demo"}));
         }
-        if self
-            .platform
-            .navigate_session(&detail["session"]["navigationTarget"])?
-        {
-            return Ok(json!({"opened":true,"action":"native_session"}));
+        let target = &detail["session"]["navigationTarget"];
+        if let Some(receipt) = navigate(&self.platform, target, id)? {
+            return Ok(receipt);
         }
         self.reveal(id, &detail["session"])
     }
@@ -78,5 +75,44 @@ impl Runtime {
         let path = self.core.transcript_path(id)?;
         self.platform.reveal_transcript(&path)?;
         Ok(json!({"opened":true,"action":"reveal_transcript"}))
+    }
+}
+
+fn navigate(
+    platform: &crate::NativePlatform,
+    target: &Value,
+    id: &str,
+) -> Result<Option<Value>, String> {
+    if target["kind"] == "wiscode-app" && platform.open_wiscode_session(id) {
+        return Ok(Some(json!({"opened":true,"action":"native_session"})));
+    }
+    platform
+        .navigate_session(target)
+        .map(|opened| opened.then(|| open_receipt(target)))
+}
+
+fn open_receipt(target: &Value) -> Value {
+    let action = if target["kind"] == "wiscode-app" {
+        "native_app"
+    } else {
+        "native_session"
+    };
+    json!({"opened":true,"action":action})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wiscode_app_activation_reports_the_app_scope() {
+        assert_eq!(
+            open_receipt(&json!({"kind":"wiscode-app"}))["action"],
+            "native_app"
+        );
+        assert_eq!(
+            open_receipt(&json!({"kind":"codex-thread"}))["action"],
+            "native_session"
+        );
     }
 }
