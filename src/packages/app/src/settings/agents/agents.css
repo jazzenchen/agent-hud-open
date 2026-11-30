@@ -8,8 +8,10 @@
 /* The agents, each a row: its name, the features it uses and a mark while
    it waits for a step in it. The rows sit in one card, divided by hairlines. */
 .agents-rows {
-  display: flex;
-  flex-direction: column;
+  /* As many columns as have room, down to one. */
+  columns: 3 420px;
+  column-gap: 0;
+  column-rule: 1px solid var(--border);
   border-radius: 10px;
   background: var(--settings-card, var(--card));
   border: 1px solid var(--settings-card-border, var(--border));
@@ -52,6 +54,10 @@
 .agents-row-group:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
+}
+/* A vendor stays whole, and so does a row. */
+.agents-rows > * {
+  break-inside: avoid;
 }
 .agents-row-name {
   flex: 0 0 168px;
@@ -190,7 +196,7 @@
 .agents-detail-rest {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: calc(24px + var(--settings-room, 0px));
   transition: opacity 160ms ease;
 }
 .agents-detail-rest.is-off {

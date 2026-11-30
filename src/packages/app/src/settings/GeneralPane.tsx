@@ -13,6 +13,8 @@ import { languages } from "@agent-hud/ui/format";
 import { useT } from "@agent-hud/ui/format-context";
 import {
   Notice,
+  Column,
+  Columns,
   Page,
   Row,
   Section,
@@ -79,82 +81,88 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
 
   return (
     <Page>
-      <Section title={t("Appearance & language")}>
-        <Row title={t("Appearance")}>
-          {followsScreen ? (
-            <Unavailable reason={t("Turn off Match screen to choose.")}>
-              {appearance}
-            </Unavailable>
-          ) : (
-            appearance
-          )}
-        </Row>
-        <ToggleRow
-          title={t("Match screen")}
-          tag={t("Experimental")}
-          subtitle={t("Windows take the HUD look of their screen.")}
-          checked={settings.appearanceFollowsScreen ?? false}
-          change={setting("appearanceFollowsScreen")}
-        />
-        <Row title={t("Language")}>
-          <Menu
-            label={t("Language")}
-            value={
-              // Settings before 0.7 stored Simplified Chinese as "zh-CN".
-              settings.language === "zh-CN" ? "zh-Hans" : settings.language
-            }
-            options={[
-              ["system", t("System")],
-              ...languages.map(([code, name]): [string, string] => [
-                code,
-                name,
-              ]),
-            ]}
-            change={setting("language")}
-          />
-        </Row>
-        {problem(appearanceKeys)}
-      </Section>
-      <Section title={t("Usage display")}>
-        <Row title={t("Quota percentage")}>
-          <Menu
-            label={t("Quota percentage")}
-            value={settings.quotaDisplay ?? "consumed"}
-            options={[
-              ["consumed", t("Used")],
-              ["remaining", t("Remaining")],
-            ]}
-            change={setting("quotaDisplay")}
-          />
-        </Row>
-        {problem(usageKeys)}
-      </Section>
-      <Section title={t("Startup & menu bar")}>
-        <ToggleRow
-          title={t("Launch at login")}
-          checked={login?.enabled ?? settings.launchAtLogin}
-          disabled={pending || !login?.supported}
-          reason={loginReason}
-          change={setting("launchAtLogin")}
-        />
-        {loginNote && <Notice tone="warning">{loginNote}</Notice>}
-        <ToggleRow
-          title={t("Show menu bar icon")}
-          checked={settings.showMenuBarIcon !== false}
-          change={setting("showMenuBarIcon")}
-        />
-        {problem(startupKeys)}
-      </Section>
-      <Section title={t("Help")}>
-        <Row
-          title={t("Getting started")}
-          subtitle={t("Walk through the HUD and its key settings again.")}
-        >
-          <SmallButton onClick={() => void emit(guideEvents.open, "tour")}>
-            {t("Start again")}
-          </SmallButton>
-        </Row>
-      </Section>
+      <Columns>
+        <Column>
+          <Section title={t("Appearance & language")}>
+            <Row title={t("Appearance")}>
+              {followsScreen ? (
+                <Unavailable reason={t("Turn off Match screen to choose.")}>
+                  {appearance}
+                </Unavailable>
+              ) : (
+                appearance
+              )}
+            </Row>
+            <ToggleRow
+              title={t("Match screen")}
+              tag={t("Experimental")}
+              subtitle={t("Windows take the HUD look of their screen.")}
+              checked={settings.appearanceFollowsScreen ?? false}
+              change={setting("appearanceFollowsScreen")}
+            />
+            <Row title={t("Language")}>
+              <Menu
+                label={t("Language")}
+                value={
+                  // Settings before 0.7 stored Simplified Chinese as "zh-CN".
+                  settings.language === "zh-CN" ? "zh-Hans" : settings.language
+                }
+                options={[
+                  ["system", t("System")],
+                  ...languages.map(([code, name]): [string, string] => [
+                    code,
+                    name,
+                  ]),
+                ]}
+                change={setting("language")}
+              />
+            </Row>
+            {problem(appearanceKeys)}
+          </Section>
+          <Section title={t("Usage display")}>
+            <Row title={t("Quota percentage")}>
+              <Menu
+                label={t("Quota percentage")}
+                value={settings.quotaDisplay ?? "consumed"}
+                options={[
+                  ["consumed", t("Used")],
+                  ["remaining", t("Remaining")],
+                ]}
+                change={setting("quotaDisplay")}
+              />
+            </Row>
+            {problem(usageKeys)}
+          </Section>
+        </Column>
+        <Column>
+          <Section title={t("Startup & menu bar")}>
+            <ToggleRow
+              title={t("Launch at login")}
+              checked={login?.enabled ?? settings.launchAtLogin}
+              disabled={pending || !login?.supported}
+              reason={loginReason}
+              change={setting("launchAtLogin")}
+            />
+            {loginNote && <Notice tone="warning">{loginNote}</Notice>}
+            <ToggleRow
+              title={t("Show menu bar icon")}
+              checked={settings.showMenuBarIcon !== false}
+              change={setting("showMenuBarIcon")}
+            />
+            {problem(startupKeys)}
+          </Section>
+          <Section title={t("Help")}>
+            <Row
+              title={t("Getting started")}
+              subtitle={t("Walk through the HUD and its key settings again.")}
+            >
+              <SmallButton onClick={() => void emit(guideEvents.open, "tour")}>
+                {t("Start again")}
+              </SmallButton>
+            </Row>
+          </Section>
+        </Column>
+      </Columns>
     </Page>
   );
 }

@@ -6,6 +6,8 @@ import { useT } from "@agent-hud/ui/format-context";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { Menu, ToggleRow } from "./SettingsControls";
 import {
+  Column,
+  Columns,
   Page,
   Row,
   Section,
@@ -43,85 +45,93 @@ export function DisplayPane({
   const shared = { config, update, t };
   return (
     <Page>
-      <Section
-        title={t("On this screen")}
-        footer={
-          config.hidden
-            ? t(
-                "Nothing shows here, cards included. The menu bar's Hide HUD still turns it off on every screen.",
-              )
-            : undefined
-        }
-      >
-        {several && (
-          <Row
-            anchor="screen-picker"
-            title={t("Screen")}
-            subtitle={t("The screen whose HUD you're setting up.")}
+      <Columns>
+        <Column>
+          <Section
+            title={t("On this screen")}
+            footer={
+              config.hidden
+                ? t(
+                    "Nothing shows here, cards included. The menu bar's Hide HUD still turns it off on every screen.",
+                  )
+                : undefined
+            }
           >
-            <Menu
-              label={t("Screen")}
-              value={selectedScreenId}
-              options={monitors.map((monitor) => [
-                monitor.screenId,
-                screenName(monitor),
-              ])}
-              change={onSelectScreen}
-              width={200}
-            />
-          </Row>
-        )}
-        <ToggleRow
-          title={t("Show the HUD on this screen")}
-          checked={!config.hidden}
-          change={(value) => update({ hidden: !value })}
-        />
-        {!config.hidden && (
-          <>
-            {snapshot?.connection.platform === "macos" && (
-              <ToggleRow
-                title={t("Hide in full screen")}
-                subtitle={t(
-                  "While an app or video is full screen on this screen. The HUD comes back when it exits.",
-                )}
-                checked={config.hidesInFullScreen}
-                change={(value) => update({ hidesInFullScreen: value })}
-              />
+            {several && (
+              <Row
+                anchor="screen-picker"
+                title={t("Screen")}
+                subtitle={t("The screen whose HUD you're setting up.")}
+              >
+                <Menu
+                  label={t("Screen")}
+                  value={selectedScreenId}
+                  options={monitors.map((monitor) => [
+                    monitor.screenId,
+                    screenName(monitor),
+                  ])}
+                  change={onSelectScreen}
+                  width={200}
+                />
+              </Row>
             )}
             <ToggleRow
-              title={t("Messages")}
-              subtitle={t(
-                "Cards for what agents say, and the tail that keeps them.",
-              )}
-              checked={!config.hidesMessages}
-              change={(value) => update({ hidesMessages: !value })}
+              title={t("Show the HUD on this screen")}
+              checked={!config.hidden}
+              change={(value) => update({ hidden: !value })}
             />
-            <ToggleRow
-              title={t("Requests")}
-              subtitle={t(
-                "Cards that ask you to approve or answer, and the head that keeps them.",
-              )}
-              checked={!config.hidesRequests}
-              change={(value) => update({ hidesRequests: !value })}
-            />
-            <ToggleRow
-              title={t("Agent messages in flight")}
-              subtitle={t("The paper plane when one agent messages another.")}
-              checked={!config.hidesFlights}
-              change={(value) => update({ hidesFlights: !value })}
-            />
-          </>
-        )}
-      </Section>
-      <HUDSection snapshot={snapshot} active={active} {...shared} />
-      <AutoHideSection {...shared} />
-      <GlowSection {...shared} />
-      <PanelSection snapshot={snapshot} {...shared} />
-      <AllScreensSection {...shared} />
-      <ResetSection
-        {...shared}
-        screenName={selected ? screenName(selected) : undefined}
-      />
+            {!config.hidden && (
+              <>
+                {snapshot?.connection.platform === "macos" && (
+                  <ToggleRow
+                    title={t("Hide in full screen")}
+                    subtitle={t(
+                      "While an app or video is full screen on this screen. The HUD comes back when it exits.",
+                    )}
+                    checked={config.hidesInFullScreen}
+                    change={(value) => update({ hidesInFullScreen: value })}
+                  />
+                )}
+                <ToggleRow
+                  title={t("Messages")}
+                  subtitle={t(
+                    "Cards for what agents say, and the tail that keeps them.",
+                  )}
+                  checked={!config.hidesMessages}
+                  change={(value) => update({ hidesMessages: !value })}
+                />
+                <ToggleRow
+                  title={t("Requests")}
+                  subtitle={t(
+                    "Cards that ask you to approve or answer, and the head that keeps them.",
+                  )}
+                  checked={!config.hidesRequests}
+                  change={(value) => update({ hidesRequests: !value })}
+                />
+                <ToggleRow
+                  title={t("Agent messages in flight")}
+                  subtitle={t(
+                    "The paper plane when one agent messages another.",
+                  )}
+                  checked={!config.hidesFlights}
+                  change={(value) => update({ hidesFlights: !value })}
+                />
+              </>
+            )}
+          </Section>
+          <HUDSection snapshot={snapshot} active={active} {...shared} />
+        </Column>
+        <Column>
+          <AutoHideSection {...shared} />
+          <GlowSection {...shared} />
+          <PanelSection snapshot={snapshot} {...shared} />
+          <AllScreensSection {...shared} />
+          <ResetSection
+            {...shared}
+            screenName={selected ? screenName(selected) : undefined}
+          />
+        </Column>
+      </Columns>
     </Page>
   );
 }

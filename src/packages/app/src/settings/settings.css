@@ -3,26 +3,23 @@
    inset hairlines; a row is a 13 pt title, an optional 11 pt line under it,
    and its control on the right. Type stays on the window's scale. */
 
-.settings-page {
+.settings-page,
+.settings-columns,
+.settings-stack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: calc(24px + var(--settings-room, 0px));
+  min-width: 0;
   width: 100%;
   color: var(--foreground);
 }
 
 /* A product's sections under a built-in page keep the page's own rhythm. */
 .settings-page + .settings-page {
-  margin-top: 24px;
+  margin-top: calc(24px + var(--settings-room, 0px));
 }
 
 .settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.settings-section-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -85,8 +82,8 @@
 }
 
 .settings-row {
-  padding: 9px 14px;
-  min-height: 44px;
+  padding: calc(9px + var(--settings-room, 0px) / 2) var(--settings-inset, 14px);
+  min-height: calc(44px + var(--settings-room, 0px));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -359,6 +356,7 @@
   color: var(--destructive);
 }
 .settings-card > .settings-notice {
+  padding-inline: var(--settings-inset, 14px);
   border-radius: 0;
   background: transparent;
 }
@@ -376,11 +374,12 @@
 
 .settings-collapsible-header {
   width: 100%;
-  min-height: 44px;
+  min-height: calc(44px + var(--settings-room, 0px));
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 14px 9px 10px;
+  padding: 9px var(--settings-inset, 14px) 9px
+    calc(10px + var(--settings-room, 0px));
   border: 0;
   background: none;
   color: inherit;
@@ -418,7 +417,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
+  padding: 8px var(--settings-inset, 14px);
   border: 0;
   background: none;
   font: inherit;
@@ -433,7 +432,7 @@
 
 /* Lists inside a card: a text field, a code line, a list of devices. */
 .settings-field {
-  padding: 10px 14px;
+  padding: 10px var(--settings-inset, 14px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -569,7 +568,27 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  --settings-column: 640px;
+  /* A page grows with the window, smoothly and only in its spacing: the type
+     scale is the same at every size. Up to 1040 px, past the 960 px the
+     window opens at, nothing has grown yet. Dialogs stand outside this
+     element and keep their own spacing. */
+  --settings-room: clamp(0px, (100vw - 1040px) / 100, 4px);
+  --settings-inset: calc(14px + var(--settings-room));
+  --settings-side: clamp(24px, 24px + (100vw - 1040px) / 20, 56px);
+  --settings-column: clamp(640px, 640px + (100vw - 1040px) * 0.7, 860px);
+}
+/* Where two columns have about 500 px each, a page written in `Columns`
+   shows them side by side and takes the window's width. A page without them
+   stays one column in the middle, since its rows would only stretch. */
+@media (min-width: 1320px) {
+  .apple-content:has(.settings-columns) {
+    --settings-column: 2000px;
+  }
+  .settings-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
 /* The header and the page share one column, so their left edges line up. */
 .settings-column {
@@ -579,7 +598,7 @@
 }
 .settings-header {
   flex-shrink: 0;
-  padding: 22px 24px 16px;
+  padding: calc(22px + var(--settings-room)) var(--settings-side) 16px;
   /* As wide as what scrolls under it, whose scroll bar takes some room. */
   overflow: hidden;
   scrollbar-gutter: stable;
@@ -601,105 +620,5 @@
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
-  padding: 4px 24px 32px;
-}
-
-/* A larger window gives the page room, never larger type: the type scale is
-   the same at every size. These rules stay inside the page
-   (.settings-pane-content), so dialogs keep their own spacing. The window
-   opens at 960 px, below both steps.
-   First step: a wider column, taller rows, more air between sections. */
-@media (min-width: 1040px) {
-  .apple-content {
-    --settings-column: 720px;
-    --settings-inset: 18px;
-  }
-  .settings-header {
-    padding: 34px 40px 24px;
-  }
-  .settings-scroll {
-    padding: 4px 40px 56px;
-  }
-  .settings-pane-content :is(.settings-page, .agents-detail-rest) {
-    gap: 32px;
-  }
-  .settings-pane-content > .settings-page + .settings-page {
-    margin-top: 32px;
-  }
-  .settings-pane-content :is(.settings-section, .settings-section-body) {
-    gap: 10px;
-  }
-  .settings-pane-content .settings-row {
-    min-height: 54px;
-    padding: 12px 18px;
-  }
-  .settings-pane-content .settings-row-text {
-    gap: 3px;
-  }
-  .settings-pane-content
-    :is(.settings-field, .settings-more, .settings-card > .settings-notice) {
-    padding: 12px 18px;
-  }
-  .settings-pane-content .settings-collapsible-header {
-    min-height: 54px;
-    padding: 12px 18px 12px 14px;
-  }
-  .settings-pane-content :is(.agents-row, .agents-row-group) {
-    min-height: 46px;
-    padding-inline: 18px;
-  }
-}
-
-/* Second step: each section's heading stands in a column of its own beside
-   its card, and stays in view while a long card scrolls past. What has no
-   heading keeps to the cards' column, so every card shares one left edge; a
-   page with no heading at all has no use for that column and takes it too. */
-@media (min-width: 1280px) {
-  .apple-content {
-    --settings-column: 1000px;
-    --settings-heading: 220px;
-    --settings-gutter: 40px;
-  }
-  .settings-pane-content :is(.settings-page, .agents-detail-rest) {
-    gap: 40px;
-  }
-  .settings-pane-content > .settings-page + .settings-page {
-    margin-top: 40px;
-  }
-  .settings-pane-content:has(.settings-section-header h2) .settings-section {
-    display: grid;
-    grid-template-columns: var(--settings-heading) minmax(0, 1fr);
-    column-gap: var(--settings-gutter);
-    align-items: start;
-  }
-  .settings-pane-content:has(.settings-section-header h2)
-    .settings-section-body {
-    grid-column: 2;
-  }
-  .settings-pane-content:has(.settings-section-header h2)
-    .settings-section-header {
-    position: sticky;
-    top: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    gap: 8px;
-    padding: 12px 0 0;
-  }
-  .settings-pane-content:has(.settings-section-header h2)
-    .settings-section-action {
-    flex-wrap: wrap;
-    flex-shrink: 1;
-  }
-  .settings-pane-content:has(.settings-section-header h2)
-    :is(.settings-page, .agents-detail-rest)
-    > :is(
-      .settings-notice,
-      .settings-footnote,
-      .settings-card,
-      .agents-rows,
-      .agents-missing
-    ) {
-    margin-left: calc(var(--settings-heading) + var(--settings-gutter));
-  }
+  padding: 4px var(--settings-side) 32px;
 }

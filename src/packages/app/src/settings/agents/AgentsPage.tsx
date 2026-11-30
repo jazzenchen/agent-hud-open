@@ -14,7 +14,7 @@ import type {
   SourcePreferences,
 } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
-import { Page } from "../SettingsPrimitives";
+import { Column, Columns, Page } from "../SettingsPrimitives";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import { OtherAgentsCard } from "../agent-plugins/OtherAgentsCard";
 import { DetailsSection } from "../agent-plugins/DetailsSection";
@@ -148,21 +148,27 @@ export default function AgentsPage({
         />
       ) : (
         <Page>
-          <FeaturesSection
-            t={t}
-            snapshot={snapshot}
-            preferences={preferences}
-            action={action}
-          />
-          <ToolsSection
-            tools={tools}
-            groups={items.filter((item) => item.place === "tools")}
-            snapshot={snapshot}
-            action={action}
-            request={request}
-            active={active ?? true}
-            t={t}
-          />
+          <Columns>
+            <Column>
+              <FeaturesSection
+                t={t}
+                snapshot={snapshot}
+                preferences={preferences}
+                action={action}
+              />
+            </Column>
+            <Column>
+              <ToolsSection
+                tools={tools}
+                groups={items.filter((item) => item.place === "tools")}
+                snapshot={snapshot}
+                action={action}
+                request={request}
+                active={active ?? true}
+                t={t}
+              />
+            </Column>
+          </Columns>
           <AgentList
             t={t}
             snapshot={snapshot}
@@ -172,17 +178,23 @@ export default function AgentsPage({
             selectGroup={(id) => go({ kind: "group", id })}
             added={mcp.status}
           />
-          <OtherAgentsCard
-            json={mcp.status?.json}
-            icon={<Braces size={16} strokeWidth={1.8} />}
-            t={t}
-          />
-          <DetailsSection
-            snapshot={snapshot}
-            clients={mcp.status}
-            tools={tools}
-            t={t}
-          />
+          <Columns>
+            <Column>
+              <OtherAgentsCard
+                json={mcp.status?.json}
+                icon={<Braces size={16} strokeWidth={1.8} />}
+                t={t}
+              />
+            </Column>
+            <Column>
+              <DetailsSection
+                snapshot={snapshot}
+                clients={mcp.status}
+                tools={tools}
+                t={t}
+              />
+            </Column>
+          </Columns>
         </Page>
       )}
     </div>

@@ -33,10 +33,20 @@ export function Page({ children }: { children: ReactNode }) {
   return <div className="settings-page">{children}</div>;
 }
 
-/** A heading over a card of rows, or beside it in a wide window. `action`
- * sits at the heading's right, or under it there (a count, a Refresh
- * button); `footer` is a short note under the card. With `plain` the
- * children go without a card. */
+/** Two `Column`s of sections: side by side in a wide window, else one under
+ * the other. Each section keeps its column, so nothing changes sides when
+ * one opens or grows, and a narrow window keeps the order they are written
+ * in. */
+export function Columns({ children }: { children: ReactNode }) {
+  return <div className="settings-columns">{children}</div>;
+}
+export function Column({ children }: { children: ReactNode }) {
+  return <div className="settings-stack">{children}</div>;
+}
+
+/** A heading over a card of rows. `action` sits at the heading's right (a
+ * count, a Refresh button); `footer` is a short note under the card. With
+ * `plain` the children go under the heading without a card. */
 export function Section({
   title,
   subtitle,
@@ -66,10 +76,8 @@ export function Section({
           {action && <div className="settings-section-action">{action}</div>}
         </header>
       )}
-      <div className="settings-section-body">
-        {plain ? children : <div className="settings-card">{children}</div>}
-        {footer && <Footnote>{footer}</Footnote>}
-      </div>
+      {plain ? children : <div className="settings-card">{children}</div>}
+      {footer && <Footnote>{footer}</Footnote>}
     </section>
   );
 }
