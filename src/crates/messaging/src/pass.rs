@@ -68,9 +68,17 @@ impl Messaging {
     /// which asks only with `require_reply`: an answer ends the exchange, or
     /// two agents would answer each other until the pass limit. A message
     /// that goes as the user's own words asks nothing: it has no reply line.
-    pub(crate) fn shape(&self, arguments: &Value, labelled: bool) -> (PromptForm, bool) {
+    /// Nor does one from a `sender` client that takes no messages, since no
+    /// reply could come back to it.
+    pub(crate) fn shape(
+        &self,
+        sender: &str,
+        arguments: &Value,
+        labelled: bool,
+    ) -> (PromptForm, bool) {
         let required = arguments["require_reply"] == true;
         let ask = match self.preferences.replies {
+            _ if !self.takes_replies(sender) => false,
             Replies::Never => false,
             Replies::WhenNeeded => required,
             Replies::Always => arguments["reply_to"].as_str().is_none() || required,
@@ -81,5 +89,25 @@ impl Messaging {
         } else {
             (PromptForm::Labelled, ask)
         }
+    }
+
+    /// Whether a reply can come back into `client`'s sessions.
+    pub(crate) fn takes_replies(&self, client: &str) -> bool {
+        self.closed(client, Use::Messages, Language::En).is_none()
+    }
+
+    /// Why a message that needs a reply is not sent: its sender's client
+    /// takes none, and the sender would wait for one that cannot come.
+    /// While no message asks for a reply, `require_reply` asks for nothing.
+    pub(crate) fn reply_cannot_return(
+        &self,
+        caller: &Caller,
+        arguments: &Value,
+        language: Language,
+    ) -> Option<String> {
+        (arguments["require_reply"] == true
+            && self.preferences.replies != Replies::Never
+            && !self.takes_replies(&caller.client))
+        .then(|| words::no_reply_to(language, &caller.client))
     }
 }

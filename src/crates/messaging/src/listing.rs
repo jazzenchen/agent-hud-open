@@ -108,6 +108,16 @@ impl Messaging {
         }
     }
 
+    /// Why Agent HUD does not use `client` for `what`, where it has closed
+    /// that (`delivery::Access`).
+    pub(crate) fn closed(&self, client: &str, what: Use, language: Language) -> Option<String> {
+        let agent = Provider::parse(client)?.as_str();
+        self.clients
+            .access()
+            .closed(agent, what)
+            .map(|_| words::closed(language, client))
+    }
+
     /// Whether `id` takes a message now, and why not or how. `rows` is the
     /// session's snapshot row and the snapshot itself.
     pub(crate) fn reachable(
@@ -118,6 +128,9 @@ impl Messaging {
         rows: (&Value, &Value),
         language: Language,
     ) -> (Value, String) {
+        if let Some(reason) = self.closed(client, Use::Messages, language) {
+            return (json!(false), reason);
+        }
         match client {
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),

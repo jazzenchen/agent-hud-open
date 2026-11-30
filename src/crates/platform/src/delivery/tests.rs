@@ -99,6 +99,55 @@ fn codex_targets_defer_owner_availability_until_submission() {
     assert_eq!(service.targets(SystemTime::now())[0].reachable, Some(false));
 }
 
+/// Agent HUD has closed Antigravity: nothing reaches its route or the
+/// journal, whoever sends and whatever the operation. What went before it was
+/// closed still reads as it went.
+#[test]
+fn a_closed_client_takes_nothing_and_keeps_its_earlier_receipts() {
+    let fixture = Fixture::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let service = |access| {
+        fixture
+            .service(Provider::Antigravity)
+            .with_access(access)
+            .with_antigravity_transport(Arc::new(FakeAntigravity {
+                calls: calls.clone(),
+            }))
+    };
+    let closed = service(Access::BUILT_IN);
+    for operation in [
+        Operation::Automatic,
+        Operation::Start,
+        Operation::Enqueue,
+        Operation::Interrupt,
+    ] {
+        let mut request = request(Provider::Antigravity);
+        request.operation = operation;
+        assert!(
+            matches!(closed.send(request), Err(Failure::Unsupported(_))),
+            "{operation:?}"
+        );
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    let capability = closed
+        .capabilities()
+        .into_iter()
+        .find(|value| value.provider == Provider::Antigravity)
+        .unwrap();
+    assert!(!capability.supported);
+    assert!(capability.operations.is_empty());
+    assert_eq!(closed.targets(SystemTime::now())[0].reachable, Some(false));
+
+    // Nothing was journaled, so the same request goes once it is open.
+    let sent = service(Access::OPEN)
+        .send(request(Provider::Antigravity))
+        .unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    let read = closed.send(request(Provider::Antigravity)).unwrap();
+    assert_eq!(read.state, DeliveryState::Started);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
 struct FakeAntigravity {
     calls: Arc<AtomicUsize>,
 }
@@ -136,6 +185,7 @@ fn antigravity_targets_and_delivery_preserve_durable_identity() {
     let calls = Arc::new(AtomicUsize::new(0));
     let service = fixture
         .service(Provider::Antigravity)
+        .with_access(Access::OPEN)
         .with_antigravity_transport(Arc::new(FakeAntigravity {
             calls: calls.clone(),
         }));
@@ -713,6 +763,7 @@ fn failed_post_send_receipt_write_is_uncertain_and_not_resent() {
     let calls = Arc::new(AtomicUsize::new(0));
     let service = fixture
         .service(Provider::Antigravity)
+        .with_access(Access::OPEN)
         .with_antigravity_transport(Arc::new(LostReceiptDirectory {
             path: paths.receipts.clone(),
             moved: saved.clone(),

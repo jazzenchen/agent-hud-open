@@ -101,7 +101,7 @@ impl Messaging {
 
     /// Why the window does not offer `client` now, if it does not: the person
     /// turned the agent off in Agent HUD, or its own "Send messages" switch
-    /// (Claude Code's and DeepSeek Harness's).
+    /// (Claude Code's and DeepSeek Harness's), or Agent HUD closed it.
     fn user_client_off(
         &self,
         client: &str,
@@ -110,6 +110,9 @@ impl Messaging {
     ) -> Option<String> {
         if !agent_on(snapshot, client) {
             return Some(words::client_off(language, client));
+        }
+        if let Some(reason) = self.closed(client, Use::Messages, language) {
+            return Some(reason);
         }
         match client {
             "claude" if !self.preferences.claude => Some(CLAUDE_MESSAGES_OFF.into()),

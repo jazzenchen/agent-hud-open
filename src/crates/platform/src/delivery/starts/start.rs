@@ -38,6 +38,7 @@ impl SessionStarts {
             return serde_json::from_value(value["receipt"].clone())
                 .map_err(|e| Failure::Protocol(e.to_string()));
         }
+        check_open(self.access, request.provider, Use::Starts)?;
         let mut request = request;
         if request.provider == Provider::Codex
             && (request.model.is_some() || request.reasoning_effort.is_some())

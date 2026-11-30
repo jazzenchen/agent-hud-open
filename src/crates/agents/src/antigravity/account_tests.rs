@@ -1,7 +1,92 @@
+use super::super::merge::timestamp;
 use super::*;
+use crate::access::Closed;
 use crate::account::fake::FakeHost;
 use crate::account::{account_id, legacy_account, legacy_unresolved};
 use crate::Os;
+use chrono::Utc;
+
+/// These tests are of every route; Agent HUD has closed some of them.
+fn read(host: &dyn Host) -> Result<Reading, Unread> {
+    read_with(host, Access::OPEN)
+}
+
+const SIGN_IN: &str = "/u/.gemini/antigravity-cli/antigravity-oauth-token";
+
+/// A service that answers, a running `agy` and a saved sign-in.
+fn everything_there() -> FakeHost {
+    let mut host = FakeHost::new("/u").file(
+        SIGN_IN,
+        &json!({"id_token_email": "me@example.com"}).to_string(),
+    );
+    host.natives.insert(
+        ("antigravity".into(), "ReadAccounts".into()),
+        Ok(json!({
+            "accounts":[{"source":"service-1","status":status_body()}],
+            "cliExecutable":"/installed/agy"
+        })),
+    );
+    host.executables
+        .insert("agy".into(), "/installed/agy".into());
+    host.engine_output.insert("-p".into(), vec![json!({
+            "status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+                {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}
+            ]}}
+        })]);
+    host
+}
+
+#[test]
+fn agent_hud_reads_only_the_status_line() {
+    // Nothing reported: no quota, and the notice says how to see it.
+    let host = everything_there();
+    let reading = super::read(&host).unwrap();
+    assert!(reading.account.is_none() && reading.quotas.is_empty());
+    assert!(reading.notice.unwrap().contains("Antigravity CLI"));
+    assert!(host.started.borrow().is_empty());
+    // No status line there to connect on Windows.
+    let mut windows = everything_there();
+    windows.os = Os::Windows;
+    let notice = super::read(&windows).unwrap().notice.unwrap();
+    assert!(notice.contains("can't be read on this system"), "{notice}");
+
+    // Reported: that account alone, and nothing else is asked or opened.
+    let mut host = everything_there();
+    let now = Utc::now().to_rfc3339();
+    host.account_reports.insert(
+        "antigravity".into(),
+        vec![report(
+            "other@example.com",
+            &now,
+            0.75,
+            "2026-12-30T00:00:00Z",
+        )],
+    );
+    let reading = super::read(&host).unwrap();
+    assert_eq!(reading.quotas.len(), 1);
+    assert!(reading.additional_accounts.is_empty());
+    assert_eq!(reading.account.unwrap()["label"], "other@example.com");
+    assert_eq!(reading.notice, None);
+    assert!(host.started.borrow().is_empty());
+    assert!(!host.read.borrow().contains(&SIGN_IN.into()));
+}
+
+#[test]
+fn with_only_its_command_open_the_cli_is_found_without_the_service() {
+    static NO_SERVICE: [Closed; 1] = [Closed {
+        agent: "antigravity",
+        uses: &[Use::LocalService, Use::SavedSignIn],
+        policy: "",
+        about: "",
+        checked: "",
+    }];
+    let host = everything_there();
+    let reading = read_with(&host, Access::of(&NO_SERVICE)).unwrap();
+    assert_eq!(reading.quotas[0]["usedPercent"], 75.0);
+    assert_eq!(reading.account.unwrap()["label"], "Antigravity CLI");
+    assert_eq!(host.started.borrow().len(), 1);
+    assert!(!host.read.borrow().contains(&SIGN_IN.into()));
+}
 
 fn status_body() -> Value {
     json!({"userStatus": {

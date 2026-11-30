@@ -263,6 +263,7 @@ impl SessionStarts {
     /// app-server, Antigravity's language server, Harness's plugin; Claude
     /// Code has no list to ask, so its aliases.
     pub fn models(&self, provider: Provider) -> Result<models::Models> {
+        check_open(self.access, provider, Use::Models)?;
         match provider {
             Provider::Claude => Ok(claude::models(&self.config.claude_config)),
             Provider::Codex => codex::models(&self.config),

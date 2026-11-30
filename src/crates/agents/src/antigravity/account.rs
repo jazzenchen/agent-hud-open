@@ -6,10 +6,13 @@
 //! for the language server each one runs; an account several of them are
 //! signed in to is shown once, with all of them. The CLI counts too while it
 //! is not running, for the account its saved sign-in names.
+use super::hooks::HOOKS;
+use super::merge::{add_reader, drop_stale, merge};
 use super::quotas::parse;
 use super::{ACCOUNT_SERVICE, AGENT};
+use crate::access::{Access, Use};
 use crate::account::{
-    add_readers, read_by, read_json_bounded, resolve, Host, Provider, Reading, Reported, Unread,
+    read_by, read_json_bounded, resolve, Host, Provider, Reading, Reported, Unread,
 };
 use crate::l10n::tr;
 use crate::split::ANTIGRAVITY_CLI;
@@ -28,6 +31,12 @@ pub static PROVIDER: Provider = Provider {
 };
 
 pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
+    read_with(host, Access::BUILT_IN)
+}
+
+/// `read`, through the routes `access` leaves open.
+pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unread> {
+    let open = |what| access.closed(AGENT.id, what).is_none();
     let mut reading = Reading::empty("antigravity");
     let mut partial = false;
     for report in host.account_reports("antigravity") {
@@ -38,6 +47,34 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             }
             None => partial = true,
         }
+    }
+    // With the service closed the CLI's reports are all there is, and with
+    // none, its own `/usage` where that is open.
+    if !open(Use::LocalService) {
+        if reading.account.is_none() && open(Use::QuotaCommand) {
+            if let Some(executable) = host.executable(super::process::PROGRAM) {
+                let mut cli = super::cli::read(host, &executable)?;
+                read_by(&mut cli, ANTIGRAVITY_CLI);
+                return Ok(cli);
+            }
+        }
+        reading.notice = if partial {
+            Some(tr!("Some Antigravity accounts could not be read."))
+        } else if reading.account.is_none() {
+            // The status-line callback launches where the CLI's hooks do.
+            Some(if HOOKS.launch.on(host.os()).value().is_some() {
+                tr!("Connect the Antigravity CLI in Settings → Agents to see its quota.")
+            } else {
+                tr!("Antigravity's quota can't be read on this system for now.")
+            })
+        } else if reading.quotas.is_empty() {
+            Some(tr!(
+                "Antigravity is connected but reports no quota percentage."
+            ))
+        } else {
+            None
+        };
+        return Ok(reading);
     }
     if !ACCOUNT_SERVICE.runs_on(host.os()) && reading.account.is_none() {
         reading.notice = Some(format!(
@@ -156,7 +193,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         }
     }
     if reading.quotas.is_empty() && reading.account.is_none() {
-        if let Some(executable) = executable {
+        if let Some(executable) = executable.filter(|_| open(Use::QuotaCommand)) {
             let mut cli = super::cli::read(host, Path::new(&executable))?;
             read_by(&mut cli, ANTIGRAVITY_CLI);
             return Ok(cli);
@@ -166,7 +203,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         );
     }
     // The CLI, though it is not running: the account its saved sign-in names.
-    if let Some(email) = cli_email(host) {
+    if let Some(email) = open(Use::SavedSignIn).then(|| cli_email(host)).flatten() {
         add_reader(&mut reading, ANTIGRAVITY_CLI, |row| {
             row["label"]
                 .as_str()
@@ -185,90 +222,6 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     Ok(reading)
 }
 
-/// Takes out of `reading` the stale CLI report (`stale`: account id and
-/// lowercased email) of the account `next` reads now with windows of its
-/// own: by its id, or by its email, as the CLI names an account without its
-/// team. The CLI is named among the account's readers again while its saved
-/// sign-in names the account (`cli_email`).
-fn drop_stale(reading: &mut Reading, stale: &[(String, String)], next: &Reading) {
-    let Some(account) = next.account.as_ref().filter(|_| !next.quotas.is_empty()) else {
-        return;
-    };
-    let email = account["label"].as_str().map(str::to_lowercase);
-    for (id, label) in stale {
-        if account["id"] != id.as_str() && email.as_deref() != Some(label.as_str()) {
-            continue;
-        }
-        reading
-            .quotas
-            .retain(|quota| quota["accountId"] != id.as_str());
-        if reading
-            .account
-            .as_ref()
-            .is_some_and(|row| row["id"] == id.as_str())
-        {
-            reading.account = (!reading.additional_accounts.is_empty())
-                .then(|| reading.additional_accounts.remove(0));
-        } else {
-            reading
-                .additional_accounts
-                .retain(|row| row["id"] != id.as_str());
-        }
-    }
-}
-
-fn merge(reading: &mut Reading, next: Reading) {
-    for quota in next.quotas {
-        if let Some(existing) = reading
-            .quotas
-            .iter_mut()
-            .find(|row| row["id"] == quota["id"])
-        {
-            let resets = (timestamp(existing, "resetAt"), timestamp(&quota, "resetAt"));
-            let observations = (
-                timestamp(existing, "observedAt"),
-                timestamp(&quota, "observedAt"),
-            );
-            let replace = match (resets, observations) {
-                ((Some(old), Some(new)), _) if old != new => new > old,
-                (_, (Some(old), Some(new))) if old != new => new > old,
-                ((Some(old), Some(new)), _) if old == new => {
-                    quota["usedPercent"].as_f64() > existing["usedPercent"].as_f64()
-                }
-                _ => false,
-            };
-            if replace {
-                *existing = quota;
-            }
-        } else {
-            reading.quotas.push(quota);
-        }
-    }
-    for mut account in next.account.into_iter().chain(next.additional_accounts) {
-        if reading.account.is_none() {
-            reading.account = Some(account);
-        } else if let Some(existing) = reading
-            .account
-            .iter_mut()
-            .chain(reading.additional_accounts.iter_mut())
-            .find(|row| row["id"] == account["id"])
-        {
-            // One account through two clients: the newer reading, read by
-            // both, in the order they were read.
-            if timestamp(&account, "checkedAt") > timestamp(existing, "checkedAt") {
-                let mut readers = json!({ "readBy": existing["readBy"].take() });
-                add_readers(&mut readers, &account);
-                account["readBy"] = readers["readBy"].take();
-                *existing = account;
-            } else {
-                add_readers(existing, &account);
-            }
-        } else {
-            reading.additional_accounts.push(account);
-        }
-    }
-}
-
 /// The sign-in the Antigravity CLI keeps.
 const CLI_SIGN_IN: Location = Location::home(
     &["GEMINI_CLI_HOME"],
@@ -285,25 +238,6 @@ fn cli_email(host: &dyn Host) -> Option<String> {
         .map(str::trim)
         .filter(|email| !email.is_empty())
         .map(str::to_owned)
-}
-
-/// `client` among the readers of the accounts in `reading` that `which` picks.
-fn add_reader(reading: &mut Reading, client: &str, which: impl Fn(&Value) -> bool) {
-    let reader = json!({ "readBy": [client] });
-    for row in reading
-        .account
-        .iter_mut()
-        .chain(reading.additional_accounts.iter_mut())
-        .filter(|row| which(row))
-    {
-        add_readers(row, &reader);
-    }
-}
-
-fn timestamp(row: &Value, field: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
-    row[field]
-        .as_str()
-        .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
 }
 
 #[cfg(test)]
