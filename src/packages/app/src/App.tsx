@@ -91,7 +91,7 @@ function AppContent({
   const surfaceScreenId = surface
     ? (parameters.get("screen") ?? "")
     : undefined;
-  const { geometries, monitors } = useHUDGeometry(
+  const { geometries, monitors, zoom } = useHUDGeometry(
     surfaceScreenId,
     windowActive,
   );
@@ -243,6 +243,7 @@ function AppContent({
             snapshot={snapshot}
             config={config}
             geometry={measured}
+            zoom={zoom}
             monitors={monitors}
             action={act}
             updateConfig={updateConfig}

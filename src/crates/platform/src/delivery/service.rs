@@ -1,6 +1,7 @@
 //! Building the service, and noting which of Agent HUD's surfaces sent each
 //! prompt or started each session.
 use super::*;
+use agent_hud_agents::acp::standing::Event;
 use agent_hud_core::naming::surfaces::Surface;
 
 impl LocalClients {
@@ -38,7 +39,19 @@ impl LocalClients {
             deepseek: None,
             timeout,
             deliveries: None,
+            acp: None,
+            access: Access::BUILT_IN,
         })
+    }
+    /// Which uses of a client Agent HUD has closed.
+    pub fn access(&self) -> Access {
+        self.access
+    }
+    /// Tests run the code behind a closed use; the app never does.
+    #[cfg(any(test, feature = "fixtures"))]
+    pub fn with_access(mut self, access: Access) -> Self {
+        self.access = access;
+        self
     }
     pub fn with_antigravity_transport(
         mut self,
@@ -90,6 +103,9 @@ impl LocalClients {
         if matches!(receipt.state.as_str(), "started" | "uncertain") {
             if let Some(session) = receipt.session_id.as_deref() {
                 self.note(receipt.provider, session, surface, at_ms);
+                if receipt.state == "started" {
+                    self.note_acp(receipt.provider, session, Event::Started);
+                }
             }
         }
     }
@@ -104,13 +120,12 @@ impl LocalClients {
         // A tag is a label: a failed write only leaves the log's tag.
         let _ = crate::hooks::record_delivery(data, provider, session, surface, at_ms);
     }
+    /// Agent HUD's data folder, which the hooks' processes share.
+    pub(super) fn data(&self) -> &std::path::Path {
+        self.deliveries.as_deref().unwrap_or(&self.paths.receipts)
+    }
     pub(super) fn hook_channel(&self) -> ClaudeChannel {
-        ClaudeChannel::new(
-            self.deliveries
-                .as_deref()
-                .unwrap_or(&self.paths.receipts)
-                .join("hook-channel"),
-        )
+        ClaudeChannel::new(self.data().join("hook-channel"))
     }
 }
 

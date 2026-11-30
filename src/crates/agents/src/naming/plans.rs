@@ -1,5 +1,6 @@
 //! The plan beside an account's name (Open's `SourceStatus.planLabel`):
-//! Claude's and Codex's tiers in their own names, any other code as words.
+//! Claude's and Codex's tiers and Cursor's new Ultra in their own names, any
+//! other code as words.
 //! Provider codes stay out of the UI.
 
 /// The badge for `plan` of `provider` (the app's provider id), or none for an
@@ -15,6 +16,10 @@ pub fn plan_label(provider: &str, plan: &str) -> Option<String> {
         ("claude", "max_20x") => Some("Ultra"),
         ("codex", "prolite") => Some("Pro x10"),
         ("codex", "pro") => Some("Pro x20"),
+        // A ChatGPT Business Premium seat, as Codex's own client names it.
+        ("codex", "self_serve_business_prolite") => Some("Business Premium"),
+        // The X Subscription's Ultra; the legacy plan is plain `ultra`.
+        ("cursor", "unified_ultra") => Some("Ultra"),
         _ => None,
     };
     if let Some(tier) = tier {
@@ -42,4 +47,23 @@ fn capitalized(text: &str) -> String {
         start = !c.is_alphanumeric();
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plan_label;
+
+    #[test]
+    fn newer_tiers_read_as_their_vendors_name_them() {
+        assert_eq!(
+            plan_label("codex", "self_serve_business_prolite").as_deref(),
+            Some("Business Premium")
+        );
+        assert_eq!(
+            plan_label("cursor", "unified_ultra").as_deref(),
+            Some("Ultra")
+        );
+        assert_eq!(plan_label("cursor", "premium").as_deref(), Some("Premium"));
+        assert_eq!(plan_label("copilot", "max").as_deref(), Some("Max"));
+    }
 }

@@ -84,7 +84,7 @@ pub(super) fn answer(host: &Host<'_>, message: &Message) -> Option<Found> {
     let mut last = None;
     let mut later = false;
     let mut live_facts = None;
-    let _ = pages(host.query, id, from, &mut live_facts, |row, cursor| {
+    let read = pages(host.query, id, from, &mut live_facts, |row, cursor| {
         let Some((found, started)) = &mut turn else {
             if is_message(row, message) && !before(row) {
                 turn = Some((
@@ -138,7 +138,10 @@ pub(super) fn answer(host: &Host<'_>, message: &Message) -> Option<Found> {
         .and_then(|session| session.get("liveFacts"))
         .filter(|v| v.is_object())
         .or(live_facts.as_ref());
-    let Some((found, started)) = turn else {
+    // A read that stopped part-way (a page the app could not give in time,
+    // or not at all) says nothing of how the turn ended: it counts as not
+    // found, and the next look reads it again.
+    let Some((found, started)) = turn.filter(|_| read.is_some()) else {
         return live.and_then(|live| live_answer(live, message));
     };
     let ended_at = live
@@ -296,5 +299,42 @@ mod tests {
         assert!(found.done);
         assert_eq!(found.answer.as_deref(), Some("hello back"));
         assert_eq!(looks.get(), 1);
+    }
+
+    #[test]
+    fn a_turn_whose_next_page_stays_busy_is_not_answered_with_its_first_words() {
+        // The turn's first page is read, and the app's data is busy for the
+        // next one: the turn's last words may be on it (Open #211).
+        let query = |_: &str, params: Value| -> crate::Result<Value> {
+            if params["messageCursor"] == 90 {
+                return Err(crate::QUERY_BUSY.into());
+            }
+            Ok(json!({
+                "messageCursor": 40,
+                "nextMessageCursor": 90,
+                "messages": [
+                    {"role": "user", "isPrompt": true, "turnId": "3", "text": "[Agent HUD · from Claude Code · t · m-1]\n\nhi"},
+                    {"role": "assistant", "turnId": "3", "text": "looking into it"}
+                ]
+            }))
+        };
+        let snapshot = json!({"sessions": [{
+            "id": "deepseek:session-a",
+            "liveFacts": {"turnId": "3", "endedAt": "2026-10-28T00:00:05Z", "state": "idle"}
+        }]});
+        let host = Host {
+            snapshot: &snapshot,
+            query: &query,
+            conversations: None,
+        };
+        let message: Message = serde_json::from_value(json!({
+            "id": "m-1", "kind": "send", "chain": "m-1", "count": 1,
+            "from": {"client": "claude", "sessionId": "c", "title": "t"},
+            "to": {"client": "deepseek", "sessionId": "deepseek:session-a", "title": "a"},
+            "form": "labelled", "replyTo": null, "requestId": "m-1",
+            "sentAtMs": 1, "cursor": 40, "fingerprint": "f", "state": "started"
+        }))
+        .unwrap();
+        assert!(answer(&host, &message).is_none());
     }
 }

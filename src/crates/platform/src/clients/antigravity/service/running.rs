@@ -46,6 +46,7 @@ fn flag(command: &str, name: &str) -> Option<String> {
 }
 
 pub(super) fn servers_for(extra_homes: &[PathBuf]) -> Result<(Vec<Server>, Vec<PathBuf>), String> {
+    super::check_open()?;
     let processes = crate::os::processes()?;
     let env = std::env::vars().collect::<crate::os::Environment>();
     let (saved, pid_homes) = crate::os::home_dir()

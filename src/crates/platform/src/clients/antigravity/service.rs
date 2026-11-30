@@ -17,7 +17,7 @@ mod start_windows;
 #[cfg(windows)]
 pub(crate) use start_windows::desktop_start_endpoint;
 
-use answers::answer_error;
+use answers::{answer_error, service_error};
 
 pub use message::{message_session, MessageError, MessageSession};
 
@@ -58,7 +58,21 @@ struct Service {
     resolve: Mutex<()>,
 }
 static SERVICE: OnceLock<Result<Service, String>> = OnceLock::new();
+
+/// Stops while the local service is closed (`agents::access`). Asked before
+/// every request (`service`) and before the search for a running service
+/// reads its credentials (`running::servers_for`), so every caller is covered.
+fn check_open() -> Result<(), String> {
+    use agent_hud_agents::access::{Access, Use};
+    match Access::BUILT_IN
+        .closed_for_all(agent_hud_agents::antigravity::AGENT.id, Use::LocalService)
+    {
+        Some(_) => Err("Agent HUD does not use Antigravity's local service".into()),
+        None => Ok(()),
+    }
+}
 fn service() -> Result<&'static Service, String> {
+    check_open()?;
     SERVICE
         .get_or_init(|| {
             let http = Client::builder()
@@ -303,26 +317,18 @@ pub fn call(method: &str, params: &Value) -> Result<Value, String> {
     }))
 }
 
-/// The service's own Connect error (`{"code","message"}`), limited in size.
-/// These come from the loopback service and hold no credentials.
-fn service_error(response: reqwest::blocking::Response) -> String {
-    use std::io::Read;
-    let status = response.status().as_u16();
-    let mut bytes = Vec::new();
-    let _ = response.take(4096).read_to_end(&mut bytes);
-    let message = serde_json::from_slice::<Value>(&bytes)
-        .ok()
-        .and_then(|body| body["message"].as_str().map(str::to_owned))
-        .filter(|text| !text.is_empty());
-    match message {
-        Some(text) => format!(
-            "Antigravity: {}",
-            text.chars().take(300).collect::<String>()
-        ),
-        None => format!("Antigravity local service returned HTTP {status}"),
-    }
-}
-
 #[cfg(all(test, target_os = "windows"))]
 #[path = "service_tests_windows.rs"]
 mod windows_live_test;
+
+#[cfg(test)]
+mod closed_tests {
+    /// Both ways in stop before anything is looked for, so no caller finds a
+    /// running service or reads its credentials.
+    #[test]
+    fn the_closed_service_is_neither_looked_for_nor_called() {
+        let closed = super::check_open().unwrap_err();
+        assert_eq!(super::service().err(), Some(closed.clone()));
+        assert_eq!(super::running::servers_for(&[]).err(), Some(closed));
+    }
+}

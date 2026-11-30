@@ -23,8 +23,13 @@ impl Messaging {
             .map(|session| {
                 let id = session["id"].as_str().unwrap_or_default();
                 let client = session["source"].as_str().unwrap_or_default();
-                let (reachable, reason) =
-                    self.reachable(client, id, &loaded, (session, host.snapshot), language);
+                let (reachable, reason) = self.reachable(
+                    (client, id),
+                    By::Agent,
+                    &loaded,
+                    (session, host.snapshot),
+                    language,
+                );
                 let (steerable, steer_reason) =
                     self.steerable(client, id, session, &loaded, language);
                 json!({
@@ -45,17 +50,12 @@ impl Messaging {
             .collect::<Vec<_>>();
         rows.sort_by(|a, b| b["updatedAt"].as_str().cmp(&a["updatedAt"].as_str()));
         // The clients `start_session` starts; the phone and the person's own
-        // window also start Pi and OpenCode.
+        // window also start Pi and OpenCode (`Starts::Person`).
         let starts = self
             .starts
-            .offers_for(&all_sessions(host.snapshot))
+            .offers_by(&all_sessions(host.snapshot), By::Agent)
             .into_iter()
-            .filter(|offer| {
-                matches!(
-                    offer.provider,
-                    Provider::Claude | Provider::Codex | Provider::Antigravity | Provider::DeepSeek
-                )
-            })
+            .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {
                 (
                     offer.provider.as_str().to_owned(),
@@ -74,7 +74,7 @@ impl Messaging {
     /// plugin checked in and is new enough to take one. Read from the
     /// snapshot, so a send still finds out for itself (a headless Harness,
     /// for one, refuses it then).
-    fn steerable(
+    pub(crate) fn steerable(
         &self,
         client: &str,
         id: &str,
@@ -113,16 +113,37 @@ impl Messaging {
         }
     }
 
-    /// Whether `id` takes a message now, and why not or how. `rows` is the
-    /// session's snapshot row and the snapshot itself.
-    pub(crate) fn reachable(
+    /// Why Agent HUD does not use `client` for `what` when `by` asks, where
+    /// it has closed that (`delivery::Access`). `client` is the session's own
+    /// source, so TRAE and TRAE CN are told apart.
+    pub(crate) fn closed(
         &self,
         client: &str,
-        id: &str,
+        what: Use,
+        by: By,
+        language: Language,
+    ) -> Option<String> {
+        let asked = Asked {
+            by,
+            agent: Some(client),
+        };
+        delivery::closed(self.clients.access(), Provider::parse(client)?, what, asked)
+            .map(|rule| words::closed(language, rule.basis, what, client))
+    }
+
+    /// Whether the session takes a message from `by` now, and why not or how.
+    /// `rows` is the session's snapshot row and the snapshot itself.
+    pub(crate) fn reachable(
+        &self,
+        (client, id): (&str, &str),
+        by: By,
         loaded: &std::collections::BTreeSet<String>,
         rows: (&Value, &Value),
         language: Language,
     ) -> (Value, String) {
+        if let Some(reason) = self.closed(client, Use::Messages, by, language) {
+            return (json!(false), reason);
+        }
         match client {
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
@@ -143,9 +164,31 @@ impl Messaging {
                 }
             }
             _ if Provider::parse(client).is_some_and(Provider::uses_hook_channel) => {
-                let waiting = Provider::parse(client)
-                    .is_some_and(|provider| self.clients.hook_waiting(provider, id));
-                hook_reachable(client, rows, waiting, language)
+                let provider = provider(client);
+                let waiting = self.clients.hook_waiting(provider, id);
+                let prompted = wake::prompted(rows.0);
+                let acp = wake::idle_folder(rows.0).is_some()
+                    && self.clients.may_wake(provider, id, &prompted, by);
+                let (reachable, reason) = hook_reachable(client, rows, waiting, acp, language);
+                // Closed to whoever asks, it is not for a proof or the
+                // helper to open: the message waits for the next turn's end.
+                let closed = self.clients.wake_closed(provider, by);
+                if !provider.over_acp() || !reachable.is_null() || closed {
+                    return (reachable, reason);
+                }
+                // Idle, and not opened over ACP: the session is not proven
+                // to be one that may be, or it cannot be now.
+                let name = delivery::acp::name(provider);
+                let client = self.clients.proven_client(provider, id, &prompted);
+                match (client, self.clients.acp_off(provider)) {
+                    (delivery::Client::Cli, Some(off)) => {
+                        (reachable, words::acp_off(language, name, &off))
+                    }
+                    (delivery::Client::Other, None) if self.clients.wakes_over_acp(provider) => {
+                        (reachable, words::acp_unproven(language, name))
+                    }
+                    _ => (reachable, reason),
+                }
             }
             // With neither a command line nor the shared daemon, nothing
             // can queue it, even into a thread an app has open.
@@ -173,11 +216,14 @@ impl Messaging {
 /// it does so when one of the session's turns ends, and only once the
 /// client is seen running Agent HUD's hooks (`hooks.at`), for this session or another of
 /// the same client in the last week. Only a rewake hook waiting in the
-/// session (`waiting`, Qoder CLI's) starts a turn in an idle one.
+/// session (`waiting`, Qoder CLI's) starts a turn in an idle one, or Agent
+/// HUD itself, which opens an idle session proven to be the command line's
+/// over its ACP server (`acp`, which says it may now; `wake`).
 fn hook_reachable(
     client: &str,
     (session, snapshot): (&Value, &Value),
     waiting: bool,
+    acp: bool,
     language: Language,
 ) -> (Value, String) {
     if waiting {
@@ -191,6 +237,12 @@ fn hook_reachable(
             json!(false),
             words::hook_unsupported(language, name, system),
         );
+    }
+    // The state the hooks saw: a client's live status may be off for display.
+    let running = session["hooks"]["state"] == "running" || session["state"] == "running";
+    if acp && !running {
+        let name = delivery::acp::name(provider(client));
+        return (json!(true), words::acp_ready(language, name));
     }
     let week_ago = chrono::Utc::now() - chrono::Duration::days(7);
     let recent = |row: &Value| {
@@ -208,8 +260,7 @@ fn hook_reachable(
     if !hooked {
         return (json!(false), words::hook_unseen(language, name));
     }
-    // The state the hooks saw: a client's live status may be off for display.
-    if session["hooks"]["state"] == "running" || session["state"] == "running" {
+    if running {
         (json!(true), words::hook_running(language))
     } else if delivery::wakes_idle(client) {
         (Value::Null, words::hook_not_waiting(language, name))
@@ -229,7 +280,8 @@ mod hook_tests {
         if agent_hud_platform::hooks::launches_here(client) {
             return false;
         }
-        let (reachable, reason) = hook_reachable(client, (session, snapshot), false, Language::En);
+        let (reachable, reason) =
+            hook_reachable(client, (session, snapshot), false, false, Language::En);
         assert_eq!(reachable, json!(false));
         let system = agent_hud_platform::hooks::system_name();
         assert!(reason.contains(system), "{reason}");
@@ -249,19 +301,28 @@ mod hook_tests {
             return;
         }
         assert_eq!(
-            hook_reachable("kimi", (&running, &snapshot), false, Language::En).0,
+            hook_reachable("kimi", (&running, &snapshot), false, false, Language::En).0,
             json!(true)
         );
-        let (reachable, reason) = hook_reachable("kimi", (&idle, &snapshot), false, Language::En);
+        let (reachable, reason) =
+            hook_reachable("kimi", (&idle, &snapshot), false, false, Language::En);
         assert_eq!(reachable, Value::Null);
         assert!(reason.contains("next turn"), "{reason}");
-        let (reachable, reason) = hook_reachable("trae", (&unseen, &snapshot), false, Language::En);
+        // Where Agent HUD drives Kimi over ACP, it opens the idle session.
+        let (reachable, reason) =
+            hook_reachable("kimi", (&idle, &snapshot), false, true, Language::En);
+        assert_eq!(reachable, json!(true));
+        assert!(reason.contains("over ACP"), "{reason}");
+        let (_, reason) = hook_reachable("kimi", (&running, &snapshot), false, true, Language::En);
+        assert!(reason.contains("current turn ends"), "{reason}");
+        let (reachable, reason) =
+            hook_reachable("trae", (&unseen, &snapshot), false, false, Language::En);
         assert_eq!(reachable, json!(false));
         assert!(reason.contains("TRAE Settings → Hooks"), "{reason}");
         // Another session of the same client proves its hooks run.
         let fresh = json!({"id":"kimi:session_d:main","source":"kimi","state":"idle"});
         assert_eq!(
-            hook_reachable("kimi", (&fresh, &snapshot), false, Language::En).0,
+            hook_reachable("kimi", (&fresh, &snapshot), false, false, Language::En).0,
             Value::Null
         );
     }
@@ -272,14 +333,16 @@ mod hook_tests {
         let idle =
             json!({"id":"q1","source":"qoder","state":"idle","hooks":{"at":now,"state":"idle"}});
         let snapshot = json!({"sessions":[idle.clone()]});
-        let (reachable, reason) = hook_reachable("qoder", (&idle, &snapshot), true, Language::En);
+        let (reachable, reason) =
+            hook_reachable("qoder", (&idle, &snapshot), true, false, Language::En);
         assert_eq!(reachable, json!(true));
         assert!(reason.contains("at once"), "{reason}");
         if unsupported_here("qoder", &idle, &snapshot) {
             return;
         }
         // No waiter: it says why, and waits for the session's next turn.
-        let (reachable, reason) = hook_reachable("qoder", (&idle, &snapshot), false, Language::En);
+        let (reachable, reason) =
+            hook_reachable("qoder", (&idle, &snapshot), false, false, Language::En);
         assert_eq!(reachable, Value::Null);
         assert!(reason.contains("interactive"), "{reason}");
         assert!(reason.contains("next turn"), "{reason}");
@@ -334,7 +397,8 @@ mod hook_tests {
                 "hooks": {"at": now, "state": "running"},
             });
             let snapshot = json!({"sessions": [running.clone()]});
-            let (reachable, _) = hook_reachable(id, (&running, &snapshot), false, Language::En);
+            let (reachable, _) =
+                hook_reachable(id, (&running, &snapshot), false, false, Language::En);
             assert_eq!(reachable, json!(launches), "{id} hook_reachable");
         }
         let _ = std::fs::remove_dir_all(&root);

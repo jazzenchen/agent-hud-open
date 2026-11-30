@@ -1,0 +1,121 @@
+//! Clients' permission requests over ACP as the HUD's approval cards. The
+//! card is shown whatever the person set for answering the client in the HUD
+//! (`hudOnly`): a turn Agent HUD runs over ACP has no window of the client's
+//! to answer it in.
+use super::defined;
+use crate::acp::{ChoiceKind, PermissionAsk, Permissions, Withdrawn};
+use agent_hud_core::requests::Requests;
+use serde_json::{json, Value};
+use std::{sync::mpsc::RecvTimeoutError, time::Duration};
+
+/// How much of a call's input a card shows.
+const DETAIL_LIMIT: usize = 2_000;
+
+/// Puts each request on a card that waits the time the person set
+/// (`approvalWaitMinutes`). Auto-approval applies as to any card.
+pub struct Cards {
+    requests: Requests,
+}
+
+impl Cards {
+    pub fn new(requests: Requests) -> Self {
+        Self { requests }
+    }
+}
+
+impl Permissions for Cards {
+    /// The option for the person's answer: allow once, always or deny once.
+    /// One left unanswered within the wait time is turned down once (the
+    /// owner's choice); where the agent offers no such option, the request
+    /// is cancelled.
+    fn ask(&self, ask: PermissionAsk, withdrawn: Withdrawn) -> Option<String> {
+        let card_id = uuid::Uuid::new_v4().simple();
+        let id = format!("acp:{}:{}:{card_id}", ask.client, ask.session);
+        let now = crate::hooks::now_ms();
+        let ticket = self
+            .requests
+            .register_native_held(id.clone(), card(&ask, now), now)?;
+        let decision = loop {
+            match ticket.response.recv_timeout(Duration::from_millis(100)) {
+                Ok(decision) => break decision,
+                Err(RecvTimeoutError::Timeout) if withdrawn.is_withdrawn() => {
+                    self.requests.cancel(&id);
+                    return None;
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break None,
+            }
+        };
+        let answered = decision.is_some();
+        let wanted = match decision.as_ref().and_then(|d| d["kind"].as_str()) {
+            Some("allow") => ChoiceKind::AllowOnce,
+            Some("always") => ChoiceKind::AllowAlways,
+            _ => ChoiceKind::RejectOnce,
+        };
+        let chosen = ask.options.iter().find(|option| option.kind == wanted);
+        if answered && chosen.is_some() {
+            let session = hud_session(&ask);
+            let now = crate::hooks::now_ms();
+            self.requests
+                .note_native_delivery(&id, &ask.client, &session, "confirmed", None, now);
+        }
+        chosen.map(|option| option.id.clone())
+    }
+}
+
+/// The session as Agent HUD keeps it.
+fn hud_session(ask: &PermissionAsk) -> String {
+    defined(&ask.client).map_or_else(
+        || ask.session.clone(),
+        |(_, acp)| (acp.session)(&ask.session),
+    )
+}
+
+/// The HUD's card for `ask`: its title, and the call's command, file or
+/// address (else its whole input) as the detail.
+fn card(ask: &PermissionAsk, now: i64) -> Value {
+    let agent = defined(&ask.client).map_or(ask.client.as_str(), |(agent, _)| agent.name);
+    let title = [Some(ask.title.as_str()), ask.kind.as_deref()]
+        .into_iter()
+        .flatten()
+        .find(|text| !text.trim().is_empty())
+        .unwrap_or(agent)
+        .to_owned();
+    let subject = ["command", "file_path", "path", "url"]
+        .into_iter()
+        .find_map(|key| ask.input[key].as_str());
+    let detail = match (&ask.input, subject) {
+        (_, Some(subject)) => Some(subject.to_owned()),
+        (Value::Null, None) => None,
+        (Value::String(text), None) => Some(text.clone()),
+        (input, None) => Some(input.to_string()),
+    }
+    .map(|text| text.chars().take(DETAIL_LIMIT).collect::<String>());
+    let always = ask
+        .options
+        .iter()
+        .any(|o| o.kind == ChoiceKind::AllowAlways);
+    json!({
+        "source": ask.client,
+        // Agent HUD drives the command line, whose id is its agent's: the
+        // agent's other clients' switches say nothing of it.
+        "client": ask.client,
+        "vendor": agent,
+        "sessionId": hud_session(ask),
+        "title": title,
+        "summary": title,
+        "toolName": ask.kind.clone().unwrap_or_default(),
+        "kind": "permission",
+        "hudOnly": true,
+        "input": detail.clone().unwrap_or_default(),
+        "detail": detail,
+        "cwd": null,
+        "createdAt": agent_hud_agents::iso(now),
+        "allowsAlways": always,
+        "questions": [],
+        "answersQuestion": false,
+        "answersPlan": false,
+        "plan": null,
+        "suggestions": [],
+    })
+}

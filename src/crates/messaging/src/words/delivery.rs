@@ -72,7 +72,7 @@ pub fn hook_running(language: Language) -> String {
 }
 pub fn hook_idle(language: Language, client: &str) -> String {
     fill(
-        &tr_in(language, "{{client}} offers no supported way to start a turn in an idle session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour."),
+        &tr_in(language, "Agent HUD does not start a turn in an idle {{client}} session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour."),
         &[("client", &client)],
     )
 }
@@ -113,4 +113,42 @@ pub fn hook_unseen(language: Language, client: &str) -> String {
         tr_in(language, "Agent HUD has not heard from {{client}}'s hooks yet, so nothing would take the message. Turn on client hooks in Agent HUD's settings.")
     };
     fill(&text, &[("client", &client)])
+}
+/// An idle session Agent HUD may open over ACP, as it is proven to be
+/// `client`'s: the message goes in at once.
+pub fn acp_ready(language: Language, client: &str) -> String {
+    fill(
+        &tr_in(language, "This {{client}} session is idle: Agent HUD hands the message over at once, over ACP. A terminal the session is open in shows that turn only at its next input, and sending there while the turn runs can bring up \"Session in use\"."),
+        &[("client", &client)],
+    )
+}
+/// An idle session Agent HUD does not open over ACP, as nothing proves it is
+/// `client`'s: another client may use it, the desktop app for one.
+pub fn acp_unproven(language: Language, client: &str) -> String {
+    fill(
+        &tr_in(language, "Agent HUD hands a message to an idle session only where its last turn is proven to be {{client}}'s, and this session's is not: the message waits for its next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour."),
+        &[("client", &client)],
+    )
+}
+/// An idle session of such a client while Agent HUD cannot drive it, for
+/// `reason`, a sentence of its own.
+pub fn acp_off(language: Language, client: &str, reason: &str) -> String {
+    fill(
+        &tr_in(language, "Agent HUD cannot open an idle {{client}} session now. {{reason}} The session's stop hook hands the message over when its next turn ends, and the message expires if no turn ends within an hour."),
+        &[("client", &client), ("reason", &reason)],
+    )
+}
+/// The session was busy, as a turn's end leaves it for a moment.
+pub fn acp_in_use(language: Language, client: &str) -> String {
+    fill(
+        &tr_in(language, "This {{client}} session was busy: a turn was running, or had only just ended. Agent HUD tries again while the session is idle, and if a turn ends first, its stop hook hands the message over. The message expires after an hour."),
+        &[("client", &client)],
+    )
+}
+/// The client's ACP server did not take the message, for `reason`.
+pub fn acp_failed(language: Language, client: &str, reason: &str) -> String {
+    fill(
+        &tr_in(language, "Agent HUD could not open this {{client}} session through its ACP server ({{reason}}): its stop hook hands the message over when its next turn ends, and the message expires if no turn ends within an hour."),
+        &[("client", &client), ("reason", &reason)],
+    )
 }

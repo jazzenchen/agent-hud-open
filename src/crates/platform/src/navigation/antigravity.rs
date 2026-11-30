@@ -114,6 +114,9 @@ fn inventory(client: &Client, port: u16, deadline: Instant) -> Result<Vec<Page>,
     serde_json::from_slice(&bytes).map_err(|_| "Antigravity page inventory is invalid".into())
 }
 pub(super) fn navigate(id: &str, port: u16) -> Result<bool, String> {
+    if closed() {
+        return Ok(false);
+    }
     let deadline = Instant::now() + Duration::from_secs(5);
     let client = Client::builder()
         .no_proxy()
@@ -205,9 +208,25 @@ pub(super) fn navigate(id: &str, port: u16) -> Result<bool, String> {
         std::thread::sleep(remaining(deadline)?.min(Duration::from_millis(100)));
     }
 }
+/// Whether the debugging port is closed (`agents::access`): its file is not
+/// read and nothing connects to it, so the app opens by its other ways.
+fn closed() -> bool {
+    use agent_hud_agents::access::{Access, Use};
+    Access::BUILT_IN
+        .closed_for_all(agent_hud_agents::antigravity::AGENT.id, Use::DebugPort)
+        .is_some()
+}
 pub(super) fn devtools_port(home: &Path) -> Option<u16> {
-    let path = crate::os::app_support(home, &std::env::vars().collect())
-        .join("Antigravity/DevToolsActivePort");
+    if closed() {
+        return None;
+    }
+    port_in(
+        &crate::os::app_support(home, &std::env::vars().collect())
+            .join("Antigravity/DevToolsActivePort"),
+    )
+}
+/// The port the file at `path` names on its first line.
+fn port_in(path: &Path) -> Option<u16> {
     let file = std::fs::File::open(path).ok()?;
     let mut bytes = Vec::new();
     file.take(4097).read_to_end(&mut bytes).ok()?;
@@ -234,6 +253,21 @@ mod tests {
             "webSocketDebuggerUrl": socket
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn the_closed_debugging_port_is_neither_read_nor_used() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("DevToolsActivePort");
+        std::fs::write(&path, "4567\n/devtools/browser/x\n").unwrap();
+        // The file itself still reads, for when the port is open again.
+        assert_eq!(port_in(&path), Some(4567));
+        std::fs::write(&path, "0\n").unwrap();
+        assert_eq!(port_in(&path), None);
+
+        assert!(closed());
+        assert_eq!(devtools_port(temp.path()), None);
+        assert_eq!(navigate(ID, 1), Ok(false));
     }
 
     #[test]

@@ -10,6 +10,7 @@ import {
   type HUDVendor,
 } from "../model";
 import { AgentPeek } from "./AgentPeek";
+import { useShownHeight } from "./useShownHeight";
 
 export interface SurfaceContentProps {
   config: HUDConfig;
@@ -35,6 +36,10 @@ export interface SurfaceContentProps {
   showPanelStats?: () => void;
   surfacePadding: { top: number; right: number; bottom: number; left: number };
   inUsagePanel?: boolean;
+  /** The body's width inside its padding once the frame has its final size. */
+  bodyWidth?: number;
+  /** The usage panel's natural body height on show, or null (useShownHeight). */
+  onBodyHeight?: (height: number | null) => void;
   /** The panel's body: an alert stack or the usage panel. */
   children: ReactNode;
 }
@@ -63,8 +68,11 @@ export function SurfaceContent({
   showPanelStats,
   surfacePadding,
   inUsagePanel,
+  bodyWidth = 0,
+  onBodyHeight,
   children,
 }: SurfaceContentProps) {
+  const shownBody = useShownHeight(bodyWidth, onBodyHeight);
   return (
     <div
       style={
@@ -159,6 +167,7 @@ export function SurfaceContent({
             }}
           >
             <div
+              ref={shownBody}
               className="hud-panel-content"
               style={{
                 paddingTop: surfacePadding.top,

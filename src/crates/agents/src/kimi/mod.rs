@@ -1,5 +1,7 @@
 //! Kimi.
+pub mod acp;
 pub mod hooks;
+pub mod process;
 pub mod transcript;
 
 use crate::Agent;
@@ -46,8 +48,9 @@ pub static AGENT: Agent = Agent {
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,
-    program: None,
+    program: Some(process::PROGRAM),
     replies: None,
+    acp: Some(&acp::ACP),
     turns: Some(&transcript::TURNS),
     items: Some(&transcript::ITEMS),
     sources: crate::everywhere(&SOURCES),

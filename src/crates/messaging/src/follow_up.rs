@@ -45,7 +45,8 @@ impl Messaging {
             let owed = !replies.contains(&message.id)
                 && !message.to.session_id.is_empty()
                 && !matches!(message.state.as_str(), "refused" | "expired" | "uncertain")
-                && self.allows(&message.to.client);
+                && self.allows(&message.to.client)
+                && self.takes_replies(&message.from.client);
             if message.follow_up_due() {
                 let waited = now - message.ended_at_ms.unwrap_or(now);
                 if !owed || waited > FOLLOW_UP_LATEST_MS {
@@ -95,26 +96,39 @@ impl Messaging {
         changed
     }
 
-    /// Whether the user lets messages go into this client's sessions.
+    /// Whether messages go into this client's sessions: the user lets them,
+    /// and Agent HUD has not closed them.
     fn allows(&self, client: &str) -> bool {
         match client {
+            _ if self
+                .closed(client, Use::Messages, By::Agent, Language::En)
+                .is_some() =>
+            {
+                false
+            }
             "claude" => self.preferences.claude,
             "deepseek" => self.preferences.deepseek,
             _ => true,
         }
     }
 
-    /// Whether the recipient takes a steer and is running the message's own
-    /// turn now, not waiting on an approval or a question.
+    /// Whether the recipient takes a steer now, as `list_sessions` says
+    /// (`steerable`: a Codex app that no longer answers on its socket takes
+    /// none, #178), and is running the message's own turn, not waiting on an
+    /// approval or a question.
     fn own_turn_runs(&self, host: &Host<'_>, message: &Message) -> bool {
-        if !Provider::parse(&message.to.client).is_some_and(Provider::takes_steer) {
-            return false;
-        }
         let Some(session) = find_in(host.snapshot, &message.to.client, &message.to.session_id)
         else {
             return false;
         };
         if session["state"] != "running" {
+            return false;
+        }
+        let (client, id) = (&message.to.client, &message.to.session_id);
+        if !self
+            .steerable(client, id, session, &self.loaded(), language(host.snapshot))
+            .0
+        {
             return false;
         }
         let live = &session["liveFacts"];

@@ -197,6 +197,7 @@ mod tests {
 
     fn run(arguments: &[&str], env: &[(&str, &str)], bundles: &[&str]) -> (Origin, bool) {
         let mut ancestors = vec![Ancestor {
+            pid: None,
             executable: PROGRAM.into(),
             resolved: Some(PROGRAM.into()),
             arguments: arguments.iter().map(|s| (*s).to_owned()).collect(),
@@ -217,6 +218,7 @@ mod tests {
             ancestors: &ancestors,
             env: &env,
             installed: &installed,
+            system: &crate::process::Unread,
         };
         (origin(&caller, "s-1"), unattended(&caller))
     }
@@ -274,6 +276,7 @@ mod tests {
     #[test]
     fn a_process_that_is_not_claude_code_has_no_origin() {
         let ancestors = [Ancestor {
+            pid: None,
             executable: "/usr/bin/python3".into(),
             resolved: Some("/usr/bin/python3".into()),
             arguments: vec!["python3".into()],
@@ -284,6 +287,7 @@ mod tests {
             ancestors: &ancestors,
             env: &env,
             installed: &|_: &Path| false,
+            system: &crate::process::Unread,
         };
         assert_eq!(origin(&caller, "s"), Origin::unsupported());
     }
@@ -292,6 +296,7 @@ mod tests {
     fn windows_node_uses_the_installed_script_identity() {
         let script = Path::new(r"C:\Users\me\AppData\Roaming\npm\claude.js");
         let ancestors = [Ancestor {
+            pid: None,
             executable: r"C:\Program Files\nodejs\node.exe".into(),
             resolved: Some(r"C:\Program Files\nodejs\node.exe".into()),
             arguments: vec![
@@ -310,6 +315,7 @@ mod tests {
             ancestors: &ancestors,
             env: &env,
             installed: &|path| path == script,
+            system: &crate::process::Unread,
         };
         assert_eq!(origin(&caller, "s").host, "cli");
         assert!(!origin(&caller, "s").interactive);

@@ -2,7 +2,7 @@ use super::*;
 use super::{
     addresses::endpoints,
     events::{next_frame, Told},
-    peers::peer_version,
+    peers::peer_text,
 };
 use crate::{credentials::SecretStore, http::Parse};
 use std::{
@@ -373,7 +373,7 @@ fn a_commit_reaches_an_open_stream_at_once() {
 }
 
 #[test]
-fn peer_version_is_trimmed_and_bounded() {
+fn what_a_peer_says_of_itself_is_trimmed_and_bounded() {
     let request = |value: &str| Request {
         method: "GET".into(),
         path: "/".into(),
@@ -382,17 +382,12 @@ fn peer_version_is_trimmed_and_bounded() {
         body: Vec::new(),
         nearby: false,
     };
-    assert_eq!(
-        peer_version(&request(" 1.7.4 (96) ")).as_deref(),
-        Some("1.7.4 (96)")
-    );
-    assert_eq!(peer_version(&request("   ")), None);
-    assert_eq!(peer_version(&request("1.7\n(96)")), None);
-    assert_eq!(peer_version(&request(&"9".repeat(41))), None);
-    assert_eq!(
-        peer_version(&request(&"9".repeat(40))).map(|v| v.len()),
-        Some(40)
-    );
+    let said = |value: &str| peer_text(&request(value), "x-agenthud-client-version");
+    assert_eq!(said(" 1.7.4 (96) ").as_deref(), Some("1.7.4 (96)"));
+    assert_eq!(said("   "), None);
+    assert_eq!(said("1.7\n(96)"), None);
+    assert_eq!(said(&"9".repeat(41)), None);
+    assert_eq!(said(&"9".repeat(40)).map(|v| v.len()), Some(40));
 }
 
 #[test]

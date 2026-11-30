@@ -8,7 +8,7 @@ use std::{collections::HashMap, path::Path};
 
 pub(super) fn turned_off(
     data: &Path,
-    source: &str,
+    (source, session): (&str, &str),
     home: Option<&Path>,
     env: &HashMap<String, String>,
 ) -> bool {
@@ -25,7 +25,8 @@ pub(super) fn turned_off(
     }
     // Some of the agent's clients are off: the caller's own client decides,
     // and one its rule cannot tell stays with the agent, which is on.
-    super::origins::caller_client(source, home, env).is_some_and(|id| !split::is_on(id, &switch))
+    super::origins::caller_client((source, session), home, env)
+        .is_some_and(|id| !split::is_on(id, &switch))
 }
 
 /// Whether a permission request from this hook's client stays with the
@@ -35,7 +36,7 @@ pub(super) fn turned_off(
 /// its agent is off.
 pub(super) fn answers_off(
     data: &Path,
-    source: &str,
+    (source, session): (&str, &str),
     home: Option<&Path>,
     env: &HashMap<String, String>,
 ) -> bool {
@@ -51,7 +52,7 @@ pub(super) fn answers_off(
     if ids.iter().all(|id| off(id)) {
         return true;
     }
-    super::origins::caller_client(source, home, env).is_some_and(off)
+    super::origins::caller_client((source, session), home, env).is_some_and(off)
 }
 
 /// Whether approving automatically may be on for some client (Settings →
@@ -95,10 +96,15 @@ mod tests {
     fn an_agent_turned_off_passes_its_hooks() {
         let env = HashMap::new();
         let off = data_with(serde_json::json!({"cursor": false}));
-        assert!(turned_off(off.path(), "cursor", None, &env));
-        assert!(!turned_off(off.path(), "kimi", None, &env));
+        assert!(turned_off(off.path(), ("cursor", ""), None, &env));
+        assert!(!turned_off(off.path(), ("kimi", ""), None, &env));
         let none = tempfile::tempdir().unwrap();
-        assert!(!turned_off(&none.path().join("data"), "cursor", None, &env));
+        assert!(!turned_off(
+            &none.path().join("data"),
+            ("cursor", ""),
+            None,
+            &env
+        ));
     }
 
     fn data_with_settings(settings: Value) -> tempfile::TempDir {
@@ -117,21 +123,26 @@ mod tests {
     fn answering_off_keeps_requests_with_the_client() {
         let env = HashMap::new();
         let all = data_with_settings(serde_json::json!({"answerInHud": false}));
-        assert!(answers_off(all.path(), "cursor", None, &env));
+        assert!(answers_off(all.path(), ("cursor", ""), None, &env));
         let codex = data_with_settings(
             serde_json::json!({"answerInHud": true, "answerOff": ["codex", "codex-desktop"]}),
         );
-        assert!(answers_off(codex.path(), "codex", None, &env));
-        assert!(!answers_off(codex.path(), "claude", None, &env));
+        assert!(answers_off(codex.path(), ("codex", ""), None, &env));
+        assert!(!answers_off(codex.path(), ("claude", ""), None, &env));
         let desktop = data_with_settings(serde_json::json!({"answerOff": ["codex-desktop"]}));
         let own = data_with_settings(
             serde_json::json!({"answerInHud": false, "answerOn": ["codex", "codex-desktop"]}),
         );
-        assert!(!answers_off(own.path(), "codex", None, &env));
-        assert!(answers_off(own.path(), "claude", None, &env));
-        assert!(!answers_off(desktop.path(), "codex", None, &env));
+        assert!(!answers_off(own.path(), ("codex", ""), None, &env));
+        assert!(answers_off(own.path(), ("claude", ""), None, &env));
+        assert!(!answers_off(desktop.path(), ("codex", ""), None, &env));
         let none = tempfile::tempdir().unwrap();
-        assert!(!answers_off(&none.path().join("data"), "codex", None, &env));
+        assert!(!answers_off(
+            &none.path().join("data"),
+            ("codex", ""),
+            None,
+            &env
+        ));
     }
 
     /// A split agent with every client off passes; with only another client
@@ -140,8 +151,8 @@ mod tests {
     fn a_split_agent_passes_only_for_its_clients_that_are_off() {
         let env = HashMap::new();
         let all = data_with(serde_json::json!({"claude": false}));
-        assert!(turned_off(all.path(), "claude", None, &env));
+        assert!(turned_off(all.path(), ("claude", ""), None, &env));
         let desktop = data_with(serde_json::json!({"claude-desktop": false}));
-        assert!(!turned_off(desktop.path(), "claude", None, &env));
+        assert!(!turned_off(desktop.path(), ("claude", ""), None, &env));
     }
 }

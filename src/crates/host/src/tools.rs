@@ -7,7 +7,7 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Mutex, PoisonError, Weak,
+        Arc, Mutex, OnceLock, PoisonError, RwLock, Weak,
     },
 };
 use tauri::Manager;
@@ -45,9 +45,17 @@ impl ChannelState {
         json!({"supported":local_tools::supported(),"enabled":enabled,"listening":listening,"notice":notice})
     }
 }
+/// The snapshot the last pass published, read without the application's
+/// lock (`Service::latest_snapshot`).
+pub(crate) type Published = Arc<RwLock<Option<Arc<Value>>>>;
+
 pub(super) struct ToolsChannel {
     app: tauri::AppHandle,
     backend: Weak<Fair<Backend>>,
+    published: Published,
+    /// Agent messages, once they have started: kept here so a call to them
+    /// never takes the application's lock to find them.
+    messages: Arc<OnceLock<Arc<AgentMessages>>>,
     directory: PathBuf,
     state: Mutex<ChannelState>,
     /// The agent-messages tools last kept for relays that cannot ask the app.
@@ -57,15 +65,21 @@ impl ToolsChannel {
     pub(super) fn new(
         app: tauri::AppHandle,
         backend: Weak<Fair<Backend>>,
+        published: Published,
         directory: PathBuf,
     ) -> Self {
         Self {
             app,
             backend,
+            published,
+            messages: Arc::new(OnceLock::new()),
             directory,
             state: Mutex::new(ChannelState::Disabled),
             kept: Mutex::new(None),
         }
+    }
+    pub(super) fn set_messages(&self, messages: Arc<AgentMessages>) {
+        let _ = self.messages.set(messages);
     }
     /// Keeps the agent-messages tools as a relay would be told them now. A
     /// relay a client starts while the app is away (an update stops them all)
@@ -82,11 +96,15 @@ impl ToolsChannel {
     pub(super) fn configure(&self, enabled: bool) -> Value {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.configure(enabled, || {
-            let backend = self.backend.clone();
+            let owners = Owners {
+                backend: self.backend.clone(),
+                published: Arc::clone(&self.published),
+                messages: Arc::clone(&self.messages),
+            };
             let app = self.app.clone();
             let handler = Arc::new(move |request: Value, active: &AtomicBool| {
                 let id = request.get("id").cloned().unwrap_or(Value::Null);
-                match handle(&app, &backend, &request, active) {
+                match handle(&app, &owners, &request, active) {
                     Ok(result) => json!({"id":id,"result":result}),
                     Err(error) => {
                         json!({"id":id,"error":{"code":"tools_unavailable","message":error}})
@@ -101,55 +119,77 @@ impl ToolsChannel {
     }
 }
 
+/// What a tool call reads: the published snapshot and agent messages without
+/// the application's lock, the Backend only for what needs its runtime.
+struct Owners {
+    backend: Weak<Fair<Backend>>,
+    published: Published,
+    messages: Arc<OnceLock<Arc<AgentMessages>>>,
+}
+
+/// One call from the relay. A read of what the last pass published (the
+/// snapshot, the agent-messages tools and calls) never waits for a
+/// collection pass, which can run for seconds on a large ledger (Open #211);
+/// `refresh`, queries of the ledger and changes take the lock, after the pass
+/// under way.
 fn handle(
     app: &tauri::AppHandle,
-    weak: &Weak<Fair<Backend>>,
+    owners: &Owners,
     request: &Value,
     active: &AtomicBool,
 ) -> Result<Value, String> {
-    let backend = weak.upgrade().ok_or("The application is stopping")?;
+    let backend = owners
+        .backend
+        .upgrade()
+        .ok_or("The application is stopping")?;
     let method = request["method"]
         .as_str()
         .ok_or("Tool method is required")?;
     let params = request.get("params").cloned().unwrap_or(json!({}));
+    let published = owners
+        .published
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    if !active.load(Ordering::Acquire) {
+        return Err("Local tools are disabled".into());
+    }
     if HOST_METHODS.contains(&method) {
-        // Agent messages: never with the application's lock held, which
-        // their queries take.
-        let (messages, snapshot) = {
-            let owner = backend.lock().unwrap_or_else(PoisonError::into_inner);
-            (owner.messages.clone(), owner.snapshot.clone())
-        };
-        if !active.load(Ordering::Acquire) {
-            return Err("Local tools are disabled".into());
-        }
         if method == "host_tools" {
             return Ok(AgentMessages::tools(
-                snapshot.as_deref().unwrap_or(&Value::Null),
+                published.as_deref().unwrap_or(&Value::Null),
             ));
         }
         let plugin = app.state::<super::deepseek_plugin::DeepSeekPlugin>();
         let data = agent_hud_runtime::local_tools_directory().ok();
         let params = with_caller(
             (plugin.channel(), data.as_deref()),
-            snapshot.as_deref(),
+            published.as_deref(),
             params,
             std::time::SystemTime::now(),
         );
-        return messages.ok_or("Application data is loading")?.call(&params);
+        return owners
+            .messages
+            .get()
+            .ok_or("Application data is loading")?
+            .call(&params);
     }
-    let mut owner = backend.lock().unwrap_or_else(PoisonError::into_inner);
-    if !active.load(Ordering::Acquire) {
+    let published = published.ok_or("Application data is loading")?;
+    if published["settings"]["hudTools"] != true {
         return Err("Local tools are disabled".into());
     }
+    match method {
+        "snapshot" => return Ok(published.as_ref().clone()),
+        "get_hud_screenshot" => return super::picture::capture(app, params),
+        _ => {}
+    }
+    let mut owner = backend.lock().unwrap_or_else(PoisonError::into_inner);
     let snapshot = owner
         .snapshot
         .as_ref()
         .ok_or("Application data is loading")?;
-    if snapshot["settings"]["hudTools"] != true {
-        return Err("Local tools are disabled".into());
-    }
     match method {
-        "snapshot" | "refresh" => Ok(snapshot.as_ref().clone()),
+        "refresh" => Ok(snapshot.as_ref().clone()),
         "statistics" | "session_detail" | "sessions" => owner.runtime.local_query(method, params),
         "set_setting" => {
             let key = params["key"]
@@ -157,8 +197,7 @@ fn handle(
                 .ok_or("Presentation preference is required")?;
             let value = params.get("value").ok_or("Preference value is required")?;
             let settings = owner.runtime.set_presentation(key, value)?;
-            let snapshot = owner.snapshot.as_mut().unwrap();
-            Arc::make_mut(snapshot)["settings"] = settings;
+            owner.replace_settings(settings);
             owner.publish_snapshot(app);
             if let Some(view) = app.state::<Presentation>().manual_app_edit(key) {
                 crate::coordinator::presentation_changed(app, &view);
@@ -183,10 +222,6 @@ fn handle(
                 crate::coordinator::presentation_changed(app, &presentation.view());
             }
             Ok(result)
-        }
-        "get_hud_screenshot" => {
-            drop(owner);
-            super::picture::capture(app, params)
         }
         _ => Err("Unknown local application tool".into()),
     }

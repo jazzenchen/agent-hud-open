@@ -43,6 +43,7 @@ pub static CODEBUDDY: Hooks = Hooks {
     compaction: None,
     rewake: None,
     prefixed_sessions: true,
+    session: None,
     launch: POSIX_ONLY,
 };
 
@@ -79,6 +80,7 @@ pub static WORKBUDDY: Hooks = Hooks {
     compaction: None,
     rewake: None,
     prefixed_sessions: true,
+    session: None,
     launch: POSIX_ONLY,
 };
 

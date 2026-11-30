@@ -3,6 +3,7 @@
 //! between agents (`talk`) and HUD `tools`. Platform knows which clients
 //! take messages and HUD tools, so it says; a client split off an agent
 //! (`agents::split`) can do what its agent can.
+use agent_hud_agents::access::{Access, Use};
 use agent_hud_agents::{split, Carries, ALL};
 use std::collections::HashMap;
 
@@ -13,6 +14,7 @@ pub fn client_features() -> HashMap<String, Vec<String>> {
 fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> {
     let mut features = HashMap::new();
     for agent in ALL {
+        let open = |what| Access::BUILT_IN.closed_for_all(agent.id, what).is_none();
         let mut can = Vec::new();
         // Live status comes from its sessions, or from its hooks alone (TRAE,
         // whose conversations are sealed).
@@ -23,10 +25,10 @@ fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> 
         let channel_asks = agent
             .channel
             .is_some_and(|channel| channel.carries.contains(&Carries::Requests));
-        if hooks_ask || channel_asks {
+        if (hooks_ask || channel_asks) && open(Use::Requests) {
             can.push("answer");
         }
-        if crate::delivery::takes_messages_on(agent.id, os) {
+        if crate::delivery::takes_messages_on(agent.id, os) && open(Use::Messages) {
             can.push("talk");
         }
         let tools = match agent.id {
@@ -48,6 +50,14 @@ fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> 
 mod tests {
     use super::*;
     use agent_hud_agents::Os;
+
+    #[test]
+    fn a_closed_use_is_not_listed() {
+        let features = client_features();
+        for id in split::ids("antigravity") {
+            assert_eq!(features[id], ["live", "tools"], "{id}");
+        }
+    }
 
     /// The clients split off an agent can do what it can; one that takes
     /// neither requests nor messages only shows its live status.
@@ -76,14 +86,9 @@ mod tests {
             "qoder-work",
             "kimi",
         ];
-        let everywhere = [
-            "claude",
-            "codex",
-            "antigravity",
-            "deepseek",
-            "pi",
-            "opencode",
-        ];
+        // Antigravity too, were its messages not closed
+        // (`a_closed_use_is_not_listed`).
+        let everywhere = ["claude", "codex", "deepseek", "pi", "opencode"];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
             let features = client_features_on(os);
             let posix_supported = os != Os::Windows;

@@ -1,0 +1,139 @@
+//! Drives a coding agent through its own Agent Client Protocol server
+//! (`kimi acp`) for what its hooks and plugins cannot do: start a session,
+//! or put a message into one that sits idle. Kimi Code CLI is the first.
+//!
+//! The protocol itself is spoken by a helper, `agent-hud-acp`
+//! (`src/apps/acp`), which runs the agents; here are the orders to it and
+//! the events from it (`wire`). It starts with the first order. One process
+//! per agent carries out every order for it, and stays up for the grace
+//! period after the last one. A session is open in it only from its order
+//! to its turn's end, since another client may use it between turns.
+//!
+//! Nothing here sets a mode or approves a tool: every permission request
+//! goes to the person through [`Permissions`].
+mod client;
+/// A helper in memory for tests, here and in other crates' (`fixtures`).
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fake;
+mod helper;
+#[cfg(test)]
+mod tests;
+mod wire;
+
+use client::{Client, DEADLINE};
+pub(crate) use helper::is_helper;
+pub use helper::{Helper, Launch, PackagedHelper};
+use std::{path::Path, sync::Arc, time::Duration};
+use wire::Order;
+pub use wire::{AcpError, AgentCommand, ChoiceKind, ErrorMark, PermissionAsk, PermissionChoice};
+
+/// Agent HUD's sessions in agents it drives over the protocol. One per app,
+/// shared. Only `delivery` has one: what it does with it first asks Agent
+/// HUD's rules (`agents::access`), which nothing here does.
+pub struct Acp {
+    client: Arc<Client>,
+}
+
+/// Puts an agent's permission requests to the person.
+pub trait Permissions: Send + Sync {
+    /// Asks the person; returns the chosen option id, or None to cancel. Is
+    /// called on a thread of its own, so it may block for minutes; once
+    /// `withdrawn` says so, nobody waits for the answer any more.
+    fn ask(&self, ask: PermissionAsk, withdrawn: Withdrawn) -> Option<String>;
+}
+
+/// Whether the agent stopped waiting for an answer to a permission request:
+/// it withdrew the request, or its connection or the helper ended.
+pub struct Withdrawn(Box<dyn Fn() -> bool + Send + Sync>);
+
+impl Withdrawn {
+    pub fn new(check: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        Self(Box::new(check))
+    }
+
+    pub fn is_withdrawn(&self) -> bool {
+        (self.0)()
+    }
+}
+
+impl Acp {
+    /// `grace` is how long an agent's process stays up after its last order.
+    pub(crate) fn new(
+        permissions: Arc<dyn Permissions>,
+        launch: Arc<dyn Launch>,
+        grace: Duration,
+    ) -> Arc<Self> {
+        Self::with_deadline(permissions, launch, grace, DEADLINE)
+    }
+
+    /// `deadline` is how long an order may take before it is given up.
+    fn with_deadline(
+        permissions: Arc<dyn Permissions>,
+        launch: Arc<dyn Launch>,
+        grace: Duration,
+        deadline: Duration,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            client: Arc::new(Client::new(permissions, launch, grace, deadline)),
+        })
+    }
+
+    /// A new session in `folder` (absolute) with `text` as its first prompt.
+    /// Returns the session id once the agent took the prompt; the turn runs
+    /// on.
+    /// An order that takes a minute is given up, here and in `send`:
+    /// `Uncertain` when its words may have left for the agent.
+    pub(crate) fn start(
+        &self,
+        command: &AgentCommand,
+        folder: &Path,
+        text: &str,
+    ) -> Result<String, AcpError> {
+        let session = self.client.order(|id| Order::Start {
+            id,
+            command: command.clone(),
+            folder: folder.into(),
+            text: text.into(),
+        })?;
+        session.ok_or_else(|| AcpError::Failed("the agent named no session".into()))
+    }
+
+    /// `text` into the existing session `session`, opened in `folder` for
+    /// it. Returns once the agent took the prompt; the turn runs on. While a
+    /// turn Agent HUD sent still runs there it refuses, so the caller can
+    /// queue the text instead.
+    pub(crate) fn send(
+        &self,
+        command: &AgentCommand,
+        session: &str,
+        folder: &Path,
+        text: &str,
+    ) -> Result<(), AcpError> {
+        let sent = self.client.order(|id| Order::Send {
+            id,
+            command: command.clone(),
+            session: session.into(),
+            folder: folder.into(),
+            text: text.into(),
+        });
+        sent.map(drop)
+    }
+
+    /// Whether a turn Agent HUD sent still runs in `session`.
+    pub fn running(&self, client: &str, session: &str) -> bool {
+        self.client.turn_runs(client, session)
+    }
+
+    /// Why no agent can be driven now, for the person: this copy of Agent
+    /// HUD has no helper, has another version's, or its helper stopped
+    /// twice. None while one can.
+    pub fn off(&self) -> Option<String> {
+        self.client.off()
+    }
+
+    /// Has the helper close every open session and end every agent, waiting
+    /// a few seconds at most for it: for when the app quits.
+    pub fn stop(&self) {
+        self.client.stop();
+    }
+}

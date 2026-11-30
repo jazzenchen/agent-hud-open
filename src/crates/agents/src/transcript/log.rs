@@ -37,6 +37,10 @@ pub struct Log {
     /// (`naming::surfaces`).
     #[serde(default)]
     pub prompts: PromptStamps,
+    /// When its latest prompts came, where Agent HUD may open the client's
+    /// sessions over ACP and must know whose they are (`acp::standing`).
+    #[serde(default)]
+    pub prompted: crate::acp::standing::Prompted,
     pub updated: String,
     pub usage: Usage,
     pub messages: HashMap<String, Usage>,
@@ -136,6 +140,7 @@ impl Log {
             stored_title: None,
             client: None,
             prompts: PromptStamps::default(),
+            prompted: Default::default(),
             id,
             model: "Unknown".into(),
             cwd: None,

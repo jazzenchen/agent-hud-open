@@ -6,7 +6,7 @@ use super::*;
 use agent_hud_core::conversation_feed::{Batch, Fact, Item, Kind as FeedKind, Role};
 use agent_hud_platform::delivery::{
     fixtures::{StartFixture, SESSION as STARTED},
-    AntigravityTransport, CodexTransport, LocalClientPaths, Receipt,
+    Access, AntigravityTransport, CodexTransport, LocalClientPaths, Receipt,
 };
 use follow_up::{FOLLOW_UP_LATEST_MS, RUNNING_CHECK_MS};
 use std::{
@@ -399,61 +399,43 @@ struct World {
 }
 impl World {
     fn new(preferences: Preferences) -> Self {
-        Self::new_with_antigravity(preferences, false)
+        Self::build(preferences, false, &[], Access::BUILT_IN)
     }
+    /// With Antigravity open, for the route Agent HUD has closed.
     fn new_with_antigravity(preferences: Preferences, uncertain: bool) -> Self {
-        Self::build(preferences, uncertain, &[])
+        Self::build(preferences, uncertain, &[], Access::OPEN)
     }
     /// With these clients' command lines installed (Pi, OpenCode).
     fn new_with_commands(preferences: Preferences, installed: &[Provider]) -> Self {
-        Self::build(preferences, false, installed)
+        Self::build(preferences, false, installed, Access::BUILT_IN)
     }
-    fn build(preferences: Preferences, uncertain: bool, installed: &[Provider]) -> Self {
+    fn build(
+        preferences: Preferences,
+        uncertain: bool,
+        installed: &[Provider],
+        access: Access,
+    ) -> Self {
+        Self::build_with(preferences, uncertain, installed, access, None)
+    }
+    /// With `kimi` as the ACP helper and the Kimi Code it runs.
+    fn build_with(
+        preferences: Preferences,
+        uncertain: bool,
+        installed: &[Provider],
+        access: Access,
+        kimi: Option<&Arc<agent_hud_platform::acp::fake::Fake>>,
+    ) -> Self {
         let fixture = StartFixture::new();
         let channel = fixture.root.join("claude-channel");
         let harness_channel = fixture.root.join("deepseek-channel");
         let codex = Arc::new(Codex::default());
-        let clients = Arc::new(
-            LocalClients::with_transport(
-                LocalClientPaths {
-                    claude_channel: channel.clone(),
-                    codex_data: fixture.home().join(".codex"),
-                    receipts: fixture.root.join("client-receipts"),
-                },
-                Vec::new(),
-                codex.clone(),
-                Duration::from_secs(1),
-            )
-            .unwrap()
-            .with_deepseek_channel(Some(harness_channel.clone()))
-            .with_antigravity_transport(Arc::new(Antigravity { uncertain })),
-        );
         let followed = Arc::new(Mutex::new(Vec::new()));
-        let follow = followed.clone();
         let flights = Arc::new(Mutex::new(Vec::new()));
-        let fly = flights.clone();
-        let messaging = Messaging::new(
-            &fixture.root.join("data"),
-            Places {
-                codex_data: fixture.home().join(".codex"),
-                applications: vec![fixture.root.join("Applications")],
-                codex_command: true,
-            },
-            clients.clone(),
-            {
-                let mut starts = fixture.starts();
-                starts.set_commands(
-                    installed
-                        .iter()
-                        .map(|provider| {
-                            (*provider, fixture.root.join("bin").join(provider.as_str()))
-                        })
-                        .collect(),
-                );
-                starts.with_deepseek_channel(clients.deepseek_channel())
-            },
-            Arc::new(move |receipt| follow.lock().unwrap().push(receipt)),
-            Arc::new(move |flight| fly.lock().unwrap().push(flight)),
+        let (clients, messaging) = Self::run(
+            &fixture,
+            (uncertain, installed, access, kimi),
+            &codex,
+            (&followed, &flights),
         );
         let project = fixture.home().join("project");
         let root = fixture.root.clone();
@@ -479,11 +461,88 @@ impl World {
         world.check_in(CLAUDE);
         world
     }
+    /// Agent HUD run over the files of `fixture`: again, it knows of the run
+    /// before what that kept there.
+    fn run(
+        fixture: &StartFixture,
+        (uncertain, installed, access, kimi): (
+            bool,
+            &[Provider],
+            Access,
+            Option<&Arc<agent_hud_platform::acp::fake::Fake>>,
+        ),
+        codex: &Arc<Codex>,
+        (followed, flights): (&Arc<Mutex<Vec<StartReceipt>>>, &Arc<Mutex<Vec<Flight>>>),
+    ) -> (Arc<LocalClients>, Messaging) {
+        let kimi = kimi.map(|fake| {
+            agent_hud_platform::delivery::acp::AcpDriver::with_helper(
+                Default::default(),
+                fake.launcher(),
+                fixture.config(),
+                fixture.root.join("bin/kimi"),
+            )
+        });
+        let clients = Arc::new(
+            LocalClients::with_transport(
+                LocalClientPaths {
+                    claude_channel: fixture.root.join("claude-channel"),
+                    codex_data: fixture.home().join(".codex"),
+                    receipts: fixture.root.join("client-receipts"),
+                },
+                Vec::new(),
+                codex.clone(),
+                Duration::from_secs(1),
+            )
+            .unwrap()
+            .with_deepseek_channel(Some(fixture.root.join("deepseek-channel")))
+            .with_antigravity_transport(Arc::new(Antigravity { uncertain }))
+            .with_acp(kimi)
+            .with_access(access),
+        );
+        let follow = followed.clone();
+        let fly = flights.clone();
+        let messaging = Messaging::new(
+            &fixture.root.join("data"),
+            Places {
+                codex_data: fixture.home().join(".codex"),
+                applications: vec![fixture.root.join("Applications")],
+                codex_command: true,
+            },
+            clients.clone(),
+            {
+                let mut starts = fixture.starts();
+                starts.set_commands(
+                    installed
+                        .iter()
+                        .map(|provider| {
+                            (*provider, fixture.root.join("bin").join(provider.as_str()))
+                        })
+                        .collect(),
+                );
+                starts
+                    .with_deepseek_channel(clients.deepseek_channel())
+                    .with_acp(clients.acp())
+                    .with_access(access)
+            },
+            Arc::new(move |receipt| follow.lock().unwrap().push(receipt)),
+            Arc::new(move |flight| fly.lock().unwrap().push(flight)),
+        );
+        (clients, messaging)
+    }
     fn on() -> Self {
         Self::new(Preferences {
             enabled: true,
             ..every_message_asks()
         })
+    }
+    fn on_with_antigravity() -> Self {
+        Self::new_with_antigravity(
+            Preferences {
+                enabled: true,
+                ..every_message_asks()
+            },
+            false,
+        )
     }
     /// The session runs Agent HUD's plugin: it checked in just now.
     fn check_in(&self, session: &str) {
@@ -816,6 +875,43 @@ fn the_group_lists_its_five_tools_only_while_it_is_on() {
     {
         assert_eq!(tool["inputSchema"]["type"], "object");
         assert!(tool["description"].as_str().unwrap().len() > 80);
+    }
+}
+
+#[test]
+fn start_session_offers_the_open_clients_the_table_lets_agents_start() {
+    let tools = Messaging::tools(&Preferences {
+        enabled: true,
+        ..every_message_asks()
+    });
+    let start = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "start_session")
+        .unwrap();
+    let agents = Provider::ALL
+        .into_iter()
+        .filter(|p| p.abilities().starts == Starts::Agents)
+        .filter(|p| {
+            Access::BUILT_IN
+                .closed(p.as_str(), Use::Starts, By::Agent)
+                .is_none()
+        })
+        .map(|p| json!(p.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        start["inputSchema"]["properties"]["client"]["enum"],
+        json!(agents)
+    );
+    // Its words name the same clients, each as Agent HUD does, and no other.
+    let words = start["description"].as_str().unwrap();
+    for provider in Provider::ALL {
+        let off = words::client_off(Language::En, provider.as_str());
+        let name = off.split(" is turned off").next().unwrap();
+        let named = words.contains(name);
+        let offered = agents.contains(&json!(provider.as_str()));
+        assert_eq!(named, offered, "{name}: {words}");
     }
 }
 
@@ -2116,7 +2212,7 @@ fn a_new_session_appears_before_it_catches() {
 
 #[test]
 fn the_window_offers_only_agents_that_are_turned_on() {
-    let mut world = World::new(Preferences::default());
+    let mut world = World::new_with_antigravity(Preferences::default(), false);
     let project = world.fixture.home().join("project");
     world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
         {"id":"cascade-1","source":"antigravity","title":"Plan the move","cwd":project,"state":"idle","parentId":null,"updatedAt":"2026-10-22T00:58:00Z","liveFacts":{}}
@@ -2635,6 +2731,7 @@ fn the_reply_line_names_the_tool_as_the_recipients_client_does() {
             client,
             "m-1",
             reply_to,
+            None,
             "Hi",
         )
         .lines()
@@ -2661,6 +2758,7 @@ fn the_reply_line_names_the_tool_as_the_recipients_client_does() {
             &from,
             "codex",
             "m-1",
+            None,
             None,
             "Hi"
         ),
@@ -2689,6 +2787,7 @@ fn a_message_from_grok_bot_pi_or_opencode_names_that_client_in_the_sender_label(
             &from,
             "codex",
             "m-1",
+            None,
             None,
             "Check the release notes.",
         );
@@ -2720,6 +2819,7 @@ fn every_message_asks_for_a_reply_with_send_message_and_no_tool_reads_answers() 
             &from,
             "codex",
             "m-1",
+            None,
             None,
             "Hi",
         )
@@ -2948,7 +3048,7 @@ fn a_plain_answer_to_a_reply_flies_nothing_back() {
 #[test]
 fn an_antigravity_answer_flies_back_once_the_store_reads_it() {
     STORED.with(|on| on.set(true));
-    let mut world = World::on();
+    let mut world = World::on_with_antigravity();
     world.antigravity();
     let message = world.send(("claude", CLAUDE), ANTIGRAVITY, "Plan the opening shot");
     assert_eq!(message["state"], "queued", "{message}");
@@ -2961,6 +3061,7 @@ fn an_antigravity_answer_flies_back_once_the_store_reads_it() {
         &party(&world.snapshot, "claude", CLAUDE),
         "antigravity",
         &id,
+        None,
         None,
         "Plan the opening shot",
     );
@@ -3014,7 +3115,7 @@ fn an_antigravity_answer_flies_back_once_the_store_reads_it() {
 #[test]
 fn an_antigravity_answer_the_store_cannot_tie_to_the_message_flies_only_its_reply() {
     STORED.with(|on| on.set(true));
-    let mut world = World::on();
+    let mut world = World::on_with_antigravity();
     world.antigravity();
     let started = world.transcripts.tick();
     world.antigravity_facts(vec![Fact::TurnStarted {
@@ -3034,6 +3135,7 @@ fn an_antigravity_answer_the_store_cannot_tie_to_the_message_flies_only_its_repl
         &party(&world.snapshot, "claude", CLAUDE),
         "antigravity",
         &id,
+        None,
         None,
         "Got your message",
     );
@@ -3466,7 +3568,10 @@ fn reply_to_unindexed_codex_sender_requires_live_non_archived_root_thread() {
 }
 
 mod calls;
+mod closed;
+mod commit;
 mod flying;
+mod kimi;
 mod models;
 mod steer;
 
@@ -3693,12 +3798,23 @@ fn a_codex_turn_still_running_ten_minutes_on_gets_one_check_steered_in_then_a_fo
         CODEX,
         json!({"turnId":"c1","turnStartedAt":at(sent + 1_000),"endedAt":null,"prompt":delivered}),
     );
+    // The Codex app has the thread open.
+    let locks = world.fixture.home().join(".codex/thread-writer-locks");
+    std::fs::create_dir_all(&locks).unwrap();
+    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
+    lock.lock().unwrap();
     world.maintain(sent + RUNNING_CHECK_MS - 1_000);
     assert!(
         follow_up_of(&mut world, &id).is_empty(),
         "not before ten minutes"
     );
+    // An app that no longer answers on its socket takes no steer (#178):
+    // no check is steered at it while that lasts.
+    world.codex.2.store(true, AtomicOrdering::SeqCst);
     world.maintain(sent + RUNNING_CHECK_MS);
+    assert!(follow_up_of(&mut world, &id).is_empty(), "no steer taken");
+    world.codex.2.store(false, AtomicOrdering::SeqCst);
+    world.maintain(sent + RUNNING_CHECK_MS + 5_000);
     let checks = follow_up_of(&mut world, &id);
     assert_eq!(checks.len(), 1);
     assert_eq!(checks[0].state, "steered");

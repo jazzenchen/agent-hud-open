@@ -7,6 +7,24 @@ const POLL_MS = 1000
 const CHECK_IN_EVERY = 5
 
 export const register: Register = on => {
+  // Whether the main loop runs a turn now. A message waits in the channel
+  // folder until it does not, and goes in one per turn: until then it can still
+  // be withdrawn, and a person's own prompt typed meanwhile goes first
+  // (agent-hud-open #145). A reload starts idle again.
+  let running = false
+  try {
+    on('turn.start', async ($, e, next) => {
+      if (e.agentId === undefined) running = true
+      return next(e)
+    })
+    // Answered, interrupted, refused or ended by an API error: idle all the same.
+    on('turn.complete', async ($, e, next) => {
+      if (e.agentId === undefined) running = false
+      return next(e)
+    })
+  } catch {
+    // A Claude Code without turn events: messages go in at once, as before.
+  }
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     const { version } = await $.session.version()
@@ -37,6 +55,7 @@ export const register: Register = on => {
           pending.sort((a, b) => Number(a.prompt.at) - Number(b.prompt.at) || String(a.prompt.id).localeCompare(String(b.prompt.id)))
           for (const { path, cancel, prompt } of pending) {
             const now = await $.clock.now()
+            // Withdrawals and expiries are answered while a turn runs too.
             if (await $.fs.exists(cancel)) {
               await $.fs.write(path, JSON.stringify({ cancelledAt: now }))
               continue
@@ -45,9 +64,10 @@ export const register: Register = on => {
               await $.fs.write(path, JSON.stringify({ expiredAt: now }))
               continue
             }
+            // Held: nothing has taken it, so it can still be withdrawn.
+            if (running) continue
             const takenAt = now
-            // Claim before submit, so reloads never submit a prompt twice. Taken is
-            // deliberately not described as started: submit waits for session idle.
+            // Claim before submit, so reloads never submit a prompt twice.
             await $.fs.write(path, JSON.stringify({ takenAt }))
             const became = async (what: Record<string, unknown>) => {
               try { await $.fs.write(path, JSON.stringify({ takenAt, ...what })) } catch {}
@@ -55,14 +75,21 @@ export const register: Register = on => {
             // A cancellation crossing the claim is acknowledged if submit has not
             // begun; after submit the service truthfully refuses to promise withdrawal.
             if (await $.fs.exists(cancel)) { await became({ cancelledAt: await $.clock.now() }); continue }
+            // Its turn begins now: the next message waits for it to end.
+            running = true
             const submitted = prompt.asUser === true
               ? $.prompt.submit({ text: String(prompt.text), asUser: true })
               : $.prompt.submit({ text: String(prompt.text) })
-            // Never await a prompt waiting for idle: check-ins must stay alive.
+            // Never await a prompt: check-ins must stay alive.
             void submitted.then(async result => {
               const dropped = (result as { drop?: unknown }).drop
+              // Dropped, no turn began: the next message need not wait.
+              if (dropped !== undefined) running = false
               await became(dropped === undefined ? { startedAt: await $.clock.now() } : { refused: String(dropped) })
-            }, error => became({ refused: String(error) }))
+            }, error => {
+              running = false
+              return became({ refused: String(error) })
+            })
           }
         } catch {
           // One failed pass retries on the next clock; expired check-in hides reachability.

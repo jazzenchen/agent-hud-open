@@ -294,7 +294,7 @@ fn one_unreadable_plan_is_a_notice_when_another_was_read() {
     );
     assert_eq!(
         opencode_go(&refused).err().unwrap(),
-        Unread::Failed("Existing coding-plan credentials could not read a verifiable quota; check the source client's login or API key".into())
+        Unread::Failed("Existing sign-in expired or quota access is unavailable".into())
     );
     let two = FakeHost::new("/u")
         .env("ZAI_API_KEY", "global")
@@ -304,9 +304,86 @@ fn one_unreadable_plan_is_a_notice_when_another_was_read() {
     assert_eq!(reading.quotas.len(), 2);
     assert_eq!(
         reading.notice.as_deref(),
-        Some("1 configured coding-plan account(s) could not be read")
+        Some("1 configured coding-plan account could not be read: Coding plan quota could not be reached")
     );
     assert_eq!(reading.services.len(), 2);
+}
+
+#[test]
+fn an_unread_plan_says_what_went_wrong_without_its_key() {
+    let kimi_failing = |failure: HttpFailure| {
+        let host = FakeHost::new("/u")
+            .env("KIMI_CODE_API_KEY", "sk-kimi-secret")
+            .answer(KIMI_USAGES, Err(failure));
+        kimi(&host).err().unwrap()
+    };
+    for (failure, reason) in [
+        (
+            HttpFailure::Status(401),
+            "Existing sign-in expired or quota access is unavailable",
+        ),
+        (HttpFailure::Status(404), "Quota service returned HTTP 404"),
+        (
+            HttpFailure::NotJson,
+            "The quota service returned an unsupported format",
+        ),
+        (
+            HttpFailure::BadHeader,
+            "The credential cannot be used in a request",
+        ),
+    ] {
+        assert_eq!(kimi_failing(failure), Unread::Failed(reason.into()));
+    }
+    // A browser check or an unreadable answer passes by itself.
+    for (failure, reason) in [
+        (
+            HttpFailure::Challenged,
+            "The quota service asked for a browser check; retrying later",
+        ),
+        (
+            HttpFailure::Unreadable,
+            "The quota service's response could not be read",
+        ),
+    ] {
+        assert!(matches!(
+            kimi_failing(failure),
+            Unread::Transient { reason: why, .. } if why == reason
+        ));
+    }
+    // An answer that is not a quota says so too.
+    let host = FakeHost::new("/u")
+        .env("KIMI_CODE_API_KEY", "sk-kimi-secret")
+        .answer(KIMI_USAGES, Ok(json!({"usages": {}})));
+    let why = kimi(&host).err().unwrap();
+    assert!(!format!("{why:?}").contains("sk-kimi-secret"), "{why:?}");
+    assert_ne!(why, Unread::Failed(String::new()));
+    // Two accounts that failed differently name both reasons, once each.
+    let two = FakeHost::new("/u")
+        .env("ZAI_API_KEY", "global")
+        .env("ZAI_CODING_CN_API_KEY", "china")
+        .answer(GLM_GLOBAL, Err(HttpFailure::Status(401)))
+        .answer(GLM_CHINA, Err(HttpFailure::Challenged));
+    let Unread::Failed(why) = glm(&two).err().unwrap() else {
+        panic!("a sign-in that expired does not pass by itself");
+    };
+    let mut parts = why.split(" · ").collect::<Vec<_>>();
+    parts.sort();
+    assert_eq!(
+        parts,
+        [
+            "Existing sign-in expired or quota access is unavailable",
+            "The quota service asked for a browser check; retrying later"
+        ]
+    );
+    let same = FakeHost::new("/u")
+        .env("ZAI_API_KEY", "global")
+        .env("ZAI_CODING_CN_API_KEY", "china")
+        .answer(GLM_GLOBAL, Err(HttpFailure::Status(401)))
+        .answer(GLM_CHINA, Err(HttpFailure::Status(403)));
+    assert_eq!(
+        glm(&same).err().unwrap(),
+        Unread::Failed("Existing sign-in expired or quota access is unavailable".into())
+    );
 }
 
 #[test]

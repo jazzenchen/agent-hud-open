@@ -202,39 +202,57 @@ fn each_window_keeps_its_open_window_id() {
 
 #[test]
 fn a_merged_account_reads_the_weekly_period_cursor_shows() {
-    let dir = tempfile::tempdir().unwrap();
-    let token = token(3600);
-    let mut body = summary();
-    body["membershipType"] = json!("super");
-    body["individualUsage"]["plan"] =
-        json!({"totalPercentUsed": 0, "autoPercentUsed": 0, "apiPercentUsed": 0});
-    // As the servers sent it on 2026-10-29, without the third-party meter at 0.
-    let period = json!({
-        "billingCycleStart": "1792866037079",
-        "billingCycleEnd": "1793470837079",
-        "planUsage": {"totalPercentUsed": 0.49, "autoPercentUsed": 0.49},
-    });
-    let host = signed_in(&dir, &token)
-        .answer(SUMMARY, Ok(body))
-        .answer(PERIOD, Ok(period));
-    let reading = read(&host).unwrap();
-    let used: Vec<_> = reading
-        .quotas
-        .iter()
-        .map(|q| q["usedPercent"].as_f64().unwrap())
-        .collect();
-    assert_eq!(used, [0.49, 0.49, 0.0]);
-    assert_eq!(
-        reading.quotas[0]["resetAt"],
-        "2026-10-31T18:20:37.079+00:00"
-    );
-    assert_eq!(reading.quotas[0]["windowDurationSeconds"], 604_800.0);
-    assert_eq!(reading.account.unwrap()["plan"], "super");
-    let sent = host.sent.borrow();
-    assert_eq!(
-        sent[1].0,
-        [("Authorization".to_owned(), format!("Bearer {token}"))]
-    );
+    // Every plan of The X Subscription: `super` and `premium` as one account
+    // reported them in November 2026, `unified_ultra` as other readers
+    // capture it, and `plus` by its name on the pricing page.
+    for plan in ["super", "premium", "plus", "unified_ultra"] {
+        let dir = tempfile::tempdir().unwrap();
+        let token = token(3600);
+        let mut body = summary();
+        body["membershipType"] = json!(plan);
+        body["individualUsage"]["plan"] =
+            json!({"totalPercentUsed": 0, "autoPercentUsed": 0, "apiPercentUsed": 0});
+        // As the servers sent it on 2026-10-29, without the third-party meter at 0.
+        let period = json!({
+            "billingCycleStart": "1792866037079",
+            "billingCycleEnd": "1793470837079",
+            "planUsage": {"totalPercentUsed": 0.49, "autoPercentUsed": 0.49},
+        });
+        let host = signed_in(&dir, &token)
+            .answer(SUMMARY, Ok(body))
+            .answer(PERIOD, Ok(period));
+        let reading = read(&host).unwrap();
+        let used: Vec<_> = reading
+            .quotas
+            .iter()
+            .map(|q| q["usedPercent"].as_f64().unwrap())
+            .collect();
+        assert_eq!(used, [0.49, 0.49, 0.0], "{plan}");
+        assert_eq!(
+            reading.quotas[0]["resetAt"],
+            "2026-10-31T18:20:37.079+00:00"
+        );
+        assert_eq!(reading.quotas[0]["windowDurationSeconds"], 604_800.0);
+        assert_eq!(reading.account.unwrap()["plan"], plan);
+        let sent = host.sent.borrow();
+        assert_eq!(
+            sent[1].0,
+            [("Authorization".to_owned(), format!("Bearer {token}"))]
+        );
+    }
+}
+
+#[test]
+fn a_legacy_plan_keeps_the_monthly_summary() {
+    for plan in ["pro", "pro_plus", "ultra"] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut body = summary();
+        body["membershipType"] = json!(plan);
+        let host = signed_in(&dir, &token(3600)).answer(SUMMARY, Ok(body));
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.quotas[0]["usedPercent"], 42.0, "{plan}");
+        assert_eq!(host.sent.borrow().len(), 1, "{plan} asks for no period");
+    }
 }
 
 #[test]

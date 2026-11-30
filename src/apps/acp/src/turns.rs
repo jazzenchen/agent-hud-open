@@ -1,0 +1,211 @@
+//! What an order does, whichever protocol version its agent speaks: the
+//! session is opened, or made, the words are sent, the order is replied to
+//! once the agent took them, and the session is closed when their turn
+//! ends. None stays open between turns: another client may use the session
+//! meanwhile, and the agent then turns down what comes on the one opened
+//! before ("stale"). How an agent says that, and that another client has the
+//! session, is its own, and comes with its command.
+use crate::{
+    agents::{Job, Jobs},
+    events::Reply,
+    link::Link,
+    wire::{AcpError, AgentCommand, ErrorMark},
+};
+use agent_client_protocol::{Error, ErrorCode};
+use async_io::Timer;
+use futures::{
+    future::{self, BoxFuture, Either},
+    StreamExt,
+};
+use std::{
+    future::Future,
+    path::{Path, PathBuf},
+    pin::pin,
+    time::Duration,
+};
+
+/// How long an agent has to close a session before its next turn is let in.
+const CLOSE_WAIT: Duration = Duration::from_secs(5);
+
+/// The agent at the other end of a connection.
+pub trait Peer: Clone + Send + Sync + 'static {
+    fn link(&self) -> &Link;
+
+    /// Runs `task` beside the connection's others.
+    fn spawn(
+        &self,
+        task: impl Future<Output = Result<(), Error>> + Send + 'static,
+    ) -> Result<(), Error>;
+
+    /// Ends once the agent closed its end of the connection.
+    fn gone(&self) -> impl Future<Output = ()> + Send;
+
+    /// Makes a session in `folder`: its id.
+    fn make(&self, folder: &Path) -> impl Future<Output = Result<String, AcpError>> + Send;
+
+    /// Opens the existing session `session`.
+    fn open(
+        &self,
+        session: &str,
+        folder: &Path,
+    ) -> impl Future<Output = Result<(), AcpError>> + Send;
+
+    /// Sends `text` into the open `session` and waits until the agent took
+    /// it; what it returns then ends with the turn, however that ends. An
+    /// error came before the agent was seen to take it.
+    fn prompt(
+        &self,
+        session: &str,
+        text: &str,
+    ) -> impl Future<Output = Result<BoxFuture<'static, ()>, Error>> + Send;
+
+    /// Closes `session`, where the agent offers that.
+    fn close(&self, session: &str) -> impl Future<Output = ()> + Send;
+}
+
+/// Serves `jobs` until none are left or the agent is gone.
+pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
+    while let Either::Left((Some(job), _)) = future::select(jobs.next(), pin!(peer.gone())).await {
+        match job {
+            Job::Start {
+                folder,
+                text,
+                reply,
+            } => peer.spawn(start(peer.clone(), folder, text, reply))?,
+            Job::Send {
+                session,
+                folder,
+                text,
+                reply,
+            } => peer.spawn(send(peer.clone(), session, folder, text, reply))?,
+            Job::Stop(sessions) => {
+                future::join_all(sessions.iter().map(|session| peer.close(session))).await;
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn start<P: Peer>(peer: P, folder: PathBuf, text: String, reply: Reply) -> Result<(), Error> {
+    let made = peer.make(&folder).await;
+    peer.link().made(made.as_deref().ok());
+    match made {
+        Ok(session) => {
+            say(&peer, &session, &folder, &text, reply, Some(&session)).await;
+            close(&peer, &session).await;
+            peer.link().over(&session);
+        }
+        Err(error) => reply.send(Err(error)),
+    }
+    peer.link().rest().await;
+    Ok(())
+}
+
+async fn send<P: Peer>(
+    peer: P,
+    session: String,
+    folder: PathBuf,
+    text: String,
+    reply: Reply,
+) -> Result<(), Error> {
+    match peer.open(&session, &folder).await {
+        Ok(()) => {
+            say(&peer, &session, &folder, &text, reply, None).await;
+            close(&peer, &session).await;
+        }
+        Err(error) => reply.send(Err(error)),
+    }
+    peer.link().over(&session);
+    peer.link().rest().await;
+    Ok(())
+}
+
+/// Sends `text` into the open `session`, unless the app gave the order up,
+/// replies `made` once the agent took it, and waits for the turn's end. One
+/// turned down as stale was not taken: the session is closed and opened
+/// again, and the words sent once more.
+async fn say(
+    peer: &impl Peer,
+    session: &str,
+    folder: &Path,
+    text: &str,
+    reply: Reply,
+    made: Option<&str>,
+) {
+    let mut reopened = false;
+    while reply.leave() {
+        peer.link().running(session, true);
+        let error = match peer.prompt(session, text).await {
+            Ok(turn) => {
+                reply.send(Ok(made.map(str::to_owned)));
+                return turn.await;
+            }
+            Err(error) => error,
+        };
+        peer.link().running(session, false);
+        let command = peer.link().command();
+        if reopened || !says(&error, &command.stale) {
+            return reply.send(Err(prompt_error(command, error)));
+        }
+        reply.came_back();
+        close(peer, session).await;
+        if let Err(error) = peer.open(session, folder).await {
+            return reply.send(Err(error));
+        }
+        reopened = true;
+    }
+}
+
+/// Closes `session`; one the agent does not close in time counts as closed.
+async fn close(peer: &impl Peer, session: &str) {
+    let closing = pin!(peer.close(session));
+    future::select(closing, Timer::after(CLOSE_WAIT)).await;
+}
+
+/// Whether `error` is the one of the agent's own that `mark` tells. Only its
+/// message and what its data calls details, or its data when that is text,
+/// are the agent's words: the SDK puts in the rest what it could not read.
+fn says(error: &Error, mark: &ErrorMark) -> bool {
+    let data = error.data.as_ref();
+    let field = |name| data.and_then(|data| data.get(name)?.as_str());
+    let text = data.and_then(|data| data.as_str());
+    let texts = [Some(error.message.as_str()), text, field("details")];
+    let told = |text: &str| {
+        let text = text.to_lowercase();
+        // None would be in every text.
+        !mark.words.is_empty() && mark.words.iter().all(|word| text.contains(word))
+    };
+    field("code").is_some_and(|code| mark.codes.iter().any(|known| known == code))
+        || texts.into_iter().flatten().any(told)
+}
+
+/// An error opening a session, before any words were sent.
+pub fn open_error(command: &AgentCommand, error: Error) -> AcpError {
+    if says(&error, &command.in_use) {
+        AcpError::InUse(error.to_string())
+    } else {
+        AcpError::Failed(error.to_string())
+    }
+}
+
+/// An error for a prompt the agent was not seen to take. Only the agent's
+/// own two, and the protocol's that say it was turned down before any work
+/// on it, mean it was not taken; after any other, as when the connection
+/// ended, it may have been.
+fn prompt_error(command: &AgentCommand, error: Error) -> AcpError {
+    let words = error.to_string();
+    let refused = [
+        ErrorCode::INVALID_REQUEST,
+        ErrorCode::METHOD_NOT_FOUND,
+        ErrorCode::INVALID_PARAMS,
+        ErrorCode::AUTH_REQUIRED,
+    ];
+    if says(&error, &command.in_use) {
+        AcpError::InUse(words)
+    } else if says(&error, &command.stale) || refused.contains(&error.code) {
+        AcpError::Failed(words)
+    } else {
+        AcpError::Uncertain(words)
+    }
+}

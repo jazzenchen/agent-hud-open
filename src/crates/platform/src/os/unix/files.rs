@@ -72,6 +72,24 @@ pub(crate) fn private_append(path: &Path) -> io::Result<fs::File> {
         .open(path)
 }
 
+/// What a small file of this user's holds; none for a link, another user's
+/// file, one that is no plain file, or one over `limit` bytes.
+pub(crate) fn small_file(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    let file = fs::OpenOptions::new()
+        .read(true)
+        // Opening a pipe would wait for its writer.
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    let metadata = file.metadata().ok()?;
+    if !metadata.is_file() || !owned_by_user(path, &metadata) {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes).ok()?;
+    (bytes.len() as u64 <= limit).then_some(bytes)
+}
+
 /// A hook payload from stdin, or Err after five seconds or past `limit` bytes.
 pub(crate) fn read_stdin(bytes: &mut Vec<u8>, limit: usize) -> Result<(), ()> {
     use std::os::fd::AsRawFd;

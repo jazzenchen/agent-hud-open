@@ -45,6 +45,7 @@ mod tests {
             ancestors: &[],
             env,
             installed: &|_: &Path| false,
+            system: &crate::process::Unread,
         };
         imported_by(source, &caller, payload)
     }

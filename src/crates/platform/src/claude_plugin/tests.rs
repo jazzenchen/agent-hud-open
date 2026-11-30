@@ -310,3 +310,92 @@ fn an_unreached_session_names_the_step_that_lets_the_hud_answer() {
     checked_in(0);
     assert!(replies.reaches("claude", SESSION).is_ok());
 }
+
+/// A sender that claims words itself (Kimi Code over ACP): they read taken,
+/// not started, until it says the session took them.
+#[test]
+fn claimed_words_read_taken_until_the_session_takes_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = ClaudeChannel::new(temp.path().join("channel"));
+    let now = SystemTime::now();
+    let state = |id: &str| channel.state("s1", id, now).unwrap().unwrap().0;
+    channel.leave("s1", "a", "Hello", false, now).unwrap();
+    let claimed = channel.claim("s1", "a", now).unwrap();
+    assert_eq!(claimed.as_deref(), Some("Hello"));
+    assert_eq!(state("a"), PromptState::Taken);
+    // Nobody else takes them, and they can no longer be withdrawn.
+    assert_eq!(channel.claim("s1", "a", now), Ok(None));
+    assert_eq!(channel.take_next("s1", now), Ok(None));
+    assert!(channel.cancel("s1", "a").is_err());
+    channel.started("s1", "a", now).unwrap();
+    assert_eq!(state("a"), PromptState::Started);
+
+    channel.leave("s1", "b", "Again", false, now).unwrap();
+    channel.claim("s1", "b", now).unwrap();
+    channel.started("s1", "b", now).unwrap();
+    channel.put_back("s1", "b").unwrap();
+    assert_eq!(state("b"), PromptState::Waiting);
+    let taken = channel.take_next("s1", now).unwrap();
+    assert_eq!(taken, Some(("b".into(), "Again".into())));
+}
+
+/// Claimed, given back, claimed again and started, its file says who asked
+/// exactly as it was left, even where that is nobody.
+#[test]
+fn who_asked_for_claimed_words_stays_as_it_was_left() {
+    use agent_hud_agents::access::By;
+    let now = SystemTime::now();
+    for (by, reads) in [
+        (Some(json!("here")), By::Here),
+        (Some(json!("remote")), By::Remote),
+        (Some(json!("agent")), By::Agent),
+        (Some(json!("owner")), By::Agent),
+        (Some(json!([1, {"here": true}])), By::Agent),
+        (Some(Value::Null), By::Agent),
+        (None, By::Agent),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let channel = ClaudeChannel::new(temp.path().join("channel"));
+        let more = by.clone().map(|by| ("by", by));
+        channel
+            .leave_with("s1", "a", "Hello", false, more, now)
+            .unwrap();
+        let stays = |after: &str| {
+            let file = fs::read(channel.prompt("s1", "a").unwrap()).unwrap();
+            let file: Value = serde_json::from_slice(&file).unwrap();
+            assert_eq!(file.get("by"), by.as_ref(), "{after}");
+            assert_eq!(channel.asked_by("s1", "a"), reads, "{after}");
+        };
+        stays("left");
+        assert!(channel.claim("s1", "a", now).unwrap().is_some());
+        stays("claimed");
+        channel.put_back("s1", "a").unwrap();
+        stays("given back");
+        assert!(channel.claim("s1", "a", now).unwrap().is_some());
+        channel.started("s1", "a", now).unwrap();
+        stays("started");
+    }
+}
+
+/// Handing claimed words over can take longer than the minute taken words
+/// are kept: the sweep leaves them, so they are there to give back.
+#[test]
+fn the_sweep_leaves_claimed_words_until_they_are_started_or_long_abandoned() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = ClaudeChannel::new(temp.path().join("channel"));
+    let now = SystemTime::now();
+    for id in ["back", "started", "abandoned"] {
+        channel.leave("s1", id, "Hello", false, now).unwrap();
+        channel.claim("s1", id, now).unwrap().unwrap();
+    }
+    let gone = |id: &str| channel.state("s1", id, now).unwrap().is_none();
+    channel.started("s1", "started", now).unwrap();
+    channel.sweep(now + Duration::from_secs(120));
+    assert!(gone("started"));
+    channel.put_back("s1", "back").unwrap();
+    let taken = channel.take_next("s1", now).unwrap().unwrap();
+    assert_eq!(taken.0, "back");
+    assert!(!gone("abandoned"));
+    channel.sweep(now + CLAIM_LIFETIME + Duration::from_secs(5));
+    assert!(gone("abandoned"));
+}

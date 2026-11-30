@@ -1,6 +1,6 @@
 //! Cursor's account (Open's CursorClient): the access token Cursor keeps in
 //! its own database and the dashboard's usage summary as quota windows.
-//! An account merged into SuperGrok is metered weekly instead, and its
+//! An account on The X Subscription is metered weekly instead, and its
 //! meters come from the period Cursor itself shows (`GetCurrentPeriodUsage`).
 //! Sessions and their tokens are read on this Mac (`sessions.rs`, the turn
 //! log), never from the dashboard.
@@ -55,9 +55,16 @@ pub(crate) fn dashboard(host: &dyn Host, token: &str, method: &str) -> Result<Va
     })
 }
 
-/// The plan of an account merged into SuperGrok. It is metered weekly, on
-/// the pool Grok Bot shares, and the dashboard's monthly summary stays at 0.
-const MERGED_PLAN: &str = "super";
+/// Whether `plan` (the summary's `membershipType`) is one of The X
+/// Subscription's, which merged Cursor with Grok: `plus`, `premium`, `super`
+/// or `unified_ultra` (`plans.rs` says where each was seen). Such a plan is
+/// metered weekly, on the pool Grok Bot shares, and the dashboard's monthly
+/// summary stays at 0. Any other `unified_` plan is taken for one too.
+fn merged(plan: &Value) -> bool {
+    plan.as_str().is_some_and(|plan| {
+        matches!(plan, "plus" | "premium" | "super") || plan.starts_with("unified_")
+    })
+}
 
 /// Cursor's plan, read with the sign-in Cursor keeps.
 pub static PROVIDER: Provider = Provider::new("cursor", read);
@@ -119,7 +126,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let account_identity = legacy_account("Cursor", &user, "").unwrap();
     let period = if let Some(period) = fallback {
         period
-    } else if body["membershipType"] == MERGED_PLAN {
+    } else if merged(&body["membershipType"]) {
         let reply =
             dashboard(host, &token, "GetCurrentPeriodUsage").map_err(|failure| match failure {
                 HttpFailure::BadHeader => auth_format().into(),

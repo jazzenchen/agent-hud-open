@@ -13,6 +13,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(super) fn can_read_sign_in(provider: &str) -> bool {
+    use agent_hud_agents::access::{Access, Use};
+    Access::BUILT_IN
+        .closed_for_all(provider, Use::SavedSignIn)
+        .is_none()
+}
+
 pub(super) fn managed_root(data_dir: &Path, provider: &str) -> PathBuf {
     data_dir.join("account-homes").join(provider)
 }
@@ -26,6 +33,9 @@ pub(super) fn is_managed_profile(data_dir: &Path, provider: &str, path: &Path) -
 /// directory has completed sign-in and which email it belongs to.
 /// Never reads, stores, or returns `access_token` or `refresh_token`.
 pub(super) fn credentials_landed(provider: &str, dir: &Path) -> (bool, Option<String>) {
+    if !can_read_sign_in(provider) {
+        return (false, None);
+    }
     match provider {
         "antigravity" => inspect_antigravity(dir),
         "claude" => inspect_claude(dir),
@@ -310,8 +320,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            credentials_landed("antigravity", &managed_authed),
+            inspect_antigravity(&managed_authed),
             (true, Some("keep@example.com".into()))
+        );
+        assert_eq!(
+            credentials_landed("antigravity", &managed_authed),
+            (false, None)
         );
         cleanup_removed_home(&data, "antigravity", &managed_authed);
         assert!(

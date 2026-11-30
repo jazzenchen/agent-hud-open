@@ -15,6 +15,7 @@ pub static HOOKS: Hooks = Hooks {
     compaction: None,
     rewake: None,
     prefixed_sessions: true,
+    session: None,
     launch: PerOs {
         macos: Support::Unsupported("DeepSeek Harness has no hooks"),
         windows: Support::Unsupported("DeepSeek Harness has no hooks"),

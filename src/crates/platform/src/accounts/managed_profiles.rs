@@ -2,7 +2,8 @@
 //! state machine.
 use super::{
     managed_profiles_meta::{
-        cleanup_aborted_sign_in, inspect_homes, managed_root, precheck_antigravity_cli,
+        can_read_sign_in, cleanup_aborted_sign_in, inspect_homes, managed_root,
+        precheck_antigravity_cli,
     },
     managed_profiles_runner::{spawn_login_process, watch_run},
     AccountContext, Shared,
@@ -50,6 +51,9 @@ impl ProfileSignIn {
         params: &Value,
     ) -> Result<Value, String> {
         let provider = params["provider"].as_str().ok_or("Provider is required")?;
+        if !can_read_sign_in(provider) {
+            return Err(format!("Managed sign-in is unavailable for {provider}"));
+        }
         let cli = match provider {
             "antigravity" => "agy",
             "claude" => "claude",
@@ -121,6 +125,7 @@ impl ProfileSignIn {
             Some(run) => Ok(run.to_json(profiles)),
             None => Ok(json!({
                 "state": "idle",
+                "signInAvailable": can_read_sign_in(provider),
                 "provider": provider,
                 "home": Value::Null,
                 "email": Value::Null,
@@ -187,6 +192,7 @@ impl SignInRun {
             .then(|| self.profile_dir.to_string_lossy().into_owned());
         json!({
             "state": snap.state,
+            "signInAvailable": true,
             "provider": self.provider,
             "home": home,
             "email": snap.email,

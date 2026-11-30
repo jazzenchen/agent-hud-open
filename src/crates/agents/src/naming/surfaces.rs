@@ -125,6 +125,7 @@ pub fn client_category(agent: &str, client: &str) -> (Category, Option<String>) 
         ("antigravity", "CLI") => (Category::Cli, None),
         ("antigravity", "CLI · exec") => (Category::Sdk, None),
         ("antigravity", "IDE") => fixed(Category::Ide, "antigravity"),
+        ("kimi", "Desktop") => fixed(Category::Desktop, "kimi"),
         (_, other) => fixed(Category::Others, other),
     }
 }

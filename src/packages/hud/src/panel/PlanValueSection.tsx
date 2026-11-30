@@ -132,7 +132,9 @@ export function PlanValueSection({
             >
               {account.plan
                 ? t("{{price}}/mo", { price: usd(account.plan.monthlyUSD) })
-                : t("No monthly list price")}
+                : account.free
+                  ? t("Free")
+                  : t("No monthly list price")}
               {" · "}
               {worth
                 ? t("API value {{worth}}", { worth })

@@ -154,7 +154,9 @@ export function PlanList({
                         language,
                       ),
                     })
-                  : t("No monthly list price")}
+                  : account.free
+                    ? t("Free")
+                    : t("No monthly list price")}
                 {worth
                   ? t(" · worth {{worth}}", { worth })
                   : account.unavailable

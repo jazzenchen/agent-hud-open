@@ -8,15 +8,24 @@ use agent_hud_platform::delivery::models;
 const CLIENTS: [&str; 4] = ["claude", "codex", "antigravity", "deepseek"];
 
 impl Messaging {
-    pub(crate) fn models(&self, arguments: &Value) -> Result<Value> {
+    pub(crate) fn models(&self, arguments: &Value, language: Language) -> Result<Value> {
         let clients = match arguments["client"].as_str() {
-            None => CLIENTS.to_vec(),
+            None => CLIENTS
+                .into_iter()
+                .filter(|client| {
+                    self.closed(client, Use::Models, By::Agent, language)
+                        .is_none()
+                })
+                .collect(),
             Some(client) if CLIENTS.contains(&client) => vec![client],
-            Some(_) => return Err("client is claude, codex, antigravity or deepseek".into()),
+            Some(_) => return Err("client is claude, codex or deepseek".into()),
         };
         let rows = clients
             .into_iter()
             .map(|client| {
+                if let Some(reason) = self.closed(client, Use::Models, By::Agent, language) {
+                    return json!({"client":client,"reason":reason,"atStart":false,"reasoningEffortAtStart":false,"perMessage":false});
+                }
                 let provider = provider(client);
                 let mut row = match self.starts.models(provider) {
                     Ok(listed) => {

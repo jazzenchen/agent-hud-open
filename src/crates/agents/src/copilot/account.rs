@@ -114,8 +114,10 @@ fn parse(body: &Value, id: &str, label: Option<&str>) -> Reading {
 
 /// The account's plan, in a stable lowercase spelling. `copilot_plan` says
 /// `individual` for Free and Pro alike, so the access SKU decides when there
-/// is one: `free`, `pro`, `pro_plus`, `business` or `enterprise` for the
-/// SKUs known here, else the SKU itself; without one, `copilot_plan`.
+/// is one: `free`, `pro`, `pro_plus`, `max`, `business` or `enterprise` for
+/// the SKUs known here, else the SKU itself; without one, `copilot_plan`.
+/// Max's monthly SKU is the one other Copilot readers report; its yearly one
+/// is assumed to follow Pro's and Pro+'s pattern.
 fn plan(body: &Value) -> Value {
     let sku = body["access_type_sku"]
         .as_str()
@@ -128,6 +130,7 @@ fn plan(body: &Value) -> Value {
         "free_limited_copilot" => "free",
         "monthly_subscriber_quota" | "yearly_subscriber_quota" => "pro",
         "plus_monthly_subscriber_quota" | "plus_yearly_subscriber_quota" => "pro_plus",
+        "max_monthly_subscriber_quota" | "max_yearly_subscriber_quota" => "max",
         "copilot_for_business_seat_quota" => "business",
         "copilot_enterprise_seat_quota" => "enterprise",
         other => other,

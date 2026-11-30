@@ -56,6 +56,7 @@ pub fn client_name(source: &str, client: Option<&str>) -> Option<String> {
             None | Some("Antigravity") => None,
             Some(other) => Some(other.into()),
         },
+        "kimi" if client == Some("Desktop") => Some("Kimi Code Desktop".into()),
         _ => None,
     }
 }
@@ -68,6 +69,8 @@ pub fn reported_client(source: &str, surface: &Surface) -> Option<String> {
     match (source, surface.category) {
         ("devin", Category::Desktop) if surface.source == "devin" => Some("Devin Desktop".into()),
         ("devin", Category::Cli | Category::Sdk) => Some("Devin CLI".into()),
+        ("kimi", Category::Desktop) if surface.source == "kimi" => Some("Kimi Code Desktop".into()),
+        ("kimi", Category::Cli) => Some("Kimi Code CLI".into()),
         _ => None,
     }
 }
@@ -144,6 +147,12 @@ mod tests {
         // Another ACP client, and agents whose logs name their clients.
         assert_eq!(named("devin", "ide:zed"), None);
         assert_eq!(named("devin", "desktop:agenthud"), None);
+        assert_eq!(
+            named("kimi", "desktop:kimi").as_deref(),
+            Some("Kimi Code Desktop")
+        );
+        assert_eq!(named("kimi", "cli:iterm").as_deref(), Some("Kimi Code CLI"));
+        assert_eq!(named("kimi", "desktop:agenthud"), None);
         assert_eq!(named("codex", "desktop:codex"), None);
     }
 }

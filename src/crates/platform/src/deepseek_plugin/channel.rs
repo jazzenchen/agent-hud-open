@@ -57,8 +57,14 @@ impl DeepSeekChannel {
         model: Option<&Value>,
         now: SystemTime,
     ) -> Result<(), Refusal> {
-        self.prompts
-            .leave_with(session, id, text, false, model, now)
+        self.prompts.leave_with(
+            session,
+            id,
+            text,
+            false,
+            model.map(|model| ("model", model.clone())),
+            now,
+        )
     }
 
     /// Leaves `text` for `session` to go into its turn in progress (a

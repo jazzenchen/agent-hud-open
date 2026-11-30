@@ -159,6 +159,7 @@ mod tests {
     }
     fn process(executable: &str, arguments: &[&str], bundle: Option<&str>) -> Ancestor {
         Ancestor {
+            pid: None,
             executable: executable.into(),
             resolved: None,
             arguments: args(arguments),
@@ -171,6 +172,7 @@ mod tests {
             ancestors,
             env: &env,
             installed: &|_: &Path| false,
+            system: &crate::process::Unread,
         };
         origin(&caller, "s-1")
     }
@@ -192,6 +194,7 @@ mod tests {
             ancestors,
             env,
             installed: &|_: &Path| false,
+            system: &crate::process::Unread,
         };
         crate::process::imported_by(source, &caller, payload)
     }

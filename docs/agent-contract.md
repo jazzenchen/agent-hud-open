@@ -79,6 +79,12 @@ sources: PerOs {
 - *Unverified:* reading runs. Anything that writes outside Agent HUD, such as installing hooks or patching a client's settings, waits for *Verified* or an explicit opt-in.
 - Raising an entry to *Verified* needs fixtures from a real machine. That entry is how a Windows contributor finds open work and closes it.
 
+**Access decides what may run.** Support says whether something works on an
+OS. `access` says whether Agent HUD lets itself do it at all, and for whom:
+because of the vendor's terms, or because its terms limit automated use and its
+docs do not say. A closed use keeps its code and tests, and nothing but a new
+version opens it. See [What Agent HUD has closed](agent-messages.md#what-agent-hud-has-closed).
+
 **The host returns why, not just nothing.** `Host` results are `Found`,
 `Missing`, `Unsupported`, `Denied` or `Failed`. A credential store this OS
 lacks is *Unsupported*, not *Missing*, so a reading reports it instead of
@@ -183,7 +189,7 @@ engine code that decides by client name. It goes in five slices:
    the payload before reading it.
 3. **Native channels**. `Agent::channel` names each:
    - `codex::DESKTOP`, the desktop app's IPC;
-   - `antigravity::LOCAL_SERVICE`, its language server;
+   - `antigravity::LOCAL_SERVICE`, its language server (closed, `access`);
    - `deepseek::PLUGIN`, Agent HUD's Harness plugin and the folder it shares
      with the app (`platform/src/deepseek_plugin/`); Harness 0.1's web
      question stream, `deepseek::QUESTIONS`, still runs beside it.

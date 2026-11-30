@@ -1,5 +1,8 @@
 [workspace]
 members = ["src/crates/*", "src/apps/desktop/src-tauri"]
+# The ACP helper is a workspace of its own: its dependencies turn on
+# serde_json's `preserve_order`, which one workspace would share.
+exclude = ["src/apps/acp"]
 resolver = "2"
 
 [workspace.package]

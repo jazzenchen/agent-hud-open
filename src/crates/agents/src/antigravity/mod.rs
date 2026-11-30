@@ -4,6 +4,7 @@ mod buckets;
 mod cli;
 mod homes;
 mod hooks;
+mod merge;
 pub mod permissions;
 pub mod plans;
 pub mod process;
@@ -130,6 +131,7 @@ pub static AGENT: Agent = Agent {
     channel: Some(&LOCAL_SERVICE),
     program: Some(process::PROGRAM),
     replies: None,
+    acp: None,
     turns: Some(&transcript::TURNS),
     items: Some(&transcript::ITEMS),
     sources: crate::everywhere(&SOURCES),

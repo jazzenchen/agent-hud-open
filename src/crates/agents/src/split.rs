@@ -24,6 +24,7 @@ pub const CLAUDE_DESKTOP: &str = "claude-desktop";
 pub const CODEX_DESKTOP: &str = "codex-desktop";
 pub const ANTIGRAVITY_IDE: &str = "antigravity-ide";
 pub const ANTIGRAVITY_CLI: &str = "antigravity-cli";
+pub const KIMI_DESKTOP: &str = "kimi-desktop";
 
 const fn gemini(path: &'static str) -> Location {
     Location::home(&["GEMINI_CLI_HOME"], &[".gemini"], path)
@@ -62,6 +63,17 @@ static ANTIGRAVITY_IDE_FOUND: Discovery = Discovery {
 static ANTIGRAVITY_CLI_FOUND: Discovery = Discovery {
     storage: &[gemini("antigravity-cli")],
     commands: &["agy"],
+    ..Discovery::NONE
+};
+
+// Both keep their sessions in `.kimi-code`, which says nothing of either.
+static KIMI_CLI_FOUND: Discovery = Discovery {
+    commands: &["kimi"],
+    ..Discovery::NONE
+};
+/// Known on macOS only: no app's name to look for elsewhere.
+static KIMI_DESKTOP_FOUND: Discovery = Discovery {
+    bundles: &[crate::kimi::process::DESKTOP_BUNDLE],
     ..Discovery::NONE
 };
 
@@ -115,6 +127,20 @@ pub static SPLIT: &[&[Client]] = &[
             discovery: &ANTIGRAVITY_CLI_FOUND,
         },
     ],
+    &[
+        Client {
+            id: "kimi",
+            name: "Kimi Code CLI",
+            agent: "kimi",
+            discovery: &KIMI_CLI_FOUND,
+        },
+        Client {
+            id: KIMI_DESKTOP,
+            name: "Kimi Code Desktop",
+            agent: "kimi",
+            discovery: &KIMI_DESKTOP_FOUND,
+        },
+    ],
 ];
 
 /// The clients an agent is split into; none for an agent that is one client.
@@ -151,13 +177,14 @@ pub fn agent_of(id: &str) -> Option<&'static str> {
 
 /// The client a session of `agent` belongs to, by the client its log names
 /// (Claude Code's `entrypoint`, the client `naming::clients::codex_client`
-/// names, Antigravity's storage folder).
+/// names, Antigravity's storage folder, what Kimi Code Desktop marks).
 pub fn of_log<'a>(agent: &'a str, client: Option<&str>) -> &'a str {
     match (agent, client) {
         ("claude", Some("claude-desktop" | "claude-desktop-3p" | "local-agent")) => CLAUDE_DESKTOP,
         ("codex", Some("Desktop")) => CODEX_DESKTOP,
         ("antigravity", Some("IDE")) => ANTIGRAVITY_IDE,
         ("antigravity", Some("CLI" | "CLI · exec")) => ANTIGRAVITY_CLI,
+        ("kimi", Some("Desktop")) => KIMI_DESKTOP,
         _ => agent,
     }
 }
@@ -176,6 +203,7 @@ pub fn of_caller<'a>(
         ("codex", Category::Desktop, Some("codex")) => CODEX_DESKTOP,
         ("antigravity", Category::Ide, _) => ANTIGRAVITY_IDE,
         ("antigravity", Category::Cli | Category::Sdk, _) => ANTIGRAVITY_CLI,
+        ("kimi", Category::Desktop, Some("kimi")) => KIMI_DESKTOP,
         _ => agent,
     })
 }
@@ -224,6 +252,7 @@ pub fn vendor(agent: &str) -> (String, String) {
         "qwen" | "qoder" | "qoder-cn" | "qoder-work" => group("alibaba", tr!("Alibaba")),
         "trae" | "trae-cn" | "ark" => group("bytedance", tr!("ByteDance")),
         "minimax" | "minimax-code" => group("minimax", "MiniMax".into()),
+        "kimi" => group("moonshot", tr!("Moonshot AI")),
         own => group(own, String::new()),
     }
 }

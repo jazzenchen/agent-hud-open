@@ -9,9 +9,9 @@
 //! folder keeps their receipts, and the host follows a started Claude job
 //! into the desktop app itself.
 use crate::service::fair::Fair;
-use crate::{activity, backend::Backend, extension::Delivery};
+use crate::{activity, backend::Backend, extension::Delivery, tools::Published};
 use agent_hud_messaging::{
-    Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns, QUERY_BUSY,
+    hand_over, Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns, QUERY_BUSY,
     QUERY_WAIT_MS,
 };
 use agent_hud_runtime::delivery::{Handoffs, LocalClients, SessionStarts};
@@ -28,6 +28,11 @@ mod own;
 use own::own_delivery;
 
 const LOOK: Duration = Duration::from_secs(5);
+/// How long one look's queries may wait for the application's data in all.
+/// A look holds the messages while it reads, so a collection pass that runs
+/// for seconds must not hold up the calls behind it (Open #211): once this
+/// is spent, a query answers `QUERY_BUSY` and the look tries again next time.
+const LOOK_WAIT: Duration = Duration::from_secs(2);
 /// How often a query with a bounded wait tries the application's lock again.
 const RETRY: Duration = Duration::from_millis(20);
 
@@ -44,23 +49,30 @@ pub(crate) struct AgentMessages {
     /// calls that wait on it (Open #192).
     delivered: Condvar,
     conversations: Option<Arc<dyn Turns>>,
+    /// The senders in use: the product's, or the host's own.
+    clients: Arc<LocalClients>,
     own: Option<Arc<Own>>,
     backend: Weak<Fair<Backend>>,
+    published: Published,
     looks: Mutex<Option<(mpsc::Sender<()>, JoinHandle<()>)>>,
 }
 
 impl AgentMessages {
     /// Agent messages over the product's senders, else the host's own in
-    /// `data` (the app's data folder; the demo's own folder in the demo).
+    /// `data` (the app's data folder; the demo's own folder in the demo),
+    /// which put the permission requests of what they drive over ACP to the
+    /// person as `requests`.
     pub(crate) fn start(
         app: &tauri::AppHandle,
         backend: Weak<Fair<Backend>>,
+        published: Published,
         product: Option<Delivery>,
         data: PathBuf,
+        requests: agent_hud_runtime::Requests,
     ) -> Result<Arc<Self>, String> {
         let (delivery, own) = match product {
             Some(delivery) => (delivery, None),
-            None => own_delivery(app, data)?,
+            None => own_delivery(app, data, requests)?,
         };
         let places = Places {
             codex_data: delivery.starts.codex_data.clone(),
@@ -69,7 +81,9 @@ impl AgentMessages {
         };
         let starts = SessionStarts::new(delivery.starts, delivery.start_receipts)
             .map_err(|error| error.to_string())?
-            .with_deepseek_channel(delivery.clients.deepseek_channel());
+            .with_deepseek_channel(delivery.clients.deepseek_channel())
+            .with_acp(delivery.clients.acp());
+        let clients = delivery.clients.clone();
         let flights = app.clone();
         let messaging = Messaging::new(
             &delivery.directory,
@@ -83,8 +97,10 @@ impl AgentMessages {
             messaging: Mutex::new(messaging),
             delivered: Condvar::new(),
             conversations: delivery.conversations,
+            clients,
             own,
             backend,
+            published,
             looks: Mutex::new(None),
         });
         let (stop, stopped) = mpsc::channel::<()>();
@@ -116,6 +132,8 @@ impl AgentMessages {
     /// and the next message into the same session.
     pub(crate) fn call(&self, params: &Value) -> Result<Value, String> {
         let snapshot = self.snapshot()?;
+        // The sender's commit, with the messages not yet locked (#105).
+        let params = &agent_hud_messaging::with_sender_commit(params, &snapshot);
         let query = self.query();
         let host = Host {
             snapshot: &snapshot,
@@ -175,7 +193,7 @@ impl AgentMessages {
     /// the messages that still wait for something while the group is on.
     /// While a call holds the messages (a slow send, say), this round is
     /// skipped rather than waited for; the next comes 5 seconds later.
-    fn look(&self) {
+    fn look(self: &Arc<Self>) {
         if let Some(own) = &self.own {
             let _ = own.clients.maintain(SystemTime::now());
             own.handoffs
@@ -197,7 +215,7 @@ impl AgentMessages {
         if !messaging.waiting() {
             return;
         }
-        let query = self.query();
+        let query = self.query_until(Some(Instant::now() + LOOK_WAIT));
         let host = Host {
             snapshot: &snapshot,
             query: &query,
@@ -209,41 +227,47 @@ impl AgentMessages {
         if planned.is_empty() {
             return;
         }
-        let delivered = planned
-            .iter()
-            .map(|pending| deliver(pending, now))
-            .collect::<Vec<_>>();
-        let mut messaging = self.lock();
-        for (pending, delivered) in planned.into_iter().zip(delivered) {
-            let _ = messaging.finish(pending, delivered);
-        }
-        drop(messaging);
-        self.delivered.notify_all();
+        let owner = Arc::clone(self);
+        hand_over(planned, now, deliver, move |pending, delivered| {
+            let _ = owner.lock().finish(pending, delivered);
+            owner.delivered.notify_all();
+        });
     }
 
+    /// What the last pass published: never behind a pass under way.
     fn snapshot(&self) -> Result<Arc<Value>, String> {
-        let backend = self
-            .backend
-            .upgrade()
-            .ok_or("The application is stopping")?;
-        let backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
-        backend
-            .snapshot
+        if self.backend.strong_count() == 0 {
+            return Err("The application is stopping".into());
+        }
+        self.published
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
             .clone()
             .ok_or_else(|| "Application data is loading".into())
+    }
+
+    fn query(&self) -> impl Fn(&str, Value) -> Result<Value, String> {
+        self.query_until(None)
     }
 
     /// The app's queries (`session_detail` pages), each under the
     /// application's lock only while it runs. A query that names its
     /// `QUERY_WAIT_MS` waits for that lock only that long, and answers
-    /// `QUERY_BUSY` when a collection pass still holds it.
-    fn query(&self) -> impl Fn(&str, Value) -> Result<Value, String> {
+    /// `QUERY_BUSY` when a collection pass still holds it; one that names
+    /// none waits until `deadline`, or as long as it takes without one.
+    fn query_until(
+        &self,
+        deadline: Option<Instant>,
+    ) -> impl Fn(&str, Value) -> Result<Value, String> {
         let backend = self.backend.clone();
         move |method, mut params| {
             let wait = params
                 .as_object_mut()
                 .and_then(|params| params.remove(QUERY_WAIT_MS))
-                .map(|wait| Duration::from_millis(wait.as_u64().unwrap_or(0)));
+                .map(|wait| Duration::from_millis(wait.as_u64().unwrap_or(0)))
+                .or_else(|| {
+                    deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()))
+                });
             let backend = backend.upgrade().ok_or("The application is stopping")?;
             let mut backend = match wait {
                 Some(wait) => backend.lock_within(wait).ok_or(QUERY_BUSY)?,
@@ -263,6 +287,8 @@ impl AgentMessages {
             let _ = stop.send(());
             let _ = thread.join();
         }
+        // Closes the sessions open over ACP and ends the ACP helper.
+        self.clients.stop();
     }
 }
 

@@ -20,6 +20,9 @@ pub use agent_hud_core::demo::DemoScript;
 pub use agent_hud_core::l10n;
 pub use agent_hud_core::projects;
 pub use agent_hud_core::replies;
+/// What waits on the person (approvals and questions), for host parts that
+/// put their own requests to the person (the clients driven over ACP).
+pub use agent_hud_core::requests::Requests;
 pub use agent_hud_platform::app_ancestors;
 pub use agent_hud_platform::claude_plugin;
 pub use agent_hud_platform::client_executable;
@@ -30,6 +33,7 @@ pub use agent_hud_platform::hud_tools;
 pub use agent_hud_platform::instance;
 pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
+pub use agent_hud_platform::packaged;
 #[cfg(target_os = "macos")]
 pub use agent_hud_platform::registered_applications;
 #[cfg(target_os = "windows")]

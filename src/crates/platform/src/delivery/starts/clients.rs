@@ -221,6 +221,15 @@ impl SessionStarts {
             Err(error) => Err(error),
         }
     }
+    /// Whether a Harness session can start now: the plugin is installed, and
+    /// a Harness host runs it or the Desktop app is there to open.
+    pub(super) fn starts_deepseek(&self) -> bool {
+        self.deepseek.as_ref().is_some_and(|channel| {
+            channel.installed()
+                && (channel.hosted(std::time::SystemTime::now())
+                    || self.desktop(Provider::DeepSeek))
+        })
+    }
     pub(super) fn start_deepseek(
         &self,
         folder: &Path,
@@ -263,6 +272,9 @@ impl SessionStarts {
     /// app-server, Antigravity's language server, Harness's plugin; Claude
     /// Code has no list to ask, so its aliases.
     pub fn models(&self, provider: Provider) -> Result<models::Models> {
+        if let Some(rule) = closed_entirely(self.access, provider, Use::Models) {
+            return Err(Failure::Unsupported(closed_notice(rule)));
+        }
         match provider {
             Provider::Claude => Ok(claude::models(&self.config.claude_config)),
             Provider::Codex => codex::models(&self.config),

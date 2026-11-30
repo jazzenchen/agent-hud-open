@@ -34,6 +34,12 @@ pub(crate) fn private_file(path: &Path, create_new: bool) -> io::Result<fs::File
     acl::private_file(path, create_new)
 }
 
+/// Not read on Windows yet: no client whose rule asks for one (Kimi Code)
+/// has its hooks launched here.
+pub(crate) fn small_file(_path: &Path, _limit: u64) -> Option<Vec<u8>> {
+    None
+}
+
 /// A private file opened at its end for appending. No hook that appends
 /// (Cursor's) is launched on Windows yet, so writers do not overlap here.
 pub(crate) fn private_append(path: &Path) -> io::Result<fs::File> {

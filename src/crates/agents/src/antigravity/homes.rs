@@ -90,6 +90,7 @@ fn token_email(host: &dyn Host, path: &Path) -> Option<String> {
         .map(str::to_owned)
 }
 
+#[derive(Default)]
 pub(super) struct IdlePollOutcome {
     pub readings: Vec<Reading>,
     pub partial: bool,

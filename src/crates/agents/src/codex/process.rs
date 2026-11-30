@@ -168,6 +168,7 @@ mod tests {
 
     fn origin_of(arguments: &[&str], parent_bundle: Option<&str>) -> Origin {
         let mut ancestors = vec![Ancestor {
+            pid: None,
             executable: "/usr/local/bin/codex".into(),
             resolved: None,
             arguments: arguments.iter().map(|s| (*s).to_owned()).collect(),
@@ -182,6 +183,7 @@ mod tests {
             ancestors: &ancestors,
             env: &env,
             installed: &|_: &Path| false,
+            system: &crate::process::Unread,
         };
         origin(&caller, "thread-1")
     }
@@ -258,6 +260,7 @@ mod tests {
             ancestors: &ancestors,
             env: &HashMap::new(),
             installed: &|_| false,
+            system: &crate::process::Unread,
         };
         assert_eq!(origin(&caller, "thread-1").host, "cli");
     }

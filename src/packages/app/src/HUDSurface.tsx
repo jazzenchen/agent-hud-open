@@ -19,6 +19,7 @@ import type {
   NativeHUDMonitor,
 } from "./lib/use-hud-geometry";
 import { useHUDPointer } from "./lib/use-hud-pointer";
+import { dragToHost } from "./lib/hud-units";
 import { HUDCanvas } from "./HUDCanvas";
 import { useHUDTextFocus } from "./lib/use-hud-text-focus";
 import type { ProductGuide } from "./guide/plan";
@@ -31,6 +32,7 @@ export default function NativeHUDSurface({
   snapshot,
   config,
   geometry,
+  zoom = 1,
   monitors,
   botDirections,
   glowHidden,
@@ -42,7 +44,10 @@ export default function NativeHUDSurface({
   screenId: string;
   snapshot: Snapshot;
   config: HUDConfig;
+  /** In CSS pixels (`useHUDGeometry`). */
   geometry: NativeHUDGeometry | null;
+  /** The host's points to one CSS pixel (`hud-units`). */
+  zoom?: number;
   monitors: NativeHUDMonitor[];
   botDirections?: Record<string, Direction>;
   glowHidden?: boolean;
@@ -55,7 +60,7 @@ export default function NativeHUDSurface({
   demo?: boolean;
   guide?: ProductGuide;
 }) {
-  const nativePointer = useHUDPointer(screenId);
+  const nativePointer = useHUDPointer(screenId, zoom);
   const textFocused = useHUDTextFocus(
     screenId,
     snapshot.approvals,
@@ -103,9 +108,12 @@ export default function NativeHUDSurface({
   const looked = useCallback((keys: string[] | null) => {
     void invoke("hud_bot_looked", { keys });
   }, []);
-  const beginDrag = useCallback(async (args: HUDDragStartArgs) => {
-    await invoke("hud_drag_start", { ...args });
-  }, []);
+  const beginDrag = useCallback(
+    async (args: HUDDragStartArgs) => {
+      await invoke("hud_drag_start", { ...dragToHost(args, zoom) });
+    },
+    [zoom],
+  );
   const decide = useCallback(
     async (id: string, decision: HUDDecision) => {
       await action("answer_request", { id, decision });
@@ -228,10 +236,11 @@ export default function NativeHUDSurface({
     }
     for (const monitor of monitors) {
       if (monitor.screenId === screenId) continue;
+      // Monitors come as measured; the pointer and geometry in CSS pixels.
       const scale =
-        geometry.coordinateSpace === "global-logical-top-left"
+        (geometry.coordinateSpace === "global-logical-top-left"
           ? 1
-          : monitor.scaleFactor || 1;
+          : monitor.scaleFactor || 1) * zoom;
       const mx = monitor.bounds.x / scale;
       const my = monitor.bounds.y / scale;
       const mw = monitor.bounds.width / scale;
@@ -261,6 +270,7 @@ export default function NativeHUDSurface({
   return (
     <HUDCanvas
       geometry={geometry}
+      zoom={zoom}
       edge={shownConfig.mode === "notch" ? "top" : shownConfig.edge}
     >
       <HUDScene

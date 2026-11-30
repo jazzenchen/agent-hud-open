@@ -30,6 +30,10 @@ export interface Approval {
   /** Its client hands the agent the words of a `deny` decision's `message`. */
   deniesWithReply?: boolean;
   kind?: "permission" | "question" | "plan";
+  /** Only the HUD can answer it: its session runs in no window of its
+   * client's, as one Agent HUD drives over ACP. Core keeps it in the
+   * snapshot even while answering in the HUD is off for its client. */
+  hudOnly?: boolean;
   vendor?: string;
   summary?: string;
   detail?: string | null;
@@ -137,6 +141,7 @@ export interface AccountProfileEntry {
 }
 
 export interface AccountProfileSignInStatus {
+  signInAvailable?: boolean;
   state: "idle" | "signing_in" | "completed" | "failed" | "cancelled";
   provider: "antigravity" | "claude" | "codex";
   home: string | null;

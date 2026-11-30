@@ -3,17 +3,20 @@
    inset hairlines; a row is a 13 pt title, an optional 11 pt line under it,
    and its control on the right. Type stays on the window's scale. */
 
-.settings-page {
+.settings-page,
+.settings-columns,
+.settings-stack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: calc(24px + var(--settings-room, 0px));
+  min-width: 0;
   width: 100%;
   color: var(--foreground);
 }
 
 /* A product's sections under a built-in page keep the page's own rhythm. */
 .settings-page + .settings-page {
-  margin-top: 24px;
+  margin-top: calc(24px + var(--settings-room, 0px));
 }
 
 .settings-section {
@@ -68,8 +71,8 @@
   content: "";
   position: absolute;
   top: 0;
-  left: 14px;
-  right: 14px;
+  left: var(--settings-inset, 14px);
+  right: var(--settings-inset, 14px);
   height: 1px;
   background: var(--border);
   pointer-events: none;
@@ -79,8 +82,8 @@
 }
 
 .settings-row {
-  padding: 9px 14px;
-  min-height: 44px;
+  padding: calc(9px + var(--settings-room, 0px) / 2) var(--settings-inset, 14px);
+  min-height: calc(44px + var(--settings-room, 0px));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -353,6 +356,7 @@
   color: var(--destructive);
 }
 .settings-card > .settings-notice {
+  padding-inline: var(--settings-inset, 14px);
   border-radius: 0;
   background: transparent;
 }
@@ -370,11 +374,12 @@
 
 .settings-collapsible-header {
   width: 100%;
-  min-height: 44px;
+  min-height: calc(44px + var(--settings-room, 0px));
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 14px 9px 10px;
+  padding: 9px var(--settings-inset, 14px) 9px
+    calc(10px + var(--settings-room, 0px));
   border: 0;
   background: none;
   color: inherit;
@@ -412,7 +417,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
+  padding: 8px var(--settings-inset, 14px);
   border: 0;
   background: none;
   font: inherit;
@@ -427,7 +432,7 @@
 
 /* Lists inside a card: a text field, a code line, a list of devices. */
 .settings-field {
-  padding: 10px 14px;
+  padding: 10px var(--settings-inset, 14px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -563,10 +568,27 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  --settings-column: 640px;
+  /* A page grows with the window, smoothly and only in its spacing: the type
+     scale is the same at every size. Up to 1040 px, past the 960 px the
+     window opens at, nothing has grown yet. Dialogs stand outside this
+     element and keep their own spacing. */
+  --settings-room: clamp(0px, (100vw - 1040px) / 100, 4px);
+  --settings-inset: calc(14px + var(--settings-room));
+  --settings-side: clamp(24px, 24px + (100vw - 1040px) / 20, 56px);
+  --settings-column: clamp(640px, 640px + (100vw - 1040px) * 0.7, 860px);
 }
-.apple-content.is-wide {
-  --settings-column: 920px;
+/* Where two columns have about 500 px each, a page written in `Columns`
+   shows them side by side and takes the window's width. A page without them
+   stays one column in the middle, since its rows would only stretch. */
+@media (min-width: 1320px) {
+  .apple-content:has(.settings-columns) {
+    --settings-column: 2000px;
+  }
+  .settings-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
 /* The header and the page share one column, so their left edges line up. */
 .settings-column {
@@ -576,7 +598,10 @@
 }
 .settings-header {
   flex-shrink: 0;
-  padding: 22px 24px 16px;
+  padding: calc(22px + var(--settings-room)) var(--settings-side) 16px;
+  /* As wide as what scrolls under it, whose scroll bar takes some room. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 .settings-header h1 {
   margin: 0;
@@ -594,5 +619,6 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 4px 24px 32px;
+  scrollbar-gutter: stable;
+  padding: 4px var(--settings-side) 32px;
 }

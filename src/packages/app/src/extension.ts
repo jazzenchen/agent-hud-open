@@ -19,6 +19,8 @@ export { useOpenSettingsPage } from "./settings/SettingsNavigation";
 export {
   Card,
   Collapsible,
+  Column,
+  Columns,
   Footnote,
   MoreRows,
   Notice,

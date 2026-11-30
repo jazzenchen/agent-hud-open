@@ -50,6 +50,7 @@ pub static AGENT: Agent = Agent {
     channel: None,
     program: None,
     replies: None,
+    acp: None,
     turns: None,
     items: None,
     // Read from Goose's source; not yet checked against a running Goose.

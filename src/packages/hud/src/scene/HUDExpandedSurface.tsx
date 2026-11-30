@@ -32,7 +32,7 @@ export function HUDExpandedSurface({
   entered,
   domExited,
   ...content
-}: Omit<SurfaceContentProps, "rowLight"> & {
+}: Omit<SurfaceContentProps, "rowLight" | "bodyWidth"> & {
   cardVisible: boolean;
   detached: boolean;
   simplePeek: boolean;
@@ -73,6 +73,11 @@ export function HUDExpandedSurface({
   }, [atNotchRow, settle]);
   const inNotchRow = atNotchRow && rowSettled;
   const rowLight = inNotchRow ? false : light;
+  // The frame's outline (border-box), and the body's width inside it and its
+  // padding once the frame has its final size.
+  const border = surfaceBorder(config.mode, detached, simplePeek);
+  const { left, right } = content.surfacePadding;
+  const bodyWidth = frame.width - 2 * border - left - right;
   const transition = {
     duration: reduceMotion || dragging ? 0 : 0.4,
     ease: HUD_METRICS.ease,
@@ -184,9 +189,7 @@ export function HUDExpandedSurface({
               background:
                 detached || config.mode === "simple" ? fill : "transparent",
               // The Simple line is the panel growing: no outline of its own.
-              border: surfaceBorder(config.mode, detached, simplePeek)
-                ? `${surfaceBorder(config.mode, detached, simplePeek)}px solid ${outline}`
-                : "none",
+              border: border ? `${border}px solid ${outline}` : "none",
               boxShadow: config.mode === "notch" ? undefined : shadow,
             }}
           >
@@ -246,6 +249,7 @@ export function HUDExpandedSurface({
                     light={light}
                     rowLight={rowLight}
                     {...content}
+                    bodyWidth={bodyWidth}
                   />
                 </motion.div>
               )}

@@ -2,7 +2,8 @@
 use super::Own;
 use crate::{claude_plugin::ClaudePlugin, extension::Delivery};
 use agent_hud_runtime::delivery::{
-    Handoffs, LocalClientPaths, LocalClients, NativeCodexTransport, SessionStarts, StartConfig,
+    acp::AcpDriver, Handoffs, LocalClientPaths, LocalClients, NativeCodexTransport, SessionStarts,
+    StartConfig,
 };
 use std::{
     path::PathBuf,
@@ -11,10 +12,12 @@ use std::{
 };
 use tauri::Manager;
 
-/// The host's own senders, over `data` and Agent HUD's plugins' folders.
+/// The host's own senders, over `data` and Agent HUD's plugins' folders,
+/// and the clients' ACP servers, whose permission requests go to `requests`.
 pub(super) fn own_delivery(
     app: &tauri::AppHandle,
     data: PathBuf,
+    requests: agent_hud_runtime::Requests,
 ) -> Result<(Delivery, Option<Arc<Own>>), String> {
     let home = agent_hud_runtime::home_directory()?;
     let config = StartConfig::find(&home);
@@ -35,7 +38,8 @@ pub(super) fn own_delivery(
     .recording_deliveries(Some(data.clone()))
     .with_deepseek_channel(Some(agent_hud_runtime::deepseek_plugin::channel_directory(
         &data,
-    )));
+    )))
+    .with_acp(AcpDriver::new(requests, config.clone()));
     let clients = Arc::new(clients);
     let start_receipts = receipts.join("starts");
     let starts = SessionStarts::new(config.clone(), start_receipts.clone())

@@ -1,4 +1,4 @@
-use agent_hud_agents::HookEvent;
+use agent_hud_agents::{acp::standing::Event::HandedOver, HookEvent};
 use serde_json::{json, Value};
 use std::{
     fs::File,
@@ -14,6 +14,48 @@ struct Carry {
     /// Continuations in one turn of the user's, at most. Kept under the
     /// client's own cap, so a claimed message is never one it then drops.
     most: u64,
+}
+
+/// Where a completion of a client with an ACP definition (`Agent::acp`) says
+/// whether Agent HUD's ACP helper is above the hook that reports it. This is
+/// for `claim_prompt` alone: it says nothing of whose the session is.
+const UNDER_HELPER: &str = "underAcpHelper";
+
+/// Where it has an id of this run of its hook, by which the message it hands
+/// over is told to be this stop's (`agents::acp::standing`).
+const STOP_ID: &str = "stopId";
+
+pub(super) fn stop_id(event: &HookEvent) -> Option<&str> {
+    event.data[STOP_ID].as_str()
+}
+
+fn driven_over_acp(source: &str) -> bool {
+    agent_hud_agents::by_id(source).is_some_and(|agent| agent.acp.is_some())
+}
+
+/// Gives a completion the id of its hook, and says on it whether Agent HUD's
+/// ACP helper is among `parents`, the processes above that. It comes before
+/// anything is done with the event: the app may be handed it
+/// (`handed_event`), and claim for it, where the hook's processes cannot be
+/// seen. Where they could not be read, the helper is not among them.
+pub(super) fn mark_stop(event: &mut HookEvent, parents: &[crate::os::ProcessAncestor]) {
+    if event.kind == "completion" && driven_over_acp(&event.source) {
+        let helper =
+            |parent: &crate::os::ProcessAncestor| crate::acp::is_helper(&parent.executable);
+        event.data[UNDER_HELPER] = json!(parents.iter().any(helper));
+        event.data[STOP_ID] = json!(uuid::Uuid::new_v4().to_string());
+    }
+}
+
+/// Whether the stop hook that reports `event` takes no message, as Agent
+/// HUD's ACP helper runs its turn. The client takes a message as a turn of
+/// its own, which the helper does not follow: it closes the session as the
+/// turn it sent ends, and that may cancel the new one. A message held back
+/// by mistake only waits longer and one handed over by mistake may be lost,
+/// so one of a client with an ACP definition is held back unless its event
+/// says that the helper is not above the hook.
+fn in_helpers_turn(event: &HookEvent) -> bool {
+    driven_over_acp(&event.source) && event.data[UNDER_HELPER] != false
 }
 
 fn block(text: &str) -> Value {
@@ -81,9 +123,15 @@ pub(super) fn bounded(text: &str, limit: usize) -> String {
 /// queued for it (`delivery`, the hook channel) as the client's
 /// continuation reply, and notes the session running again with that
 /// message's id. Nothing is claimed when the turn was already carried on as
-/// often as the client allows: the message waits for the next stop.
+/// often as the client allows: the message waits for the next stop. So it
+/// does after a turn Agent HUD's ACP helper runs, which leaves everything as
+/// it was, the count of the turns carried on too. Every way a stop hook
+/// hands a message over comes here, the app's too (`handed_event`).
 pub(super) fn claim_prompt(data: &Path, event: &HookEvent) -> Option<Value> {
     if event.kind != "completion" {
+        return None;
+    }
+    if in_helpers_turn(event) {
         return None;
     }
     let provider = crate::delivery::Provider::parse(&event.source)?;
@@ -119,6 +167,12 @@ pub(super) fn claim_prompt(data: &Path, event: &HookEvent) -> Option<Value> {
         &id,
         &text,
     );
+    // Only what its hook itself noted of this stop is built on. The app,
+    // which can claim for a hook, notes none: it cannot tell who ran it.
+    if let Some(stop) = stop_id(event) {
+        let session = (&*event.source, &*event.session_id);
+        let _ = super::note_turn(data, session, HandedOver(stop.into()), event.at_ms);
+    }
     Some((carry.reply)(&text))
 }
 

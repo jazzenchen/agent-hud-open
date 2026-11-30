@@ -3,6 +3,7 @@
 //! (`agents::plans`), the provider's calls on this Mac over the last 30
 //! days at list prices, that as a multiple of the tier's monthly price, and,
 //! only where the quota readings plainly show it, a tier that fits better.
+//! An account on the provider's free tier is marked free, with no multiple.
 //! The rules are the same for every provider; the catalogs hold each one's
 //! facts. Models the page's filter hides (`hiddenModels`, ids as the
 //! statistics name them) are left out of the value.
@@ -44,6 +45,13 @@ pub(crate) fn tier(provider: &str, reported: &str) -> Option<&'static Plan> {
         .plans
         .iter()
         .find(|plan| plan.spellings.contains(&key.as_str()))
+}
+
+/// Whether a provider's reported plan is its free tier.
+pub(crate) fn free(provider: &str, reported: &str) -> bool {
+    normalized(reported).is_some_and(|key| {
+        plans::catalog(provider).is_some_and(|catalog| catalog.free.contains(&key.as_str()))
+    })
 }
 
 /// The name a quota reading's plan is kept under: the catalog tier's id,
@@ -122,6 +130,9 @@ impl AgentHudCore {
             let plan = account["plan"]
                 .as_str()
                 .and_then(|reported| tier(provider, reported));
+            let is_free = account["plan"]
+                .as_str()
+                .is_some_and(|reported| free(provider, reported));
             let sources = agent_hud_agents::account_provider(provider)
                 .map(|reader| reader.sources())
                 .unwrap_or_default();
@@ -229,7 +240,7 @@ impl AgentHudCore {
                 .collect::<Vec<_>>();
             rows.push(
                 json!({"id":account["id"],"provider":provider,"providerName":vendor_name(provider),"models":models,"name":heading["name"],
-                "planLabel":heading["planLabel"],"plan":plan.map(plan_json),"value":value,
+                "planLabel":heading["planLabel"],"plan":plan.map(plan_json),"free":is_free,"value":value,
                 "ratio":ratio,"partial":partial,"unavailable":unavailable,"advice":advice}),
             );
         }

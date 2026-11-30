@@ -194,6 +194,13 @@ pub(crate) fn process_start(pid: i32) -> Option<i64> {
     start_of(pid)
 }
 
+/// The process on `pid`, told from any other that had or gets its pid by
+/// when it started, to the microsecond.
+pub(crate) fn process_stamp(pid: u32) -> Option<String> {
+    let (seconds, micros) = identity(i32::try_from(pid).ok()?)?;
+    Some(format!("{pid}@{seconds}.{micros:06}"))
+}
+
 /// Whether the stdin and stdout of the process on `pid` are terminals, as
 /// that process's own `isatty` would answer: both are open on a `/dev/tty…`
 /// character device. False for a process of another user.
@@ -275,6 +282,23 @@ mod tests {
         let mut finished = std::process::Command::new("true").spawn().unwrap();
         finished.wait().unwrap();
         assert!(!process_runs(finished.id() as i32, None));
+    }
+
+    #[test]
+    fn a_process_keeps_its_stamp_and_shares_it_with_no_other() {
+        let own = std::process::id();
+        let stamp = process_stamp(own).unwrap();
+        assert_eq!(process_stamp(own), Some(stamp.clone()));
+        assert!(stamp.starts_with(&format!("{own}@")));
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .spawn()
+            .unwrap();
+        assert_ne!(process_stamp(child.id()).unwrap(), stamp);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(process_stamp(child.id()), None);
+        assert_eq!(process_stamp(u32::MAX), None);
     }
 
     #[test]

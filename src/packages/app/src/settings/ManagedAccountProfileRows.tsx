@@ -42,6 +42,7 @@ export function DefaultAccountRow({
 export function ManagedProfileRow({
   t,
   profile,
+  showSignInStatus,
   account,
   pending,
   copied,
@@ -50,6 +51,7 @@ export function ManagedProfileRow({
 }: {
   t: Translate;
   profile: AccountProfileEntry;
+  showSignInStatus: boolean;
   account?: Account;
   pending: boolean;
   copied: boolean;
@@ -83,9 +85,11 @@ export function ManagedProfileRow({
         (plan ? `${kindLabel} · ${profile.settingPath}` : profile.settingPath)
       }
     >
-      <Pill tone={tone} dot={tone === "green" || tone === "orange"}>
-        {statusLabel}
-      </Pill>
+      {showSignInStatus && (
+        <Pill tone={tone} dot={tone === "green" || tone === "orange"}>
+          {statusLabel}
+        </Pill>
+      )}
       <LinkButton disabled={pending} onClick={onCopy}>
         {copied ? t("Copied") : t("Copy launch command")}
       </LinkButton>

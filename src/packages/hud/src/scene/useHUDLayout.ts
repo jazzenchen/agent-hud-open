@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Approval, IslandEvent, Snapshot } from "@agent-hud/protocol";
 import { compactAlertDockWidth } from "../alerts/CompactAlertView";
 import { dockEnds, endAnchor, type EndSide } from "../ends/end-geometry";
@@ -26,6 +26,7 @@ export interface UseHUDLayoutArgs {
   metrics: StripMetrics;
   screen: { width: number; height: number };
   notchFrame?: HUDRect;
+  /** The measuring copy's height for the panel, padding included. */
   contentHeight: number;
   systemLight: boolean;
   open: boolean;
@@ -142,6 +143,33 @@ export function useHUDLayout({
           snapshot.settings.quotaDisplay,
         )
       : 196 * scale;
+  // Cards carry their own padding, so the panel around them keeps less.
+  const carded = config.panelLayout.style?.separators !== false;
+  const side = carded ? 10 : 18;
+  const end = carded ? 10 : 14;
+  const bodyPadding = detached
+    ? { top: end, right: side, bottom: end, left: side }
+    : config.mode === "notch"
+      ? {
+          top: 32 + (config.hasNotch && light ? 14 : 0),
+          right: side,
+          bottom: end,
+          left: side,
+        }
+      : {
+          top: edge === "top" ? metrics.height + 12 : end,
+          right: edge === "right" ? metrics.width + 12 : side,
+          bottom: edge === "bottom" ? metrics.height + 12 : end,
+          left: edge === "left" ? metrics.width + 12 : side,
+        };
+  // The natural height of the panel's body on show, once it has its final
+  // width (useShownHeight): it wins over the copy's.
+  const [shownBodyHeight, onBodyHeight] = useState<number | null>(null);
+  // The panel's height, padding included: the copy's as it opens, then what it shows.
+  const panelHeight =
+    shownBodyHeight === null
+      ? contentHeight
+      : Math.ceil(shownBodyHeight + bodyPadding.top + bodyPadding.bottom);
   const targetSize =
     !open && (request || event)
       ? {
@@ -179,7 +207,7 @@ export function useHUDLayout({
             width: fullWidth,
             height: Math.max(
               80,
-              Math.min(contentHeight + 2 * border, screen.height - 80),
+              Math.min(panelHeight + 2 * border, screen.height - 80),
             ),
           };
 
@@ -232,25 +260,6 @@ export function useHUDLayout({
     reduceMotion || dragging,
   );
 
-  // Cards carry their own padding, so the panel around them keeps less.
-  const carded = config.panelLayout.style?.separators !== false;
-  const side = carded ? 10 : 18;
-  const end = carded ? 10 : 14;
-  const bodyPadding = detached
-    ? { top: end, right: side, bottom: end, left: side }
-    : config.mode === "notch"
-      ? {
-          top: 32 + (config.hasNotch && light ? 14 : 0),
-          right: side,
-          bottom: end,
-          left: side,
-        }
-      : {
-          top: edge === "top" ? metrics.height + 12 : end,
-          right: edge === "right" ? metrics.width + 12 : side,
-          bottom: edge === "bottom" ? metrics.height + 12 : end,
-          left: edge === "left" ? metrics.width + 12 : side,
-        };
   const surfacePadding = {
     top: bodyPadding.top + (flared && !horizontal(edge) ? surfaceFlare : 0),
     right: bodyPadding.right + (flared && horizontal(edge) ? surfaceFlare : 0),
@@ -272,6 +281,11 @@ export function useHUDLayout({
   const measurementWidth = Math.max(
     1,
     Math.min(fullWidth, screen.width) - 2 * border,
+  );
+  // What the panel's body may take of the frame; the rest scrolls.
+  const bodyMaxHeight = Math.max(
+    40,
+    frame.height - surfacePadding.top - surfacePadding.bottom,
   );
 
   return {
@@ -301,5 +315,7 @@ export function useHUDLayout({
     surfacePadding,
     marginStyle,
     measurementWidth,
+    bodyMaxHeight,
+    onBodyHeight,
   };
 }

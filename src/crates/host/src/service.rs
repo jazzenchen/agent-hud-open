@@ -71,15 +71,22 @@ impl Service {
         let tools = Arc::new(tools::ToolsChannel::new(
             app.clone(),
             Arc::downgrade(&backend),
+            Arc::clone(&latest_snapshot),
             tools_directory.clone(),
         ));
-        backend.lock().unwrap_or_else(PoisonError::into_inner).tools = Some(tools);
+        backend.lock().unwrap_or_else(PoisonError::into_inner).tools = Some(Arc::clone(&tools));
         let share = phones::start(
             share_directory,
             extension.as_deref(),
             Arc::downgrade(&backend),
         );
         backend.lock().unwrap_or_else(PoisonError::into_inner).share = share.clone();
+        // Whoever sends puts the permission requests of what it drives over
+        // ACP to the person.
+        let requests = hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .requests();
         if let Some(product) = &extension {
             let snapshots = Arc::downgrade(&backend);
             let queries = snapshots.clone();
@@ -114,15 +121,19 @@ impl Service {
                     let _ = events.emit("product:event", value);
                 }),
                 update: Arc::new(move |notice| coordinator::update_notice(&updates, notice)),
+                requests: requests.clone(),
             })?;
         }
         // Agent messages, over the product's senders when it has some.
         let messages = messages::AgentMessages::start(
             &app,
             Arc::downgrade(&backend),
+            Arc::clone(&latest_snapshot),
             extension.as_ref().and_then(|product| product.delivery()),
             tools_directory,
+            requests,
         )?;
+        tools.set_messages(Arc::clone(&messages));
         backend
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

@@ -130,6 +130,7 @@ pub static QODER: Agent = Agent {
     channel: None,
     program: None,
     replies: None,
+    acp: None,
     turns: Some(&events::TURNS),
     items: Some(&events::ITEMS),
     // `~/.qoder/projects` is read on a Mac, the IDE's cache is not.
@@ -146,6 +147,7 @@ pub static QODER_CN: Agent = Agent {
     channel: None,
     program: None,
     replies: None,
+    acp: None,
     turns: Some(&TURNS),
     items: Some(&ITEMS),
     sources: unverified(&QODER_CN_SOURCES),
@@ -161,6 +163,7 @@ pub static QODER_WORK: Agent = Agent {
     channel: None,
     program: None,
     replies: None,
+    acp: None,
     turns: Some(&TURNS),
     items: Some(&ITEMS),
     sources: unverified(&QODER_WORK_SOURCES),

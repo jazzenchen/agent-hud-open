@@ -213,6 +213,14 @@ mod tests {
     }
 
     #[test]
+    fn a_client_is_hashed_as_its_phone_hashes_it() {
+        // The same ID and hash as `DeviceFacts.clientHash`'s test in agent-hud-ios:
+        // a phone's iCloud record names it by this.
+        let hash = "949960179bb0c122dce42afa24e79611f32cbea403a75ffe8b4d5c07e73ed951";
+        assert_eq!(client_hash("E621E1F8-C36C-495A-93FC-0C247A3E6E5F"), hash);
+        assert_eq!(client_hash(" e621e1f8-c36c-495a-93fc-0c247a3e6e5f\n"), hash);
+    }
+    #[test]
     fn saved_revocation_and_known_empty_array_remain_readable() {
         let directory = std::env::temp_dir().join(format!("lan-grants-{}", uuid::Uuid::new_v4()));
         crate::fs::private_dir(&directory).unwrap();

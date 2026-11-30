@@ -1,9 +1,10 @@
 use super::PAYLOAD_LIMIT;
+use crate::os::ProcessAncestor;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     io::{Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 fn hook_flag(flag: &str) -> bool {
     flag.starts_with("--") && flag.ends_with("-hook")
@@ -98,7 +99,30 @@ pub fn handle_with_io(
     }
     Some(handle_payload(arguments, data, &bytes, output))
 }
+/// What a hook learns of where it runs, which a test makes up.
+pub(super) struct Around<'a> {
+    pub env: HashMap<String, String>,
+    pub home: Option<PathBuf>,
+    /// The processes above the hook, nearest first.
+    pub parents: &'a dyn Fn() -> Vec<ProcessAncestor>,
+}
+
 fn handle_payload(arguments: &[String], data: &Path, input: &[u8], output: &mut dyn Write) -> i32 {
+    let around = Around {
+        env: std::env::vars().collect(),
+        home: crate::os::home_dir().ok(),
+        parents: &crate::os::parent_processes,
+    };
+    handle_around(arguments, data, input, output, around)
+}
+
+pub(super) fn handle_around(
+    arguments: &[String],
+    data: &Path,
+    input: &[u8],
+    output: &mut dyn Write,
+    around: Around,
+) -> i32 {
     let flag = &arguments[1];
     let source = &arguments[2];
     let Ok(mut payload) = serde_json::from_slice::<Value>(input) else {
@@ -107,8 +131,13 @@ fn handle_payload(arguments: &[String], data: &Path, input: &[u8], output: &mut 
     if !payload.is_object() {
         return 0;
     }
-    let env: HashMap<String, String> = std::env::vars().collect();
-    let home = crate::os::home_dir().ok();
+    let Around { env, home, parents } = around;
+    let session = payload["session_id"]
+        .as_str()
+        .or_else(|| payload["conversationId"].as_str())
+        .unwrap_or("")
+        .to_owned();
+    let called = (source.as_str(), session.as_str());
     // Another client running this one's hooks from its own import of them
     // (TRAE or Devin running Claude Code's) is no session of this client: no
     // opinion, nothing recorded.
@@ -117,7 +146,7 @@ fn handle_payload(arguments: &[String], data: &Path, input: &[u8], output: &mut 
     }
     // A client the person turned off in Settings asks and reports nothing
     // through Agent HUD; its client hears what it would with Agent HUD gone.
-    if super::switches::turned_off(data, source, home.as_deref(), &env) {
+    if super::switches::turned_off(data, called, home.as_deref(), &env) {
         if flag != "--permission-hook" && flag != "--rewake-hook" {
             let _ = serde_json::to_writer(&mut *output, &default_reply(flag, source));
             let _ = output.write_all(b"\n");
@@ -138,14 +167,14 @@ fn handle_payload(arguments: &[String], data: &Path, input: &[u8], output: &mut 
         // A call the user's own rules in the client settle stays with it, as
         // does every call of a client whose requests are not answered here.
         if !super::policy::screen(source, &mut payload, home.as_deref(), &env)
-            || super::switches::answers_off(data, source, home.as_deref(), &env)
+            || super::switches::answers_off(data, called, home.as_deref(), &env)
         {
             return 0;
         }
         // Approving automatically can be off for one client of an agent: the
         // app is told which one asks, when this hook can tell.
         if super::switches::auto_approve_on(data) {
-            if let Some(client) = super::origins::caller_client(source, home.as_deref(), &env) {
+            if let Some(client) = super::origins::caller_client(called, home.as_deref(), &env) {
                 payload[super::CLIENT_KEY] = json!(client);
             }
         }
@@ -164,13 +193,14 @@ fn handle_payload(arguments: &[String], data: &Path, input: &[u8], output: &mut 
     {
         super::completion::enrich(&mut event, &payload);
         super::completion::bound(&mut event);
+        let turn = matches!(event.kind.as_str(), "session-observation" | "completion")
+            && crate::delivery::Provider::parse(source).is_some_and(|p| p.uses_hook_channel());
+        let parents = if turn { parents() } else { Vec::new() };
+        super::completion::mark_stop(&mut event, &parents);
         // The processes the client ran this hook from: the one that also
         // starts Agent HUD's MCP relay names the session of an MCP call
         // (`host::tools`), for clients whose calls carry no session.
-        if matches!(event.kind.as_str(), "session-observation" | "completion")
-            && crate::delivery::Provider::parse(source).is_some_and(|p| p.uses_hook_channel())
-        {
-            let parents = crate::os::parent_processes();
+        if turn {
             let mut pids = parents
                 .iter()
                 .take(3)
@@ -207,13 +237,9 @@ fn handle_payload(arguments: &[String], data: &Path, input: &[u8], output: &mut 
             event.data["transcriptPath"] = json!(path);
         }
         if event.kind == "origin" {
-            let raw = payload["session_id"]
-                .as_str()
-                .or_else(|| payload["conversationId"].as_str())
-                .unwrap_or("");
             let origin = home
                 .as_ref()
-                .map(|home| super::origins::origin(source, raw, home, &env))
+                .map(|home| super::origins::origin(source, &session, home, &env))
                 .unwrap_or_else(
                     || json!({"hostVerified":false,"host":"unsupported","navigationTarget":null}),
                 );
@@ -235,6 +261,7 @@ fn handle_payload(arguments: &[String], data: &Path, input: &[u8], output: &mut 
                 event.data["endpoint"] = super::endpoint::claude(&env, starting);
             }
         }
+        super::origins::note_turn(data, &event, &session, home.as_deref(), &env, &parents);
         let recorded = super::record_event(data, &event).is_ok();
         if recorded {
             claimed = super::completion::claim_prompt(data, &event);
@@ -298,6 +325,44 @@ mod tests {
         assert_eq!(records[0]["kind"], "session-observation");
         assert_eq!(records[0]["sessionId"], "trae:c1");
         assert_eq!(records[0]["data"]["title"], "Fix the login");
+    }
+
+    /// Both hooks that report a Kimi turn say who ran it, with no origin
+    /// hook; those of the origin hook say nothing of it. No command line
+    /// runs these, so one that says it takes the session's proof away. The
+    /// session's name is none a lock can have, so none is looked for.
+    #[test]
+    fn the_hooks_that_report_a_kimi_turn_note_who_ran_it() {
+        use super::super::{note_turn, now_ms, standing};
+        use agent_hud_agents::acp::standing::{Event, Hook, Prompted, Runner};
+        let root = tempfile::tempdir().unwrap();
+        for (flag, name, notes) in [
+            ("--session-origin-hook", "SessionStart", false),
+            ("--session-origin-hook", "UserPromptSubmit", false),
+            ("--completion-hook", "UserPromptSubmit", true),
+            ("--completion-hook", "Stop", true),
+        ] {
+            let data = root.path().join(format!("{flag} {name}"));
+            let session = ("kimi", "kimi:session_a.b:main");
+            let cli = Event::Ended(Hook {
+                id: None,
+                runner: Some(Runner::Cli),
+                process: None,
+            });
+            let at = now_ms();
+            note_turn(&data, session, cli, at).unwrap();
+            let prompted = Prompted {
+                at: Some(at),
+                desktop_at: None,
+            };
+            assert!(standing(&data, session).proven(&prompted));
+            let payload =
+                json!({"hook_event_name":name,"session_id":"session_a.b","cwd":"/w","prompt":"hi"});
+            let records = run(&data, flag, "kimi", payload);
+            assert_eq!(records.len(), 2, "{flag} {name}: its own and this one");
+            let proven = standing(&data, session).proven(&prompted);
+            assert_eq!(proven, !notes, "{flag} {name}");
+        }
     }
 
     #[test]

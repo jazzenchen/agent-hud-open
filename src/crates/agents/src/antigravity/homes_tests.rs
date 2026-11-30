@@ -43,7 +43,7 @@ fn started_homes(host: &FakeHost) -> Vec<PathBuf> {
 #[test]
 fn middle_timeout_keeps_both_neighbors_quotas_and_only_one_cli_is_live() {
     let (host, homes) = three_homes();
-    let reading = super::super::account::read(&host).unwrap();
+    let reading = super::super::account::read_with(&host, crate::access::Access::OPEN).unwrap();
     assert_eq!(started_homes(&host), homes);
     assert_eq!(host.engine_activity.peak_live.get(), 1);
     assert!(reading.notice.unwrap().contains("middle"));

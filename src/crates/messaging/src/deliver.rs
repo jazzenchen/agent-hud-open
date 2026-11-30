@@ -13,6 +13,7 @@
 //!   handed over, so they reach it in the order they were sent.
 use super::*;
 use agent_hud_core::naming::surfaces::Surface;
+use agent_hud_platform::delivery::acp::standing::Prompted;
 use agent_hud_platform::delivery::{Receipt, StartOffer};
 
 /// What a call's first step leaves to do.
@@ -40,6 +41,14 @@ pub(crate) enum Work {
         request: StartRequest,
         offers: Vec<StartOffer>,
     },
+    /// A queued message handed to its idle session over ACP (`wake`).
+    Wake {
+        clients: Arc<LocalClients>,
+        provider: Provider,
+        folder: PathBuf,
+        /// What the session's log said of its prompts when it was planned.
+        prompted: Prompted,
+    },
 }
 
 /// A message planned under the lock, delivered outside it.
@@ -66,15 +75,26 @@ pub enum Delivered {
 }
 
 impl Pending {
-    /// Hands the words over. Runs with the messages' lock let go.
+    /// Hands the words over. Runs with the messages' lock let go. What an
+    /// agent's call or Agent HUD's follow-up planned is asked for by an agent,
+    /// also where it goes as the user's own words ("Send as me").
     pub fn deliver(&self, now: i64) -> Delivered {
+        let send = |clients: &LocalClients, request: &SendRequest| {
+            let asked = Asked {
+                by: By::Agent,
+                agent: Some(&self.message.to.client),
+            };
+            clients
+                .send_as(request.clone(), asked, std::time::SystemTime::now())
+                .map_err(|e| e.to_string())
+        };
         match &self.work {
             Work::Send {
                 clients,
                 request,
                 fallback,
             } => {
-                let receipt = clients.send(request.clone()).map_err(|e| e.to_string());
+                let receipt = send(clients, request);
                 if let Ok(receipt) = &receipt {
                     clients.delivered(receipt, &self.surface, now);
                 }
@@ -89,7 +109,7 @@ impl Pending {
                             .is_some_and(|reason| reason.contains(delivery::NO_TURN_TO_STEER))
                 });
                 if let (true, Some((queued, fingerprint))) = (missed, fallback) {
-                    let receipt = clients.send(queued.clone()).map_err(|e| e.to_string());
+                    let receipt = send(clients, queued);
                     if let Ok(receipt) = &receipt {
                         clients.delivered(receipt, &self.surface, now);
                     }
@@ -109,7 +129,7 @@ impl Pending {
                 offers,
             } => {
                 let receipt = starts
-                    .start_with(request.clone(), offers)
+                    .start_as(request.clone(), offers, By::Agent)
                     .map_err(|e| e.to_string());
                 if let Ok(receipt) = &receipt {
                     clients.started(receipt, &self.surface, now);
@@ -118,6 +138,16 @@ impl Pending {
                     }
                 }
                 Delivered::Started(receipt)
+            }
+            Work::Wake {
+                clients,
+                provider,
+                folder,
+                prompted,
+            } => {
+                let (session, request) = (&self.message.to.session_id, &self.message.request_id);
+                let woken = clients.wake(*provider, session, request, folder, prompted);
+                Delivered::Sent(woken.map_err(|e| e.to_string()))
             }
         }
     }
@@ -194,6 +224,10 @@ impl Messaging {
     /// The call's last step, under the lock again: the journal's record and
     /// the plane. A sending call's answer, as `handed` puts it.
     pub fn finish(&mut self, pending: Pending, delivered: Delivered) -> Result<Value> {
+        // A wake's message has its record already.
+        if let Work::Wake { .. } = pending.work {
+            return Ok(self.record_wake(&pending.message, pending.language, &delivered));
+        }
         let Pending {
             mut message,
             steer,
@@ -257,24 +291,6 @@ impl Messaging {
             answer["sessionId"] = session.map_or(Value::Null, Value::from);
         }
         Ok(handed(answer))
-    }
-
-    /// What became of the relay's sending call `call`, asked when its answer
-    /// never reached the relay. Asked while the call is still delivered, it
-    /// waits for it (`begin`). `found` with the answer the call
-    /// gave when it sent a message; else nothing was sent, and nothing will
-    /// be: a call that has not begun yet is refused when it does.
-    pub(crate) fn call_result(&mut self, call: &str) -> Value {
-        if let Some(message) = self.journal.by_call(call) {
-            return json!({"found": true, "result": handed(receipt(message))});
-        }
-        if !self.given_up.iter().any(|given_up| given_up == call) {
-            if self.given_up.len() >= GIVEN_UP_KEPT {
-                self.given_up.pop_front();
-            }
-            self.given_up.push_back(call.to_owned());
-        }
-        json!({"found": false})
     }
 
     /// `parent` was answered by `reply`; a reply to a follow-up answers the

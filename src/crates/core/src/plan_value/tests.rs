@@ -4,10 +4,12 @@ use super::*;
 const HOUR: i64 = 3_600_000;
 const WEEK: i64 = 7 * DAY_MS;
 // The catalogs as the agents list them, named by their own ids.
-use agent_hud_agents::{antigravity, claude, codex, grok};
+use agent_hud_agents::{antigravity, claude, codex, copilot, cursor, grok};
 const ANTIGRAVITY: &str = antigravity::plans::CATALOG.provider;
 const CLAUDE: &str = claude::plans::CATALOG.provider;
 const CODEX: &str = codex::plans::CATALOG.provider;
+const CURSOR: &str = cursor::plans::CATALOG.provider;
+const COPILOT: &str = copilot::plans::CATALOG.provider;
 
 #[test]
 fn a_reported_plan_is_matched_by_its_normalised_spelling() {
@@ -40,6 +42,81 @@ fn a_reported_plan_is_matched_by_its_normalised_spelling() {
     assert!(tier(ANTIGRAVITY, "Google AI Ultra").is_none());
     assert!(tier(ANTIGRAVITY, "Antigravity Starter Quota").is_none());
     assert!(tier("no-such-provider", "pro").is_none(), "no catalog");
+}
+
+#[test]
+fn newer_tiers_are_priced_by_what_their_readers_report() {
+    let price = |provider, reported| tier(provider, reported).map(|plan| plan.monthly_usd);
+    assert_eq!(price(CODEX, "team"), Some(25.0), "a Business seat");
+    assert_eq!(price(CODEX, "self_serve_business_prolite"), Some(125.0));
+    assert!(tier(CODEX, "business").is_none(), "Enterprise in Codex");
+    assert_eq!(price(CURSOR, "plus"), Some(8.0));
+    assert_eq!(price(CURSOR, "premium"), Some(30.0));
+    assert_eq!(price(CURSOR, "super"), Some(100.0));
+    assert_eq!(
+        plan_key(CURSOR, "unified_ultra").as_deref(),
+        Some("cursor.xultra")
+    );
+    assert_eq!(plan_key(CURSOR, "ultra").as_deref(), Some("cursor.ultra"));
+    assert_eq!(price(COPILOT, "max"), Some(100.0));
+    // A free tier has no price, so no tier either.
+    for (provider, reported) in [(COPILOT, "free"), (CODEX, "free"), (CURSOR, "Free")] {
+        assert!(free(provider, reported) && tier(provider, reported).is_none());
+    }
+    assert!(!free(COPILOT, "pro") && !free(CLAUDE, "free") && !free("no-such-provider", "free"));
+}
+
+#[test]
+fn advice_stays_within_the_accounts_lineup() {
+    let start = 1_800_000_000_000i64;
+    let row = weekly(start + 5 * WEEK);
+    let advise_on = |provider: &str, reported: &str, peaks: &[f64]| {
+        let plan = tier(provider, reported).unwrap();
+        let long = (row.clone(), weeks(start, peaks, plan.id));
+        advise(
+            plans::catalog(provider).unwrap(),
+            plan,
+            &long,
+            std::slice::from_ref(&long),
+        )
+        .map(|advice| (advice["kind"].clone(), advice["plan"]["id"].clone()))
+    };
+    let run_out = [100.0, 40.0, 97.0, 60.0, 10.0];
+    // Legacy Pro running out moves up to legacy Pro+, not to The X
+    // Subscription's cheaper Premium, whose multiple counts from Plus.
+    assert_eq!(
+        advise_on(CURSOR, "pro", &run_out),
+        Some((json!("upgrade"), json!("cursor.proplus")))
+    );
+    assert_eq!(
+        advise_on(CURSOR, "plus", &run_out),
+        Some((json!("upgrade"), json!("cursor.premium")))
+    );
+    // 10% of legacy Ultra is 67% of Pro+; Premium would read 50% by its
+    // own base, but it is no tier of a legacy account.
+    assert_eq!(
+        advise_on(CURSOR, "ultra", &[8.0, 10.0, 6.0, 9.0, 1.0]),
+        Some((json!("downgrade"), json!("cursor.proplus")))
+    );
+    // An account on The X Subscription is never sent back to a legacy plan.
+    assert_eq!(
+        advise_on(CURSOR, "unified_ultra", &[8.0, 10.0, 6.0, 9.0, 1.0]),
+        Some((json!("downgrade"), json!("cursor.super")))
+    );
+    // A Business seat that runs out is pointed at a Premium seat, not at a
+    // personal Pro plan that costs less.
+    assert_eq!(
+        advise_on(CODEX, "team", &run_out),
+        Some((json!("upgrade"), json!("codex.businesspremium")))
+    );
+    assert_eq!(
+        advise_on(
+            CODEX,
+            "self_serve_business_prolite",
+            &[8.0, 10.0, 6.0, 9.0, 1.0]
+        ),
+        Some((json!("downgrade"), json!("codex.business")))
+    );
 }
 
 /// Weekly readings an hour apart for `weeks` cycles, each rising to

@@ -126,6 +126,7 @@ pub static AGENT: Agent = Agent {
     channel: Some(&PLUGIN),
     program: None,
     replies: None,
+    acp: None,
     turns: Some(&transcript::TURNS),
     items: Some(&transcript::ITEMS),
     sources: crate::everywhere(&SOURCES),

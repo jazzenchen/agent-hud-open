@@ -1,14 +1,16 @@
 //! Antigravity's quota (Open's AntigravityService and AntigravityClient):
 //! CLI status-line callbacks identify each account; running language servers
-//! supply accounts without callbacks; isolated `antigravityHomes` refresh idle
-//! accounts in the background via `agy -p /usage`; anonymous `/usage` is the
-//! last fallback when no isolated homes are configured.
+//! can supplement them where local service access is open. Isolated homes
+//! use the CLI where quota commands and saved sign-in reads are open.
 use super::homes::{
     active_homes_from_native, attach_home_notices, default_cli_email, read_idle_homes,
 };
+use super::hooks::HOOKS;
+use super::merge::{add_reader, drop_stale, merge};
 use super::quotas::parse;
 use super::{ACCOUNT_SERVICE, AGENT};
-use crate::account::{add_readers, read_by, Host, Provider, Reading, Reported, Unread};
+use crate::access::{Access, Use};
+use crate::account::{read_by, Host, Provider, Reading, Reported, Unread};
 use crate::l10n::tr;
 use crate::split::ANTIGRAVITY_CLI;
 use serde_json::{json, Value};
@@ -28,18 +30,54 @@ pub static PROVIDER: Provider = Provider {
 };
 
 pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
+    read_with(host, Access::BUILT_IN)
+}
+
+/// `read`, through the routes `access` leaves open.
+pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unread> {
+    let open = |what| access.closed_for_all(AGENT.id, what).is_none();
     let mut reading = Reading::empty("antigravity");
     let mut partial = false;
     let has_extra_homes = !host.account_homes("antigravity").is_empty();
     for report in host.account_reports("antigravity") {
         match super::statusline::parse(&report) {
             Some(mut next) => {
-                super::homes::bind_report_home(host, &mut next);
+                if open(Use::SavedSignIn) {
+                    super::homes::bind_report_home(host, &mut next);
+                }
                 read_by(&mut next, ANTIGRAVITY_CLI);
                 merge(&mut reading, next);
             }
             None => partial = true,
         }
+    }
+    // With the service closed the CLI's reports are all there is, and with
+    // none, its own `/usage` where that is open.
+    if !open(Use::LocalService) {
+        if reading.account.is_none() && !has_extra_homes && open(Use::QuotaCommand) {
+            if let Some(executable) = host.executable(super::process::PROGRAM) {
+                let mut cli = super::cli::read(host, &executable)?;
+                read_by(&mut cli, ANTIGRAVITY_CLI);
+                return Ok(cli);
+            }
+        }
+        reading.notice = if partial {
+            Some(tr!("Some Antigravity accounts could not be read."))
+        } else if reading.account.is_none() {
+            // The status-line callback launches where the CLI's hooks do.
+            Some(if HOOKS.launch.on(host.os()).value().is_some() {
+                tr!("Connect the Antigravity CLI in Settings → Agents to see its quota.")
+            } else {
+                tr!("Antigravity's quota can't be read on this system for now.")
+            })
+        } else if reading.quotas.is_empty() {
+            Some(tr!(
+                "Antigravity is connected but reports no quota percentage."
+            ))
+        } else {
+            None
+        };
+        return Ok(reading);
     }
     if !ACCOUNT_SERVICE.runs_on(host.os()) && reading.account.is_none() && !has_extra_homes {
         reading.notice = Some(format!(
@@ -171,14 +209,18 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             }
         }
     }
-    let idle = read_idle_homes(host, executable.as_deref(), &covered_emails, &active_homes)?;
+    let idle = if open(Use::QuotaCommand) && open(Use::SavedSignIn) {
+        read_idle_homes(host, executable.as_deref(), &covered_emails, &active_homes)?
+    } else {
+        Default::default()
+    };
     partial |= idle.partial;
     for mut next in idle.readings {
         drop_stale(&mut reading, &stale, &mut next);
         merge(&mut reading, next);
     }
     if reading.quotas.is_empty() && reading.account.is_none() {
-        if !has_extra_homes {
+        if !has_extra_homes && open(Use::QuotaCommand) {
             if let Some(executable) = executable {
                 let mut cli = super::cli::read(host, Path::new(&executable))?;
                 read_by(&mut cli, ANTIGRAVITY_CLI);
@@ -195,7 +237,11 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             tr!("No authenticated already-running Antigravity service is available").into(),
         );
     }
-    if let Some(email) = default_cli_email(host) {
+    // The CLI, though it is not running: the account its saved sign-in names.
+    if let Some(email) = open(Use::SavedSignIn)
+        .then(|| default_cli_email(host))
+        .flatten()
+    {
         add_reader(&mut reading, ANTIGRAVITY_CLI, |row| {
             row["label"]
                 .as_str()
@@ -213,110 +259,6 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     };
     attach_home_notices(&mut reading, &idle.errors);
     Ok(reading)
-}
-
-fn drop_stale(
-    reading: &mut Reading,
-    stale: &[(String, String, Option<String>)],
-    next: &mut Reading,
-) {
-    let Some(account) = next.account.as_mut().filter(|_| !next.quotas.is_empty()) else {
-        return;
-    };
-    let email = account["label"].as_str().map(str::to_lowercase);
-    for (id, label, stale_plan) in stale {
-        if account["id"] != id.as_str() && email.as_deref() != Some(label.as_str()) {
-            continue;
-        }
-        if account["plan"].is_null() {
-            if let Some(plan) = stale_plan {
-                account["plan"] = json!(plan);
-            }
-        }
-        reading
-            .quotas
-            .retain(|quota| quota["accountId"] != id.as_str());
-        if reading
-            .account
-            .as_ref()
-            .is_some_and(|row| row["id"] == id.as_str())
-        {
-            reading.account = (!reading.additional_accounts.is_empty())
-                .then(|| reading.additional_accounts.remove(0));
-        } else {
-            reading
-                .additional_accounts
-                .retain(|row| row["id"] != id.as_str());
-        }
-    }
-}
-
-fn merge(reading: &mut Reading, next: Reading) {
-    for quota in next.quotas {
-        if let Some(existing) = reading
-            .quotas
-            .iter_mut()
-            .find(|row| row["id"] == quota["id"])
-        {
-            let resets = (timestamp(existing, "resetAt"), timestamp(&quota, "resetAt"));
-            let observations = (
-                timestamp(existing, "observedAt"),
-                timestamp(&quota, "observedAt"),
-            );
-            let replace = match (resets, observations) {
-                ((Some(old), Some(new)), _) if old != new => new > old,
-                (_, (Some(old), Some(new))) if old != new => new > old,
-                ((Some(old), Some(new)), _) if old == new => {
-                    quota["usedPercent"].as_f64() > existing["usedPercent"].as_f64()
-                }
-                _ => false,
-            };
-            if replace {
-                *existing = quota;
-            }
-        } else {
-            reading.quotas.push(quota);
-        }
-    }
-    for mut account in next.account.into_iter().chain(next.additional_accounts) {
-        if reading.account.is_none() {
-            reading.account = Some(account);
-        } else if let Some(existing) = reading
-            .account
-            .iter_mut()
-            .chain(reading.additional_accounts.iter_mut())
-            .find(|row| row["id"] == account["id"])
-        {
-            if timestamp(&account, "checkedAt") > timestamp(existing, "checkedAt") {
-                let mut readers = json!({ "readBy": existing["readBy"].take() });
-                add_readers(&mut readers, &account);
-                account["readBy"] = readers["readBy"].take();
-                *existing = account;
-            } else {
-                add_readers(existing, &account);
-            }
-        } else {
-            reading.additional_accounts.push(account);
-        }
-    }
-}
-
-fn add_reader(reading: &mut Reading, client: &str, which: impl Fn(&Value) -> bool) {
-    let reader = json!({ "readBy": [client] });
-    for row in reading
-        .account
-        .iter_mut()
-        .chain(reading.additional_accounts.iter_mut())
-        .filter(|row| which(row))
-    {
-        add_readers(row, &reader);
-    }
-}
-
-fn timestamp(row: &Value, field: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
-    row[field]
-        .as_str()
-        .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
 }
 
 #[cfg(test)]

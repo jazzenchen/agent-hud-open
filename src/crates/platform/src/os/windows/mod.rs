@@ -1,4 +1,6 @@
 use super::{variable, Environment, ProcessInfo};
+mod git;
+pub(crate) use git::git_command;
 mod acl;
 mod antigravity;
 mod apps;
@@ -25,7 +27,7 @@ pub(crate) use engines::{
     engine_executable, engine_path, executable_dirs,
 };
 pub(crate) use process::{
-    codex_cli_on_port, parent_processes, process_runs, process_start, terminal_io,
+    codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,
 };
 pub(crate) use shims::engine_command;
 /// No application bundles here: an MCP call is matched by its own parent.
@@ -40,7 +42,7 @@ pub(crate) const MOVES_CLAUDE_JOBS: bool = false;
 pub(crate) const OPENS_CLAUDE_PROJECTS: bool = false;
 pub(crate) use files::{
     hook_configuration, hook_text, link_directory, owned_by_user, owner_only, private_append,
-    private_directory, private_file, read_stdin, user_transcript,
+    private_directory, private_file, read_stdin, small_file, user_transcript,
 };
 pub(crate) use junction::{is_reparse_point, link_folder, other_volume};
 use std::{

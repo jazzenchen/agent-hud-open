@@ -17,7 +17,7 @@ impl SessionStarts {
 
 /// The environment a client starts in: the configured one, with the places
 /// command lines are installed in on its `PATH`, which a GUI app lacks.
-pub(super) fn environment(config: &StartConfig) -> BTreeMap<String, String> {
+pub(in crate::delivery) fn environment(config: &StartConfig) -> BTreeMap<String, String> {
     let mut env = config.environment.clone();
     let path_key = env.keys().find(|key| host::is_path_key(key)).cloned();
     let base = path_key

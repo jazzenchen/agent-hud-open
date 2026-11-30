@@ -69,6 +69,7 @@ fn an_accounts_plan_is_valued_from_its_providers_calls_and_kept_with_its_reading
     let account = &accounts[0];
     assert_eq!(account["plan"]["name"], "Ultra");
     assert_eq!(account["plan"]["monthlyUSD"], 200.0);
+    assert_eq!(account["free"], false);
     let usd = account["value"]["amounts"]["USD"].as_f64().unwrap();
     assert!(usd > 0.0, "{account}");
     assert!((account["ratio"].as_f64().unwrap() - usd / 200.0).abs() < 1e-9);
@@ -116,4 +117,34 @@ fn an_accounts_plan_is_valued_from_its_providers_calls_and_kept_with_its_reading
     assert!(core
         .request("plan_value", json!({"hiddenModels": "claude"}))
         .is_err());
+}
+
+#[test]
+fn a_free_tier_reads_as_free_with_no_multiple() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut core = fixture(temp.path());
+    core.set_account_projection(AccountProjection {
+        accounts: vec![
+            json!({"id":"copilot:a","provider":"copilot","label":"a","plan":"free"}),
+            json!({"id":"cursor:b","provider":"cursor","label":"b","plan":"some_new_plan"}),
+        ],
+        ..Default::default()
+    });
+    core.request("snapshot", json!({})).unwrap();
+    let value = core.request("plan_value", json!({})).unwrap();
+    let account = |provider: &str| {
+        value["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|account| account["provider"] == provider)
+            .cloned()
+            .unwrap()
+    };
+    let copilot = account("copilot");
+    assert_eq!(copilot["free"], true, "{copilot}");
+    assert!(copilot["plan"].is_null() && copilot["ratio"].is_null() && copilot["advice"].is_null());
+    let cursor = account("cursor");
+    assert_eq!(cursor["free"], false, "an unknown plan stays unpriced");
+    assert!(cursor["plan"].is_null());
 }

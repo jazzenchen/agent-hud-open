@@ -1,0 +1,23 @@
+# Agent HUD's ACP helper: the only program of Agent HUD's that links the Agent
+# Client Protocol SDK. A workspace of its own, with its own lock file: the SDK
+# turns on serde_json's `preserve_order`, and Cargo turns a feature on for
+# every crate it builds together, so in the root workspace Agent HUD's own
+# JSON would no longer keep its keys sorted. It depends on no other Agent HUD
+# crate and talks with the app over its standard input and output
+# (`src/wire.rs`).
+[workspace]
+
+[package]
+name = "agent-hud-acp"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+agent-client-protocol = { version = "=5.6.1", features = ["process", "unstable_protocol_v2"] }
+async-io = "2"
+futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,7 +1,7 @@
 //! The inbox as the app watches it: change notices name the records to read
 //! again, and each drain reads them, one after another.
 use super::super::{now_ms, Wake};
-use super::{is_record, prepare, read, valid, ACCOUNT_LOCK};
+use super::{is_record, prepare, read, valid, ACCOUNT_LOCK, STANDING_LOCK};
 use agent_hud_agents::HookEvent;
 use notify::{
     event::{CreateKind, ModifyKind, RemoveKind},
@@ -142,7 +142,8 @@ pub(super) fn changed_paths(directory: &Path, event: notify::Result<Event>) -> O
         if !path.starts_with(directory) {
             continue;
         }
-        if path.file_name().is_some_and(|name| name == ACCOUNT_LOCK) {
+        let named = |lock| path.file_name().is_some_and(|name| name == lock);
+        if named(ACCOUNT_LOCK) || named(STANDING_LOCK) {
             continue;
         }
         if matches!(

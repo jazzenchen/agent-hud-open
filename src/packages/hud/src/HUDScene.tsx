@@ -285,6 +285,8 @@ export function HUDScene({
     surfacePadding,
     marginStyle,
     measurementWidth,
+    bodyMaxHeight,
+    onBodyHeight,
   } = useHUDLayout({
     config,
     snapshot,
@@ -514,14 +516,9 @@ export function HUDScene({
             showPanelStats={showPanelStats}
             surfacePadding={surfacePadding}
             inUsagePanel={inUsagePanel}
+            onBodyHeight={onBodyHeight}
           >
-            {panelBody(
-              snapshot,
-              Math.max(
-                40,
-                frame.height - surfacePadding.top - surfacePadding.bottom,
-              ),
-            )}
+            {panelBody(snapshot, bodyMaxHeight)}
           </HUDExpandedSurface>
           <RestingStrip
             strip={strip}

@@ -49,6 +49,8 @@ fn logs_name_their_client() {
     assert_eq!(of_log("antigravity", Some("Desktop")), "antigravity");
     assert_eq!(of_log("antigravity", Some("IDE")), ANTIGRAVITY_IDE);
     assert_eq!(of_log("antigravity", Some("CLI")), ANTIGRAVITY_CLI);
+    assert_eq!(of_log("kimi", Some("Desktop")), KIMI_DESKTOP);
+    assert_eq!(of_log("kimi", None), "kimi");
     assert_eq!(of_log("cursor", Some("Desktop")), "cursor");
 }
 
@@ -87,6 +89,49 @@ fn callers_name_their_client() {
         of_caller("antigravity", Some(Desktop), Some("antigravity")),
         Some("antigravity")
     );
+    assert_eq!(
+        of_caller("kimi", Some(Desktop), Some("kimi")),
+        Some(KIMI_DESKTOP)
+    );
+    assert_eq!(of_caller("kimi", Some(Cli), Some("iterm")), Some("kimi"));
+    // Agent HUD drives the command line; an unknown caller is neither.
+    assert_eq!(
+        of_caller("kimi", Some(Desktop), Some("agenthud")),
+        Some("kimi")
+    );
+    assert_eq!(of_caller("kimi", None, None), None);
+}
+
+/// Turning one of Kimi's clients off leaves the other's hooks and sessions
+/// on, and so those of a caller nothing tells apart.
+#[test]
+fn turning_one_kimi_client_off_keeps_the_other() {
+    use Category::*;
+    for (off, on) in [("kimi", KIMI_DESKTOP), (KIMI_DESKTOP, "kimi")] {
+        let mut saved = settle(off, &switches(&[]));
+        saved.push((off, false));
+        let saved = switches(&saved);
+        assert!(!is_on(off, &saved) && is_on(on, &saved), "{off}");
+        assert!(agent_on("kimi", &saved));
+        let desktop = of_caller("kimi", Some(Desktop), Some("kimi")).unwrap();
+        let cli = of_caller("kimi", Some(Cli), None).unwrap();
+        assert_ne!(is_on(desktop, &saved), is_on(cli, &saved));
+    }
+}
+
+/// The folder both keep their sessions in makes neither look installed.
+#[test]
+fn kimis_clients_are_found_apart() {
+    let [cli, desktop] = family("kimi") else {
+        panic!("two clients");
+    };
+    assert_eq!(cli.discovery.commands, ["kimi"]);
+    assert_eq!(desktop.discovery.bundles, ["com.kimi.code.desktop"]);
+    assert!(desktop.discovery.commands.is_empty() && desktop.discovery.apps.is_empty());
+    for client in [cli, desktop] {
+        assert!(client.discovery.storage.is_empty());
+        assert!(client.discovery.sessions.is_empty());
+    }
 }
 
 /// A client split off follows its agent's saved switch until it has its own;

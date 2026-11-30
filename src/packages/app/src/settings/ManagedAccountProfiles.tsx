@@ -68,6 +68,9 @@ export default function ManagedAccountProfiles({
     };
   }, [provider, homesSig]);
 
+  const signInAvailable =
+    (status?.provider === provider ? status.signInAvailable : undefined) ??
+    provider !== "antigravity";
   const signingIn = status?.state === "signing_in";
 
   useEffect(() => {
@@ -117,9 +120,10 @@ export default function ManagedAccountProfiles({
     if (matched) matchedAccountIds.add(matched.id);
     return { profile, account: matched };
   });
-  const defaultAccounts: Account[] = accounts.filter(
-    (acct) => !matchedAccountIds.has(acct.id),
-  );
+  // Without profile identities a callback cannot identify the default home.
+  const defaultAccounts: Account[] = signInAvailable
+    ? accounts.filter((acct) => !matchedAccountIds.has(acct.id))
+    : [];
 
   async function startSignIn() {
     await run(async () => {
@@ -171,11 +175,14 @@ export default function ManagedAccountProfiles({
     <>
       <Section
         title={t("Managed accounts")}
-        footer={t(
-          "Sign in isolated subscription accounts with the official CLI without touching your system keychain or default login.",
-        )}
+        footer={
+          signInAvailable &&
+          t(
+            "Sign in isolated subscription accounts with the official CLI without touching your system keychain or default login.",
+          )
+        }
         action={
-          signingIn ? (
+          !signInAvailable ? undefined : signingIn ? (
             <SmallButton disabled={pending} onClick={() => void cancelSignIn()}>
               {t("Cancel sign-in")}
             </SmallButton>
@@ -210,6 +217,7 @@ export default function ManagedAccountProfiles({
               key={key}
               t={t}
               profile={profile}
+              showSignInStatus={signInAvailable}
               account={account}
               pending={pending}
               copied={copiedKey === key}
@@ -222,9 +230,12 @@ export default function ManagedAccountProfiles({
           <Row
             muted
             title={t("No extra accounts added")}
-            subtitle={t(
-              "Use + Sign in new account to authorize an isolated subscription in your browser.",
-            )}
+            subtitle={
+              signInAvailable &&
+              t(
+                "Use + Sign in new account to authorize an isolated subscription in your browser.",
+              )
+            }
           />
         )}
       </Section>

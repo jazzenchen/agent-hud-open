@@ -1,7 +1,8 @@
 use super::{
     file_age, identity, millis, valid_name, write_json, write_private, PromptState, Refusal,
-    CHECK_IN_LIFETIME, PROMPT_LIFETIME, SCRIPT,
+    CHECK_IN_LIFETIME, CLAIM_LIFETIME, PROMPT_LIFETIME, SCRIPT,
 };
+use agent_hud_agents::access::By;
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
@@ -137,16 +138,16 @@ impl ClaudeChannel {
         self.leave_with(session, id, text, as_user, None, now)
     }
 
-    /// `leave`, with the model the session goes on in (DeepSeek Harness's
-    /// plugin switches it first), written in the same file so the plugin
-    /// never takes the words without it.
+    /// `leave`, with one more field of the same file, so nothing takes the
+    /// words without it: the model the session goes on in (`model`; DeepSeek
+    /// Harness's plugin switches it first), or who asked (`by`, `asked_by`).
     pub(crate) fn leave_with(
         &self,
         session: &str,
         id: &str,
         text: &str,
         as_user: bool,
-        model: Option<&Value>,
+        more: Option<(&str, Value)>,
         now: SystemTime,
     ) -> Result<(), Refusal> {
         let file = self.prompt(session, id)?;
@@ -155,10 +156,21 @@ impl ClaudeChannel {
         }
         let at = millis(now);
         let mut prompt = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(PROMPT_LIFETIME.as_millis() as u64),"asUser":as_user});
-        if let Some(model) = model {
-            prompt["model"] = model.clone();
+        if let Some((field, value)) = more {
+            prompt[field] = value;
         }
         write_json(&file, &prompt)
+    }
+
+    /// Who asked for the message `id`: an agent, unless its file says. One
+    /// left before Agent HUD kept this does not, nor does an unreadable one.
+    pub fn asked_by(&self, session: &str, id: &str) -> By {
+        let read = || {
+            let bytes = fs::read(self.prompt(session, id).ok()?).ok()?;
+            let mut prompt = serde_json::from_slice::<Value>(&bytes).ok()?;
+            serde_json::from_value(prompt.get_mut("by")?.take()).ok()
+        };
+        read().unwrap_or_default()
     }
 
     /// Leaves `text` for `session` as the answer to its question: refused when
@@ -253,7 +265,8 @@ impl ClaudeChannel {
     }
 
     /// Removes check-ins older than a day, and words taken a minute ago or
-    /// older than an hour.
+    /// older than an hour. Words a sender claimed and has not handed over or
+    /// given back yet stay for `CLAIM_LIFETIME`.
     pub fn sweep(&self, now: SystemTime) {
         if let Ok(files) = fs::read_dir(self.directory.join("sessions")) {
             for entry in files.flatten() {
@@ -269,11 +282,18 @@ impl ClaudeChannel {
                     for entry in files.flatten() {
                         let path = entry.path();
                         let age = file_age(&path, now);
-                        let taken = fs::read(&path)
+                        let value = fs::read(&path)
                             .ok()
                             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-                            .is_some_and(|value| value.get("takenAt").is_some());
-                        if age > PROMPT_LIFETIME || (taken && age > Duration::from_secs(60)) {
+                            .unwrap_or_default();
+                        let taken = value.get("takenAt").is_some();
+                        let claimed = value["claimed"] == true && value.get("startedAt").is_none();
+                        let kept = if claimed {
+                            CLAIM_LIFETIME
+                        } else {
+                            Duration::from_secs(60)
+                        };
+                        if age > PROMPT_LIFETIME || (taken && age > kept) {
                             let _ = fs::remove_file(path);
                         }
                     }

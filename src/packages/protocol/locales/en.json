@@ -25,6 +25,7 @@
   "Longest {{count}} days_one": "Longest {{count, number}} day",
   "Longest {{count}} days_other": "Longest {{count, number}} days",
   "Messages": "Messages",
+  "Moonshot AI": "Moonshot AI",
   "More [scale]": "More",
   "New tokens of the last {{count}} periods_one": "New tokens of the last {{count, number}} period",
   "New tokens of the last {{count}} periods_other": "New tokens of the last {{count, number}} periods",
@@ -92,5 +93,7 @@
   "{{count}} usage resets were added to this account._other": "{{count, number}} usage resets were added to this account.",
   "{{done}} of {{count}} days_one": "{{done}} of {{count, number}} day",
   "{{done}} of {{count}} days_other": "{{done}} of {{count, number}} days",
-  "An agent set on its own page keeps that setting.": "An agent set on its own page keeps that setting."
+  "An agent set on its own page keeps that setting.": "An agent set on its own page keeps that setting.",
+  "{{count}} configured coding-plan accounts could not be read: {{reason}}_one": "{{count, number}} configured coding-plan account could not be read: {{reason}}",
+  "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "{{count, number}} configured coding-plan accounts could not be read: {{reason}}"
 }

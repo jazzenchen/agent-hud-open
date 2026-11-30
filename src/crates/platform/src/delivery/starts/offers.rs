@@ -3,6 +3,14 @@
 //! and a task with no project.
 use super::*;
 
+/// The clients Agent HUD starts sessions in (`Abilities::starts`), in the
+/// order they are offered.
+pub(in crate::delivery) fn started() -> impl Iterator<Item = Provider> {
+    Provider::ALL
+        .into_iter()
+        .filter(|provider| provider.abilities().starts != crate::delivery::Starts::Nobody)
+}
+
 impl SessionStarts {
     pub fn update_offers(&mut self, sessions: &[Value]) -> Vec<StartOffer> {
         let offers = self.offers_for(sessions);
@@ -12,6 +20,13 @@ impl SessionStarts {
     /// What `sessions` offer to start in, without keeping it as the phone's
     /// offers: the latest ten folders per client, and its own task folder.
     pub fn offers_for(&self, sessions: &[Value]) -> Vec<StartOffer> {
+        self.offers_by(sessions, By::default())
+    }
+    /// What `offers_for` gives when `by` asks: no client Agent HUD has closed
+    /// starts of for them. `offers_for` does not say, and gives what an agent
+    /// may start.
+    pub fn offers_by(&self, sessions: &[Value], by: By) -> Vec<StartOffer> {
+        let asked = Asked { by, agent: None };
         let mut rows = sessions
             .iter()
             .filter(|session| session["parentId"].is_null())
@@ -24,7 +39,10 @@ impl SessionStarts {
         });
         let mut offers = Vec::new();
         let mut claude = None;
-        for provider in STARTED {
+        for provider in started() {
+            if check_open(self.access, provider, Use::Starts, asked).is_err() {
+                continue;
+            }
             // Each only where it is installed: Antigravity's app alone will
             // do; Pi and OpenCode need their command line.
             let offered = match provider {
@@ -33,6 +51,7 @@ impl SessionStarts {
                     self.executable(provider).is_some() || self.desktop(provider)
                 }
                 Provider::Pi | Provider::OpenCode => self.command(provider).is_some(),
+                _ if provider.over_acp() => self.starts_over_acp(provider),
                 Provider::Codex => self.can_start_codex(),
                 _ => self.executable(provider).is_some(),
             };

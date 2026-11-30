@@ -9,6 +9,7 @@ src/
   apps/
     desktop/             React workspace + Tauri shell
     mcp/                 MCP server (stdio) for agents
+    acp/                 The ACP helper: drives agents over their protocol, a Cargo workspace of its own
   crates/
     agents/              One folder per client: descriptors, transcript parsers, account readers, hook formats
     core/                Portable ingestion, SQLite ledger, accounting, sessions and the snapshot
@@ -30,7 +31,7 @@ src/
   tooling/               Build entry points and repository checks
 ```
 
-The root holds workspace manifests, lockfiles, documentation and build configuration. Rust `core` does not depend on Tauri, Swift, React or system frameworks. OS-specific operations belong to `platform`; desktop and MCP do not implement their own transcript readers or state machines. The desktop embeds one `runtime`. MCP’s engine relay attaches to that running application’s local channel and never starts another collector; the browser development adapter uses a standalone engine.
+The root holds workspace manifests, lockfiles, documentation and build configuration. Rust `core` does not depend on Tauri, Swift, React or system frameworks. OS-specific operations belong to `platform`; desktop and MCP do not implement their own transcript readers or state machines. The desktop embeds one `runtime`. The ACP helper (`agent-hud-acp`) is the only program that links the Agent Client Protocol SDK. The SDK turns on `serde_json`'s `preserve_order`, and Cargo turns a feature on for every crate it builds together, so the helper has its own workspace and `Cargo.lock`: with it in the root one, Agent HUD's own JSON would no longer keep its keys sorted. It shares no crate with the app; they talk in lines of JSON (`wire.rs`, the same file on both sides, which a test compares). The app starts it with the first order and it ends with the app. MCP’s engine relay attaches to that running application’s local channel and never starts another collector; the browser development adapter uses a standalone engine.
 
 Every native app and standalone engine takes the data directory's exclusive
 lock before opening its database. A build that owns client hooks also takes
@@ -58,6 +59,7 @@ Demo is enabled only by the native process argument `--demo`. Without that argum
 ```sh
 pnpm run build             # React + MCP type/build checks
 pnpm run desktop:build     # Compile the Tauri executable; does not launch it
+pnpm run test:acp          # Test the ACP helper, which the root's cargo test leaves out
 pnpm --silent run mcp      # MCP stdio service; stdout is protocol-only
 ```
 
@@ -78,7 +80,7 @@ Settings, Statistics and the floating HUD run as separate windows of the single 
 - All desktop platforms use the same Rust core. No Swift dependency or native Apple data service is launched.
 - Claude Code and Codex local JSONL ingestion, streamed/cumulative token deduplication, incremental reads, bounded processing and SQLite checkpoints.
 - The original 22-entry provider catalog, with independent installed/configured/usage evidence. Incremental JSONL, zstd, native SQLite, protobuf and local-cache readers are tracked independently of catalog detection.
-- Real account readers follow the original client protocols: Claude Code `get_usage`, Codex `app-server` account/rate-limit reads, Cursor's existing account database and usage endpoint, DeepSeek's configured API balance, and an already-running Antigravity local service. Pi's existing ChatGPT OAuth account is included when usable. These background jobs publish actual quota windows, plans and balances; no prompt, login or client hook installation is performed. See [account ownership](accounts.md).
+- Real account readers follow the original client protocols: Claude Code `get_usage`, Codex `app-server` account/rate-limit reads, Cursor's existing account database and usage endpoint, DeepSeek's configured API balance, and the Antigravity CLI's status-line reports. Pi's existing ChatGPT OAuth account is included when usable. These background jobs publish actual quota windows, plans and balances; no prompt, login or client hook installation is performed. See [account ownership](accounts.md).
 - Client hook formats, Unix request delivery/withdrawal/timeouts, Codex Desktop approvals/questions and HUD question/plan forms are implemented. Notifications reproject committed facts immediately without a transcript scan. Preview hook installation is still disabled without a delegated fixed executable; no current client configuration was changed. See [client hooks](client-hooks.md).
 - Claude/Codex source turn/activity reducers expose actual session phases, tool calls/results, retry/error outcomes, explicit parent IDs and read-only question facts. Source timestamps, terminal guards and the original 120s/1800s freshness rules apply. Version 4 checkpoints add complete model-attributed meter events; old checkpoints require a verified history import or bounded replay.
 - SQLite stores quota samples, canonical call events and model buckets separately from the bounded UI turn list. Quota, Burn rate, Reply rate, Consumed and Cost use those facts. Legacy samples require exact account identity; unknown cycles, prices or incomplete indexing stay explicit. See [the data boundary](accounts.md).
@@ -94,7 +96,7 @@ Settings, Statistics and the floating HUD run as separate windows of the single 
   - While a session calls one of Agent HUD's MCP tools, the plugin leaves a note of the call. Harness runs one relay per host, so the relay sends its parent process with a call no client names, and the app matches the note (`host_tool`'s `caller`).
   - The questions and approvals a session waits on go to the HUD beside Harness's own cards, through the waterfalls `user-questions/request` and `approval/request`. Whichever is answered first wins and the other card goes away. A host with no window can be answered on the HUD while the app runs.
   - Every listener, timer and promise in the module catches its own errors: one throw out of a timer stops the whole Harness host, and the Desktop app loads the module again at every launch.
-- Agent messages (`crates/messaging`, host `crates/host/src/messages.rs`, sending through `crates/platform/src/delivery`) let one agent session message or start another Claude Code, Codex, Antigravity or DeepSeek Harness session through the MCP tools `list_sessions`, `list_models`, `send_message` and `start_session`, in a model the user names or else the client's own choice. They are off until Settings → Agents → "Let agents message each other" (`settings.agentMessages`) is on; the local tools channel then listens even with HUD tools off. See [agent messages](agent-messages.md).
+- Agent messages (`crates/messaging`, host `crates/host/src/messages.rs`, sending through `crates/platform/src/delivery`) let one agent session message or start another Claude Code, Codex or DeepSeek Harness session through the MCP tools `list_sessions`, `list_models`, `send_message` and `start_session`, in a model the user names or else the client's own choice. They are off until Settings → Agents → "Let agents message each other" (`settings.agentMessages`) is on; the local tools channel then listens even with HUD tools off. See [agent messages](agent-messages.md).
 - A product build that finds a newer version tells the host (`HostContext::update`, an `UpdateNotice` with the version and a Settings page id; None takes it away). As Open's updater showed it, the menu bar's menu gets New Version… between Settings and Quit, and every HUD panel's footer an arrow beside Statistics in the system blue, titled "Update to <version>", which grows in (fades in with reduced motion). Either opens Settings on that page (`show_settings_page`; a product page that replaces it answers). HUD pages get the notice as `hud:update` and read it when they start (`hud_update_notice`); Settings takes a pending page the same way (`settings:page`, `take_settings_page`).
 - Agent messages show each pass on every HUD as a paper plane flying between two agents' marks (`agent_hud_messaging::Flight`, sent to the windows as `hud:flight`). The layer (`packages/hud/src/scene/FlightLayer.tsx`, routes in `flight-route.ts`, keyframes in `flight-plan.ts`) exists only while a flight is under way and animates with Web Animations.
 

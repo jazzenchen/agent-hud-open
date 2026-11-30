@@ -2,7 +2,8 @@
 //! the app's language.
 use super::journal::Party;
 use agent_hud_core::l10n::{fill, tr_in, Language};
-use agent_hud_platform::delivery::PromptForm;
+use agent_hud_platform::delivery::{acp, Basis, PromptForm, Provider, Use};
+use agent_hud_platform::repo::Commit;
 
 mod delivery;
 pub use delivery::*;
@@ -32,6 +33,13 @@ fn client(client: &str) -> &'static str {
     }
 }
 
+/// A client as a start names it: of one Agent HUD drives over ACP, the
+/// command line alone is started (Kimi Code CLI).
+fn started(which: &str) -> &'static str {
+    let driven = Provider::parse(which).filter(|provider| provider.over_acp());
+    driven.map_or_else(|| client(which), acp::name)
+}
+
 /// Agent HUD's send_message as the recipient's client names it to its model.
 /// Each client also has a send_message of its own (Claude Code's SendMessage,
 /// Codex's for its collaborators, Harness's for its sub-agents), so a bare
@@ -51,7 +59,8 @@ fn reply_tool(language: Language, client: &str) -> String {
 }
 
 /// The words delivered. Labelled: a first line naming the sender and the
-/// message, the text, and a last line saying how to reply: with send_message
+/// message, and the commit the sender's folder was at when it is in a git
+/// work tree, the text, and a last line saying how to reply: with send_message
 /// and reply_to, as the recipient's client names that tool, so the reply comes
 /// back as a message; the sender reads nothing else. The line has no
 /// condition in it: asked, the recipient always answers when it finishes,
@@ -66,6 +75,7 @@ pub fn compose(
     to_client: &str,
     id: &str,
     reply_to: Option<&str>,
+    commit: Option<&Commit>,
     text: &str,
 ) -> String {
     if form == PromptForm::Own {
@@ -121,6 +131,20 @@ pub fn compose(
         );
         label.replacen(&format!(" · {id}"), &format!(" · {id} · {sender}"), 1)
     };
+    // The commit the sender's folder was at, last: the recipient may compare
+    // it with its own before acting on a conclusion about code (#105).
+    let label = match commit {
+        Some(commit) => {
+            let at = if commit.dirty {
+                tr_in(language, "at commit {{commit}}, with uncommitted changes")
+            } else {
+                tr_in(language, "at commit {{commit}}")
+            };
+            let at = fill(&at, &[("commit", &commit.head.as_str())]);
+            format!("{} · {at}]", label.strip_suffix(']').unwrap_or(&label))
+        }
+        None => label,
+    };
     if !ask {
         return format!("{label}\n\n{text}");
     }
@@ -159,7 +183,7 @@ pub fn unknown(language: Language) -> String {
     )
 }
 pub fn other_client(language: Language) -> String {
-    tr_in(language, "Messages go to Claude Code, Codex, Antigravity, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.")
+    tr_in(language, "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.")
 }
 pub fn child(language: Language) -> String {
     tr_in(
@@ -202,7 +226,18 @@ pub fn limit(language: Language, limit: u32) -> String {
 pub fn cannot_start(language: Language, which: &str) -> String {
     fill(
         &tr_in(language, "Agent HUD cannot start a {{client}} session on this computer: its command line was not found, or there is no folder to start in."),
-        &[("client", &client(which))],
+        &[("client", &started(which))],
+    )
+}
+/// Agent HUD cannot drive the client over ACP now, for `reason`, a sentence
+/// of its own.
+pub fn acp_cannot_start(language: Language, which: &str, reason: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Agent HUD cannot start a {{client}} session now. {{reason}}",
+        ),
+        &[("client", &started(which)), ("reason", &reason)],
     )
 }
 /// The person turned the agent off in Agent HUD: the clipboard window offers
@@ -212,6 +247,35 @@ pub fn client_off(language: Language, which: &str) -> String {
         &tr_in(
             language,
             "{{client}} is turned off in Agent HUD (Settings → Agents).",
+        ),
+        &[("client", &client(which))],
+    )
+}
+/// Agent HUD has closed `what` for the client (`delivery::Access`). Only a
+/// rule that rests on the vendor's terms names them as the reason.
+pub fn closed(language: Language, basis: Basis, what: Use, which: &str) -> String {
+    let words = match (basis, what) {
+        (Basis::Terms, _) => tr_in(
+            language,
+            "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.",
+        ),
+        (Basis::Unclear, Use::Wake) => tr_in(
+            language,
+            "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.",
+        ),
+        (Basis::Unclear, _) => tr_in(
+            language,
+            "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.",
+        ),
+    };
+    fill(&words, &[("client", &client(which))])
+}
+/// The sender passed `require_reply`, and its own client takes no messages.
+pub fn no_reply_to(language: Language, which: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.",
         ),
         &[("client", &client(which))],
     )

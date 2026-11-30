@@ -38,6 +38,9 @@ pub(crate) struct LogHead {
     /// The session's first and latest prompts (`Log::prompts`).
     #[serde(default)]
     pub prompts: crate::naming::surfaces::PromptStamps,
+    /// When its latest prompts came (`Log::prompted`).
+    #[serde(default)]
+    pub prompted: agent_hud_agents::acp::standing::Prompted,
     pub updated: String,
     pub usage: Usage,
     pub offset: u64,
@@ -108,6 +111,7 @@ impl LogHead {
             cwd: log.cwd.clone(),
             client: log.client.clone(),
             prompts: log.prompts.clone(),
+            prompted: log.prompted,
             updated: log.updated.clone(),
             usage: log.usage,
             offset: log.offset,
@@ -170,6 +174,7 @@ impl LogHead {
         self.priced_cost.hash(&mut hash);
         self.unpriced_tokens.hash(&mut hash);
         self.account_cost.hash(&mut hash);
+        (self.prompted.at, self.prompted.desktop_at).hash(&mut hash);
         serde_json::to_vec(&self.live).unwrap().hash(&mut hash);
         self.live.hash_words(&mut hash);
         self.fact_hash = hash.finish();
@@ -244,6 +249,10 @@ impl LogHead {
             .unwrap_or_else(|| self.updated.clone());
         let mut session = json!({"id":self.id,"title":self.title,"source":self.source,"model":self.model,"vendorName":crate::naming::model_names::vendor_name(&self.source),"modelName":(!self.model.is_empty()).then(||crate::naming::model_names::consumer_name(&format!("{}-model:{}",self.source,self.model))),"cwd":self.cwd,"updatedAt":updated,"state":self.live.session_state(now,&self.source,subagents_at),"tokens":self.usage.total(),"cost":self.list_cost_usd(),"contextPercent":null,"logPath":self.origin_path.as_ref().unwrap_or(&self.path),"parentId":self.live.parent_id});
         session["project"] = json!(crate::projects::project_id(self.cwd.as_deref()));
+        // Beside the live facts, which a client's display can leave out.
+        if self.prompted.at.is_some() {
+            session["prompted"] = json!(self.prompted);
+        }
         session["lastMessageAt"] = json!(self
             .last_message_at()
             .and_then(DateTime::<Utc>::from_timestamp_millis)

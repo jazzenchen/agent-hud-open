@@ -1,0 +1,260 @@
+//! The app's side of the helper's lines: it starts the helper with the
+//! first order, gives each order its deadline, and ends the helper. What the
+//! helper says back is followed in `events`.
+use super::{
+    wire::{Order, PROTOCOL},
+    AcpError, Launch, Permissions,
+};
+use agent_hud_core::l10n::tr;
+use std::{
+    collections::{HashMap, HashSet},
+    io::Write,
+    process::Child,
+    sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
+};
+
+mod events;
+
+/// How often the helper starts in one run: once, and once more should it
+/// stop.
+const LAUNCHES: u64 = 2;
+/// How long an order may take: enough to start the helper and the agent, to
+/// try protocol v2, to start the agent again for v1 and to open a session.
+pub(super) const DEADLINE: Duration = Duration::from_secs(60);
+/// How long the helper has to say what became of an order that was given
+/// up. It answers that at once, so one that does not hangs.
+const GIVE_UP_WAIT: Duration = Duration::from_secs(5);
+/// How long quitting waits for the helper, which gives its agents up to five
+/// seconds (`src/apps/acp/src/agents.rs`), before it is killed.
+const QUIT_WAIT: Duration = Duration::from_secs(6);
+
+type Answer = Result<Option<String>, AcpError>;
+
+pub(super) struct Client {
+    permissions: Arc<dyn Permissions>,
+    launch: Arc<dyn Launch>,
+    grace: Duration,
+    deadline: Duration,
+    state: Mutex<State>,
+}
+
+#[derive(Default)]
+struct State {
+    helper: Option<Running>,
+    /// How often the helper started.
+    launches: u64,
+    /// Numbers the orders.
+    ordered: u64,
+    /// The orders not replied to yet.
+    waiting: HashMap<u64, mpsc::Sender<Answer>>,
+    /// The sessions a turn Agent HUD sent runs in, by client and session,
+    /// as the helper last said.
+    turns: HashSet<(String, String)>,
+    /// Why no helper starts any more in this run.
+    off: Option<String>,
+    quitting: bool,
+}
+
+/// A started helper: which of them, its input and its process.
+struct Running {
+    launch: u64,
+    orders: Orders,
+    process: Option<Child>,
+}
+
+/// The helper's input: lines, and None to close it. A thread of its own
+/// writes them, so a helper that takes none holds nobody up.
+#[derive(Clone)]
+struct Orders(mpsc::Sender<Option<Vec<u8>>>);
+
+impl Orders {
+    fn new(mut input: Box<dyn Write + Send>) -> Self {
+        let (orders, lines) = mpsc::channel::<Option<Vec<u8>>>();
+        std::thread::spawn(move || {
+            while let Ok(Some(mut line)) = lines.recv() {
+                line.push(b'\n');
+                if input.write_all(&line).and_then(|()| input.flush()).is_err() {
+                    break;
+                }
+            }
+        });
+        Self(orders)
+    }
+
+    /// A helper that is gone takes nothing, which its closed output tells.
+    fn write(&self, line: Vec<u8>) {
+        let _ = self.0.send(Some(line));
+    }
+
+    fn close(&self) {
+        let _ = self.0.send(None);
+    }
+}
+
+/// For an order that never reached the helper.
+fn stopped() -> AcpError {
+    AcpError::Failed("the ACP helper stopped".into())
+}
+
+/// For an order it may have carried out.
+fn unanswered() -> AcpError {
+    AcpError::Uncertain("the ACP helper stopped before it answered".into())
+}
+
+fn line(order: &Order) -> Result<Vec<u8>, AcpError> {
+    serde_json::to_vec(order).map_err(|error| AcpError::Failed(error.to_string()))
+}
+
+impl Client {
+    pub fn new(
+        permissions: Arc<dyn Permissions>,
+        launch: Arc<dyn Launch>,
+        grace: Duration,
+        deadline: Duration,
+    ) -> Self {
+        Self {
+            permissions,
+            launch,
+            grace,
+            deadline,
+            state: Mutex::default(),
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn turn_runs(&self, client: &str, session: &str) -> bool {
+        let turn = (client.to_owned(), session.to_owned());
+        self.lock().turns.contains(&turn)
+    }
+
+    pub fn off(&self) -> Option<String> {
+        let off = self.lock().off.clone();
+        off.or_else(|| self.launch.missing())
+    }
+
+    /// Sends the order `order` makes of its number, starting the helper when
+    /// none runs, and waits for its reply. One not replied to within the
+    /// deadline is given up: the helper then says whether its words had left,
+    /// and one that does not even say that hangs, and is ended.
+    pub fn order(self: &Arc<Self>, order: impl FnOnce(u64) -> Order) -> Answer {
+        let (reply, answer) = mpsc::channel();
+        let (id, launch, orders) = {
+            let mut state = self.lock();
+            state.ordered += 1;
+            let id = state.ordered;
+            let line = line(&order(id))?;
+            let (launch, orders) = self.running(&mut state)?;
+            state.waiting.insert(id, reply);
+            orders.write(line);
+            (id, launch, orders)
+        };
+        if let Ok(answer) = answer.recv_timeout(self.deadline) {
+            return answer;
+        }
+        orders.write(line(&Order::GiveUp { id })?);
+        if let Ok(answer) = answer.recv_timeout(GIVE_UP_WAIT) {
+            return answer;
+        }
+        self.ended(launch, None, unanswered());
+        answer.recv().unwrap_or_else(|_| Err(unanswered()))
+    }
+
+    /// The running helper and its input; starts it when none runs.
+    fn running(self: &Arc<Self>, state: &mut State) -> Result<(u64, Orders), AcpError> {
+        if state.quitting {
+            return Err(stopped());
+        }
+        if let Some(off) = &state.off {
+            return Err(AcpError::Unsupported(off.clone()));
+        }
+        if let Some(helper) = &state.helper {
+            return Ok((helper.launch, helper.orders.clone()));
+        }
+        let hello = line(&Order::Hello {
+            protocol: PROTOCOL,
+            grace_ms: self.grace.as_millis() as u64,
+        })?;
+        let helper = self.launch.launch().map_err(AcpError::Unsupported)?;
+        state.launches += 1;
+        let launch = state.launches;
+        let orders = Orders::new(helper.orders);
+        orders.write(hello);
+        // It notes the helper's end only once the state is let go, so
+        // after the helper is noted below.
+        let (client, answers) = (self.clone(), orders.clone());
+        std::thread::spawn(move || client.read(launch, helper.events, &answers));
+        state.helper = Some(Running {
+            launch,
+            orders: orders.clone(),
+            process: helper.process,
+        });
+        Ok((launch, orders))
+    }
+
+    /// The helper started `launch`th ended, hangs, or is refused for `off`:
+    /// its turns are over with it, and its orders get `error`.
+    fn ended(&self, launch: u64, off: Option<String>, error: AcpError) {
+        let helper = {
+            let mut state = self.lock();
+            if state.helper.as_ref().is_none_or(|h| h.launch != launch) {
+                return;
+            }
+            for (_, reply) in state.waiting.drain() {
+                let _ = reply.send(Err(error.clone()));
+            }
+            state.turns.clear();
+            if off.is_some() {
+                state.off = off;
+            } else if !state.quitting && launch == LAUNCHES {
+                state.off = Some(tr!(
+                    "Agent HUD's ACP helper stopped twice. Restart Agent HUD to use it again."
+                ));
+            }
+            state.helper.take()
+        };
+        if let Some(helper) = helper {
+            helper.end();
+        }
+    }
+
+    /// Tells the helper to stop and waits for it to end, `QUIT_WAIT` at
+    /// most. Nothing is ordered after.
+    pub fn stop(&self) {
+        let helper = {
+            let mut state = self.lock();
+            state.quitting = true;
+            let helper = state.helper.as_ref();
+            helper.map(|helper| (helper.launch, helper.orders.clone()))
+        };
+        let Some((launch, orders)) = helper else {
+            return;
+        };
+        if let Ok(line) = line(&Order::Stop) {
+            orders.write(line);
+        }
+        orders.close();
+        let deadline = Instant::now() + QUIT_WAIT;
+        while self.lock().helper.is_some() {
+            if Instant::now() >= deadline {
+                return self.ended(launch, None, unanswered());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+impl Running {
+    /// Makes sure its process is gone: one whose output ended has exited or
+    /// is about to, and one that hangs or is refused is killed.
+    fn end(self) {
+        if let Some(mut process) = self.process {
+            let _ = process.kill();
+            let _ = process.wait();
+        }
+        self.orders.close();
+    }
+}

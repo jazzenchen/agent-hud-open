@@ -33,6 +33,8 @@ The runner checks the Rust compiler's host OS before compiling and rejects a dif
 
 `pnpm run build` still performs the existing React build and MCP type checks. It does not compile a native executable. The desktop build runs the existing Tauri frontend pre-build hook and embeds the shared Rust runtime. The separate engine is needed for the standalone MCP/development transport, rather than as a second desktop collector.
 
+The desktop build's pre-build step (`src/tooling/package-resources.mjs`) puts three programs into the package's resources: the engine, the MCP relay and the ACP helper (`agent-hud-acp`), which has its own `--manifest-path` and the same target folder. A run without them, such as `tauri dev` before any package build, says so where it needs one: without the ACP helper, no Kimi Code CLI session can be woken or started over ACP, which is closed to agents with it as well ([agent-messages.md](agent-messages.md)). To have it in such a run, build it beside the app: `cargo build --manifest-path src/apps/acp/Cargo.toml --target-dir target`.
+
 ## Host prerequisites and limitations
 
 | Platform | Native build requirements | Current qualification boundary |
@@ -47,16 +49,16 @@ The installed Tauri CLI reports missing native dependencies. Current prerequisit
 
 The `Windows desktop` workflow (`.github/workflows/windows.yml`) uses an actual
 `windows-latest` runner and the MSVC toolchain. It runs the package checks,
-TypeScript and MCP relay tests, Rust clippy and native Rust tests, then builds
-an NSIS installer.
+TypeScript and MCP relay tests, Rust clippy and native Rust tests (the ACP
+helper's too), then builds an NSIS installer.
 It runs on pull requests, pushes to `main` and `codex/windows-*`, and manually
 through Actions. No Windows cross-compilation on a Mac is required.
 
 Download `agent-hud-open-windows-x86_64-unsigned` from the successful run's
 **Artifacts** section. It also contains `provenance.json` identifying the source
 commit and run, plus `SHA256SUMS` for the installer. The installer includes the
-engine and MCP relay and installs for the current user; its WebView2 bootstrapper
-downloads the runtime if needed.
+engine, MCP relay and ACP helper and installs for the current user; its WebView2
+bootstrapper downloads the runtime if needed.
 These are unsigned test artifacts, not a published release. Actions keeps them
 for 14 days. A green build is followed by Windows machine testing; it does not
 qualify desktop focus, display, client, or network behavior.

@@ -29,6 +29,18 @@ impl LocalClients {
         *self.targets.lock().unwrap_or_else(PoisonError::into_inner) = targets;
     }
     pub fn capabilities(&self) -> Vec<Capability> {
+        let mut capabilities = self.implemented();
+        for capability in &mut capabilities {
+            if let Some(rule) = closed_entirely(self.access, capability.provider, Use::Messages) {
+                capability.supported = false;
+                capability.operations.clear();
+                capability.notice = closed_notice(rule);
+            }
+        }
+        capabilities
+    }
+    /// The routes there is code for, closed or not.
+    fn implemented(&self) -> Vec<Capability> {
         vec![
             Capability {
                 provider: Provider::Claude,
@@ -99,7 +111,14 @@ impl LocalClients {
             .filter(|target| target.parent_id.is_none())
             .cloned()
             .map(|target| {
+                let closed = closed_for_all(
+                    self.access,
+                    target.provider,
+                    &target.session_id,
+                    Use::Messages,
+                );
                 let reachable = match target.provider {
+                    _ if closed.is_some() => Some(false),
                     Provider::Claude => Some(loaded.contains(&target.session_id)),
                     Provider::DeepSeek => {
                         Some(harness.contains(deepseek::bare(&target.session_id)))
@@ -124,6 +143,7 @@ impl LocalClients {
                     _ => Some(false),
                 };
                 let notice: Cow<'static, str> = match target.provider {
+                    _ if closed.is_some() => Cow::Owned(closed.map(closed_notice).unwrap_or_default()),
                     Provider::Claude if reachable == Some(true) => {
                         Cow::Borrowed("Plugin checked in; submission will wait for idle")
                     }

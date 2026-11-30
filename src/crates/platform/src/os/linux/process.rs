@@ -74,6 +74,21 @@ pub(crate) fn process_start(_pid: i32) -> Option<i64> {
     None
 }
 
+/// The process on `pid`, told from any other that had or gets its pid by
+/// when it started, in clock ticks after which boot.
+pub(crate) fn process_stamp(pid: u32) -> Option<String> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?;
+    Some(format!("{pid}@{}@{}", started_ticks(&stat)?, boot.trim()))
+}
+
+/// The start in a process's `stat`: its 22nd field. The second, its name in
+/// brackets, may hold spaces and brackets of its own.
+fn started_ticks(stat: &str) -> Option<u64> {
+    let after_name = stat.rsplit_once(')')?.1;
+    after_name.split_whitespace().nth(19)?.parse().ok()
+}
+
 /// Whether the stdin and stdout of the process on `pid` are terminals: both
 /// link to a pseudo-terminal or a console.
 pub(crate) fn terminal_io(pid: i32) -> bool {
@@ -82,4 +97,26 @@ pub(crate) fn terminal_io(pid: i32) -> bool {
             target.starts_with("/dev/pts") || target.to_string_lossy().starts_with("/dev/tty")
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_process_keeps_its_stamp_whatever_its_name() {
+        let own = std::process::id();
+        let stamp = process_stamp(own).unwrap();
+        assert_eq!(process_stamp(own), Some(stamp));
+        assert_eq!(process_stamp(u32::MAX), None);
+        let fields = (3..=30)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(" ");
+        for name in ["kimi", "a b", "a) b (c"] {
+            let stat = format!("7 ({name}) {fields}");
+            assert_eq!(started_ticks(&stat), Some(22), "{name}");
+        }
+        assert_eq!(started_ticks("7 (kimi) S"), None);
+    }
 }

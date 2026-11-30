@@ -48,7 +48,8 @@ impl AgentHudCore {
     }
 
     /// The requests the HUD shows: those of clients whose requests it answers,
-    /// each by the client its session belongs to.
+    /// each by the client its session belongs to, and those only the HUD can
+    /// answer (`hudOnly`), whatever the switches say.
     pub(super) fn answered_here(&self, requests: Vec<Value>, sessions: &[Value]) -> Vec<Value> {
         requests
             .into_iter()
@@ -60,7 +61,7 @@ impl AgentHudCore {
                         session["id"] == request["sessionId"] && session["source"] == source
                     })
                     .and_then(|session| session["clientId"].as_str());
-                self.answers_on(source, client)
+                request["hudOnly"] == true || self.answers_on(source, client)
             })
             .collect()
     }

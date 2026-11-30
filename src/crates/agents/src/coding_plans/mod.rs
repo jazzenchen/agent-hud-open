@@ -56,6 +56,8 @@ fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unr
     }
     let mut failures = 0;
     let mut transient = 0;
+    // Why the accounts that could not be read failed, each reason once.
+    let mut reasons = Vec::<String>::new();
     for entry in entries {
         if host.cancelled() {
             return Err(tr!("Account reading was stopped").into());
@@ -125,9 +127,7 @@ fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unr
                     transient += 1;
                 }
                 match failure {
-                    HttpFailure::Unreachable | HttpFailure::BadHeader => {
-                        tr!("Coding plan quota could not be reached")
-                    }
+                    HttpFailure::Unreachable => tr!("Coding plan quota could not be reached"),
                     other => other.message(),
                 }
             })
@@ -173,7 +173,12 @@ fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unr
                     result.additional_accounts.push(account);
                 }
             }
-            Err(_) => failures += 1,
+            Err(reason) => {
+                failures += 1;
+                if !reasons.contains(&reason) {
+                    reasons.push(reason);
+                }
+            }
         }
     }
     let mut seen = HashSet::new();
@@ -183,17 +188,20 @@ fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unr
             .is_some_and(|id| seen.insert(id.to_owned()))
     });
     if failures > 0 {
+        // What the service or the answer said, as the HTTP layer and the
+        // parser word it: never a key, a token or the body itself.
+        let why = reasons.join(" · ");
         if result.quotas.is_empty() {
             // Only no answer this time, for every plan: it passes by itself.
             if transient == failures {
-                return Err(Unread::transient(tr!(
-                    "Coding plan quota could not be reached"
-                )));
+                return Err(Unread::transient(why));
             }
-            return Err(tr!("Existing coding-plan credentials could not read a verifiable quota; check the source client's login or API key").into());
+            return Err(why.into());
         }
-        result.notice = Some(format!(
-            "{failures} configured coding-plan account(s) could not be read"
+        result.notice = Some(tr!(
+            count = failures,
+            "{{count}} configured coding-plan accounts could not be read: {{reason}}",
+            reason = why
         ));
     } else if result.quotas.is_empty() && result.account.is_some() {
         result.notice = Some(tr!("No active Coding Plan subscription on this account"));

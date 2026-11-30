@@ -11,7 +11,17 @@ impl SessionStarts {
     }
     /// Starts in one of `offers` instead of the phone's.
     pub fn start_with(&self, request: StartRequest, offers: &[StartOffer]) -> Result<StartReceipt> {
-        if !STARTED.contains(&request.provider) {
+        self.start_as(request, offers, By::default())
+    }
+    /// Starts for `by`, which is no part of the request: the same request is
+    /// one start whoever asks. `start` and `start_with` say nothing of it.
+    pub fn start_as(
+        &self,
+        request: StartRequest,
+        offers: &[StartOffer],
+        by: By,
+    ) -> Result<StartReceipt> {
+        if request.provider.abilities().starts == crate::delivery::Starts::Nobody {
             return Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
                 request.provider.as_str()
@@ -38,6 +48,8 @@ impl SessionStarts {
             return serde_json::from_value(value["receipt"].clone())
                 .map_err(|e| Failure::Protocol(e.to_string()));
         }
+        let asked = Asked { by, agent: None };
+        check_open(self.access, request.provider, Use::Starts, asked)?;
         let mut request = request;
         if request.provider == Provider::Codex
             && (request.model.is_some() || request.reasoning_effort.is_some())
@@ -153,6 +165,7 @@ impl SessionStarts {
             Provider::DeepSeek => self.start_deepseek(&folder, &request),
             Provider::Pi => self.start_pi(&folder, &request),
             Provider::OpenCode => self.start_opencode(&folder, &request),
+            provider if provider.over_acp() => self.start_over_acp(&folder, &request),
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy

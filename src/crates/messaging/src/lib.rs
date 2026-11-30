@@ -26,6 +26,7 @@ mod outcome;
 mod pass;
 mod preferences;
 mod send;
+mod sender_commit;
 mod sent;
 mod snapshot;
 mod start;
@@ -34,18 +35,23 @@ mod tests;
 mod tools;
 mod transcript;
 mod user;
+mod wake;
 mod words;
 
 pub use deliver::{Delivered, Pending, Step};
 pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
+pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
 pub use user::{UserTarget, USER_CLIENTS};
+pub use wake::hand_over;
 
 use agent_hud_core::l10n::Language;
 use agent_hud_platform::delivery::{
-    self, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest, SessionStarts,
-    SessionTarget, StartReceipt, StartRequest, CLAUDE_MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF,
+    self, Asked, By, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest,
+    SessionStarts, SessionTarget, StartReceipt, StartRequest, Starts, Use, CLAUDE_MESSAGES_OFF,
+    DEEPSEEK_MESSAGES_OFF,
 };
+use agent_hud_platform::repo::Commit;
 use deliver::Prepared;
 use extra_cache::ExtraCache;
 pub use extra_cache::{QUERY_BUSY, QUERY_WAIT_MS};
@@ -186,6 +192,8 @@ pub struct Messaging {
     /// Deliveries under way with the lock let go: the relay's call, and the
     /// session the words go into (none for a new one).
     flying: Vec<(Option<String>, Option<(String, String)>)>,
+    /// The tries to open an idle session over ACP (`wake`).
+    wakes: wake::Wakes,
 }
 
 impl Messaging {
@@ -209,6 +217,7 @@ impl Messaging {
             given_up: Default::default(),
             extra_cache: ExtraCache::default(),
             flying: Vec::new(),
+            wakes: Default::default(),
         }
     }
 
@@ -253,7 +262,9 @@ impl Messaging {
         let caller = caller.map(|caller| self.canonical_caller(host.snapshot, &extras, caller));
         match name {
             "list_sessions" => Ok(Prepared::Answer(self.list(caller.as_ref(), host, &extras))),
-            "list_models" => self.models(arguments).map(Prepared::Answer),
+            "list_models" => self
+                .models(arguments, language(host.snapshot))
+                .map(Prepared::Answer),
             "send_message" | "start_session" => {
                 let Some(caller) = caller else {
                     return Ok(Prepared::Answer(refused(&words::no_caller(language(
@@ -261,10 +272,11 @@ impl Messaging {
                     )))));
                 };
                 self.calling = call.map(str::to_owned);
+                let commit = sender_commit::sender_commit(params);
                 let answer = if name == "send_message" {
-                    self.send(&caller, arguments, host, &extras, now)
+                    self.send(&caller, commit.as_ref(), arguments, host, &extras, now)
                 } else {
-                    self.start(&caller, arguments, host, now)
+                    self.start(&caller, commit.as_ref(), arguments, host, now)
                 };
                 self.calling = None;
                 answer
@@ -277,9 +289,10 @@ impl Messaging {
     /// while the plugin's file still says it (its files go a minute after
     /// they are taken), and forgets messages older than a week.
     /// Whether any message still waits for something maintenance does: its
-    /// delivery to be captured, or its answer to be thrown back.
+    /// delivery to be captured, its answer to be thrown back, or its session
+    /// to be opened for it.
     pub fn waiting(&self) -> bool {
-        self.journal.pending()
+        self.journal.pending() || self.wakeable().next().is_some()
     }
     /// The 5-second look under the lock; the checks and follow-ups it plans
     /// are delivered with the lock let go, then `finish`ed.
@@ -313,6 +326,7 @@ impl Messaging {
         if changed {
             self.journal.save();
         }
+        self.plan_wakes(host, now, &mut planned);
         planned
     }
 }

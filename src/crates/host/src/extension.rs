@@ -46,6 +46,9 @@ pub struct HostContext {
     pub answer: Answer,
     pub publish: Publish,
     pub update: ShowUpdate,
+    /// Puts a product's own requests to the person, as cards: those of the
+    /// clients its senders drive over ACP (`delivery::acp::AcpDriver::new`).
+    pub requests: agent_hud_runtime::Requests,
 }
 pub trait ProductExtension: Send + Sync + 'static {
     /// Register product-owned native plugins during the host's sole setup.

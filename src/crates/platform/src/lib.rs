@@ -9,6 +9,7 @@ pub mod home_folder;
 pub mod instance;
 pub use file_changes::FileChanges;
 mod accounts;
+pub mod acp;
 pub mod claude_plugin;
 pub mod client_features;
 pub mod clients;
@@ -23,6 +24,9 @@ pub mod local_ipc;
 pub mod local_tools;
 mod navigation;
 mod os;
+mod packaged;
+pub use packaged::packaged;
+pub mod repo;
 #[cfg(target_os = "windows")]
 #[path = "windows/session.rs"]
 pub mod windows_session;

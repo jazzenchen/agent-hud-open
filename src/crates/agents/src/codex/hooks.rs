@@ -28,6 +28,7 @@ pub static HOOKS: Hooks = Hooks {
     compaction: None,
     rewake: None,
     prefixed_sessions: false,
+    session: None,
     launch: PerOs {
         macos: Support::Verified(Launch::Command),
         windows: Support::Unverified(Launch::PowerShell),

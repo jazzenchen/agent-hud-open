@@ -6,6 +6,7 @@ impl Messaging {
     pub(crate) fn send(
         &mut self,
         caller: &Caller,
+        commit: Option<&Commit>,
         arguments: &Value,
         host: &Host<'_>,
         extras: &[Value],
@@ -15,6 +16,9 @@ impl Messaging {
         let text = arguments["text"].as_str().ok_or("text is required")?;
         if is_sub_agent(host.snapshot, caller) {
             return Ok(refused(&words::from_sub_agent(language)).into());
+        }
+        if let Some(reason) = self.reply_cannot_return(caller, arguments, language) {
+            return Ok(refused(&reason).into());
         }
         let reply_to = arguments["reply_to"].as_str().filter(|id| !id.is_empty());
         // Queued by default; a steer goes into the recipient's turn in progress.
@@ -130,8 +134,8 @@ impl Messaging {
         let recipient = party_any(host.snapshot, extras, client, to);
         // One that cannot take it now is refused before anything is queued.
         if let (Value::Bool(false), reason) = self.reachable(
-            client,
-            to,
+            (client, to),
+            By::Agent,
             &self.loaded(),
             (target, host.snapshot),
             language,
@@ -162,7 +166,7 @@ impl Messaging {
         let steer = steer || into_waiting;
         // Another agent's words never read as the user's in the middle of a
         // turn: a steer carries Agent HUD's label even under "Send as me".
-        let (form, ask) = self.shape(arguments, steer);
+        let (form, ask) = self.shape(&caller.client, arguments, steer);
         // A steer the agent chose itself ends with its own last line, which
         // asks for no reply, in place of the reply line.
         let own_steer = steer && self.preferences.steer_on_own;
@@ -175,6 +179,7 @@ impl Messaging {
             client,
             &id,
             reply_to,
+            commit,
             text,
         );
         // What is queued should the waiting turn end before it is steered.

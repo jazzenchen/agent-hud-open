@@ -8,14 +8,17 @@ import { useHUDDepth } from "./lib/use-hud-depth";
  * grows or shrinks never moves what is drawn against the edge. */
 export function HUDCanvas({
   geometry,
+  zoom,
   edge,
   children,
 }: {
+  /** In CSS pixels; `zoom` host points to each (`hud-units`). */
   geometry: NativeHUDGeometry | null;
+  zoom: number;
   edge: HUDEdge;
   children: ReactNode;
 }) {
-  useHUDDepth(edge, Boolean(geometry));
+  useHUDDepth(edge, Boolean(geometry), zoom);
   if (!geometry) return <>{children}</>;
   return (
     <div

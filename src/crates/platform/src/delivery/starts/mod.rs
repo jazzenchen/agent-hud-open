@@ -13,6 +13,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod acp;
 mod clients;
 // Only Windows has a Desktop project catalog on this start route.
 #[cfg(windows)]
@@ -28,18 +29,10 @@ mod runs;
 mod start;
 mod trust;
 mod workspaces;
-use commands::environment;
+pub(super) use commands::environment;
 pub use handoff::ClaudeMove;
-
-/// The clients Agent HUD starts sessions in, in the order they are offered.
-pub const STARTED: [Provider; 6] = [
-    Provider::Claude,
-    Provider::Codex,
-    Provider::Antigravity,
-    Provider::DeepSeek,
-    Provider::Pi,
-    Provider::OpenCode,
-];
+#[cfg(test)]
+pub(super) use offers::started;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -150,6 +143,11 @@ pub struct SessionStarts {
     /// Pi's and OpenCode's command lines as a test names them; none, and
     /// they are looked up on disk at every offer and start (`command`).
     commands: Option<HashMap<Provider, PathBuf>>,
+    /// The clients' ACP servers, shared with sends (`LocalClients::acp`);
+    /// none, and no session is offered or started over ACP.
+    acp: Option<super::acp::AcpDriver>,
+    /// What Agent HUD has closed; tests of closed code open it.
+    access: Access,
 }
 impl SessionStarts {
     pub fn new(config: StartConfig, receipts: PathBuf) -> Result<Self> {
@@ -181,6 +179,8 @@ impl SessionStarts {
             codex_projects: Default::default(),
             deepseek: None,
             commands: None,
+            acp: None,
+            access: Access::BUILT_IN,
         })
     }
     /// Harness sessions start through Agent HUD's plugin and the folder it
@@ -189,14 +189,11 @@ impl SessionStarts {
         self.deepseek = channel;
         self
     }
-    /// Whether a Harness session can start now: the plugin is installed, and
-    /// a Harness host runs it or the Desktop app is there to open.
-    pub(super) fn starts_deepseek(&self) -> bool {
-        self.deepseek.as_ref().is_some_and(|channel| {
-            channel.installed()
-                && (channel.hosted(std::time::SystemTime::now())
-                    || self.desktop(Provider::DeepSeek))
-        })
+    /// Tests run the code behind a closed use; the app never does.
+    #[cfg(any(test, feature = "fixtures"))]
+    pub fn with_access(mut self, access: Access) -> Self {
+        self.access = access;
+        self
     }
     /// Tests look for desktop apps in fixture folders instead of this computer's.
     #[cfg(any(test, feature = "fixtures"))]

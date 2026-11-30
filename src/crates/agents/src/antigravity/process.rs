@@ -148,6 +148,7 @@ mod tests {
         installed_path: Option<&str>,
     ) -> Origin {
         let mut ancestors = vec![Ancestor {
+            pid: None,
             executable: executable.into(),
             resolved: Some(executable.into()),
             arguments: arguments.iter().map(|s| (*s).to_owned()).collect(),
@@ -166,6 +167,7 @@ mod tests {
             ancestors: &ancestors,
             env: &env,
             installed: &installed,
+            system: &crate::process::Unread,
         };
         origin(&caller, "conv-1")
     }

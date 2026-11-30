@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { geometryToPage, useHUDZoom } from "./hud-units";
 
 export interface NativeRect {
   x: number;
@@ -49,7 +50,10 @@ const preview: NativeHUDMonitor = {
 };
 
 /** The connected screens and their HUD geometry. The app measures them and
- * tells every active window; `ownScreenId` limits a HUD to its own screen. */
+ * tells every active window; `ownScreenId` limits a HUD to its own screen.
+ * A HUD's own geometry comes in its page's CSS pixels, and `zoom` is how many
+ * of the host's points one of them covers (`hud-units`); monitors stay as
+ * measured. */
 export function useHUDGeometry(ownScreenId?: string, enabled = true) {
   const [geometries, setGeometries] = useState<
     Record<string, NativeHUDGeometry>
@@ -137,5 +141,20 @@ export function useHUDGeometry(ownScreenId?: string, enabled = true) {
       void monitorSubscription.then((unlisten) => unlisten());
     };
   }, [ownScreenId, enabled]);
-  return { geometries, monitors };
+  const own =
+    ownScreenId === undefined ? null : (geometries[ownScreenId] ?? null);
+  const zoom = useHUDZoom(own);
+  const pageGeometries = useMemo(
+    () =>
+      zoom === 1
+        ? geometries
+        : Object.fromEntries(
+            Object.entries(geometries).map(([id, geometry]) => [
+              id,
+              geometryToPage(geometry, zoom),
+            ]),
+          ),
+    [geometries, zoom],
+  );
+  return { geometries: pageGeometries, monitors, zoom };
 }
