@@ -67,7 +67,7 @@ export function SmallHUDPreview({
       ? Math.min(1, (stageWidth - margin * 2) / Math.max(metrics.width, 1))
       : 1;
   return (
-    <div style={{ padding: "12px 14px" }}>
+    <div style={{ padding: "12px var(--settings-inset, 14px)" }}>
       <div
         ref={stage}
         aria-hidden="true"

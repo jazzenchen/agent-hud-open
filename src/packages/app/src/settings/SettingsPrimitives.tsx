@@ -33,9 +33,10 @@ export function Page({ children }: { children: ReactNode }) {
   return <div className="settings-page">{children}</div>;
 }
 
-/** A heading over a card of rows. `action` sits at the heading's right (a
- * count, a Refresh button); `footer` is a short note under the card. With
- * `plain` the children go under the heading without a card. */
+/** A heading over a card of rows, or beside it in a wide window. `action`
+ * sits at the heading's right, or under it there (a count, a Refresh
+ * button); `footer` is a short note under the card. With `plain` the
+ * children go without a card. */
 export function Section({
   title,
   subtitle,
@@ -65,8 +66,10 @@ export function Section({
           {action && <div className="settings-section-action">{action}</div>}
         </header>
       )}
-      {plain ? children : <div className="settings-card">{children}</div>}
-      {footer && <Footnote>{footer}</Footnote>}
+      <div className="settings-section-body">
+        {plain ? children : <div className="settings-card">{children}</div>}
+        {footer && <Footnote>{footer}</Footnote>}
+      </div>
     </section>
   );
 }

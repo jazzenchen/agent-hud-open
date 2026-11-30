@@ -22,6 +22,12 @@
   gap: 8px;
   min-width: 0;
 }
+.settings-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
 .settings-section-header {
   display: flex;
   align-items: flex-end;
@@ -68,8 +74,8 @@
   content: "";
   position: absolute;
   top: 0;
-  left: 14px;
-  right: 14px;
+  left: var(--settings-inset, 14px);
+  right: var(--settings-inset, 14px);
   height: 1px;
   background: var(--border);
   pointer-events: none;
@@ -565,9 +571,6 @@
   height: 100vh;
   --settings-column: 640px;
 }
-.apple-content.is-wide {
-  --settings-column: 920px;
-}
 /* The header and the page share one column, so their left edges line up. */
 .settings-column {
   width: 100%;
@@ -577,6 +580,9 @@
 .settings-header {
   flex-shrink: 0;
   padding: 22px 24px 16px;
+  /* As wide as what scrolls under it, whose scroll bar takes some room. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 .settings-header h1 {
   margin: 0;
@@ -594,5 +600,106 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 4px 24px 32px;
+}
+
+/* A larger window gives the page room, never larger type: the type scale is
+   the same at every size. These rules stay inside the page
+   (.settings-pane-content), so dialogs keep their own spacing. The window
+   opens at 960 px, below both steps.
+   First step: a wider column, taller rows, more air between sections. */
+@media (min-width: 1040px) {
+  .apple-content {
+    --settings-column: 720px;
+    --settings-inset: 18px;
+  }
+  .settings-header {
+    padding: 34px 40px 24px;
+  }
+  .settings-scroll {
+    padding: 4px 40px 56px;
+  }
+  .settings-pane-content :is(.settings-page, .agents-detail-rest) {
+    gap: 32px;
+  }
+  .settings-pane-content > .settings-page + .settings-page {
+    margin-top: 32px;
+  }
+  .settings-pane-content :is(.settings-section, .settings-section-body) {
+    gap: 10px;
+  }
+  .settings-pane-content .settings-row {
+    min-height: 54px;
+    padding: 12px 18px;
+  }
+  .settings-pane-content .settings-row-text {
+    gap: 3px;
+  }
+  .settings-pane-content
+    :is(.settings-field, .settings-more, .settings-card > .settings-notice) {
+    padding: 12px 18px;
+  }
+  .settings-pane-content .settings-collapsible-header {
+    min-height: 54px;
+    padding: 12px 18px 12px 14px;
+  }
+  .settings-pane-content :is(.agents-row, .agents-row-group) {
+    min-height: 46px;
+    padding-inline: 18px;
+  }
+}
+
+/* Second step: each section's heading stands in a column of its own beside
+   its card, and stays in view while a long card scrolls past. What has no
+   heading keeps to the cards' column, so every card shares one left edge; a
+   page with no heading at all has no use for that column and takes it too. */
+@media (min-width: 1280px) {
+  .apple-content {
+    --settings-column: 1000px;
+    --settings-heading: 220px;
+    --settings-gutter: 40px;
+  }
+  .settings-pane-content :is(.settings-page, .agents-detail-rest) {
+    gap: 40px;
+  }
+  .settings-pane-content > .settings-page + .settings-page {
+    margin-top: 40px;
+  }
+  .settings-pane-content:has(.settings-section-header h2) .settings-section {
+    display: grid;
+    grid-template-columns: var(--settings-heading) minmax(0, 1fr);
+    column-gap: var(--settings-gutter);
+    align-items: start;
+  }
+  .settings-pane-content:has(.settings-section-header h2)
+    .settings-section-body {
+    grid-column: 2;
+  }
+  .settings-pane-content:has(.settings-section-header h2)
+    .settings-section-header {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 12px 0 0;
+  }
+  .settings-pane-content:has(.settings-section-header h2)
+    .settings-section-action {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+  .settings-pane-content:has(.settings-section-header h2)
+    :is(.settings-page, .agents-detail-rest)
+    > :is(
+      .settings-notice,
+      .settings-footnote,
+      .settings-card,
+      .agents-rows,
+      .agents-missing
+    ) {
+    margin-left: calc(var(--settings-heading) + var(--settings-gutter));
+  }
 }
