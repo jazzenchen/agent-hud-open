@@ -94,6 +94,9 @@ pub struct Message {
     /// sender's behalf; it is no pass of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<String>,
+    /// The verified callback and workspace from a MausBot assignment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) mausbot_route: Option<super::mausbot::Route>,
 }
 impl Message {
     /// Its turn ended with no reply and the follow-up is still to send.
@@ -172,6 +175,11 @@ impl Journal {
         self.messages
             .iter()
             .filter(|message| {
+                if message.to.client == super::mausbot::CLIENT
+                    && matches!(message.state.as_str(), "refused" | "uncertain")
+                {
+                    return false;
+                }
                 message
                     .reply_to
                     .as_deref()

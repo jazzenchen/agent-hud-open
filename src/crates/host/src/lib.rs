@@ -19,6 +19,7 @@ pub mod extension;
 mod hud;
 mod inspect;
 mod instance;
+mod mausbot;
 mod mcp_clients;
 mod messages;
 mod phones;
@@ -114,6 +115,7 @@ pub fn run_with_options(
                 appearance::window_appearance,
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
+                mausbot::native_mausbot,
                 claude_plugin::native_claude_plugin,
                 deepseek_plugin::native_deepseek_plugin,
                 picture::picture_payload,
@@ -162,6 +164,7 @@ pub fn run_with_options(
             }
             app.manage(system::System::new(app.config().identifier.clone()));
             app.manage(mcp_clients::Clients::default());
+            app.manage(mausbot::MausBot::default());
             app.manage(claude_plugin::ClaudePlugin::new(
                 extension
                     .as_ref()

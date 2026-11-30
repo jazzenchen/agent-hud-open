@@ -151,3 +151,9 @@ The 18 sprites Clawd plays on Claude's marks are copied unchanged into Sources/A
 Copyright (c) Anthropic PBC. All rights reserved.
 
 The sprites are Anthropic's artwork and are not covered by this repository's license.
+
+OpenMausBot SupaMaus artwork
+Source: OpenMausBot 0.1.187 Windows distribution (resources/ui/app-icon-192.png and resources/ui/app-icon.svg), https://github.com/milind-soni/OpenMausBot/releases/tag/v0.1.187
+Copyright 2026 Milind Soni and OpenMausBot contributors.
+Licensed under the Apache License, Version 2.0; the full text is this repository's LICENSE.
+mausbot.png is the unmodified app icon. mausbot-mark.png is adapted from the app icon's original cursor path and gradient by removing the black tile and rasterizing its full foreground. The design identifies the OpenMausBot integration.

@@ -48,6 +48,33 @@ pub(crate) fn log_session(log: &Log, now: i64, subagents_at: Option<i64>) -> Val
 }
 
 impl AgentHudCore {
+    fn desktop_session_rows(&self, scope: &str, now: i64) -> Vec<Value> {
+        let max_age = if scope == "active" { 1 } else { 7 };
+        let in_scope = |row: &Value, time_field: &str| {
+            scope == "all"
+                || row[time_field]
+                    .as_str()
+                    .and_then(metering::date_ms)
+                    .is_some_and(|at| at >= now - max_age * 86_400_000)
+        };
+        let mut rows = if self.client_on(agent_hud_agents::split::CLAUDE_DESKTOP) {
+            self.claude_project_rows()
+                .into_iter()
+                .filter(|row| in_scope(row, "lastMessageAt"))
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        rows.extend(
+            self.mausbot
+                .sessions
+                .iter()
+                .filter(|row| in_scope(row, "updatedAt"))
+                .cloned(),
+        );
+        rows
+    }
+
     pub(super) fn refresh_sessions_revision(&mut self, now: i64) {
         self.ensure_usage_projection();
         self.requests.expire(now);

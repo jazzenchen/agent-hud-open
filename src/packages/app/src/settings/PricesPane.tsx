@@ -90,7 +90,8 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
     groups.set(row.client, [...(groups.get(row.client) ?? []), row]);
   const modelRow = (row: PriceRow) => {
     const [label, tone] = origin(row);
-    const custom = customPrices[row.model] ?? null;
+    const key = row.customKey ?? row.model;
+    const custom = customPrices[key] ?? null;
     return (
       <Fragment key={row.id}>
         <Row title={row.name} detail={facts(row)}>
@@ -109,8 +110,8 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
             t={t}
             onSave={async (price) => {
               const next = { ...customPrices };
-              if (price) next[row.model] = price;
-              else delete next[row.model];
+              if (price) next[key] = price;
+              else delete next[key];
               if (await save("customPrices", next)) setEditing(null);
             }}
             onCancel={() => setEditing(null)}

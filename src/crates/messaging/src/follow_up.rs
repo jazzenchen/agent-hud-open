@@ -46,7 +46,8 @@ impl Messaging {
                 && !message.to.session_id.is_empty()
                 && !matches!(message.state.as_str(), "refused" | "expired" | "uncertain")
                 && self.allows(&message.to.client)
-                && self.takes_replies(&message.from.client);
+                && self.takes_replies(&message.from.client)
+                && self.mausbot_route_enabled(message);
             if message.follow_up_due() {
                 let waited = now - message.ended_at_ms.unwrap_or(now);
                 if !owed || waited > FOLLOW_UP_LATEST_MS {
@@ -203,6 +204,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: Some(message.id.clone()),
+            mausbot_route: message.mausbot_route.clone(),
         };
         deliver::Pending {
             work: deliver::Work::Send {

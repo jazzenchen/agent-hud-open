@@ -103,17 +103,19 @@ pub(super) fn build(
             selected
         };
         let price_tokens = crate::metering::price_tokens(priced);
-        let cost = if priced.total() > 0 {
-            pricing::cost_at(
+        let cost = match bucket.reported_cost {
+            Some(usd) if priced == bucket.tokens => {
+                Some(pricing::ModelCost::new("USD", (usd * 1e12).round() as i128))
+            }
+            None if priced.total() > 0 => pricing::cost_at(
                 &bucket.source,
                 &bucket.model,
                 &price_tokens,
                 false,
                 *region,
                 Some(bucket.at),
-            )
-        } else {
-            None
+            ),
+            _ => None,
         };
         for (index, (_, start)) in period_ranges.iter().enumerate() {
             if overlaps(bucket.at, *start, query.to) {
@@ -180,7 +182,9 @@ pub(super) fn build(
                 .collect::<BTreeMap<_, _>>();
             let session_rows = sessions
                 .iter()
-                .filter(|((source, _), _)| source == id)
+                .filter(|((source, path), _)| {
+                    source == id && (*source != crate::mausbot::SOURCE || metadata(path).is_some())
+                })
                 .map(|((_, path), value)| (path, value))
                 .collect::<Vec<_>>();
             let top = ranked(session_rows)

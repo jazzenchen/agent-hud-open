@@ -25,6 +25,7 @@ import { AgentList } from "./AgentList";
 import { AgentDetail } from "./AgentDetail";
 import { FeaturesSection } from "./FeaturesSection";
 import { GroupDetail } from "./GroupDetail";
+import { MausBotDetail } from "./mausbot/Detail";
 import "./agents.css";
 
 export interface AgentsPageProps {
@@ -109,7 +110,19 @@ export default function AgentsPage({
 
   return (
     <div className="agents-page" ref={page}>
-      {client && source ? (
+      {view.kind === "client" && view.id === "mausbot" ? (
+        <MausBotDetail
+          back={back}
+          active={active ?? true}
+          messaging={snapshot.settings.agentMessages === true}
+          live={
+            preferences.mausbot?.live ?? snapshot.settings.liveStatus !== false
+          }
+          reminders={preferences.mausbot?.reminders !== false}
+          onLive={(live) => onPreferences("mausbot", { live })}
+          onReminders={(reminders) => onPreferences("mausbot", { reminders })}
+        />
+      ) : client && source ? (
         // Keyed by client, so a draft or an error never carries over.
         <AgentDetail
           key={client.id}

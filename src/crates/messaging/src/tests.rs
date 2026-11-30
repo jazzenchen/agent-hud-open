@@ -19,6 +19,8 @@ use std::{
     time::Duration,
 };
 
+mod mausbot_automatic;
+
 const CLAUDE: &str = "aaaaaaaa-0000-4000-8000-000000000001";
 const CODEX: &str = "01a15f67-4833-71d2-a814-f2e9a74312c1";
 const QUIET: &str = "aaaaaaaa-0000-4000-8000-000000000002";

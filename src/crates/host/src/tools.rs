@@ -162,12 +162,20 @@ fn handle(
         }
         let plugin = app.state::<super::deepseek_plugin::DeepSeekPlugin>();
         let data = agent_hud_runtime::local_tools_directory().ok();
-        let params = with_caller(
+        let mut params = with_caller(
             (plugin.channel(), data.as_deref()),
             published.as_deref(),
             params,
             std::time::SystemTime::now(),
         );
+        let pairing = data
+            .as_deref()
+            .map(agent_hud_messaging::mausbot::pairing_path);
+        if let Some(reply) =
+            agent_hud_messaging::mausbot::authenticate(&mut params, pairing.as_deref())?
+        {
+            return Ok(reply);
+        }
         return owners
             .messages
             .get()

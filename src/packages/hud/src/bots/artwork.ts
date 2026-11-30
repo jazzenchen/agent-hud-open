@@ -10,7 +10,10 @@ export function loadArtwork(
 ): Promise<HTMLCanvasElement | null> {
   const artwork = agentArtwork(key, light);
   if (!artwork) return Promise.resolve(null);
-  const url = artwork.url;
+  const url =
+    key === "mausbot"
+      ? new URL("../assets/mausbot-mark.png", import.meta.url).href
+      : artwork.url;
   let loading = images.get(url);
   if (!loading) {
     loading = new Promise((resolve, reject) => {

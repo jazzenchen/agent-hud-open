@@ -21,7 +21,7 @@ fn chart_parts(tokens: Usage) -> (u64, u64, u64) {
 
 /// One chart entry: a turn or a 15-minute period, its tokens in the chart's
 /// parts (`chart_parts`) and by kind.
-fn entry(id: String, index: usize, start: i64, tokens: Usage) -> Value {
+pub(crate) fn entry(id: String, index: usize, start: i64, tokens: Usage) -> Value {
     let (input, output, cache) = chart_parts(tokens);
     json!({
         "id": id,

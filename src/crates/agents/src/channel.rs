@@ -12,6 +12,10 @@ pub enum Carries {
     Requests,
     /// The account's quota.
     Quota,
+    /// Session activity and metadata.
+    Sessions,
+    /// Messages delivered to conversations.
+    Messages,
 }
 
 pub struct Channel {

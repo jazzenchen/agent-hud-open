@@ -39,6 +39,12 @@ impl Origin {
 /// service. None when nothing prices it.
 pub(super) fn quote(consumer: &str, region: Region) -> Option<(Origin, Quote)> {
     use agent_hud_agents::endpoints::{host_kind, HostKind};
+    // MausBot's model name is a route label from its own runtime. The owner
+    // sets its price by the full consumer ID to keep other clients isolated.
+    if consumer.starts_with(crate::mausbot::PRICE_PREFIX) {
+        let (currency, rates) = overrides(|held| held.user.custom.get(consumer).cloned())?;
+        return Some((Origin::Custom, Quote::Flat(currency, rates)));
+    }
     let (base, route) = consumer
         .split_once('#')
         .map_or((consumer, None), |(base, route)| (base, Some(route)));

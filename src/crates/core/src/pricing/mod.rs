@@ -43,7 +43,7 @@ pub struct ModelCost {
 }
 
 impl ModelCost {
-    fn new(currency: &str, amount_pico: i128) -> Self {
+    pub(crate) fn new(currency: &str, amount_pico: i128) -> Self {
         Self {
             currency: currency.into(),
             amount: amount_pico as f64 / PICOS_PER_UNIT,

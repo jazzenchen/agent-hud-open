@@ -33,6 +33,9 @@ impl AgentHudCore {
         let logs = self.listed_sessions();
         let selected = logs.iter().copied().find(|log| log.id == id);
         let Some(selected) = selected else {
+            if let Some(detail) = self.mausbot.detail(id, params["turn"].as_str()) {
+                return Ok(detail);
+            }
             if let Some(detail) = self.claude_project_detail(id, now) {
                 return Ok(detail);
             }

@@ -222,7 +222,8 @@ impl crate::AgentHudCore {
         // Sessions are presented as of the pass; what follows is as of now.
         let presented_at = now;
         let now = wall_clock_ms();
-        let sessions = self.session_rows(presented_at, now, at);
+        let mut sessions = self.session_rows(presented_at, now, at);
+        sessions.extend(self.mausbot.sessions.iter().cloned());
         let approvals = self.answered_here(self.requests.views(now), &sessions);
         let providers = self.provider_rows(at);
         let clients = self.client_rows(&providers, at);

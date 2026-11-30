@@ -85,7 +85,14 @@ impl AgentHudCore {
                     .iter()
                     .find(|provider| provider["id"] == agent.id)
                     .is_some_and(|provider| provider["detected"] == true);
-                rows.push(row(agent.id, agent.name, detected));
+                let mut client = row(agent.id, agent.name, detected);
+                if agent.id == crate::mausbot::SOURCE {
+                    client["enabled"] = json!(self.mausbot.enabled);
+                    if !self.mausbot.detected {
+                        client["features"] = json!([]);
+                    }
+                }
+                rows.push(client);
                 continue;
             }
             for client in family {

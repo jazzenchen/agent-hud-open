@@ -76,7 +76,12 @@ impl Messaging {
             }
             if found.answer.is_some() {
                 message.answered = true;
-                flights.push(message.clone());
+                // A MausBot assignment returns only through its explicit task callback.
+                if message.from.client == mausbot::CLIENT {
+                    changed = true;
+                } else {
+                    flights.push(message.clone());
+                }
                 continue;
             }
             // Nothing to read a minute after its own turn ended (when that

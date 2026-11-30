@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type {
+  StatisticsCost,
   StatisticsProvider,
   StatisticsResponse,
 } from "@agent-hud/protocol";
+import { moneyShort } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { compact, plain, type StatsTheme } from "../StatsTheme";
 import { costShort } from "../cost-text";
@@ -44,6 +46,16 @@ export function AgentBreakdown({
     (provider) => provider.id === (agent ?? open),
   );
   const total = Math.max(1, data?.totals.selectedTokens ?? 0);
+  const cost = (source: string | undefined, value: StatisticsCost | null) => {
+    if (source !== "mausbot") return costShort(value, language);
+    const amounts = Object.entries(value?.amounts ?? {});
+    if (!amounts.length) return t("No amount data");
+    return (
+      amounts
+        .map(([code, amount]) => moneyShort(amount, code, language))
+        .join(" · ") + (value?.unpricedTokens ? "+" : "")
+    );
+  };
   const sessions = (count: number | undefined) =>
     count === undefined ? "" : ` · ${t("{{count}} sessions", { count })}`;
   // An agent's models in its colour, a step lighter each, largest first.
@@ -57,7 +69,7 @@ export function AgentBreakdown({
           name: model.name,
           value: model.selectedTokens,
           color: `color-mix(in srgb, ${agentColor(opened.id)} ${100 - index * 15}%, ${ground})`,
-          detail: costShort(model.cost, language),
+          detail: cost(opened.id, model.cost),
         }))
     : [];
   const parts = opened
@@ -146,9 +158,9 @@ export function AgentBreakdown({
                 format={(value) => compact(Math.round(value))}
               />
             }
-            caption={costShort(
+            caption={cost(
+              opened?.id,
               opened ? opened.cost : (data?.totals.cost ?? null),
-              language,
             )}
             theme={theme}
           />
@@ -197,7 +209,7 @@ export function AgentBreakdown({
                           format={(value) => compact(Math.round(value))}
                         />
                       }
-                      detail={`${costShort(provider.cost, language)}${sessions(provider.sessionCount)}`}
+                      detail={`${cost(provider.id, provider.cost)}${sessions(provider.sessionCount)}`}
                       logo
                       hovered={hovered}
                       setHovered={setHovered}

@@ -234,6 +234,8 @@ export function SessionRow({
             )
           ) : money.value !== null ? (
             <Tween value={money.value} format={moneyAt(money, language)} />
+          ) : session.source === "mausbot" ? (
+            t("No amount data")
           ) : (
             moneyText(money, language)
           )}

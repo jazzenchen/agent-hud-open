@@ -28,7 +28,12 @@ fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> 
         if (hooks_ask || channel_asks) && open(Use::Requests) {
             can.push("answer");
         }
-        if crate::delivery::takes_messages_on(agent.id, os) && open(Use::Messages) {
+        let channel_talks = agent.channel.is_some_and(|channel| {
+            channel.runs_on(os) && channel.carries.contains(&Carries::Messages)
+        });
+        if (channel_talks || crate::delivery::takes_messages_on(agent.id, os))
+            && open(Use::Messages)
+        {
             can.push("talk");
         }
         let tools = match agent.id {

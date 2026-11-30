@@ -10,6 +10,13 @@ import {
   launchedBy,
   type HostTool,
 } from "./host-tools.ts";
+import {
+  MAUSBOT_CONTEXT,
+  mausbotCall,
+  mausbotRelay,
+  mausbotTools,
+  rememberMausBotContext,
+} from "./mausbot.ts";
 import { engine, guarded } from "./reply.ts";
 import {
   checkedByTheApp,
@@ -39,7 +46,8 @@ const hostInterval =
 
 serveStdio(() => {
   const server = new McpServer({ name: "agent-hud", version: "0.1.0" });
-  server.registerTool(
+  const generalTools = mausbotRelay ? null : server;
+  generalTools?.registerTool(
     "get_hud",
     {
       description:
@@ -49,7 +57,7 @@ serveStdio(() => {
     },
     (params) => guarded("get_hud", params),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "draft_hud",
     {
       description:
@@ -59,7 +67,7 @@ serveStdio(() => {
     },
     (params) => guarded("draft_hud", params as Record<string, unknown>),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "discard_hud_draft",
     {
       description:
@@ -69,7 +77,7 @@ serveStdio(() => {
     },
     (params) => guarded("discard_hud_draft", params),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "finish_hud_edit",
     {
       description:
@@ -79,7 +87,7 @@ serveStdio(() => {
     },
     (params) => guarded("finish_hud_edit", params),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "get_hud_screenshot",
     {
       description:
@@ -95,7 +103,7 @@ serveStdio(() => {
     },
     (params) => guarded("get_hud_screenshot", params),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "hud_snapshot",
     {
       description:
@@ -105,7 +113,7 @@ serveStdio(() => {
     },
     () => guarded("snapshot"),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "hud_refresh",
     {
       description:
@@ -115,7 +123,7 @@ serveStdio(() => {
     },
     () => guarded("refresh"),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "hud_session",
     {
       description:
@@ -129,7 +137,7 @@ serveStdio(() => {
     },
     (params) => guarded("session_detail", params),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "hud_sessions",
     {
       description:
@@ -154,7 +162,7 @@ serveStdio(() => {
     },
     (query) => guarded("sessions", query),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "hud_statistics",
     {
       description:
@@ -201,7 +209,7 @@ serveStdio(() => {
     },
     (query) => guarded("statistics", query),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "hud_capabilities",
     {
       description:
@@ -216,7 +224,7 @@ serveStdio(() => {
         capabilities: snapshot.capabilities,
       })),
   );
-  server.registerTool(
+  generalTools?.registerTool(
     "hud_set_preference",
     {
       description:
@@ -235,13 +243,14 @@ serveStdio(() => {
   >();
   /** Lists exactly `tools` of the host's, adding, replacing and removing as they changed. */
   const host = (tools: HostTool[]) => {
-    const wanted = new Map(tools.map((tool) => [tool.name, tool]));
+    const relayTools = mausbotTools(tools);
+    const wanted = new Map(relayTools.map((tool) => [tool.name, tool]));
     for (const [name, entry] of hosted)
       if (JSON.stringify(wanted.get(name)) !== JSON.stringify(entry.tool)) {
         entry.registered.remove();
         hosted.delete(name);
       }
-    for (const tool of tools) {
+    for (const tool of relayTools) {
       if (hosted.has(tool.name)) continue;
       try {
         const registered = server.registerTool(
@@ -254,26 +263,27 @@ serveStdio(() => {
               : { ...localWrite, idempotentHint: false },
           },
           (params, context) => {
-            const named = caller(
-              context.mcpReq._meta as Record<string, unknown> | undefined,
-            );
+            const name = tool.name;
+            const origin = mausbotRelay
+              ? mausbotCall(name, params)
+              : {
+                  arguments: params,
+                  caller: caller(
+                    context.mcpReq._meta as Record<string, unknown> | undefined,
+                  ),
+                  parent: launchedBy,
+                };
             return guarded(
               "host_tool",
               {
-                name: tool.name,
-                arguments: params,
-                caller: named,
-                // Always, so the app can tell a client its hooks name (TRAE,
-                // Kimi, ...) or a Harness host its plugin noted from Claude
-                // Code's session id inherited through the environment by an
-                // agent or app started inside Claude Code.
-                parent: launchedBy,
+                name,
+                ...origin,
                 // A call that sends gets a name of its own: when its answer
                 // does not come in time the engine asks the app what became
                 // of it, and the app never sends for one name twice.
                 ...(tool.readOnly ? {} : { call: randomUUID() }),
               },
-              undefined,
+              name === MAUSBOT_CONTEXT ? rememberMausBotContext : undefined,
               tool.readOnly ? undefined : SEND_WAIT_MS,
             );
           },

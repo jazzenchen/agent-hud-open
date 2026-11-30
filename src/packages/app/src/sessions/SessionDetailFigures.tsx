@@ -50,6 +50,7 @@ export function DetailFigures({
   // A priced account's own estimate comes first, as Open's SessionMoney.
   const account = session.accountCost !== undefined;
   const money = sessionMoney(session);
+  const mausbot = session.source === "mausbot";
   const unpricedModels = (detail?.models ?? [])
     .filter((model) => model.priced === false)
     .map((model) => model.name ?? model.id ?? "")
@@ -98,22 +99,30 @@ export function DetailFigures({
           title: t("Cost"),
           value:
             money.value === null ? (
-              "—"
+              mausbot ? (
+                t("No amount data")
+              ) : (
+                "—"
+              )
             ) : (
               <Tween value={money.value} format={moneyAt(money, language)} />
             ),
           note:
             money.value === null
               ? "—"
-              : money.unpriced > 0
-                ? t("Partial · at API prices")
-                : t("At API prices"),
-          help: unpriced
-            ? t("{{listPrice}}. {{unpriced}}", {
-                listPrice: listPriceHelp,
-                unpriced,
-              })
-            : listPriceHelp,
+              : mausbot
+                ? t("Recorded cost")
+                : money.unpriced > 0
+                  ? t("Partial · at API prices")
+                  : t("At API prices"),
+          help: mausbot
+            ? undefined
+            : unpriced
+              ? t("{{listPrice}}. {{unpriced}}", {
+                  listPrice: listPriceHelp,
+                  unpriced,
+                })
+              : listPriceHelp,
         },
     ...(credits
       ? [

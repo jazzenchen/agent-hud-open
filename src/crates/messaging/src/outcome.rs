@@ -58,6 +58,54 @@ pub(crate) fn delivered_or_refused(state: DeliveryState) -> &'static str {
     }
 }
 
+/// What a sending call answered when it sent `message`, as it stands now.
+pub(crate) fn receipt(message: &Message) -> Value {
+    let mut answer = json!({
+        "state": message.state,
+        "reason": message.reason,
+    });
+    if message.kind == Kind::Start {
+        answer["sessionId"] = match message.to.session_id.as_str() {
+            "" => Value::Null,
+            session => session.into(),
+        };
+    }
+    if let Some(route) = &message.mausbot_route {
+        answer["messageId"] = json!(message.id);
+        answer["mausbot"] = json!({"origin":message.from.session_id,"reply":route.reply});
+    }
+    answer
+}
+
+/// What a sending call tells its agent: `delivered` true once Agent HUD
+/// handed the words over (queued, steered, or a session started with them),
+/// with a reason when they still wait for the client to open the session,
+/// false with the reason when nothing was sent, null with the reason when the
+/// client may have taken them without saying so. A started session's id when
+/// known. When the other side answers is its own affair: nothing here waits
+/// for it or reads it.
+pub(crate) fn handed(result: Value) -> Value {
+    let delivered = match result["state"].as_str() {
+        Some("refused") => Value::Bool(false),
+        Some("uncertain") => Value::Null,
+        _ => Value::Bool(true),
+    };
+    let mut answer = json!({ "delivered": delivered });
+    // A queued message that waits for its client to open the session says
+    // so, as a refused or uncertain one says why (Open #154).
+    if !result["reason"].is_null() {
+        answer["reason"] = result["reason"].clone();
+    }
+    if !result["sessionId"].is_null() {
+        answer["sessionId"] = result["sessionId"].clone();
+    }
+    if !result["mausbot"].is_null() {
+        answer["messageId"] = result["messageId"].clone();
+        answer["mausbot"] = result["mausbot"].clone();
+    }
+    answer
+}
+
 /// The journal's state and reason for a send's receipt.
 pub(crate) fn send_outcome(
     receipt: &std::result::Result<agent_hud_platform::delivery::Receipt, String>,

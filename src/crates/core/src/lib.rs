@@ -34,6 +34,7 @@ mod ingestion;
 mod island_events;
 mod legacy;
 mod log_files;
+pub mod mausbot;
 mod plan_value;
 mod presentation;
 mod prices;
@@ -109,6 +110,7 @@ pub struct AgentHudCore {
     conversations: compressed::Archives,
     conversation_context: conversation::Contexts,
     sessions_revision: u64,
+    mausbot: mausbot::Data,
     sessions_fingerprint: Option<u64>,
     /// What the session fingerprint was last worked out from, and when.
     sessions_checked: Option<((u64, u64, u64, u64), i64)>,
@@ -248,6 +250,7 @@ impl AgentHudCore {
             conversations: compressed::Archives::default(),
             conversation_context: conversation::Contexts::default(),
             sessions_revision: 0,
+            mausbot: Default::default(),
             sessions_fingerprint: None,
             sessions_checked: None,
             listed_rows: None,

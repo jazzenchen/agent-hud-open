@@ -255,6 +255,7 @@ fn vendor_name(source: &str) -> String {
         "deepseek" => "DeepSeek",
         "grok" => "Grok",
         "grok-bot" => "Grok Bot",
+        "mausbot" => "MausBot",
         "cursor" => "Cursor",
         "opencode" => "OpenCode",
         "kimi" => "Kimi",

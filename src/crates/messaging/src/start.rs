@@ -20,6 +20,18 @@ impl Messaging {
         if let Some(reason) = self.closed(client, Use::Starts, By::Agent, language) {
             return Ok(refused(&reason).into());
         }
+        if self.mausbot_assignment(caller, host) {
+            return Ok(refused(mausbot::WORKER_REPLY_ONLY).into());
+        }
+        let mut route = mausbot::route(caller, arguments);
+        let mausbot_folder = route.as_ref().and_then(|route| route.folder.as_deref());
+        let from_mausbot = route.is_some();
+        if from_mausbot && !mausbot::worker(client) {
+            return Ok(refused(
+                "MausBot starts sessions in Codex, Antigravity or DeepSeek Harness",
+            )
+            .into());
+        }
         if !Provider::parse(client).is_some_and(|p| p.abilities().starts == Starts::Agents) {
             return Ok(refused(&words::other_client(language)).into());
         }
@@ -50,10 +62,10 @@ impl Messaging {
             },
         };
         let provider = provider(client);
-        let offers = self
+        let mut offers = self
             .starts
             .offers_by(&all_sessions(host.snapshot), By::Agent);
-        let Some(offer) = offers.iter().find(|offer| offer.provider == provider) else {
+        let Some(offer) = offers.iter_mut().find(|offer| offer.provider == provider) else {
             return Ok(refused(&if client == "deepseek" {
                 words::deepseek_cannot_start(language)
             } else {
@@ -61,13 +73,33 @@ impl Messaging {
             })
             .into());
         };
-        let folder = match arguments["folder"].as_str() {
-            Some(folder) => folder.to_owned(),
-            None => find_in(host.snapshot, &caller.client, &caller.session_id)
-                .and_then(|session| session["cwd"].as_str())
-                .and_then(|cwd| self.starts.offered_folder(cwd))
-                .unwrap_or_default(),
-        };
+        let folder =
+            if let Some(folder) = mausbot_folder.filter(|folder| !folder.as_os_str().is_empty()) {
+                let Some(folder) = self.starts.exact_start_folder(folder) else {
+                    return Ok(refused(
+                    "The workspace is unavailable or this client starts it in a different folder",
+                )
+                .into());
+                };
+                if !offer.folders.contains(&folder) {
+                    offer.folders.push(folder.clone());
+                }
+                folder
+            } else if from_mausbot {
+                if mausbot_folder.is_some() {
+                    String::new()
+                } else {
+                    offer.folders.first().cloned().unwrap_or_default()
+                }
+            } else {
+                match arguments["folder"].as_str() {
+                    Some(folder) => folder.to_owned(),
+                    None => find_in(host.snapshot, &caller.client, &caller.session_id)
+                        .and_then(|session| session["cwd"].as_str())
+                        .and_then(|cwd| self.starts.offered_folder(cwd))
+                        .unwrap_or_default(),
+                }
+            };
         let offered = if folder.is_empty() {
             offer.without_folder
         } else {
@@ -92,10 +124,17 @@ impl Messaging {
             return Ok(refused(&words::limit(language, limit)).into());
         }
         let id = message_id();
-        let (form, ask) = self.shape(&caller.client, arguments, false);
+        let (form, ask) = if from_mausbot {
+            (PromptForm::Labelled, arguments["require_reply"] != false)
+        } else {
+            self.shape(&caller.client, arguments, false)
+        };
         let from = party(host.snapshot, &caller.client, &caller.session_id);
         let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();
+        if let Some(route) = &mut route {
+            route.folder = self.starts.resolve_offered_folder(&folder);
+        }
         let request = StartRequest {
             provider,
             request_id: request_id.clone(),
@@ -130,6 +169,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
+            mausbot_route: route,
         };
         Ok(Prepared::Deliver(Box::new(Pending {
             work: Work::Start {

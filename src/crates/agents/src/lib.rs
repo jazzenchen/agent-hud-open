@@ -59,6 +59,7 @@ pub mod goose;
 pub mod grok;
 pub mod hermes;
 pub mod kimi;
+pub mod mausbot;
 pub mod minimax;
 pub mod minimax_code;
 pub mod openclaw;

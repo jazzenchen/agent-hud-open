@@ -13,6 +13,11 @@ impl Messaging {
         host: &Host<'_>,
         answers: Option<&Message>,
     ) -> (Option<String>, u32) {
+        // The paired coordinator starts a new assignment. Its host does not
+        // give the relay the turn metadata needed to continue a HUD pass.
+        if caller.client == mausbot::CLIENT {
+            return (None, 1);
+        }
         let received = self
             .journal
             .received(&caller.client, &caller.session_id)

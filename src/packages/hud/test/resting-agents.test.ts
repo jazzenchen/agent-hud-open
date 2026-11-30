@@ -67,9 +67,10 @@ for (const mode of ["notch", "simple"] as const) {
         { id: "chatgpt", name: "ChatGPT", enabled: true, detected: true },
         { id: "claude", name: "Claude", enabled: false, detected: true },
         { id: "cursor", name: "Cursor", enabled: true, detected: false },
+        { id: "mausbot", name: "MausBot", enabled: true, detected: true },
       ],
     } as never;
-    assert.deepEqual(restingAgents(onlyInstalled, mode), ["codex"]);
+    assert.deepEqual(restingAgents(onlyInstalled, mode), ["codex", "mausbot"]);
   });
 }
 
@@ -109,11 +110,15 @@ test("marks follow the agent order set in Settings, also when the HUD has a list
 });
 
 test("a screen's agent list picks the panel's agents too, and one naming none of them picks all (Open #85)", () => {
-  const keys = ["claude", "openai", "copilot", "workbuddy"];
+  const keys = ["claude", "openai", "copilot", "workbuddy", "mausbot"];
   assert.deepEqual(
     [...pickedAgents(keys, { hud: { agents: ["claude", "codex"] } })],
     ["claude", "openai"],
   );
   assert.deepEqual([...pickedAgents(keys, { hud: { agents: ["pi"] } })], keys);
+  assert.deepEqual(
+    [...pickedAgents(keys, { hud: { agents: ["MausBot"] } })],
+    ["mausbot"],
+  );
   assert.deepEqual([...pickedAgents(keys, {})], keys);
 });

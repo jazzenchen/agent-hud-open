@@ -117,6 +117,8 @@ impl Service {
                 update: Arc::new(move |notice| coordinator::update_notice(&updates, notice)),
             })?;
         }
+        let mausbot_directory =
+            (!app.state::<crate::AppState>().demo).then(|| tools_directory.clone());
         // Agent messages, over the product's senders when it has some.
         let messages = messages::AgentMessages::start(
             &app,
@@ -158,6 +160,14 @@ impl Service {
                 .set_conversation_sink(Some(sink));
         }
         let stopped = Arc::new(AtomicBool::new(false));
+        if let Some(directory) = mausbot_directory {
+            app.state::<crate::mausbot::MausBot>().watch(
+                directory,
+                Arc::downgrade(&backend),
+                Arc::clone(&stopped),
+                Arc::clone(&wake),
+            )?;
+        }
         let worker_backend = Arc::clone(&backend);
         let worker_stopped = Arc::clone(&stopped);
         let worker_wake = Arc::clone(&wake);

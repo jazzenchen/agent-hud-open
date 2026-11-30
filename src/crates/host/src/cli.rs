@@ -40,10 +40,19 @@ pub fn entry(arguments: &[String]) -> Option<i32> {
     }
     // The client whose entry started the server, as Agent HUD wrote it there;
     // never one inherited from whatever started that client.
-    match started_by(arguments) {
-        Some(client) => command.env(STARTED_BY, client.id()),
-        None => command.env_remove(STARTED_BY),
-    };
+    if arguments
+        .iter()
+        .skip(1)
+        .any(|argument| argument == "--client=mausbot")
+    {
+        command.env(STARTED_BY, "mausbot");
+    } else {
+        command.env_remove("AGENTHUD_MAUSBOT_RELAY_KEY");
+        match started_by(arguments) {
+            Some(client) => command.env(STARTED_BY, client.id()),
+            None => command.env_remove(STARTED_BY),
+        };
+    }
     Some(serve(command))
 }
 /// Where the MCP server finds the client whose entry started it.

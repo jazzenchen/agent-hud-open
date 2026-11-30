@@ -29,6 +29,7 @@ fn client(client: &str) -> &'static str {
         "pi" => "Pi",
         "opencode" => "OpenCode",
         "grok-bot" => "Grok Bot",
+        agent_hud_agents::mausbot::ID => agent_hud_agents::mausbot::NAME,
         _ => "Codex",
     }
 }

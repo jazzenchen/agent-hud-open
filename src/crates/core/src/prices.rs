@@ -2,7 +2,7 @@
 //! selected logs used in the last 30 days, what it costs and where that price
 //! comes from, and the relays and local hosts their calls went through, with
 //! what the owner set for each.
-use crate::{pricing, AgentHudCore};
+use crate::{mausbot, pricing, AgentHudCore};
 use agent_hud_agents::endpoints::{host_kind, HostKind};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -30,21 +30,38 @@ impl AgentHudCore {
         self.ensure_usage_projection();
         self.prepare_meters()?;
         let now = chrono::Utc::now().timestamp_millis();
-        let Some(view) = self.meters.view.as_ref() else {
-            return Ok(json!({"kind":"prices","models":[],"relays":[],"localHosts":[]}));
-        };
+        let since = now - DAYS_30;
+        let mut used = self
+            .meters
+            .view
+            .as_ref()
+            .map(|view| view.models_since(since))
+            .unwrap_or_default();
+        if let Some(turns) = &self.mausbot.turns {
+            for turn in turns.iter().rev().take_while(|turn| turn.ended >= since) {
+                if turn.ended <= now && !turn.model.is_empty() {
+                    *used
+                        .entry((mausbot::SOURCE.into(), turn.model.clone()))
+                        .or_default() += turn.tokens.total();
+                }
+            }
+        }
         let settings = &self.settings;
         let mut relays = BTreeMap::<String, Value>::new();
         let mut locals = BTreeMap::<String, Value>::new();
-        let models = view
-            .models_since(now - DAYS_30)
+        let models = used
             .into_iter()
             .filter(|(_, tokens)| *tokens > 0)
             .map(|((source, model), tokens)| {
                 let id = format!("{source}-model:{model}");
-                let route = model.split_once('#').map(|(_, route)| route);
+                let route = if source == mausbot::SOURCE {
+                    None
+                } else {
+                    model.split_once('#').map(|(_, route)| route)
+                };
                 let kind = route.map(route_kind);
                 let quote = pricing::price_quote(&id);
+                let custom_key = if source == mausbot::SOURCE { &id } else { &model };
                 if let (Some(route), Some(kind)) = (route, kind) {
                     if kind == "relay" {
                         relays.entry(route.to_owned()).or_insert_with(|| {
@@ -58,10 +75,15 @@ impl AgentHudCore {
                             .or_insert_with(|| json!({"host": route, "kind": settings["localKinds"][route]}));
                     }
                 }
-                json!({
+                let client = if source == mausbot::SOURCE {
+                    agent_hud_agents::mausbot::NAME
+                } else {
+                    agent_hud_agents::by_id(&source).map_or(source.as_str(), |agent| agent.name)
+                };
+                let mut row = json!({
                     "id": id,
                     "source": source,
-                    "client": agent_hud_agents::by_id(&source).map_or(source.as_str(), |agent| agent.name),
+                    "client": client,
                     "model": model,
                     "name": crate::naming::model_names::consumer_name(&id),
                     "route": route,
@@ -75,8 +97,12 @@ impl AgentHudCore {
                         "cacheRead": rates[2],
                         "cacheWrite": rates[3],
                     })),
-                    "custom": settings["customPrices"][model.as_str()],
-                })
+                    "custom": settings["customPrices"][custom_key.as_str()],
+                });
+                if source == mausbot::SOURCE {
+                    row["customKey"] = json!(custom_key);
+                }
+                row
             })
             .collect::<Vec<_>>();
         Ok(json!({

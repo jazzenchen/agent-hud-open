@@ -42,6 +42,26 @@ impl Messaging {
             }
         }
         let named = arguments["to"].as_str().filter(|to| !to.is_empty());
+        if let Some(parent) = replied
+            .as_ref()
+            .filter(|parent| parent.from.client == mausbot::CLIENT)
+        {
+            return self.reply_to_mausbot(caller, arguments, parent, now, language);
+        }
+        if self.mausbot_assignment(caller, host) {
+            return Ok(refused(mausbot::WORKER_REPLY_ONLY).into());
+        }
+        if let Some(target) = named.and_then(mausbot::direct_target) {
+            if let Some(parent) = &replied {
+                return Ok(refused(&words::conflicting_targets(
+                    language,
+                    target,
+                    &parent.from.session_id,
+                ))
+                .into());
+            }
+            return self.send_to_mausbot(caller, arguments, target, host, now, language);
+        }
         if named.is_none() && replied.is_none() {
             return Err("to is required, unless reply_to names a message you received".into());
         }
@@ -97,6 +117,14 @@ impl Messaging {
         };
         let to = target["id"].as_str().unwrap_or_default();
         let client = target["source"].as_str().unwrap_or_default();
+        let mut route = mausbot::route(caller, arguments);
+        let mausbot = route.is_some();
+        if let Some(route) = route.as_mut() {
+            match self.mausbot_worker_folder(caller, target, steer) {
+                Ok(folder) => route.folder = folder,
+                Err(reason) => return Ok(refused(reason).into()),
+            }
+        }
         // A message still being handed into this session goes in first.
         if self.delivering_to(client, to) {
             return Ok(Prepared::Wait);
@@ -166,7 +194,11 @@ impl Messaging {
         let steer = steer || into_waiting;
         // Another agent's words never read as the user's in the middle of a
         // turn: a steer carries Agent HUD's label even under "Send as me".
-        let (form, ask) = self.shape(&caller.client, arguments, steer);
+        let (form, ask) = if mausbot {
+            (PromptForm::Labelled, arguments["require_reply"] != false)
+        } else {
+            self.shape(&caller.client, arguments, steer)
+        };
         // A steer the agent chose itself ends with its own last line, which
         // asks for no reply, in place of the reply line.
         let own_steer = steer && self.preferences.steer_on_own;
@@ -256,6 +288,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
+            mausbot_route: route,
         };
         Ok(Prepared::Deliver(Box::new(Pending {
             work: Work::Send {

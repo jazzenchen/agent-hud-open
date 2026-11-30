@@ -53,9 +53,20 @@ export function Figures({
   const bucketDays = (data?.query.bucketMinutes ?? 1440) / 1440;
   const monthly = [...prices.values()].reduce((sum, price) => sum + price, 0);
   const tokens = data?.totals.selectedTokens ?? null;
-  const cost = data ? usd(data.totals.cost?.amounts) : null;
-  const others = Object.entries(data?.totals.cost?.amounts ?? {})
-    .filter(([code, amount]) => code !== "USD" && amount > 0)
+  const mausbot =
+    data?.query.providers?.length === 1 &&
+    data.query.providers[0] === "mausbot";
+  const amounts = data?.totals.cost?.amounts;
+  const currency =
+    mausbot && usd(amounts) === null && amounts?.CNY != null ? "CNY" : "USD";
+  const cost = amounts?.[currency] ?? null;
+  const hasMausBotCost = data?.providers.some(
+    (provider) =>
+      provider.id === "mausbot" &&
+      Object.keys(provider.cost?.amounts ?? {}).length > 0,
+  );
+  const others = Object.entries(amounts ?? {})
+    .filter(([code, amount]) => code !== currency && amount > 0)
     .map(([code, amount]) => `+${moneyShort(amount, code, language)}`)
     .join(" ");
   const sessions = data?.sessionCount ?? null;
@@ -71,6 +82,7 @@ export function Figures({
   const perDay = (value: number) => value / Math.max(1, days);
   const unpriced = (data?.totals.cost?.unpricedTokens ?? 0) > 0;
   const money = (value: number) => moneyShort(value, "USD", language);
+  const costMoney = (value: number) => moneyShort(value, currency, language);
   const daily = (text: string) =>
     days > 1 ? t("≈ {{amount}} a day", { amount: text }) : null;
   return (
@@ -91,17 +103,30 @@ export function Figures({
       />
       <Figure
         loading={!data}
-        label={t("Worth at API prices")}
-        value={cost === null ? "—" : `${money(costNow)}${unpriced ? "+" : ""}`}
+        label={t(mausbot || hasMausBotCost ? "Cost" : "Worth at API prices")}
+        value={
+          cost === null
+            ? mausbot
+              ? t("No amount data")
+              : "—"
+            : `${costMoney(costNow)}${unpriced ? "+" : ""}`
+        }
         suffix={others || null}
-        hint={t("Every token kind at the vendors' API list prices")}
+        hint={
+          mausbot || hasMausBotCost
+            ? undefined
+            : t("Every token kind at the vendors' API list prices")
+        }
         line={
           cost === null
             ? null
-            : (versus(change(cost, usd(previous?.cost?.amounts) ?? null)) ??
-              daily(money(perDay(cost))))
+            : (versus(
+                change(cost, previous?.cost?.amounts[currency] ?? null),
+              ) ?? daily(costMoney(perDay(cost))))
         }
-        series={buckets.map((bucket) => bucket.costUSD ?? 0)}
+        series={
+          currency === "USD" ? buckets.map((bucket) => bucket.costUSD ?? 0) : []
+        }
         pending={pending}
         theme={theme}
       />

@@ -35,6 +35,7 @@ pub(super) struct Bucket {
     pub(super) model: String,
     pub(super) at: i64,
     pub(super) tokens: Usage,
+    pub(super) reported_cost: Option<f64>,
 }
 
 #[derive(Clone)]
@@ -64,6 +65,7 @@ pub(super) fn load(
                 model: r.model,
                 at: r.at,
                 tokens: r.tokens,
+                reported_cost: None,
             })
             .collect(),
         models: BTreeMap::new(),
@@ -95,6 +97,42 @@ pub(super) fn load(
 }
 
 impl Data {
+    pub(super) fn add_mausbot(&mut self, turns: &[crate::mausbot::Turn]) {
+        let source = crate::mausbot::SOURCE;
+        for turn in turns {
+            let at = floor(turn.ended);
+            if at < self.from {
+                continue;
+            }
+            let id = model_id(source, &turn.model);
+            self.models.entry(id.clone()).or_insert_with(|| Model {
+                name: if turn.model.is_empty() {
+                    "Unknown".into()
+                } else {
+                    turn.model.clone()
+                },
+                id,
+                source: source.into(),
+                first: at,
+            });
+            self.bounds
+                .entry(source.into())
+                .and_modify(|bounds| {
+                    bounds.0 = bounds.0.min(at);
+                    bounds.1 = bounds.1.max(at);
+                })
+                .or_insert((at, at));
+            self.rows.push(Bucket {
+                contribution: turn.session.clone(),
+                source: source.into(),
+                model: turn.model.clone(),
+                at,
+                tokens: turn.tokens,
+                reported_cost: turn.cost,
+            });
+        }
+    }
+
     /// Reads the re-cached prompts back to `since`'s quarter hour, where
     /// they are not read yet: only the stretch before those already read.
     pub(super) fn recache(

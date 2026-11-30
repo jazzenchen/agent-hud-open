@@ -33,7 +33,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   const tools = ${state ? `JSON.parse(readFileSync(${JSON.stringify(state)}, 'utf8'))` : JSON.stringify(tools)};
   const reply = request.method === 'host_tools'
     ? (tools ? { result: { tools } } : { error: { message: 'The app is not running' } })
-    : request.method === 'host_tool' ? { result: { echoed: request.params.name } } : { error: { message: 'not here' } };
+    : request.method === 'host_tool' ? { result: { echoed: request.params.name, ...(request.params.name === 'mausbot_context' ? {claim: {thread: 'fixture-thread'}} : {}) } } : { error: { message: 'not here' } };
   process.stdout.write(JSON.stringify({ id: request.id, ...reply }) + '\\n');
 });
 `,
@@ -87,6 +87,65 @@ const reader = {
   inputSchema: { type: "object", properties: {} },
   readOnly: true,
 };
+
+test("automatic MausBot mounts keep stable approvals while verifying each turn with a short reference", async () => {
+  const start = { ...tool, name: "start_session" };
+  const fake = engine("mausbot-automatic", [start, reader]);
+  const connections = await Promise.all(
+    Array.from({ length: 3 }, () =>
+      connect(fake.file, {
+        AGENTHUD_MCP_CLIENT: "mausbot",
+        AGENTHUD_MAUSBOT_RELAY_KEY: "fixture-only",
+        AGENTHUD_MAUSBOT_SERVER: "hud-mausbot",
+      }),
+    ),
+  );
+  try {
+    const advertised = await Promise.all(connections.map((c) => c.listTools()));
+    const refs = advertised.map(({ tools }) => {
+      assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+        "mausbot_context",
+        "start_session",
+      ]);
+      const start = tools.find((tool) => tool.name === "start_session");
+      assert.equal(start.inputSchema.properties.mausbot_task_key, undefined);
+      assert.ok(!start.inputSchema.required.includes("folder"));
+      assert.equal(start.inputSchema.properties.folder.type, "string");
+      return tools.find((tool) => tool.name === "mausbot_context").inputSchema
+        .properties.call_ref.enum[0];
+    });
+    assert.equal(new Set(refs).size, 3);
+    await Promise.all(
+      connections.map(async (client, i) => {
+        const ready = await client.callTool({
+          name: "mausbot_context",
+          arguments: { call_ref: refs[i] },
+        });
+        assert.deepEqual(ready.structuredContent, { ready: true });
+        await client.callTool({
+          name: "start_session",
+          arguments: { text: "long ".repeat(2000) + i },
+        });
+      }),
+    );
+    const calls = fake
+      .requests()
+      .filter(({ method }) => method === "host_tool");
+    assert.equal(calls.length, 6);
+    for (const { params } of calls.filter(
+      (call) => call.params.name === "start_session",
+    )) {
+      const i = Number(params.arguments.text.at(-1));
+      assert.equal(params.mausbot.server, "hud-mausbot");
+      assert.equal(params.mausbot.tag, refs[i]);
+      assert.equal(params.mausbot.claim.thread, "fixture-thread");
+      assert.equal(Object.hasOwn(params.arguments, "folder"), false);
+      assert.equal(params.caller, null);
+    }
+  } finally {
+    await Promise.all(connections.map((client) => client.close()));
+  }
+});
 
 /** A sending call's params without the relay's own name for the call, which
  * must be a UUID: the app answers by it when the call's answer is lost. */

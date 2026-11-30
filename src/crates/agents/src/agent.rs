@@ -2,8 +2,8 @@
 use crate::hooks::{Hooks, Observer};
 use crate::{
     antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, droid, glm,
-    goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen, trae,
-    zcode,
+    goose, grok, hermes, kimi, mausbot, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen,
+    trae, zcode,
 };
 use crate::{Channel, Discovery, PerOs, Replies, Source};
 
@@ -50,6 +50,7 @@ pub static ALL: &[&Agent] = &[
     &cursor::AGENT,
     &grok::CLI,
     &grok::BOT,
+    &mausbot::AGENT,
     &copilot::AGENT,
     &openclaw::AGENT,
     &hermes::AGENT,

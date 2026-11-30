@@ -119,6 +119,22 @@ impl SessionStarts {
     pub fn offered_folder(&self, cwd: &str) -> Option<String> {
         self.project_folder(cwd).map(|folder| self.written(&folder))
     }
+    pub fn resolve_offered_folder(&self, folder: &str) -> Option<PathBuf> {
+        self.project_folder(folder)
+    }
+    /// An explicit MausBot workspace has to survive the start path unchanged.
+    /// The normal start still checks the provider's trust for this folder.
+    pub fn exact_start_folder(&self, folder: &Path) -> Option<String> {
+        let name = folder.to_str()?;
+        let project = self.project_folder(name)?;
+        let real = folder.canonicalize().ok()?;
+        let codex_worktrees = self.config.home.join(".codex/worktrees").canonicalize();
+        (project == folder
+            && real.is_dir()
+            && !codex_worktrees.is_ok_and(|root| real.starts_with(root))
+            && self.project_folder(real.to_str()?).as_ref() == Some(&real))
+        .then(|| name.to_owned())
+    }
     pub fn update_offers_ref(&self) -> &[StartOffer] {
         &self.offers
     }

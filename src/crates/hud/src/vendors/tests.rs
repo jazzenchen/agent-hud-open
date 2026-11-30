@@ -2,6 +2,23 @@ use super::*;
 use serde_json::json;
 
 #[test]
+fn enabled_mausbot_is_an_unmetered_resting_mark() {
+    let mut snapshot = json!({"providers":[
+        {"id":"codex", "enabled":true, "detected":true},
+        {"id":"mausbot", "enabled":true, "detected":true}
+    ]});
+    let rows = vendors(&snapshot, "notch", 0);
+    assert_eq!(
+        rows.iter().map(|row| row.key.as_str()).collect::<Vec<_>>(),
+        ["openai", "mausbot"]
+    );
+    assert_eq!(rows[1].name, "MausBot");
+    assert!(rows[1].used.is_none() && rows[1].usage.is_none() && rows[1].balance.is_none());
+    snapshot["providers"][1]["enabled"] = json!(false);
+    assert_eq!(vendors(&snapshot, "notch", 0).len(), 1);
+}
+
+#[test]
 fn a_balance_reads_as_the_money_format_contract_writes_it() {
     let contract: Value = serde_json::from_str(include_str!(
         "../../../../fixtures/parity/contracts/money-format.json"

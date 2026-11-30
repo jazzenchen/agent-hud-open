@@ -29,7 +29,7 @@ pub(crate) use queries::{
     query_statistics_data, samples, Samples,
 };
 pub(crate) use replies::{reply_rate, reply_span};
-pub(crate) use spend::Recent;
+pub(crate) use spend::{Recent, RECENT_MS};
 pub(crate) use writes::{write, write_marks};
 
 fn tools_text(tools: &[String]) -> Option<String> {

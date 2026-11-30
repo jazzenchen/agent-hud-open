@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// How far back an agent's recent usage reaches (`View::recent`), as the
 /// hover panel's token chart reaches back 24 hours.
-const RECENT_MS: i64 = 86_400_000;
+pub(crate) const RECENT_MS: i64 = 86_400_000;
 
 /// What one client's calls in the last 24 hours used and cost at list
 /// prices (`View::recent`).

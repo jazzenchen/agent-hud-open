@@ -184,6 +184,21 @@ fn session_url_on(target: &Value, os: Os, registered: impl Fn(&str) -> bool) -> 
             url.query_pairs_mut().append_pair("id", id);
             Some(url.into())
         }
+        "mausbot-thread" if os == Os::Windows => {
+            let bot = target["botId"].as_str()?;
+            let valid = |id: &str| {
+                !id.is_empty()
+                    && id.len() <= 128
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            };
+            if !valid(id) || !valid(bot) {
+                return None;
+            }
+            let url = format!("openmausbot://thread/{id}?bot={bot}");
+            registered(&url).then_some(url)
+        }
         // On Windows, where its installer registered dsh://, a Harness
         // session's link names the session; a Harness that reads it switches
         // to it, and today's only shows its window. Elsewhere, or with no

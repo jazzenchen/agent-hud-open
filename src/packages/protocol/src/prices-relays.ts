@@ -13,8 +13,10 @@ export interface PriceRow {
   id: string;
   source: string;
   client: string;
-  /** The model as recorded, with its route: the key of its custom price. */
+  /** The model as recorded, with its route. */
   model: string;
+  /** An isolated override key when the recorded model is shared with other clients. */
+  customKey?: string;
   name: string;
   route: string | null;
   routeKind: "local-server" | "cloud" | "relay" | "local" | "provider" | null;

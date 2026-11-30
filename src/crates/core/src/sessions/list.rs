@@ -170,15 +170,8 @@ impl AgentHudCore {
         } else {
             vec![]
         };
-        if parent.is_none() && self.client_on(agent_hud_agents::split::CLAUDE_DESKTOP) {
-            let max_age = if scope == "active" { 1 } else { 7 };
-            extras.extend(self.claude_project_rows().into_iter().filter(|row| {
-                scope == "all"
-                    || row["lastMessageAt"]
-                        .as_str()
-                        .and_then(metering::date_ms)
-                        .is_some_and(|at| at >= now - max_age * 86_400_000)
-            }));
+        if parent.is_none() {
+            extras.extend(self.desktop_session_rows(scope, now));
         }
         let mut sources = scoped.iter().map(|l| l.source.clone()).collect::<Vec<_>>();
         sources.extend(

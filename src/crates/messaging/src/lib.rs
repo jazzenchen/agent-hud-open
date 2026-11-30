@@ -21,6 +21,7 @@ mod flights;
 mod follow_up;
 mod journal;
 mod listing;
+pub mod mausbot;
 mod models;
 mod outcome;
 mod pass;
@@ -75,46 +76,6 @@ const ANSWER_WAIT_MS: i64 = 60_000;
 const GAVE_UP: &str = "The caller stopped waiting for this call; nothing was sent";
 /// How many given-up calls are remembered: far more than can wait at once.
 const GIVEN_UP_KEPT: usize = 256;
-
-/// What a sending call answered when it sent `message`, as it stands now.
-fn receipt(message: &Message) -> Value {
-    let mut answer = json!({
-        "state": message.state,
-        "reason": message.reason,
-    });
-    if message.kind == Kind::Start {
-        answer["sessionId"] = match message.to.session_id.as_str() {
-            "" => Value::Null,
-            session => session.into(),
-        };
-    }
-    answer
-}
-
-/// What a sending call tells its agent: `delivered` true once Agent HUD
-/// handed the words over (queued, steered, or a session started with them),
-/// with a reason when they still wait for the client to open the session,
-/// false with the reason when nothing was sent, null with the reason when the
-/// client may have taken them without saying so. A started session's id when
-/// known. When the other side answers is its own affair: nothing here waits
-/// for it or reads it.
-fn handed(result: Value) -> Value {
-    let delivered = match result["state"].as_str() {
-        Some("refused") => Value::Bool(false),
-        Some("uncertain") => Value::Null,
-        _ => Value::Bool(true),
-    };
-    let mut answer = json!({ "delivered": delivered });
-    // A queued message that waits for its client to open the session says
-    // so, as a refused or uncertain one says why (Open #154).
-    if !result["reason"].is_null() {
-        answer["reason"] = result["reason"].clone();
-    }
-    if !result["sessionId"].is_null() {
-        answer["sessionId"] = result["sessionId"].clone();
-    }
-    answer
-}
 
 /// The tag a phone's words start with. The owner's own instructions take it
 /// as the owner speaking, so no agent may start with it.
@@ -172,6 +133,7 @@ pub struct Messaging {
     /// answered says.
     preferences: Preferences,
     journal: Journal,
+    mausbot_pairing: PathBuf,
     places: Places,
     /// The one owner of sends into sessions, shared with everything else on
     /// this computer that sends into them.
@@ -189,7 +151,7 @@ pub struct Messaging {
     extra_cache: ExtraCache,
     /// Deliveries under way with the lock let go: the relay's call, and the
     /// session the words go into (none for a new one).
-    flying: Vec<(Option<String>, Option<(String, String)>)>,
+    flying: Vec<deliver::InFlight>,
 }
 
 impl Messaging {
@@ -204,6 +166,7 @@ impl Messaging {
         Self {
             preferences: Preferences::default(),
             journal: Journal::load(directory.join("messaging/messages.json")),
+            mausbot_pairing: mausbot::pairing_path(directory),
             places,
             clients,
             starts: Arc::new(starts),
@@ -250,6 +213,33 @@ impl Messaging {
             // The same call again: what it sent the first time, sent once.
             if let Some(message) = self.journal.by_call(call) {
                 return Ok(Prepared::Answer(receipt(message)));
+            }
+        }
+        if matches!(name, "send_message" | "start_session") {
+            if let Some(operation) = mausbot::operation(params) {
+                if let Some(message) = self.journal.messages().rev().find(|message| {
+                    message
+                        .mausbot_route
+                        .as_ref()
+                        .is_some_and(|route| route.operation == operation)
+                        && message.follows.is_none()
+                }) {
+                    let retry = caller
+                        .as_ref()
+                        .and_then(|caller| mausbot::route(caller, arguments));
+                    if message
+                        .mausbot_route
+                        .as_ref()
+                        .zip(retry.as_ref())
+                        .is_some_and(|(saved, retry)| saved.payload == retry.payload)
+                    {
+                        return Ok(Prepared::Answer(receipt(message)));
+                    }
+                    return Ok(refused(
+                        "This MausBot request ID already belongs to a different assignment",
+                    )
+                    .into());
+                }
             }
         }
         let extras = self.live_extras(host);

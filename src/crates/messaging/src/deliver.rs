@@ -26,6 +26,7 @@ pub enum Step {
 }
 
 pub(crate) enum Work {
+    MausBot(mausbot::Reply),
     Send {
         clients: Arc<LocalClients>,
         request: SendRequest,
@@ -58,6 +59,7 @@ pub struct Pending {
 
 /// What the client said to a delivery.
 pub enum Delivered {
+    MausBot((&'static str, Option<String>)),
     Sent(std::result::Result<Receipt, String>),
     /// A reply meant for a waiting turn, queued once that turn had ended,
     /// with the request id and the fingerprint of the words that went.
@@ -80,6 +82,7 @@ impl Pending {
                 .map_err(|e| e.to_string())
         };
         match &self.work {
+            Work::MausBot(reply) => Delivered::MausBot(reply.deliver()),
             Work::Send {
                 clients,
                 request,
@@ -139,6 +142,12 @@ impl Pending {
     }
 }
 
+pub(crate) struct InFlight {
+    call: Option<String>,
+    target: Option<(String, String)>,
+    mausbot_operation: Option<String>,
+}
+
 impl Messaging {
     /// A tool call from start to end on this thread, the lock never let go:
     /// for tests and callers that hold no lock of their own.
@@ -165,10 +174,12 @@ impl Messaging {
     pub fn begin(&mut self, params: &Value, host: &Host<'_>, now: i64) -> Step {
         let name = params["name"].as_str().unwrap_or("");
         let call = params["call"].as_str().filter(|call| !call.is_empty());
-        if let Some(call) = call {
-            if self.flying.iter().any(|(c, _)| c.as_deref() == Some(call)) {
-                return Step::Wait;
-            }
+        let operation = mausbot::operation(params);
+        if self.flying.iter().any(|entry| {
+            call.is_some_and(|call| entry.call.as_deref() == Some(call))
+                || (operation.is_some() && entry.mausbot_operation.as_deref() == operation)
+        }) {
+            return Step::Wait;
         }
         let sending = matches!(name, "send_message" | "start_session");
         match self.answer(params, host, now) {
@@ -187,16 +198,18 @@ impl Messaging {
     /// Marks `pending` as under way, for calls that must wait for it.
     pub(crate) fn fly_out(&mut self, call: Option<&str>, pending: &Pending) {
         let (client, session) = pending.target();
-        self.flying.push((
-            call.map(str::to_owned),
-            (!session.is_empty()).then(|| (client.to_owned(), session.to_owned())),
-        ));
+        self.flying.push(InFlight {
+            call: call.map(str::to_owned),
+            target: (!session.is_empty()).then(|| (client.to_owned(), session.to_owned())),
+            mausbot_operation: mausbot::dispatch_operation(&pending.message).map(str::to_owned),
+        });
     }
 
     /// Whether a delivery into this session is under way.
     pub(crate) fn delivering_to(&self, client: &str, session: &str) -> bool {
-        self.flying.iter().any(|(_, target)| {
-            target
+        self.flying.iter().any(|entry| {
+            entry
+                .target
                 .as_ref()
                 .is_some_and(|(c, s)| same_identity((c, s), (client, session)))
         })
@@ -213,16 +226,18 @@ impl Messaging {
             plane,
             ..
         } = pending;
-        if let Some(at) = self.flying.iter().position(|(call, target)| {
-            *call == message.call
-                && target.as_ref().map(|(c, s)| (c.as_str(), s.as_str()))
+        if let Some(at) = self.flying.iter().position(|entry| {
+            entry.call == message.call
+                && entry.target.as_ref().map(|(c, s)| (c.as_str(), s.as_str()))
                     == (!message.to.session_id.is_empty())
                         .then_some((message.to.client.as_str(), message.to.session_id.as_str()))
+                && entry.mausbot_operation.as_deref() == mausbot::dispatch_operation(&message)
         }) {
             self.flying.remove(at);
         }
         let start = message.kind == Kind::Start;
         let (state, reason) = match &delivered {
+            Delivered::MausBot(outcome) => outcome.clone(),
             Delivered::Sent(receipt) => {
                 message.steered_into = receipt
                     .as_ref()
@@ -251,21 +266,18 @@ impl Messaging {
         };
         message.state = state.into();
         message.reason = reason.clone();
-        if state != "refused" {
+        let unconfirmed_mausbot = message.to.client == mausbot::CLIENT && state == "uncertain";
+        if state != "refused" && !unconfirmed_mausbot {
             if let Some(parent) = settles.as_deref() {
                 self.settle(parent, &message.id);
             }
         }
         let recipient = message.to.clone();
-        let session = (!recipient.session_id.is_empty()).then(|| recipient.session_id.clone());
+        let answer = receipt(&message);
         self.journal.add(message);
-        if let Some((sender, to, from_left)) = plane {
+        if let Some((sender, to, from_left)) = plane.filter(|_| !unconfirmed_mausbot) {
             let to = if start { recipient } else { to };
             (self.fly)(flight(&sender, &to, from_left, start, state == "refused"));
-        }
-        let mut answer = json!({"state": state, "reason": reason});
-        if start {
-            answer["sessionId"] = session.map_or(Value::Null, Value::from);
         }
         Ok(handed(answer))
     }

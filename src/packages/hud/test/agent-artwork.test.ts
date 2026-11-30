@@ -37,3 +37,12 @@ test("separate domestic providers keep distinct keys while sharing brand artwork
   assert.equal(agentArtwork("codebuddy-cn")?.file, "codebuddy");
   assert.equal(agentArtwork("minimax-code")?.file, "minimax");
 });
+
+test("MausBot uses its official app artwork in both themes", () => {
+  assert.equal(agentArtworkKey("MausBot"), "mausbot");
+  assert.equal(agentVendorName("mausbot"), "MausBot");
+  const artwork = agentArtwork("mausbot");
+  assert.equal(artwork?.file, "mausbot");
+  assert.equal(artwork?.tint, null);
+  assert.equal(agentArtwork("mausbot", true)?.url, artwork?.url);
+});

@@ -23,6 +23,11 @@ Cursor marks are.
 `teleagent.png` is TeleAgent's own app icon, as its contributor sent it in
 agent-hud-open#69, scaled from 640 to 320 pixels.
 
+`mausbot.png` is the unmodified 192 px icon from the OpenMausBot 0.1.187
+Windows release. The shared bot renderer uses `mausbot-mark.png`, rasterized
+from the same release's full silver cursor foreground with its black tile
+removed. See the SupaMaus entry in `THIRD_PARTY_NOTICES.txt`.
+
 The bundled `clawd-sprites.json` is consumed by the original Clawd bot renderer.
 It contains Anthropic's artwork copied unchanged from Claude for macOS
 2.37337.1's Clawd Quest sprite table. Copyright Anthropic PBC, all rights
@@ -34,8 +39,8 @@ assets to copy.
 
 Provider marks retain their respective owners' branding. The original
 LobeHub icon notice and full MIT text are preserved in
-`LobeIcons-LICENSE.txt`. `THIRD_PARTY_NOTICES.txt` is also retained verbatim as
-the upstream attribution record; its code-parser notices describe the
+`LobeIcons-LICENSE.txt`. `THIRD_PARTY_NOTICES.txt` retains the upstream
+attributions alongside later additions. Its code-parser notices describe the
 original application and do not imply that all of those parsers are used by
 this UI package.
 

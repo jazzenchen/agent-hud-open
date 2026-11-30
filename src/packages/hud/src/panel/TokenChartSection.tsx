@@ -22,6 +22,7 @@ import { orderedModels, visibleModelCounts } from "./model-visibility";
 import { ColumnDetail } from "./ColumnDetail";
 import { TokenBar } from "./TokenBar";
 import { TokenCount } from "./TokenCount";
+import { MausBotCost } from "./MausBotCost";
 
 const moving: Transition = {
   duration: HUD_METRICS.duration,
@@ -323,6 +324,9 @@ export function SourceTokenChart({
           />
         )}
       </div>
+      {focusVendor === "mausbot" && query.data && (
+        <MausBotCost cost={query.data.totals.cost} color={colors.secondary} />
+      )}
     </section>
   );
 }

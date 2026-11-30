@@ -66,6 +66,9 @@ impl AgentHudCore {
                 .filter(|(id, state)| state["status"] == "ready" && self.agent_on(id))
                 .map(|(id, _)| id.clone()),
         );
+        if self.mausbot.turns.is_some() {
+            available.insert(crate::mausbot::SOURCE.into());
+        }
         let pending = self
             .reads
             .pending
@@ -114,7 +117,11 @@ impl AgentHudCore {
             if cache.data.as_ref().is_none_or(|data| data.from > from) {
                 let year = floor(Utc::now().timestamp_millis() - MAX_DAYS * DAY);
                 cache.data = None;
-                cache.data = Some(load(db, &paths, revision, from.min(year))?);
+                let mut data = load(db, &paths, revision, from.min(year))?;
+                if let Some(turns) = &self.mausbot.turns {
+                    data.add_mausbot(turns);
+                }
+                cache.data = Some(data);
             }
             let key = format!(
                 "{}:{}",
@@ -136,6 +143,9 @@ impl AgentHudCore {
                 data,
                 &context,
                 |path| {
+                    if let Some(session) = self.mausbot.session(path) {
+                        return Some(session.clone());
+                    }
                     let log = self.logs.get(Path::new(path))?;
                     let mut session = log.session(Utc::now().timestamp_millis(), None);
                     if let Some(title) = projection.titles.get(&log.id) {
@@ -144,6 +154,9 @@ impl AgentHudCore {
                     Some(session)
                 },
                 |path| {
+                    if path.starts_with("mausbot:") {
+                        return Some(path.to_owned());
+                    }
                     // A sub-agent's log counts toward the session it works for.
                     let log = self.logs.get(Path::new(path))?;
                     Some(log.live.parent_id.clone().unwrap_or_else(|| log.id.clone()))

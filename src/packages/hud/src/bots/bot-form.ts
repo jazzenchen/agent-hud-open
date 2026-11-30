@@ -1,5 +1,6 @@
 import { botSpecs, type BotSpec, type Point } from "./bot-spec";
 import { colorField } from "./bot-field";
+import { mausbotSpec } from "./mausbot-spec";
 /** BotForm.swift: 360 radial samples and original 60px paint-field spread. */
 function rounded(points: Point[], radius: number): Path2D {
   const path = new Path2D(),
@@ -160,7 +161,8 @@ export function makeForm(
   const cacheKey = key + String(light);
   if (forms.has(cacheKey)) return forms.get(cacheKey)!;
   const specs = botSpecs(light);
-  const s = specs[key] ?? specs[specAliases[key]];
+  const s =
+    key === "mausbot" ? mausbotSpec : (specs[key] ?? specs[specAliases[key]]);
   if (!s) return null;
   const logo = reaches(
     artwork.getContext("2d")!.getImageData(0, 0, 256, 256).data,

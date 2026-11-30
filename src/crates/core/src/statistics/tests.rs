@@ -14,6 +14,7 @@ fn a_clients_cache_reads_share_its_price_and_re_caching_costs_at_list() {
         model: model.into(),
         at,
         tokens,
+        reported_cost: None,
     };
     let used = Usage {
         input: 1_000_000,
@@ -109,6 +110,7 @@ fn a_range_counts_its_sessions_compares_with_the_stretch_before_and_prices_each_
         model: "claude-opus-4-5".into(),
         at,
         tokens: used,
+        reported_cost: None,
     };
     let data = Data {
         revision: 0,

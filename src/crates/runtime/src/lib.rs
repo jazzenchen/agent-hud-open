@@ -54,6 +54,10 @@ pub struct Runtime {
 }
 
 impl Runtime {
+    pub fn set_mausbot(&mut self, data: agent_hud_core::mausbot::Data) {
+        self.core.set_mausbot(data);
+    }
+
     /// Startup must use the loaded preference rather than wait for a snapshot.
     pub fn launch_at_login_enabled(&self) -> bool {
         self.core.launch_at_login_enabled()

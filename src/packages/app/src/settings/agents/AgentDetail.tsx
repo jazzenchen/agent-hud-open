@@ -2,7 +2,6 @@
  * waits for, the features it uses (each can be turned off for it alone) with
  * what Agent HUD puts into it (its plugin, HUD tools), and its accounts: in full when it is its vendor's only client, else as a list
  * that leads to the vendor's page, where they are set. */
-import { ChevronLeft, RefreshCw } from "lucide-react";
 import type {
   ClientRow,
   NativeMethod,
@@ -11,8 +10,7 @@ import type {
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
-import { Button } from "@agent-hud/ui/components/button";
-import { AgentLogo } from "../AgentLogo";
+import { AgentHeading } from "./AgentHeading";
 import { LinkButton, ToggleRow } from "../SettingsControls";
 import { Notice, Page, Section } from "../SettingsPrimitives";
 import type { Translate } from "@agent-hud/ui/format";
@@ -92,33 +90,18 @@ export function AgentDetail({
     [source.notice, step && !step.waiting ? step.text : null]
       .filter(Boolean)
       .join(" ") || undefined;
-  const refreshLabel = t("Read all agents again");
 
   return (
     <Page>
-      <div className="agents-back">
-        <LinkButton onClick={back}>
-          <ChevronLeft size={13} />
-          {t("Agents")}
-        </LinkButton>
-      </div>
-      <header className="agents-detail-header">
-        <AgentLogo source={client.agent} size={24} />
-        <div className="agents-detail-title">
-          <h2>{client.name}</h2>
-          {!client.detected && <p>{t("Not on this computer")}</p>}
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={refreshLabel}
-          title={refreshLabel}
-          disabled={pending}
-          onClick={() => void perform(() => action("refresh"))}
-        >
-          <RefreshCw size={14} />
-        </Button>
-      </header>
+      <AgentHeading
+        source={client.agent}
+        name={client.name}
+        note={client.detected ? undefined : t("Not on this computer")}
+        back={back}
+        refreshLabel={t("Read all agents again")}
+        refresh={() => void perform(() => action("refresh"))}
+        pending={pending}
+      />
       {error && (
         <Notice
           tone="error"

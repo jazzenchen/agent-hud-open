@@ -82,6 +82,13 @@ impl crate::AgentHudCore {
                 // reader works is not the person's concern (Open shows none).
                 let notice = Value::Null;
                 let mut row = json!({"id":id,"name":provider.name,"recent":recent.get(id).map(metering::Recent::json),"detected":detected,"enabled":self.agent_on(id),"notice":notice,"sessions":projection.counts.get(id).copied().unwrap_or_default(),"discovery":discovery,"dataStatus":if provider.sessions {"supported"} else {"detection-only"}});
+                if id == crate::mausbot::SOURCE {
+                    row["detected"] = json!(detected || self.mausbot.detected);
+                    row["enabled"] = json!(self.mausbot.enabled);
+                    row["sessions"] = json!(self.mausbot.sessions.len());
+                    row["recent"] = json!(self.mausbot.turns.as_deref()
+                        .and_then(|turns| crate::mausbot::recent(turns, at)));
+                }
                 // The quota reading levels Settings offers this agent, and its
                 // own (agents `quota_reading::choices`); none where it changes
                 // nothing.
