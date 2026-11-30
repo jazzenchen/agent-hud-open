@@ -1,5 +1,5 @@
-//! The phones seen: each caller remembered by its grant, with the name and
-//! version its headers give.
+//! The phones seen: each caller remembered by its grant, with what its
+//! headers say of it: its name, version, model and system.
 use super::{now, Peer, Shared};
 use crate::{
     credentials::{self, Authorization},
@@ -38,12 +38,16 @@ pub(super) fn remember_peer<R>(
     let prior = peers.get(&peer_id);
     let prior_name = prior.and_then(|p| p.name.clone());
     let prior_version = prior.and_then(|p| p.version.clone());
+    let prior_model = prior.and_then(|p| p.model.clone());
+    let prior_system = prior.and_then(|p| p.system.clone());
     peers.insert(
         peer_id.clone(),
         Peer {
             id: peer_id.clone(),
             name: peer_name(request).or(prior_name),
-            version: peer_version(request).or(prior_version),
+            version: peer_text(request, "x-agenthud-client-version").or(prior_version),
+            model: peer_text(request, "x-agenthud-client-model").or(prior_model),
+            system: peer_text(request, "x-agenthud-client-system").or(prior_system),
             address: address.ip().to_string(),
             access: if *authorization == Authorization::Automatic {
                 "automatic"
@@ -58,12 +62,10 @@ pub(super) fn remember_peer<R>(
     peer_id
 }
 
-/// The client's version header: at most 40 bytes, trimmed, no control characters.
-pub(super) fn peer_version(request: &Request) -> Option<String> {
-    let text = request
-        .headers
-        .get("x-agenthud-client-version")
-        .filter(|s| s.len() <= 40)?;
+/// A header in which the client says something of itself: at most 40 bytes,
+/// trimmed, no control characters.
+pub(super) fn peer_text(request: &Request, header: &str) -> Option<String> {
+    let text = request.headers.get(header).filter(|s| s.len() <= 40)?;
     if text.chars().any(char::is_control) {
         return None;
     }

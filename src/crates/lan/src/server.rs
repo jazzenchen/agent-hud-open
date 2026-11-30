@@ -43,6 +43,10 @@ pub struct Peer {
     /// The client app's version, as its `X-AgentHUD-Client-Version` header
     /// gives it (`1.7.4 (96)`).
     pub version: Option<String>,
+    /// What it is and what it runs, as its `X-AgentHUD-Client-Model`
+    /// (`iPhone18,1`) and `X-AgentHUD-Client-System` (`iOS 27.1`) headers say.
+    pub model: Option<String>,
+    pub system: Option<String>,
     pub address: String,
     pub access: String,
     pub online: bool,
