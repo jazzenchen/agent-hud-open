@@ -6,10 +6,14 @@
 ; An update then could not write their files (Open #146). Before the files
 ; are copied, stop those that run from this install's folder, then move
 ; aside any helper still held (a running program can be renamed, not
-; replaced), so the new one is always written. The main app is left to the
-; installer's own check that follows, which asks before closing it. If the
-; install stops after that, the moved programs are put back, so a failed
-; update never leaves the old install without them.
+; replaced), so the new one is always written. A running main app is left
+; to the installer's own check that follows, which asks before closing it.
+; With no main app running, its program is moved aside too: that check tries
+; to close whatever has the file open and stops the install when it cannot.
+; A Windows service (Inventory and Compatibility Appraisal) opens newly
+; installed programs for a moment, and no user can close it. If the install
+; stops after that, the moved programs are put back, so a failed update
+; never leaves the old install without them.
 
 !macro AGENT_HUD_MOVE_ASIDE NAME
   Delete "$INSTDIR\${NAME}.old"
@@ -23,7 +27,27 @@
     Rename "$INSTDIR\${NAME}.old" "$INSTDIR\${NAME}"
 !macroend
 
+; A program that something opened without letting it be renamed: up to 10
+; seconds for it to let go. After that the installer's own check decides.
+!macro AGENT_HUD_MOVE_ASIDE_WAITING NAME
+  ${If} ${FileExists} "$INSTDIR\${NAME}"
+    Delete "$INSTDIR\${NAME}.old"
+    StrCpy $1 0
+    ${Do}
+      ClearErrors
+      Rename "$INSTDIR\${NAME}" "$INSTDIR\${NAME}.old"
+      ${IfNot} ${Errors}
+        ${ExitDo}
+      ${EndIf}
+      Sleep 500
+      IntOp $1 $1 + 1
+    ${LoopUntil} $1 >= 20
+    ClearErrors
+  ${EndIf}
+!macroend
+
 !macro AGENT_HUD_DELETE_MOVED
+  Delete "$INSTDIR\Agent HUD.exe.old"
   Delete "$INSTDIR\agent-hud-engine.exe.old"
   Delete "$INSTDIR\agent-hud-mcp.exe.old"
   Delete "$INSTDIR\agent-hud-acp.exe.old"
@@ -31,6 +55,7 @@
 
 !macro NSIS_HOOK_PREINSTALL
   ; A failed earlier update may have left them moved aside.
+  !insertmacro AGENT_HUD_PUT_BACK "Agent HUD.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-engine.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-mcp.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-acp.exe"
@@ -38,14 +63,17 @@
   ; running. The installer is 32-bit, so processes are matched through WMI,
   ; which gives a 64-bit process's path where Get-Process does not. The
   ; folder goes through the environment, so no character in it can break
-  ; the command.
+  ; the command. It answers 0 only when no main app runs from the folder.
   System::Call 'Kernel32::SetEnvironmentVariable(t "AGENT_HUD_INSTALL_DIR", t "$INSTDIR")'
-  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d = [IO.Path]::GetFullPath($$env:AGENT_HUD_INSTALL_DIR).TrimEnd('\') + '\'; Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, [StringComparison]::OrdinalIgnoreCase) -and ($$_.Name -in 'agent-hud-engine.exe','agent-hud-mcp.exe','agent-hud-acp.exe' -or ($$_.Name -eq 'Agent HUD.exe' -and $$_.CommandLine -match '--mcp')) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$ErrorActionPreference = 'Stop'; $$d = [IO.Path]::GetFullPath($$env:AGENT_HUD_INSTALL_DIR).TrimEnd('\') + '\'; $$own = { Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, [StringComparison]::OrdinalIgnoreCase) } }; & $$own | Where-Object { $$_.Name -in 'agent-hud-engine.exe','agent-hud-mcp.exe','agent-hud-acp.exe' -or ($$_.Name -eq 'Agent HUD.exe' -and $$_.CommandLine -match '--mcp') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }; if (& $$own | Where-Object { $$_.Name -eq 'Agent HUD.exe' -and $$_.CommandLine -notmatch '--mcp' }) { exit 1 }; exit 0"`
   Pop $0
   Sleep 500
   !insertmacro AGENT_HUD_MOVE_ASIDE "agent-hud-engine.exe"
   !insertmacro AGENT_HUD_MOVE_ASIDE "agent-hud-mcp.exe"
   !insertmacro AGENT_HUD_MOVE_ASIDE "agent-hud-acp.exe"
+  ${If} $0 == "0"
+    !insertmacro AGENT_HUD_MOVE_ASIDE_WAITING "Agent HUD.exe"
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
@@ -74,6 +102,7 @@
 
 ; Tauri's template defines no .onInstFailed, so the hooks can.
 Function .onInstFailed
+  !insertmacro AGENT_HUD_PUT_BACK "Agent HUD.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-engine.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-mcp.exe"
   !insertmacro AGENT_HUD_PUT_BACK "agent-hud-acp.exe"
