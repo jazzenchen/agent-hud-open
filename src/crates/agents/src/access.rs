@@ -22,6 +22,8 @@ pub enum Use {
     /// The file it keeps its sign-in in, even for the account's name alone:
     /// the file holds its tokens too.
     SavedSignIn,
+    /// Its desktop app's debugging port, which takes the app to a session.
+    DebugPort,
 }
 
 /// The uses closed for one agent, and what that rests on.
@@ -47,6 +49,7 @@ static CLOSED: [Closed; 1] = [Closed {
         Use::QuotaCommand,
         Use::LocalService,
         Use::SavedSignIn,
+        Use::DebugPort,
     ],
     policy: "https://antigravity.google/terms",
     about: "https://github.com/jazzenchen/agent-hud-open/issues/214",
@@ -81,7 +84,7 @@ impl Access {
 mod tests {
     use super::*;
 
-    const USES: [Use; 7] = [
+    const USES: [Use; 8] = [
         Use::Messages,
         Use::Starts,
         Use::Models,
@@ -89,6 +92,7 @@ mod tests {
         Use::QuotaCommand,
         Use::LocalService,
         Use::SavedSignIn,
+        Use::DebugPort,
     ];
 
     #[test]
