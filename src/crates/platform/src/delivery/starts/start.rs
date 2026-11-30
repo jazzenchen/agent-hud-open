@@ -11,6 +11,16 @@ impl SessionStarts {
     }
     /// Starts in one of `offers` instead of the phone's.
     pub fn start_with(&self, request: StartRequest, offers: &[StartOffer]) -> Result<StartReceipt> {
+        self.start_as(request, offers, By::default())
+    }
+    /// Starts for `by`, which is no part of the request: the same request is
+    /// one start whoever asks. `start` and `start_with` say nothing of it.
+    pub fn start_as(
+        &self,
+        request: StartRequest,
+        offers: &[StartOffer],
+        by: By,
+    ) -> Result<StartReceipt> {
         if request.provider.abilities().starts == crate::delivery::Starts::Nobody {
             return Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
@@ -38,7 +48,8 @@ impl SessionStarts {
             return serde_json::from_value(value["receipt"].clone())
                 .map_err(|e| Failure::Protocol(e.to_string()));
         }
-        check_open(self.access, request.provider, Use::Starts)?;
+        let asked = Asked { by, agent: None };
+        check_open(self.access, request.provider, Use::Starts, asked)?;
         let mut request = request;
         if request.provider == Provider::Codex
             && (request.model.is_some() || request.reasoning_effort.is_some())

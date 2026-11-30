@@ -2,6 +2,7 @@ use super::{
     file_age, identity, millis, valid_name, write_json, write_private, PromptState, Refusal,
     CHECK_IN_LIFETIME, PROMPT_LIFETIME, SCRIPT,
 };
+use agent_hud_agents::access::By;
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
@@ -137,16 +138,16 @@ impl ClaudeChannel {
         self.leave_with(session, id, text, as_user, None, now)
     }
 
-    /// `leave`, with the model the session goes on in (DeepSeek Harness's
-    /// plugin switches it first), written in the same file so the plugin
-    /// never takes the words without it.
+    /// `leave`, with one more field of the same file, so nothing takes the
+    /// words without it: the model the session goes on in (`model`; DeepSeek
+    /// Harness's plugin switches it first), or who asked (`by`, `asked_by`).
     pub(crate) fn leave_with(
         &self,
         session: &str,
         id: &str,
         text: &str,
         as_user: bool,
-        model: Option<&Value>,
+        more: Option<(&str, Value)>,
         now: SystemTime,
     ) -> Result<(), Refusal> {
         let file = self.prompt(session, id)?;
@@ -155,10 +156,21 @@ impl ClaudeChannel {
         }
         let at = millis(now);
         let mut prompt = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(PROMPT_LIFETIME.as_millis() as u64),"asUser":as_user});
-        if let Some(model) = model {
-            prompt["model"] = model.clone();
+        if let Some((field, value)) = more {
+            prompt[field] = value;
         }
         write_json(&file, &prompt)
+    }
+
+    /// Who asked for the message `id`: an agent, unless its file says. One
+    /// left before Agent HUD kept this does not, nor does an unreadable one.
+    pub fn asked_by(&self, session: &str, id: &str) -> By {
+        let read = || {
+            let bytes = fs::read(self.prompt(session, id).ok()?).ok()?;
+            let mut prompt = serde_json::from_slice::<Value>(&bytes).ok()?;
+            serde_json::from_value(prompt.get_mut("by")?.take()).ok()
+        };
+        read().unwrap_or_default()
     }
 
     /// Leaves `text` for `session` as the answer to its question: refused when

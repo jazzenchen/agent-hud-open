@@ -213,7 +213,7 @@ pub(super) fn navigate(id: &str, port: u16) -> Result<bool, String> {
 fn closed() -> bool {
     use agent_hud_agents::access::{Access, Use};
     Access::BUILT_IN
-        .closed(agent_hud_agents::antigravity::AGENT.id, Use::DebugPort)
+        .closed_for_all(agent_hud_agents::antigravity::AGENT.id, Use::DebugPort)
         .is_some()
 }
 pub(super) fn devtools_port(home: &Path) -> Option<u16> {

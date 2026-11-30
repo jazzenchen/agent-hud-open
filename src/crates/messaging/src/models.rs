@@ -12,7 +12,10 @@ impl Messaging {
         let clients = match arguments["client"].as_str() {
             None => CLIENTS
                 .into_iter()
-                .filter(|client| self.closed(client, Use::Models, language).is_none())
+                .filter(|client| {
+                    self.closed(client, Use::Models, By::Agent, language)
+                        .is_none()
+                })
                 .collect(),
             Some(client) if CLIENTS.contains(&client) => vec![client],
             Some(_) => return Err("client is claude, codex or deepseek".into()),
@@ -20,7 +23,7 @@ impl Messaging {
         let rows = clients
             .into_iter()
             .map(|client| {
-                if let Some(reason) = self.closed(client, Use::Models, language) {
+                if let Some(reason) = self.closed(client, Use::Models, By::Agent, language) {
                     return json!({"client":client,"reason":reason,"atStart":false,"reasoningEffortAtStart":false,"perMessage":false});
                 }
                 let provider = provider(client);

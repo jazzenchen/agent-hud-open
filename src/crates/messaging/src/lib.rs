@@ -45,8 +45,8 @@ pub use user::{UserTarget, USER_CLIENTS};
 
 use agent_hud_core::l10n::Language;
 use agent_hud_platform::delivery::{
-    self, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest, SessionStarts,
-    SessionTarget, StartReceipt, StartRequest, Starts, Use, CLAUDE_MESSAGES_OFF,
+    self, Asked, By, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest,
+    SessionStarts, SessionTarget, StartReceipt, StartRequest, Starts, Use, CLAUDE_MESSAGES_OFF,
     DEEPSEEK_MESSAGES_OFF,
 };
 use agent_hud_platform::repo::Commit;

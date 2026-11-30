@@ -12,6 +12,8 @@
 use super::*;
 use agent_hud_core::naming::surfaces::{Category, Surface, AGENT_HUD};
 
+mod start;
+
 /// The clients the clipboard window sends to.
 pub const USER_CLIENTS: [&str; 6] = [
     "claude",
@@ -55,8 +57,13 @@ impl Messaging {
             .filter_map(|session| {
                 let id = session["id"].as_str().unwrap_or_default();
                 let client = session["source"].as_str().unwrap_or_default();
-                let (reachable, reason) =
-                    self.reachable(client, id, &loaded, (session, host.snapshot), language);
+                let (reachable, reason) = self.reachable(
+                    (client, id),
+                    By::Here,
+                    &loaded,
+                    (session, host.snapshot),
+                    language,
+                );
                 // A Pi or OpenCode session no running client holds would only
                 // keep the words for an hour: not offered.
                 if Provider::parse(client).is_some_and(Provider::uses_observer) && reachable != true
@@ -85,7 +92,7 @@ impl Messaging {
         rows.sort_by(|a, b| b["updatedAt"].as_str().cmp(&a["updatedAt"].as_str()));
         let starts = self
             .starts
-            .offers_for(&all_sessions(host.snapshot))
+            .offers_by(&all_sessions(host.snapshot), By::Here)
             .into_iter()
             .filter(|offer| offered(offer.provider.as_str()))
             .map(|offer| {
@@ -111,7 +118,7 @@ impl Messaging {
         if !agent_on(snapshot, client) {
             return Some(words::client_off(language, client));
         }
-        if let Some(reason) = self.closed(client, Use::Messages, language) {
+        if let Some(reason) = self.closed(client, Use::Messages, By::Here, language) {
             return Some(reason);
         }
         match client {
@@ -170,15 +177,15 @@ impl Messaging {
         };
         let id = session["id"].as_str().unwrap_or(session_id).to_owned();
         if let (Value::Bool(false), reason) = self.reachable(
-            client,
-            &id,
+            (client, &id),
+            By::Here,
             &self.loaded(),
             (session, host.snapshot),
             language,
         ) {
             return Ok(refused(&reason));
         }
-        let receipt = self.clients.send(SendRequest {
+        let request = SendRequest {
             provider: provider(client),
             session_id: id.clone(),
             request_id: message_id(),
@@ -188,7 +195,14 @@ impl Messaging {
             operation: Operation::Enqueue,
             expected_turn_id: None,
             model: None,
-        });
+        };
+        let asked = Asked {
+            by: By::Here,
+            agent: Some(client),
+        };
+        let receipt = self
+            .clients
+            .send_as(request, asked, std::time::SystemTime::now());
         Ok(match receipt {
             Ok(receipt) => {
                 self.clients.delivered(&receipt, surface, now);
@@ -208,91 +222,6 @@ impl Messaging {
             Err(error) => refused(&plain(&error.to_string())),
         })
     }
-
-    fn user_start(
-        &mut self,
-        client: &str,
-        folder: &str,
-        text: &str,
-        surface: &Surface,
-        host: &Host<'_>,
-        now: i64,
-    ) -> Result<Value> {
-        let language = language(host.snapshot);
-        if !USER_CLIENTS.contains(&client) {
-            return Ok(refused(&words::other_client(language)));
-        }
-        if let Some(reason) = self.user_client_off(client, host.snapshot, language) {
-            return Ok(refused(&reason));
-        }
-        let provider = provider(client);
-        let offers = self.starts.offers_for(&all_sessions(host.snapshot));
-        let Some(offer) = offers.iter().find(|offer| offer.provider == provider) else {
-            return Ok(refused(&if client == "deepseek" {
-                words::deepseek_cannot_start(language)
-            } else {
-                words::cannot_start(language, client)
-            }));
-        };
-        let offered = if folder.is_empty() {
-            offer.without_folder
-        } else {
-            offer.folders.iter().any(|known| known == folder)
-        };
-        if !offered {
-            return Ok(refused(&words::folder(language, folder, &offer.folders)));
-        }
-        let receipt = self.starts.start_with(
-            StartRequest {
-                provider,
-                request_id: uuid::Uuid::new_v4().to_string(),
-                text: text.to_owned(),
-                folder: folder.to_owned(),
-                title: Some(title_of(text)),
-                model: None,
-                reasoning_effort: None,
-            },
-            &offers,
-        );
-        Ok(match receipt {
-            Ok(receipt) => {
-                self.clients.started(&receipt, surface, now);
-                if receipt.handoff_pending {
-                    (self.follow)(receipt.clone());
-                }
-                let state = match receipt.state.as_str() {
-                    "started" => "started",
-                    "uncertain" => "uncertain",
-                    _ => "refused",
-                };
-                if state != "refused" {
-                    let newcomer = Party {
-                        client: client.to_owned(),
-                        session_id: receipt.session_id.clone().unwrap_or_default(),
-                        title: None,
-                    };
-                    (self.fly)(person_flight(&newcomer, true));
-                }
-                json!({
-                    "state": state,
-                    "reason": receipt.reason.as_deref().map(plain),
-                    "sessionId": receipt.session_id,
-                })
-            }
-            Err(error) => refused(&plain(&error.to_string())),
-        })
-    }
-}
-
-/// A new session's title: the words' first line that says something, at
-/// most 80 characters.
-fn title_of(text: &str) -> String {
-    let line = text
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or_default();
-    line.chars().take(80).collect()
 }
 
 /// The folder a Claude Code session was started in, which the window files
@@ -370,14 +299,5 @@ mod user_tests {
         let mut codex = session("/work/agent-hud-all/x");
         codex["source"] = json!("codex");
         assert_eq!(started_in(&codex), None);
-    }
-
-    #[test]
-    fn a_title_is_the_first_line_that_says_something() {
-        assert_eq!(
-            title_of("\n  \n  Fix the toggle row  \nmore"),
-            "Fix the toggle row"
-        );
-        assert_eq!(title_of(&"x".repeat(200)).chars().count(), 80);
     }
 }

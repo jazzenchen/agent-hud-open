@@ -14,7 +14,7 @@ pub fn client_features() -> HashMap<String, Vec<String>> {
 fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> {
     let mut features = HashMap::new();
     for agent in ALL {
-        let open = |what| Access::BUILT_IN.closed(agent.id, what).is_none();
+        let open = |what| Access::BUILT_IN.closed_for_all(agent.id, what).is_none();
         let mut can = Vec::new();
         // Live status comes from its sessions, or from its hooks alone (TRAE,
         // whose conversations are sealed).

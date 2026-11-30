@@ -433,6 +433,8 @@
   "Excl. cache reads —": "不含快取讀取 —",
   "Exhausted": "已耗盡",
   "Exhausts ~{{exhaustion}}": "耗盡 ~{{exhaustion}}",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "{{client}} 的條款限制自動化使用，文件也沒有說明其他 Agent 能否這樣建立新的工作階段，因此 Agent HUD 暫時關閉此功能。",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "{{client}} 的條款限制自動化使用，文件也沒有說明其他 Agent 能否這樣喚醒工作階段，因此 Agent HUD 暫時關閉此功能。每輪結束時仍可接收訊息。",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "{{count, number}} 個已設定的 Coding Plan 帳號無法讀取：{{reason}}",
   "Existing sign-in expired or quota access is unavailable": "現有登入已失效或無額度讀取權限",
   "Experimental": "實驗性",

@@ -127,3 +127,87 @@ fn a_message_from_a_now_closed_client_is_not_followed_up() {
         assert!(!world.messaging.waiting(), "{sender}");
     }
 }
+
+impl World {
+    /// Who the hook channel's one message into `session` says asked for it.
+    fn asked_by(&self, provider: Provider, session: &str) -> By {
+        let channel = self.fixture.root.join("client-receipts/hook-channel");
+        let key = delivery::hook_session_key(provider, session).unwrap();
+        let file = std::fs::read_dir(channel.join("prompts").join(&key))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path.extension().is_some_and(|kind| kind == "json"))
+            .unwrap();
+        let prompt: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        serde_json::from_value(prompt["by"].clone()).unwrap()
+    }
+}
+
+/// No agent starts a Kimi Code session, and the reason is not put as Kimi's
+/// own rule. Its stop hook still takes messages, even "as me", and their
+/// files say an agent asked.
+#[test]
+fn an_agent_starts_no_kimi_session_and_still_sends_to_one() {
+    let mut world = World::new(Preferences {
+        enabled: true,
+        as_user: true,
+        ..Default::default()
+    });
+    let claude = Some(("claude", CLAUDE));
+    let started = world.raw(
+        claude,
+        "start_session",
+        json!({"client":"kimi","text":"Plan it"}),
+    );
+    assert_eq!(
+        started,
+        json!({"delivered": false, "reason": "Kimi Code's terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now."})
+    );
+    let waking = world
+        .messaging
+        .closed("kimi", Use::Wake, By::Agent, Language::En)
+        .unwrap();
+    assert!(
+        waking.ends_with("Messages still go in when a turn ends."),
+        "{waking}"
+    );
+    for by in [By::Here, By::Remote] {
+        for what in [Use::Wake, Use::Starts] {
+            let closed = world.messaging.closed("kimi", what, by, Language::En);
+            assert_eq!(closed, None, "{by:?} {what:?}");
+        }
+    }
+
+    // Where its hooks have no launch yet (Windows), no message goes in.
+    if !agent_hud_platform::hooks::launches_here("kimi") {
+        return;
+    }
+    let session = "kimi:session_a:main";
+    let project = world.fixture.home().join("project");
+    world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
+        {"id":session,"source":"kimi","title":"Plan","cwd":project,"state":"running","parentId":null,"updatedAt":"2026-10-22T00:58:00Z","liveFacts":{},"hooks":{"at":chrono::Utc::now().to_rfc3339(),"state":"running"}}
+    ));
+    let sent = world.raw(
+        claude,
+        "send_message",
+        json!({"to":session,"text":"Plan it"}),
+    );
+    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_eq!(world.asked_by(Provider::Kimi, session), By::Agent);
+}
+
+/// What the person sends from the window is theirs, in the file too.
+#[test]
+fn the_persons_message_says_the_person_asked() {
+    let mut world = World::new(Preferences::default());
+    let project = world.fixture.home().join("project");
+    world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
+        {"id":"pi:open","source":"pi","title":"Plan","cwd":project,"state":"idle","parentId":null,"updatedAt":"2026-10-22T00:58:00Z","liveFacts":{}}
+    ));
+    let sent = world.user_send(
+        json!({"kind":"session","client":"pi","sessionId":"pi:open"}),
+        "Look at this",
+    );
+    assert_ne!(sent["state"], "refused", "{sent}");
+    assert_eq!(world.asked_by(Provider::Pi, "pi:open"), By::Here);
+}

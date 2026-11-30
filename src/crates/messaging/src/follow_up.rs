@@ -100,7 +100,12 @@ impl Messaging {
     /// and Agent HUD has not closed them.
     fn allows(&self, client: &str) -> bool {
         match client {
-            _ if self.closed(client, Use::Messages, Language::En).is_some() => false,
+            _ if self
+                .closed(client, Use::Messages, By::Agent, Language::En)
+                .is_some() =>
+            {
+                false
+            }
             "claude" => self.preferences.claude,
             "deepseek" => self.preferences.deepseek,
             _ => true,

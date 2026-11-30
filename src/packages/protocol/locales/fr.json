@@ -435,6 +435,8 @@
   "Excl. cache reads —": "Hors lectures du cache —",
   "Exhausted": "Épuisé",
   "Exhausts ~{{exhaustion}}": "Épuisé vers {{exhaustion}}",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "Les conditions de {{client}} limitent l’utilisation automatisée, et sa documentation ne précise pas si d’autres agents peuvent démarrer des sessions de cette façon. Agent HUD a désactivé cette fonction pour le moment.",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "Les conditions de {{client}} limitent l’utilisation automatisée, et sa documentation ne précise pas si d’autres agents peuvent réveiller une session de cette façon. Agent HUD a désactivé cette fonction pour le moment. Les messages sont toujours transmis à la fin d’un tour.",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_many": "{{count, number}} comptes de forfait de code configurés n’ont pas pu être lus : {{reason}}",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_one": "{{count, number}} compte de forfait de code configuré n’a pas pu être lu : {{reason}}",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "{{count, number}} comptes de forfait de code configurés n’ont pas pu être lus : {{reason}}",

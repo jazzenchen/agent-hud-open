@@ -434,6 +434,8 @@
   "Excl. cache reads —": "Ohne Cache-Lesen —",
   "Exhausted": "Ausgeschöpft",
   "Exhausts ~{{exhaustion}}": "Leer ~{{exhaustion}}",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "Die Nutzungsbedingungen von {{client}} schränken die automatisierte Nutzung ein, und in der Dokumentation steht nicht, ob andere Agenten so Sitzungen starten dürfen. Agent HUD hat dies vorerst deaktiviert.",
+  "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "Die Nutzungsbedingungen von {{client}} schränken die automatisierte Nutzung ein, und in der Dokumentation steht nicht, ob andere Agenten eine Sitzung so wecken dürfen. Agent HUD hat dies vorerst deaktiviert. Nachrichten werden weiterhin am Ende einer Runde übergeben.",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_one": "{{count, number}} eingerichtetes Coding-Plan-Konto konnte nicht gelesen werden: {{reason}}",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "{{count, number}} eingerichtete Coding-Plan-Konten konnten nicht gelesen werden: {{reason}}",
   "Existing sign-in expired or quota access is unavailable": "Bestehende Anmeldung abgelaufen oder kein Zugriff auf das Kontingent",
