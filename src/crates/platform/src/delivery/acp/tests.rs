@@ -176,14 +176,15 @@ fn an_approved_client_is_allowed_at_once_with_no_card() {
 }
 
 /// What says a client is driven (`Abilities::acp`) and how it is (its
-/// agent's definition) agree, so a client with one has the other.
+/// agent's definition, driven on some system) agree, so a client with one
+/// has the other. Antigravity has a definition that is driven on none.
 #[test]
-fn every_client_the_table_drives_over_acp_is_defined_and_no_other() {
+fn every_client_the_table_drives_over_acp_is_driven_somewhere_and_no_other() {
     for provider in Provider::ALL {
-        let defined = defined(provider.as_str());
-        assert_eq!(provider.over_acp(), defined.is_some(), "{provider:?}");
+        let driven = defined(provider.as_str()).is_some_and(|(_, acp)| driven_anywhere(acp));
+        assert_eq!(provider.over_acp(), driven, "{provider:?}");
     }
-    assert!(defined("antigravity").is_none());
+    assert!(defined("antigravity").is_some() && !Provider::Antigravity.over_acp());
     assert_eq!(name(Provider::Kimi), "Kimi Code CLI");
     assert_eq!(name(Provider::Cursor), "cursor");
 }
@@ -206,7 +207,8 @@ fn a_command_is_what_the_clients_definition_says() {
     );
     assert_eq!(command.in_use.words, ["session", "in use"]);
     assert!(driver.ready(Provider::Kimi));
-    // One without a definition is never driven, whatever is installed.
+    // One driven on no system, or without a definition, never is, whatever
+    // is installed.
     for provider in [Provider::Antigravity, Provider::Cursor] {
         assert!(driver.command(provider).is_none() && !driver.ready(provider));
         let refused = driver.start(provider, &fixture.root, "hi");

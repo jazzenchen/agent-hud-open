@@ -191,6 +191,18 @@ pub struct WebSession {
 /// identity its sign-in window presented (the host's `web_sign_in`).
 pub const WEB_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
 
+/// Why an account is read now, for a reader whose source must not be asked on
+/// a timer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Occasion {
+    /// The person asked: Refresh in the panel, the menu or Settings.
+    Asked,
+    /// Any other: the first since Agent HUD started, the interval, a turn that ended, a client's callback or a
+    /// changed setting.
+    #[default]
+    Schedule,
+}
+
 /// What an account reader may ask of the machine it runs on. Platform
 /// implements it once per operating system.
 pub trait Host {
@@ -269,6 +281,10 @@ pub trait Host {
     /// Whether the user turned on a reading that needs their consent, by its
     /// setting key. Checked again during a reading, since it can change.
     fn consented(&self, setting: &str) -> bool;
+    /// Why this reading is made. A host that does not say is on its schedule.
+    fn occasion(&self) -> Occasion {
+        Occasion::Schedule
+    }
     /// How far the user lets Agent HUD go to read `agent`'s quota
     /// (`quota_reading::SETTING`). Checked again during a reading, since it
     /// can change; `Full`, as before the setting, unless the user chose.

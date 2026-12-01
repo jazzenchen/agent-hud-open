@@ -53,11 +53,21 @@ mod tests {
         assert_eq!(server_session("session_9"), "session_9");
     }
 
-    /// A client is driven only once it is chosen here by name; Antigravity
-    /// never is (`Acp`).
+    /// A client is driven only once it is chosen here by name. Antigravity
+    /// has a definition, as its terms allow one since 2026-12-01
+    /// (<https://antigravity.google/terms>), and is driven nowhere
+    /// (`antigravity::acp`).
     #[test]
     fn only_kimi_is_driven_and_on_the_systems_it_was() {
         let driven = ALL.iter().filter(|agent| agent.acp.is_some());
+        let driven = driven.filter(|agent| {
+            let on = |os| {
+                agent
+                    .acp
+                    .is_some_and(|acp| acp.driven.on(os).value().is_some())
+            };
+            [Os::MacOs, Os::Linux, Os::Windows].into_iter().any(on)
+        });
         let driven = driven.map(|agent| agent.id).collect::<Vec<_>>();
         assert_eq!(driven, ["kimi"]);
         for agent in ALL.iter().filter(|agent| agent.acp.is_some()) {

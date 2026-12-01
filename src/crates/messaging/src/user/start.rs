@@ -15,7 +15,7 @@ impl Messaging {
         if !USER_CLIENTS.contains(&client) {
             return Ok(refused(&words::other_client(language)));
         }
-        if let Some(reason) = self.user_client_off(client, host.snapshot, language) {
+        if let Some(reason) = self.user_client_off(client, Use::Starts, host.snapshot, language) {
             return Ok(refused(&reason));
         }
         let provider = provider(client);

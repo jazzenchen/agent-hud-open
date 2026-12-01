@@ -1,6 +1,7 @@
 //! Antigravity's quota (Open's AntigravityService and AntigravityClient):
 //! CLI status-line callbacks identify each account; running language servers
-//! supply accounts without callbacks. Anonymous `/usage` is the last fallback.
+//! supply accounts without callbacks. Anonymous `/usage` is the last fallback,
+//! and is not run on a timer (`usage`).
 //! Each account names the clients it was read through (`readBy`): the CLI
 //! for its reports and its fallback, and the desktop app, the IDE or the CLI
 //! for the language server each one runs; an account several of them are
@@ -18,16 +19,23 @@ use crate::l10n::tr;
 use crate::split::ANTIGRAVITY_CLI;
 use crate::Location;
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 /// Antigravity's plan, from its CLI's status-line reports and its running
 /// language servers. A CLI report goes stale when the CLI stops reporting.
 pub static PROVIDER: Provider = Provider {
-    reported: Some(Reported {
-        source: "antigravity_cli",
-        stale_after_seconds: super::statusline::STALE_AFTER_SECONDS,
-    }),
+    reported: Some(REPORTED),
     ..Provider::new("antigravity", read)
+};
+
+/// The rows the CLI gave at a time of its own: its status-line reports, and
+/// its last `/usage`.
+pub(super) const REPORTED: Reported = Reported {
+    source: "antigravity_cli",
+    stale_after_seconds: super::statusline::STALE_AFTER_SECONDS,
 };
 
 pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
@@ -51,22 +59,15 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
     // With the service closed the CLI's reports are all there is, and with
     // none, its own `/usage` where that is open.
     if !open(Use::LocalService) {
-        if reading.account.is_none() && open(Use::QuotaCommand) {
-            if let Some(executable) = host.executable(super::process::PROGRAM) {
-                let mut cli = super::cli::read(host, &executable)?;
-                read_by(&mut cli, ANTIGRAVITY_CLI);
-                return Ok(cli);
-            }
+        let command = reading.account.is_none() && open(Use::QuotaCommand);
+        let executable = command.then(|| super::cli::find(host)).flatten();
+        if let Some(cli) = executable.as_deref().and_then(|cli| usage(host, cli)) {
+            return cli;
         }
         reading.notice = if partial {
             Some(tr!("Some Antigravity accounts could not be read."))
         } else if reading.account.is_none() {
-            // The status-line callback launches where the CLI's hooks do.
-            Some(if HOOKS.launch.on(host.os()).value().is_some() {
-                tr!("Connect the Antigravity CLI in Settings → Agents to see its quota.")
-            } else {
-                tr!("Antigravity's quota can't be read on this system for now.")
-            })
+            Some(nothing_read(host, access, command, executable))
         } else if reading.quotas.is_empty() {
             Some(tr!(
                 "Antigravity is connected but reports no quota percentage."
@@ -194,9 +195,9 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
     }
     if reading.quotas.is_empty() && reading.account.is_none() {
         if let Some(executable) = executable.filter(|_| open(Use::QuotaCommand)) {
-            let mut cli = super::cli::read(host, Path::new(&executable))?;
-            read_by(&mut cli, ANTIGRAVITY_CLI);
-            return Ok(cli);
+            if let Some(cli) = usage(host, Path::new(&executable)) {
+                return cli;
+            }
         }
         return Err(
             tr!("No authenticated already-running Antigravity service is available").into(),
@@ -220,6 +221,42 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
         None
     };
     Ok(reading)
+}
+
+/// The CLI's `/usage`, as `usage::read` runs or keeps it.
+fn usage(host: &dyn Host, executable: &Path) -> Option<Result<Reading, Unread>> {
+    let mut read = super::usage::read(host, executable)?;
+    if let Ok(reading) = &mut read {
+        read_by(reading, ANTIGRAVITY_CLI);
+    }
+    Some(read)
+}
+
+/// What to do for a quota while there is neither a report nor a `/usage`
+/// reading: `command` says whether `/usage` may be run, on `executable`.
+fn nothing_read(
+    host: &dyn Host,
+    access: Access,
+    command: bool,
+    executable: Option<PathBuf>,
+) -> String {
+    // The status-line callback launches where the CLI's hooks do.
+    let connects = HOOKS.launch.on(host.os()).value().is_some();
+    if !command {
+        let off = access.route(AGENT.id).is_none();
+        return match (connects, off) {
+            (true, true) => tr!("To see its quota, connect the Antigravity CLI or turn on a route to Antigravity in Settings → Agents."),
+            (false, true) => tr!("To see its quota, turn on a route to Antigravity in Settings → Agents."),
+            (_, false) => tr!("Connect the Antigravity CLI in Settings → Agents to see its quota."),
+        };
+    }
+    if executable.is_none() {
+        tr!("Antigravity's quota comes from its CLI, which wasn't found on this computer.")
+    } else if connects && host.account_homes(AGENT.id).is_empty() {
+        tr!("Connect the Antigravity CLI in Settings → Agents to see its quota, or refresh in Agent HUD to read it once.")
+    } else {
+        tr!("Refresh in Agent HUD to read Antigravity's quota.")
+    }
 }
 
 /// The sign-in the Antigravity CLI keeps.

@@ -347,6 +347,7 @@ mod tests {
                 uses,
                 by: &[By::Remote],
                 basis: Basis::Unclear,
+                opened_by: &[],
                 policy: "",
                 about: None,
                 checked: "",

@@ -12,11 +12,14 @@ use tauri::Manager;
 
 #[tauri::command]
 pub(crate) async fn native_request(
+    window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     method: String,
     params: Value,
     service: tauri::State<'_, Service>,
 ) -> Result<Value, String> {
+    // What the person agrees to, they agree to in Settings alone.
+    let in_settings = window.label() == "main";
     let backend = Arc::clone(&service.backend);
     let latest_snapshot = Arc::clone(&service.latest_snapshot);
     let hooks = Arc::clone(&service.hooks);
@@ -66,6 +69,13 @@ pub(crate) async fn native_request(
                     params["method"].as_str().ok_or("Extension method is required")?,
                     params.get("params").cloned().unwrap_or(Value::Null),
                 );
+        }
+        if method == "set_agent_route" {
+            if !in_settings {
+                return Err("A route to an agent is chosen in Settings".into());
+            }
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.set_agent_route(&app, &params);
         }
         let mut params=params;
         // The demo never reaches outside its own folder: no login item, no

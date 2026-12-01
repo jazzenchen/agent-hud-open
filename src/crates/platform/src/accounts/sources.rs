@@ -46,6 +46,7 @@ impl AccountService {
                 .insert("relay".into());
         }
         self.update_quota_levels(&snapshot["settings"][agents::account::quota_reading::SETTING]);
+        self.update_routes(agents::access::route::all_on());
         let mut enabled: HashSet<String> = snapshot["providers"]
             .as_array()
             .into_iter()
@@ -148,11 +149,49 @@ impl AccountService {
             self.shared.wake.notify_all();
         }
         if state.enabled != enabled || state.running != running || state.finished != finished {
+            // A refresh asked for before an agent was turned off is not
+            // made when it is turned on again.
+            state.asked.retain(|provider| enabled.contains(provider));
             state.enabled = enabled;
             state.running = running;
             state.finished = finished;
             self.shared.wake.notify_all();
         }
+    }
+
+    /// An agent whose route changed (`agents::access::route`) is read again
+    /// at once, what the other route read dropped.
+    pub(super) fn update_routes(&self, routes: Vec<&'static agents::access::Route>) {
+        let changed: Vec<String> = {
+            let mut held = self
+                .context
+                .routes
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let changed = held
+                .iter()
+                .filter(|route| !routes.contains(route))
+                .chain(routes.iter().filter(|route| !held.contains(route)))
+                .map(|route| route.agent.to_owned())
+                .collect();
+            *held = routes;
+            changed
+        };
+        if changed.is_empty() {
+            return;
+        }
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for agent in changed {
+            state.entries.remove(agent.as_str());
+            // A refresh asked for on the other route is not made on this one.
+            state.asked.remove(&agent);
+            state.force.insert(agent);
+        }
+        self.shared.wake.notify_all();
     }
 
     /// Takes the levels the settings name; the reader of an agent whose level

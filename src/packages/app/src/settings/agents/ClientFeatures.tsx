@@ -15,6 +15,7 @@ import type { Translate } from "@agent-hud/ui/format";
 import type { useClientInstalls } from "./ClientInstalls";
 import { ToggleRow } from "../SettingsControls";
 import { Pill, Row, Section } from "../SettingsPrimitives";
+import { ClosedFeature } from "./ClosedFeature";
 import { can, liveOn, messagesKey, switchFor, switchedOn } from "./features";
 import type { Perform } from "./use-perform";
 
@@ -109,6 +110,10 @@ export function ClientFeatures({
           />
         </>
       )}
+      <ClosedFeature
+        title={t("Answer in the HUD")}
+        reason={client.closedFeatures?.answer}
+      />
       {can(client, "answer") && (
         <ToggleRow
           title={t("Answer in the HUD")}
@@ -159,6 +164,10 @@ export function ClientFeatures({
           }
         />
       )}
+      <ClosedFeature
+        title={t("Messages")}
+        reason={client.closedFeatures?.talk}
+      />
       {can(client, "talk") &&
         (messages ? (
           <ToggleRow

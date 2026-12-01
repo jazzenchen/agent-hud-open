@@ -125,6 +125,9 @@ export interface AppSettings {
   readCopilotQuota?: boolean;
   /** How far each agent's quota may be read, by agent id; one not named reads in full. */
   quotaReading?: Record<string, QuotaReadingLevel>;
+  /** The route the person turned on for an agent, by agent id, with the
+   * version of the notice they agreed to; only `set_agent_route` saves it. */
+  agentRoutes?: Record<string, { route: string; notice: number }>;
   /** The relay hosts whose balance may be read with the key the client already sends them. */
   relayReading?: string[];
   /** The owner's prices per million tokens, by model as recorded (`model` or `model#route`). */

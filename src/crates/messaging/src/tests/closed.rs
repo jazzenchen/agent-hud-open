@@ -1,10 +1,11 @@
-//! A client Agent HUD has closed (`delivery::Access`), as Antigravity is: no
-//! words go into its sessions, whoever sends them, and no session of it
-//! starts. Its own messages still go, and ask for no reply.
+//! A client Agent HUD has closed (`delivery::Access`), as Antigravity is
+//! until the person turns on a route to it: no words go into its sessions,
+//! whoever sends them, and no session of it starts. Its own messages still
+//! go, and ask for no reply.
 use super::*;
+use agent_hud_platform::delivery::{route, Route};
 
-const REASON: &str =
-    "Agent HUD has paused messages to Antigravity and its new sessions because of Antigravity's terms.";
+const REASON: &str = "Antigravity is off until the user turns on a route to it in Agent HUD (Settings → Agents → Antigravity → Route), which explains its risks first.";
 
 #[test]
 fn a_closed_client_says_why_and_takes_nothing_from_agents() {
@@ -43,6 +44,127 @@ fn a_closed_client_says_why_and_takes_nothing_from_agents() {
         .clients
         .receipt(Provider::Antigravity, ANTIGRAVITY, &row.message.id);
     assert!(receipt.unwrap().is_none());
+}
+
+impl World {
+    /// With the person's route, and the sessions it finds.
+    fn on_route(id: &str) -> Self {
+        let route: Option<&'static Route> = route::find("antigravity", id);
+        assert!(route.is_some());
+        let preferences = Preferences {
+            enabled: true,
+            ..every_message_asks()
+        };
+        let mut world = Self::build(preferences, false, &[], Access::with_route(route));
+        world.antigravity();
+        world
+    }
+    fn antigravity_row(&mut self) -> Value {
+        let listed = self.raw(Some(("claude", CLAUDE)), "list_sessions", json!({}));
+        let rows = listed["sessions"].as_array().unwrap();
+        let row = rows.iter().find(|row| row["id"] == ANTIGRAVITY);
+        row.unwrap().clone()
+    }
+}
+
+/// On the `agy` route neither an agent nor the person can send, and no reply
+/// can come back; each place says so. A model named beside a message is not
+/// looked up, which would start `agy`. New sessions and models are open.
+#[test]
+fn the_agy_route_takes_no_messages_and_says_so() {
+    let mut world = World::on_route("agy");
+    let reason = "Agent HUD can't send messages to Antigravity's sessions through agy, the route the user chose in Settings → Agents.";
+    let row = world.antigravity_row();
+    assert_eq!(
+        (&row["reachable"], &row["reason"]),
+        (&json!(false), &json!(reason))
+    );
+    // Its sender can put a model right, so that one goes back to it.
+    let claude = Some(("claude", CLAUDE));
+    let named = json!({"to":ANTIGRAVITY,"text":"Plan it","model":"gemini-4-neon-high"});
+    let sent = world.raw(claude, "send_message", named);
+    assert_eq!(sent, json!({"delivered": false, "reason": reason}));
+    assert_eq!(world.messaging.journal.messages().count(), 0);
+    // The other waits for the person, and no client is asked.
+    let plain = json!({"to":ANTIGRAVITY,"text":"Plan it"});
+    waits(&world.raw(claude, "send_message", plain), reason);
+    let id = world.messaging.held.rows()[0].message.id.clone();
+    let receipt = world
+        .clients
+        .receipt(Provider::Antigravity, ANTIGRAVITY, &id);
+    assert!(receipt.unwrap().is_none());
+    let answer = world.user_send(
+        json!({"kind":"session","client":"antigravity","sessionId":ANTIGRAVITY}),
+        "Plan it",
+    );
+    assert_eq!(
+        (&answer["state"], &answer["reason"]),
+        (&json!("refused"), &json!(reason))
+    );
+    assert_eq!(world.messaging.journal.messages().count(), 1);
+    assert!(!world.messaging.takes_replies("antigravity"));
+    for by in [By::Here, By::Remote, By::Agent] {
+        for what in [Use::Starts, Use::Models] {
+            let closed = world
+                .messaging
+                .closed("antigravity", what, by, Language::En);
+            assert_eq!(closed, None, "{by:?} {what:?}");
+        }
+    }
+    // Only `agy`'s absence here stops these, for an agent and the person.
+    let missing = words::cannot_start(Language::En, "antigravity");
+    let started = world.raw(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"antigravity","text":"Plan it"}),
+    );
+    assert_eq!(started["reason"], missing);
+    let new = json!({"kind":"new","client":"antigravity","folder":""});
+    assert_eq!(world.user_send(new, "Plan it")["reason"], missing);
+    let models = world.raw(
+        Some(("claude", CLAUDE)),
+        "list_models",
+        json!({"client":"antigravity"}),
+    );
+    assert_eq!(models["clients"][0]["atStart"], true);
+    assert_eq!(models["clients"][0]["perMessage"], false);
+}
+
+/// What waits can be sent once the person turns on a route that takes
+/// messages, and only be cancelled before.
+#[test]
+fn a_waiting_message_follows_the_route_the_person_turns_on() {
+    let mut world = World::on_route("agy");
+    world.send(("claude", CLAUDE), ANTIGRAVITY, "Plan it");
+    assert_eq!(world.shown()[0]["actions"], json!(["open", "cancel"]));
+    let route = route::find("antigravity", "languageServer");
+    (world.clients, world.messaging) = World::run(
+        &world.fixture,
+        (false, &[], Access::with_route(route), None),
+        &world.codex,
+        (&world.followed, &world.flights),
+    );
+    let actions = world.shown()[0]["actions"].clone();
+    assert_eq!(actions, json!(["queue", "open", "cancel"]));
+}
+
+/// The language server's own gate refuses every call in a test, so nothing
+/// here reaches one.
+#[test]
+fn the_language_servers_route_takes_messages_and_replies() {
+    let mut world = World::on_route("languageServer");
+    let row = world.antigravity_row();
+    assert_eq!(
+        (&row["reachable"], &row["reason"]),
+        (&Value::Null, &json!(words::antigravity_waits(Language::En)))
+    );
+    assert!(world.messaging.takes_replies("antigravity"));
+    let models = world.raw(
+        Some(("claude", CLAUDE)),
+        "list_models",
+        json!({"client":"antigravity"}),
+    );
+    assert_eq!(models["clients"][0]["perMessage"], true);
 }
 
 #[test]

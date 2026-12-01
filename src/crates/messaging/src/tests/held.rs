@@ -60,7 +60,7 @@ impl World {
         std::fs::write(file, left.to_string()).unwrap();
     }
     /// What the person is shown.
-    fn shown(&mut self) -> Vec<Value> {
+    pub(super) fn shown(&mut self) -> Vec<Value> {
         let query = self.transcripts.query();
         let host = Host {
             snapshot: &self.snapshot,

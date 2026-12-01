@@ -43,6 +43,7 @@ fn control() -> Control {
     Control {
         stopped: false,
         force: HashSet::new(),
+        asked: HashSet::new(),
         enabled: HashSet::new(),
         running: HashSet::new(),
         finished: HashMap::new(),
@@ -1079,4 +1080,126 @@ fn changing_cursors_quota_reading_reads_cursor_and_grok_bot_again() {
         assert!(state.force.contains(provider), "{provider}");
     }
     assert!(state.entries.contains_key("codex") && !state.force.contains("codex"));
+}
+
+static OCCASIONS: Mutex<Vec<agents::account::Occasion>> = Mutex::new(Vec::new());
+
+#[test]
+fn only_a_refresh_the_person_asked_for_is_told_to_the_reader_as_one() {
+    use agents::account::Occasion;
+    fn noted(host: &dyn agents::Host) -> Result<AccountReading, Unread> {
+        OCCASIONS.lock().unwrap().push(host.occasion());
+        Ok(AccountReading::empty("claude"))
+    }
+    static NOTED: Provider = Provider::new("claude", noted);
+    static READERS: [&Provider; 1] = [&NOTED];
+    let directory = tempfile::tempdir().unwrap();
+    let service = AccountService::with_readers(
+        directory.path().join("home"),
+        directory.path().join("data"),
+        HashSet::from(["claude".to_owned()]),
+        CollectionGate::default(),
+        &READERS,
+    )
+    .unwrap();
+    // The entry lands after the reader ran: each step waits for it, then
+    // moves it back past the 60 s between readings.
+    let ran = |count: usize| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let mut state = service.shared.state.lock().unwrap();
+            if OCCASIONS.lock().unwrap().len() == count {
+                if let Some(entry) = state.entries.get_mut("claude") {
+                    if entry.attempted.elapsed() < Duration::from_secs(60) {
+                        entry.attempted -= Duration::from_secs(90);
+                        return;
+                    }
+                }
+            }
+            drop(state);
+            assert!(Instant::now() < deadline, "reading {count} arrives");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    ran(1);
+    // A client's callback forces a reading, and nobody asked for it.
+    service.account_changed("claude");
+    ran(2);
+    service.refresh();
+    ran(3);
+    // The refresh is spent, also once a changed setting dropped the entry.
+    service.shared.state.lock().unwrap().entries.clear();
+    service.account_changed("claude");
+    ran(4);
+    service.stop();
+    assert_eq!(
+        *OCCASIONS.lock().unwrap(),
+        [
+            Occasion::Schedule,
+            Occasion::Schedule,
+            Occasion::Asked,
+            Occasion::Schedule
+        ]
+    );
+}
+
+/// What the other route read goes at once, with a refresh asked for on it;
+/// the same route again changes nothing, and nor does another agent.
+#[test]
+fn a_changed_route_drops_what_the_other_one_read() {
+    use agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
+    fn read(_: &dyn agents::Host) -> Result<AccountReading, Unread> {
+        Ok(AccountReading::empty("antigravity"))
+    }
+    static READER: Provider = Provider::new("antigravity", read);
+    static READERS: [&Provider; 1] = [&READER];
+    let directory = tempfile::tempdir().unwrap();
+    let service = AccountService::with_readers(
+        directory.path().join("home"),
+        directory.path().join("data"),
+        HashSet::from(["antigravity".to_owned()]),
+        CollectionGate::default(),
+        &READERS,
+    )
+    .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while service.shared.state.lock().unwrap().entries.is_empty() {
+        assert!(Instant::now() < deadline, "the first reading arrives");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // Stopped, so nothing reads again and what is dropped stays so.
+    service.stop();
+    let entry = || service.shared.state.lock().unwrap().entries.len();
+    let taken = service
+        .shared
+        .state
+        .lock()
+        .unwrap()
+        .entries
+        .remove("antigravity");
+    let mut kept = taken;
+    for (routes, dropped) in [
+        (vec![], false),
+        (vec![&AGY], true),
+        (vec![&AGY], false),
+        (vec![&LANGUAGE_SERVER], true),
+        (vec![], true),
+    ] {
+        {
+            let mut state = service.shared.state.lock().unwrap();
+            if let Some(entry) = kept.take() {
+                state.entries.insert("antigravity", entry);
+            }
+            state.force.clear();
+            state.asked.insert("antigravity".into());
+        }
+        let before = entry();
+        service.update_routes(routes.clone());
+        let mut state = service.shared.state.lock().unwrap();
+        assert_eq!(state.force.contains("antigravity"), dropped, "{routes:?}");
+        assert_eq!(!state.asked.contains("antigravity"), dropped, "{routes:?}");
+        assert!(!dropped || state.entries.is_empty());
+        assert!(dropped || state.entries.len() == before);
+        kept = state.entries.remove("antigravity");
+    }
 }

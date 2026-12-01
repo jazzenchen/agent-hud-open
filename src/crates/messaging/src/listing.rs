@@ -127,8 +127,9 @@ impl Messaging {
             by,
             agent: Some(client),
         };
-        delivery::closed(self.clients.access(), Provider::parse(client)?, what, asked)
-            .map(|rule| words::closed(language, rule.basis, what, client))
+        let access = self.clients.access();
+        delivery::closed(access, Provider::parse(client)?, what, asked)
+            .map(|rule| words::closed(language, access.why(rule), what, client))
     }
 
     /// Whether the session takes a message from `by` now, and why not or how.

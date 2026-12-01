@@ -4,11 +4,12 @@ use agent_hud_core::l10n::tr;
 use reqwest::{blocking::Client, header::HeaderValue};
 use serde_json::{json, Value};
 use std::{
-    sync::{Mutex, OnceLock, PoisonError},
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
 mod answers;
+mod kept;
 mod message;
 mod running;
 #[cfg(windows)]
@@ -18,6 +19,8 @@ mod start_windows;
 pub(crate) use start_windows::desktop_start_endpoint;
 
 use answers::answer_error;
+pub use kept::follow_routes;
+use kept::{check_open, service};
 
 pub use message::{message_session, MessageError, MessageSession};
 
@@ -55,45 +58,6 @@ struct Service {
     state: Mutex<State>,
     resolve: Mutex<()>,
 }
-static SERVICE: OnceLock<Result<Service, String>> = OnceLock::new();
-
-/// Stops while the local service is closed (`agents::access`). Asked before
-/// every request (`service`) and before the search for a running service
-/// reads its credentials (`running::servers`), so every caller is covered.
-fn check_open() -> Result<(), String> {
-    use agent_hud_agents::access::{Access, Use};
-    match Access::BUILT_IN
-        .closed_for_all(agent_hud_agents::antigravity::AGENT.id, Use::LocalService)
-    {
-        Some(_) => Err("Agent HUD does not use Antigravity's local service".into()),
-        None => Ok(()),
-    }
-}
-fn service() -> Result<&'static Service, String> {
-    check_open()?;
-    SERVICE
-        .get_or_init(|| {
-            let http = Client::builder()
-                .no_proxy()
-                .redirect(reqwest::redirect::Policy::none())
-                .danger_accept_invalid_certs(true)
-                .connect_timeout(Duration::from_secs(1))
-                .timeout(Duration::from_secs(2))
-                .build()
-                .map_err(|_| "Antigravity loopback client could not start".to_owned())?;
-            Ok(Service {
-                http,
-                state: Mutex::new(State {
-                    endpoints: Vec::new(),
-                    complete: false,
-                    failed_at: None,
-                }),
-                resolve: Mutex::new(()),
-            })
-        })
-        .as_ref()
-        .map_err(Clone::clone)
-}
 fn allowed(method: &str) -> Result<(), String> {
     if matches!(
         method,
@@ -115,6 +79,7 @@ fn allowed(method: &str) -> Result<(), String> {
 }
 impl Service {
     fn send(&self, endpoint: &Endpoint, method: &str, params: &Value) -> Result<Value, String> {
+        check_open()?;
         let response = self
             .http
             .post(format!(
@@ -315,15 +280,3 @@ fn service_error(response: reqwest::blocking::Response) -> String {
 #[cfg(all(test, target_os = "windows"))]
 #[path = "service_tests_windows.rs"]
 mod windows_live_test;
-
-#[cfg(test)]
-mod closed_tests {
-    /// Both ways in stop before anything is looked for, so no caller finds a
-    /// running service or reads its credentials.
-    #[test]
-    fn the_closed_service_is_neither_looked_for_nor_called() {
-        let closed = super::check_open().unwrap_err();
-        assert_eq!(super::service().err(), Some(closed.clone()));
-        assert_eq!(super::running::servers().err(), Some(closed));
-    }
-}

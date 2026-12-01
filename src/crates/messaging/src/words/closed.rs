@@ -1,0 +1,54 @@
+//! Why Agent HUD does not use a client for something (`delivery::Access`).
+use super::*;
+use agent_hud_platform::delivery::{Basis, Use, Why};
+
+/// Agent HUD has closed `what` for the client (`delivery::Access`). Only a
+/// rule that rests on the vendor's terms names them as the reason, and one
+/// the person can open says where.
+pub fn closed(language: Language, why: Why, what: Use, which: &str) -> String {
+    let basis = match why {
+        Why::Off => return fill(
+            &tr_in(
+                language,
+                "{{client}} is off until the user turns on a route to it in Agent HUD (Settings → Agents → {{client}} → Route), which explains its risks first.",
+            ),
+            &[("client", &client(which))],
+        ),
+        Why::NotOn(route) => {
+            let words = match what {
+                Use::Messages | Use::Wake => tr_in(
+                    language,
+                    "Agent HUD can't send messages to {{client}}'s sessions through {{route}}, the route the user chose in Settings → Agents.",
+                ),
+                _ => tr_in(
+                    language,
+                    "Agent HUD can't do this with {{client}} through {{route}}, the route the user chose in Settings → Agents.",
+                ),
+            };
+            return fill(
+                &words,
+                &[("client", &client(which)), ("route", &(route.name)(language))],
+            );
+        }
+        Why::Rule(basis) => basis,
+    };
+    let words = match (basis, what) {
+        (Basis::Terms, _) => tr_in(
+            language,
+            "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.",
+        ),
+        (Basis::Fault, _) => tr_in(
+            language,
+            "Agent HUD has paused messages to {{client}} and its new sessions: starting {{client}}'s command line can disturb conversations it is already running. This waits for a fix in {{client}}.",
+        ),
+        (Basis::Unclear, Use::Wake) => tr_in(
+            language,
+            "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.",
+        ),
+        (Basis::Unclear, _) => tr_in(
+            language,
+            "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.",
+        ),
+    };
+    fill(&words, &[("client", &client(which))])
+}

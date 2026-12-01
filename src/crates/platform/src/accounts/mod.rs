@@ -55,9 +55,13 @@ pub(super) struct AccountContext {
     pub relay_consent: Arc<Mutex<HashSet<String>>>,
     /// How far each agent's quota may be read (`quota_reading::SETTING`).
     pub quota_levels: Arc<Mutex<HashMap<String, agents::account::QuotaReading>>>,
+    /// The routes the last readings were made on (`agents::access::route`).
+    pub routes: Arc<Mutex<Vec<&'static agents::access::Route>>>,
     /// A web sign-in being tried before it is kept (`WebSignInDesk::accepts`):
     /// the provider and the session, the only one a reading then sees.
     pub trial_web: Option<(String, agents::account::WebSession)>,
+    /// Why the account is read now.
+    pub occasion: agents::account::Occasion,
 }
 use agent_hud_agents::account::Reading as AccountReading;
 
@@ -102,6 +106,9 @@ struct PageReading {
 struct Control {
     stopped: bool,
     force: HashSet<String>,
+    /// The forced ones the person asked for (`refresh`), and no one else: a
+    /// callback, a setting or a sign-in forces a reading without a word here.
+    asked: HashSet<String>,
     enabled: HashSet<String>,
     /// Sources with a turn running that was heard from in the last 300 s.
     running: HashSet<String>,
@@ -180,12 +187,15 @@ impl AccountService {
             copilot_consent: Arc::new(AtomicBool::new(false)),
             relay_consent: Arc::new(Mutex::new(HashSet::new())),
             quota_levels: Arc::new(Mutex::new(HashMap::new())),
+            routes: Arc::new(Mutex::new(agents::access::route::all_on())),
             trial_web: None,
+            occasion: Default::default(),
         };
         let shared = Arc::new(Shared {
             state: Mutex::new(Control {
                 stopped: false,
                 force: HashSet::new(),
+                asked: HashSet::new(),
                 enabled,
                 running: HashSet::new(),
                 finished: HashMap::new(),
@@ -247,6 +257,7 @@ impl AccountService {
             let _ = child.lock().unwrap_or_else(PoisonError::into_inner).kill();
         }
     }
+    /// The person asked for every reading again.
     pub fn refresh(&self) {
         let mut state = self
             .shared
@@ -254,7 +265,8 @@ impl AccountService {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let enabled = state.enabled.clone();
-        state.force.extend(enabled);
+        state.force.extend(enabled.iter().cloned());
+        state.asked.extend(enabled);
         self.shared.wake.notify_all();
     }
 }

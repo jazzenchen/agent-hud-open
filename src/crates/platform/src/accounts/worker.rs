@@ -5,7 +5,7 @@ use super::{
     PageReading, Providers, Shared,
 };
 use agent_hud_agents as agents;
-use agents::account::Provider;
+use agents::account::{Occasion, Provider};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -23,6 +23,8 @@ enum Job {
         &'static str,
         &'static Provider,
         HashMap<String, Vec<PathBuf>>,
+        /// Whether the person asked for it.
+        bool,
     ),
     Page(&'static agents::account::StatusPage),
 }
@@ -93,7 +95,13 @@ pub(super) fn run(
                         // Consume the request this job serves. A callback arriving
                         // during I/O remains pending for the next permitted pass.
                         state.force.remove(selected.0);
-                        break Job::Account(selected.0, selected.1, state.account_homes.clone());
+                        let asked = state.asked.remove(selected.0);
+                        break Job::Account(
+                            selected.0,
+                            selected.1,
+                            state.account_homes.clone(),
+                            asked,
+                        );
                     }
                     burst = None;
                     resume_at = Some(now + STEP_BUDGET);
@@ -110,7 +118,7 @@ pub(super) fn run(
         };
         burst.get_or_insert_with(Instant::now);
         let selected = match selected {
-            Job::Account(provider, facts, homes) => (provider, facts, homes),
+            Job::Account(provider, facts, homes, asked) => (provider, facts, homes, asked),
             Job::Page(page) => {
                 let attempted = Instant::now();
                 let summary = {
@@ -148,6 +156,9 @@ pub(super) fn run(
                 continue;
             }
         };
+        // The route the reading is made on, where the person chooses one.
+        let route = || agents::access::Access::BUILT_IN.route(selected.0);
+        let on = route();
         let attempted = Instant::now();
         let attempted_ms = chrono::Utc::now().timestamp_millis();
         // The gate, not the shared state or the Runtime, is held across the I/O.
@@ -166,6 +177,11 @@ pub(super) fn run(
                 off.notice = Some(agents::account::quota_reading::off_notice());
                 Ok(off)
             } else {
+                reading_context.occasion = if selected.3 {
+                    Occasion::Asked
+                } else {
+                    Occasion::Schedule
+                };
                 (selected.1.read)(&reading_context)
             }
         };
@@ -176,6 +192,11 @@ pub(super) fn run(
             }
             // A removed home must not reappear when its in-flight read completes.
             if state.account_homes.get(selected.0) != selected.2.get(selected.0) {
+                continue;
+            }
+            // Nor one made on a route that has been changed since; the change
+            // has another made (`update_routes`).
+            if on != route() {
                 continue;
             }
             let spread = SystemTime::now()

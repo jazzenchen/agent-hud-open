@@ -68,7 +68,12 @@ impl SessionStarts {
     }
     /// A run in `folder`, which it is also told by `PWD`: OpenCode takes its
     /// folder from `PWD` first (1.19), and the app's own is `/` or none.
-    fn run_plan(&self, executable: &Path, arguments: Vec<String>, folder: &Path) -> CommandPlan {
+    pub(super) fn run_plan(
+        &self,
+        executable: &Path,
+        arguments: Vec<String>,
+        folder: &Path,
+    ) -> CommandPlan {
         let mut plan = self.plan(executable, arguments, Some(folder), SAVED.as_secs());
         plan.environment
             .insert("PWD".into(), folder.to_string_lossy().into_owned());
@@ -166,7 +171,7 @@ fn refusal(provider: Provider, ended: &ProcessOutput) -> String {
 
 /// `text` without the terminal's control sequences (`ESC [ … m` and the like)
 /// and other control characters but line breaks.
-fn plain_text(text: &str) -> String {
+pub(super) fn plain_text(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {

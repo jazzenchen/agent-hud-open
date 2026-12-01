@@ -74,6 +74,9 @@ impl Runtime {
         if method == "answer_request" {
             return self.core.request(method, params);
         }
+        if method == "agent_route_notice" {
+            return crate::routes::notice(&params);
+        }
         if method == "antigravity_cli_status" {
             return Ok(self
                 .hooks
@@ -183,7 +186,10 @@ impl Runtime {
         self.core.ingest_hook_events(events);
     }
 
-    fn decorate_snapshot(&self, mut result: Value, update_accounts: bool) -> Value {
+    pub(crate) fn decorate_snapshot(&mut self, mut result: Value, update_accounts: bool) -> Value {
+        // Another copy of the app may have changed them. One whose observer
+        // can't start has it started with the client hooks.
+        let _ = self.follow_routes();
         if result.get("schemaVersion").is_some() {
             let hooks = self.hooks.lock().unwrap_or_else(PoisonError::into_inner);
             let desired = result["settings"]["clientHooks"].as_bool().unwrap_or(false);

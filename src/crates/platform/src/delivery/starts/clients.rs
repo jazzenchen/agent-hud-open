@@ -1,6 +1,7 @@
 //! How each client starts a session: Claude Code as a background job, Codex
 //! as a new thread with its first message queued, Antigravity as a cascade
-//! on its language server or through its command line, DeepSeek Harness
+//! on its language server or, while that is closed, as a headless run of its
+//! command line (`antigravity_cli`), DeepSeek Harness
 //! through Agent HUD's plugin in a running Harness host. And the models each
 //! one offers a new session (`delivery::models`).
 use super::super::process::StdioServer;
@@ -165,6 +166,9 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<StartReceipt> {
+        if !self.antigravity_service() {
+            return self.start_antigravity_headless(folder, request);
+        }
         match antigravity::start_cascade(folder, request) {
             Ok(receipt) => Ok(receipt),
             // Its command line names models its own way: a named one is
@@ -175,7 +179,8 @@ impl SessionStarts {
                 )))
             }
             Err(Failure::Unavailable(reason)) => {
-                let Some(executable) = self.config.antigravity_executable.as_ref() else {
+                // Closed on the language server's own route.
+                let Ok(executable) = self.agy() else {
                     return Err(Failure::Unavailable(reason));
                 };
                 let output = self.runner.run(&self.plan(
@@ -269,16 +274,18 @@ impl SessionStarts {
         }
     }
     /// The models `provider` offers now, asked of the client itself: Codex's
-    /// app-server, Antigravity's language server, Harness's plugin; Claude
-    /// Code has no list to ask, so its aliases.
+    /// app-server, Antigravity's language server or, while that is closed,
+    /// its command line, Harness's plugin; Claude Code has no list to ask, so
+    /// its aliases.
     pub fn models(&self, provider: Provider) -> Result<models::Models> {
         if let Some(rule) = closed_entirely(self.access, provider, Use::Models) {
-            return Err(Failure::Unsupported(closed_notice(rule)));
+            return Err(Failure::Unsupported(closed_notice(self.access, rule)));
         }
         match provider {
             Provider::Claude => Ok(claude::models(&self.config.claude_config)),
             Provider::Codex => codex::models(&self.config),
-            Provider::Antigravity => antigravity::models(),
+            Provider::Antigravity if self.antigravity_service() => antigravity::models(),
+            Provider::Antigravity => self.antigravity_cli_models(),
             Provider::DeepSeek => self
                 .deepseek
                 .as_ref()

@@ -1,5 +1,6 @@
 //! Antigravity.
 pub mod account;
+pub mod acp;
 mod cli;
 mod hooks;
 mod merge;
@@ -9,8 +10,10 @@ pub mod process;
 pub mod proto;
 mod quotas;
 mod reducer;
+pub mod routes;
 pub mod statusline;
 pub mod transcript;
+mod usage;
 
 use crate::Discovery;
 use crate::{Agent, Carries, Channel, PerOs, Support};
@@ -129,7 +132,7 @@ pub static AGENT: Agent = Agent {
     channel: Some(&LOCAL_SERVICE),
     program: Some(process::PROGRAM),
     replies: None,
-    acp: None,
+    acp: Some(&acp::ACP),
     turns: Some(&transcript::TURNS),
     items: Some(&transcript::ITEMS),
     sources: crate::everywhere(&SOURCES),

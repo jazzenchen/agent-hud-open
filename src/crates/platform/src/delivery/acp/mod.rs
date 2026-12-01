@@ -82,9 +82,14 @@ impl AcpDriver {
         }
     }
 
-    /// `provider`'s definition, where it is driven.
+    /// `provider`'s definition, where it is driven. A test's executable
+    /// stands in for a system's, and not for a client driven on none.
     fn driven(&self, provider: Provider) -> Option<Driven> {
-        defined(provider.as_str()).filter(|(_, acp)| self.executable.is_some() || driven_here(acp))
+        let here = |acp| match self.executable {
+            Some(_) => driven_anywhere(acp),
+            None => driven_here(acp),
+        };
+        defined(provider.as_str()).filter(|(_, acp)| here(acp))
     }
 
     /// `provider`'s server in the environment a started client gets, while
@@ -186,6 +191,12 @@ fn no_command(text: &str) -> Result<(), AcpError> {
         return Err(AcpError::Failed(words.into()));
     }
     Ok(())
+}
+
+fn driven_anywhere(acp: &agent_hud_agents::acp::Acp) -> bool {
+    use agent_hud_agents::Os;
+    let on = |os| acp.driven.on(os).value().is_some();
+    [Os::MacOs, Os::Windows, Os::Linux].into_iter().any(on)
 }
 
 fn driven_here(acp: &agent_hud_agents::acp::Acp) -> bool {

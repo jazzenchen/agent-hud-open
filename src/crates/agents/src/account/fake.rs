@@ -67,6 +67,7 @@ pub struct FakeHost {
     pub engine_ends: bool,
     /// Quota reading levels by agent; an agent not listed reads in full.
     pub quota_levels: HashMap<String, QuotaReading>,
+    pub occasion: Occasion,
     /// Every engine started: program, arguments, folder and environment.
     pub started: RefCell<Vec<(PathBuf, Vec<String>, String, Vec<(String, String)>)>>,
     /// Every message sent to an engine.
@@ -107,6 +108,7 @@ impl FakeHost {
             engine_start_errors: HashMap::new(),
             engine_ends: true,
             quota_levels: HashMap::new(),
+            occasion: Occasion::Schedule,
             started: RefCell::new(vec![]),
             engine_sent: Rc::new(RefCell::new(vec![])),
         }
@@ -275,6 +277,9 @@ impl Host for FakeHost {
     }
     fn consented(&self, _setting: &str) -> bool {
         self.consent.load(Ordering::Acquire)
+    }
+    fn occasion(&self) -> Occasion {
+        self.occasion
     }
     fn quota_reading(&self, agent: &str) -> QuotaReading {
         *self.quota_levels.get(agent).unwrap_or(&QuotaReading::Full)

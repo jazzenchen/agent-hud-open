@@ -155,6 +155,8 @@ export type NativeMethod =
   | "refresh"
   | "set_setting"
   | "antigravity_cli_status"
+  | "agent_route_notice"
+  | "set_agent_route"
   | "set_provider"
   | "answer_request"
   | "session_detail"

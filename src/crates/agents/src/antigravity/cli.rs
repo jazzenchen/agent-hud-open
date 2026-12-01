@@ -1,18 +1,32 @@
-//! The running agy's read-only slash command, as recorded by the native app's
-//! AntigravityCLITests. It reports quota groups but no signed-in identity.
-use crate::account::{account_id, legacy_unresolved, status, EngineStart, Host, Reading};
+//! agy's read-only `/usage` slash command, as recorded by the native app's
+//! AntigravityCLITests. It takes no model turn, and reports quota groups but
+//! no signed-in identity. `usage` says when it may run.
+use crate::account::{account_id, legacy_unresolved, status, Answer, EngineStart, Host, Reading};
 use crate::l10n::tr;
 use crate::naming::{vendor_windows, window_names::Period};
 use chrono::Utc;
 use serde_json::{json, Value};
 use std::{
     collections::BTreeSet,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
 fn failure() -> String {
-    tr!("agy is running, but its quota could not be read")
+    tr!("The Antigravity CLI's quota could not be read")
+}
+
+/// The installed CLI, which is a native program. The desktop IDE installs a
+/// launcher under the same name: a script, or on Windows `agy.cmd`. It would
+/// open the IDE rather than answer, so it is never taken for the CLI.
+pub(super) fn find(host: &dyn Host) -> Option<PathBuf> {
+    let program = host.executable(super::process::PROGRAM)?;
+    let script = matches!(
+        host.read_file(&program, 1),
+        Answer::Found(head) if head.starts_with(b"#!")
+    );
+    (crate::process::native_program(&program, super::process::PROGRAM) && !script)
+        .then_some(program)
 }
 
 pub(super) fn read(host: &dyn Host, executable: &Path) -> Result<Reading, String> {
@@ -104,7 +118,7 @@ fn parse(scope: &str, body: &Value) -> Result<Reading, String> {
             );
             let reset = bucket["reset_time"]
                 .as_str()
-                .filter(|value| chrono::DateTime::parse_from_rfc3339(value).is_ok());
+                .filter(|value| super::quotas::is_reset(value));
             let lower = group_name.to_lowercase();
             let mut quota = json!({"id":format!("{id}:{key}"),"windowKey":format!("antigravity:{key}"),"vendor":"antigravity","accountId":account,
                 "account":"Antigravity CLI","name":name,"shortLabel":short,"usedPercent":used,
@@ -162,6 +176,19 @@ mod tests {
         assert_eq!(reading.quotas[3]["windowKey"], "antigravity:3p-5h");
         assert_eq!(reading.quotas[3]["usedPercent"], 100.0);
         assert_eq!(reading.account.unwrap()["identity"], "local-home");
+    }
+
+    #[test]
+    fn a_window_not_in_use_has_no_reset() {
+        // As `agy 1.5.18` printed one on 2026-12-01.
+        let mut body = usage();
+        body["command"]["data"]["groups"][1]["buckets"][1] = json!({
+            "id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h",
+            "remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z",
+        });
+        let reading = parse("/u", &body).unwrap();
+        assert_eq!(reading.quotas[3]["usedPercent"], 0.0);
+        assert!(reading.quotas[3]["resetAt"].is_null());
     }
 
     #[test]

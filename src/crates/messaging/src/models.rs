@@ -18,7 +18,7 @@ impl Messaging {
                 })
                 .collect(),
             Some(client) if CLIENTS.contains(&client) => vec![client],
-            Some(_) => return Err("client is claude, codex or deepseek".into()),
+            Some(_) => return Err("client is claude, codex, antigravity or deepseek".into()),
         };
         let rows = clients
             .into_iter()
@@ -44,7 +44,12 @@ impl Messaging {
                 row["client"] = json!(client);
                 row["atStart"] = json!(self.starts.model_at_start(provider));
                 row["reasoningEffortAtStart"] = json!(self.starts.effort_at_start(provider));
-                row["perMessage"] = json!(models::per_message(provider));
+                row["perMessage"] = json!(
+                    models::per_message(provider)
+                        && self
+                            .closed(client, Use::Messages, By::Agent, language)
+                            .is_none()
+                );
                 row
             })
             .collect::<Vec<_>>();
@@ -76,6 +81,12 @@ impl Messaging {
                 Err("model must be a non-empty string when it is given".into())
             };
         };
+        // Before its models are asked for: for Antigravity that starts `agy`.
+        if per_message {
+            if let Some(reason) = self.closed(client, Use::Messages, By::Agent, language) {
+                return Err(reason);
+            }
+        }
         if per_message && !models::per_message(provider) {
             return Err(words::model_per_message(language, client));
         }

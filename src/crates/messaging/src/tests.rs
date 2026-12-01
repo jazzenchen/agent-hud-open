@@ -905,7 +905,8 @@ fn start_session_offers_the_open_clients_the_table_lets_agents_start() {
         .filter(|p| {
             Access::BUILT_IN
                 .closed(p.as_str(), Use::Starts, By::Agent)
-                .is_none()
+                // One the person can open is there, and says it is off.
+                .is_none_or(|rule| !rule.opened_by.is_empty())
         })
         .map(|p| json!(p.as_str()))
         .collect::<Vec<_>>();

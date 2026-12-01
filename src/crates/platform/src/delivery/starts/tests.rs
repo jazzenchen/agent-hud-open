@@ -2,6 +2,7 @@ use super::super::fixtures::{StartFixture, JOB, REQUEST, SESSION};
 use super::*;
 use serde_json::json;
 
+mod antigravity_cli;
 #[cfg(windows)]
 #[path = "tests/codex_projects.rs"]
 mod codex_test_host;
@@ -964,6 +965,7 @@ fn starts_closed_for_agents_stay_open_to_the_person() {
         uses: &[Use::Starts],
         by: &[By::Agent],
         basis: Basis::Unclear,
+        opened_by: &[],
         policy: "",
         about: None,
         checked: "",

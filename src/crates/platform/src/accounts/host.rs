@@ -155,6 +155,9 @@ impl Host for AccountContext {
         setting == agent_hud_agents::copilot::account::CONSENT
             && self.copilot_consent.load(Ordering::Acquire)
     }
+    fn occasion(&self) -> agent_hud_agents::account::Occasion {
+        self.occasion
+    }
     fn quota_reading(&self, agent: &str) -> agent_hud_agents::account::QuotaReading {
         self.quota_levels
             .lock()
