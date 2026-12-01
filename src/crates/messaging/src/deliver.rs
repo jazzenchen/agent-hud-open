@@ -56,6 +56,9 @@ pub struct Pending {
     pub(crate) work: Work,
     /// The journal's record, written once the delivery says how it went.
     pub(crate) message: Message,
+    /// The sender's words, told on with the record and not kept (none for a
+    /// wake, whose message has its record already).
+    pub(crate) text: String,
     pub(crate) surface: Surface,
     pub(crate) steer: bool,
     pub(crate) language: Language,
@@ -235,6 +238,7 @@ impl Messaging {
         }
         let Pending {
             mut message,
+            text,
             steer,
             language,
             settles,
@@ -281,6 +285,7 @@ impl Messaging {
         };
         message.state = state.into();
         message.reason = reason.clone();
+        message.code = outcome_code(&delivered, state);
         // Its record and the person's are kept together, then the journal's.
         if let (true, Some(draft)) = (again, &draft) {
             if let Some((bubble, to, left)) = plane.filter(|_| state != "refused") {
@@ -291,7 +296,7 @@ impl Messaging {
         }
         let waits = draft
             .filter(|_| !held::for_sender(&delivered))
-            .is_some_and(|draft| self.keep(&mut message, &draft, language));
+            .is_some_and(|draft| self.keep(&mut message, &draft, &text, language));
         let state = message.state.clone();
         let held = waits.then(|| message.id.clone());
         if state != "refused" {
@@ -301,7 +306,7 @@ impl Messaging {
         }
         let recipient = message.to.clone();
         let answer = receipt(&message, waits);
-        self.journal.add(message);
+        self.journal.add(message, &text);
         if let Some((sender, to, from_left)) = plane {
             let to = if start { recipient } else { to };
             (self.fly)(Flight {

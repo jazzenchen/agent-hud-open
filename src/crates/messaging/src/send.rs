@@ -1,6 +1,7 @@
 //! `send_message`: checks, delivery and the journal's record of what was sent.
 use super::*;
 use deliver::{Pending, Work};
+use exchanges::reason;
 
 impl Messaging {
     pub(crate) fn send(
@@ -15,10 +16,10 @@ impl Messaging {
         let language = language(host.snapshot);
         let text = arguments["text"].as_str().ok_or("text is required")?;
         if is_sub_agent(host.snapshot, caller) {
-            return Ok(refused(&words::from_sub_agent(language)).into());
+            return Ok(refused_as(reason::SUB_AGENT, &words::from_sub_agent(language)).into());
         }
-        if let Some(reason) = self.reply_cannot_return(caller, arguments, language) {
-            return Ok(refused(&reason).into());
+        if let Some(why) = self.reply_cannot_return(caller, arguments, language) {
+            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
         }
         let reply_to = arguments["reply_to"].as_str().filter(|id| !id.is_empty());
         // Queued by default; a steer goes into the recipient's turn in progress.
@@ -38,7 +39,9 @@ impl Messaging {
                     (&caller.client, &caller.session_id),
                 )
             }) {
-                return Ok(refused(&words::unknown_reply(language, parent)).into());
+                return Ok(
+                    refused_as(reason::UNKNOWN, &words::unknown_reply(language, parent)).into(),
+                );
             }
         }
         let named = arguments["to"].as_str().filter(|to| !to.is_empty());
@@ -68,17 +71,16 @@ impl Messaging {
                     (found_client, found_id),
                     (parent.from.client.as_str(), parent.from.session_id.as_str()),
                 ) {
-                    return Ok(refused(&words::conflicting_targets(
-                        language,
-                        found_id,
-                        &parent.from.session_id,
-                    ))
+                    return Ok(refused_as(
+                        reason::INVALID,
+                        &words::conflicting_targets(language, found_id, &parent.from.session_id),
+                    )
                     .into());
                 }
             }
         }
-        if let Some(reason) = check_text(text, language) {
-            return Ok(refused(&reason).into());
+        if let Some(why) = check_text(text, language) {
+            return Ok(refused_as(reason::INVALID, &why).into());
         }
         // A reply goes to the very session that sent its parent, in that
         // session's client; a `to` names a session of whichever client has it.
@@ -93,7 +95,7 @@ impl Messaging {
             (None, None) => None,
         };
         let Some(target) = target else {
-            return Ok(refused(&words::unknown(language)).into());
+            return Ok(refused_as(reason::UNKNOWN, &words::unknown(language)).into());
         };
         let to = target["id"].as_str().unwrap_or_default();
         let client = target["source"].as_str().unwrap_or_default();
@@ -102,13 +104,13 @@ impl Messaging {
             return Ok(Prepared::Wait);
         }
         if same_identity((client, to), (&caller.client, &caller.session_id)) {
-            return Ok(refused(&words::to_self(language)).into());
+            return Ok(refused_as(reason::INVALID, &words::to_self(language)).into());
         }
         if Provider::parse(client).is_none() {
-            return Ok(refused(&words::other_client(language)).into());
+            return Ok(refused_as(reason::UNSUPPORTED, &words::other_client(language)).into());
         }
         if !target["parentId"].is_null() {
-            return Ok(refused(&words::child(language)).into());
+            return Ok(refused_as(reason::SUB_AGENT, &words::child(language)).into());
         }
         // Only a client that takes a message into a turn in progress gets a
         // steer (Open #68); a reply takes none (Agent HUD steers it below when its
@@ -116,19 +118,23 @@ impl Messaging {
         // an approval or a question would not read one until it is answered.
         if steer {
             if !Provider::parse(client).is_some_and(Provider::takes_steer) {
-                return Ok(refused(&words::steer_unsupported(language, client)).into());
+                return Ok(refused_as(
+                    reason::UNSUPPORTED,
+                    &words::steer_unsupported(language, client),
+                )
+                .into());
             }
             if reply_to.is_some() {
-                return Ok(refused(&words::steer_reply(language)).into());
+                return Ok(refused_as(reason::UNSUPPORTED, &words::steer_reply(language)).into());
             }
             if state(target) == "waitingForApproval" {
-                return Ok(refused(&words::steer_waiting(language)).into());
+                return Ok(refused_as(reason::UNSUPPORTED, &words::steer_waiting(language)).into());
             }
         }
         // A model only when named, and only where a message can switch it.
         let model = match self.named_model(client, arguments, true, language) {
             Ok(model) => model,
-            Err(reason) => return Ok(refused(&reason).into()),
+            Err(why) => return Ok(refused_as(reason::INVALID, &why).into()),
         };
         let sender = party_any(host.snapshot, extras, &caller.client, &caller.session_id);
         let recipient = party_any(host.snapshot, extras, client, to);
@@ -142,7 +148,7 @@ impl Messaging {
         let rows = (target, host.snapshot);
         let (reachable, why) =
             self.reachable((client, to), By::Agent, &self.loaded(), rows, language);
-        let mut barrier = (reachable == false).then(|| why.clone());
+        let mut barrier = (reachable == false).then(|| (reason::UNREACHABLE, why.clone()));
         let stuck = reachable.is_null().then_some(why);
         let (chain, count) = self.next_pass(caller, host, replied.as_ref());
         let left = chain
@@ -151,7 +157,7 @@ impl Messaging {
             .unwrap_or_else(|| caller.session_id.clone());
         let from_left = same_session(&left, &caller.session_id);
         if let Some(limit) = self.preferences.limit.filter(|limit| count > *limit) {
-            barrier.get_or_insert_with(|| words::limit(language, limit));
+            barrier.get_or_insert_with(|| (reason::PASS_LIMIT, words::limit(language, limit)));
         }
         let id = message_id();
         // A reply whose parent's sender is still in the turn that sent the
@@ -226,7 +232,6 @@ impl Messaging {
             (request, fingerprint)
         });
         let draft = Draft {
-            text: text.to_owned(),
             request: SendRequest {
                 text: plain,
                 operation: Operation::Enqueue,
@@ -257,6 +262,7 @@ impl Messaging {
             fingerprint: transcript::fingerprint(&delivered),
             state: "queued".into(),
             reason: None,
+            code: None,
             turn: None,
             answered: false,
             replied_by: None,
@@ -268,14 +274,15 @@ impl Messaging {
             followed: false,
             follows: None,
         };
-        if let Some(reason) = barrier {
-            let held = self.hold(&mut message, &draft, 0, Some(reason.clone()), language);
+        if let Some((code, why)) = barrier {
+            message.code = Some(code.into());
+            let held = self.hold(&mut message, &draft, text, 0, Some(why.clone()), language);
             (self.fly)(Flight {
                 held: held.then(|| message.id.clone()),
                 ..flight(&sender, &recipient, from_left, false, !held)
             });
             if !held {
-                return Ok(refused(&reason).into());
+                return Ok(refused_as(code, &why).into());
             }
             // A reply the person has is a reply: its parent's recipient is
             // not asked for another.
@@ -283,7 +290,7 @@ impl Messaging {
                 self.journal.settle(parent, &message.id);
             }
             let answer = receipt(&message, true);
-            self.journal.add(message);
+            self.journal.add(message, text);
             return Ok(answer.into());
         }
         Ok(Prepared::Deliver(Box::new(Pending {
@@ -293,6 +300,7 @@ impl Messaging {
                 fallback,
             },
             message,
+            text: text.to_owned(),
             surface: caller.surface(),
             steer,
             language,

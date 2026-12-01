@@ -40,7 +40,7 @@ impl Messaging {
             let Message { id, from, to, .. } = &row.message;
             json!({
                 "id": id,
-                "sentAtMs": row.message.sent_at_ms,
+                "sentAtMs": row.sent_at_ms,
                 "from": {"client": from.client, "title": from.title},
                 "to": {"client": to.client, "title": to.title, "sessionId": to.session_id},
                 "text": row.text.chars().take(SHOWN_TEXT).collect::<String>(),
@@ -177,15 +177,18 @@ impl Messaging {
                 let receipt = self.clients.receipt(provider, session, request);
                 let taking = matches!(receipt, Ok(Some(r)) if r.state == DeliveryState::Taken);
                 if !taking || now - row.at_ms > look::TAKEN_MS {
-                    let reason = words::held_taken(language);
-                    self.keep_as(row, Stage::TooLate, reason, host, now);
+                    let why = (words::held_taken(language), None);
+                    self.keep_as(row, Stage::TooLate, why, host, now);
                 }
                 Ok(())
             }
             Ok(delivery::TakenBack::NotYet) => Ok(()),
             Ok(delivery::TakenBack::Unknown) | Err(_) => {
-                let reason = words::held_unsure(language);
-                self.keep_as(row, Stage::Unsure, reason, host, now);
+                let why = (
+                    words::held_unsure(language),
+                    Some(undelivered::MAY_HAVE_RUN),
+                );
+                self.keep_as(row, Stage::Unsure, why, host, now);
                 Ok(())
             }
         }
@@ -194,7 +197,8 @@ impl Messaging {
     /// Lets a message go as the person decided, and notes it for its sender.
     fn decided(&mut self, row: &Held, outcome: Outcome, now: i64) {
         if outcome == Outcome::Cancelled {
-            self.journal.mark(&row.message.id, "cancelled", None);
+            let code = Some(undelivered::CANCELLED);
+            self.journal.mark(&row.message.id, "cancelled", None, code);
         }
         self.held.remove(&row.message.id);
         self.tell(&row.message, outcome, now);

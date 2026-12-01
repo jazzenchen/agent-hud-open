@@ -40,6 +40,9 @@ impl Stage {
 pub(crate) struct Held {
     /// The journal's record, which the journal itself forgets in a week.
     pub message: Message,
+    /// When its sender sent it. `message` says when it was last sent: the
+    /// person's own send does not make its words any newer.
+    pub sent_at_ms: i64,
     /// The sender's own words, as the person reads them.
     pub text: String,
     /// How it is queued, with the last request id used.
@@ -84,7 +87,7 @@ impl HeldStore {
             .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
             .filter_map(|path| serde_json::from_slice::<Held>(&std::fs::read(path).ok()?).ok())
             .collect::<Vec<_>>();
-        rows.sort_by_key(|row| row.message.sent_at_ms);
+        rows.sort_by_key(|row| row.sent_at_ms);
         Self {
             folder,
             rows,

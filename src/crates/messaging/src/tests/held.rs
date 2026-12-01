@@ -81,7 +81,7 @@ impl World {
         self.messaging.held_act(id, action, &host, now)
     }
     /// A click from start to end.
-    fn act(&mut self, id: &str, action: &str, now: i64) -> Result<()> {
+    pub(super) fn act(&mut self, id: &str, action: &str, now: i64) -> Result<()> {
         if let HeldStep::Deliver(pending) = self.click(id, action, now)? {
             let delivered = pending.deliver(now);
             self.messaging.finish(*pending, delivered).unwrap();
@@ -270,6 +270,8 @@ fn an_expired_message_stays_and_is_sent_only_when_the_person_says() {
     let later = SENT + 3 * 86_400_000;
     world.maintain(later);
     assert_eq!(world.stage(&id), Some(Stage::Parked));
+    let kept = world.messaging.held.get(&id).unwrap();
+    assert_eq!(kept.message.code.as_deref(), Some("notTaken"));
     assert_eq!(world.cursor_takes(), None, "no longer by itself");
     // Days later, and after the journal forgot it, it is still there.
     world.maintain(SENT + 30 * 86_400_000);
@@ -280,8 +282,11 @@ fn an_expired_message_stays_and_is_sent_only_when_the_person_says() {
     assert_eq!(shown[0]["actions"], json!(["queue", "open", "cancel"]));
 
     world.act(&id, "queue", later).unwrap();
-    // Cursor is still idle, so the person still sees it.
-    assert_eq!(world.shown()[0]["actions"], json!(["open", "cancel"]));
+    // Cursor is still idle, so the person still sees it, as old as it is:
+    // queued again, its words are no newer.
+    let again = world.shown();
+    assert_eq!(again[0]["actions"], json!(["open", "cancel"]));
+    assert_eq!(again[0]["sentAtMs"], json!(SENT));
     let (taken, words) = world.cursor_takes().unwrap();
     assert_eq!(taken, format!("{id}-2"), "a request id of its own");
     assert!(words.contains("accountId"));

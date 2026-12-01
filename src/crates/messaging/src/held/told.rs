@@ -173,6 +173,7 @@ impl Messaging {
             fingerprint: transcript::fingerprint(&text),
             state: "queued".into(),
             reason: None,
+            code: None,
             turn: None,
             // No answer to it is waited for.
             answered: true,
@@ -192,6 +193,7 @@ impl Messaging {
                 fallback: None,
             },
             message,
+            text,
             surface: agent_hud_core::naming::surfaces::Surface::new(
                 agent_hud_core::naming::surfaces::Category::Desktop,
                 agent_hud_core::naming::surfaces::AGENT_HUD,

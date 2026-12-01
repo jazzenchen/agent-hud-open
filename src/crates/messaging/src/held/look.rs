@@ -111,10 +111,12 @@ impl Messaging {
                 match self.clients.take_back(provider, &session, &request, at) {
                     Ok(delivery::TakenBack::Yes) => {
                         let reason = words::held_expired(language, &row.message.to.client);
-                        self.keep_as(row, Stage::Parked, reason, host, now)
+                        let why = (reason, Some(undelivered::NOT_TAKEN));
+                        self.keep_as(row, Stage::Parked, why, host, now)
                     }
                     Ok(delivery::TakenBack::Refused(reason)) => {
-                        self.keep_as(row, Stage::Parked, plain(&reason), host, now)
+                        let why = (plain(&reason), Some(undelivered::REFUSED));
+                        self.keep_as(row, Stage::Parked, why, host, now)
                     }
                     Ok(delivery::TakenBack::No) => {
                         self.held.remove(&row.message.id);
@@ -122,8 +124,11 @@ impl Messaging {
                     }
                     Ok(delivery::TakenBack::NotYet) => false,
                     Ok(delivery::TakenBack::Unknown) | Err(_) => {
-                        let reason = words::held_unsure(language);
-                        self.keep_as(row, Stage::Unsure, reason, host, now)
+                        let why = (
+                            words::held_unsure(language),
+                            Some(undelivered::MAY_HAVE_RUN),
+                        );
+                        self.keep_as(row, Stage::Unsure, why, host, now)
                     }
                 }
             }
@@ -154,7 +159,7 @@ impl Messaging {
         let (reachable, reason) = self.reachable((&client, id), By::Agent, loaded, rows, language);
         let since = (reachable != true).then(|| row.stuck_ms.unwrap_or(now));
         if since.is_some_and(|since| now - since >= STUCK_MS) {
-            return self.keep_as(row, Stage::Queued, reason, host, now);
+            return self.keep_as(row, Stage::Queued, (reason, None), host, now);
         }
         if since != row.stuck_ms {
             row.stuck_ms = since;
@@ -163,14 +168,14 @@ impl Messaging {
         false
     }
 
-    /// Shows `row` at `stage` with `reason`. One the person did not see yet
+    /// Shows `row` at `stage` with `reason`, which `code` says for a product. One the person did not see yet
     /// flies to the bubble from the session that did not take it. True when
     /// the journal changed.
     pub(crate) fn keep_as(
         &mut self,
         mut row: Held,
         stage: Stage,
-        reason: String,
+        (reason, code): (String, Option<&str>),
         host: &Host<'_>,
         now: i64,
     ) -> bool {
@@ -199,6 +204,7 @@ impl Messaging {
         if let Some(state) = state {
             row.message.state = state.into();
             row.message.reason = told.clone();
+            row.message.code = code.map(str::to_owned);
         }
         let (id, to) = (row.message.id.clone(), row.message.to.clone());
         if self.held.put(row).is_err() {
@@ -207,6 +213,6 @@ impl Messaging {
         if appears {
             (self.fly)(flights::to_bubble(&to, &id));
         }
-        state.is_some_and(|state| self.journal.mark(&id, state, told))
+        state.is_some_and(|state| self.journal.mark(&id, state, told, code))
     }
 }

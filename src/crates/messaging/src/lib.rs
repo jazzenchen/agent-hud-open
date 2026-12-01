@@ -15,6 +15,7 @@
 //! what to whom, a fingerprint of the words and where the answer will be, and
 //! an answer is read again from the other session's transcript each time.
 mod deliver;
+mod exchanges;
 mod extra_cache;
 mod extras;
 mod flights;
@@ -22,6 +23,7 @@ mod follow_up;
 mod held;
 mod journal;
 mod listing;
+mod maintain;
 mod models;
 mod outcome;
 mod pass;
@@ -40,7 +42,9 @@ mod wake;
 mod words;
 
 pub use deliver::{Delivered, Pending, Step};
+pub use exchanges::{reason, Exchange, Exchanges};
 pub use held::{HeldStep, HELD};
+pub use journal::Party;
 pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
@@ -61,7 +65,7 @@ use extras::*;
 use flights::{flight, person_flight};
 pub use flights::{Flight, PERSON};
 use held::{Draft, HeldStore, ToldStore};
-use journal::{Journal, Kind, Message, Party};
+use journal::{Journal, Kind, Message};
 use outcome::*;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -192,14 +196,21 @@ impl Messaging {
 
     fn answer(&mut self, params: &Value, host: &Host<'_>, now: i64) -> Result<Prepared> {
         self.preferences = Preferences::read(&host.snapshot["settings"]);
-        if !self.preferences.enabled {
-            return Ok(Prepared::Answer(refused(&words::off(language(
-                host.snapshot,
-            )))));
-        }
         let caller = serde_json::from_value::<Caller>(params["caller"].clone()).ok();
         let arguments = &params["arguments"];
         let name = params["name"].as_str().unwrap_or("");
+        if !self.preferences.enabled {
+            let answer = refused_as(
+                delivery::undelivered::MESSAGES_OFF,
+                &words::off(language(host.snapshot)),
+            );
+            if let Some(caller) =
+                caller.filter(|_| matches!(name, "send_message" | "start_session"))
+            {
+                self.tell_refused(&caller, params, &answer, (host, &[]), now);
+            }
+            return Ok(Prepared::Answer(answer));
+        }
         let call = params["call"].as_str().filter(|call| !call.is_empty());
         // These two read only the journal, so they answer before live extras,
         // whose lookups may wait on the application's data. The journal finds
@@ -248,69 +259,12 @@ impl Messaging {
                     self.start(&caller, commit.as_ref(), arguments, host, now)
                 };
                 self.calling = None;
+                if let Ok(Prepared::Answer(refusal)) = &answer {
+                    self.tell_refused(&caller, params, refusal, (host, &extras), now);
+                }
                 answer
             }
             _ => Err("Unknown local application tool".into()),
         }
-    }
-
-    /// Captures each waiting Claude Code or DeepSeek Harness message's state
-    /// while the plugin's file still says it (its files go a minute after
-    /// they are taken), and forgets messages older than a week.
-    /// Whether any message still waits for something maintenance does: its
-    /// delivery to be captured, its answer to be thrown back, or its session
-    /// to be opened for it.
-    pub fn waiting(&self) -> bool {
-        self.journal.pending() || self.holding() || self.wakeable().next().is_some()
-    }
-    /// The 5-second look under the lock; the checks and follow-ups it plans
-    /// are delivered with the lock let go, then `finish`ed.
-    pub fn plan_maintenance(&mut self, host: &Host<'_>, now: i64) -> Vec<Pending> {
-        self.preferences = Preferences::read(&host.snapshot["settings"]);
-        let clients = self.clients.clone();
-        let mut planned = Vec::new();
-        // Until a call names the sessions, as after the app opens, none reads
-        // loaded: a waiting message would seem stuck.
-        if self.holding() {
-            clients.add_targets(sessions_targets(host.snapshot));
-        }
-        // While agent messages are off, only what the person has goes on.
-        if !self.preferences.enabled {
-            if self.look_at_held(host, now) {
-                self.journal.save();
-            }
-            self.plan_told(host, now, &mut planned);
-            return planned;
-        }
-        let mut changed = self.journal.prune(now);
-        changed |= self.fly_answers(host, now);
-        changed |= self.follow_ups(host, now, &mut planned);
-        for message in self.journal.messages_mut() {
-            if message.kind != Kind::Send
-                || !Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel)
-                || !matches!(message.state.as_str(), "queued" | "taken")
-            {
-                continue;
-            }
-            if let Ok(Some(receipt)) = clients.receipt(
-                provider(&message.to.client),
-                &message.to.session_id,
-                &message.request_id,
-            ) {
-                let state = delivered(receipt.state).to_owned();
-                if state != message.state {
-                    message.state = state;
-                    message.reason = receipt.reason.clone();
-                    changed = true;
-                }
-            }
-        }
-        changed |= self.look_at_held(host, now);
-        if changed {
-            self.journal.save();
-        }
-        self.plan_told(host, now, &mut planned);
-        self.plan_wakes(host, now, &mut planned);
-        planned
     }
 }

@@ -50,7 +50,7 @@ impl Messaging {
         message.chain = message.id.clone();
         message.count = 1;
         message.state = "queued".into();
-        message.reason = None;
+        (message.reason, message.code) = (None, None);
         (message.turn, message.steered_into) = (None, None);
         (row.stage, row.at_ms) = (Stage::Sending, now);
         self.held.put(row.clone())?;
@@ -73,8 +73,8 @@ impl Messaging {
             language,
             settles: None,
             plane: Some((bubble, to, true)),
+            text: row.text,
             draft: Some(Draft {
-                text: row.text,
                 request: row.request,
                 stuck: ways.stuck,
             }),
@@ -132,6 +132,7 @@ impl Messaging {
                 row.stage = Stage::Unsure;
                 row.message.state = "uncertain".into();
                 row.message.reason = Some(words::held_unsure(language));
+                row.message.code = Some(undelivered::MAY_HAVE_RUN.into());
                 row.reason = row.message.reason.clone();
                 false
             }
@@ -144,13 +145,13 @@ impl Messaging {
             _ => {
                 self.held.remove(&row.message.id);
                 self.tell(&row.message, Outcome::Sent, now);
-                return self.journal.again(row.message);
+                return self.journal.again(row.message, &row.text);
             }
         };
         if sent {
             self.tell(&row.message, Outcome::Sent, now);
         }
-        self.journal.again(row.message.clone());
+        self.journal.again(row.message.clone(), &row.text);
         // Not saved, it stays as being sent, and its receipt settles it.
         let _ = self.held.put(row);
     }
@@ -171,33 +172,42 @@ impl Messaging {
         match receipt.map(|receipt| receipt.state) {
             // It never began.
             None => {
-                let reason = words::held_stopped(language);
-                self.keep_as(row, Stage::Parked, reason, host, now)
+                let why = (
+                    words::held_stopped(language),
+                    Some(undelivered::APP_PROBLEM),
+                );
+                self.keep_as(row, Stage::Parked, why, host, now)
             }
             Some(Refused | Failed) if self.proven_unsent(&row.message) => {
-                let reason = words::held_stopped(language);
-                self.keep_as(row, Stage::Parked, reason, host, now)
+                let why = (
+                    words::held_stopped(language),
+                    Some(undelivered::APP_PROBLEM),
+                );
+                self.keep_as(row, Stage::Parked, why, host, now)
             }
             // The next look settles it as any queued message.
             Some(Waiting | CancelRequested | Taken | Expired | Cancelled)
                 if provider.queues_in_channel() =>
             {
-                let reason = words::held_in_queue(language);
+                let why = (words::held_in_queue(language), None);
                 self.tell(&row.message, Outcome::Sent, now);
-                self.keep_as(row, Stage::Queued, reason, host, now)
+                self.keep_as(row, Stage::Queued, why, host, now)
             }
             Some(Queued | Steered | Started | Taken | Interrupted) => {
                 let mut message = row.message.clone();
                 message.state = "queued".into();
-                message.reason = None;
+                (message.reason, message.code) = (None, None);
                 self.held.remove(&message.id);
                 self.tell(&message, Outcome::Sent, now);
-                self.journal.again(message);
+                self.journal.again(message, &row.text);
                 true
             }
             Some(_) => {
-                let reason = words::held_unsure(language);
-                self.keep_as(row, Stage::Unsure, reason, host, now)
+                let why = (
+                    words::held_unsure(language),
+                    Some(undelivered::MAY_HAVE_RUN),
+                );
+                self.keep_as(row, Stage::Unsure, why, host, now)
             }
         }
     }

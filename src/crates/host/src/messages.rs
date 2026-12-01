@@ -11,22 +11,23 @@
 use crate::service::fair::Fair;
 use crate::{activity, backend::Backend, extension::Delivery, tools::Published};
 use agent_hud_messaging::{
-    hand_over, Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns, QUERY_BUSY,
-    QUERY_WAIT_MS,
+    hand_over, Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns,
 };
 use agent_hud_runtime::delivery::{Handoffs, LocalClients, SessionStarts};
 use serde_json::Value;
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::PathBuf,
-    sync::atomic::AtomicU64,
-    sync::{mpsc, Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError, Weak},
+    sync::{
+        atomic::AtomicU64, mpsc, Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError, Weak,
+    },
     thread::JoinHandle,
     time::{Duration, Instant, SystemTime},
 };
 
 mod held;
 mod own;
+mod query;
 use own::own_delivery;
 
 const LOOK: Duration = Duration::from_secs(5);
@@ -98,7 +99,8 @@ impl AgentMessages {
             starts,
             delivery.follow,
             Arc::new(move |flight| activity::publish(&flights, "hud:flight", &flight)),
-        );
+        )
+        .keeping(delivery.exchanges);
         let owner = Arc::new(Self {
             messaging: Mutex::new(messaging),
             delivered: Condvar::new(),
@@ -246,49 +248,6 @@ impl AgentMessages {
             owner.delivered.notify_all();
             let _ = owner.held(None);
         });
-    }
-
-    /// What the last pass published: never behind a pass under way.
-    fn snapshot(&self) -> Result<Arc<Value>, String> {
-        if self.backend.strong_count() == 0 {
-            return Err("The application is stopping".into());
-        }
-        self.published
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-            .ok_or_else(|| "Application data is loading".into())
-    }
-
-    fn query(&self) -> impl Fn(&str, Value) -> Result<Value, String> {
-        self.query_until(None)
-    }
-
-    /// The app's queries (`session_detail` pages), each under the
-    /// application's lock only while it runs. A query that names its
-    /// `QUERY_WAIT_MS` waits for that lock only that long, and answers
-    /// `QUERY_BUSY` when a collection pass still holds it; one that names
-    /// none waits until `deadline`, or as long as it takes without one.
-    fn query_until(
-        &self,
-        deadline: Option<Instant>,
-    ) -> impl Fn(&str, Value) -> Result<Value, String> {
-        let backend = self.backend.clone();
-        move |method, mut params| {
-            let wait = params
-                .as_object_mut()
-                .and_then(|params| params.remove(QUERY_WAIT_MS))
-                .map(|wait| Duration::from_millis(wait.as_u64().unwrap_or(0)))
-                .or_else(|| {
-                    deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()))
-                });
-            let backend = backend.upgrade().ok_or("The application is stopping")?;
-            let mut backend = match wait {
-                Some(wait) => backend.lock_within(wait).ok_or(QUERY_BUSY)?,
-                None => backend.lock().unwrap_or_else(PoisonError::into_inner),
-            };
-            backend.runtime.local_query(method, params)
-        }
     }
 
     pub(crate) fn stop(&self) {

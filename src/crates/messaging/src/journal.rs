@@ -1,5 +1,6 @@
 //! What was sent, kept a week: who to whom, the chain and pass, where the
 //! answer is. Never the words: only their fingerprint.
+use super::exchanges::Teller;
 use agent_hud_platform::delivery::{self, PromptForm};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -56,6 +57,9 @@ pub struct Message {
     pub state: String,
     #[serde(default)]
     pub reason: Option<String>,
+    /// `reason` as a code (`delivery::undelivered`, `exchanges::reason`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
     #[serde(default)]
     pub turn: Option<Turn>,
     /// The plane was thrown back for its answer (or it is too old to be, or
@@ -121,6 +125,7 @@ pub struct Journal {
     path: PathBuf,
     /// Oldest first.
     messages: Vec<Message>,
+    teller: Teller,
 }
 impl Journal {
     pub fn load(path: PathBuf) -> Self {
@@ -129,9 +134,25 @@ impl Journal {
             .and_then(|bytes| serde_json::from_slice::<File>(&bytes).ok())
             .unwrap_or_default()
             .messages;
-        Self { path, messages }
+        Self {
+            path,
+            messages,
+            teller: Teller::default(),
+        }
     }
-    pub fn save(&self) {
+    /// Has `teller` tell of every record, these first.
+    pub(crate) fn keep(&mut self, teller: Teller) {
+        self.teller = teller;
+        self.teller.tell(&self.messages, None);
+    }
+    pub(crate) fn teller(&self) -> &Teller {
+        &self.teller
+    }
+    pub fn save(&mut self) {
+        self.write();
+        self.teller.tell(&self.messages, None);
+    }
+    fn write(&self) {
         let _ = delivery::atomic_json(
             &self.path,
             &File {
@@ -139,9 +160,12 @@ impl Journal {
             },
         );
     }
-    pub fn add(&mut self, message: Message) {
+    /// Adds a message, whose `words` are told on and not kept.
+    pub fn add(&mut self, message: Message, words: &str) {
+        let id = message.id.clone();
         self.messages.push(message);
-        self.save();
+        self.write();
+        self.teller.tell(&self.messages, Some((&id, words)));
     }
     pub fn find(&self, id: &str) -> Option<&Message> {
         self.messages.iter().find(|message| message.id == id)
@@ -195,21 +219,32 @@ impl Journal {
             .map(|message| message.id.clone())
             .collect()
     }
-    /// Sets how the message `id` stands; false when the journal has
-    /// forgotten it.
-    pub fn mark(&mut self, id: &str, state: &str, reason: Option<String>) -> bool {
+    /// Sets how the message `id` stands, why, and that as a code; false
+    /// when the journal has forgotten it.
+    pub fn mark(
+        &mut self,
+        id: &str,
+        state: &str,
+        reason: Option<String>,
+        code: Option<&str>,
+    ) -> bool {
         let Some(kept) = self.messages.iter_mut().find(|kept| kept.id == id) else {
             return false;
         };
         (kept.state, kept.reason) = (state.into(), reason);
+        kept.code = code.map(str::to_owned);
         self.save();
         true
     }
     /// Records `message` as sent last, whether or not the journal still has
-    /// its record.
-    pub fn again(&mut self, message: Message) {
+    /// its record. Its `words` are told on only where it has not.
+    pub fn again(&mut self, message: Message, words: &str) {
+        if self.find(&message.id).is_none() {
+            return self.add(message, words);
+        }
         self.messages.retain(|kept| kept.id != message.id);
-        self.add(message);
+        self.messages.push(message);
+        self.save();
     }
     /// `parent` was answered by `reply`; a reply to a follow-up answers the
     /// message it follows up as well.

@@ -38,8 +38,6 @@ pub const HELD: &str = "held";
 /// What an agent's message needs to wait for the person.
 #[derive(Clone)]
 pub(crate) struct Draft {
-    /// The sender's own words, as the person reads them.
-    pub text: String,
     /// The message queued: never a steer, whose moment has passed by then.
     pub request: SendRequest,
     /// Why its session would take nothing while it waits there, if so.
@@ -66,11 +64,13 @@ impl Messaging {
     }
 
     /// Keeps what became of a delivery for the person, where it is theirs: a
-    /// message its recipient did not take. True when they see it now.
+    /// message its recipient did not take, in its sender's own `words`. True
+    /// when they see it now.
     pub(crate) fn keep(
         &mut self,
         message: &mut Message,
         draft: &Draft,
+        words: &str,
         language: Language,
     ) -> bool {
         let channel = Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel);
@@ -78,9 +78,9 @@ impl Messaging {
             "refused" => {
                 let why = message.reason.clone();
                 let why = why.map(|reason| words::held_because(language, reason));
-                self.hold(message, draft, 1, why, language)
+                self.hold(message, draft, words, 1, why, language)
             }
-            "queued" if channel => self.follow_queued(message, draft, language),
+            "queued" if channel => self.follow_queued(message, draft, words, language),
             _ => false,
         }
     }
@@ -92,11 +92,16 @@ impl Messaging {
         &mut self,
         message: &mut Message,
         draft: &Draft,
+        words: &str,
         tries: u32,
         reason: Option<String>,
         language: Language,
     ) -> bool {
-        let before = (message.state.clone(), message.reason.clone());
+        let before = (
+            message.state.clone(),
+            message.reason.clone(),
+            message.code.clone(),
+        );
         // Refused, as its receipt reads, but did nothing get it? Its sender
         // hears the same as the person.
         let (stage, reason) = if tries == 0 || self.proven_unsent(message) {
@@ -107,11 +112,13 @@ impl Messaging {
         } else {
             message.state = "uncertain".into();
             message.reason = Some(words::held_unsure(language));
+            message.code = Some(undelivered::MAY_HAVE_RUN.into());
             (Stage::Unsure, message.reason.clone())
         };
         let row = Held {
             message: message.clone(),
-            text: draft.text.clone(),
+            sent_at_ms: message.sent_at_ms,
+            text: words.to_owned(),
             request: draft.request.clone(),
             tries,
             stage,
@@ -122,7 +129,7 @@ impl Messaging {
         };
         let kept = self.held.add(row);
         if !kept {
-            (message.state, message.reason) = before;
+            (message.state, message.reason, message.code) = before;
         }
         kept
     }
@@ -134,6 +141,7 @@ impl Messaging {
         &mut self,
         message: &mut Message,
         draft: &Draft,
+        words: &str,
         language: Language,
     ) -> bool {
         let mut request = draft.request.clone();
@@ -144,7 +152,8 @@ impl Messaging {
         });
         let kept = self.held.add(Held {
             message: message.clone(),
-            text: draft.text.clone(),
+            sent_at_ms: message.sent_at_ms,
+            text: words.to_owned(),
             request,
             tries: 1,
             stage: Stage::Queued,
