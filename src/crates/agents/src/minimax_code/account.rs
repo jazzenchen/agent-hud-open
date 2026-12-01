@@ -2,7 +2,7 @@
 //! Reads `~/.minimax/auth/<env>/<region>/mcode-public/auth.json` (and companion
 //! `auth-state.json`) without ever calling `/oauth2/token` (which single-use
 //! rotates MiniMax's refresh token), then queries MiniMax's user & membership APIs.
-use crate::account::{account_id, Host, HttpFailure, HttpRequest, Provider, Reading, Unread};
+use crate::account::{account_id, status, Host, HttpFailure, HttpRequest, Provider, Reading, Unread};
 use crate::l10n::tr;
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -13,6 +13,8 @@ use local::{discover_auth, str_field};
 
 const ORIGIN_CN: &str = "https://agent.minimax.cn";
 const ORIGIN_EN: &str = "https://agent.minimax.io";
+const API_CN: &str = "https://api.minimaxi.com";
+const API_EN: &str = "https://api.minimax.io";
 
 pub static PROVIDER: Provider = Provider {
     work_sources: &["minimax-code"],
@@ -35,35 +37,74 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let info = request(host, &format!("{origin}/v1/api/user/info"), &bearer, None)?;
     let (uid, nickname, email) = parse_user_info(&info);
 
+    let api_origin = if origin == ORIGIN_EN { API_EN } else { API_CN };
+    let quota_resp = request(
+        host,
+        &format!("{api_origin}/backend/account/token_plan/remains_percent"),
+        &bearer,
+        None,
+    );
+
     let extra = request(
         host,
         &format!("{origin}/matrix/api/v1/user/get_user_extra_info"),
         &bearer,
         Some(&json!({})),
-    )?;
-    let personal = extra["workspaces"]
-        .as_array()
-        .and_then(|items| items.iter().find(|w| w["workspace_type"] == 0));
-    let ws_body = personal
-        .and_then(|w| w.get("workspace_id"))
-        .filter(|v| !v.is_null())
-        .map(|id| json!({"workspace_id": id}))
-        .unwrap_or_else(|| json!({}));
-    let membership = request(
-        host,
-        &format!("{origin}/matrix/api/v1/commerce/get_membership_info"),
-        &bearer,
-        Some(&ws_body),
-    )?;
+    );
+    let membership = match &extra {
+        Ok(extra_val) => {
+            let personal = extra_val["workspaces"]
+                .as_array()
+                .and_then(|items| items.iter().find(|w| w["workspace_type"] == 0));
+            let ws_body = personal
+                .and_then(|w| w.get("workspace_id"))
+                .filter(|v| !v.is_null())
+                .map(|id| json!({"workspace_id": id}))
+                .unwrap_or_else(|| json!({}));
+            request(
+                host,
+                &format!("{origin}/matrix/api/v1/commerce/get_membership_info"),
+                &bearer,
+                Some(&ws_body),
+            )
+            .map(|m| (personal.cloned(), m))
+        }
+        Err(err) => Err(err.clone()),
+    };
 
-    build_reading(
-        &local.region,
-        uid.as_deref(),
-        nickname,
-        email,
-        personal,
-        &membership,
-    )
+    let mut reading = match (&membership, &quota_resp) {
+        (Ok((personal, mem)), _) => build_reading(
+            &local.region,
+            uid.as_deref(),
+            nickname,
+            email,
+            personal.as_ref(),
+            mem,
+        )?,
+        (Err(_), Ok(_)) => build_quota_only_reading(
+            &local.region,
+            uid.as_deref(),
+            nickname,
+            email,
+        ),
+        (Err(err), Err(_)) => return Err(err.clone()),
+    };
+
+    if let Ok(q) = quota_resp {
+        let acct_id = reading
+            .account
+            .as_ref()
+            .and_then(|a| a["id"].as_str())
+            .unwrap_or("")
+            .to_owned();
+        let plan_name = reading
+            .account
+            .as_ref()
+            .and_then(|a| a["plan"].as_str())
+            .map(str::to_owned);
+        append_remains_percent_quotas(&mut reading, &acct_id, plan_name.as_deref(), &q);
+    }
+    Ok(reading)
 }
 
 fn request(
@@ -123,6 +164,98 @@ fn parse_user_info(root: &Value) -> (Option<String>, Option<String>, Option<Stri
         .or_else(|| str_field(&inner["username"]));
     let email = str_field(&inner["email"]);
     (uid, nickname, email)
+}
+
+fn build_quota_only_reading(
+    region: &str,
+    uid: Option<&str>,
+    nickname: Option<String>,
+    email: Option<String>,
+) -> Reading {
+    let id = account_id(
+        "minimax-code",
+        &[region, uid.or(email.as_deref()).unwrap_or("default")],
+    );
+    let label = email
+        .as_deref()
+        .or(nickname.as_deref())
+        .unwrap_or("MiniMax Code")
+        .to_owned();
+    let mut reading = Reading::empty("minimax-code");
+    let mut acc = json!({
+        "id": id,
+        "provider": "minimax-code",
+        "label": label,
+        "checkedAt": Utc::now().to_rfc3339(),
+        "signIn": "local",
+    });
+    if let Some(email) = email {
+        acc["email"] = json!(email);
+    }
+    reading.account = Some(acc);
+    reading
+}
+
+fn parse_percent_str(v: &Value) -> Option<f64> {
+    v.as_f64()
+        .or_else(|| {
+            let text = v.as_str()?.trim();
+            text.strip_suffix('%').unwrap_or(text).trim().parse().ok()
+        })
+        .filter(|n: &f64| n.is_finite())
+        .map(|n| n.clamp(0.0, 100.0))
+}
+
+fn iso_ms(v: &Value) -> Option<String> {
+    let ms = v.as_i64()?;
+    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms).map(|dt| dt.to_rfc3339())
+}
+
+fn append_remains_percent_quotas(
+    reading: &mut Reading,
+    account_id: &str,
+    plan: Option<&str>,
+    body: &Value,
+) {
+    let Some(items) = body["model_remains"].as_array() else {
+        return;
+    };
+    for item in items {
+        let model = item["model_name"].as_str().unwrap_or("general");
+        let key_slug = model.to_ascii_lowercase().replace(' ', "-");
+        if item["current_interval_status"].as_i64() == Some(1) {
+            if let Some(used) = parse_percent_str(&item["current_interval_used_percent"]) {
+                reading.quotas.push(json!({
+                    "id": format!("{account_id}:{key_slug}-5h"),
+                    "vendor": "minimax-code",
+                    "name": format!("{model} 5h"),
+                    "shortLabel": "5h",
+                    "usedPercent": used,
+                    "resetAt": iso_ms(&item["end_time"]),
+                    "status": status(used),
+                    "account": plan,
+                    "accountId": account_id,
+                    "windowDurationSeconds": 18000.0,
+                }));
+            }
+        }
+        if item["current_weekly_status"].as_i64() == Some(1) {
+            if let Some(used) = parse_percent_str(&item["current_weekly_used_percent"]) {
+                reading.quotas.push(json!({
+                    "id": format!("{account_id}:{key_slug}-weekly"),
+                    "vendor": "minimax-code",
+                    "name": format!("{model} weekly"),
+                    "shortLabel": "weekly",
+                    "usedPercent": used,
+                    "resetAt": iso_ms(&item["weekly_end_time"]),
+                    "status": status(used),
+                    "account": plan,
+                    "accountId": account_id,
+                    "windowDurationSeconds": 604800.0,
+                }));
+            }
+        }
+    }
 }
 
 fn build_reading(

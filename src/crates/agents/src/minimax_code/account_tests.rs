@@ -163,3 +163,57 @@ fn reads_the_current_record_from_the_auth_envelope_without_using_an_older_login(
     assert_eq!(read(&expired_host).err().unwrap().kind(), "transient");
     assert!(expired_host.asked.borrow().is_empty());
 }
+
+#[test]
+fn reads_token_plan_remains_percent_even_when_membership_returns_http_400() {
+    let base = home();
+    let auth_path =
+        std::path::Path::new(&base).join(".minimax/auth/prod/cn/mcode-public/auth.json");
+    let host = FakeHost::new(&base)
+        .file(
+            auth_path.to_str().unwrap(),
+            &json!({
+                "accessToken": "mcode-token-2",
+                "refreshToken": "do-not-rotate",
+                "expiresAtMs": 2_099_000_000_000_i64,
+                "region": "cn"
+            })
+            .to_string(),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/v1/api/user/info",
+            "Bearer mcode-token-2",
+            Ok(json!({
+                "data": {"id": "mm-2", "name": "MiniMax Dev"},
+                "base_resp": {"status_code": 0}
+            })),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/matrix/api/v1/user/get_user_extra_info",
+            "Bearer mcode-token-2",
+            Err(HttpFailure::Status(400)),
+        )
+        .answer_for(
+            "https://api.minimaxi.com/backend/account/token_plan/remains_percent",
+            "Bearer mcode-token-2",
+            Ok(json!({
+                "model_remains": [
+                    {
+                        "model_name": "general",
+                        "current_interval_used_percent": "25%",
+                        "current_interval_status": 1,
+                        "end_time": 1796054400000_i64,
+                        "current_weekly_used_percent": "0%",
+                        "current_weekly_status": 3,
+                        "weekly_end_time": 1796572800000_i64
+                    }
+                ]
+            })),
+        );
+
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.provider, "minimax-code");
+    assert_eq!(reading.quotas.len(), 1);
+    assert_eq!(reading.quotas[0]["usedPercent"], 25.0);
+    assert_eq!(reading.quotas[0]["shortLabel"], "5h");
+}
