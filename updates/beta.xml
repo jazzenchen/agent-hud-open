@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.1</title>
-      <pubDate>Sat, 28 Nov 2026 11:37:37 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.1</link>
-      <sparkle:version>517</sparkle:version>
-      <sparkle:shortVersionString>0.7.1</sparkle:shortVersionString>
+      <title>0.7.2</title>
+      <pubDate>Wed, 02 Dec 2026 04:07:18 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.2</link>
+      <sparkle:version>518</sparkle:version>
+      <sparkle:shortVersionString>0.7.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.1
+      <description sparkle:format="markdown"># Agent HUD 0.7.2
 
 ## Compatibility
 
@@ -64,15 +64,40 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
+### Antigravity: please read before updating
+
+- Antigravity now works through a route you turn on by hand in Settings → Agents → Antigravity → Route, after reading what it risks. **It is off after this update.** Until you choose one, there are no messages, starts, approvals or questions for Antigravity, on the phone and in Web Remote too, and no Antigravity quota on Windows. Sessions, tokens, live status and, on macOS and Linux, the quota from the CLI's status line still work. The two routes:
+  - `agy`, Antigravity's command line (recommended): starts new sessions, lists models and reads quota when you refresh. It doesn't yet send messages to existing sessions, stop a turn or answer requests. Because of a known bug in `agy`, use it only when no other Antigravity CLI session is at work ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)).
+  - Antigravity's local language server: what 0.7.1 did, the desktop app's conversations included. Google's support has said third-party apps should not call it, and Google's terms say access can be suspended for breaking them.
+- Agent HUD no longer reads Antigravity's saved sign-in. Return to session opens the app or the session's folder, not the exact conversation.
+
+### New
+
+- A session's timeline in Web Remote, and on iPhone and iPad from 1.7.17: your words, each turn's last message, and the messages sent to other agents through Agent HUD, with their replies and failures, as a graph. Agent HUD keeps the words of messages between agents for 7 days on this computer. Earlier messages show without their words.
+- A message its recipient didn't take now waits in a bubble beside the requests. Point at it to see who sent it to whom and why it waits. Depending on the message, you can send, cancel or dismiss it.
+- Settings → Remote shows your devices on a map, with every way each one connects. A way that was checked and failed is crossed out. One code sets up a phone, and through the relay it can do so away from this computer's network.
+- Use iCloud first when away (Mac, on by default): away from home, an iPhone with 1.7.17 uses iCloud before the relay. If it finds that this Mac's uploads have stopped, it uses the relay instead. Opening a session still connects through the relay.
+- Windows: the app can now update itself. If you use 0.7.1 or earlier, install this version by hand; the app can then update itself to later versions.
+- A phone can send messages to a DeepSeek Harness session.
+- Web Remote: pin a project to the top of the sidebar, or fold one shut.
+- Kimi Code CLI and Kimi Code Desktop are listed as separate clients, each with its own switches. Agents can't wake or start Kimi Code sessions.
+- A labelled message sent from a git project names the commit the sender was at, and says when its files had changed (#105).
+- Settings makes better use of a larger window.
+
 ### Fixes
 
-- A request that Antigravity, Codex Desktop, DeepSeek Harness or the Claude desktop app asks in its own window keeps its card until the client stops asking. The card used to leave for good after the wait time (10 minutes by default) while the client still waited, so a question asked earlier never showed again.
-- Antigravity: a turn shows as soon as its prompt is written, before any reply. Web Remote hid such a turn, prompt included, until a text reply came.
-- Web Remote: pictures that Antigravity links as `file://` addresses show, and so do pictures under Windows drive paths.
-- Web Remote: the sidebar lists every folder, without the show-all button.
-- Settings → Web Remote says which way needs a subscription: through the relay from anywhere needs Agent HUD Remote; on the local network and over Tailscale needs none.
+- Windows: at a text size above 100%, the HUD takes clicks where it is drawn (#189).
+- Windows: listing a folder in Web Remote no longer opens a terminal window. Quota also reads the Claude desktop app's sign-in from the folder its Windows package moved to.
+- The panel's last section no longer slides under the footer when its content changes as it opens (#116).
+- Antigravity: reading conversations no longer keeps the disk writing while nothing happens (#201).
+- Plan prices: ChatGPT Business seats, Cursor's new plans and Copilot Max (#209). Cursor's X Subscription plans read their weekly pool.
+- Devin: a full quota no longer shows as used up.
+- A coding plan that can't be read now says why for each account.
+- HUD tools answer while Agent HUD is still collecting data (#211).
+- Claude Code: a message for a busy session waits until the session is idle, so it can still be withdrawn. This covers Claude Code only, not other agents (#145).
+- A reply from another agent can enter the turn that is waiting for it in Codex and DeepSeek Harness.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.1/Agent-HUD-0.7.1-arm64.dmg" length="57114530" type="application/octet-stream" sparkle:edSignature="Fjc+Q4vFD+ZyQ1lhHTw2rQXjJV2Hg2LNT2huxoeGTcMFe9JmlT1YUuTbidSSW7T4u1YIMcjNwPLp1ZR8a9+1AA==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.2/Agent-HUD-0.7.2-arm64.dmg" length="57897531" type="application/octet-stream" sparkle:edSignature="OjFdBxrks559mj45Dv76prcZB/bSWTrM5qqvgdxSmVD4/jmURnh9cqNhmzGD/DRvoI463U/BgPiithGUiPOUDw==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
