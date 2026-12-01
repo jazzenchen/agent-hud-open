@@ -259,6 +259,10 @@ pub fn closed(language: Language, basis: Basis, what: Use, which: &str) -> Strin
             language,
             "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.",
         ),
+        (Basis::Fault, _) => tr_in(
+            language,
+            "Agent HUD has paused messages to {{client}} and its new sessions: starting {{client}}'s command line can disturb conversations it is already running. This waits for a fix in {{client}}.",
+        ),
         (Basis::Unclear, Use::Wake) => tr_in(
             language,
             "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.",

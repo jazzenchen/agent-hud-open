@@ -33,6 +33,7 @@
   "AI credits": "Crédits IA",
   "Agent HUD can't send messages to Antigravity sessions: starting Antigravity's command line can disturb conversations it already runs, and conversations in its desktop app can't be opened this way.": "Agent HUD ne peut pas envoyer de messages aux sessions Antigravity : lancer la ligne de commande d'Antigravity peut perturber des conversations déjà en cours, et celles de son application de bureau ne peuvent pas être ouvertes de cette façon.",
   "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.": "Agent HUD a suspendu les messages vers {{client}} et ses nouvelles sessions en raison des conditions de {{client}}.",
+  "Agent HUD has paused messages to {{client}} and its new sessions: starting {{client}}'s command line can disturb conversations it is already running. This waits for a fix in {{client}}.": "Agent HUD a suspendu les messages vers {{client}} et ses nouvelles sessions : lancer la ligne de commande de {{client}} peut perturber les conversations déjà en cours. Cela attend un correctif dans {{client}}.",
   "Alibaba": "Alibaba",
   "Always on. Read from the agents' own records.": "Toujours actif. Lu dans les propres journaux des agents.",
   "Answer in the HUD": "Répondre dans le HUD",

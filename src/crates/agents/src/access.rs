@@ -61,6 +61,9 @@ pub enum Basis {
     /// Its terms limit automated use and its documents do not say whether
     /// this is allowed: Agent HUD's own choice, not the vendor's rule.
     Unclear,
+    /// A fault in the vendor's own program makes this unsafe for the person's
+    /// work, though its terms allow it: closed until the vendor fixes it.
+    Fault,
 }
 
 /// The uses closed for one agent, for whom, and what that rests on.
@@ -78,7 +81,27 @@ pub struct Closed {
     pub checked: &'static str,
 }
 
-static CLOSED: [Closed; 2] = [
+static CLOSED: [Closed; 3] = [
+    // Google's terms, as revised on 2026-12-01, allow its unmodified harness
+    // through its supported interfaces alone. These three are none of them:
+    // its internal service, its credentials, and its app's debugging port.
+    Closed {
+        agent: crate::antigravity::AGENT.id,
+        uses: &[Use::LocalService, Use::SavedSignIn, Use::DebugPort],
+        by: ANYONE,
+        basis: Basis::Terms,
+        policy: "https://antigravity.google/terms",
+        about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
+        checked: "2026-12-01",
+    },
+    // The same terms allow these through `agy -p`, `agy acp` and `agy
+    // models`, and the code for them is here. They stay closed because any
+    // `agy` that starts (1.5.17 to 1.5.21 at least) resumes conversations
+    // another live `agy` is running, `/usage` and `models` included, and no
+    // hook can stop the live one from calling its model again
+    // (`src/tooling/antigravity-takeover` reproduces it without an account).
+    // Open them when a version of `agy` passes that reproduction, and refuse
+    // older ones.
     Closed {
         agent: crate::antigravity::AGENT.id,
         uses: &[
@@ -87,15 +110,12 @@ static CLOSED: [Closed; 2] = [
             Use::Models,
             Use::Requests,
             Use::QuotaCommand,
-            Use::LocalService,
-            Use::SavedSignIn,
-            Use::DebugPort,
         ],
         by: ANYONE,
-        basis: Basis::Terms,
-        policy: "https://antigravity.google/terms",
+        basis: Basis::Fault,
+        policy: "https://github.com/google-antigravity/antigravity-cli/issues/1884",
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
-        checked: "2026-11-30",
+        checked: "2026-12-01",
     },
     // Its stop hook still hands messages over when a turn ends.
     Closed {

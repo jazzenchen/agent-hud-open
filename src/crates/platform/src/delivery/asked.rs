@@ -112,6 +112,10 @@ pub(super) fn closed_notice(rule: &Closed) -> String {
             rule.agent
         ),
         Basis::Unclear => format!("Agent HUD has turned this off for {} for now", rule.agent),
+        Basis::Fault => format!(
+            "Agent HUD has paused this until a fault in {}'s own program is fixed",
+            rule.agent
+        ),
     }
 }
 

@@ -93,8 +93,10 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Claude&nbsp;Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Antigravity** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Antigravity** | ✓ | ✓ | Paused | Paused | Paused | App | Paused |
 | **DeepSeek&nbsp;Harness** | Balance | ✓ | ✓ | ✓ | ✓ | Window | ✓ |
+
+**Known issue: Antigravity.** Approvals, questions, replies and agent messages are paused for Antigravity, and One click back opens its app or the session's folder, not the exact conversation. Agent HUD used to do these through Antigravity's local language server, which Google asks third-party apps not to call. We rebuilt them on the interfaces Google's terms allow (`agy -p` and `agy acp`), but they stay off for now: since `agy` 1.5.17, starting one `agy` can resume conversations another `agy` is already running ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), which can disturb your work and spend your quota. We reproduced this on 1.5.18 and 1.5.21 and found no way to guard against it from outside. They come back, as far as `agy` allows, once it is fixed. Sessions, tokens, live status and the quota from the CLI's status line still work; on Windows, where the status line cannot be installed, there is no Antigravity quota until then. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
 <summary><strong>The other 23 agents, and what works with each</strong></summary>
@@ -104,7 +106,7 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 | **Claude&nbsp;Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **DeepSeek&nbsp;Harness** | ✓ | Balance | ✓ | ✓ | ✓ | ✓ | Window | ✓ | ✓ |
-| **Antigravity** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Antigravity** | ✓ | ✓ | ✓ | Paused | Paused | Paused | App | ✓ | Paused |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Limited |
 | **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
