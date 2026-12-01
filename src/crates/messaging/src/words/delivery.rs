@@ -61,6 +61,7 @@ pub fn client_name(client: &str) -> &'static str {
         "kimi" => "Kimi Code",
         "pi" => "Pi",
         "opencode" => "OpenCode",
+        "gemini-web" => "Gemini Web",
         _ => "This client",
     }
 }

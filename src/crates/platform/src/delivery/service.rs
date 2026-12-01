@@ -152,6 +152,7 @@ pub fn hook_session_key(provider: Provider, value: &str) -> Option<String> {
         }
         Provider::Pi => value.strip_prefix("pi:").unwrap_or(value),
         Provider::OpenCode => value.strip_prefix("opencode:").unwrap_or(value),
+        Provider::GeminiWeb => value.strip_prefix("gemini-web:").unwrap_or(value),
         _ => return None,
     }
     .trim();
@@ -170,6 +171,7 @@ pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
         | Provider::Qoder
         | Provider::Kimi
         | Provider::Pi
-        | Provider::OpenCode => hook_session_key(provider, value).is_some(),
+        | Provider::OpenCode
+        | Provider::GeminiWeb => hook_session_key(provider, value).is_some(),
     }
 }

@@ -170,6 +170,15 @@ impl NativePlatform {
                 target["cwd"].as_str(),
             );
         }
+        if matches!(
+            target["kind"].as_str(),
+            Some("gemini-web-conversation" | "geminiWebConversation")
+        ) {
+            return navigation::open_gemini_web(
+                &self.data_dir(),
+                target["id"].as_str().unwrap_or(""),
+            );
+        }
         if let Some(folder) = navigation::cursor_folder(target) {
             if os::open_folder_in_app(agent_hud_agents::cursor::BUNDLE, folder) {
                 return Ok(true);

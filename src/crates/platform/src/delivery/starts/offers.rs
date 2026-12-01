@@ -12,6 +12,47 @@ pub(in crate::delivery) fn started() -> impl Iterator<Item = Provider> {
 }
 
 impl SessionStarts {
+    /// Agent HUD's data folder, for `hook-channel` observer actions (Gemini Web).
+    pub fn with_hook_data(mut self, data: Option<PathBuf>) -> Self {
+        self.hook_data = data.filter(|path| path.is_absolute());
+        self
+    }
+    pub(super) fn starts_gemini_web(&self) -> bool {
+        self.hook_data.as_deref().is_some_and(|data| {
+            crate::hooks::gemini_web_requests::observer_alive(data, std::time::SystemTime::now())
+        })
+    }
+    pub(super) fn start_gemini_web(&self, request: &StartRequest) -> Result<StartReceipt> {
+        if request.model.is_some() || request.reasoning_effort.is_some() {
+            return Err(Failure::Unsupported(
+                "A new gemini-web session starts in the model the browser page chooses".into(),
+            ));
+        }
+        let data = self.hook_data.as_deref().ok_or_else(|| {
+            Failure::Unavailable("Gemini Web hook channel is not configured".into())
+        })?;
+        use crate::hooks::gemini_web_requests::{ask_start, StartOutcome};
+        match ask_start(
+            data,
+            &request.request_id,
+            &request.text,
+            Duration::from_secs(30),
+        ) {
+            StartOutcome::Started(session_id) => Ok(StartReceipt {
+                provider: Provider::GeminiWeb,
+                request_id: request.request_id.clone(),
+                session_id: Some(session_id),
+                thread_id: None,
+                state: "started".into(),
+                reason: None,
+                job_id: None,
+                handoff_pending: false,
+            }),
+            StartOutcome::Refused(reason) => Err(Failure::Rejected(reason)),
+            StartOutcome::Unavailable(reason) => Err(Failure::Unavailable(reason)),
+            StartOutcome::Uncertain => Err(Failure::AcceptanceUncertain),
+        }
+    }
     pub fn update_offers(&mut self, sessions: &[Value]) -> Vec<StartOffer> {
         let offers = self.offers_for(sessions);
         self.offers = offers.clone();
@@ -53,9 +94,19 @@ impl SessionStarts {
                 Provider::Pi | Provider::OpenCode => self.command(provider).is_some(),
                 _ if provider.over_acp() => self.starts_over_acp(provider),
                 Provider::Codex => self.can_start_codex(),
+                Provider::GeminiWeb => self.starts_gemini_web(),
                 _ => self.executable(provider).is_some(),
             };
             if !offered {
+                continue;
+            }
+            if provider == Provider::GeminiWeb {
+                offers.push(StartOffer {
+                    provider,
+                    app: "desktop".into(),
+                    folders: Vec::new(),
+                    without_folder: true,
+                });
                 continue;
             }
             let name = provider.as_str();

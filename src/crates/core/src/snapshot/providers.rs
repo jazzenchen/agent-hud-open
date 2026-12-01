@@ -81,7 +81,7 @@ impl crate::AgentHudCore {
                 // A source's notice is what its account reading says; how a
                 // reader works is not the person's concern (Open shows none).
                 let notice = Value::Null;
-                let mut row = json!({"id":id,"name":provider.name,"recent":recent.get(id).map(metering::Recent::json),"detected":detected,"enabled":self.agent_on(id),"notice":notice,"sessions":projection.counts.get(id).copied().unwrap_or_default(),"discovery":discovery,"dataStatus":if provider.sessions {"supported"} else {"detection-only"}});
+                let mut row = json!({"id":id,"name":provider.name,"recent":recent.get(id).map(metering::Recent::json),"detected":detected,"enabled":self.agent_on(id),"notice":notice,"sessions":projection.counts.get(id).copied().unwrap_or_default(),"discovery":discovery,"dataStatus":if provider.sessions || provider.observer.is_some() {"supported"} else {"detection-only"}});
                 // The quota reading levels Settings offers this agent, and its
                 // own (agents `quota_reading::choices`); none where it changes
                 // nothing.

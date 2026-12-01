@@ -163,6 +163,7 @@ impl crate::AgentHudCore {
             | "agentMessagesSteerOnOwn"
             | "claudeMessages"
             | "deepseekMessages"
+            | "geminiWebMessages"
             | "readCopilotQuota"
             | "liveStatus"
             | "answerInHud"

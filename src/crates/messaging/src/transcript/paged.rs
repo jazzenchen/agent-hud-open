@@ -189,7 +189,7 @@ pub(super) fn answer(host: &Host<'_>, message: &Message) -> Option<Found> {
 fn live_only(client: &str) -> bool {
     matches!(
         client,
-        "trae" | "trae-cn" | "cursor" | "zcode" | "pi" | "opencode"
+        "trae" | "trae-cn" | "cursor" | "zcode" | "pi" | "opencode" | "gemini-web"
     )
 }
 

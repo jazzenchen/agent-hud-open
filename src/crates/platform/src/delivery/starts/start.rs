@@ -154,8 +154,8 @@ impl SessionStarts {
                 Err(error) => return Err(error.into()),
             }
         }
-        let created = independent && !folder.exists();
-        if independent {
+        let created = independent && request.provider != Provider::GeminiWeb && !folder.exists();
+        if independent && request.provider != Provider::GeminiWeb {
             private_dir(&folder)?;
         }
         let result = match request.provider {
@@ -166,6 +166,7 @@ impl SessionStarts {
             Provider::Pi => self.start_pi(&folder, &request),
             Provider::OpenCode => self.start_opencode(&folder, &request),
             provider if provider.over_acp() => self.start_over_acp(&folder, &request),
+            Provider::GeminiWeb => self.start_gemini_web(&request),
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy

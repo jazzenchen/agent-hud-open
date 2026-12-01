@@ -18,6 +18,20 @@ pub(super) fn open_antigravity(
 ) -> Result<bool, String> {
     antigravity_host::open(home, id, cwd)
 }
+/// Focuses an open Gemini Web conversation tab through the bridge when running,
+/// otherwise opens `https://gemini.google.com/app/<id>` in Chrome.
+pub(super) fn open_gemini_web(data: &std::path::Path, id: &str) -> Result<bool, String> {
+    if !crate::hooks::gemini_web_requests::valid_conversation_id(id) {
+        return Ok(false);
+    }
+    if crate::hooks::gemini_web_requests::ask_focus(data, id, std::time::Duration::from_secs(2))? {
+        return Ok(true);
+    }
+    crate::open_link_in(
+        &format!("https://gemini.google.com/app/{id}"),
+        &["com.google.Chrome"],
+    )
+}
 /// A Claude Code background job moves into the desktop app; false when this
 /// host cannot, so the caller falls back.
 pub(super) fn open_claude_job(home: &std::path::Path, target: &Value) -> Result<bool, String> {

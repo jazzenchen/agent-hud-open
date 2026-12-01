@@ -132,7 +132,8 @@ impl LocalClients {
             | Provider::Qoder
             | Provider::Kimi
             | Provider::Pi
-            | Provider::OpenCode => {
+            | Provider::OpenCode
+            | Provider::GeminiWeb => {
                 // Only the session's own completion hook takes it, when a turn
                 // ends; nothing here reaches into the client.
                 hook_session_key(request.provider, &request.session_id)
@@ -217,7 +218,8 @@ impl LocalClients {
             | Provider::Qoder
             | Provider::Kimi
             | Provider::Pi
-            | Provider::OpenCode => {
+            | Provider::OpenCode
+            | Provider::GeminiWeb => {
                 let key = hook_session_key(provider, session_id)
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
                 self.hook_channel().cancel(&key, request_id)?

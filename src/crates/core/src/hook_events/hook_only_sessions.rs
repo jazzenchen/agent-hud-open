@@ -39,6 +39,16 @@ impl HookEvidence {
                 let at = iso(event.at_ms);
                 let mut session = json!({"id":event.session_id,"source":event.source,"title":label,"model":event.data["model"].as_str().unwrap_or("Unknown"),"cwd":cwd,"updatedAt":at,"lastMessageAt":at,"state":"idle","tokens":0,"cost":null,"contextPercent":null,"logPath":null,"parentId":null,"usageStatus":"unavailable","evidence":"completion-hook","liveFacts":{"turnId":event.data["turnId"],"turnStartedAt":null,"outcome":"completed","endedAt":at,"limitedUntil":null,"observedAt":at,"lastEventAt":at,"activity":null,"requests":[]}});
                 self.overlay(&mut session, now, Some(event.at_ms), None);
+                if session["navigationTarget"].is_null() {
+                    if let Some(target) = agent_hud_agents::session_target(
+                        &event.source,
+                        &event.session_id,
+                        cwd,
+                        None,
+                    ) {
+                        session["navigationTarget"] = target;
+                    }
+                }
                 // No log names its prompts: the reports do, else the client's
                 // one interface.
                 let mut origins =

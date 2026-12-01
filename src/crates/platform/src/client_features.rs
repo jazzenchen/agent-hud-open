@@ -16,9 +16,8 @@ fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> 
     for agent in ALL {
         let open = |what| Access::BUILT_IN.closed_for_all(agent.id, what).is_none();
         let mut can = Vec::new();
-        // Live status comes from its sessions, or from its hooks alone (TRAE,
-        // whose conversations are sealed).
-        if agent.sessions || agent.hooks.is_some() {
+        // Live status comes from its sessions, hooks, or live observer (Gemini Web).
+        if agent.sessions || agent.hooks.is_some() || agent.observer.is_some() {
             can.push("live");
         }
         let hooks_ask = agent.hooks.is_some_and(|hooks| hooks.permission.is_some());
@@ -88,7 +87,14 @@ mod tests {
         ];
         // Antigravity too, were its messages not closed
         // (`a_closed_use_is_not_listed`).
-        let everywhere = ["claude", "codex", "deepseek", "pi", "opencode"];
+        let everywhere = [
+            "claude",
+            "codex",
+            "deepseek",
+            "pi",
+            "opencode",
+            "gemini-web",
+        ];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
             let features = client_features_on(os);
             let posix_supported = os != Os::Windows;

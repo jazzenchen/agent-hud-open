@@ -153,6 +153,9 @@ impl Messaging {
             }
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),
+            "gemini-web" if !self.preferences.gemini_web => {
+                (json!(false), GEMINI_WEB_MESSAGES_OFF.into())
+            }
             "antigravity" => (Value::Null, words::antigravity_waits(language)),
             // Pi and OpenCode: Agent HUD's observer in the client takes it.
             _ if Provider::parse(client).is_some_and(Provider::uses_observer) => {

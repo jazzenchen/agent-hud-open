@@ -43,7 +43,8 @@ pub(super) fn own_delivery(
     let clients = Arc::new(clients);
     let start_receipts = receipts.join("starts");
     let starts = SessionStarts::new(config.clone(), start_receipts.clone())
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())?
+        .with_hook_data(Some(data.clone()));
     let own = Arc::new(Own {
         clients: clients.clone(),
         handoffs: Mutex::new(Handoffs::load(&starts)),

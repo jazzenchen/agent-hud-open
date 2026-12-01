@@ -209,4 +209,36 @@ mod tests {
         );
         assert_eq!(caller(&data, 4242, "list_sessions", &json!({}), now), None);
     }
+
+    #[test]
+    fn the_gemini_web_bridge_holds_and_names_its_conversations_as_an_observer() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let now = SystemTime::now();
+        let at = millis(now);
+        put(
+            &data.join("hook-channel/observers"),
+            "gemini-web@1-0a1b2c3d4e5f.json",
+            json!({"pid":std::process::id(),"at":at,"client":"gemini-web","sessions":["3f2a1b0c9d8e7f6a"]}),
+        );
+        assert!(standing(
+            &data,
+            "gemini-web",
+            "gemini-web:3f2a1b0c9d8e7f6a",
+            now
+        ));
+        assert!(standing(&data, "gemini-web", "3f2a1b0c9d8e7f6a", now));
+        assert!(!standing(&data, "pi", "pi:3f2a1b0c9d8e7f6a", now));
+
+        let send = json!({"reply_to":"m-0123456789ab","text":"结论：可以合并。"});
+        put(
+            &data.join("hook-channel/calls/5151"),
+            "a.json",
+            json!({"tool":"send_message","arguments":send,"sessionId":"gemini-web:3f2a1b0c9d8e7f6a","at":at}),
+        );
+        assert_eq!(
+            caller(&data, 5151, "send_message", &send, now).as_deref(),
+            Some("gemini-web:3f2a1b0c9d8e7f6a")
+        );
+    }
 }

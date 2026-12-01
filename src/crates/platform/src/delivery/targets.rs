@@ -82,6 +82,7 @@ impl LocalClients {
             hook_capability(Provider::Kimi),
             hook_capability(Provider::Pi),
             hook_capability(Provider::OpenCode),
+            hook_capability(Provider::GeminiWeb),
         ]
     }
     /// Whether a Codex app or daemon that takes a steer answers now: the
@@ -304,7 +305,7 @@ mod tests {
                     assert!(cap.notice.contains("Windows"), "{}", cap.notice);
                 }
             }
-            for observer in [Provider::Pi, Provider::OpenCode] {
+            for observer in [Provider::Pi, Provider::OpenCode, Provider::GeminiWeb] {
                 let cap = hook_capability_on(observer, os);
                 assert!(cap.supported, "{observer:?} on {os:?}");
                 assert!(cap.automatic_installation, "{observer:?} on {os:?}");
@@ -323,7 +324,7 @@ mod tests {
         };
         let targets = POSIX_HOOK_PROVIDERS
             .into_iter()
-            .chain([Provider::Pi, Provider::OpenCode])
+            .chain([Provider::Pi, Provider::OpenCode, Provider::GeminiWeb])
             .map(|provider| SessionTarget {
                 provider,
                 session_id: format!("{}:s1", provider.as_str()),

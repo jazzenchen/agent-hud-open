@@ -15,13 +15,14 @@ use agent_hud_core::naming::surfaces::{Category, Surface, AGENT_HUD};
 mod start;
 
 /// The clients the clipboard window sends to.
-pub const USER_CLIENTS: [&str; 6] = [
+pub const USER_CLIENTS: [&str; 7] = [
     "claude",
     "codex",
     "antigravity",
     "deepseek",
     "pi",
     "opencode",
+    "gemini-web",
 ];
 
 /// Where the person's words go: a session there is, or a new one of
@@ -124,6 +125,7 @@ impl Messaging {
         match client {
             "claude" if !self.preferences.claude => Some(CLAUDE_MESSAGES_OFF.into()),
             "deepseek" if !self.preferences.deepseek => Some(DEEPSEEK_MESSAGES_OFF.into()),
+            "gemini-web" if !self.preferences.gemini_web => Some(GEMINI_WEB_MESSAGES_OFF.into()),
             _ => None,
         }
     }

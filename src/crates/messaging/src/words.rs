@@ -28,6 +28,7 @@ fn client(client: &str) -> &'static str {
         "kimi" => "Kimi Code",
         "pi" => "Pi",
         "opencode" => "OpenCode",
+        "gemini-web" => "Gemini Web",
         "grok-bot" => "Grok Bot",
         _ => "Codex",
     }

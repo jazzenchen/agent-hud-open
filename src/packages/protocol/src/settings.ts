@@ -158,6 +158,7 @@ export interface AppSettings {
   claudeMessages?: boolean;
   /** Messages may go into DeepSeek Harness sessions through Agent HUD's plugin; on unless turned off. */
   deepseekMessages?: boolean;
+  geminiWebMessages?: boolean;
   guide?: GuideRecord;
 }
 /** What the guide knows of this copy, kept by the Settings window and the HUD. */

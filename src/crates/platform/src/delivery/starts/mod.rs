@@ -140,6 +140,9 @@ pub struct SessionStarts {
     /// The folder Agent HUD's DeepSeek Harness plugin shares with the app;
     /// none, and no Harness session is offered or started.
     deepseek: Option<DeepSeekChannel>,
+    /// Agent HUD's data directory (holding `hook-channel`), for browser bridge
+    /// actions such as starting a new Gemini Web conversation.
+    hook_data: Option<PathBuf>,
     /// Pi's and OpenCode's command lines as a test names them; none, and
     /// they are looked up on disk at every offer and start (`command`).
     commands: Option<HashMap<Provider, PathBuf>>,
@@ -178,6 +181,7 @@ impl SessionStarts {
             desktop_cache: Mutex::new(HashMap::new()),
             codex_projects: Default::default(),
             deepseek: None,
+            hook_data: None,
             commands: None,
             acp: None,
             access: Access::BUILT_IN,
@@ -241,7 +245,8 @@ impl SessionStarts {
             | Provider::Qoder
             | Provider::Kimi
             | Provider::Pi
-            | Provider::OpenCode => None,
+            | Provider::OpenCode
+            | Provider::GeminiWeb => None,
         }
     }
     /// Whether the client's desktop app is installed (cached for 60s when
@@ -296,7 +301,8 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
         | Provider::Qoder
         | Provider::Kimi
         | Provider::Pi
-        | Provider::OpenCode => return false,
+        | Provider::OpenCode
+        | Provider::GeminiWeb => return false,
     };
     entries.iter().any(|entry| {
         if entry.is_file() {

@@ -28,6 +28,8 @@ pub struct Preferences {
     pub claude: bool,
     /// Messages may go into DeepSeek Harness sessions.
     pub deepseek: bool,
+    /// Messages may go into Gemini Web sessions.
+    pub gemini_web: bool,
 }
 /// "Ask for replies": which messages end with the line asking the recipient
 /// to reply, which Agent HUD follows up when no reply comes.
@@ -69,6 +71,7 @@ impl Default for Preferences {
             limit: Some(DEFAULT_LIMIT),
             claude: true,
             deepseek: true,
+            gemini_web: true,
         }
     }
 }
@@ -92,6 +95,7 @@ impl Preferences {
             limit,
             claude: settings["claudeMessages"] != false,
             deepseek: settings["deepseekMessages"] != false,
+            gemini_web: settings["geminiWebMessages"] != false,
         }
     }
 }

@@ -106,6 +106,9 @@ pub const CLAUDE_MESSAGES_OFF: &str = "Sending messages to Claude Code is off (S
 /// The same, for a DeepSeek Harness session.
 pub const DEEPSEEK_MESSAGES_OFF: &str =
     "Sending messages to DeepSeek Harness is off (Settings → Agents)";
+/// The same, for a Gemini Web session.
+pub const GEMINI_WEB_MESSAGES_OFF: &str =
+    "Sending messages to Gemini Web is off (Settings → Agents)";
 
 /// Why a steer that names no turn was refused: the session has no turn in
 /// progress, so nothing was sent.

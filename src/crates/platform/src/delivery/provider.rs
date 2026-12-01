@@ -18,6 +18,11 @@ pub enum Provider {
     /// (its mailbox), at once even while the session is idle.
     Pi,
     OpenCode,
+    /// Gemini on the web takes one through Agent HUD's Gemini Web bridge,
+    /// whose native messaging host keeps the same mailbox and puts the words
+    /// to the conversation open in the browser (`src/apps/gemini-web`).
+    #[serde(rename = "gemini-web")]
+    GeminiWeb,
 }
 impl Provider {
     pub fn as_str(self) -> &'static str {
@@ -34,6 +39,7 @@ impl Provider {
             Self::Kimi => "kimi",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
+            Self::GeminiWeb => "gemini-web",
         }
     }
     pub fn parse(raw: &str) -> Option<Self> {
@@ -50,11 +56,12 @@ impl Provider {
             "kimi" => Some(Self::Kimi),
             "pi" => Some(Self::Pi),
             "opencode" => Some(Self::OpenCode),
+            "gemini-web" => Some(Self::GeminiWeb),
             _ => None,
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 12] = [
+    pub const ALL: [Provider; 13] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -67,6 +74,7 @@ impl Provider {
         Self::Kimi,
         Self::Pi,
         Self::OpenCode,
+        Self::GeminiWeb,
     ];
     /// What the client can do with Agent HUD's messages. Where its clients
     /// differ it is the command line's row, and whoever asks for a session
@@ -98,6 +106,7 @@ impl Provider {
             (Self::Kimi, Client::Other)  => row(StopHook, false, false, Nobody, Nothing),
             (Self::Pi, _)                => row(Observer, false, false, Person, Same),
             (Self::OpenCode, _)          => row(Observer, false, false, Person, Same),
+            (Self::GeminiWeb, _)         => row(Observer, false, false, Agents, Same),
         }
     }
     /// Whether Agent HUD drives the client's command line over ACP
@@ -112,7 +121,8 @@ impl Provider {
     }
     /// Whether Agent HUD's observer in the client takes the session's
     /// messages from the hook channel (`agents::hooks` mailbox.js), rather
-    /// than its stop hook.
+    /// than its stop hook: Pi's extension, OpenCode's plugin, and the Gemini
+    /// Web bridge, which keeps the same mailbox for the browser.
     pub fn uses_observer(self) -> bool {
         self.abilities().takes == Takes::Observer
     }
@@ -250,6 +260,7 @@ mod tests {
             Kimi => 9,
             Pi => 10,
             OpenCode => 11,
+            GeminiWeb => 12,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -259,9 +270,11 @@ mod tests {
 
     #[test]
     fn the_table_answers_what_each_client_did_before_it() {
-        let hooks = [Cursor, Trae, WorkBuddy, ZCode, Qoder, Kimi, Pi, OpenCode];
+        let hooks = [
+            Cursor, Trae, WorkBuddy, ZCode, Qoder, Kimi, Pi, OpenCode, GeminiWeb,
+        ];
         assert_eq!(with(Provider::uses_hook_channel), hooks);
-        assert_eq!(with(Provider::uses_observer), [Pi, OpenCode]);
+        assert_eq!(with(Provider::uses_observer), [Pi, OpenCode, GeminiWeb]);
         assert_eq!(with(Provider::takes_steer), [Codex, DeepSeek]);
         assert_eq!(
             with(Provider::queues_in_channel),
@@ -274,11 +287,20 @@ mod tests {
         assert_eq!(with(Provider::over_acp), [Kimi]);
         assert_eq!(
             with(|p| p.abilities().starts == Starts::Agents),
-            [Claude, Codex, Antigravity, DeepSeek, Kimi]
+            [Claude, Codex, Antigravity, DeepSeek, Kimi, GeminiWeb]
         );
         assert_eq!(
             super::super::starts::started().collect::<Vec<_>>(),
-            [Claude, Codex, Antigravity, DeepSeek, Kimi, Pi, OpenCode]
+            [
+                Claude,
+                Codex,
+                Antigravity,
+                DeepSeek,
+                Kimi,
+                Pi,
+                OpenCode,
+                GeminiWeb
+            ]
         );
     }
 
@@ -296,6 +318,7 @@ mod tests {
                 (Takes::StopHook, false, false, Starts::Nobody)
             }
             Pi | OpenCode => (Takes::Observer, false, false, Starts::Person),
+            GeminiWeb => (Takes::Observer, false, false, Starts::Agents),
         };
         for provider in Provider::ALL {
             for client in [Cli, Other] {
@@ -398,6 +421,24 @@ mod tests {
             }
         }
         waking.sort();
-        assert_eq!(waking, ["opencode", "pi", "qoder", "qoder-cn"]);
+        assert_eq!(
+            waking,
+            ["gemini-web", "opencode", "pi", "qoder", "qoder-cn"]
+        );
+    }
+
+    #[test]
+    fn gemini_web_reads_and_writes_by_its_own_id() {
+        let provider = Provider::parse("gemini-web").unwrap();
+        assert_eq!(provider, Provider::GeminiWeb);
+        assert_eq!(provider.as_str(), "gemini-web");
+        assert_eq!(serde_json::to_value(provider).unwrap(), "gemini-web");
+        assert_eq!(
+            serde_json::from_value::<Provider>("gemini-web".into()).unwrap(),
+            provider
+        );
+        assert!(provider.uses_observer());
+        assert!(provider.uses_hook_channel() && provider.queues_in_channel());
+        assert!(!provider.takes_steer());
     }
 }

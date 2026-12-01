@@ -108,6 +108,7 @@ impl Messaging {
             }
             "claude" => self.preferences.claude,
             "deepseek" => self.preferences.deepseek,
+            "gemini-web" => self.preferences.gemini_web,
             _ => true,
         }
     }

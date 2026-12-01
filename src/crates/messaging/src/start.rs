@@ -28,6 +28,9 @@ impl Messaging {
         if client == "deepseek" && !self.preferences.deepseek {
             return Ok(refused(DEEPSEEK_MESSAGES_OFF).into());
         }
+        if client == "gemini-web" && !self.preferences.gemini_web {
+            return Ok(refused(GEMINI_WEB_MESSAGES_OFF).into());
+        }
         if let Some(reason) = self.reply_cannot_return(caller, arguments, language) {
             return Ok(refused(&reason).into());
         }
@@ -65,6 +68,7 @@ impl Messaging {
         };
         let folder = match arguments["folder"].as_str() {
             Some(folder) => folder.to_owned(),
+            None if client == "gemini-web" => String::new(),
             None => find_in(host.snapshot, &caller.client, &caller.session_id)
                 .and_then(|session| session["cwd"].as_str())
                 .and_then(|cwd| self.starts.offered_folder(cwd))

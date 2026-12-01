@@ -3,6 +3,10 @@
 use crate::{by_id, HookEvent};
 use serde_json::{json, Value};
 
+/// The most of a turn's prompt an observation keeps, as a hook's
+/// (`platform::hooks::completion`).
+const PROMPT_BYTES: usize = 8 * 1024;
+
 /// How a client's observer records a turn.
 pub struct Observer {
     /// Where the plugin writes its turn records.
@@ -85,6 +89,17 @@ pub fn parse_observation(source: &str, record: &Value) -> Result<HookEvent, Stri
     // its first 40,000 characters, as a hook's (`platform::hooks::completion`).
     if let Some(text) = record["message"].as_str().filter(|s| !s.trim().is_empty()) {
         data["message"] = json!(text.chars().take(40_000).collect::<String>());
+    }
+    // The words that began the turn, for a client with no log Agent HUD reads
+    // (Gemini Web): how a turn one of Agent HUD's messages began is told from
+    // one the person began (`messaging::transcript`), at most 8 KiB, as a
+    // hook's prompt.
+    if let Some(text) = record["prompt"].as_str().filter(|s| !s.trim().is_empty()) {
+        let mut end = text.len().min(PROMPT_BYTES);
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        data["prompt"] = json!(&text[..end]);
     }
     Ok(HookEvent {
         source: source.into(),

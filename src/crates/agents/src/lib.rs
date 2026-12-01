@@ -55,6 +55,7 @@ pub mod cursor;
 pub mod deepseek;
 pub mod devin;
 pub mod droid;
+pub mod gemini_web;
 pub mod glm;
 pub mod goose;
 pub mod grok;
