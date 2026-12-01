@@ -4,8 +4,7 @@
 use super::*;
 use agent_hud_platform::delivery::{Basis, Closed};
 
-const REASON: &str =
-    "Agent HUD has paused messages to Antigravity and its new sessions because of Antigravity's terms.";
+const REASON: &str = "Agent HUD has paused messages to Antigravity and its new sessions: starting Antigravity's command line can disturb conversations it is already running. This waits for a fix in Antigravity.";
 
 #[test]
 fn a_closed_client_says_why_and_takes_nothing_from_agents() {
