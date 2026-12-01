@@ -159,6 +159,18 @@ pub(crate) fn private_output(options: &mut std::fs::OpenOptions) {
     options.mode(0o600);
 }
 
+pub(crate) fn open_folder(path: &Path) -> Result<(), String> {
+    let status = std::process::Command::new("open")
+        .arg(path)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("Finder could not open the folder".into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

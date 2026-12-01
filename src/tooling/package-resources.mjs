@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, copyFileSync, chmodSync } from "node:fs";
+import { mkdirSync, copyFileSync, chmodSync, cpSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -77,3 +77,19 @@ if (platform !== "windows") {
   chmodSync(join(output, "agent-hud-acp"), 0o755);
   chmodSync(join(output, "agent-hud-mcp"), 0o755);
 }
+
+// Bundle the Gemini Web Chrome extension, native bridge, and installer so end
+// users can set up Gemini Web directly from Settings without cloning the repo.
+const geminiWebSource = join(root, "src/apps/gemini-web");
+const geminiWebOut = join(output, "gemini-web");
+rmSync(geminiWebOut, { recursive: true, force: true });
+mkdirSync(geminiWebOut, { recursive: true });
+for (const part of ["bridge", "extension"]) {
+  cpSync(join(geminiWebSource, part), join(geminiWebOut, part), {
+    recursive: true,
+  });
+}
+copyFileSync(
+  join(geminiWebSource, "install.mjs"),
+  join(geminiWebOut, "install.mjs"),
+);

@@ -105,6 +105,18 @@ pub(crate) fn stop_client(child: &mut std::process::Child) {
 /// The temporary directory is already per-user.
 pub(crate) fn private_output(_options: &mut std::fs::OpenOptions) {}
 
+pub(crate) fn open_folder(path: &Path) -> Result<(), String> {
+    let status = std::process::Command::new("explorer.exe")
+        .arg(path)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if status.success() || status.code() == Some(1) {
+        Ok(())
+    } else {
+        Err("Explorer could not open the folder".into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

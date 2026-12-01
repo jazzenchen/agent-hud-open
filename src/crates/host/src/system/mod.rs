@@ -30,9 +30,10 @@ use windows as target;
 //   configure_client_command(command)    client setup runs in the background, even
 //                                        for a console executable
 //   stop_client(child)
+//   open_folder(path)                    opens a folder in the host's file manager
 pub(crate) use target::{
-    bundled_cli, cli_candidates, client_command_line, configure_client_command, private_output,
-    stop_client,
+    bundled_cli, cli_candidates, client_command_line, configure_client_command, open_folder,
+    private_output, stop_client,
 };
 
 pub struct System {

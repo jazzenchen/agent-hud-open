@@ -16,6 +16,7 @@ mod coordinator;
 mod deepseek_plugin;
 mod demo;
 pub mod extension;
+mod gemini_web;
 mod hud;
 mod inspect;
 mod instance;
@@ -116,6 +117,7 @@ pub fn run_with_options(
                 mcp_clients::native_mcp_clients,
                 claude_plugin::native_claude_plugin,
                 deepseek_plugin::native_deepseek_plugin,
+                gemini_web::native_gemini_web,
                 picture::picture_payload,
                 picture::picture_complete,
                 picture::picture_resize,
@@ -168,6 +170,7 @@ pub fn run_with_options(
                     .and_then(|product| product.claude_plugin_paths()),
             )?);
             app.manage(deepseek_plugin::DeepSeekPlugin::new()?);
+            app.manage(gemini_web::GeminiWeb::default());
             claude_plugin::repair_on_launch(app.handle());
             deepseek_plugin::repair_on_launch(app.handle());
             mcp_clients::repair_on_launch(app.handle());
