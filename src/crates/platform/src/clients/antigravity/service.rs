@@ -17,7 +17,7 @@ mod start_windows;
 #[cfg(windows)]
 pub(crate) use start_windows::desktop_start_endpoint;
 
-use answers::answer_error;
+use answers::{answer_error, service_error};
 
 pub use message::{message_session, MessageError, MessageSession};
 
@@ -29,6 +29,8 @@ pub struct Endpoint {
     csrf: HeaderValue,
     /// The client the server belongs to (`running::Server::client`).
     client: &'static str,
+    /// Configured `antigravityHomes` directory bound to this server, if any.
+    home: Option<std::path::PathBuf>,
 }
 impl Endpoint {
     pub fn identity(&self) -> String {
@@ -59,7 +61,7 @@ static SERVICE: OnceLock<Result<Service, String>> = OnceLock::new();
 
 /// Stops while the local service is closed (`agents::access`). Asked before
 /// every request (`service`) and before the search for a running service
-/// reads its credentials (`running::servers`), so every caller is covered.
+/// reads its credentials (`running::servers_for`), so every caller is covered.
 fn check_open() -> Result<(), String> {
     use agent_hud_agents::access::{Access, Use};
     match Access::BUILT_IN
@@ -139,11 +141,21 @@ impl Service {
             .clone()
     }
     fn discover(&self, fresh: bool, strict: bool) -> Result<Vec<Endpoint>, String> {
+        self.discover_for(fresh, strict, &[])
+            .map(|(found, _)| found)
+    }
+
+    fn discover_for(
+        &self,
+        fresh: bool,
+        strict: bool,
+        extra_homes: &[std::path::PathBuf],
+    ) -> Result<(Vec<Endpoint>, Vec<std::path::PathBuf>), String> {
         let _guard = self.resolve.lock().unwrap_or_else(PoisonError::into_inner);
-        if !fresh {
+        if !fresh && extra_homes.is_empty() {
             let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
             if !state.endpoints.is_empty() && (!strict || state.complete) {
-                return Ok(state.endpoints.clone());
+                return Ok((state.endpoints.clone(), Vec::new()));
             }
             if state
                 .failed_at
@@ -154,7 +166,7 @@ impl Service {
                 ));
             }
         }
-        let servers = running::servers()?;
+        let (servers, active_homes) = running::servers_for(extra_homes)?;
         let expected = servers.len();
         let found = self.verify_servers(servers);
         let complete = found.len() == expected;
@@ -167,7 +179,7 @@ impl Service {
                 "Not every running Antigravity service could be verified"
             ));
         }
-        Ok(found)
+        Ok((found, active_homes))
     }
 
     fn verify_servers(&self, servers: Vec<running::Server>) -> Vec<Endpoint> {
@@ -200,6 +212,7 @@ impl Service {
                     pid: server.pid,
                     csrf,
                     client: server.client,
+                    home: server.home.clone(),
                 };
                 let handshake = json!({"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en","ideVersion":"unknown"}});
                 if self
@@ -220,12 +233,17 @@ pub fn endpoints(fresh: bool) -> Result<Vec<Endpoint>, String> {
     service()?.discover(fresh, true)
 }
 
-/// Read every currently running service, serially. Each response keeps the
-/// identity of its own endpoint so anonymous services cannot be conflated.
-/// The account reader uses the CLI fallback only when no native quota is usable.
+/// Read every currently running service, serially.
 pub fn read_accounts(params: &Value) -> Result<Value, String> {
+    read_accounts_for(params, &[])
+}
+
+pub fn read_accounts_for(
+    params: &Value,
+    extra_homes: &[std::path::PathBuf],
+) -> Result<Value, String> {
     let service = service()?;
-    let endpoints = service.discover(true, false)?;
+    let (endpoints, active_homes) = service.discover_for(true, false, extra_homes)?;
     let mut partial = !service
         .state
         .lock()
@@ -237,6 +255,9 @@ pub fn read_accounts(params: &Value) -> Result<Value, String> {
             Ok(status) => {
                 let mut entry =
                     json!({"source":endpoint.identity(),"client":endpoint.client,"status":status});
+                if let Some(ref home) = endpoint.home {
+                    entry["home"] = json!(home.to_string_lossy());
+                }
                 if let Ok(summary) = service.send(
                     &endpoint,
                     "RetrieveUserQuotaSummary",
@@ -257,7 +278,11 @@ pub fn read_accounts(params: &Value) -> Result<Value, String> {
             None
         }
     };
-    Ok(json!({"accounts":accounts,"partial":partial,"cliExecutable":cli}))
+    let active: Vec<String> = active_homes
+        .into_iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    Ok(json!({"accounts":accounts,"partial":partial,"cliExecutable":cli,"activeHomes":active}))
 }
 
 /// Quota reads may use the first readable service. Pending permissions instead
@@ -292,26 +317,6 @@ pub fn call(method: &str, params: &Value) -> Result<Value, String> {
     }))
 }
 
-/// The service's own Connect error (`{"code","message"}`), limited in size.
-/// These come from the loopback service and hold no credentials.
-fn service_error(response: reqwest::blocking::Response) -> String {
-    use std::io::Read;
-    let status = response.status().as_u16();
-    let mut bytes = Vec::new();
-    let _ = response.take(4096).read_to_end(&mut bytes);
-    let message = serde_json::from_slice::<Value>(&bytes)
-        .ok()
-        .and_then(|body| body["message"].as_str().map(str::to_owned))
-        .filter(|text| !text.is_empty());
-    match message {
-        Some(text) => format!(
-            "Antigravity: {}",
-            text.chars().take(300).collect::<String>()
-        ),
-        None => format!("Antigravity local service returned HTTP {status}"),
-    }
-}
-
 #[cfg(all(test, target_os = "windows"))]
 #[path = "service_tests_windows.rs"]
 mod windows_live_test;
@@ -324,6 +329,6 @@ mod closed_tests {
     fn the_closed_service_is_neither_looked_for_nor_called() {
         let closed = super::check_open().unwrap_err();
         assert_eq!(super::service().err(), Some(closed.clone()));
-        assert_eq!(super::running::servers().err(), Some(closed));
+        assert_eq!(super::running::servers_for(&[]).err(), Some(closed));
     }
 }

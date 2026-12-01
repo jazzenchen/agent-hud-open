@@ -5,7 +5,8 @@ use agent_hud_agents::antigravity;
 pub(crate) fn desktop_start_endpoint() -> Result<Option<Endpoint>, String> {
     // Other Antigravity clients must not take a desktop project start or
     // prevent a usable desktop endpoint from being verified.
-    let candidates = super::running::servers()?
+    let candidates = super::running::servers_for(&[])?
+        .0
         .into_iter()
         .filter(|server| server.client == antigravity::AGENT.id)
         .collect::<Vec<_>>();

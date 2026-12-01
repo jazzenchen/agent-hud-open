@@ -28,6 +28,26 @@ fn megabytes(bytes: u64) -> String {
     }
 }
 
+/// The service's own Connect error (`{"code","message"}`), limited in size.
+/// These come from the loopback service and hold no credentials.
+pub(super) fn service_error(response: reqwest::blocking::Response) -> String {
+    use std::io::Read;
+    let status = response.status().as_u16();
+    let mut bytes = Vec::new();
+    let _ = response.take(4096).read_to_end(&mut bytes);
+    let message = serde_json::from_slice::<serde_json::Value>(&bytes)
+        .ok()
+        .and_then(|body| body["message"].as_str().map(str::to_owned))
+        .filter(|text| !text.is_empty());
+    match message {
+        Some(text) => format!(
+            "Antigravity: {}",
+            text.chars().take(300).collect::<String>()
+        ),
+        None => format!("Antigravity local service returned HTTP {status}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -5,18 +5,27 @@ use crate::account::{add_readers, Reading};
 use serde_json::{json, Value};
 
 /// Takes out of `reading` the stale CLI report (`stale`: account id and
-/// lowercased email) of the account `next` reads now with windows of its
+/// lowercased email and optional plan) of the account `next` reads now with windows of its
 /// own: by its id, or by its email, as the CLI names an account without its
 /// team. The CLI is named among the account's readers again while its saved
-/// sign-in names the account (`cli_email`).
-pub(super) fn drop_stale(reading: &mut Reading, stale: &[(String, String)], next: &Reading) {
-    let Some(account) = next.account.as_ref().filter(|_| !next.quotas.is_empty()) else {
+/// sign-in names the account (`default_cli_email`).
+pub(super) fn drop_stale(
+    reading: &mut Reading,
+    stale: &[(String, String, Option<String>)],
+    next: &mut Reading,
+) {
+    let Some(account) = next.account.as_mut().filter(|_| !next.quotas.is_empty()) else {
         return;
     };
     let email = account["label"].as_str().map(str::to_lowercase);
-    for (id, label) in stale {
+    for (id, label, stale_plan) in stale {
         if account["id"] != id.as_str() && email.as_deref() != Some(label.as_str()) {
             continue;
+        }
+        if account["plan"].is_null() {
+            if let Some(plan) = stale_plan {
+                account["plan"] = json!(plan);
+            }
         }
         reading
             .quotas
