@@ -193,6 +193,7 @@ impl Messaging {
             fingerprint: transcript::fingerprint(&delivered),
             state: "queued".into(),
             reason: None,
+            code: None,
             turn: None,
             answered: true,
             replied_by: None,
@@ -211,6 +212,7 @@ impl Messaging {
                 fallback: None,
             },
             message: record,
+            text: delivered,
             surface: agent_hud_core::naming::surfaces::Surface::new(
                 agent_hud_core::naming::surfaces::Category::Mcp,
                 &message.from.client,

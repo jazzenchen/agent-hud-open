@@ -56,6 +56,9 @@ pub struct Pending {
     pub(crate) work: Work,
     /// The journal's record, written once the delivery says how it went.
     pub(crate) message: Message,
+    /// The sender's words, told on with the record and not kept (none for a
+    /// wake, whose message has its record already).
+    pub(crate) text: String,
     pub(crate) surface: Surface,
     pub(crate) steer: bool,
     pub(crate) language: Language,
@@ -230,6 +233,7 @@ impl Messaging {
         }
         let Pending {
             mut message,
+            text,
             steer,
             language,
             settles,
@@ -274,6 +278,7 @@ impl Messaging {
         };
         message.state = state.into();
         message.reason = reason.clone();
+        message.code = outcome_code(&delivered, state);
         if state != "refused" {
             if let Some(parent) = settles.as_deref() {
                 self.settle(parent, &message.id);
@@ -281,7 +286,7 @@ impl Messaging {
         }
         let recipient = message.to.clone();
         let session = (!recipient.session_id.is_empty()).then(|| recipient.session_id.clone());
-        self.journal.add(message);
+        self.journal.add(message, &text);
         if let Some((sender, to, from_left)) = plane {
             let to = if start { recipient } else { to };
             (self.fly)(flight(&sender, &to, from_left, start, state == "refused"));

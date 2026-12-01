@@ -92,7 +92,8 @@ impl AgentMessages {
             starts,
             delivery.follow,
             Arc::new(move |flight| activity::publish(&flights, "hud:flight", &flight)),
-        );
+        )
+        .keeping(delivery.exchanges);
         let owner = Arc::new(Self {
             messaging: Mutex::new(messaging),
             delivered: Condvar::new(),

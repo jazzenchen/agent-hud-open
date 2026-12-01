@@ -67,6 +67,7 @@ pub(super) fn own_delivery(
                 .follow(&follower.starts, &receipt, waiting);
         }),
         conversations: None,
+        exchanges: None,
     };
     Ok((delivery, Some(own)))
 }

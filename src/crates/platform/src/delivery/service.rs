@@ -124,6 +124,11 @@ impl LocalClients {
     pub(super) fn data(&self) -> &std::path::Path {
         self.deliveries.as_deref().unwrap_or(&self.paths.receipts)
     }
+    /// The session keys (`hook_session_key`) whose queue a delivery hook
+    /// could not read since this was last asked.
+    pub fn take_hook_failures(&self) -> Vec<String> {
+        crate::hooks::failures::take(&self.data().join("hook-channel"))
+    }
     pub(super) fn hook_channel(&self) -> ClaudeChannel {
         ClaudeChannel::new(self.data().join("hook-channel"))
     }

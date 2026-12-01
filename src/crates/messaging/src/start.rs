@@ -1,6 +1,8 @@
 //! `start_session`: a new session whose first message is the caller's.
 use super::*;
+use agent_hud_platform::delivery::undelivered::MESSAGES_OFF;
 use deliver::{Pending, Work};
+use exchanges::reason;
 
 impl Messaging {
     pub(crate) fn start(
@@ -15,28 +17,28 @@ impl Messaging {
         let client = arguments["client"].as_str().ok_or("client is required")?;
         let text = arguments["text"].as_str().ok_or("text is required")?;
         if is_sub_agent(host.snapshot, caller) {
-            return Ok(refused(&words::from_sub_agent(language)).into());
+            return Ok(refused_as(reason::SUB_AGENT, &words::from_sub_agent(language)).into());
         }
-        if let Some(reason) = self.closed(client, Use::Starts, By::Agent, language) {
-            return Ok(refused(&reason).into());
+        if let Some(why) = self.closed(client, Use::Starts, By::Agent, language) {
+            return Ok(refused_as(reason::CLOSED, &why).into());
         }
         if !Provider::parse(client).is_some_and(|p| p.abilities().starts == Starts::Agents) {
-            return Ok(refused(&words::other_client(language)).into());
+            return Ok(refused_as(reason::UNSUPPORTED, &words::other_client(language)).into());
         }
         // "Send messages" off on the Harness plugin's row: the first message
         // would go in through that plugin.
         if client == "deepseek" && !self.preferences.deepseek {
-            return Ok(refused(DEEPSEEK_MESSAGES_OFF).into());
+            return Ok(refused_as(MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF).into());
         }
-        if let Some(reason) = self.reply_cannot_return(caller, arguments, language) {
-            return Ok(refused(&reason).into());
+        if let Some(why) = self.reply_cannot_return(caller, arguments, language) {
+            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
         }
-        if let Some(reason) = check_text(text, language) {
-            return Ok(refused(&reason).into());
+        if let Some(why) = check_text(text, language) {
+            return Ok(refused_as(reason::INVALID, &why).into());
         }
         let model = match self.named_model(client, arguments, false, language) {
             Ok(model) => model,
-            Err(reason) => return Ok(refused(&reason).into()),
+            Err(why) => return Ok(refused_as(reason::INVALID, &why).into()),
         };
         let reasoning_effort = match arguments.get("reasoningEffort") {
             None => None,
@@ -46,7 +48,13 @@ impl Messaging {
                 .filter(|value| !value.is_empty())
             {
                 Some(effort) => Some(effort.to_owned()),
-                None => return Ok(refused("reasoningEffort must be a non-empty string").into()),
+                None => {
+                    return Ok(refused_as(
+                        reason::INVALID,
+                        "reasoningEffort must be a non-empty string",
+                    )
+                    .into())
+                }
             },
         };
         let provider = provider(client);
@@ -54,14 +62,14 @@ impl Messaging {
             .starts
             .offers_by(&all_sessions(host.snapshot), By::Agent);
         let Some(offer) = offers.iter().find(|offer| offer.provider == provider) else {
-            return Ok(refused(&if let Some(off) = self.clients.acp_off(provider) {
+            let why = if let Some(off) = self.clients.acp_off(provider) {
                 words::acp_cannot_start(language, client, &off)
             } else if client == "deepseek" {
                 words::deepseek_cannot_start(language)
             } else {
                 words::cannot_start(language, client)
-            })
-            .into());
+            };
+            return Ok(refused_as(reason::CANNOT_START, &why).into());
         };
         let folder = match arguments["folder"].as_str() {
             Some(folder) => folder.to_owned(),
@@ -76,7 +84,11 @@ impl Messaging {
             offer.folders.contains(&folder)
         };
         if !offered {
-            return Ok(refused(&words::folder(language, &folder, &offer.folders)).into());
+            return Ok(refused_as(
+                reason::CANNOT_START,
+                &words::folder(language, &folder, &offer.folders),
+            )
+            .into());
         }
         let (chain, count) = self.next_pass(caller, host, None);
         let sender = party(host.snapshot, &caller.client, &caller.session_id);
@@ -91,7 +103,7 @@ impl Messaging {
             .is_none_or(|left| same_session(&left, &caller.session_id));
         if let Some(limit) = self.preferences.limit.filter(|limit| count > *limit) {
             (self.fly)(flight(&sender, &newcomer, from_left, true, true));
-            return Ok(refused(&words::limit(language, limit)).into());
+            return Ok(refused_as(reason::PASS_LIMIT, &words::limit(language, limit)).into());
         }
         let id = message_id();
         let (form, ask) = self.shape(&caller.client, arguments, false);
@@ -122,6 +134,7 @@ impl Messaging {
             fingerprint: transcript::fingerprint(&delivered),
             state: "started".into(),
             reason: None,
+            code: None,
             turn: None,
             answered: false,
             replied_by: None,
@@ -142,6 +155,7 @@ impl Messaging {
                 offers,
             },
             message,
+            text: text.to_owned(),
             surface: caller.surface(),
             steer: false,
             language,

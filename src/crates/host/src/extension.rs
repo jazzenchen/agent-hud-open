@@ -26,6 +26,8 @@ pub struct Delivery {
     pub follow: agent_hud_messaging::Follow,
     /// The product's store of conversation turns, read before transcript pages.
     pub conversations: Option<Arc<dyn agent_hud_messaging::Turns>>,
+    /// The product's store of agent messages, told of each as it changes.
+    pub exchanges: Option<Arc<dyn agent_hud_messaging::Exchanges>>,
 }
 /// A newer version of the app that the product found. The host shows it as
 /// Open's updater did: a New Version… item in the menu bar's menu and an
