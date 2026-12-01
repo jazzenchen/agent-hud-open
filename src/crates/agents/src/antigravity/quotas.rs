@@ -234,3 +234,8 @@ pub(super) fn parse(scope: &str, body: &Value, summary: &Value) -> Result<Readin
         unreviewed_hooks: vec![],
     })
 }
+/// Whether `value` is the time a window resets. The CLI gives a window that
+/// is not in use 1970-01-01T00:00:00Z, which is none.
+pub(super) fn is_reset(value: &str) -> bool {
+    chrono::DateTime::parse_from_rfc3339(value).is_ok_and(|reset| reset.timestamp() > 0)
+}

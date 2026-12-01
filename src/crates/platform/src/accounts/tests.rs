@@ -43,6 +43,7 @@ fn control() -> Control {
     Control {
         stopped: false,
         force: HashSet::new(),
+        asked: HashSet::new(),
         enabled: HashSet::new(),
         running: HashSet::new(),
         finished: HashMap::new(),
@@ -1079,4 +1080,65 @@ fn changing_cursors_quota_reading_reads_cursor_and_grok_bot_again() {
         assert!(state.force.contains(provider), "{provider}");
     }
     assert!(state.entries.contains_key("codex") && !state.force.contains("codex"));
+}
+
+static OCCASIONS: Mutex<Vec<agents::account::Occasion>> = Mutex::new(Vec::new());
+
+#[test]
+fn only_a_refresh_the_person_asked_for_is_told_to_the_reader_as_one() {
+    use agents::account::Occasion;
+    fn noted(host: &dyn agents::Host) -> Result<AccountReading, Unread> {
+        OCCASIONS.lock().unwrap().push(host.occasion());
+        Ok(AccountReading::empty("claude"))
+    }
+    static NOTED: Provider = Provider::new("claude", noted);
+    static READERS: [&Provider; 1] = [&NOTED];
+    let directory = tempfile::tempdir().unwrap();
+    let service = AccountService::with_readers(
+        directory.path().join("home"),
+        directory.path().join("data"),
+        HashSet::from(["claude".to_owned()]),
+        CollectionGate::default(),
+        &READERS,
+    )
+    .unwrap();
+    // The entry lands after the reader ran: each step waits for it, then
+    // moves it back past the 60 s between readings.
+    let ran = |count: usize| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let mut state = service.shared.state.lock().unwrap();
+            if OCCASIONS.lock().unwrap().len() == count {
+                if let Some(entry) = state.entries.get_mut("claude") {
+                    if entry.attempted.elapsed() < Duration::from_secs(60) {
+                        entry.attempted -= Duration::from_secs(90);
+                        return;
+                    }
+                }
+            }
+            drop(state);
+            assert!(Instant::now() < deadline, "reading {count} arrives");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    ran(1);
+    // A client's callback forces a reading, and nobody asked for it.
+    service.account_changed("claude");
+    ran(2);
+    service.refresh();
+    ran(3);
+    // The refresh is spent; an entry a changed setting dropped is not a start.
+    service.shared.state.lock().unwrap().entries.clear();
+    service.account_changed("claude");
+    ran(4);
+    service.stop();
+    assert_eq!(
+        *OCCASIONS.lock().unwrap(),
+        [
+            Occasion::Start,
+            Occasion::Schedule,
+            Occasion::Asked,
+            Occasion::Schedule
+        ]
+    );
 }
