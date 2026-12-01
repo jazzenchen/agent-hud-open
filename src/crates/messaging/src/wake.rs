@@ -194,10 +194,7 @@ impl Messaging {
         };
         if let Some(state) = state {
             message.state = state.into();
-            message.code = match delivered_to {
-                Delivered::Sent(receipt) => delivery_code(receipt, state),
-                Delivered::Queued(..) | Delivered::Started(_) => None,
-            };
+            message.code = outcome_code(delivered_to, state);
         }
         // One left as it was keeps why it waits.
         if tried {

@@ -78,6 +78,18 @@ pub(crate) fn delivery_code(
         .map(str::to_owned)
 }
 
+/// The same for whatever was delivered, a start among it.
+pub(crate) fn outcome_code(delivered: &Delivered, state: &str) -> Option<String> {
+    match (delivered, state) {
+        (Delivered::Sent(receipt) | Delivered::Queued(receipt, ..), _) => {
+            delivery_code(receipt, state)
+        }
+        (Delivered::Started(_), "refused") => Some(reason::CANNOT_START.into()),
+        (Delivered::Started(_), "uncertain") => Some(delivery::undelivered::MAY_HAVE_RUN.into()),
+        (Delivered::Started(_), _) => None,
+    }
+}
+
 /// The journal's state and reason for a send's receipt.
 pub(crate) fn send_outcome(
     receipt: &std::result::Result<agent_hud_platform::delivery::Receipt, String>,

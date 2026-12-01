@@ -278,16 +278,7 @@ impl Messaging {
         };
         message.state = state.into();
         message.reason = reason.clone();
-        message.code = match &delivered {
-            Delivered::Sent(receipt) | Delivered::Queued(receipt, ..) => {
-                delivery_code(receipt, state)
-            }
-            Delivered::Started(_) => match state {
-                "refused" => Some(exchanges::reason::CANNOT_START.into()),
-                "uncertain" => Some(delivery::undelivered::MAY_HAVE_RUN.into()),
-                _ => None,
-            },
-        };
+        message.code = outcome_code(&delivered, state);
         if state != "refused" {
             if let Some(parent) = settles.as_deref() {
                 self.settle(parent, &message.id);
