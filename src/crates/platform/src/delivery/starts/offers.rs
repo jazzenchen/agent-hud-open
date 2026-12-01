@@ -44,9 +44,11 @@ impl SessionStarts {
                 continue;
             }
             // Each only where it is installed: Antigravity's app alone will
-            // do; Pi and OpenCode need their command line.
+            // do while its language server is open, else its command line is
+            // needed, as Pi's and OpenCode's are.
             let offered = match provider {
                 Provider::DeepSeek => self.starts_deepseek(),
+                Provider::Antigravity if !self.antigravity_service() => self.agy().is_ok(),
                 Provider::Antigravity => {
                     self.executable(provider).is_some() || self.desktop(provider)
                 }
@@ -90,7 +92,9 @@ impl SessionStarts {
             // folder it trusts, so that start trusts the task folder first.
             offers.push(StartOffer {
                 provider,
-                app: if self.desktop(provider) {
+                app: if self.desktop(provider)
+                    && (provider != Provider::Antigravity || self.antigravity_service())
+                {
                     "desktop"
                 } else {
                     "cli"

@@ -14,9 +14,13 @@ const PID: u32 = 4242;
 /// plan and its input, how it ended, or `None` while it still runs.
 pub type FakeLaunch = Box<dyn Fn(&CommandPlan, &str) -> Option<ProcessOutput> + Send + Sync>;
 
+/// What a command that is run to its end answers in a test.
+pub type FakeRun = Box<dyn Fn(&CommandPlan) -> ProcessOutput + Send + Sync>;
+
 /// Answers `claude --bg` and `claude stop` the way Claude Code 2.1.300 does on
 /// disk: a job state file, and a registry entry while its process lives. A
-/// launched client (Pi, OpenCode) does what `on_launch` says.
+/// launched client (Pi, OpenCode, Antigravity) does what `on_launch` says,
+/// and any other command answers what `on_run` does.
 pub struct FakeClaude {
     claude_config: PathBuf,
     pub calls: Mutex<Vec<Vec<String>>>,
@@ -24,6 +28,9 @@ pub struct FakeClaude {
     /// Each launch: its plan and its input.
     pub launches: Mutex<Vec<(CommandPlan, String)>>,
     pub on_launch: Mutex<Option<FakeLaunch>>,
+    /// What a client launched with `launch_printing` has printed.
+    pub prints: Mutex<String>,
+    pub on_run: Mutex<Option<FakeRun>>,
 }
 impl FakeClaude {
     pub fn new(claude_config: PathBuf) -> Self {
@@ -33,6 +40,8 @@ impl FakeClaude {
             opened: Mutex::new(Vec::new()),
             launches: Mutex::new(Vec::new()),
             on_launch: Mutex::new(None),
+            prints: Mutex::new(String::new()),
+            on_run: Mutex::new(None),
         }
     }
     pub fn launches(&self) -> Vec<(CommandPlan, String)> {
@@ -104,7 +113,10 @@ impl ProcessRunner for FakeClaude {
                 atomic_json(&self.state_file(), &state).unwrap();
                 Ok(output(0, String::new()))
             }
-            _ => Ok(output(1, String::new())),
+            _ => Ok(match &*self.on_run.lock().unwrap() {
+                Some(answer) => answer(plan),
+                None => output(1, String::new()),
+            }),
         }
     }
     fn open(&self, uri: &str) -> Result<()> {
@@ -126,6 +138,16 @@ impl ProcessRunner for FakeClaude {
         {
             launched.end(ended);
         }
+        Ok(launched)
+    }
+    fn launch_printing(
+        &self,
+        plan: &CommandPlan,
+        input: &str,
+        _folder: &std::path::Path,
+    ) -> Result<Launched> {
+        let launched = self.launch(plan, input)?;
+        launched.print(self.prints.lock().unwrap().as_bytes());
         Ok(launched)
     }
 }
