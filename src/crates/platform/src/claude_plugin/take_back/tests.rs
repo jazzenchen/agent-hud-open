@@ -127,6 +127,32 @@ fn a_message_whose_file_is_gone_may_have_been_taken() {
     }
 }
 
+/// A sweep meets the files in any order. A hook's claim swept before its
+/// message would read as words nothing took, and they would go in twice.
+#[test]
+fn a_claim_or_a_withdrawal_stays_as_long_as_its_message() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = channel(&temp);
+    let now = SystemTime::now();
+    channel.leave("s1", "a", "Hello", false, now).unwrap();
+    let path = channel.prompt("s1", "a").unwrap();
+    let beside = ["claim", "cancel"].map(|kind| path.with_extension(kind));
+    for file in &beside {
+        let file = crate::os::private_file(file, true).unwrap();
+        file.set_modified(now - 2 * PROMPT_LIFETIME).unwrap();
+    }
+    channel.sweep(now);
+    assert!(beside.iter().all(|file| file.exists()));
+    assert_eq!(
+        channel.take_back("s1", "a", true, now),
+        Ok(TakenBack::Unknown)
+    );
+    // They go once it has.
+    fs::remove_file(&path).unwrap();
+    channel.sweep(now);
+    assert!(!beside.iter().any(|file| file.exists()));
+}
+
 /// The app was closed while the words expired: its first sweep keeps the
 /// proof that nothing took them, without the words.
 #[test]

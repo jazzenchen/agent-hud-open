@@ -21,6 +21,7 @@ use std::{
 mod channel;
 mod records;
 mod replies;
+mod sweep;
 mod take_back;
 
 pub use channel::ClaudeChannel;
