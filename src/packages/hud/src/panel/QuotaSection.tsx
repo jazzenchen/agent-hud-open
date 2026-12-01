@@ -12,6 +12,7 @@ import {
   webSignInOffer,
 } from "./account-labels";
 import { ResetCreditsRow } from "./ResetCreditsRow";
+import { GeminiWebRow } from "./GeminiWebRow";
 import { usePanelServices } from "../PanelContext";
 import { useGround } from "../ground";
 import { measures, palette, type Logo, type Measure } from "./theme";
@@ -175,7 +176,9 @@ export const SourceProviderBlock = memo(function SourceProviderBlock({
       ) : missingReading ? (
         <>
           {missingNotice && <BlockNotice text={missingNotice} light={light} />}
-          {recent ? (
+          {vendorKey(vendor) === "gemini-web" ? (
+            <GeminiWebRow snapshot={snapshot} light={light} />
+          ) : recent ? (
             <div
               className="hud-source-recent"
               title={

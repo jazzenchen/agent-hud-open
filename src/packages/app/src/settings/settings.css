@@ -456,6 +456,22 @@
   align-items: center;
   gap: 8px;
 }
+.settings-code-block {
+  margin: 0 14px 12px;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
 
 /* The window: a sidebar of grouped pages, and the page with its header. */
 .apple-app {

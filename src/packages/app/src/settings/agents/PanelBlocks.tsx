@@ -204,7 +204,16 @@ export function PanelBlocks({
         )}
         {balanceKey === key && balanceRows}
         {!windows.length && !billing.length && (
-          <Row muted title={t("No quota or balance read yet")} />
+          <Row
+            muted
+            title={
+              vendorKey(source.id) === "gemini-web"
+                ? t(
+                    "Gemini Web does not expose live quota; the panel shows bridge and conversation status.",
+                  )
+                : t("No quota or balance read yet")
+            }
+          />
         )}
       </Card>
       {accounts.map((account) => (

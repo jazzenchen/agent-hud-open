@@ -20,6 +20,7 @@ import { AgentAccounts } from "./AgentAccounts";
 import { AgentWebSignIn } from "./AgentWebSignIn";
 import { ClientAccounts } from "./ClientSections";
 import { ClientFeatures } from "./ClientFeatures";
+import { GeminiWebSetup } from "./GeminiWebSetup";
 import { useClientInstalls } from "./ClientInstalls";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import type { HudTools, McpClients } from "../agent-plugins/use-status";
@@ -162,6 +163,13 @@ export function AgentDetail({
         pending={pending}
         installs={installs}
       />
+      {client.agent === "gemini-web" && (
+        <GeminiWebSetup
+          t={t}
+          detected={client.detected}
+          onRefresh={() => action("refresh")}
+        />
+      )}
       {openGroup ? (
         <>
           {/* A web sign-in for the quota stays here too, where the notice

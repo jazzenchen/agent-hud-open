@@ -30,7 +30,9 @@ export function messagesKey(client: ClientRow) {
     ? "claudeMessages"
     : client.agent === "deepseek"
       ? "deepseekMessages"
-      : null;
+      : client.agent === "gemini-web"
+        ? "geminiWebMessages"
+        : null;
 }
 
 /** The client in the host's list of those HUD tools can be added to
