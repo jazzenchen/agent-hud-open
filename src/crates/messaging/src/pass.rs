@@ -95,6 +95,7 @@ impl Messaging {
     pub(crate) fn takes_replies(&self, client: &str) -> bool {
         self.closed(client, Use::Messages, By::Agent, Language::En)
             .is_none()
+            && !self.no_route(client)
     }
 
     /// Why a message that needs a reply is not sent: its sender's client

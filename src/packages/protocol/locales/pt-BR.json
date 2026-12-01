@@ -31,6 +31,7 @@
   "Accounts": "Contas",
   "Add hooks": "Adicionar hooks",
   "AI credits": "Créditos de IA",
+  "Agent HUD can't send messages to Antigravity sessions: starting Antigravity's command line can disturb conversations it already runs, and conversations in its desktop app can't be opened this way.": "O Agent HUD não pode enviar mensagens para sessões do Antigravity: iniciar a linha de comando do Antigravity pode atrapalhar conversas em andamento, e as conversas do aplicativo para computador não podem ser abertas dessa forma.",
   "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.": "O Agent HUD pausou as mensagens para {{client}} e as novas sessões por causa dos termos de {{client}}.",
   "Alibaba": "Alibaba",
   "Always on. Read from the agents' own records.": "Sempre ativo. Lido dos registros dos próprios agentes.",

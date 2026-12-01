@@ -7,9 +7,12 @@ pub mod standing;
 
 /// How a client is driven.
 ///
-/// Only a client whose terms let Agent HUD's agents drive it, with the
-/// person's own sign-in, is given this. Antigravity must never be: Google's
-/// terms allow no agent-driven `agy acp` on a personal login.
+/// Only a client whose terms do not forbid this with the person's own
+/// sign-in is given one, and who may ask is for `access` to say. Antigravity
+/// has one since Google revised its terms on 2026-12-01
+/// (<https://antigravity.google/terms>): before that they allowed no
+/// agent-driven `agy acp` on a personal login. Having one does not make a
+/// client driven: `driven` says where it is, and Antigravity's says nowhere.
 pub struct Acp {
     /// The client as a sentence names it.
     pub name: &'static str,

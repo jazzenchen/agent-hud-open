@@ -202,9 +202,12 @@ impl Hooks {
                 )
             })
             .transpose()?;
-        let asks = agents::access::Access::BUILT_IN
-            .closed_for_all(agents::antigravity::AGENT.id, agents::access::Use::Requests)
-            .is_none();
+        // The observer reads and answers through the local service alone.
+        use agents::access::{Access, Use};
+        let asks = [Use::Requests, Use::LocalService].iter().all(|what| {
+            let agent = agents::antigravity::AGENT.id;
+            Access::BUILT_IN.closed_for_all(agent, *what).is_none()
+        });
         if asks && clients::runs(&agents::antigravity::LOCAL_SERVICE) {
             self.antigravity = Some(antigravity::permissions::Observer::start(
                 self.requests.clone(),

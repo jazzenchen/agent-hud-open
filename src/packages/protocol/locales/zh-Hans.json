@@ -29,6 +29,7 @@
   "Accounts": "账户",
   "Add hooks": "装上回调",
   "AI credits": "AI 积分",
+  "Agent HUD can't send messages to Antigravity sessions: starting Antigravity's command line can disturb conversations it already runs, and conversations in its desktop app can't be opened this way.": "Agent HUD 无法向 Antigravity 会话发送消息：启动 Antigravity 命令行可能会干扰它正在运行的对话，而其桌面应用中的对话也无法通过这种方式打开。",
   "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.": "受 {{client}} 条款影响，Agent HUD 已暂停向其发送消息和新建会话。",
   "Alibaba": "阿里巴巴",
   "Always on. Read from the agents' own records.": "一直开着，只读智能体自己的记录。",

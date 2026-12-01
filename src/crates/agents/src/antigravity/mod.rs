@@ -1,5 +1,6 @@
 //! Antigravity.
 pub mod account;
+pub mod acp;
 mod cli;
 mod hooks;
 mod merge;
@@ -130,7 +131,7 @@ pub static AGENT: Agent = Agent {
     channel: Some(&LOCAL_SERVICE),
     program: Some(process::PROGRAM),
     replies: None,
-    acp: None,
+    acp: Some(&acp::ACP),
     turns: Some(&transcript::TURNS),
     items: Some(&transcript::ITEMS),
     sources: crate::everywhere(&SOURCES),

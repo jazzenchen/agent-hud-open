@@ -112,8 +112,10 @@ pub const DEEPSEEK_MESSAGES_OFF: &str =
 pub const NO_TURN_TO_STEER: &str = "No turn is in progress to steer";
 
 pub use agent_hud_agents::access::{Access, Basis, By, Closed, Use};
-use asked::{check_open, closed_entirely, closed_for_all, closed_notice};
-pub use asked::{closed, Asked};
+use asked::{
+    check_open, check_route, closed_entirely, closed_for_all, closed_notice, no_route_notice,
+};
+pub use asked::{closed, no_route, Asked};
 pub use provider::{wakes_idle, Abilities, Client, Idle, Provider, Starts, Takes};
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]

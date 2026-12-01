@@ -8,13 +8,13 @@ use agent_hud_agents::{split, Carries, ALL};
 use std::collections::HashMap;
 
 pub fn client_features() -> HashMap<String, Vec<String>> {
-    client_features_on(crate::os::OS)
+    client_features_on(crate::os::OS, Access::BUILT_IN)
 }
 
-fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> {
+fn client_features_on(os: agent_hud_agents::Os, access: Access) -> HashMap<String, Vec<String>> {
     let mut features = HashMap::new();
     for agent in ALL {
-        let open = |what| Access::BUILT_IN.closed_for_all(agent.id, what).is_none();
+        let open = |what| access.closed_for_all(agent.id, what).is_none();
         let mut can = Vec::new();
         // Live status comes from its sessions, or from its hooks alone (TRAE,
         // whose conversations are sealed).
@@ -25,10 +25,16 @@ fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> 
         let channel_asks = agent
             .channel
             .is_some_and(|channel| channel.carries.contains(&Carries::Requests));
+        // Antigravity's channel is its local service. Requests of sessions
+        // the person runs in their own terminal or the desktop app have no
+        // other way out, and Agent HUD drives none of its own over ACP.
+        let channel_asks = channel_asks && open(Use::LocalService);
         if (hooks_ask || channel_asks) && open(Use::Requests) {
             can.push("answer");
         }
-        if crate::delivery::takes_messages_on(agent.id, os) && open(Use::Messages) {
+        let no_route = crate::delivery::Provider::parse(agent.id)
+            .is_some_and(|provider| crate::delivery::no_route(access, provider));
+        if crate::delivery::takes_messages_on(agent.id, os) && open(Use::Messages) && !no_route {
             can.push("talk");
         }
         let tools = match agent.id {
@@ -49,6 +55,7 @@ fn client_features_on(os: agent_hud_agents::Os) -> HashMap<String, Vec<String>> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agent_hud_agents::access::{Basis, By, Closed};
     use agent_hud_agents::Os;
 
     #[test]
@@ -57,6 +64,24 @@ mod tests {
         for id in split::ids("antigravity") {
             assert_eq!(features[id], ["live", "tools"], "{id}");
         }
+    }
+
+    /// Opening these uses gives Antigravity nothing while the one route to
+    /// each, its local service, stays closed.
+    #[test]
+    fn an_open_use_with_no_route_is_not_listed() {
+        static SERVICE: [Closed; 1] = [Closed {
+            agent: "antigravity",
+            uses: &[Use::LocalService],
+            by: &[By::Here, By::Remote, By::Agent],
+            basis: Basis::Terms,
+            policy: "",
+            about: None,
+            checked: "",
+        }];
+        let listed = |access| client_features_on(Os::MacOs, access)["antigravity"].clone();
+        assert_eq!(listed(Access::of(&SERVICE)), ["live", "tools"]);
+        assert_eq!(listed(Access::OPEN), ["live", "answer", "talk", "tools"]);
     }
 
     /// The clients split off an agent can do what it can; one that takes
@@ -90,7 +115,7 @@ mod tests {
         // (`a_closed_use_is_not_listed`).
         let everywhere = ["claude", "codex", "deepseek", "pi", "opencode"];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
-            let features = client_features_on(os);
+            let features = client_features_on(os, Access::BUILT_IN);
             let posix_supported = os != Os::Windows;
             for id in posix_only {
                 assert_eq!(
