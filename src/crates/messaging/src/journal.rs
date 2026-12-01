@@ -96,6 +96,16 @@ pub struct Message {
     pub follows: Option<String>,
 }
 impl Message {
+    /// It did not go in, as far as anyone can tell, so no turn and no answer
+    /// is looked for.
+    pub fn stands_still(&self) -> bool {
+        let state = self.state.as_str();
+        state == "expired" || state == "uncertain" || self.never_went()
+    }
+    /// Nothing got it: refused, withdrawn, or waiting for the person.
+    pub fn never_went(&self) -> bool {
+        matches!(self.state.as_str(), "refused" | "held" | "cancelled")
+    }
     /// Its turn ended with no reply and the follow-up is still to send.
     pub fn follow_up_due(&self) -> bool {
         self.asked && !self.followed && self.replied_by.is_none() && self.ended_at_ms.is_some()
@@ -156,14 +166,13 @@ impl Journal {
         self.messages.iter().rev().filter(move |message| {
             message.to.client == client
                 && super::same_session(&message.to.session_id, session)
-                && message.state != "refused"
+                && !message.never_went()
         })
     }
     /// Messages not yet answered nor ended without one, or owed a follow-up.
     pub fn pending(&self) -> bool {
         self.messages.iter().any(|message| {
-            (!message.answered || message.follow_up_due())
-                && !matches!(message.state.as_str(), "refused" | "expired" | "uncertain")
+            (!message.answered || message.follow_up_due()) && !message.stands_still()
         })
     }
     /// The ids of replies: messages that went back to the sender of the
@@ -185,6 +194,22 @@ impl Journal {
             })
             .map(|message| message.id.clone())
             .collect()
+    }
+    /// Sets how the message `id` stands; false when the journal has
+    /// forgotten it.
+    pub fn mark(&mut self, id: &str, state: &str, reason: Option<String>) -> bool {
+        let Some(kept) = self.messages.iter_mut().find(|kept| kept.id == id) else {
+            return false;
+        };
+        (kept.state, kept.reason) = (state.into(), reason);
+        self.save();
+        true
+    }
+    /// Records `message` as sent last, whether or not the journal still has
+    /// its record.
+    pub fn again(&mut self, message: Message) {
+        self.messages.retain(|kept| kept.id != message.id);
+        self.add(message);
     }
     pub fn messages_mut(&mut self) -> impl Iterator<Item = &mut Message> {
         self.messages.iter_mut()

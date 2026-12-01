@@ -132,17 +132,18 @@ impl Messaging {
         };
         let sender = party_any(host.snapshot, extras, &caller.client, &caller.session_id);
         let recipient = party_any(host.snapshot, extras, client, to);
-        // One that cannot take it now is refused before anything is queued.
-        if let (Value::Bool(false), reason) = self.reachable(
-            (client, to),
-            By::Agent,
-            &self.loaded(),
-            (target, host.snapshot),
-            language,
-        ) {
-            (self.fly)(flight(&sender, &recipient, true, false, true));
-            return Ok(refused(&reason).into());
+        // The person has these very words from here to there: a second try
+        // is told so, and nothing more is sent or kept.
+        if let Some(kept) = self.held_already(&sender, &recipient, text) {
+            return Ok(receipt(kept, true).into());
         }
+        // One whose recipient cannot take it now waits for the person, and
+        // nothing is queued.
+        let rows = (target, host.snapshot);
+        let (reachable, why) =
+            self.reachable((client, to), By::Agent, &self.loaded(), rows, language);
+        let mut barrier = (reachable == false).then(|| why.clone());
+        let stuck = reachable.is_null().then_some(why);
         let (chain, count) = self.next_pass(caller, host, replied.as_ref());
         let left = chain
             .as_deref()
@@ -150,8 +151,7 @@ impl Messaging {
             .unwrap_or_else(|| caller.session_id.clone());
         let from_left = same_session(&left, &caller.session_id);
         if let Some(limit) = self.preferences.limit.filter(|limit| count > *limit) {
-            (self.fly)(flight(&sender, &recipient, from_left, false, true));
-            return Ok(refused(&words::limit(language, limit)).into());
+            barrier.get_or_insert_with(|| words::limit(language, limit));
         }
         let id = message_id();
         // A reply whose parent's sender is still in the turn that sent the
@@ -182,7 +182,9 @@ impl Messaging {
             commit,
             text,
         );
-        // What is queued should the waiting turn end before it is steered.
+        // What is queued should the waiting turn end before it is steered,
+        // or should the person send it later.
+        let plain = delivered.clone();
         let queued = into_waiting.then(|| delivered.clone());
         let delivered = match (steer, own_steer) {
             (true, true) => {
@@ -223,6 +225,15 @@ impl Messaging {
             };
             (request, fingerprint)
         });
+        let draft = Draft {
+            text: text.to_owned(),
+            request: SendRequest {
+                text: plain,
+                operation: Operation::Enqueue,
+                ..request.clone()
+            },
+            stuck,
+        };
         // A reply that goes back to its parent's sender settles the parent:
         // the journal names this reply, and its plane is the one back, so the
         // end of the turn that sent it throws no second.
@@ -231,7 +242,7 @@ impl Messaging {
                 same_identity((&parent.from.client, &parent.from.session_id), (client, to))
             })
             .map(|parent| parent.id);
-        let message = Message {
+        let mut message = Message {
             id: id.clone(),
             kind: Kind::Send,
             chain: chain.unwrap_or_else(|| id.clone()),
@@ -257,6 +268,24 @@ impl Messaging {
             followed: false,
             follows: None,
         };
+        if let Some(reason) = barrier {
+            let held = self.hold(&mut message, &draft, 0, Some(reason.clone()), language);
+            (self.fly)(Flight {
+                held: held.then(|| message.id.clone()),
+                ..flight(&sender, &recipient, from_left, false, !held)
+            });
+            if !held {
+                return Ok(refused(&reason).into());
+            }
+            // A reply the person has is a reply: its parent's recipient is
+            // not asked for another.
+            if let Some(parent) = &settles {
+                self.settle(parent, &message.id);
+            }
+            let answer = receipt(&message, true);
+            self.journal.add(message);
+            return Ok(answer.into());
+        }
         Ok(Prepared::Deliver(Box::new(Pending {
             work: Work::Send {
                 clients: self.clients.clone(),
@@ -269,6 +298,8 @@ impl Messaging {
             language,
             settles,
             plane: Some((sender, recipient, from_left)),
+            draft: Some(draft),
+            again: false,
         })))
     }
 }

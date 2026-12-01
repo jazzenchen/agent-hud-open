@@ -28,6 +28,19 @@ impl LocalClients {
     pub fn update_targets(&self, targets: Vec<SessionTarget>) {
         *self.targets.lock().unwrap_or_else(PoisonError::into_inner) = targets;
     }
+    /// Adds the sessions not known yet. Unlike `update_targets` it takes none
+    /// away, which a send handed over meanwhile may still need.
+    pub fn add_targets(&self, targets: Vec<SessionTarget>) {
+        let mut known = self.targets.lock().unwrap_or_else(PoisonError::into_inner);
+        for target in targets {
+            let same = |other: &SessionTarget| {
+                other.provider == target.provider && other.session_id == target.session_id
+            };
+            if !known.iter().any(same) {
+                known.push(target);
+            }
+        }
+    }
     pub fn capabilities(&self) -> Vec<Capability> {
         let mut capabilities = self.implemented();
         for capability in &mut capabilities {

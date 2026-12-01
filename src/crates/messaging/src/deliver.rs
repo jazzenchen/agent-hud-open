@@ -63,6 +63,11 @@ pub struct Pending {
     pub(crate) settles: Option<String>,
     /// Sender, recipient and from-left of the paper plane; none for a follow-up.
     pub(crate) plane: Option<(Party, Party, bool)>,
+    /// For an agent's own message: what it needs to wait for the person
+    /// should it not go in (`held`).
+    pub(crate) draft: Option<Draft>,
+    /// A message that waited for the person, which they send now.
+    pub(crate) again: bool,
 }
 
 /// What the client said to a delivery.
@@ -234,6 +239,8 @@ impl Messaging {
             language,
             settles,
             plane,
+            draft,
+            again,
             ..
         } = pending;
         if let Some(at) = self.flying.iter().position(|(call, target)| {
@@ -274,28 +281,50 @@ impl Messaging {
         };
         message.state = state.into();
         message.reason = reason.clone();
+        // Its record and the person's are kept together, then the journal's.
+        if let (true, Some(draft)) = (again, &draft) {
+            if let Some((bubble, to, left)) = plane.filter(|_| state != "refused") {
+                (self.fly)(flight(&bubble, &to, left, false, false));
+            }
+            self.finish_try(message, draft, language);
+            return Ok(Value::Null);
+        }
+        // What its recipient did not take waits for the person.
+        let channel = Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel);
+        let waits = match &draft {
+            Some(_) if for_sender(&delivered) => false,
+            Some(draft) if state == "refused" => {
+                let why = reason.map(|reason| words::held_because(language, reason));
+                self.hold(&mut message, draft, 1, why, language)
+            }
+            Some(draft) if state == "queued" && channel => {
+                self.follow_queued(&mut message, draft, language)
+            }
+            _ => false,
+        };
+        let state = message.state.clone();
+        let held = waits.then(|| message.id.clone());
         if state != "refused" {
             if let Some(parent) = settles.as_deref() {
                 self.settle(parent, &message.id);
             }
         }
         let recipient = message.to.clone();
-        let session = (!recipient.session_id.is_empty()).then(|| recipient.session_id.clone());
+        let answer = receipt(&message, waits);
         self.journal.add(message);
         if let Some((sender, to, from_left)) = plane {
             let to = if start { recipient } else { to };
-            (self.fly)(flight(&sender, &to, from_left, start, state == "refused"));
-        }
-        let mut answer = json!({"state": state, "reason": reason});
-        if start {
-            answer["sessionId"] = session.map_or(Value::Null, Value::from);
+            (self.fly)(Flight {
+                held,
+                ..flight(&sender, &to, from_left, start, state == "refused")
+            });
         }
         Ok(handed(answer))
     }
 
     /// `parent` was answered by `reply`; a reply to a follow-up answers the
     /// message it follows up as well.
-    fn settle(&mut self, parent: &str, reply: &str) {
+    pub(crate) fn settle(&mut self, parent: &str, reply: &str) {
         let Some(parent) = self.journal.messages_mut().find(|m| m.id == parent) else {
             return;
         };
@@ -308,6 +337,20 @@ impl Messaging {
             }
         }
     }
+}
+
+/// Whether a message was turned down for what it says or asks for, before
+/// its client was asked: too long, a slash command, a model or a steer it
+/// takes none of. Only its sender can put that right, so it is told why and
+/// the person is not asked.
+fn for_sender(delivered: &Delivered) -> bool {
+    let (Delivered::Sent(Err(error)) | Delivered::Queued(Err(error), ..)) = delivered else {
+        return false;
+    };
+    matches!(
+        error.split('(').next(),
+        Some("InvalidInput" | "Rejected" | "Unsupported" | "IdentityConflict")
+    )
 }
 
 /// What `send` and `start` leave to their call.

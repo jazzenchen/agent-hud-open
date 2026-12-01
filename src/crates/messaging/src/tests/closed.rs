@@ -27,7 +27,7 @@ fn a_closed_client_says_why_and_takes_nothing_from_agents() {
         "send_message",
         json!({"to":ANTIGRAVITY,"text":"Plan it"}),
     );
-    assert_eq!(sent, json!({"delivered": false, "reason": REASON}));
+    waits(&sent, REASON);
     let started = world.raw(
         claude,
         "start_session",
@@ -37,7 +37,12 @@ fn a_closed_client_says_why_and_takes_nothing_from_agents() {
     let models = world.raw(claude, "list_models", json!({"client":"antigravity"}));
     assert_eq!(models["clients"][0]["reason"], REASON);
     assert_eq!(models["clients"][0]["perMessage"], false);
-    assert_eq!(world.messaging.journal.messages().count(), 0);
+    assert_eq!(world.messaging.journal.messages().count(), 1);
+    let row = &world.messaging.held.rows()[0];
+    let receipt = world
+        .clients
+        .receipt(Provider::Antigravity, ANTIGRAVITY, &row.message.id);
+    assert!(receipt.unwrap().is_none());
 }
 
 #[test]
@@ -85,13 +90,13 @@ fn a_closed_clients_own_message_goes_and_asks_for_no_reply() {
     assert!(reason.contains("without require_reply"), "{reason}");
     assert_eq!(world.codex.0.lock().unwrap().len(), 1);
 
-    // An answer sent all the same is refused, with the reason.
+    // An answer sent all the same waits for the person, with the reason.
     let reply = world.raw(
         Some(("codex", CODEX)),
         "send_message",
         json!({"reply_to":sent["id"],"text":"Looks right"}),
     );
-    assert_eq!(reply, json!({"delivered": false, "reason": REASON}));
+    waits(&reply, REASON);
 }
 
 /// A message that asked before its sender's client was closed is let go: its

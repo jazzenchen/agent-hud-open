@@ -147,6 +147,8 @@ impl Messaging {
             language,
             settles: None,
             plane: Some((sender, newcomer, from_left)),
+            draft: None,
+            again: false,
         })))
     }
 }

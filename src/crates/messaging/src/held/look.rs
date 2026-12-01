@@ -1,0 +1,205 @@
+//! What the 5-second look does for the messages that wait for the person:
+//! lets go of those delivered, and shows those that turn out to be stuck.
+use super::super::*;
+use super::*;
+
+/// How long a queued message's session takes nothing before the person is
+/// shown it: a plugin checks in every few seconds, and a rewake hook leaves
+/// for a moment as each turn ends.
+const STUCK_MS: i64 = 30_000;
+/// How long a message that reads taken may still be given back or turned
+/// down: a sender that claims one says more within five minutes.
+const TAKEN_MS: i64 = 6 * 60_000;
+
+impl Messaging {
+    /// True when the journal changed.
+    pub(crate) fn look_at_held(&mut self, host: &Host<'_>, now: i64) -> bool {
+        let rows = self.held.rows().iter();
+        let rows = rows.filter(|row| !matches!(row.stage, Stage::Parked | Stage::Unsure));
+        let rows = rows.cloned().collect::<Vec<_>>();
+        if rows.is_empty() {
+            return false;
+        }
+        let loaded = self.loaded();
+        let mut changed = false;
+        for row in rows {
+            let to = (&row.message.to.client, &row.message.to.session_id);
+            // Its own delivery, or another into its session, is under way.
+            if self.delivering_to(to.0, to.1) {
+                continue;
+            }
+            changed |= match row.stage {
+                Stage::Queued | Stage::Taken => self.look_in_channel(row, host, &loaded, now),
+                Stage::Withdrawing => {
+                    let _ = self.withdraw(row, host, now);
+                    true
+                }
+                // A send the app stopped in the middle of.
+                Stage::Sending => self.settle_try(row, host, now),
+                Stage::Parked | Stage::Unsure => false,
+            };
+        }
+        changed
+    }
+
+    /// How `row` stands in its recipient's channel.
+    fn look_in_channel(
+        &mut self,
+        mut row: Held,
+        host: &Host<'_>,
+        loaded: &std::collections::BTreeSet<String>,
+        now: i64,
+    ) -> bool {
+        use DeliveryState::*;
+        // Its turn or its reply was found: it went in, whatever its file
+        // says, and even where that is gone.
+        let found = self.journal.find(&row.message.id);
+        if found.is_some_and(|found| found.turn.is_some() || found.replied_by.is_some()) {
+            self.held.remove(&row.message.id);
+            return false;
+        }
+        let found_state = found.map(|found| found.state.clone()).unwrap_or_default();
+        let language = language(host.snapshot);
+        let provider = provider(&row.message.to.client);
+        let session = row.message.to.session_id.clone();
+        let Ok(receipt) = self
+            .clients
+            .receipt(provider, &session, &row.request.request_id)
+        else {
+            return false;
+        };
+        let state = receipt.as_ref().map(|receipt| receipt.state);
+        match state {
+            Some(Started | Steered | Interrupted) => {
+                self.held.remove(&row.message.id);
+                false
+            }
+            Some(Taken) if row.stage == Stage::Taken => {
+                if now - row.at_ms > TAKEN_MS {
+                    self.held.remove(&row.message.id);
+                }
+                false
+            }
+            Some(Taken) => {
+                (row.stage, row.at_ms) = (Stage::Taken, now);
+                let _ = self.held.put(row);
+                false
+            }
+            Some(Waiting | CancelRequested | Queued) => {
+                if row.stage == Stage::Taken {
+                    // Given back: its channel has it again.
+                    (row.stage, row.at_ms) = (Stage::Queued, now);
+                    let _ = self.held.put(row);
+                    return false;
+                }
+                self.look_stuck(row, host, loaded, now)
+            }
+            // Handed over by Agent HUD itself, which cannot say how it went:
+            // like any other such send, its sender can look it up.
+            Some(Uncertain) if found_state == "uncertain" => {
+                self.held.remove(&row.message.id);
+                false
+            }
+            // The app stopped as it left the message: the file says more, or
+            // its hour passes.
+            Some(Uncertain) => false,
+            // Past its hour, withdrawn or turned down, and then only once
+            // nothing can have it: a receipt alone does not prove that.
+            Some(Expired | Cancelled | Refused | Failed) | None => {
+                let request = row.request.request_id.clone();
+                let at = std::time::SystemTime::now();
+                match self.clients.take_back(provider, &session, &request, at) {
+                    Ok(delivery::TakenBack::Yes) => {
+                        let reason = words::held_expired(language, &row.message.to.client);
+                        self.keep_as(row, Stage::Parked, reason, host, now)
+                    }
+                    Ok(delivery::TakenBack::Refused(reason)) => {
+                        self.keep_as(row, Stage::Parked, plain(&reason), host, now)
+                    }
+                    Ok(delivery::TakenBack::No) => {
+                        self.held.remove(&row.message.id);
+                        false
+                    }
+                    Ok(delivery::TakenBack::NotYet) => false,
+                    Ok(delivery::TakenBack::Unknown) | Err(_) => {
+                        let reason = words::held_unsure(language);
+                        self.keep_as(row, Stage::Unsure, reason, host, now)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Shows a queued message once its session has taken nothing for a
+    /// while. One already shown stays until it is delivered, so it does not
+    /// come and go with each of the session's turns.
+    fn look_stuck(
+        &mut self,
+        mut row: Held,
+        host: &Host<'_>,
+        loaded: &std::collections::BTreeSet<String>,
+        now: i64,
+    ) -> bool {
+        if row.shown {
+            return false;
+        }
+        let client = row.message.to.client.clone();
+        // Not in the snapshot: nothing says that it takes none.
+        let Some(session) = find_in(host.snapshot, &client, &row.message.to.session_id) else {
+            return false;
+        };
+        let id = session["id"].as_str().unwrap_or_default();
+        let language = language(host.snapshot);
+        let rows = (session, host.snapshot);
+        let (reachable, reason) = self.reachable((&client, id), By::Agent, loaded, rows, language);
+        let since = (reachable != true).then(|| row.stuck_ms.unwrap_or(now));
+        if since.is_some_and(|since| now - since >= STUCK_MS) {
+            return self.keep_as(row, Stage::Queued, reason, host, now);
+        }
+        if since != row.stuck_ms {
+            row.stuck_ms = since;
+            let _ = self.held.put(row);
+        }
+        false
+    }
+
+    /// Shows `row` at `stage` with `reason`. One the person did not see yet
+    /// flies to the bubble from the session that did not take it. True when
+    /// the journal changed.
+    pub(crate) fn keep_as(
+        &mut self,
+        mut row: Held,
+        stage: Stage,
+        reason: String,
+        host: &Host<'_>,
+        now: i64,
+    ) -> bool {
+        let language = language(host.snapshot);
+        let appears = !row.shown;
+        let told = match stage {
+            Stage::Queued => words::held_queued(language, &reason),
+            Stage::Unsure => reason.clone(),
+            _ => words::held(language, &reason),
+        };
+        if row.stage != stage {
+            (row.stage, row.at_ms) = (stage, now);
+        }
+        row.shown = true;
+        row.reason = Some(reason);
+        row.message.reason = Some(told);
+        match stage {
+            Stage::Parked => row.message.state = "held".into(),
+            Stage::Unsure => row.message.state = "uncertain".into(),
+            _ => {}
+        }
+        let (id, to) = (row.message.id.clone(), row.message.to.clone());
+        let (state, told) = (row.message.state.clone(), row.message.reason.clone());
+        if self.held.put(row).is_err() {
+            return false;
+        }
+        if appears {
+            (self.fly)(flights::to_bubble(&to, &id));
+        }
+        self.journal.mark(&id, &state, told)
+    }
+}

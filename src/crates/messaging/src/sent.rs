@@ -16,7 +16,7 @@ impl Messaging {
     /// be: a call that has not begun yet is refused when it does.
     pub(crate) fn call_result(&mut self, call: &str) -> Value {
         if let Some(message) = self.journal.by_call(call) {
-            return json!({"found": true, "result": handed(receipt(message))});
+            return json!({"found": true, "result": handed(receipt(message, self.waits(message)))});
         }
         if !self.given_up.iter().any(|given_up| given_up == call) {
             if self.given_up.len() >= GIVEN_UP_KEPT {
@@ -74,6 +74,7 @@ impl Messaging {
                     "follows": message.follows.as_deref(),
                     "pass": message.count,
                     "reason": message.reason.as_deref(),
+                    "waitsForUser": self.waits(message),
                 })
             })
             .collect::<Vec<_>>();

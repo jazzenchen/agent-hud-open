@@ -19,6 +19,7 @@ mod extra_cache;
 mod extras;
 mod flights;
 mod follow_up;
+mod held;
 mod journal;
 mod listing;
 mod models;
@@ -39,6 +40,7 @@ mod wake;
 mod words;
 
 pub use deliver::{Delivered, Pending, Step};
+pub use held::{HeldStep, HELD};
 pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
@@ -58,6 +60,7 @@ pub use extra_cache::{QUERY_BUSY, QUERY_WAIT_MS};
 use extras::*;
 use flights::{flight, person_flight};
 pub use flights::{Flight, PERSON};
+use held::{Draft, HeldStore, ToldStore};
 use journal::{Journal, Kind, Message, Party};
 use outcome::*;
 use serde::Deserialize;
@@ -78,11 +81,13 @@ const GAVE_UP: &str = "The caller stopped waiting for this call; nothing was sen
 /// How many given-up calls are remembered: far more than can wait at once.
 const GIVEN_UP_KEPT: usize = 256;
 
-/// What a sending call answered when it sent `message`, as it stands now.
-fn receipt(message: &Message) -> Value {
+/// What a sending call answered when it sent `message`, as it stands now;
+/// `waits` when the message waits for the user.
+fn receipt(message: &Message, waits: bool) -> Value {
     let mut answer = json!({
         "state": message.state,
         "reason": message.reason,
+        "waitsForUser": waits,
     });
     if message.kind == Kind::Start {
         answer["sessionId"] = match message.to.session_id.as_str() {
@@ -97,12 +102,13 @@ fn receipt(message: &Message) -> Value {
 /// handed the words over (queued, steered, or a session started with them),
 /// with a reason when they still wait for the client to open the session,
 /// false with the reason when nothing was sent, null with the reason when the
-/// client may have taken them without saying so. A started session's id when
-/// known. When the other side answers is its own affair: nothing here waits
+/// client may have taken them without saying so. `waitsForUser` when the user
+/// has the message to send or cancel (`held`), so its sender does not send it
+/// again. A started session's id when known. When the other side answers is its own affair: nothing here waits
 /// for it or reads it.
 fn handed(result: Value) -> Value {
     let delivered = match result["state"].as_str() {
-        Some("refused") => Value::Bool(false),
+        Some("refused" | "held" | "cancelled") => Value::Bool(false),
         Some("uncertain") => Value::Null,
         _ => Value::Bool(true),
     };
@@ -111,6 +117,9 @@ fn handed(result: Value) -> Value {
     // so, as a refused or uncertain one says why (Open #154).
     if !result["reason"].is_null() {
         answer["reason"] = result["reason"].clone();
+    }
+    if result["waitsForUser"] == true {
+        answer["waitsForUser"] = true.into();
     }
     if !result["sessionId"].is_null() {
         answer["sessionId"] = result["sessionId"].clone();
@@ -194,6 +203,10 @@ pub struct Messaging {
     flying: Vec<(Option<String>, Option<(String, String)>)>,
     /// The tries to open an idle session over ACP (`wake`).
     wakes: wake::Wakes,
+    /// The messages that wait for the person, and what they decided that
+    /// senders are still to be told.
+    held: HeldStore,
+    told: ToldStore,
 }
 
 impl Messaging {
@@ -218,6 +231,8 @@ impl Messaging {
             extra_cache: ExtraCache::default(),
             flying: Vec::new(),
             wakes: Default::default(),
+            held: HeldStore::load(directory.join("messaging/held")),
+            told: ToldStore::load(directory.join("messaging/told.json")),
         }
     }
 
@@ -254,7 +269,7 @@ impl Messaging {
             }
             // The same call again: what it sent the first time, sent once.
             if let Some(message) = self.journal.by_call(call) {
-                return Ok(Prepared::Answer(receipt(message)));
+                return Ok(Prepared::Answer(receipt(message, self.waits(message))));
             }
         }
         let extras = self.live_extras(host);
@@ -292,7 +307,7 @@ impl Messaging {
     /// delivery to be captured, its answer to be thrown back, or its session
     /// to be opened for it.
     pub fn waiting(&self) -> bool {
-        self.journal.pending() || self.wakeable().next().is_some()
+        self.journal.pending() || self.holding() || self.wakeable().next().is_some()
     }
     /// The 5-second look under the lock; the checks and follow-ups it plans
     /// are delivered with the lock let go, then `finish`ed.
@@ -300,6 +315,19 @@ impl Messaging {
         self.preferences = Preferences::read(&host.snapshot["settings"]);
         let clients = self.clients.clone();
         let mut planned = Vec::new();
+        // Until a call names the sessions, as after the app opens, none reads
+        // loaded: a waiting message would seem stuck.
+        if self.holding() {
+            clients.add_targets(sessions_targets(host.snapshot));
+        }
+        // While agent messages are off, only what the person has goes on.
+        if !self.preferences.enabled {
+            if self.look_at_held(host, now) {
+                self.journal.save();
+            }
+            self.plan_told(host, now, &mut planned);
+            return planned;
+        }
         let mut changed = self.journal.prune(now);
         changed |= self.fly_answers(host, now);
         changed |= self.follow_ups(host, now, &mut planned);
@@ -323,9 +351,11 @@ impl Messaging {
                 }
             }
         }
+        changed |= self.look_at_held(host, now);
         if changed {
             self.journal.save();
         }
+        self.plan_told(host, now, &mut planned);
         self.plan_wakes(host, now, &mut planned);
         planned
     }

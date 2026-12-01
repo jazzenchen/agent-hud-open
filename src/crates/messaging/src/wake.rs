@@ -155,6 +155,8 @@ impl Messaging {
                 language,
                 settles: None,
                 plane: None,
+                draft: None,
+                again: false,
             });
         }
     }
@@ -199,6 +201,9 @@ impl Messaging {
             message.reason = reason;
         }
         let answer = json!({"state": message.state, "reason": message.reason});
+        if message.state == "started" {
+            self.held.remove(&woken.id);
+        }
         self.journal.save();
         answer
     }

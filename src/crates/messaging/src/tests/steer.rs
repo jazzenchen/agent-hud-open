@@ -6,7 +6,7 @@ use super::*;
 
 /// The Harness session runs Agent HUD's plugin at channel version 3, which
 /// takes a steer, with a turn in progress (`turn`), as the snapshot shows.
-fn running_harness(world: &mut World, turn: &str) {
+pub(super) fn running_harness(world: &mut World, turn: &str) {
     world.harness();
     std::fs::write(
         world
@@ -25,7 +25,7 @@ fn running_harness(world: &mut World, turn: &str) {
 /// Agent HUD's plugin in the Harness host: it answers the next steer left
 /// for the session with `answer` (what the plugin writes back), and returns
 /// the file it took.
-fn plugin_answers(world: &World, answer: Value) -> std::thread::JoinHandle<Value> {
+pub(super) fn plugin_answers(world: &World, answer: Value) -> std::thread::JoinHandle<Value> {
     let folder = world.harness_channel.join(format!("prompts/{HARNESS_OWN}"));
     std::thread::spawn(move || {
         for _ in 0..400 {
@@ -132,11 +132,7 @@ fn a_steer_the_harness_plugin_finds_no_turn_for_is_refused_and_never_queued() {
         json!({"to":HARNESS,"text":"Stop.","delivery":"steer"}),
     );
     plugin.join().unwrap();
-    assert_eq!(sent["state"], "refused", "{sent}");
-    assert!(sent["reason"]
-        .as_str()
-        .unwrap()
-        .contains("no turn in progress, so nothing was sent"));
+    waits(&sent, "none was running");
     let left = std::fs::read_dir(world.harness_channel.join(format!("prompts/{HARNESS_OWN}")))
         .unwrap()
         .count();

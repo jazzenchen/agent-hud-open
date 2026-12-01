@@ -80,6 +80,8 @@ impl World {
 fn waits_for_its_stop_hook(mut world: World, fake: &Arc<Fake>, id: &str, words: &str) {
     let mut now = LOOK + 2 * MINUTE;
     let kept = std::fs::read(world.kept(id)).unwrap();
+    // Why the person has it as well; a follow-up of Agent HUD's is not theirs.
+    let said = world.message(id).reason.clone();
     for run in ["this run", "the next"] {
         for _ in 0..3 {
             now += 5_000;
@@ -93,7 +95,7 @@ fn waits_for_its_stop_hook(mut world: World, fake: &Arc<Fake>, id: &str, words: 
             "{run}"
         );
         let message = world.message(id);
-        assert_eq!((&*message.state, &message.reason), ("queued", &None));
+        assert_eq!((&*message.state, &message.reason), ("queued", &said));
         // It is no try, and no reason to go on looking.
         assert!(world.messaging.wakeable().next().is_none(), "{run}");
         assert_eq!(std::fs::read(world.kept(id)).unwrap(), kept, "{run}");

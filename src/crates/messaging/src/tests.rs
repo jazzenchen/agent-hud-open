@@ -553,6 +553,11 @@ impl World {
         )
         .unwrap();
     }
+    /// Claude Code's plugin submitted the message `id` in `session`.
+    fn plugin_began(&self, session: &str, id: &str) {
+        let file = self.channel.join(format!("prompts/{session}/{id}.json"));
+        std::fs::write(file, br#"{"takenAt":1,"startedAt":2}"#).unwrap();
+    }
     /// A DeepSeek Harness session in the same project, whose Agent HUD
     /// plugin checked in just now under Harness's own id.
     fn harness(&mut self) {
@@ -1312,11 +1317,10 @@ fn a_claude_session_gets_it_through_the_plugin_folder() {
         .unwrap()
         .starts_with("[Agent HUD · from Codex · Review · "));
     assert_eq!(left["asUser"], false);
-    // "Send messages" off on the plugin's row: refused, saying where.
+    // "Send messages" off on the plugin's row: not sent, saying where.
     world.snapshot["settings"]["claudeMessages"] = json!(false);
     let answer = world.send(("codex", CODEX), QUIET, "Run the tests");
-    assert_eq!(answer["state"], "refused");
-    assert_eq!(answer["reason"], CLAUDE_MESSAGES_OFF);
+    waits(&answer, CLAUDE_MESSAGES_OFF);
 }
 
 #[test]
@@ -1339,9 +1343,11 @@ fn what_cannot_take_a_message_is_refused_with_the_reason() {
         assert_eq!(answer["state"], "refused", "{to} {text}");
         assert!(answer["reason"].as_str().unwrap().contains(why), "{answer}");
     }
-    // Not checked in: the plugin is not loaded there.
+    assert_eq!(world.messaging.journal.messages().count(), 0);
+    // Not checked in: the plugin is not loaded there. That is nothing its
+    // sender can put right, so it waits for the person.
     let answer = world.send(("claude", CLAUDE), QUIET, "Hi");
-    assert_eq!(answer["state"], "refused");
+    waits(&answer, "/reload-plugins");
     let answer = world.call(
         Some(("claude", CLAUDE)),
         "send_message",
@@ -1652,14 +1658,13 @@ fn a_deepseek_harness_reply_to_a_start_or_a_message_settles_it() {
 }
 
 #[test]
-fn a_deepseek_harness_session_is_refused_without_its_plugin_or_switch() {
+fn a_message_to_a_harness_session_without_its_plugin_or_switch_waits() {
     let mut world = World::on();
     world.harness();
     // "Send messages" off on its plugin's row.
     world.snapshot["settings"]["deepseekMessages"] = json!(false);
     let answer = world.send(("claude", CLAUDE), HARNESS, "Hi");
-    assert_eq!(answer["state"], "refused");
-    assert_eq!(answer["reason"], DEEPSEEK_MESSAGES_OFF);
+    waits(&answer, DEEPSEEK_MESSAGES_OFF);
     world.snapshot["settings"]["deepseekMessages"] = json!(true);
     // The session closed: its plugin ended the check-in.
     std::fs::write(
@@ -1678,9 +1683,8 @@ fn a_deepseek_harness_session_is_refused_without_its_plugin_or_switch() {
         .unwrap()
         .clone();
     assert_eq!(row["reachable"], false);
-    let answer = world.send(("claude", CLAUDE), HARNESS, "Hi");
-    assert_eq!(answer["state"], "refused");
-    assert!(answer["reason"].as_str().unwrap().contains("not running"));
+    let answer = world.send(("claude", CLAUDE), HARNESS, "Are you there?");
+    waits(&answer, "not running");
     assert!(!world.harness_channel.join("prompts").exists());
 }
 
@@ -1824,14 +1828,7 @@ fn passes_count_while_messages_wake_each_other_and_stop_at_the_limit() {
     let delivered = world.codex.0.lock().unwrap()[1].text.clone();
     world.transcripts.prompt(CODEX, "x2", &delivered);
     let fourth = world.send(("codex", CODEX), CLAUDE, "Looks good");
-    assert_eq!(fourth["state"], "refused");
-    assert!(
-        fourth["reason"]
-            .as_str()
-            .unwrap()
-            .contains("3 times in a row"),
-        "{fourth}"
-    );
+    waits(&fourth, "3 times in a row");
     // The user types in Codex: its next message starts a new chain.
     world
         .transcripts
@@ -1917,7 +1914,7 @@ fn as_the_user_a_message_still_counts_because_agent_hud_knows_its_own_words() {
     world.send(("claude", CLAUDE), CODEX, "Review this");
     world.transcripts.prompt(CODEX, "x1", "Review this");
     let answer = world.send(("codex", CODEX), CLAUDE, "Done");
-    assert_eq!(answer["state"], "refused", "{answer}");
+    waits(&answer, "1 times in a row");
 }
 
 #[test]
@@ -2088,15 +2085,23 @@ fn a_client_failure_reads_plainly() {
 }
 
 #[test]
-fn a_session_that_cannot_take_it_now_is_refused_before_anything_is_journaled() {
+fn a_message_its_session_cannot_take_now_is_kept_before_any_client_is_asked() {
     let mut world = World::on();
     let answer = world.send(("codex", CODEX), QUIET, "Are you there?");
-    assert_eq!(answer["state"], "refused");
-    assert!(answer["id"].is_null(), "{answer}");
-    assert!(answer["reason"]
-        .as_str()
-        .unwrap()
-        .contains("/reload-plugins"));
+    waits(&answer, "/reload-plugins");
+    let receipt = world
+        .clients
+        .receipt(Provider::Claude, QUIET, answer["id"].as_str().unwrap());
+    assert!(receipt.unwrap().is_none());
+}
+
+/// Nothing was sent: the message waits for the person, because of `why`.
+fn waits(answer: &Value, why: &str) {
+    assert_eq!(answer["delivered"], false, "{answer}");
+    assert_eq!(answer["waitsForUser"], true, "{answer}");
+    let reason = answer["reason"].as_str().unwrap();
+    assert!(reason.contains(why), "{answer}");
+    assert!(reason.contains("do not send it again"), "{answer}");
 }
 
 /// A moment as the collector's live facts write it.
@@ -2122,7 +2127,7 @@ fn flown(world: &World) -> Vec<Value> {
 }
 
 #[test]
-fn every_pass_flies_the_plane_and_a_refusal_drops_it() {
+fn every_pass_flies_the_plane_and_one_not_taken_flies_to_the_bubble() {
     let mut world = World::new(Preferences {
         enabled: true,
         as_user: false,
@@ -2133,15 +2138,15 @@ fn every_pass_flies_the_plane_and_a_refusal_drops_it() {
     // Codex's turn began with that message: its reply would be pass 2, over the limit.
     let delivered = world.codex.0.lock().unwrap()[0].text.clone();
     world.transcripts.prompt(CODEX, "x1", &delivered);
-    world.send(("codex", CODEX), CLAUDE, "Two nits");
-    // Not checked in: refused before anything is queued.
-    world.send(("claude", CLAUDE), QUIET, "Hi");
+    let nits = world.send(("codex", CODEX), CLAUDE, "Two nits");
+    // Not checked in: kept before anything is queued.
+    let hi = world.send(("claude", CLAUDE), QUIET, "Hi");
     assert_eq!(
         flown(&world),
         [
             json!({"from":"claude","to":"codex","fromLeft":true,"arrives":false,"falls":false}),
-            json!({"from":"codex","to":"claude","fromLeft":false,"arrives":false,"falls":true}),
-            json!({"from":"claude","to":"claude","fromLeft":true,"arrives":false,"falls":true}),
+            json!({"from":"codex","to":"claude","fromLeft":false,"arrives":false,"falls":false,"held":nits["id"]}),
+            json!({"from":"claude","to":"claude","fromLeft":true,"arrives":false,"falls":false,"held":hi["id"]}),
         ]
     );
     let lanes = world
@@ -3357,11 +3362,8 @@ fn a_steer_with_no_turn_in_progress_is_refused_and_never_queued_instead() {
         "send_message",
         json!({"to":CODEX,"text":"Stop: the API is v2 now.","delivery":"steer"}),
     );
-    assert_eq!(answer["state"], "refused", "{answer}");
-    assert!(answer["reason"]
-        .as_str()
-        .unwrap()
-        .contains("no turn in progress, so nothing was sent"));
+    waits(&answer, "none was running");
+    assert!(!answer.to_string().contains("delivery queue"), "{answer}");
     let sent = world.codex.0.lock().unwrap().clone();
     assert_eq!(sent.len(), 1, "one attempt, not a queued second");
     assert_eq!(sent[0].operation, Operation::Steer);
@@ -3432,10 +3434,10 @@ fn a_codex_whose_app_answers_no_steer_is_not_offered_one_and_the_refusal_says_qu
         "send_message",
         json!({"to":CODEX,"text":"Stop: the API is v2 now.","delivery":"steer"}),
     );
-    assert_eq!(answer["state"], "refused", "{answer}");
+    waits(&answer, "this Codex app takes nothing into one");
     let reason = answer["reason"].as_str().unwrap();
-    assert!(reason.contains("delivery queue"), "{reason}");
     assert!(!reason.contains("socket"), "{reason}");
+    assert!(!reason.contains("delivery queue"), "{reason}");
 }
 
 #[test]
@@ -3571,6 +3573,7 @@ mod calls;
 mod closed;
 mod commit;
 mod flying;
+mod held;
 mod kimi;
 mod models;
 mod steer;
@@ -3668,6 +3671,7 @@ fn a_turn_that_ended_long_ago_is_not_followed_up_late() {
     let id = second["id"].as_str().unwrap().to_owned();
     let later = sent + 3 * 86_400_000;
     let delivered = world.claude_words(QUIET, &id);
+    world.plugin_began(QUIET, &id);
     world.transcripts.prompt(QUIET, "q2", &delivered);
     world.transcripts.reply(QUIET, "q2", "Done.");
     world.live(

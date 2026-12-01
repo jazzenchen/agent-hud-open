@@ -265,7 +265,9 @@ fn a_session_not_proven_the_command_lines_waits_for_its_stop_hook() {
             assert!(world.plan(LOOK + seconds * 1_000).is_empty());
         }
         assert_eq!(world.message(&id).state, "queued");
-        assert!(world.message(&id).reason.is_none());
+        // Nothing takes it now, so the person has it as well.
+        let reason = world.message(&id).reason.clone().unwrap();
+        assert!(reason.contains("proven to be Kimi Code CLI's"), "{reason}");
         assert!(fake.log().is_empty(), "{:?}", fake.log());
         assert!(world.stop_hook_takes().unwrap().contains("Look at"));
         world.clients.stop();

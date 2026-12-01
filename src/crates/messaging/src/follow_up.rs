@@ -44,7 +44,7 @@ impl Messaging {
             }
             let owed = !replies.contains(&message.id)
                 && !message.to.session_id.is_empty()
-                && !matches!(message.state.as_str(), "refused" | "expired" | "uncertain")
+                && !message.stands_still()
                 && self.allows(&message.to.client)
                 && self.takes_replies(&message.from.client);
             if message.follow_up_due() {
@@ -219,6 +219,8 @@ impl Messaging {
             language,
             settles: None,
             plane: None,
+            draft: None,
+            again: false,
         }
     }
 }
