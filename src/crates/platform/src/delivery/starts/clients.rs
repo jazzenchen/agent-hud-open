@@ -179,7 +179,8 @@ impl SessionStarts {
                 )))
             }
             Err(Failure::Unavailable(reason)) => {
-                let Some(executable) = self.config.antigravity_executable.as_ref() else {
+                // Closed on the language server's own route.
+                let Ok(executable) = self.agy() else {
                     return Err(Failure::Unavailable(reason));
                 };
                 let output = self.runner.run(&self.plan(
@@ -278,7 +279,7 @@ impl SessionStarts {
     /// its aliases.
     pub fn models(&self, provider: Provider) -> Result<models::Models> {
         if let Some(rule) = closed_entirely(self.access, provider, Use::Models) {
-            return Err(Failure::Unsupported(closed_notice(rule)));
+            return Err(Failure::Unsupported(closed_notice(self.access, rule)));
         }
         match provider {
             Provider::Claude => Ok(claude::models(&self.config.claude_config)),

@@ -155,6 +155,7 @@ fn a_rule_for_agents_leaves_the_person_and_the_other_edition() {
         uses: &[Use::Messages],
         by: &[By::Agent],
         basis: Basis::Terms,
+        opened_by: &[],
         policy: "",
         about: None,
         checked: "",
@@ -204,7 +205,7 @@ fn a_closed_client_takes_nothing_and_keeps_its_earlier_receipts() {
                 calls: calls.clone(),
             }))
     };
-    let closed = service(Access::BUILT_IN);
+    let closed = service(Access::with_route(None));
     for operation in [
         Operation::Automatic,
         Operation::Start,
@@ -238,36 +239,31 @@ fn a_closed_client_takes_nothing_and_keeps_its_earlier_receipts() {
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
-/// Opening messages alone brings no old route back: while the local service
-/// and the saved sign-in stay closed, nothing is sent or journaled, whoever
-/// asks, and the ACP helper is not started.
+/// On the `agy` route nothing goes into Antigravity's sessions, whoever asks,
+/// and the ACP helper is not started; what refuses it names the route. The
+/// language server's route takes the same request.
 #[test]
-fn open_messages_reach_no_antigravity_route() {
-    static RULES: [Closed; 1] = [Closed {
-        agent: "antigravity",
-        uses: &[Use::LocalService, Use::SavedSignIn, Use::DebugPort],
-        by: &[By::Here, By::Remote, By::Agent],
-        basis: Basis::Terms,
-        policy: "",
-        about: None,
-        checked: "",
-    }];
+fn the_agy_route_takes_no_message_and_the_language_servers_does() {
+    use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
     let fixture = Fixture::new();
     let calls = Arc::new(AtomicUsize::new(0));
     let fake = crate::acp::fake::Fake::new(Default::default());
-    let acp = acp::AcpDriver::with_helper(
-        agent_hud_core::requests::Requests::default(),
-        fake.launcher(),
-        StartConfig::find(&fixture.0),
-        fixture.0.join("agy"),
-    );
-    let service = fixture
-        .service(Provider::Antigravity)
-        .with_access(Access::of(&RULES))
-        .with_acp(Some(acp))
-        .with_antigravity_transport(Arc::new(FakeAntigravity {
-            calls: calls.clone(),
-        }));
+    let service = |route| {
+        let acp = acp::AcpDriver::with_helper(
+            agent_hud_core::requests::Requests::default(),
+            fake.launcher(),
+            StartConfig::find(&fixture.0),
+            fixture.0.join("agy"),
+        );
+        fixture
+            .service(Provider::Antigravity)
+            .with_access(Access::with_route(Some(route)))
+            .with_acp(Some(acp))
+            .with_antigravity_transport(Arc::new(FakeAntigravity {
+                calls: calls.clone(),
+            }))
+    };
+    let agy = service(&AGY);
     for by in [By::Here, By::Remote, By::Agent] {
         for operation in [
             Operation::Automatic,
@@ -277,27 +273,39 @@ fn open_messages_reach_no_antigravity_route() {
         ] {
             let mut request = request(Provider::Antigravity);
             request.operation = operation;
-            let sent = service.send_as(request, Asked { by, agent: None }, SystemTime::now());
+            let sent = agy.send_as(request, Asked { by, agent: None }, SystemTime::now());
             let Err(Failure::Unsupported(reason)) = sent else {
                 panic!("{by:?} {operation:?}: {sent:?}");
             };
-            assert!(reason.contains("no safe way"), "{reason}");
+            assert!(reason.contains("through agy"), "{reason}");
         }
     }
     assert_eq!(calls.load(Ordering::SeqCst), 0);
     assert!(fake.log().is_empty(), "{:?}", fake.log());
-    assert!(service
+    assert!(agy
         .receipt(Provider::Antigravity, SESSION, REQUEST)
         .unwrap()
         .is_none());
-    let row = &service.targets(SystemTime::now())[0];
+    let row = &agy.targets(SystemTime::now())[0];
     assert_eq!(row.reachable, Some(false));
-    assert!(row.notice.contains("no safe way"), "{}", row.notice);
-    let capability = service.capabilities().into_iter();
-    let capability = capability
-        .filter(|row| row.provider == Provider::Antigravity)
-        .collect::<Vec<_>>();
-    assert!(!capability[0].supported && capability[0].operations.is_empty());
+    assert!(row.notice.contains("through agy"), "{}", row.notice);
+
+    let server = service(&LANGUAGE_SERVER);
+    let row = |service: &LocalClients| {
+        let mut rows = service.capabilities().into_iter();
+        rows.find(|row| row.provider == Provider::Antigravity)
+            .unwrap()
+    };
+    assert!(!row(&agy).supported && row(&agy).operations.is_empty());
+    assert!(row(&server).supported && !row(&server).operations.is_empty());
+    for by in [By::Here, By::Remote, By::Agent] {
+        let mut request = request(Provider::Antigravity);
+        request.request_id = format!("00000000-0000-4000-8000-00000000020{}", by as u8);
+        let asked = Asked { by, agent: None };
+        let sent = server.send_as(request, asked, SystemTime::now()).unwrap();
+        assert_eq!(sent.state, DeliveryState::Started);
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
 }
 
 struct FakeAntigravity {

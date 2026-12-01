@@ -127,15 +127,9 @@ impl Messaging {
             by,
             agent: Some(client),
         };
-        delivery::closed(self.clients.access(), Provider::parse(client)?, what, asked)
-            .map(|rule| words::closed(language, rule.basis, what, client))
-    }
-
-    /// Whether messages to `client` are open and still have no route
-    /// (`delivery::no_route`). Its new sessions have routes of their own.
-    pub(crate) fn no_route(&self, client: &str) -> bool {
-        Provider::parse(client)
-            .is_some_and(|provider| delivery::no_route(self.clients.access(), provider))
+        let access = self.clients.access();
+        delivery::closed(access, Provider::parse(client)?, what, asked)
+            .map(|rule| words::closed(language, access.why(rule), what, client))
     }
 
     /// Whether the session takes a message from `by` now, and why not or how.
@@ -150,9 +144,6 @@ impl Messaging {
     ) -> (Value, String) {
         if let Some(reason) = self.closed(client, Use::Messages, by, language) {
             return (json!(false), reason);
-        }
-        if self.no_route(client) {
-            return (json!(false), words::antigravity_no_route(language));
         }
         match client {
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),

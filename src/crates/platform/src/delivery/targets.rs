@@ -34,11 +34,7 @@ impl LocalClients {
             if let Some(rule) = closed_entirely(self.access, capability.provider, Use::Messages) {
                 capability.supported = false;
                 capability.operations.clear();
-                capability.notice = closed_notice(rule);
-            } else if no_route(self.access, capability.provider) {
-                capability.supported = false;
-                capability.operations.clear();
-                capability.notice = no_route_notice();
+                capability.notice = closed_notice(self.access, rule);
             }
         }
         capabilities
@@ -122,7 +118,7 @@ impl LocalClients {
                     Use::Messages,
                 );
                 let reachable = match target.provider {
-                    _ if closed.is_some() || no_route(self.access, target.provider) => Some(false),
+                    _ if closed.is_some() => Some(false),
                     Provider::Claude => Some(loaded.contains(&target.session_id)),
                     Provider::DeepSeek => {
                         Some(harness.contains(deepseek::bare(&target.session_id)))
@@ -147,8 +143,11 @@ impl LocalClients {
                     _ => Some(false),
                 };
                 let notice: Cow<'static, str> = match target.provider {
-                    _ if closed.is_some() => Cow::Owned(closed.map(closed_notice).unwrap_or_default()),
-                    provider if no_route(self.access, provider) => Cow::Owned(no_route_notice()),
+                    _ if closed.is_some() => Cow::Owned(
+                        closed
+                            .map(|rule| closed_notice(self.access, rule))
+                            .unwrap_or_default(),
+                    ),
                     Provider::Claude if reachable == Some(true) => {
                         Cow::Borrowed("Plugin checked in; submission will wait for idle")
                     }

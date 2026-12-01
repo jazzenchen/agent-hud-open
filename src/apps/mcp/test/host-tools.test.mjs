@@ -183,6 +183,36 @@ test("host tools are listed with their schema and hand the Codex caller from the
   }
 });
 
+test("no tool turns on a route to an agent: the relay sends no such setting", async () => {
+  const fake = engine("route", [tool]);
+  const client = await connect(fake.file);
+  try {
+    const { tools } = await client.listTools();
+    const preference = tools.find((item) => item.name === "hud_set_preference");
+    assert.deepEqual(preference.inputSchema.properties.key.enum, [
+      "appearance",
+      "animations",
+    ]);
+    const on = { antigravity: { route: "agy", notice: 1 } };
+    for (const value of [on, "agy", true]) {
+      const refused = await client
+        .callTool({
+          name: "hud_set_preference",
+          arguments: { key: "agentRoutes", value },
+        })
+        .catch(() => ({ isError: true }));
+      assert.equal(refused.isError, true);
+    }
+    assert.ok(!tools.some((item) => /route/.test(item.name)));
+    assert.ok(
+      fake.requests().every(({ method }) => !/^set_/.test(method)),
+      "nothing reaches the app",
+    );
+  } finally {
+    await client.close();
+  }
+});
+
 test("a Claude Code caller comes from the environment the client started the relay with", async () => {
   const fake = engine("claude", [tool]);
   const client = await connect(fake.file, {

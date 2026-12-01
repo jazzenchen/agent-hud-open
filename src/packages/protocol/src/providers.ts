@@ -52,6 +52,9 @@ export interface Provider {
    * first, and the one it reads at (agents `quota_reading::choices`). Absent
    * where the setting would change nothing. */
   quotaReading?: { choices: QuotaReadingLevel[]; level: QuotaReadingLevel };
+  /** From Core: the routes the person can turn on for the agent, where it
+   * has any, and the one that is on (agents `access::route`). */
+  route?: AgentRouteChoice;
   /** Finding an installed/configured client does not imply its data adapter is ported. */
   dataStatus?: "supported" | "account-only" | "detection-only";
   discovery?: {
@@ -61,6 +64,27 @@ export interface Provider {
     /** Non-sensitive evidence categories; never tokens, config contents or personal paths. */
     evidence: string[];
   };
+}
+export interface AgentRouteChoice {
+  choices: {
+    id: string;
+    name: string;
+    recommended: boolean;
+    summary: string;
+  }[];
+  on: string | null;
+  /** One agreed to before its notice changed, so off. */
+  outdated: string | null;
+}
+/** What turning a route on says first (`agent_route_notice`). `version` is
+ * what agreeing to it saves. A point's source is where it is from, where it
+ * is not Agent HUD's own. */
+export interface AgentRouteNotice {
+  version: number;
+  parts: {
+    heading: string;
+    points: { text: string; source: { name: string; url: string } | null }[];
+  }[];
 }
 /** One client as Settings lists it. A command line and a desktop app are
  * separate clients, so one agent's data (`agent`, a provider's id) can hold
@@ -78,6 +102,10 @@ export interface ClientRow {
   /** What the client can do with Agent HUD: live status, requests answered
    * in the HUD, messages between agents, HUD tools. */
   features?: ("live" | "answer" | "talk" | "tools")[];
+  /** From Core: why each feature it could have is closed, for its switch. */
+  closedFeatures?: Partial<
+    Record<"live" | "answer" | "talk" | "tools", string>
+  >;
   /** What the client's calls went through in the last 30 days: the agent's
    * own sign-in, relays by address, other providers by route; null without
    * calls. */

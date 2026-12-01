@@ -17,6 +17,7 @@ const fn no_wake(agent: &'static str, by: &'static [By]) -> Closed {
         uses: &[Use::Wake],
         by,
         basis: Basis::Unclear,
+        opened_by: &[],
         policy: "",
         about: None,
         checked: "",

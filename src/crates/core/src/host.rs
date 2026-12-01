@@ -18,8 +18,15 @@ impl AgentHudCore {
 
     /// What each client can do with Agent HUD (`live`, `answer`, `talk`,
     /// `tools`), by client id.
-    pub fn set_client_features(&mut self, features: HashMap<String, Vec<String>>) {
+    pub fn set_client_features(
+        &mut self,
+        features: HashMap<String, Vec<String>>,
+        closed: HashMap<String, Vec<(&'static str, agent_hud_agents::access::Why)>>,
+    ) {
         self.client_features = features;
+        self.closed_features = closed;
+        // The last snapshot shows the ones before.
+        self.render.last = None;
     }
 
     /// What was found of each client an agent is split into, apart from the

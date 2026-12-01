@@ -93,10 +93,15 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Claude&nbsp;Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Antigravity** | ✓ | ✓ | Paused | Paused | Paused | App | Paused |
+| **Antigravity** | ✓ | ✓ | Opt-in | Opt-in | Opt-in | App | Opt-in |
 | **DeepSeek&nbsp;Harness** | Balance | ✓ | ✓ | ✓ | ✓ | Window | ✓ |
 
-**Known issue: Antigravity.** Approvals, questions, replies and agent messages are paused for Antigravity, and One click back opens its app or the session's folder, not the exact conversation. Agent HUD used to do these through Antigravity's local language server, which Google asks third-party apps not to call. We rebuilt them on the interfaces Google's terms allow (`agy -p` and `agy acp`), but they stay off for now: since `agy` 1.5.17, starting one `agy` can resume conversations another `agy` is already running ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), which can disturb your work and spend your quota. We reproduced this on 1.5.18 and 1.5.21 and found no way to guard against it from outside. They come back, as far as `agy` allows, once it is fixed. Sessions, tokens, live status and the quota from the CLI's status line still work; on Windows, where the status line cannot be installed, there is no Antigravity quota until then. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
+**Known issue: Antigravity.** The Opt-in features above are off by default. Agent HUD can work with Antigravity in two ways. You turn one on by hand in Settings → Agents → Antigravity → Route, after reading what it risks, and the choice is yours.
+
+- **`agy`, Antigravity's command line (recommended).** [Google's terms](https://antigravity.google/terms) allow it. Today it starts new sessions, lists the models, and reads your quota when you refresh. It doesn't yet bring approvals, questions, replies or agent messages to existing sessions. `agy` has a known bug: since 1.5.17, a newly started `agy` can take over a conversation another `agy` is running ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), which can disturb your work and use quota, sometimes a lot. We reproduced it on 1.5.18 and 1.5.21 and found no way to prevent it from outside, so we advise using this route only when no other Antigravity CLI session is at work.
+- **Antigravity's local language server.** It brings every Opt-in feature above, in the desktop app too. Google's support has said third-party apps [should never call this internal interface](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602), and Google's terms allow only supported interfaces and say it may suspend your Antigravity access for breaking them, with a way to appeal. We recommend `agy` instead.
+
+With either route or none, One click back opens Antigravity or the session's folder, not the exact conversation, and Agent HUD never reads Antigravity's saved sign-in. With no route on, sessions, tokens, live status and the quota from the CLI's status line still work; on Windows, where the status line cannot be installed, the quota needs one of the routes. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
 <summary><strong>The other 23 agents, and what works with each</strong></summary>
@@ -106,7 +111,7 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 | **Claude&nbsp;Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **DeepSeek&nbsp;Harness** | ✓ | Balance | ✓ | ✓ | ✓ | ✓ | Window | ✓ | ✓ |
-| **Antigravity** | ✓ | ✓ | ✓ | Paused | Paused | Paused | App | ✓ | Paused |
+| **Antigravity** | ✓ | ✓ | ✓ | Opt-in | Opt-in | Opt-in | App | ✓ | Opt-in |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Limited |
 | **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |

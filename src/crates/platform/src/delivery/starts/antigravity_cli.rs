@@ -111,10 +111,14 @@ impl SessionStarts {
             aliases: false,
         })
     }
-    /// The command line; never the launcher of Antigravity's desktop IDE,
-    /// which goes by the same name.
+    /// The command line, while it may be run at all: everything here that
+    /// starts it takes it from here. Never the launcher of Antigravity's
+    /// desktop IDE, which goes by the same name.
     pub(super) fn agy(&self) -> Result<&Path> {
         use std::io::Read;
+        if let Some(rule) = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine) {
+            return Err(Failure::Unsupported(closed_notice(self.access, rule)));
+        }
         self.executable(Provider::Antigravity)
             .filter(|program| {
                 let mut head = Vec::new();

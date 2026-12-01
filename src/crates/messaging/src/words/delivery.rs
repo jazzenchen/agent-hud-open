@@ -47,11 +47,6 @@ pub fn antigravity_waits(language: Language) -> String {
         "Antigravity delivers the message through its running local service when sent.",
     )
 }
-/// Antigravity's messages are open and its local service is closed
-/// (`delivery::no_route`).
-pub fn antigravity_no_route(language: Language) -> String {
-    tr_in(language, "Agent HUD can't send messages to Antigravity sessions: starting Antigravity's command line can disturb conversations it already runs, and conversations in its desktop app can't be opened this way.")
-}
 /// How a client is named in a reason.
 pub fn client_name(client: &str) -> &'static str {
     match client {

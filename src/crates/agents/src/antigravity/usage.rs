@@ -5,8 +5,8 @@
 //! advises against running it unattended on a timer, and calls running it
 //! when the person presses Refresh reasonable
 //! (<https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602>).
-//! So it runs when the person asks for a reading, and once after Agent HUD
-//! starts if it has no earlier one to show. In between, the last reading
+//! And any `agy` that starts can disturb one at work (`routes::AGY`). So it
+//! runs only when the person asks for a reading. In between, the last one
 //! stands as old as it is. Agent HUD keeps it in its own folder, so a restart
 //! does not run the command again.
 use crate::account::{Host, Occasion, Reading, Unread};
@@ -35,12 +35,7 @@ fn read_at(
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}));
-    let run = match host.occasion() {
-        Occasion::Asked => true,
-        Occasion::Start => kept(&memo, now).is_none(),
-        Occasion::Schedule => false,
-    };
-    if run {
+    if host.occasion() == Occasion::Asked {
         match super::cli::read(host, executable) {
             Ok(reading) => {
                 memo = json!({

@@ -197,9 +197,7 @@ pub const WEB_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7
 pub enum Occasion {
     /// The person asked: Refresh in the panel, the menu or Settings.
     Asked,
-    /// The provider's first reading since Agent HUD started.
-    Start,
-    /// Any other: the interval, a turn that ended, a client's callback or a
+    /// Any other: the first since Agent HUD started, the interval, a turn that ended, a client's callback or a
     /// changed setting.
     #[default]
     Schedule,

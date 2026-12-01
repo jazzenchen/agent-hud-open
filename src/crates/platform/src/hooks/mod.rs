@@ -169,6 +169,34 @@ impl Hooks {
             Ok(())
         }
     }
+    /// Starts or stops what reads a client's requests through a route the
+    /// person turns on (`agents::access::route`), as the routes are now.
+    pub fn follow_routes(&mut self) -> Result<(), String> {
+        match self.is_listening() {
+            true => self.observe_antigravity(agent_hud_agents::access::Access::BUILT_IN),
+            false => Ok(()),
+        }
+    }
+    /// The observer reads and answers through the local service alone, so it
+    /// runs only while `access` opens both.
+    fn observe_antigravity(
+        &mut self,
+        access: agent_hud_agents::access::Access,
+    ) -> Result<(), String> {
+        use agent_hud_agents::{access::Use, antigravity};
+        let open = [Use::Requests, Use::LocalService].iter().all(|what| {
+            let agent = antigravity::AGENT.id;
+            access.closed_for_all(agent, *what).is_none()
+        });
+        if !open || !crate::clients::runs(&antigravity::LOCAL_SERVICE) {
+            self.antigravity.take();
+        } else if self.antigravity.is_none() {
+            self.antigravity = Some(crate::clients::antigravity::permissions::Observer::start(
+                self.requests.clone(),
+            )?);
+        }
+        Ok(())
+    }
     pub fn configure(&mut self, enabled: bool) -> Result<(), String> {
         if !enabled {
             self.antigravity.take();
@@ -191,7 +219,7 @@ impl Hooks {
         )?;
         // Each client's native channel starts only where its descriptor
         // says it runs.
-        use crate::clients::{self, antigravity, codex, deepseek};
+        use crate::clients::{self, codex, deepseek};
         use agent_hud_agents as agents;
         let desktop = clients::runs(&agents::codex::DESKTOP)
             .then(|| {
@@ -202,17 +230,7 @@ impl Hooks {
                 )
             })
             .transpose()?;
-        // The observer reads and answers through the local service alone.
-        use agents::access::{Access, Use};
-        let asks = [Use::Requests, Use::LocalService].iter().all(|what| {
-            let agent = agents::antigravity::AGENT.id;
-            Access::BUILT_IN.closed_for_all(agent, *what).is_none()
-        });
-        if asks && clients::runs(&agents::antigravity::LOCAL_SERVICE) {
-            self.antigravity = Some(antigravity::permissions::Observer::start(
-                self.requests.clone(),
-            )?);
-        }
+        self.observe_antigravity(agents::access::Access::BUILT_IN)?;
         if clients::runs(&agents::deepseek::QUESTIONS) {
             self.deepseek = Some(deepseek::questions::Observer::start(
                 self.requests.clone(),
@@ -293,4 +311,40 @@ impl Drop for Hooks {
 
 pub(crate) fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::*;
+    use agent_hud_agents::access::Access;
+    use agent_hud_agents::antigravity::{routes, LOCAL_SERVICE};
+
+    /// The observer's own calls read the saved routes, none of which is on
+    /// in a test, so it looks for no language server.
+    #[test]
+    fn antigravitys_observer_runs_on_its_language_servers_route_alone() {
+        let data = tempfile::tempdir().unwrap();
+        let mut hooks = Hooks::start(
+            data.path().join("data"),
+            Requests::default(),
+            Arc::new(|| {}),
+        )
+        .unwrap();
+        let runs = crate::clients::runs(&LOCAL_SERVICE);
+        for (route, observes) in [
+            (None, false),
+            (Some(&routes::LANGUAGE_SERVER), runs),
+            (Some(&routes::AGY), false),
+            (Some(&routes::LANGUAGE_SERVER), runs),
+            (None, false),
+        ] {
+            hooks
+                .observe_antigravity(Access::with_route(route))
+                .unwrap();
+            assert_eq!(hooks.antigravity.is_some(), observes, "{route:?}");
+        }
+        // Not listening, it starts nothing whatever the routes are.
+        hooks.follow_routes().unwrap();
+        assert!(hooks.antigravity.is_none());
+    }
 }

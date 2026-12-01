@@ -45,15 +45,15 @@ impl Messaging {
         self.sync_targets(host, &extras);
         let language = language(host.snapshot);
         let loaded = self.loaded();
-        let offered = |client: &str| {
+        let offered = |client: &str, what| {
             USER_CLIENTS.contains(&client)
                 && self
-                    .user_client_off(client, host.snapshot, language)
+                    .user_client_off(client, what, host.snapshot, language)
                     .is_none()
         };
         let mut rows = sessions(host.snapshot)
             .chain(extras.iter())
-            .filter(|session| offered(session["source"].as_str().unwrap_or("")))
+            .filter(|session| offered(session["source"].as_str().unwrap_or(""), Use::Messages))
             .filter_map(|session| {
                 let id = session["id"].as_str().unwrap_or_default();
                 let client = session["source"].as_str().unwrap_or_default();
@@ -94,7 +94,7 @@ impl Messaging {
             .starts
             .offers_by(&all_sessions(host.snapshot), By::Here)
             .into_iter()
-            .filter(|offer| offered(offer.provider.as_str()))
+            .filter(|offer| offered(offer.provider.as_str(), Use::Starts))
             .map(|offer| {
                 json!({
                     "client": offer.provider.as_str(),
@@ -106,19 +106,21 @@ impl Messaging {
         json!({"sessions": rows, "starts": starts})
     }
 
-    /// Why the window does not offer `client` now, if it does not: the person
+    /// Why the window does not offer `client` now for `what` (messages into
+    /// its sessions or starts of new ones), if it does not: the person
     /// turned the agent off in Agent HUD, or its own "Send messages" switch
     /// (Claude Code's and DeepSeek Harness's), or Agent HUD closed it.
     fn user_client_off(
         &self,
         client: &str,
+        what: Use,
         snapshot: &Value,
         language: Language,
     ) -> Option<String> {
         if !agent_on(snapshot, client) {
             return Some(words::client_off(language, client));
         }
-        if let Some(reason) = self.closed(client, Use::Messages, By::Here, language) {
+        if let Some(reason) = self.closed(client, what, By::Here, language) {
             return Some(reason);
         }
         match client {
@@ -167,7 +169,7 @@ impl Messaging {
         if !USER_CLIENTS.contains(&client) {
             return Ok(refused(&words::other_client(language)));
         }
-        if let Some(reason) = self.user_client_off(client, host.snapshot, language) {
+        if let Some(reason) = self.user_client_off(client, Use::Messages, host.snapshot, language) {
             return Ok(refused(&reason));
         }
         let extras = self.live_extras(host);

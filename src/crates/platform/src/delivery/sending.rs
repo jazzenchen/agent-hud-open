@@ -53,7 +53,6 @@ impl LocalClients {
             ..asked
         };
         check_open(self.access, request.provider, Use::Messages, asked)?;
-        check_route(self.access, request.provider)?;
         let target = self
             .targets
             .lock()

@@ -1,0 +1,161 @@
+/* How Agent HUD works with one agent beyond its own files, where that is off
+ * until the person turns a route on (`Provider.route`; agents
+ * `access::route`). Turning one on shows its notice first and saves the
+ * version that was read; turning it off takes effect at once. */
+import { useState } from "react";
+import type {
+  AgentRouteNotice,
+  NativeMethod,
+  Provider,
+} from "@agent-hud/protocol";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@agent-hud/ui/components/dialog";
+import type { Translate } from "@agent-hud/ui/format";
+import { Menu, SmallButton } from "../SettingsControls";
+import { Row, Section } from "../SettingsPrimitives";
+import type { Perform } from "./use-perform";
+
+const OFF = "off";
+
+export function AgentRoute({
+  t,
+  source,
+  action,
+  perform,
+  pending,
+}: {
+  t: Translate;
+  source: Provider;
+  action: (
+    method: NativeMethod,
+    params?: Record<string, unknown>,
+  ) => Promise<unknown>;
+  perform: Perform;
+  pending: boolean;
+}) {
+  const [asking, setAsking] = useState<{
+    route: string;
+    notice: AgentRouteNotice;
+  } | null>(null);
+  const route = source.route;
+  if (!route) return null;
+  const named = (id: string | null) =>
+    route.choices.find((choice) => choice.id === id);
+  const outdated = named(route.outdated);
+  const subtitle =
+    named(route.on)?.summary ??
+    (outdated
+      ? t(
+          "Off. The notice for {{route}} has changed. Choose it again to read the new one.",
+          { route: outdated.name },
+        )
+      : t(
+          "Off. Choose how Agent HUD works with this agent. You will see the risks before you turn it on.",
+        ));
+
+  const choose = (id: string) => {
+    if (id === (route.on ?? OFF)) return;
+    void perform(async () => {
+      const params = { agent: source.id, route: id === OFF ? null : id };
+      if (id === OFF) await action("set_agent_route", params);
+      else
+        setAsking({
+          route: id,
+          notice: (await action(
+            "agent_route_notice",
+            params,
+          )) as AgentRouteNotice,
+        });
+    });
+  };
+  const agree = () => {
+    if (pending || !asking) return;
+    setAsking(null);
+    void perform(() =>
+      action("set_agent_route", {
+        agent: source.id,
+        route: asking.route,
+        notice: asking.notice.version,
+      }),
+    );
+  };
+
+  return (
+    <>
+      <Section>
+        <Row title={t("Route")} subtitle={subtitle}>
+          <Menu
+            label={t("Route")}
+            value={route.on ?? OFF}
+            options={[
+              [OFF, t("Off")],
+              ...route.choices.map((choice): [string, string] => [
+                choice.id,
+                choice.recommended
+                  ? t("{{route}} (recommended)", { route: choice.name })
+                  : choice.name,
+              ]),
+            ]}
+            disabled={pending}
+            width="auto"
+            change={choose}
+          />
+        </Row>
+      </Section>
+      <Dialog
+        open={asking !== null}
+        onOpenChange={(open) => !open && setAsking(null)}
+      >
+        <DialogContent
+          className="agents-dialog agents-route-dialog"
+          showCloseButton={false}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {t("Use {{agent}} through {{route}}?", {
+                agent: source.name,
+                route: named(asking?.route ?? null)?.name ?? "",
+              })}
+            </DialogTitle>
+            <DialogDescription asChild>
+              <div className="agents-route-notice">
+                {asking?.notice.parts.map((part) => (
+                  <section key={part.heading}>
+                    <h3>{part.heading}</h3>
+                    {part.points.map(({ text, source: from }) => (
+                      <p key={text}>
+                        {text}
+                        {from && (
+                          <>
+                            {" "}
+                            <a href={from.url} target="_blank" rel="noreferrer">
+                              {from.name}
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    ))}
+                  </section>
+                ))}
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <SmallButton onClick={() => setAsking(null)}>
+              {t("Cancel")}
+            </SmallButton>
+            <SmallButton variant="default" disabled={pending} onClick={agree}>
+              {t("Agree and turn on")}
+            </SmallButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

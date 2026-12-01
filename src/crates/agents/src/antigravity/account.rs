@@ -67,7 +67,7 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
         reading.notice = if partial {
             Some(tr!("Some Antigravity accounts could not be read."))
         } else if reading.account.is_none() {
-            Some(nothing_read(host, command, executable))
+            Some(nothing_read(host, access, command, executable))
         } else if reading.quotas.is_empty() {
             Some(tr!(
                 "Antigravity is connected but reports no quota percentage."
@@ -234,14 +234,20 @@ fn usage(host: &dyn Host, executable: &Path) -> Option<Result<Reading, Unread>> 
 
 /// What to do for a quota while there is neither a report nor a `/usage`
 /// reading: `command` says whether `/usage` may be run, on `executable`.
-fn nothing_read(host: &dyn Host, command: bool, executable: Option<PathBuf>) -> String {
+fn nothing_read(
+    host: &dyn Host,
+    access: Access,
+    command: bool,
+    executable: Option<PathBuf>,
+) -> String {
     // The status-line callback launches where the CLI's hooks do.
     let connects = HOOKS.launch.on(host.os()).value().is_some();
     if !command {
-        return if connects {
-            tr!("Connect the Antigravity CLI in Settings → Agents to see its quota.")
-        } else {
-            tr!("Antigravity's quota can't be read on this system for now.")
+        let off = access.route(AGENT.id).is_none();
+        return match (connects, off) {
+            (true, true) => tr!("To see its quota, connect the Antigravity CLI or turn on a route to Antigravity in Settings → Agents."),
+            (false, true) => tr!("To see its quota, turn on a route to Antigravity in Settings → Agents."),
+            (_, false) => tr!("Connect the Antigravity CLI in Settings → Agents to see its quota."),
         };
     }
     if executable.is_none() {

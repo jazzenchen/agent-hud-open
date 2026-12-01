@@ -17,6 +17,7 @@ import { LinkButton, ToggleRow } from "../SettingsControls";
 import { Notice, Page, Section } from "../SettingsPrimitives";
 import type { Translate } from "@agent-hud/ui/format";
 import { AgentAccounts } from "./AgentAccounts";
+import { AgentRoute } from "./AgentRoute";
 import { AgentWebSignIn } from "./AgentWebSignIn";
 import { ClientAccounts } from "./ClientSections";
 import { ClientFeatures } from "./ClientFeatures";
@@ -151,6 +152,13 @@ export function AgentDetail({
           }
         />
       </Section>
+      <AgentRoute
+        t={t}
+        source={source}
+        action={action}
+        perform={perform}
+        pending={pending}
+      />
       <ClientFeatures
         t={t}
         snapshot={snapshot}

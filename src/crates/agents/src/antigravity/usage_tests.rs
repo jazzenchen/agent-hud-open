@@ -46,24 +46,18 @@ fn runs(host: &FakeHost) -> usize {
 }
 
 #[test]
-fn it_runs_when_asked_and_once_at_start_with_nothing_known() {
+fn it_runs_only_when_asked() {
     let mut host = answering(0.75);
     assert!(read_on(&mut host, Occasion::Schedule, time()).is_none());
     assert_eq!(runs(&host), 0);
-    assert!(read_on(&mut host, Occasion::Start, time()).is_some());
-    assert_eq!(runs(&host), 1);
-    // The next launch knows that reading.
-    read_on(&mut host, Occasion::Start, time() + Duration::hours(9));
-    assert_eq!(runs(&host), 1);
     for _ in 0..2 {
-        read_on(&mut host, Occasion::Asked, time() + Duration::hours(10));
+        read_on(&mut host, Occasion::Asked, time());
     }
-    assert_eq!(runs(&host), 3);
-    // One too old to show is not known.
+    assert_eq!(runs(&host), 2);
+    // Nor for one too old to show.
     let later = time() + Duration::days(31);
     assert!(read_on(&mut host, Occasion::Schedule, later).is_none());
-    assert!(read_on(&mut host, Occasion::Start, later).is_some());
-    assert_eq!(runs(&host), 4);
+    assert_eq!(runs(&host), 2);
 }
 
 #[test]
@@ -71,9 +65,11 @@ fn between_runs_the_last_reading_keeps_its_own_time() {
     let mut host = answering(0.75);
     read_on(&mut host, Occasion::Asked, time());
     answer(&mut host, 0.5);
-    for occasion in [Occasion::Schedule, Occasion::Start] {
-        let later = time() + Duration::hours(3);
-        let reading = read_on(&mut host, occasion, later).unwrap().unwrap();
+    for hours in [3, 9] {
+        let later = time() + Duration::hours(hours);
+        let reading = read_on(&mut host, Occasion::Schedule, later)
+            .unwrap()
+            .unwrap();
         let account = reading.account.unwrap();
         assert_eq!(account["checkedAt"], "2026-12-01T08:00:00+00:00");
         assert_eq!(account["identity"], "local-home");
@@ -96,7 +92,7 @@ fn a_failed_run_waits_to_be_asked_again_and_keeps_the_last_reading() {
     let mut host = FakeHost::new("/u");
     refuse(&mut host);
     // Its reason stays, which the next scheduled reading would otherwise clear.
-    for occasion in [Occasion::Start, Occasion::Schedule] {
+    for occasion in [Occasion::Asked, Occasion::Schedule] {
         let failed = read_on(&mut host, occasion, time()).unwrap();
         assert!(failed.err().unwrap().reason().ends_with("Not eligible."));
     }

@@ -7,7 +7,7 @@ use super::{
 use agent_hud_agents as agents;
 use agents::account::{Occasion, Provider};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::PathBuf,
     sync::{atomic::Ordering, Arc, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -38,8 +38,6 @@ pub(super) fn run(
     let mut burst: Option<Instant> = None;
     let mut resume_at: Option<Instant> = None;
     let mut saved: Option<Instant> = None;
-    // The providers whose readers ran since Agent HUD started.
-    let mut started: HashSet<&'static str> = HashSet::new();
     loop {
         let selected = {
             let mut state = shared.state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -158,6 +156,9 @@ pub(super) fn run(
                 continue;
             }
         };
+        // The route the reading is made on, where the person chooses one.
+        let route = || agents::access::Access::BUILT_IN.route(selected.0);
+        let on = route();
         let attempted = Instant::now();
         let attempted_ms = chrono::Utc::now().timestamp_millis();
         // The gate, not the shared state or the Runtime, is held across the I/O.
@@ -176,11 +177,8 @@ pub(super) fn run(
                 off.notice = Some(agents::account::quota_reading::off_notice());
                 Ok(off)
             } else {
-                let first = started.insert(selected.1.id);
                 reading_context.occasion = if selected.3 {
                     Occasion::Asked
-                } else if first {
-                    Occasion::Start
                 } else {
                     Occasion::Schedule
                 };
@@ -194,6 +192,11 @@ pub(super) fn run(
             }
             // A removed home must not reappear when its in-flight read completes.
             if state.account_homes.get(selected.0) != selected.2.get(selected.0) {
+                continue;
+            }
+            // Nor one made on a route that has been changed since; the change
+            // has another made (`update_routes`).
+            if on != route() {
                 continue;
             }
             let spread = SystemTime::now()

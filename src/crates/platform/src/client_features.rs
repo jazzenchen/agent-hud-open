@@ -3,51 +3,85 @@
 //! between agents (`talk`) and HUD `tools`. Platform knows which clients
 //! take messages and HUD tools, so it says; a client split off an agent
 //! (`agents::split`) can do what its agent can.
-use agent_hud_agents::access::{Access, Use};
+use agent_hud_agents::access::{Access, Use, Why};
 use agent_hud_agents::{split, Carries, ALL};
 use std::collections::HashMap;
 
+/// What each client can do now, by its id.
 pub fn client_features() -> HashMap<String, Vec<String>> {
-    client_features_on(crate::os::OS, Access::BUILT_IN)
+    features_on(crate::os::OS, Access::BUILT_IN)
+        .map(|(id, features)| (id, features.can))
+        .collect()
 }
 
-fn client_features_on(os: agent_hud_agents::Os, access: Access) -> HashMap<String, Vec<String>> {
-    let mut features = HashMap::new();
-    for agent in ALL {
-        let open = |what| access.closed_for_all(agent.id, what).is_none();
-        let mut can = Vec::new();
-        // Live status comes from its sessions, or from its hooks alone (TRAE,
-        // whose conversations are sealed).
-        if agent.sessions || agent.hooks.is_some() {
-            can.push("live");
+/// What each client could do and Agent HUD has closed, with why, by its id.
+pub fn closed_features() -> HashMap<String, Vec<(&'static str, Why)>> {
+    features_on(crate::os::OS, Access::BUILT_IN)
+        .filter(|(_, features)| !features.closed.is_empty())
+        .map(|(id, features)| (id, features.closed))
+        .collect()
+}
+
+#[derive(Clone, Default)]
+struct Features {
+    can: Vec<String>,
+    closed: Vec<(&'static str, Why)>,
+}
+
+impl Features {
+    fn add(&mut self, feature: &'static str, closed: Option<Why>) {
+        match closed {
+            Some(why) => self.closed.push((feature, why)),
+            None => self.can.push(feature.to_owned()),
         }
-        let hooks_ask = agent.hooks.is_some_and(|hooks| hooks.permission.is_some());
-        let channel_asks = agent
-            .channel
-            .is_some_and(|channel| channel.carries.contains(&Carries::Requests));
-        // Antigravity's channel is its local service. Requests of sessions
-        // the person runs in their own terminal or the desktop app have no
-        // other way out, and Agent HUD drives none of its own over ACP.
-        let channel_asks = channel_asks && open(Use::LocalService);
-        if (hooks_ask || channel_asks) && open(Use::Requests) {
-            can.push("answer");
-        }
-        let no_route = crate::delivery::Provider::parse(agent.id)
-            .is_some_and(|provider| crate::delivery::no_route(access, provider));
-        if crate::delivery::takes_messages_on(agent.id, os) && open(Use::Messages) && !no_route {
-            can.push("talk");
-        }
-        let tools = match agent.id {
-            "claude" => Some(crate::hud_tools::Client::ClaudeCode),
-            "trae-cn" => Some(crate::hud_tools::Client::TraeCn),
-            id => crate::hud_tools::Client::from_id(id),
-        };
-        if tools.is_some() {
-            can.push("tools");
-        }
-        for id in split::ids(agent.id) {
-            features.insert(id.to_owned(), can.iter().map(|&f| f.to_owned()).collect());
-        }
+    }
+}
+
+fn features_on(
+    os: agent_hud_agents::Os,
+    access: Access,
+) -> impl Iterator<Item = (String, Features)> {
+    ALL.iter().flat_map(move |agent| {
+        let features = agent_features(agent, os, access);
+        split::ids(agent.id)
+            .into_iter()
+            .map(move |id| (id.to_owned(), features.clone()))
+    })
+}
+
+fn agent_features(
+    agent: &agent_hud_agents::Agent,
+    os: agent_hud_agents::Os,
+    access: Access,
+) -> Features {
+    let why = |what| {
+        access
+            .closed_for_all(agent.id, what)
+            .map(|rule| access.why(rule))
+    };
+    let mut features = Features::default();
+    // Live status comes from its sessions, or from its hooks alone (TRAE,
+    // whose conversations are sealed).
+    if agent.sessions || agent.hooks.is_some() {
+        features.add("live", None);
+    }
+    let hooks_ask = agent.hooks.is_some_and(|hooks| hooks.permission.is_some());
+    let channel_asks = agent
+        .channel
+        .is_some_and(|channel| channel.carries.contains(&Carries::Requests));
+    if hooks_ask || channel_asks {
+        features.add("answer", why(Use::Requests));
+    }
+    if crate::delivery::takes_messages_on(agent.id, os) {
+        features.add("talk", why(Use::Messages));
+    }
+    let tools = match agent.id {
+        "claude" => Some(crate::hud_tools::Client::ClaudeCode),
+        "trae-cn" => Some(crate::hud_tools::Client::TraeCn),
+        id => crate::hud_tools::Client::from_id(id),
+    };
+    if tools.is_some() {
+        features.add("tools", None);
     }
     features
 }
@@ -55,33 +89,37 @@ fn client_features_on(os: agent_hud_agents::Os, access: Access) -> HashMap<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agent_hud_agents::access::{Basis, By, Closed};
+    use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
     use agent_hud_agents::Os;
 
-    #[test]
-    fn a_closed_use_is_not_listed() {
-        let features = client_features();
-        for id in split::ids("antigravity") {
-            assert_eq!(features[id], ["live", "tools"], "{id}");
-        }
+    fn client_features_on(os: Os, access: Access) -> HashMap<String, Vec<String>> {
+        features_on(os, access)
+            .map(|(id, features)| (id, features.can))
+            .collect()
     }
 
-    /// Opening these uses gives Antigravity nothing while the one route to
-    /// each, its local service, stays closed.
+    /// Antigravity's answers and messages come with the language server's
+    /// route alone; elsewhere each says why it is closed.
     #[test]
-    fn an_open_use_with_no_route_is_not_listed() {
-        static SERVICE: [Closed; 1] = [Closed {
-            agent: "antigravity",
-            uses: &[Use::LocalService],
-            by: &[By::Here, By::Remote, By::Agent],
-            basis: Basis::Terms,
-            policy: "",
-            about: None,
-            checked: "",
-        }];
-        let listed = |access| client_features_on(Os::MacOs, access)["antigravity"].clone();
-        assert_eq!(listed(Access::of(&SERVICE)), ["live", "tools"]);
-        assert_eq!(listed(Access::OPEN), ["live", "answer", "talk", "tools"]);
+    fn a_closed_feature_is_not_listed_and_says_why() {
+        let closed = |why| vec![("answer", why), ("talk", why)];
+        for (route, can, shut) in [
+            (None, vec!["live", "tools"], closed(Why::Off)),
+            (Some(&AGY), vec!["live", "tools"], closed(Why::NotOn(&AGY))),
+            (
+                Some(&LANGUAGE_SERVER),
+                vec!["live", "answer", "talk", "tools"],
+                vec![],
+            ),
+        ] {
+            let all: HashMap<_, _> = features_on(Os::MacOs, Access::with_route(route)).collect();
+            for id in split::ids("antigravity") {
+                assert_eq!(all[id].can, can, "{id}");
+                assert_eq!(all[id].closed, shut, "{id}");
+            }
+            // Closed to agents alone, so it is no switch of the person's.
+            assert!(all["kimi"].closed.is_empty());
+        }
     }
 
     /// The clients split off an agent can do what it can; one that takes
@@ -111,8 +149,8 @@ mod tests {
             "qoder-work",
             "kimi",
         ];
-        // Antigravity too, were its messages not closed
-        // (`a_closed_use_is_not_listed`).
+        // Antigravity too, on its language server's route
+        // (`a_closed_feature_is_not_listed_and_says_why`).
         let everywhere = ["claude", "codex", "deepseek", "pi", "opencode"];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
             let features = client_features_on(os, Access::BUILT_IN);

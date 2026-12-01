@@ -76,45 +76,31 @@ pub(super) fn check_open(
     asked: Asked<'_>,
 ) -> Result<()> {
     match closed(access, provider, what, asked) {
-        Some(rule) => Err(Failure::Unsupported(closed_notice(rule))),
+        Some(rule) => Err(Failure::Unsupported(closed_notice(access, rule))),
         None => Ok(()),
     }
 }
 
-/// Whether the one route there is code for into `provider`'s sessions is
-/// closed, whatever the rules for `Use::Messages` say. Antigravity's is its
-/// local service: its ACP server is driven nowhere, for the reason
-/// `agents::antigravity::acp` gives.
-pub fn no_route(access: Access, provider: Provider) -> bool {
-    let agent = agent_hud_agents::antigravity::AGENT.id;
-    provider == Provider::Antigravity && access.closed_for_all(agent, Use::LocalService).is_some()
-}
-
-/// Refuses a send or an interrupt to a client with no route (`no_route`).
-pub(super) fn check_route(access: Access, provider: Provider) -> Result<()> {
-    match no_route(access, provider) {
-        true => Err(Failure::Unsupported(no_route_notice())),
-        false => Ok(()),
-    }
-}
-
-pub(super) fn no_route_notice() -> String {
-    format!(
-        "Agent HUD has no safe way into Antigravity's sessions. {} Its desktop app's conversations cannot be opened over ACP at all",
-        agent_hud_agents::antigravity::acp::WHY_NOT
-    )
-}
-
-pub(super) fn closed_notice(rule: &Closed) -> String {
-    match rule.basis {
-        Basis::Terms => format!(
-            "Agent HUD has paused this because of {}'s terms",
-            rule.agent
+/// Why `rule` closes a use now, for the receipts and notices of a client:
+/// what to do about it, where the person can open it.
+pub(super) fn closed_notice(access: Access, rule: &Closed) -> String {
+    let agent = rule.agent;
+    match access.why(rule) {
+        Why::Off => format!(
+            "This is off for {agent} until the person at this computer turns on a route to it in Agent HUD (Settings → Agents), which says first what the route risks"
         ),
-        Basis::Unclear => format!("Agent HUD has turned this off for {} for now", rule.agent),
-        Basis::Fault => format!(
-            "Agent HUD has paused this until a fault in {}'s own program is fixed",
-            rule.agent
+        Why::NotOn(route) => format!(
+            "{agent} does not have this through {}, the route the person turned on for it in Agent HUD (Settings → Agents)",
+            (route.name)(agent_hud_core::l10n::Language::En)
+        ),
+        Why::Rule(Basis::Terms) => {
+            format!("Agent HUD has paused this because of {agent}'s terms")
+        }
+        Why::Rule(Basis::Unclear) => {
+            format!("Agent HUD has turned this off for {agent} for now")
+        }
+        Why::Rule(Basis::Fault) => format!(
+            "Agent HUD has paused this until a fault in {agent}'s own program is fixed"
         ),
     }
 }
@@ -129,6 +115,7 @@ mod tests {
         uses: &[Use::Messages],
         by: &[By::Agent],
         basis: Basis::Terms,
+        opened_by: &[],
         policy: "",
         about: None,
         checked: "",

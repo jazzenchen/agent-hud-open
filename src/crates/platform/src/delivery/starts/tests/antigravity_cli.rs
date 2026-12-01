@@ -1,5 +1,5 @@
-//! Antigravity with its language server closed and starts and models open:
-//! everything goes through its command line, which never runs here.
+//! Antigravity on the `agy` route: everything goes through its command line,
+//! which never runs here. On the language server's route it is never run.
 use super::*;
 
 const CONVERSATION: &str = "44444444-5555-4666-8777-888888888888";
@@ -10,16 +10,16 @@ const fn closed(uses: &'static [Use], by: &'static [By]) -> Closed {
         uses,
         by,
         basis: Basis::Terms,
+        opened_by: &[],
         policy: "",
         about: None,
         checked: "",
     }
 }
-/// What stays closed for good, and nothing else.
-static SERVICE: [Closed; 1] = [closed(
-    &[Use::LocalService, Use::SavedSignIn, Use::DebugPort],
-    &[By::Here, By::Remote, By::Agent],
-)];
+static AGY: Access = Access::with_route(Some(&agent_hud_agents::antigravity::routes::AGY));
+static SERVER: Access = Access::with_route(Some(
+    &agent_hud_agents::antigravity::routes::LANGUAGE_SERVER,
+));
 
 fn starts(fixture: &StartFixture, access: Access) -> SessionStarts {
     let mut config = fixture.config();
@@ -58,7 +58,7 @@ fn runs(fixture: &StartFixture, stdout: &str, code: Option<i32>, stderr: &'stati
         Some(Box::new(move |_, _| code.map(|code| ended(code, stderr))));
 }
 fn start(fixture: &StartFixture, request: StartRequest) -> StartReceipt {
-    let mut starts = starts(fixture, Access::of(&SERVICE));
+    let mut starts = starts(fixture, AGY);
     starts.update_offers(&sessions(fixture));
     starts.start(request).unwrap()
 }
@@ -68,7 +68,7 @@ fn a_start_runs_agy_headless_with_its_words_on_standard_input() {
     let fixture = StartFixture::new();
     // Still at work: its first event is enough, and a line half written is none.
     runs(&fixture, &(init() + "{\"event\":\"step_up"), None, "");
-    let mut starts = starts(&fixture, Access::of(&SERVICE));
+    let mut starts = starts(&fixture, AGY);
     starts.update_offers(&sessions(&fixture));
     let text = "--dangerously-skip-permissions \"hi\" %PATH%\n@README.md and more\n";
     let asked = StartRequest {
@@ -122,7 +122,7 @@ fn the_language_server_is_asked_only_while_it_is_open() {
         stdout: b"gemini-4-neon-high  Gemini 4 Neon (High)\n".to_vec(),
         ..ended(0, "")
     }));
-    let mut open = starts(&fixture, Access::OPEN);
+    let mut open = starts(&fixture, SERVER);
     open.update_offers(&sessions(&fixture));
     let asked = open.start(request(&fixture)).unwrap();
     assert!(asked.reason.unwrap().contains(REFUSED));
@@ -131,7 +131,11 @@ fn the_language_server_is_asked_only_while_it_is_open() {
     assert!(fixture.fake.launches().is_empty());
     assert!(fixture.fake.calls.lock().unwrap().is_empty());
 
-    let closed = starts(&fixture, Access::of(&SERVICE));
+    // `agy` is there and stays where it is: that route never starts it.
+    let refused = open.agy().unwrap_err().to_string();
+    assert!(refused.contains("local language server"), "{refused}");
+
+    let closed = starts(&fixture, AGY);
     assert!(closed.models(Provider::Antigravity).is_ok());
     let started = start(
         &fixture,
@@ -241,7 +245,7 @@ fn a_named_model_goes_to_agy_which_checks_it_and_never_as_an_option() {
 #[test]
 fn models_are_the_ones_agy_lists() {
     let fixture = StartFixture::new();
-    let starts = starts(&fixture, Access::of(&SERVICE));
+    let starts = starts(&fixture, AGY);
     let answer = |code, stdout: &'static str, stderr: &'static str| {
         *fixture.fake.on_run.lock().unwrap() = Some(Box::new(move |_| ProcessOutput {
             stdout: stdout.as_bytes().to_vec(),
@@ -290,17 +294,14 @@ fn without_its_command_line_it_is_not_offered_and_its_app_takes_no_start() {
             .into_iter()
             .find(|offer| offer.provider == Provider::Antigravity)
     };
-    let with = offer(&starts(&fixture, Access::of(&SERVICE))).unwrap();
+    let with = offer(&starts(&fixture, AGY)).unwrap();
     assert_eq!(with.app, "cli");
     assert_eq!(with.folders, ["~/project"]);
-    assert_eq!(
-        offer(&starts(&fixture, Access::OPEN)).unwrap().app,
-        "desktop"
-    );
+    assert_eq!(offer(&starts(&fixture, SERVER)).unwrap().app, "desktop");
     // The app alone takes a start only through its language server.
     let app = fixture.starts();
-    assert!(offer(&app.with_access(Access::of(&SERVICE))).is_none());
-    assert!(offer(&fixture.starts().with_access(Access::OPEN)).is_some());
+    assert!(offer(&app.with_access(AGY)).is_none());
+    assert!(offer(&fixture.starts().with_access(SERVER)).is_some());
 }
 
 /// It would open the IDE, and take none of the words.
@@ -309,7 +310,7 @@ fn the_ides_launcher_is_never_run_as_the_command_line() {
     let fixture = StartFixture::new();
     crate::os::private_directory(&fixture.root.join("bin")).unwrap();
     fs::write(fixture.root.join("bin/agy"), "#!/bin/sh\nopen -a IDE\n").unwrap();
-    let starts = starts(&fixture, Access::of(&SERVICE));
+    let starts = starts(&fixture, AGY);
     assert!(!starts
         .offers_for(&sessions(&fixture))
         .iter()

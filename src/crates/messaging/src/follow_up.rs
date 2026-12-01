@@ -97,7 +97,7 @@ impl Messaging {
     }
 
     /// Whether messages go into this client's sessions: the user lets them,
-    /// Agent HUD has not closed them, and they have a route.
+    /// and Agent HUD has not closed them.
     fn allows(&self, client: &str) -> bool {
         match client {
             _ if self
@@ -106,7 +106,6 @@ impl Messaging {
             {
                 false
             }
-            _ if self.no_route(client) => false,
             "claude" => self.preferences.claude,
             "deepseek" => self.preferences.deepseek,
             _ => true,

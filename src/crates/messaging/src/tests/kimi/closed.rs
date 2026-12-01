@@ -33,6 +33,7 @@ const fn no_wake(by: &'static [By]) -> Closed {
         uses: &[Use::Wake],
         by,
         basis: Basis::Unclear,
+        opened_by: &[],
         policy: "",
         about: None,
         checked: "",
@@ -326,7 +327,12 @@ fn an_agent_is_offered_no_start_and_gets_none() {
     assert_eq!(list["startFolders"]["kimi"], Value::Null);
     let refused = world.call(caller, "start_session", start.clone());
     assert_eq!(refused["delivered"], false, "{refused}");
-    let rule = words::closed(Language::En, Basis::Unclear, Use::Starts, "kimi");
+    let rule = words::closed(
+        Language::En,
+        delivery::Why::Rule(Basis::Unclear),
+        Use::Starts,
+        "kimi",
+    );
     assert_eq!(refused["reason"], rule);
     assert_eq!(world.messaging.journal.messages().count(), 0);
     assert!(fake.log().is_empty(), "{:?}", fake.log());

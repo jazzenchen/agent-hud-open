@@ -965,6 +965,7 @@ fn starts_closed_for_agents_stay_open_to_the_person() {
         uses: &[Use::Starts],
         by: &[By::Agent],
         basis: Basis::Unclear,
+        opened_by: &[],
         policy: "",
         about: None,
         checked: "",

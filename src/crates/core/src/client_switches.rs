@@ -79,7 +79,7 @@ impl AgentHudCore {
         let mut rows = Vec::new();
         for agent in agent_hud_agents::ALL {
             let (group, group_name) = split::vendor(agent.id);
-            let row = |id: &str, name: &str, detected: bool| json!({"id":id,"agent":agent.id,"name":name,"group":group,"groupName":group_name,"detected":detected,"enabled":self.client_on(id),"features":self.client_features.get(id).cloned().unwrap_or_default(),"spends":spends.get(id).map(|spends| spends.json())});
+            let row = |id: &str, name: &str, detected: bool| json!({"id":id,"agent":agent.id,"name":name,"group":group,"groupName":group_name,"detected":detected,"enabled":self.client_on(id),"features":self.client_features.get(id).cloned().unwrap_or_default(),"closedFeatures":self.closed_feature_reasons(id),"spends":spends.get(id).map(|spends| spends.json())});
             let family = split::family(agent.id);
             if family.is_empty() {
                 let detected = providers

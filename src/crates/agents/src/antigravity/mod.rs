@@ -10,6 +10,7 @@ pub mod process;
 pub mod proto;
 mod quotas;
 mod reducer;
+pub mod routes;
 pub mod statusline;
 pub mod transcript;
 mod usage;

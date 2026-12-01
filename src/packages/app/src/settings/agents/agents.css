@@ -227,3 +227,26 @@
   font-size: 12px;
   line-height: 16px;
 }
+.agents-route-dialog[data-slot="dialog-content"] {
+  max-width: 540px;
+}
+.agents-route-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  text-align: start;
+}
+.agents-route-notice h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-weight: 600;
+}
+.agents-route-notice p {
+  margin: 4px 0 0;
+}
+.agents-route-notice a {
+  color: inherit;
+  text-decoration: underline;
+}

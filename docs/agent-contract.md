@@ -81,9 +81,11 @@ sources: PerOs {
 
 **Access decides what may run.** Support says whether something works on an
 OS. `access` says whether Agent HUD lets itself do it at all, and for whom:
-because of the vendor's terms, or because its terms limit automated use and its
-docs do not say. A closed use keeps its code and tests, and nothing but a new
-version opens it. See [What Agent HUD has closed](agent-messages.md#what-agent-hud-has-closed).
+because of the vendor's terms, because its terms limit automated use and its
+docs do not say, or because of a fault in its program. A closed use keeps its
+code and tests. A route the person turns on after reading its notice
+(`access::route`) opens the rules that name it; the rest only a new version
+opens. See [What Agent HUD has closed](agent-messages.md#what-agent-hud-has-closed).
 
 **The host returns why, not just nothing.** `Host` results are `Found`,
 `Missing`, `Unsupported`, `Denied` or `Failed`. A credential store this OS
@@ -189,7 +191,7 @@ engine code that decides by client name. It goes in five slices:
    the payload before reading it.
 3. **Native channels**. `Agent::channel` names each:
    - `codex::DESKTOP`, the desktop app's IPC;
-   - `antigravity::LOCAL_SERVICE`, its language server (closed, `access`);
+   - `antigravity::LOCAL_SERVICE`, its language server (off until its route is turned on, `access::route`);
    - `deepseek::PLUGIN`, Agent HUD's Harness plugin and the folder it shares
      with the app (`platform/src/deepseek_plugin/`); Harness 0.1's web
      question stream, `deepseek::QUESTIONS`, still runs beside it.

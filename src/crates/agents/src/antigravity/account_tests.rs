@@ -1,6 +1,5 @@
 use super::super::merge::timestamp;
 use super::*;
-use crate::access::{Basis, By, Closed};
 use crate::account::fake::FakeHost;
 use crate::account::{account_id, legacy_account, legacy_unresolved, Occasion};
 use crate::Os;
@@ -48,7 +47,7 @@ fn agent_hud_reads_only_the_status_line() {
     let mut windows = everything_there();
     windows.os = Os::Windows;
     let notice = super::read(&windows).unwrap().notice.unwrap();
-    assert!(notice.contains("can't be read on this system"), "{notice}");
+    assert!(notice.contains("turn on a route"), "{notice}");
 
     // Reported: that account alone, and nothing else is asked or opened.
     let mut host = everything_there();
@@ -72,23 +71,15 @@ fn agent_hud_reads_only_the_status_line() {
 }
 
 /// The status line and `/usage` open; the service and the sign-in closed.
-static NO_SERVICE: [Closed; 1] = [Closed {
-    agent: "antigravity",
-    uses: &[Use::LocalService, Use::SavedSignIn],
-    by: &[By::Here, By::Remote, By::Agent],
-    basis: Basis::Terms,
-    policy: "",
-    about: None,
-    checked: "",
-}];
+static AGY: Access = Access::with_route(Some(&crate::antigravity::routes::AGY));
 
 #[test]
 fn with_only_its_command_open_the_cli_is_found_without_the_service() {
     for os in [Os::MacOs, Os::Windows, Os::Linux] {
         let mut host = everything_there();
         host.os = os;
-        host.occasion = Occasion::Start;
-        let reading = read_with(&host, Access::of(&NO_SERVICE)).unwrap();
+        host.occasion = Occasion::Asked;
+        let reading = read_with(&host, AGY).unwrap();
         assert_eq!(reading.quotas[0]["usedPercent"], 75.0);
         let account = reading.account.unwrap();
         assert_eq!(account["label"], "Antigravity CLI");
@@ -100,9 +91,27 @@ fn with_only_its_command_open_the_cli_is_found_without_the_service() {
     }
 }
 
+/// The language server's route reads that server, and never runs `/usage`
+/// or opens the sign-in, even where the server gives nothing.
+#[test]
+fn the_language_servers_route_never_runs_the_command() {
+    let server = Access::with_route(Some(&crate::antigravity::routes::LANGUAGE_SERVER));
+    let mut host = everything_there();
+    host.occasion = Occasion::Asked;
+    let reading = read_with(&host, server).unwrap();
+    assert_eq!(reading.account.unwrap()["readBy"], json!(["antigravity"]));
+    host.natives.insert(
+        ("antigravity".into(), "ReadAccounts".into()),
+        Ok(json!({"accounts":[],"cliExecutable":"/installed/agy"})),
+    );
+    assert!(read_with(&host, server).is_err());
+    assert!(host.started.borrow().is_empty());
+    assert!(!host.read.borrow().contains(&SIGN_IN.into()));
+}
+
 #[test]
 fn the_command_never_runs_on_the_schedule_or_beside_a_status_line_report() {
-    let open = Access::of(&NO_SERVICE);
+    let open = AGY;
     let mut host = everything_there();
     let reading = read_with(&host, open).unwrap();
     assert!(reading.account.is_none() && reading.quotas.is_empty());
@@ -116,7 +125,7 @@ fn the_command_never_runs_on_the_schedule_or_beside_a_status_line_report() {
             "quota":{"gemini-5h":{"remaining_fraction":0.5}},
         })],
     );
-    for occasion in [Occasion::Asked, Occasion::Start, Occasion::Schedule] {
+    for occasion in [Occasion::Asked, Occasion::Schedule] {
         host.occasion = occasion;
         let reading = read_with(&host, open).unwrap();
         assert_eq!(reading.account.unwrap()["label"], "me@example.com");
@@ -127,7 +136,7 @@ fn the_command_never_runs_on_the_schedule_or_beside_a_status_line_report() {
 #[test]
 fn with_nothing_read_the_notice_says_what_would_read_it() {
     let notice = |host: &FakeHost| {
-        let reading = read_with(host, Access::of(&NO_SERVICE)).unwrap();
+        let reading = read_with(host, AGY).unwrap();
         reading.notice.unwrap()
     };
     // The CLI without a status line: connect it, or refresh.
@@ -163,7 +172,7 @@ fn the_desktop_ides_launcher_is_not_run_as_the_cli() {
         let mut host = everything_there().file(program, text);
         host.executables.insert("agy".into(), program.into());
         host.occasion = Occasion::Asked;
-        let reading = read_with(&host, Access::of(&NO_SERVICE)).unwrap();
+        let reading = read_with(&host, AGY).unwrap();
         assert!(reading.notice.unwrap().contains("wasn't found"));
         assert!(host.started.borrow().is_empty(), "{program}");
     }
@@ -171,7 +180,7 @@ fn the_desktop_ides_launcher_is_not_run_as_the_cli() {
     let mut host = everything_there().file(program, "MZ");
     host.executables.insert("agy".into(), program.into());
     host.occasion = Occasion::Asked;
-    let reading = read_with(&host, Access::of(&NO_SERVICE)).unwrap();
+    let reading = read_with(&host, AGY).unwrap();
     assert!(reading.account.is_some());
 }
 
@@ -336,7 +345,7 @@ fn a_tokenless_running_cli_is_read_when_no_native_quota_is_available() {
         ("antigravity".into(), "ReadAccounts".into()),
         Ok(json!({"accounts":[],"cliExecutable":"/installed/agy"})),
     );
-    host.occasion = Occasion::Start;
+    host.occasion = Occasion::Asked;
     host.engine_output.insert("-p".into(), vec![json!({
             "status":"SUCCESS","command":{"name":"usage","data":{"groups":[
                 {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}
