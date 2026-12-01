@@ -203,8 +203,11 @@ impl ClaudeChannel {
         if !valid_name(session) {
             return Err(Refusal::InvalidInput("identity".into()));
         }
-        let Ok(files) = fs::read_dir(self.directory().join("prompts").join(session)) else {
-            return Ok(None);
+        // No folder is an empty queue; one that cannot be read is not.
+        let files = match fs::read_dir(self.directory().join("prompts").join(session)) {
+            Ok(files) => files,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
         };
         let mut items: Vec<(u64, String, PathBuf, Value)> = files
             .filter_map(|entry| {

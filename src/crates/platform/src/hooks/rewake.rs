@@ -205,10 +205,15 @@ impl Waiter {
             self.leave();
             return Look::Leave;
         }
-        let claimed = crate::claude_plugin::ClaudeChannel::new(self.data.join("hook-channel"))
+        let folder = self.data.join("hook-channel");
+        let claimed = crate::claude_plugin::ClaudeChannel::new(folder.clone())
             .take_next(&self.key, now)
-            .ok()
-            .flatten();
+            .unwrap_or_else(|error| {
+                if !matches!(error, crate::claude_plugin::Refusal::InvalidInput(_)) {
+                    super::failures::note(&folder, &self.key);
+                }
+                None
+            });
         let Some((id, text)) = claimed else {
             return Look::Wait;
         };

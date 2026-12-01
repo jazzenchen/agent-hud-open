@@ -24,6 +24,11 @@ pub(crate) fn plain(reason: &str) -> String {
 pub(crate) fn refused(reason: &str) -> Value {
     json!({"state":"refused","reason":reason})
 }
+/// A refusal of an agent's sending call, with its code for a product's store
+/// (`exchanges`); the agent is never told the code (`handed`).
+pub(crate) fn refused_as(code: &str, reason: &str) -> Value {
+    json!({"state":"refused","reason":reason,"code":code})
+}
 pub(crate) fn check_text(text: &str, language: Language) -> Option<String> {
     if text.trim().is_empty() {
         return Some(words::empty(language));
@@ -56,6 +61,21 @@ pub(crate) fn delivered_or_refused(state: DeliveryState) -> &'static str {
         "taken" | "started" => "queued",
         other => other,
     }
+}
+
+/// The code of why a delivery did not go in, or may not have, where the
+/// journal says `state` of it.
+pub(crate) fn delivery_code(
+    receipt: &std::result::Result<agent_hud_platform::delivery::Receipt, String>,
+    state: &str,
+) -> Option<String> {
+    use agent_hud_platform::delivery::undelivered;
+    let code = match receipt {
+        Ok(receipt) => undelivered::code(receipt),
+        Err(_) => Some(undelivered::APP_PROBLEM),
+    };
+    code.or((state == "refused").then_some(undelivered::REFUSED))
+        .map(str::to_owned)
 }
 
 /// The journal's state and reason for a send's receipt.

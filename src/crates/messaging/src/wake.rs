@@ -151,6 +151,7 @@ impl Messaging {
                 },
                 surface: Surface::new(Category::Mcp, &message.from.client),
                 message: message.clone(),
+                text: String::new(),
                 steer: false,
                 language,
                 settles: None,
@@ -193,6 +194,10 @@ impl Messaging {
         };
         if let Some(state) = state {
             message.state = state.into();
+            message.code = match delivered_to {
+                Delivered::Sent(receipt) => delivery_code(receipt, state),
+                Delivered::Queued(..) | Delivered::Started(_) => None,
+            };
         }
         // One left as it was keeps why it waits.
         if tried {

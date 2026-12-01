@@ -147,8 +147,12 @@ pub(super) fn claim_prompt(data: &Path, event: &HookEvent) -> Option<Value> {
         .then(|| {
             crate::claude_plugin::ClaudeChannel::new(folder.clone())
                 .take_next(&key, SystemTime::now())
-                .ok()
-                .flatten()
+                .unwrap_or_else(|error| {
+                    if !matches!(error, crate::claude_plugin::Refusal::InvalidInput(_)) {
+                        super::failures::note(&folder, &key);
+                    }
+                    None
+                })
         })
         .flatten();
     let Some((id, text)) = claimed else {
