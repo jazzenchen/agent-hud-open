@@ -81,6 +81,30 @@ pub(super) fn check_open(
     }
 }
 
+/// Whether the one route there is code for into `provider`'s sessions is
+/// closed, whatever the rules for `Use::Messages` say. Antigravity's is its
+/// local service: its ACP server is driven nowhere, for the reason
+/// `agents::antigravity::acp` gives.
+pub fn no_route(access: Access, provider: Provider) -> bool {
+    let agent = agent_hud_agents::antigravity::AGENT.id;
+    provider == Provider::Antigravity && access.closed_for_all(agent, Use::LocalService).is_some()
+}
+
+/// Refuses a send or an interrupt to a client with no route (`no_route`).
+pub(super) fn check_route(access: Access, provider: Provider) -> Result<()> {
+    match no_route(access, provider) {
+        true => Err(Failure::Unsupported(no_route_notice())),
+        false => Ok(()),
+    }
+}
+
+pub(super) fn no_route_notice() -> String {
+    format!(
+        "Agent HUD has no safe way into Antigravity's sessions. {} Its desktop app's conversations cannot be opened over ACP at all",
+        agent_hud_agents::antigravity::acp::WHY_NOT
+    )
+}
+
 pub(super) fn closed_notice(rule: &Closed) -> String {
     match rule.basis {
         Basis::Terms => format!(

@@ -238,6 +238,68 @@ fn a_closed_client_takes_nothing_and_keeps_its_earlier_receipts() {
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
+/// Opening messages alone brings no old route back: while the local service
+/// and the saved sign-in stay closed, nothing is sent or journaled, whoever
+/// asks, and the ACP helper is not started.
+#[test]
+fn open_messages_reach_no_antigravity_route() {
+    static RULES: [Closed; 1] = [Closed {
+        agent: "antigravity",
+        uses: &[Use::LocalService, Use::SavedSignIn, Use::DebugPort],
+        by: &[By::Here, By::Remote, By::Agent],
+        basis: Basis::Terms,
+        policy: "",
+        about: None,
+        checked: "",
+    }];
+    let fixture = Fixture::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let fake = crate::acp::fake::Fake::new(Default::default());
+    let acp = acp::AcpDriver::with_helper(
+        agent_hud_core::requests::Requests::default(),
+        fake.launcher(),
+        StartConfig::find(&fixture.0),
+        fixture.0.join("agy"),
+    );
+    let service = fixture
+        .service(Provider::Antigravity)
+        .with_access(Access::of(&RULES))
+        .with_acp(Some(acp))
+        .with_antigravity_transport(Arc::new(FakeAntigravity {
+            calls: calls.clone(),
+        }));
+    for by in [By::Here, By::Remote, By::Agent] {
+        for operation in [
+            Operation::Automatic,
+            Operation::Start,
+            Operation::Enqueue,
+            Operation::Interrupt,
+        ] {
+            let mut request = request(Provider::Antigravity);
+            request.operation = operation;
+            let sent = service.send_as(request, Asked { by, agent: None }, SystemTime::now());
+            let Err(Failure::Unsupported(reason)) = sent else {
+                panic!("{by:?} {operation:?}: {sent:?}");
+            };
+            assert!(reason.contains("no safe way"), "{reason}");
+        }
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(fake.log().is_empty(), "{:?}", fake.log());
+    assert!(service
+        .receipt(Provider::Antigravity, SESSION, REQUEST)
+        .unwrap()
+        .is_none());
+    let row = &service.targets(SystemTime::now())[0];
+    assert_eq!(row.reachable, Some(false));
+    assert!(row.notice.contains("no safe way"), "{}", row.notice);
+    let capability = service.capabilities().into_iter();
+    let capability = capability
+        .filter(|row| row.provider == Provider::Antigravity)
+        .collect::<Vec<_>>();
+    assert!(!capability[0].supported && capability[0].operations.is_empty());
+}
+
 struct FakeAntigravity {
     calls: Arc<AtomicUsize>,
 }

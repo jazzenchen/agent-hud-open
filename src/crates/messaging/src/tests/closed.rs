@@ -2,6 +2,7 @@
 //! words go into its sessions, whoever sends them, and no session of it
 //! starts. Its own messages still go, and ask for no reply.
 use super::*;
+use agent_hud_platform::delivery::{Basis, Closed};
 
 const REASON: &str =
     "Agent HUD has paused messages to Antigravity and its new sessions because of Antigravity's terms.";
@@ -38,6 +39,58 @@ fn a_closed_client_says_why_and_takes_nothing_from_agents() {
     assert_eq!(models["clients"][0]["reason"], REASON);
     assert_eq!(models["clients"][0]["perMessage"], false);
     assert_eq!(world.messaging.journal.messages().count(), 0);
+}
+
+/// Messages opened while the local service stays closed: neither an agent
+/// nor the person can send, and no reply can come back. New sessions have
+/// routes of their own, which this does not close.
+#[test]
+fn open_messages_with_no_route_are_refused_with_the_reason() {
+    static RULES: [Closed; 1] = [Closed {
+        agent: "antigravity",
+        uses: &[Use::LocalService],
+        by: &[By::Here, By::Remote, By::Agent],
+        basis: Basis::Terms,
+        policy: "",
+        about: None,
+        checked: "",
+    }];
+    let preferences = Preferences {
+        enabled: true,
+        ..every_message_asks()
+    };
+    let mut world = World::build(preferences, false, &[], Access::of(&RULES));
+    world.antigravity();
+    let reason = words::antigravity_no_route(Language::En);
+    let listed = world.raw(Some(("claude", CLAUDE)), "list_sessions", json!({}));
+    let rows = listed["sessions"].as_array().unwrap();
+    let row = rows.iter().find(|row| row["id"] == ANTIGRAVITY).unwrap();
+    assert_eq!(
+        (&row["reachable"], &row["reason"]),
+        (&json!(false), &json!(reason))
+    );
+    let sent = world.raw(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"to":ANTIGRAVITY,"text":"Plan it"}),
+    );
+    assert_eq!(sent, json!({"delivered": false, "reason": reason}));
+    let answer = world.user_send(
+        json!({"kind":"session","client":"antigravity","sessionId":ANTIGRAVITY}),
+        "Plan it",
+    );
+    assert_eq!(
+        (&answer["state"], &answer["reason"]),
+        (&json!("refused"), &json!(reason))
+    );
+    assert_eq!(world.messaging.journal.messages().count(), 0);
+    assert!(!world.messaging.takes_replies("antigravity"));
+    let closed = |what| {
+        world
+            .messaging
+            .closed("antigravity", what, By::Here, Language::En)
+    };
+    assert_eq!((closed(Use::Messages), closed(Use::Starts)), (None, None));
 }
 
 #[test]

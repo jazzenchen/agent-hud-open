@@ -29,6 +29,7 @@
   "Accounts": "계정",
   "Add hooks": "훅 추가",
   "AI credits": "AI 크레딧",
+  "Agent HUD can't send messages to Antigravity sessions: starting Antigravity's command line can disturb conversations it already runs, and conversations in its desktop app can't be opened this way.": "Agent HUD는 Antigravity 세션에 메시지를 보낼 수 없습니다. Antigravity 명령줄을 시작하면 이미 실행 중인 대화에 지장을 줄 수 있고, 데스크톱 앱의 대화는 이 방식으로 열 수 없습니다.",
   "Agent HUD has paused messages to {{client}} and its new sessions because of {{client}}'s terms.": "{{client}} 약관을 고려하여 Agent HUD는 {{client}}에 메시지를 보내고 새 세션을 시작하는 기능을 일시 중지했습니다.",
   "Alibaba": "알리바바",
   "Always on. Read from the agents' own records.": "항상 켜져 있습니다. 에이전트 자체 기록에서 읽습니다.",
