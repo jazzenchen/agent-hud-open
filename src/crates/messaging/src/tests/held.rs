@@ -476,6 +476,25 @@ fn a_message_whose_session_closed_is_shown_later_and_withdrawn_in_two_steps() {
     assert_eq!(world.files(), 0);
 }
 
+/// The bubble takes over a message a hook failed to read, not what the
+/// failure says of it.
+#[test]
+fn a_message_shown_as_stuck_keeps_its_code() {
+    let mut world = World::on();
+    let sent = world.send(("codex", CODEX), CLAUDE, "Run the tests");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    for message in world.messaging.journal.messages_mut() {
+        message.code = Some(reason::HOOK_FAILED.into());
+    }
+    std::fs::remove_file(world.channel.join(format!("sessions/{CLAUDE}.json"))).unwrap();
+    world.maintain(SENT + 5 * SECOND);
+    world.maintain(SENT + 40 * SECOND);
+    assert_eq!(world.shown().len(), 1);
+    let record = world.record(&id);
+    assert_eq!(record.state, "queued");
+    assert_eq!(record.code.as_deref(), Some(reason::HOOK_FAILED));
+}
+
 /// A plugin takes the message as the person cancels it. The cancel ends
 /// when that does, seconds later, and never as if it had worked.
 #[test]

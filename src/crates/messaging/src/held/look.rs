@@ -159,7 +159,10 @@ impl Messaging {
         let (reachable, reason) = self.reachable((&client, id), By::Agent, loaded, rows, language);
         let since = (reachable != true).then(|| row.stuck_ms.unwrap_or(now));
         if since.is_some_and(|since| now - since >= STUCK_MS) {
-            return self.keep_as(row, Stage::Queued, (reason, None), host, now);
+            // What a hook could not do still holds while it waits there.
+            let found = self.journal.find(&row.message.id);
+            let code = found.and_then(|found| found.code.clone());
+            return self.keep_as(row, Stage::Queued, (reason, code.as_deref()), host, now);
         }
         if since != row.stuck_ms {
             row.stuck_ms = since;
