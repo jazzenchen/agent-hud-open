@@ -3,7 +3,9 @@
 //!
 //! When a notice changes in substance, raise its version: the person is
 //! asked again. `access::route`'s tests hold each version's English text.
-//! What a notice says of Google was last read on 2026-12-01.
+//! What a notice says of Google was last read on 2026-12-01, and its answer
+//! in issue 2053 (2026-11-30, so before the terms of 2026-12-01) on
+//! 2026-12-02. That answer is not the terms, and is never put as them.
 use crate::access::{Part, Point, Route};
 use crate::l10n::{tr, tr_in};
 
@@ -19,7 +21,7 @@ pub static AGY: Route = Route {
     id: "agy",
     name: |_| "agy".to_owned(),
     recommended: true,
-    version: 1,
+    version: 2,
     summary: || tr!("New sessions, the model list, and the quota when you refresh."),
     notice: agy,
 };
@@ -30,22 +32,35 @@ pub static LANGUAGE_SERVER: Route = Route {
     id: "languageServer",
     name: |language| tr_in(language, "Antigravity's local language server"),
     recommended: false,
-    version: 1,
+    version: 2,
     summary: || {
         tr!("Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.")
     },
     notice: language_server,
 };
 
+/// Point 4 of Google's answer, which allows a network or a VPN only for
+/// `agy acp`. Neither route uses it, and each notice says so itself.
+fn phone() -> Point {
+    Point::from(
+        tr!("On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly."),
+        tr!("Google's answer in antigravity-cli issue 2053"),
+        ANSWER,
+    )
+}
+
 fn agy() -> Vec<Part> {
     vec![
         Part {
             heading: tr!("What Google says"),
-            points: vec![Point::from(
-                tr!("Google's terms allow other apps to run its unmodified command line, agy, as this route does."),
-                tr!("Antigravity's terms"),
-                TERMS,
-            )],
+            points: vec![
+                Point::from(
+                    tr!("Google's terms allow other apps to run its unmodified command line, agy, as this route does."),
+                    tr!("Antigravity's terms"),
+                    TERMS,
+                ),
+                phone(),
+            ],
         },
         Part {
             heading: tr!("A known bug in agy"),
@@ -72,6 +87,7 @@ fn agy() -> Vec<Part> {
                     HEADLESS,
                 ),
                 Point::ours(tr!("It can't send messages to existing sessions, stop a turn or answer permission requests yet.")),
+                Point::ours(tr!("Where your version of Agent HUD supports it, you can start a new session from your phone, but not send messages to existing ones. Google's answer about your own network and a private VPN is for agy acp. This route runs agy in headless mode instead.")),
             ],
         },
     ]
@@ -92,6 +108,7 @@ fn language_server() -> Vec<Part> {
                     tr!("Antigravity's terms"),
                     TERMS,
                 ),
+                phone(),
             ],
         },
         Part {
@@ -103,6 +120,7 @@ fn language_server() -> Vec<Part> {
             points: vec![
                 Point::ours(tr!("It finds the Antigravity running on this computer and uses its language server, with the key that server keeps here, to read your account and quota, list the models, start sessions, send messages, stop a turn and answer permission requests. Desktop app conversations are included.")),
                 Point::ours(tr!("You can use it here, and from your phone where your version of Agent HUD supports that. When “Let agents message each other” is on, agents can use it without asking you. It never starts agy.")),
+                Point::ours(tr!("Google's answer about your own network and a private VPN is for agy acp, which this route does not use.")),
             ],
         },
     ]

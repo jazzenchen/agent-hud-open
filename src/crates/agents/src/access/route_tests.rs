@@ -108,8 +108,8 @@ fn a_notices_text_is_the_one_its_version_stands_for() {
     assert_eq!(
         texts,
         [
-            ("agy", 1, "ee291d910f866815".into()),
-            ("languageServer", 1, "a5985f57e108d137".into()),
+            ("agy", 2, "66d233e27a36ccfb".into()),
+            ("languageServer", 2, "73e700e50ec147a8".into()),
         ]
     );
 }
