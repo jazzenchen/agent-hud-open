@@ -295,15 +295,16 @@ impl ClaudeChannel {
                         } else {
                             Duration::from_secs(60)
                         };
-                        if Self::untaken(&value) {
-                            if age > UNTAKEN_LIFETIME {
-                                let _ = fs::remove_file(path);
-                            }
-                        } else if taken && age > kept {
-                            let _ = fs::remove_file(path);
-                        } else if age > PROMPT_LIFETIME + SETTLE
-                            && !Self::expire_untaken(&path, &value, now)
-                        {
+                        // Words nothing took go as they expire, and their
+                        // file stays to say so.
+                        let gone = if Self::untaken(&value) {
+                            age > UNTAKEN_LIFETIME
+                        } else {
+                            (taken && age > kept)
+                                || (age > PROMPT_LIFETIME + SETTLE
+                                    && !Self::expire_untaken(&path, &value, now))
+                        };
+                        if gone {
                             let _ = fs::remove_file(path);
                         }
                     }

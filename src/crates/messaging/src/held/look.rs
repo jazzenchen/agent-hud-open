@@ -9,13 +9,13 @@ use super::*;
 const STUCK_MS: i64 = 30_000;
 /// How long a message that reads taken may still be given back or turned
 /// down: a sender that claims one says more within five minutes.
-const TAKEN_MS: i64 = 6 * 60_000;
+pub(super) const TAKEN_MS: i64 = 6 * 60_000;
 
 impl Messaging {
     /// True when the journal changed.
     pub(crate) fn look_at_held(&mut self, host: &Host<'_>, now: i64) -> bool {
         let rows = self.held.rows().iter();
-        let rows = rows.filter(|row| !matches!(row.stage, Stage::Parked | Stage::Unsure));
+        let rows = rows.filter(|row| !row.stage.rests());
         let rows = rows.cloned().collect::<Vec<_>>();
         if rows.is_empty() {
             return false;
@@ -36,7 +36,7 @@ impl Messaging {
                 }
                 // A send the app stopped in the middle of.
                 Stage::Sending => self.settle_try(row, host, now),
-                Stage::Parked | Stage::Unsure => false,
+                Stage::Parked | Stage::Unsure | Stage::TooLate => false,
             };
         }
         changed
@@ -177,29 +177,36 @@ impl Messaging {
         let language = language(host.snapshot);
         let appears = !row.shown;
         let told = match stage {
-            Stage::Queued => words::held_queued(language, &reason),
-            Stage::Unsure => reason.clone(),
-            _ => words::held(language, &reason),
+            Stage::Queued => Some(words::held_queued(language, &reason)),
+            Stage::Unsure => Some(reason.clone()),
+            // Its sender was told that it was queued, and it went in.
+            Stage::TooLate => None,
+            _ => Some(words::held(language, &reason)),
         };
         if row.stage != stage {
             (row.stage, row.at_ms) = (stage, now);
         }
         row.shown = true;
         row.reason = Some(reason);
-        row.message.reason = Some(told);
-        match stage {
-            Stage::Parked => row.message.state = "held".into(),
-            Stage::Unsure => row.message.state = "uncertain".into(),
-            _ => {}
+        // How the journal's record stands now; one that went in keeps what
+        // its own look found.
+        let state = match stage {
+            Stage::Parked => Some("held"),
+            Stage::Unsure => Some("uncertain"),
+            Stage::Queued => Some("queued"),
+            _ => None,
+        };
+        if let Some(state) = state {
+            row.message.state = state.into();
+            row.message.reason = told.clone();
         }
         let (id, to) = (row.message.id.clone(), row.message.to.clone());
-        let (state, told) = (row.message.state.clone(), row.message.reason.clone());
         if self.held.put(row).is_err() {
             return false;
         }
         if appears {
             (self.fly)(flights::to_bubble(&to, &id));
         }
-        self.journal.mark(&id, &state, told)
+        state.is_some_and(|state| self.journal.mark(&id, state, told))
     }
 }

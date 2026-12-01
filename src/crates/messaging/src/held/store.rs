@@ -24,6 +24,15 @@ pub(crate) enum Stage {
     Sending,
     /// Nobody can tell: it is never sent again.
     Unsure,
+    /// Its session: the person's withdrawal came too late. It stays to say
+    /// so, or it would look withdrawn.
+    TooLate,
+}
+impl Stage {
+    /// Nothing more happens to it until the person does something.
+    pub fn rests(self) -> bool {
+        matches!(self, Self::Parked | Self::Unsure | Self::TooLate)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

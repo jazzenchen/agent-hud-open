@@ -148,6 +148,105 @@ test("the notch grows sideways only for the ends that show, holding them inside"
   assert.ok(ends.tail.y > 0 && ends.tail.y + ends.tail.height < 32);
 });
 
+const simple = { mode: "simple" as const, simpleSize: 26 };
+const touches = (a: { x: number; width: number }, b: typeof a) =>
+  a.x < b.x + b.width && b.x < a.x + a.width;
+
+test("messages not delivered sit past the requests, or in their place", () => {
+  const strip = { x: 700, y: 960, width: 200, height: 40 };
+  const place = (counts: { head: number; tail: number; held: number }) =>
+    dockEnds(strip, "bottom", simple, marks, screen, counts);
+  const shown = place({ head: 1, tail: 1, held: 2 });
+  assert.equal(shown.held.x + shown.held.width, shown.head.x - 6);
+  const alone = place({ head: 0, tail: 1, held: 2 });
+  assert.deepEqual(alone.held, shown.head);
+  // Where a plane flies before there is one to show.
+  assert.deepEqual(place({ head: 0, tail: 1, held: 0 }).held, alone.held);
+  // The other ends stay where they were.
+  const without = dockEnds(strip, "bottom", simple, marks, screen, both);
+  assert.deepEqual([shown.head, shown.tail], [without.head, without.tail]);
+  const upright = dockEnds(
+    { x: 1560, y: 400, width: 40, height: 200 },
+    "right",
+    simple,
+    marks,
+    screen,
+    { head: 1, tail: 1, held: 1 },
+  );
+  assert.equal(upright.held.y + upright.held.height, upright.head.y - 6);
+});
+
+test("without room for both before the dock, every end goes after it", () => {
+  // Room for the requests alone, not for the messages past them as well.
+  const thick = dockEnds(
+    { x: 700, y: 960, width: 200, height: 40 },
+    "bottom",
+    simple,
+    marks,
+    screen,
+    both,
+  ).thick;
+  const strip = { x: thick + 10, y: 960, width: 200, height: 40 };
+  const place = (held: number) =>
+    dockEnds(strip, "bottom", simple, marks, screen, {
+      head: 1,
+      tail: 1,
+      clip: 1,
+      held,
+    });
+  assert.ok(place(0).head.x < strip.x, "the requests alone fit");
+  const ends = place(1);
+  const order = [ends.head, ends.held, ends.tail, ends.clip];
+  assert.ok(ends.head.x >= strip.x + strip.width);
+  for (let index = 1; index < order.length; index++)
+    assert.equal(
+      order[index].x,
+      order[index - 1].x + order[index - 1].width + 6,
+    );
+});
+
+test("against the screen's end, no end covers another", () => {
+  const strip = { x: 1400, y: 960, width: 200, height: 40 };
+  for (const head of [0, 1])
+    for (const tail of [0, 1]) {
+      const ends = dockEnds(strip, "bottom", simple, marks, screen, {
+        head,
+        tail,
+        held: 1,
+        clip: 1,
+      });
+      const shown = [
+        ends.held,
+        ends.clip,
+        ...(head ? [ends.head] : []),
+        ...(tail ? [ends.tail] : []),
+      ];
+      for (const [index, end] of shown.entries()) {
+        assert.ok(end.x + end.width <= strip.x, `${head} ${tail}`);
+        for (const other of shown.slice(index + 1))
+          assert.ok(!touches(end, other), `${head} ${tail}`);
+      }
+    }
+});
+
+test("the notch grows for the messages not delivered, outward of the requests", () => {
+  const strip = { x: 700, y: 0, width: 200, height: 32 };
+  const place = (head: number, held: number) =>
+    dockEnds(strip, "top", { ...simple, mode: "notch" }, marks, screen, {
+      head,
+      tail: 0,
+      held,
+    });
+  const two = place(1, 3);
+  assert.ok(two.held.x + two.held.width < two.head.x);
+  assert.ok(two.head.x + two.head.width < strip.x);
+  assert.ok(two.held.x > strip.x - two.wings.head);
+  const one = place(0, 3);
+  assert.deepEqual(one.held, place(1, 0).head);
+  assert.equal(one.wings.head, place(1, 0).wings.head);
+  assert.equal(place(0, 0).wings.head, 0);
+});
+
 test("a card from an end centres on it along the dock", () => {
   const rect = { x: 100, y: 960, width: 40, height: 26 };
   assert.equal(endAnchor(rect, "bottom"), 120);

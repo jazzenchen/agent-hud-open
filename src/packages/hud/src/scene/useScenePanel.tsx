@@ -1,7 +1,8 @@
 import { useMemo, type ComponentProps } from "react";
 import type { Snapshot } from "@agent-hud/protocol";
+import { HeldPanel } from "../held/HeldPanel";
+import type { EndPanels } from "../ends/useEndPanels";
 import { InspectPanel } from "../inspect/InspectPanel";
-import type { ClipEnd } from "../inspect/useClipEnd";
 import type { HUDVendor } from "../model";
 import type { PanelServices } from "../PanelContext";
 import type { ListedSessions } from "../panel/listed-sessions";
@@ -12,14 +13,14 @@ import { PanelBody } from "./PanelBody";
 type Alerts = ComponentProps<typeof AlertStack>;
 type Body = ComponentProps<typeof PanelBody>;
 
-/** The usage panel's body: the alert on show or the clipboard's inspector
- * over the usage panel. The panel on show draws it, and so does a hidden
+/** The usage panel's body: the alert on show, the clipboard's inspector or
+ * the messages not delivered, over the usage panel. The panel on show draws it, and so does a hidden
  * copy that measures its natural height (no `maxHeight`) for its next
  * opening, over the snapshot that copy last drew (`measured`). */
 export function useScenePanel({
   snapshot,
   config,
-  clip,
+  panels: { clip, held },
   light,
   handoff,
   requests,
@@ -42,7 +43,7 @@ export function useScenePanel({
   listed,
 }: Omit<Alerts, "botLogos"> &
   Omit<Body, "alertStack" | "dismissNews" | "focusVendor"> & {
-    clip: ClipEnd;
+    panels: Pick<EndPanels, "clip" | "held">;
     /** Whether a click holds the panel open: from the hover's peek to the full panel. */
     pinned: boolean;
     /** The hover's phase: anything but collapsed draws the copy again. */
@@ -54,6 +55,8 @@ export function useScenePanel({
   }) {
   const eventContent = clip.viewing ? (
     <InspectPanel clip={clip} light={light} handoff={handoff} />
+  ) : held.viewing ? (
+    <HeldPanel held={held} light={light} handoff={handoff} />
   ) : request || event ? (
     <AlertStack
       requests={requests}
@@ -106,6 +109,7 @@ export function useScenePanel({
     news.queue,
     news.ends.view === "tail" ? news.ends.tail : news.ends.view,
     clip.viewing && clip.panel.shape,
+    held.viewing && held.shape,
     inUsagePanel,
     delivery,
   ]);

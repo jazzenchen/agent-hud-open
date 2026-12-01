@@ -1,7 +1,7 @@
 // The paper a flight is drawn with: the envelope (its paper, pocket and
 // flap), the plane's line drawing, the letter and the count it carries.
 import type { RefObject } from "react";
-import { ENVELOPE, PLANE_CREASES, PLANE_POINTS } from "./flight-plan";
+import { ENVELOPE, PLANE_CREASES, PLANE_POINTS } from "./flight-shapes";
 import type { Point } from "./flight-route";
 
 /** A still element centred on a point (reduced motion's envelopes). */

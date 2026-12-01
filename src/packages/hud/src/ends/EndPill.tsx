@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { motion } from "motion/react";
-import { ClipboardCopy, Hand, MessageSquareText } from "lucide-react";
+import { ClipboardCopy, Hand, MessageSquareText, Send } from "lucide-react";
 import type { HUDRect } from "../geometry";
 import { HUD_METRICS, type HUDMode } from "../model";
 import { useGround } from "../ground";
@@ -122,7 +122,14 @@ export function EndPill({
   const badge = endBadge(thick, count);
   const head = side === "head";
   const clip = side === "clip";
-  const Icon = head ? Hand : clip ? ClipboardCopy : MessageSquareText;
+  const held = side === "held";
+  const Icon = head
+    ? Hand
+    : held
+      ? Send
+      : clip
+        ? ClipboardCopy
+        : MessageSquareText;
   const accent = clip
     ? alertInk(0.86, ground)
     : alertText(head ? "warning" : "turn", ground);
@@ -135,9 +142,11 @@ export function EndPill({
       aria-label={
         head
           ? t("{{count}} requests waiting", { count })
-          : clip
-            ? t("Send what you copied")
-            : t("{{count}} messages", { count })
+          : held
+            ? t("{{count}} messages not delivered", { count })
+            : clip
+              ? t("Send what you copied")
+              : t("{{count}} messages", { count })
       }
       // Only opacity and scale move: they run on the compositor, so the pop
       // keeps its pace while the page is busy.
@@ -162,7 +171,7 @@ export function EndPill({
         userSelect: "none",
       }}
     >
-      {!head && fade.ms > 0 && (
+      {!head && !held && fade.ms > 0 && (
         <FadeRing
           width={rect.width}
           height={rect.height}

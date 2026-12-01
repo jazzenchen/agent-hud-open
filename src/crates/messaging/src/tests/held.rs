@@ -367,6 +367,43 @@ fn a_cancelled_message_is_not_taken_and_its_words_are_gone() {
     assert!(!left.contains("accountId"), "{left}");
 }
 
+/// Its sender and the person hear the same: it may have gone in.
+#[test]
+fn a_send_that_timed_out_may_have_gone_in_and_is_never_sent_again() {
+    let mut world = World::on();
+    let sent = world.send(("claude", CLAUDE), CODEX, "To a slow app");
+    assert_eq!(sent["delivered"], Value::Null, "{sent}");
+    assert_eq!(sent["waitsForUser"], true);
+    let reason = sent["reason"].as_str().unwrap().to_owned();
+    assert!(reason.contains("may have gone in"), "{reason}");
+    assert!(!reason.contains("Nothing was sent"), "{reason}");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    assert_eq!(world.record(&id).state, "uncertain");
+    let shown = world.shown();
+    assert_eq!(shown[0]["reason"], json!(reason));
+    assert_eq!(shown[0]["actions"], json!(["open", "dismiss"]));
+    assert!(world.act(&id, "queue", SENT).is_err());
+    assert_eq!(world.codex.0.lock().unwrap().len(), 1);
+}
+
+/// The same, for the person's own send of one that waited.
+#[test]
+fn a_click_that_timed_out_may_have_gone_in_and_is_never_made_again() {
+    let mut world = World::at_the_limit();
+    world.check_in(QUIET);
+    let first = world.send(("codex", CODEX), QUIET, "Review this");
+    let words = world.claude_words(QUIET, first["id"].as_str().unwrap());
+    world.transcripts.prompt(QUIET, "q1", &words);
+    let sent = world.send(("claude", QUIET), CODEX, "To a slow app");
+    waits(&sent, "1 times in a row");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    world.act(&id, "queue", SENT).unwrap();
+    assert_eq!(world.stage(&id), Some(Stage::Unsure));
+    assert_eq!(world.shown()[0]["actions"], json!(["open", "dismiss"]));
+    assert!(world.act(&id, "queue", SENT).is_err());
+    assert_eq!(world.codex.0.lock().unwrap().len(), 1);
+}
+
 #[test]
 fn a_cancel_that_comes_too_late_says_so() {
     let mut world = World::on();
@@ -377,10 +414,18 @@ fn a_cancel_that_comes_too_late_says_so() {
     }
     let id = sent["id"].as_str().unwrap().to_owned();
     assert!(world.cursor_takes().is_some());
-    let late = world.act(&id, "cancel", SENT).unwrap_err();
+    world.act(&id, "cancel", SENT).unwrap();
+    let shown = world.shown();
+    assert_eq!(shown[0]["stage"], "tooLate", "or it would look cancelled");
+    let late = shown[0]["reason"].as_str().unwrap();
     assert!(late.contains("already taken"), "{late}");
-    assert!(world.shown().is_empty());
+    assert_eq!(shown[0]["actions"], json!(["open", "dismiss"]));
     assert_ne!(world.record(&id).state, "cancelled");
+    world.act(&id, "dismiss", SENT).unwrap();
+    assert_eq!(world.files(), 0);
+    // It went in, as its sender was told: there is no more to tell it.
+    world.maintain(SENT + 60 * SECOND);
+    assert!(world.notices(CODEX).is_empty());
 }
 
 /// Claude Code's session closes with a message still waiting in it. It is
@@ -424,6 +469,38 @@ fn a_message_whose_session_closed_is_shown_later_and_withdrawn_in_two_steps() {
     world.maintain(SENT + 60 * SECOND);
     assert_eq!(world.record(&id).state, "cancelled");
     assert_eq!(world.files(), 0);
+}
+
+/// A plugin takes the message as the person cancels it. The cancel ends
+/// when that does, seconds later, and never as if it had worked.
+#[test]
+fn a_cancel_that_crosses_the_plugins_take_says_how_it_ended() {
+    for (wrote, stage, state) in [
+        (
+            json!({"takenAt":1,"startedAt":2}),
+            Some(Stage::TooLate),
+            "started",
+        ),
+        (json!({"takenAt":1,"cancelledAt":2}), None, "cancelled"),
+        (json!({"takenAt":1,"refused":"busy"}), None, "cancelled"),
+    ] {
+        let mut world = World::on();
+        let sent = world.send(("codex", CODEX), CLAUDE, "Run the tests");
+        let id = sent["id"].as_str().unwrap().to_owned();
+        std::fs::remove_file(world.channel.join(format!("sessions/{CLAUDE}.json"))).unwrap();
+        world.maintain(SENT + 5 * SECOND);
+        world.maintain(SENT + 40 * SECOND);
+        world.act(&id, "cancel", SENT + 41 * SECOND).unwrap();
+        // Taken just before the withdrawal was there to be seen.
+        let file = world.channel.join(format!("prompts/{CLAUDE}/{id}.json"));
+        std::fs::write(&file, r#"{"takenAt":1}"#).unwrap();
+        world.maintain(SENT + 45 * SECOND);
+        assert_eq!(world.stage(&id), Some(Stage::Withdrawing), "{wrote}");
+        std::fs::write(&file, wrote.to_string()).unwrap();
+        world.maintain(SENT + 50 * SECOND);
+        assert_eq!(world.stage(&id), stage, "{wrote}");
+        assert_eq!(world.record(&id).state, state, "{wrote}");
+    }
 }
 
 /// The app opens again and no call has named the sessions yet.
@@ -667,6 +744,13 @@ fn past_the_most_kept_a_message_is_refused() {
     assert_eq!(sent["waitsForUser"], Value::Null, "{sent}");
     assert!(!sent["reason"].as_str().unwrap().contains("waits in"));
     assert!(world.last_flight().falls);
+    // One its client turns down says why as well.
+    world.codex.1.store(true, AtomicOrdering::SeqCst);
+    let steer = json!({"to":CODEX,"text":"Stop","delivery":"steer"});
+    let sent = world.call(Some(("claude", CLAUDE)), "send_message", steer);
+    assert_eq!(sent["state"], "refused", "{sent}");
+    let reason = sent["reason"].as_str().unwrap();
+    assert!(reason.contains("no turn in progress"), "{reason}");
     assert_eq!(world.files(), 100);
 }
 

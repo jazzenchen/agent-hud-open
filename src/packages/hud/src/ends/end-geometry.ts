@@ -1,19 +1,22 @@
 // Where the dock's ends sit. The head holds the requests that wait for the
-// person, the tail the messages that came in, and the clipboard's end, just
-// past the tail, the person's latest copy. Pure geometry, no DOM.
+// person, and the held end, just past it, the messages between agents that
+// wait for them; the tail holds the messages that came in, and the
+// clipboard's end, just past the tail, the person's latest copy. Pure
+// geometry, no DOM.
 import type { HUDRect, StripMetrics } from "../geometry.ts";
 import type { HUDConfig, HUDEdge } from "../model.ts";
 import { simplePanelRect } from "../scene/simple-panel.ts";
 
-export type EndSide = "head" | "tail" | "clip";
-export const END_SIDES: readonly EndSide[] = ["head", "tail", "clip"];
+export type EndSide = "head" | "held" | "tail" | "clip";
+export const END_SIDES: readonly EndSide[] = ["head", "held", "tail", "clip"];
 
 export interface DockEndsGeometry {
   head: HUDRect;
+  held: HUDRect;
   tail: HUDRect;
   clip: HUDRect;
-  /** How far the notch grows on each side to hold the ends that show; the
-   * clipboard's end grows the tail's side. */
+  /** How far the notch grows on each side to hold the ends that show: the
+   * held end grows the head's side, the clipboard's end the tail's. */
   wings: { head: number; tail: number };
   /** The pill's short side. */
   thick: number;
@@ -43,9 +46,10 @@ export function endBadge(thick: number, count: number) {
 }
 
 /** The ends of the dock (`strip`) on `edge`, each a circle: the head before its first mark,
- * the tail after its last, the clipboard's end past the tail, or in its place
- * while the tail is empty. Where the screen has no room on one side, the
- * head and tail go to the other, the head always first. In notch mode they
+ * the tail after its last, and past each of them the held end and the
+ * clipboard's, or in its place while it is empty. Where the screen has no
+ * room on one side, they all go to the other: the head outward of the tail
+ * before the dock, and before it after the dock. In notch mode they
  * sit inside the notch, which grows sideways (`wings`) for the ones that
  * show. */
 export function dockEnds(
@@ -54,7 +58,7 @@ export function dockEnds(
   config: Pick<HUDConfig, "mode" | "simpleSize">,
   metrics: Pick<StripMetrics, "mark" | "padding">,
   screen: { width: number; height: number },
-  counts: { head: number; tail: number; clip?: number },
+  counts: { head: number; tail: number; clip?: number; held?: number },
 ): DockEndsGeometry {
   const notch = config.mode === "notch";
   const across = notch || edge === "top" || edge === "bottom";
@@ -68,7 +72,7 @@ export function dockEnds(
     : metrics.mark +
       2 * Math.max(3, Math.round(clamp(config.simpleSize, 20, 60) * 0.18));
   // Each end is a circle as thick as the dock.
-  const length = { head: thick, tail: thick, clip: thick };
+  const length = { head: thick, held: thick, tail: thick, clip: thick };
   // The circle's place across the dock: centred on the dock's own band, or
   // on a side edge's Simple panel, on its column of rings.
   const cross = across
@@ -77,22 +81,24 @@ export function dockEnds(
   const start = across ? strip.x : strip.y;
   const end = across ? strip.x + strip.width : strip.y + strip.height;
   const limit = across ? screen.width : screen.height;
+  const headShows = counts.head > 0;
+  const heldShows = (counts.held ?? 0) > 0;
   const tailShows = counts.tail > 0;
+  const onHeadSide = (headShows ? 1 : 0) + (heldShows ? 1 : 0);
   const onTailSide = (tailShows ? 1 : 0) + ((counts.clip ?? 0) > 0 ? 1 : 0);
-  const wings = {
-    head: counts.head > 0 ? length.head + WING_PADDING * 2 : 0,
-    tail: onTailSide
-      ? onTailSide * thick + (onTailSide - 1) * GAP + WING_PADDING * 2
-      : 0,
-  };
+  const wing = (ends: number) =>
+    ends ? ends * thick + (ends - 1) * GAP + WING_PADDING * 2 : 0;
+  const wings = { head: wing(onHeadSide), tail: wing(onTailSide) };
+  // The head keeps its place while it is empty.
+  const headRoom = Math.max(1, onHeadSide) * (thick + GAP);
   let along: Record<"head" | "tail", number>;
   if (notch) {
     along = {
-      head: start - (length.head + WING_PADDING * 2) / 2 - length.head / 2,
+      head: start - WING_PADDING - length.head,
       tail: end + WING_PADDING,
     };
-  } else if (start - GAP - length.head < 0) {
-    along = { head: end + GAP, tail: end + GAP + length.head + GAP };
+  } else if (start - headRoom < 0) {
+    along = { head: end + GAP, tail: end + GAP + headRoom };
   } else if (end + GAP + length.tail > limit) {
     along = {
       tail: start - GAP - length.tail,
@@ -101,20 +107,29 @@ export function dockEnds(
   } else {
     along = { head: start - GAP - length.head, tail: end + GAP };
   }
+  // The held end goes on outward from the head, or where it would be.
+  const held = !headShows
+    ? along.head
+    : along.head >= end
+      ? along.head + thick + GAP
+      : along.head - GAP - thick;
   // The clipboard's end goes on outward from the tail, or where it would be.
   const outward = along.tail >= end;
   const clip = !tailShows
     ? along.tail
     : outward
       ? along.tail + thick + GAP
-      : Math.min(along.tail, along.head) - GAP - thick;
-  const at: Record<EndSide, number> = { ...along, clip };
+      : Math.min(along.tail, along.head, heldShows ? held : along.head) -
+        GAP -
+        thick;
+  const at: Record<EndSide, number> = { ...along, held, clip };
   const rect = (side: EndSide): HUDRect =>
     across
       ? { x: at[side], y: cross, width: length[side], height: thick }
       : { x: cross, y: at[side], width: thick, height: length[side] };
   return {
     head: rect("head"),
+    held: rect("held"),
     tail: rect("tail"),
     clip: rect("clip"),
     wings: notch ? wings : { head: 0, tail: 0 },

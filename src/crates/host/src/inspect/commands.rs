@@ -6,10 +6,9 @@
 use super::{
     browser, clipboard, compose, content::Content, hosts, marking, shortcut, target, Inspect,
 };
-use crate::service::Service;
+use crate::held::messages;
 use agent_hud_messaging::UserTarget;
 use serde_json::Value;
-use std::sync::PoisonError;
 use tauri::Manager;
 
 #[tauri::command]
@@ -150,18 +149,4 @@ fn last_choice(app: &tauri::AppHandle) -> Value {
 
 fn rows<'a>(listing: &'a Value, key: &str) -> &'a [Value] {
     listing[key].as_array().map(Vec::as_slice).unwrap_or(&[])
-}
-
-fn messages(
-    app: &tauri::AppHandle,
-) -> Result<std::sync::Arc<crate::messages::AgentMessages>, String> {
-    let service = app.state::<Service>();
-    let backend = service
-        .backend
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    backend
-        .messages
-        .clone()
-        .ok_or_else(|| "Application data is loading".into())
 }

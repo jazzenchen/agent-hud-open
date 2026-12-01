@@ -4,7 +4,8 @@
 import { botKey } from "../bots/artwork";
 import type { HUDRect } from "../geometry";
 import type { HUDEdge } from "../model";
-import { PERSON, type HUDFlight } from "./flight-queue";
+import type { DockEndsGeometry } from "../ends/end-geometry";
+import { HELD, PERSON, type HUDFlight } from "./flight-queue";
 import {
   dockRoute,
   inward,
@@ -29,10 +30,25 @@ export interface Ends {
   route: ReturnType<typeof dockRoute>;
   sender: Element | null;
   receiver: Element | null;
+  /** Where a message that was not taken ends: the bubble's middle, and the
+   * way there from beside the receiver, unless the route leads there. */
+  home?: { into: Point; route?: ReturnType<typeof dockRoute> };
 }
 
+/** Where the dock's ends sit, shown or not, and how far they grow the notch. */
+export type FlightPlaces = Pick<DockEndsGeometry, "clip" | "held" | "wings">;
+
+const middle = (rect: HUDRect): Point => ({
+  x: rect.x + rect.width / 2,
+  y: rect.y + rect.height / 2,
+});
+
 /** Around the notch: from beside the sender's robot, under the notch, to beside the receiver's. */
-export function notchEnds(stage: NotchStage, flight: HUDFlight) {
+export function notchEnds(
+  stage: NotchStage,
+  flight: HUDFlight,
+  places: FlightPlaces,
+) {
   const size = craftSize(34);
   const below = (robot: Point) => ({
     x: robot.x,
@@ -42,7 +58,8 @@ export function notchEnds(stage: NotchStage, flight: HUDFlight) {
     ? [stage.left, stage.right]
     : [stage.right, stage.left];
   const start = below(from);
-  const end = below(to);
+  const into = middle(places.held);
+  const end = below(flight.to === HELD ? into : to);
   return {
     size,
     ends: {
@@ -53,19 +70,29 @@ export function notchEnds(stage: NotchStage, flight: HUDFlight) {
       route: notchRoute(start, end, stage.dip),
       sender: null,
       receiver: null,
+      home: flight.held
+        ? {
+            into,
+            route:
+              flight.to === HELD
+                ? undefined
+                : notchRoute(end, below(into), stage.dip),
+          }
+        : undefined,
     },
   };
 }
 
 /** On a dock: beside the sender's mark and the receiver's, both found where
- * the strip drew them. The person sends from the clipboard's end, or where it
- * sits (`clip`) when this HUD does not show it. */
+ * the strip drew them. The person's own words leave from the clipboard's
+ * end, and messages that wait for them come to and leave from the bubble:
+ * where these sit (`places`) when this HUD does not show them. */
 export function dockEnds(
   root: HTMLElement,
   flight: HUDFlight,
   strip: HUDRect,
   edge: HUDEdge,
-  clip?: HUDRect,
+  places: FlightPlaces,
 ) {
   const bounds = root.getBoundingClientRect();
   // The whole mark (its ring included), not the logo inside it.
@@ -77,13 +104,27 @@ export function dockEnds(
     ].find((element) => !element.closest("[data-hud-measurement]"));
     return logo?.closest<HTMLElement>(".hud-agent-mark") ?? logo ?? null;
   };
-  const person = flight.from === PERSON;
-  const sender = person
-    ? ([
-        ...root.querySelectorAll<HTMLElement>('.hud-dock-end[data-end="clip"]'),
-      ].find((element) => !element.closest("[data-hud-measurement]")) ?? null)
-    : mark(flight.from);
-  const receiver = mark(flight.to);
+  // An end of the dock that a flight names, and what shows of it.
+  const endOf = (name: string) =>
+    name === PERSON ? "clip" : name === HELD ? "held" : null;
+  const find = (name: string) => {
+    const end = endOf(name);
+    if (!end) return mark(name);
+    const shown = root.querySelectorAll<HTMLElement>(
+      `.hud-dock-end[data-end="${end}"]`,
+    );
+    return (
+      [...shown].find(
+        (element) => !element.closest("[data-hud-measurement]"),
+      ) ?? null
+    );
+  };
+  const placeOf = (name: string) => {
+    const end = endOf(name);
+    return end ? places[end] : strip;
+  };
+  const sender = find(flight.from);
+  const receiver = find(flight.to);
   // The clipboard's end sits off the strip: the receiver's strip, or the
   // HUD's own when the receiver is still to appear.
   const shelf = (
@@ -112,8 +153,9 @@ export function dockEnds(
       side: Math.max(rect.width, rect.height),
     };
   };
-  const from = box(sender, person && clip ? clip : strip);
-  const to = box(receiver);
+  // An end that pops in is smaller for a moment: its place is not.
+  const from = box(endOf(flight.from) ? null : sender, placeOf(flight.from));
+  const to = box(endOf(flight.to) ? null : receiver, placeOf(flight.to));
   const size = craftSize(from.side);
   const n = inward[edge];
   // Just outside the dock's inner edge, level with the mark.
@@ -136,6 +178,15 @@ export function dockEnds(
   };
   const start = beside(from);
   const end = beside(to);
+  const way = (a: Point, b: Point) =>
+    dockRoute(
+      a,
+      b,
+      edge,
+      { width: bounds.width, height: bounds.height },
+      size.width,
+    );
+  const bubble = box(null, places.held);
   return {
     size,
     ends: {
@@ -143,15 +194,15 @@ export function dockEnds(
       end,
       from: from.center,
       to: to.center,
-      route: dockRoute(
-        start,
-        end,
-        edge,
-        { width: bounds.width, height: bounds.height },
-        size.width,
-      ),
+      route: way(start, end),
       sender,
       receiver,
+      home: flight.held
+        ? {
+            into: bubble.center,
+            route: flight.to === HELD ? undefined : way(end, beside(bubble)),
+          }
+        : undefined,
     },
   };
 }

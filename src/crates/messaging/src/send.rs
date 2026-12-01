@@ -280,7 +280,7 @@ impl Messaging {
             // A reply the person has is a reply: its parent's recipient is
             // not asked for another.
             if let Some(parent) = &settles {
-                self.settle(parent, &message.id);
+                self.journal.settle(parent, &message.id);
             }
             let answer = receipt(&message, true);
             self.journal.add(message);

@@ -289,24 +289,14 @@ impl Messaging {
             self.finish_try(message, draft, language);
             return Ok(Value::Null);
         }
-        // What its recipient did not take waits for the person.
-        let channel = Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel);
-        let waits = match &draft {
-            Some(_) if for_sender(&delivered) => false,
-            Some(draft) if state == "refused" => {
-                let why = reason.map(|reason| words::held_because(language, reason));
-                self.hold(&mut message, draft, 1, why, language)
-            }
-            Some(draft) if state == "queued" && channel => {
-                self.follow_queued(&mut message, draft, language)
-            }
-            _ => false,
-        };
+        let waits = draft
+            .filter(|_| !held::for_sender(&delivered))
+            .is_some_and(|draft| self.keep(&mut message, &draft, language));
         let state = message.state.clone();
         let held = waits.then(|| message.id.clone());
         if state != "refused" {
             if let Some(parent) = settles.as_deref() {
-                self.settle(parent, &message.id);
+                self.journal.settle(parent, &message.id);
             }
         }
         let recipient = message.to.clone();
@@ -321,36 +311,6 @@ impl Messaging {
         }
         Ok(handed(answer))
     }
-
-    /// `parent` was answered by `reply`; a reply to a follow-up answers the
-    /// message it follows up as well.
-    pub(crate) fn settle(&mut self, parent: &str, reply: &str) {
-        let Some(parent) = self.journal.messages_mut().find(|m| m.id == parent) else {
-            return;
-        };
-        parent.answered = true;
-        parent.replied_by.get_or_insert_with(|| reply.to_owned());
-        if let Some(followed) = parent.follows.clone() {
-            if let Some(original) = self.journal.messages_mut().find(|m| m.id == followed) {
-                original.answered = true;
-                original.replied_by.get_or_insert_with(|| reply.to_owned());
-            }
-        }
-    }
-}
-
-/// Whether a message was turned down for what it says or asks for, before
-/// its client was asked: too long, a slash command, a model or a steer it
-/// takes none of. Only its sender can put that right, so it is told why and
-/// the person is not asked.
-fn for_sender(delivered: &Delivered) -> bool {
-    let (Delivered::Sent(Err(error)) | Delivered::Queued(Err(error), ..)) = delivered else {
-        return false;
-    };
-    matches!(
-        error.split('(').next(),
-        Some("InvalidInput" | "Rejected" | "Unsupported" | "IdentityConflict")
-    )
 }
 
 /// What `send` and `start` leave to their call.

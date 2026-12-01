@@ -21,6 +21,52 @@ pub(crate) fn plain(reason: &str) -> String {
         },
     }
 }
+/// What a sending call answered when it sent `message`, as it stands now;
+/// `waits` when the message waits for the user.
+pub(crate) fn receipt(message: &Message, waits: bool) -> Value {
+    let mut answer = json!({
+        "state": message.state,
+        "reason": message.reason,
+        "waitsForUser": waits,
+    });
+    if message.kind == Kind::Start {
+        answer["sessionId"] = match message.to.session_id.as_str() {
+            "" => Value::Null,
+            session => session.into(),
+        };
+    }
+    answer
+}
+
+/// What a sending call tells its agent: `delivered` true once Agent HUD
+/// handed the words over (queued, steered, or a session started with them),
+/// with a reason when they still wait for the client to open the session,
+/// false with the reason when nothing was sent, null with the reason when the
+/// client may have taken them without saying so. `waitsForUser` when the user
+/// has the message to send or cancel (`held`), so its sender does not send it
+/// again. A started session's id when known. When the other side answers is its own affair: nothing here waits
+/// for it or reads it.
+pub(crate) fn handed(result: Value) -> Value {
+    let delivered = match result["state"].as_str() {
+        Some("refused" | "held" | "cancelled") => Value::Bool(false),
+        Some("uncertain") => Value::Null,
+        _ => Value::Bool(true),
+    };
+    let mut answer = json!({ "delivered": delivered });
+    // A queued message that waits for its client to open the session says
+    // so, as a refused or uncertain one says why (Open #154).
+    if !result["reason"].is_null() {
+        answer["reason"] = result["reason"].clone();
+    }
+    if result["waitsForUser"] == true {
+        answer["waitsForUser"] = true.into();
+    }
+    if !result["sessionId"].is_null() {
+        answer["sessionId"] = result["sessionId"].clone();
+    }
+    answer
+}
+
 pub(crate) fn refused(reason: &str) -> Value {
     json!({"state":"refused","reason":reason})
 }

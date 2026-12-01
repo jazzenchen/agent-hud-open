@@ -1,9 +1,11 @@
-// A host's flight between two agents' marks (or from the person's clipboard
-// bubble to an agent's), told as a short story: an open
+// A host's flight between two agents' marks (or from or to one of the dock's
+// ends), told as a short story: an open
 // envelope pops up beside the sender and a letter slides in from its mark; the
 // flap closes and the envelope folds into a paper plane; it flies a looping
 // route, a dashed trail fading behind it; beside the receiver it unfolds and
-// opens, and the letter slides into the receiver's mark, which bounces.
+// opens, and the letter slides into the receiver's mark, which bounces. One
+// that was not taken turns round there instead, flies on to the bubble of
+// messages that wait for the person, and goes into it.
 // Around the notch, where agents have no marks, two robots peek out of small
 // wings at its sides and play the marks' part. Every part is a Web Animation
 // on elements that exist only while a flight is under way: idle, this draws
@@ -18,16 +20,23 @@ import {
 import type { BotCue } from "../bots/bot-state";
 import type { HUDRect } from "../geometry";
 import type { HUDEdge, HUDMode } from "../model";
-import { craftSize, dockEnds, notchEnds } from "./flight-ends";
-import { STORY, story, type Story } from "./flight-plan";
+import {
+  craftSize,
+  dockEnds,
+  notchEnds,
+  type FlightPlaces,
+} from "./flight-ends";
+import { story, type Story } from "./flight-plan";
 import { playFlight, type FlightPlan } from "./flight-play";
 import {
   FLIGHT_FRESHNESS_MS,
   FlightQueue,
+  HELD,
   type HUDFlightCommand,
   type Ride,
 } from "./flight-queue";
 import { notchStage } from "./flight-route";
+import { STORY } from "./flight-steps";
 import {
   Count,
   Envelope,
@@ -48,16 +57,17 @@ interface LayerProps {
   edge: HUDEdge;
   /** The notch around the notch; the dock's strip otherwise. */
   strip: HUDRect;
-  /** Where the clipboard's end sits on a dock, shown or not: the person's
-   * words leave from there. */
-  clipEnd?: HUDRect;
+  /** Where the dock's ends that flights use sit, shown or not. */
+  places: FlightPlaces;
+  /** These messages reached the bubble: it counts them now. */
+  onHeld: (ids: readonly string[]) => void;
   scene: RefObject<HTMLElement | null>;
   botLogos: boolean;
   reduceMotion: boolean;
   light: boolean;
 }
 
-export function FlightLayer({ flights, ...stage }: LayerProps) {
+export function FlightLayer({ flights, onHeld, ...stage }: LayerProps) {
   const queue = useRef(new FlightQueue());
   const seen = useRef(0);
   const [ride, setRide] = useState<Ride | null>(null);
@@ -78,7 +88,11 @@ export function FlightLayer({ flights, ...stage }: LayerProps) {
       ride={ride}
       {...stage}
       onDone={() => {
-        if (queue.current.finish(ride.id)) setRide(queue.current.current);
+        // What rode along since is on the queue's own.
+        const held = queue.current.current?.held ?? ride.held;
+        if (!queue.current.finish(ride.id)) return;
+        setRide(queue.current.current);
+        if (held.length) onHeld(held);
       }}
     />
   );
@@ -89,16 +103,33 @@ function FlightRun({
   mode,
   edge,
   strip,
-  clipEnd,
+  places,
   scene,
   botLogos,
   reduceMotion,
   light,
   onDone,
-}: Omit<LayerProps, "flights"> & { ride: Ride; onDone: () => void }) {
+}: Omit<LayerProps, "flights" | "onHeld"> & {
+  ride: Ride;
+  onDone: () => void;
+}) {
   const { flight, count } = ride;
   const notch = mode === "notch";
-  const stage = notch ? notchStage(strip) : null;
+  // The robots stand outside the ends that show, so the bubble a plane flies
+  // to or from stays in sight.
+  const bubble = Boolean(flight.held) || flight.from === HELD;
+  const { wings: grown } = places;
+  const stage = notch
+    ? notchStage(
+        bubble
+          ? {
+              ...strip,
+              x: strip.x - grown.head,
+              width: strip.width + grown.head + grown.tail,
+            }
+          : strip,
+      )
+    : null;
   // Around the notch the sender stands left or right for its whole chain.
   const leftSource = flight.fromLeft ? flight.from : flight.to;
   const rightSource = flight.fromLeft ? flight.to : flight.from;
@@ -134,8 +165,8 @@ function FlightRun({
   // and the craft's size are drawn from it).
   useLayoutEffect(() => {
     const measured = stage
-      ? notchEnds(stage, flight)
-      : dockEnds(scene.current!, flight, strip, edge, clipEnd);
+      ? notchEnds(stage, flight, places)
+      : dockEnds(scene.current!, flight, strip, edge, places);
     setSize(measured.size);
     const delay = notch ? STORY.enter : 0;
     const planned = reduceMotion
@@ -145,6 +176,7 @@ function FlightRun({
           from: measured.ends.from,
           to: measured.ends.to,
           falls: flight.falls,
+          home: measured.ends.home,
           delay,
         });
     setDashes(planned?.dashes ?? []);

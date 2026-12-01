@@ -2,9 +2,10 @@
 // Animation, all on one clock, and the flight lands once they have run.
 import type { RefObject } from "react";
 import type { BotCue } from "../bots/bot-state";
-import { STORY, stillStory, type Story } from "./flight-plan";
+import { stillStory, type Story } from "./flight-plan";
+import { STORY } from "./flight-steps";
 import type { Ends } from "./flight-ends";
-import type { HUDFlight } from "./flight-queue";
+import { HELD, type HUDFlight } from "./flight-queue";
 import type { NotchStage } from "./flight-route";
 
 const keep = { fill: "both", easing: "linear" } as const;
@@ -85,7 +86,7 @@ export function playFlight(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let length: number = STORY.still;
   if (!plan.story) {
-    const still = stillStory(flight.falls);
+    const still = stillStory(flight.falls || Boolean(flight.held));
     run(craft.current, still.first, { duration: STORY.still });
     run(second.current, still.second, { duration: STORY.still });
   } else {
@@ -223,6 +224,25 @@ export function playFlight(
         timer = setTimeout(
           () => setPuzzled({ event: "failed", at: performance.now() / 1000 }),
           s.landing,
+        );
+    } else if (flight.held) {
+      // The receiver shakes its head, and the plane turns round.
+      if (flight.to !== HELD)
+        run(
+          receiver,
+          [
+            { translate: "0 0" },
+            { translate: "-2px 0", offset: 0.2 },
+            { translate: "2px 0", offset: 0.45 },
+            { translate: "-1.5px 0", offset: 0.7 },
+            { translate: "0 0" },
+          ],
+          {
+            duration: 420,
+            delay: s.landing - 60,
+            easing: "ease-in-out",
+            fill: "none",
+          },
         );
     } else {
       // The receiver takes the letter in with a bounce.

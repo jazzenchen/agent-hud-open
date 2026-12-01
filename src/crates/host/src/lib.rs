@@ -16,6 +16,7 @@ mod coordinator;
 mod deepseek_plugin;
 mod demo;
 pub mod extension;
+mod held;
 mod hud;
 mod inspect;
 mod instance;
@@ -129,6 +130,7 @@ pub fn run_with_options(
                 hud::hud_drag_start,
                 hud::hud_text_focus,
                 inspect::inspect_request,
+                held::held_request,
                 auxiliary::hud_show_main,
                 auxiliary::quit_app,
                 auxiliary::open_statistics,

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STORY, stillStory, story } from "../src/scene/flight-plan.ts";
+import { easeInOut } from "../src/scene/flight-math.ts";
+import { stillStory, story } from "../src/scene/flight-plan.ts";
+import { STORY } from "../src/scene/flight-steps.ts";
 import { FlightQueue, type HUDFlight } from "../src/scene/flight-queue.ts";
 import {
   dockRoute,
@@ -53,6 +55,21 @@ test("one plane in the air; more of the same ride along as its count, others wai
   queue.finish(queue.current!.id);
   queue.finish(queue.current!.id);
   assert.equal(queue.current, null);
+});
+
+test("a plane keeps every message it brings to the bubble", () => {
+  const queue = new FlightQueue();
+  queue.add(flight());
+  assert.equal(queue.add(flight({ held: "a" })), false, "lands elsewhere");
+  queue.add(flight({ held: "b" }));
+  queue.add(flight());
+  assert.equal(queue.current?.count, 2, "the one delivered has its own");
+  assert.deepEqual(queue.current?.held, []);
+  queue.finish(queue.current!.id);
+  assert.deepEqual(queue.current?.held, ["a", "b"]);
+  queue.add(flight({ held: "c" }));
+  assert.deepEqual(queue.current?.held, ["a", "b", "c"]);
+  assert.equal(queue.current?.count, 3);
 });
 
 const unit = (point: Point) => {
@@ -296,4 +313,109 @@ test("a refused plane falls from halfway and bursts open; reduced motion only sh
     Math.max(...refused.second.map((frame) => frame.opacity as number)),
     0,
   );
+});
+
+const number = (value: unknown) => Number.parseFloat(String(value));
+/** How each part stands at `offset` of a story, between its keyframes. */
+const between = (
+  frames: Keyframe[],
+  offset: number,
+  read: (frame: Keyframe) => number,
+) => {
+  const next = frames.findIndex((frame) => frame.offset! >= offset);
+  const [a, b] = [frames[Math.max(0, next - 1)], frames[next]];
+  const span = b.offset! - a.offset!;
+  const share = span > 0 ? (offset - a.offset!) / span : 1;
+  return read(a) + (read(b) - read(a)) * share;
+};
+
+test("one that was not taken turns round in place, flies nose first and upright, and goes into the bubble", () => {
+  const bounds = { width: 300, height: 500 };
+  const into = { x: 284, y: 80 };
+  const beside = { x: 262, y: 80 };
+  for (const [from, to] of [
+    [184, 330],
+    [330, 184],
+    [184, 248],
+  ]) {
+    const start = { x: 262, y: from };
+    const end = { x: 262, y: to };
+    const back = dockRoute(end, beside, "right", bounds);
+    const told = story({
+      route: dockRoute(start, end, "right", bounds),
+      from: { x: 284, y: from },
+      to: { x: 284, y: to },
+      falls: false,
+      home: { into, route: back },
+    });
+    const name = `${from} to ${to}`;
+    for (const part of ["move", "turn", "mirror", "shape", "pop"] as const)
+      assertOrdered(`${name} ${part}`, told[part]);
+    for (const part of ["flap", "folds", "pocket", "letter"] as const)
+      assertOrdered(`${name} ${part}`, told[part]);
+    assert.equal(
+      told.length,
+      told.landing + STORY.turn + STORY.home + STORY.tuck,
+    );
+
+    // It stays beside the receiver while it turns round.
+    const at = (time: number) => time / told.length;
+    const x = (frame: Keyframe) => translate(frame).x;
+    const y = (frame: Keyframe) => translate(frame).y;
+    for (const time of [told.landing, told.landing + STORY.turn]) {
+      const offset = at(time);
+      assert.ok(Math.abs(between(told.move, offset, x) - end.x) < 1.5, name);
+      assert.ok(Math.abs(between(told.move, offset, y) - end.y) < 1.5, name);
+    }
+    // The drawing flips over, so it turns less than half round.
+    const flips = told.mirror.map((frame) => number(frame.scale));
+    assert.equal(flips[0], flips[1]);
+    assert.equal(flips.at(-1), -flips[0]);
+    const turned = (frame: Keyframe) => number(frame.rotate);
+    const spin =
+      between(told.turn, at(told.landing + STORY.turn), turned) -
+      between(told.turn, at(told.landing), turned);
+    assert.ok(Math.abs(spin) < 120, `${name} spins ${spin}`);
+
+    // On its way home its nose points where it flies: half a turn from the
+    // drawing's own heading when mirrored.
+    const way = measure(back);
+    const flipped = flips.at(-1)! < 0;
+    const home = told.turn.filter(
+      (frame) =>
+        frame.offset! > at(told.landing + STORY.turn) + 1e-4 &&
+        frame.offset! < at(told.length - STORY.tuck),
+    );
+    assert.ok(home.length > 20);
+    for (const frame of home) {
+      const time =
+        (frame.offset! * told.length - told.landing - STORY.turn) / STORY.home;
+      const { angle } = way.at(easeInOut(time));
+      const nose = turned(frame) + (flipped ? 180 : 0);
+      const off = (((nose - angle) % 360) + 540) % 360;
+      assert.ok(Math.abs(off - 180) < 2, `${name}: ${nose} for ${angle}`);
+    }
+    // Into the bubble: the last thing seen of it, still a plane.
+    const last = translate(told.move.at(-1)!);
+    assert.deepEqual([last.x, last.y], [into.x, into.y]);
+    assert.equal(told.pop.at(-1)?.opacity, 0);
+    assert.equal(told.folds.at(-1)?.opacity, 1);
+    assert.equal(told.letter.at(-1)?.opacity, 0, "no letter is delivered");
+  }
+});
+
+test("one that waits where it was flies straight into the bubble", () => {
+  const route = dockRoute({ x: 262, y: 300 }, { x: 262, y: 80 }, "right");
+  const told = story({
+    route,
+    from: { x: 284, y: 300 },
+    to: { x: 284, y: 80 },
+    falls: false,
+    home: { into: { x: 284, y: 80 } },
+  });
+  assertOrdered("move", told.move);
+  assert.equal(told.length, told.landing + STORY.tuck);
+  const flips = new Set(told.mirror.map((frame) => frame.scale));
+  assert.equal(flips.size, 1, "it never turns round");
+  assert.deepEqual(translate(told.move.at(-1)!), { x: 284, y: 80 });
 });

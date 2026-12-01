@@ -19,6 +19,7 @@
 //! is delivered or withdrawn.
 mod act;
 mod look;
+mod send;
 mod store;
 mod told;
 
@@ -28,6 +29,7 @@ pub(crate) use told::{Outcome, ToldStore};
 
 use super::*;
 use agent_hud_platform::delivery::undelivered;
+use deliver::Delivered;
 
 /// The bubble as a flight's end: where a message that was not taken goes,
 /// and where one the person sends comes from.
@@ -52,13 +54,35 @@ impl Messaging {
         let same = |a: &Party, b: &Party| {
             same_identity((&a.client, &a.session_id), (&b.client, &b.session_id))
         };
-        let mut rows = self.held.rows().iter().filter(|row| row.shown);
+        // One that went in is no reason to keep another back.
+        let has = |row: &&Held| row.shown && row.stage != Stage::TooLate;
+        let mut rows = self.held.rows().iter().filter(has);
         rows.find(|row| {
             same(&row.message.from, from)
                 && same(&row.message.to, to)
                 && row.text.trim() == text.trim()
         })
         .map(|row| &row.message)
+    }
+
+    /// Keeps what became of a delivery for the person, where it is theirs: a
+    /// message its recipient did not take. True when they see it now.
+    pub(crate) fn keep(
+        &mut self,
+        message: &mut Message,
+        draft: &Draft,
+        language: Language,
+    ) -> bool {
+        let channel = Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel);
+        match message.state.as_str() {
+            "refused" => {
+                let why = message.reason.clone();
+                let why = why.map(|reason| words::held_because(language, reason));
+                self.hold(message, draft, 1, why, language)
+            }
+            "queued" if channel => self.follow_queued(message, draft, language),
+            _ => false,
+        }
     }
 
     /// Keeps a message that did not go in for the person. `tries`: how many
@@ -72,16 +96,19 @@ impl Messaging {
         reason: Option<String>,
         language: Language,
     ) -> bool {
-        // Refused as far as the sender was told, but did nothing get it?
-        let stage = if tries == 0 || self.proven_unsent(message) {
-            Stage::Parked
-        } else {
-            Stage::Unsure
-        };
         let before = (message.state.clone(), message.reason.clone());
-        let told = words::held(language, reason.as_deref().unwrap_or_default());
-        message.state = "held".into();
-        message.reason = Some(told);
+        // Refused, as its receipt reads, but did nothing get it? Its sender
+        // hears the same as the person.
+        let (stage, reason) = if tries == 0 || self.proven_unsent(message) {
+            let why = reason.as_deref().unwrap_or_default();
+            message.state = "held".into();
+            message.reason = Some(words::held(language, why));
+            (Stage::Parked, reason)
+        } else {
+            message.state = "uncertain".into();
+            message.reason = Some(words::held_unsure(language));
+            (Stage::Unsure, message.reason.clone())
+        };
         let row = Held {
             message: message.clone(),
             text: draft.text.clone(),
@@ -161,12 +188,7 @@ impl Messaging {
     /// Whether a message still waits for a look: it is in a channel, being
     /// withdrawn or sent, or its sender is still to be told.
     pub fn holding(&self) -> bool {
-        !self.told.is_empty()
-            || self
-                .held
-                .rows()
-                .iter()
-                .any(|row| !matches!(row.stage, Stage::Parked | Stage::Unsure))
+        !self.told.is_empty() || self.held.rows().iter().any(|row| !row.stage.rests())
     }
 
     /// Changes whenever what the person is shown may have: for the host to
@@ -181,4 +203,18 @@ fn never_tried(receipt: &delivery::Receipt) -> bool {
     let reason = receipt.reason.as_deref().unwrap_or_default();
     let kind = reason.split('(').next().unwrap_or_default();
     receipt.state == DeliveryState::Failed && matches!(kind, "Unsupported" | "InvalidInput")
+}
+
+/// Whether a message was turned down for what it says or asks for, before
+/// its client was asked: too long, a slash command, a model or a steer it
+/// takes none of. Only its sender can put that right, so it is told why and
+/// the person is not asked.
+pub(crate) fn for_sender(delivered: &Delivered) -> bool {
+    let (Delivered::Sent(Err(error)) | Delivered::Queued(Err(error), ..)) = delivered else {
+        return false;
+    };
+    matches!(
+        error.split('(').next(),
+        Some("InvalidInput" | "Rejected" | "Unsupported" | "IdentityConflict")
+    )
 }

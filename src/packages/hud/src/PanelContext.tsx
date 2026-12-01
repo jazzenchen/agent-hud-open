@@ -20,6 +20,8 @@ import type {
   StatisticsResponse,
 } from "@agent-hud/protocol";
 import type {
+  HeldAction,
+  HeldView,
   InspectSendResult,
   InspectTarget,
   InspectTargets,
@@ -41,6 +43,14 @@ export interface InspectServices {
   /** Opens picture `id` in the markup window, to draw on and pin comments. */
   markPicture(id: string): Promise<unknown>;
   send(target: InspectTarget): Promise<InspectSendResult>;
+}
+/** The host's side of the bubble of messages that wait for the person:
+ * every screen's HUD hears each change through `subscribe`. */
+export interface HeldServices {
+  state(): Promise<HeldView>;
+  subscribe(listener: (view: HeldView) => void): () => void;
+  /** Answers what waits after it; rejects with why it could not be done. */
+  act(id: string, action: HeldAction): Promise<HeldView>;
 }
 /** What a panel section asks Core. */
 export type PanelQueryMethod =
@@ -85,6 +95,8 @@ export interface PanelServices {
   ends?: EndsLink;
   /** The clipboard bubble's window, kept by the host for every screen. */
   inspect?: InspectServices;
+  /** The messages between agents that wait for the person. */
+  held?: HeldServices;
   draft?: {
     unsaved: boolean;
     /** What waits: this display's own layout or the shared one, a HUD style, the app's settings. */

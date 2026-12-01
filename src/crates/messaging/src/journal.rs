@@ -211,6 +211,21 @@ impl Journal {
         self.messages.retain(|kept| kept.id != message.id);
         self.add(message);
     }
+    /// `parent` was answered by `reply`; a reply to a follow-up answers the
+    /// message it follows up as well.
+    pub fn settle(&mut self, parent: &str, reply: &str) {
+        let Some(parent) = self.messages.iter_mut().find(|m| m.id == parent) else {
+            return;
+        };
+        parent.answered = true;
+        parent.replied_by.get_or_insert_with(|| reply.to_owned());
+        if let Some(followed) = parent.follows.clone() {
+            if let Some(original) = self.messages.iter_mut().find(|m| m.id == followed) {
+                original.answered = true;
+                original.replied_by.get_or_insert_with(|| reply.to_owned());
+            }
+        }
+    }
     pub fn messages_mut(&mut self) -> impl Iterator<Item = &mut Message> {
         self.messages.iter_mut()
     }

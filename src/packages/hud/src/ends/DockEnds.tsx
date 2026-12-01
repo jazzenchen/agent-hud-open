@@ -93,9 +93,9 @@ export function DockEnds({
     if (nativePointer || !element) return;
     const over = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      const side = target?.closest<HTMLElement>(".hud-dock-end")?.dataset.end;
-      if (side === "head" || side === "tail" || side === "clip")
-        setHovered(side);
+      const end = target?.closest<HTMLElement>(".hud-dock-end")?.dataset.end;
+      const side = END_SIDES.find((name) => name === end);
+      if (side) setHovered(side);
       else if (target?.closest(".hud-resting-strip") && !(notch && cardVisible))
         setHovered(null);
     };

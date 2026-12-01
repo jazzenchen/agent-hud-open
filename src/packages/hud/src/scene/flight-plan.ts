@@ -2,100 +2,30 @@
 // keyframe of its story (an envelope packed beside the sender, folded into a
 // paper plane, flown, unfolded beside the receiver and delivered), handed to
 // Web Animations whole. Nothing here runs per frame.
+import { flipped, flyHome, type Home } from "./flight-home.ts";
+import {
+  easeInOut,
+  easeInOutInverse,
+  fix,
+  px,
+  round,
+  unwrap,
+} from "./flight-math.ts";
 import { measure, type Cubic, type Point } from "./flight-route.ts";
-
-/** The story's steps, in milliseconds. */
-export const STORY = {
-  /** Around the notch, the robots come out first. */
-  enter: 320,
-  /** An open envelope pops up beside the sender; a letter slides in. */
-  pack: 500,
-  /** The flap closes and the envelope folds into a paper plane. */
-  fold: 600,
-  /** In the air, a dashed trail behind it. */
-  fly: 1500,
-  /** Beside the receiver it unfolds into the envelope and opens. */
-  unfold: 600,
-  /** The letter slides into the receiver, which bounces; the envelope fades. */
-  deliver: 600,
-  /** A refused one drops from halfway and bursts open. */
-  fall: 700,
-  /** Around the notch, the robots go back in. */
-  leave: 300,
-  /** Reduced motion: an envelope fades in by each side in turn. */
-  still: 1800,
-} as const;
-
-/** CSS ease-in-out (cubic-bezier(0.42, 0, 0.58, 1)) as a function of time. */
-export function easeInOut(time: number): number {
-  const curve = (s: number, p1: number, p2: number) =>
-    3 * (1 - s) * (1 - s) * s * p1 + 3 * (1 - s) * s * s * p2 + s * s * s;
-  let low = 0;
-  let high = 1;
-  for (let index = 0; index < 30; index++) {
-    const s = (low + high) / 2;
-    if (curve(s, 0.42, 0.58) < time) low = s;
-    else high = s;
-  }
-  return curve((low + high) / 2, 0, 1);
-}
-
-/** The time at which ease-in-out has gone `progress` of the way. */
-export function easeInOutInverse(progress: number): number {
-  let low = 0;
-  let high = 1;
-  for (let index = 0; index < 30; index++) {
-    const time = (low + high) / 2;
-    if (easeInOut(time) < progress) low = time;
-    else high = time;
-  }
-  return (low + high) / 2;
-}
-
-const round = (value: number) => Math.round(value * 10) / 10;
-const fix = (value: number) => Math.round(value * 10000) / 10000;
-const px = (point: Point) => `${round(point.x)}px ${round(point.y)}px`;
-/** An angle turned by whole turns to be nearest `near`, so a rotation never
- * takes the long way round. */
-const unwrap = (angle: number, near: number) =>
-  angle + 360 * Math.round((near - angle) / 360);
-
-/** The paper plane, nose to the right, in percent of the craft's box: the
- * classic one seen from three quarters, as a line drawing. Its outline, from
- * the fold where the wings meet: the upper wing's tail, the nose, the lower
- * wing's tail, and the keel's two corners. */
-const PLANE_OUTLINE = [
-  [22.5, 37.8],
-  [0, 0],
-  [100, 50],
-  [23.8, 100],
-  // On the straight line from the fold to the lower wing's tail.
-  [23.3, 77.1],
-  [4, 76.3],
-] as const;
-/** The envelope and the plane as clip paths with the same six points, so one
- * can fold into the other; each envelope corner goes to the plane's point
- * nearest it, so the outline never crosses itself on the way. */
-export const ENVELOPE =
-  "polygon(0% 0%, 50% 0%, 100% 0%, 100% 100%, 50% 100%, 0% 100%)";
-export const PLANE = `polygon(${PLANE_OUTLINE.map(([x, y]) => `${x}% ${y}%`).join(", ")})`;
-/** The plane as an SVG drawing (in a 100 by 100 box): its outline, and the
- * creases from the fold to the nose and down to the keel. */
-export const PLANE_POINTS = PLANE_OUTLINE.map(([x, y]) => `${x},${y}`).join(
-  " ",
-);
-export const PLANE_CREASES = "M22.5 37.8L100 50M22.5 37.8L23.3 77.1";
+import { ENVELOPE, PLANE } from "./flight-shapes.ts";
+import { STORY } from "./flight-steps.ts";
 
 /** Every keyframe list of one flight's story, all on one clock (`length` ms). */
 export interface Story {
   length: number;
-  /** When the plane takes off and when it lands or falls, for marks and robots. */
+  /** When the plane takes off and when it lands, turns round or falls, for
+   * marks and robots. */
   takeoff: number;
   landing: number;
   /** The craft: where it is, which way it points, its outline, size and opacity. */
   move: Keyframe[];
   turn: Keyframe[];
-  /** Drawn mirrored (setting off leftwards) or not, for the whole flight. */
+  /** Drawn mirrored (setting off leftwards) or not; turning round flips it. */
   mirror: Keyframe[];
   shape: Keyframe[];
   pop: Keyframe[];
@@ -120,12 +50,15 @@ export function story({
   from,
   to,
   falls,
+  home,
   delay = 0,
 }: {
   route: readonly Cubic[];
   from: Point;
   to: Point;
   falls: boolean;
+  /** It ends in the bubble instead. */
+  home?: Home;
   /** The robots' entrance around the notch. */
   delay?: number;
 }): Story {
@@ -138,7 +71,13 @@ export function story({
   const flown = falls ? STORY.fly * 0.55 : STORY.fly;
   const landing = takeoff + flown;
   const unfolded = landing + STORY.unfold;
-  const length = falls ? landing + STORY.fall : unfolded + STORY.deliver;
+  const turned = landing + (home?.route ? STORY.turn : 0);
+  const arrived = turned + (home?.route ? STORY.home : 0);
+  const length = home
+    ? arrived + STORY.tuck
+    : falls
+      ? landing + STORY.fall
+      : unfolded + STORY.deliver;
   const o = (time: number) => fix(time / length);
   const takeoffAngle = unwrap(start.angle, 0);
   // A plane setting off leftwards is drawn mirrored, so the envelope folds
@@ -181,10 +120,9 @@ export function story({
       rotate: `${round(shown(angle))}deg`,
     })),
   ];
-  const flip = (mirror: boolean) => (mirror ? "-1 1" : "1 1");
   const mirror: Keyframe[] = [
-    { offset: 0, scale: flip(mirrored) },
-    { offset: o(landing), scale: flip(mirrored) },
+    { offset: 0, scale: flipped(mirrored) },
+    { offset: o(landing), scale: flipped(mirrored) },
   ];
   const shape: Keyframe[] = [
     { offset: 0, clipPath: ENVELOPE },
@@ -229,24 +167,40 @@ export function story({
   // A dash every 12 points of the way flown, behind the plane: shown as it
   // passes (the easing inverted: when the plane is there), gone 0.6 s later.
   const dashes: Story["dashes"] = [];
-  const count = Math.min(40, Math.floor((measured.length * reach) / 12));
-  for (let index = 1; index < count; index++) {
-    const fraction = (index / count) * reach;
-    const { point, angle } = measured.at(fraction);
-    const passes = takeoff + flown * easeInOutInverse(fraction / reach);
-    dashes.push({
-      translate: px(point),
-      rotate: `${round(angle)}deg`,
-      frames: [
-        { offset: 0, opacity: 0 },
-        { offset: o(passes), opacity: 0 },
-        { offset: o(Math.min(length, passes + 60)), opacity: 0.8 },
-        { offset: o(Math.min(length, passes + 650)), opacity: 0 },
-        { offset: 1, opacity: 0 },
-      ],
-    });
-  }
-  if (falls) {
+  const trail = (
+    way: ReturnType<typeof measure>,
+    reach: number,
+    from: number,
+    during: number,
+  ) => {
+    const count = Math.min(40, Math.floor((way.length * reach) / 12));
+    for (let index = 1; index < count; index++) {
+      const fraction = (index / count) * reach;
+      const { point, angle } = way.at(fraction);
+      const passes = from + during * easeInOutInverse(fraction / reach);
+      dashes.push({
+        translate: px(point),
+        rotate: `${round(angle)}deg`,
+        frames: [
+          { offset: 0, opacity: 0 },
+          { offset: o(passes), opacity: 0 },
+          { offset: o(Math.min(length, passes + 60)), opacity: 0.8 },
+          { offset: o(Math.min(length, passes + 650)), opacity: 0 },
+          { offset: 1, opacity: 0 },
+        ],
+      });
+    }
+  };
+  trail(measured, reach, takeoff, flown);
+  if (home) {
+    flyHome(
+      { move, turn, mirror, shape, flap, folds, pocket, pop },
+      home,
+      { o, turned, arrived, samples },
+      { heading: shown(rest.angle), mirrored },
+    );
+    if (home.route) trail(measure(home.route), 1, turned, STORY.home);
+  } else if (falls) {
     // It noses down from halfway, bursts back into an open envelope and fades.
     const drop = (dx: number, dy: number) => ({
       x: rest.point.x + dx,
@@ -350,7 +304,7 @@ export function story({
       { offset: 1, translate: px(to), scale: "0.3", opacity: 0 },
     );
   }
-  if (falls)
+  if (falls || home)
     letter.push({
       offset: 1,
       translate: px(start.point),
@@ -375,9 +329,10 @@ export function story({
   };
 }
 /** Reduced motion: no flight. A closed envelope fades in beside the sender and
- * out again, then an open one beside the receiver; a refused one only shows
- * the sender's, open. Keyframes for the craft's two showings (`first`, `second`). */
-export function stillStory(falls: boolean): {
+ * out again, then an open one beside the receiver; one that was not taken
+ * (`alone`) only shows the sender's. Keyframes for the craft's two showings
+ * (`first`, `second`). */
+export function stillStory(alone: boolean): {
   first: Keyframe[];
   second: Keyframe[];
 } {
@@ -389,7 +344,7 @@ export function stillStory(falls: boolean): {
     { offset: to, opacity: 0 },
     { offset: 1, opacity: 0 },
   ];
-  return falls
+  return alone
     ? { first: show(0, 0.6), second: [{ opacity: 0 }, { opacity: 0 }] }
     : { first: show(0, 0.5), second: show(0.45, 0.95) };
 }

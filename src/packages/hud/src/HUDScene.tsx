@@ -33,7 +33,8 @@ import { useHeldFrame } from "./scene/useHeldFrame";
 import { MeasuringCopy } from "./scene/MeasuringCopy";
 import { DockEnds } from "./ends/DockEnds";
 import { useDockEnds } from "./ends/useDockEnds";
-import { useClipEnd, useInspectView } from "./inspect/useClipEnd";
+import { useEndPanels } from "./ends/useEndPanels";
+import { useInspectView } from "./inspect/useClipEnd";
 import { RestingStrip } from "./scene/RestingStrip";
 import { useRest } from "./scene/useRest";
 import { HoverFloor, SceneBackdrop } from "./scene/SceneFloors";
@@ -199,7 +200,10 @@ export function HUDScene({
     collapse,
   });
   const open = hover.open || holdActive;
-  const clip = useClipEnd(config, ends.hovered, open, inspected);
+  const panels = useEndPanels(config, ends.hovered, open, inspected, {
+    flights,
+    sessions: snapshot.sessions,
+  });
 
   const safeSceneHeight = Math.max(180, height);
   const screen = { width, height: safeSceneHeight };
@@ -244,19 +248,18 @@ export function HUDScene({
     vendors,
     snapshot.settings.quotaDisplay,
   );
-  const { requests, news, request, event, glowFlash, inUsagePanel, endCounts } =
-    useSceneAlerts({
-      snapshot,
-      config,
-      vendors,
-      held: pointerInside || typing,
-      silenced: glowHidden || Boolean(snapshot.status?.paused),
-      underPointer,
-      open,
-      ends: { ...ends, clipOpen: clip.viewing },
-    });
-  const endView = clip.viewing ? "clip" : news.ends.view;
-  const counts = { ...endCounts, clip: clip.shown ? 1 : 0 };
+  const alerts = useSceneAlerts({
+    snapshot,
+    config,
+    vendors,
+    held: pointerInside || typing,
+    silenced: glowHidden || Boolean(snapshot.status?.paused),
+    underPointer,
+    open,
+    ends: { ...ends, panels },
+  });
+  const { requests, news, request, event, glowFlash, inUsagePanel } = alerts;
+  const { endView, counts } = alerts;
 
   const {
     edge,
@@ -404,17 +407,13 @@ export function HUDScene({
   const { panelBody, measured } = useScenePanel({
     snapshot,
     config,
-    clip,
+    panels,
     light,
     handoff,
-    requests,
-    request,
-    event,
-    news,
+    ...alerts,
     decide: onRequestDecision,
     openSettings,
     onStats: showPanelStats,
-    inUsagePanel,
     open,
     pinned,
     phase: state.phase,
@@ -570,7 +569,7 @@ export function HUDScene({
             geometry={endRects}
             counts={counts}
             fade={news.ends.fade}
-            clip={clip}
+            clip={panels.clip}
             config={config}
             edge={edge}
             strip={strip}
@@ -591,11 +590,11 @@ export function HUDScene({
             forceOpen={forceOpen}
           />
           <FlightLayer
-            flights={config.hidesFlights ? undefined : flights}
+            {...panels.flight}
             mode={config.mode}
             edge={edge}
             strip={strip}
-            clipEnd={endRects.clip}
+            places={endRects}
             scene={scene}
             botLogos={config.botLogos}
             reduceMotion={reduceMotion}

@@ -59,6 +59,10 @@ impl CodexTransport for Codex {
         if steer && self.2.load(AtomicOrdering::SeqCst) {
             return Err(delivery::Failure::Unavailable("Native owner socket".into()));
         }
+        // An app that does not answer in time may have taken it.
+        if request.text.contains("a slow app") {
+            return Err(delivery::Failure::TimedOut);
+        }
         if steer && self.1.load(AtomicOrdering::SeqCst) {
             return Err(delivery::Failure::Rejected(
                 delivery::NO_TURN_TO_STEER.into(),

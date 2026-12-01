@@ -4,12 +4,13 @@ import { glowAlert } from "../glow-alert";
 import { useIslandNews } from "../IslandNews";
 import { vendorKey, type HUDConfig, type HUDVendor } from "../model";
 import type { EndSide } from "../ends/end-geometry";
+import type { EndPanels } from "../ends/useEndPanels";
 import type { ParkedCard } from "../ends/end-queue";
 
 /** The island alert on show (a request or an event) and those queued behind
  * it, whether it sits inside the open usage panel, and the rim's flash for it.
- * An end whose panel is open shows what waits there instead; `endCounts` is
- * how many each end shows, leaving out cards still flying to it. */
+ * An end whose panel is open (`endView`) shows what waits there instead;
+ * `counts` is how many each end shows, leaving out cards still flying to it. */
 export function useSceneAlerts({
   snapshot,
   config,
@@ -31,8 +32,8 @@ export function useSceneAlerts({
   ends: {
     /** The end the pointer is on. */
     hovered: EndSide | null;
-    /** The clipboard's window shows in the panel. */
-    clipOpen?: boolean;
+    /** The ends with a panel of their own. */
+    panels: Pick<EndPanels, "view" | "counts">;
     onPark: (card: ParkedCard, source: string) => void;
     arriving: ReadonlySet<string>;
   };
@@ -75,7 +76,8 @@ export function useSceneAlerts({
     parked.view === "head"
       ? parked.head
       : allRequests.filter((r) => !parked.head.some((h) => h.id === r.id));
-  const endCounts = {
+  const counts: Record<EndSide, number> = {
+    ...ends.panels.counts,
     head: parked.head.filter((r) => !ends.arriving.has(r.id)).length,
     tail: config.hidesMessages
       ? 0
@@ -116,7 +118,7 @@ export function useSceneAlerts({
   const inUsagePanel = Boolean(
     open &&
     !parked.view &&
-    !ends.clipOpen &&
+    !ends.panels.view &&
     !request &&
     event &&
     allowsInlineUsageAlert &&
@@ -129,6 +131,7 @@ export function useSceneAlerts({
     event,
     glowFlash,
     inUsagePanel,
-    endCounts,
+    endView: ends.panels.view ?? parked.view,
+    counts,
   };
 }

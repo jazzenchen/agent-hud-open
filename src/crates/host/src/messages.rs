@@ -19,11 +19,13 @@ use serde_json::Value;
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::PathBuf,
+    sync::atomic::AtomicU64,
     sync::{mpsc, Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError, Weak},
     thread::JoinHandle,
     time::{Duration, Instant, SystemTime},
 };
 
+mod held;
 mod own;
 use own::own_delivery;
 
@@ -55,6 +57,10 @@ pub(crate) struct AgentMessages {
     backend: Weak<Fair<Backend>>,
     published: Published,
     looks: Mutex<Option<(mpsc::Sender<()>, JoinHandle<()>)>>,
+    app: tauri::AppHandle,
+    /// What waits for the person as the HUD last heard it
+    /// (`Messaging::held_revision`).
+    held_heard: AtomicU64,
 }
 
 impl AgentMessages {
@@ -102,6 +108,8 @@ impl AgentMessages {
             backend,
             published,
             looks: Mutex::new(None),
+            app: app.clone(),
+            held_heard: AtomicU64::new(0),
         });
         let (stop, stopped) = mpsc::channel::<()>();
         let looker = Arc::downgrade(&owner);
@@ -144,7 +152,10 @@ impl AgentMessages {
         let mut messaging = self.lock();
         loop {
             match messaging.begin(params, &host, now) {
-                Step::Answer(answer) => return answer,
+                Step::Answer(answer) => {
+                    self.tell_held(&mut messaging, &host);
+                    return answer;
+                }
                 Step::Wait => {
                     messaging = self
                         .delivered
@@ -154,8 +165,10 @@ impl AgentMessages {
                 Step::Deliver(pending) => {
                     drop(messaging);
                     let delivered = deliver(&pending, now);
-                    let answer = self.lock().finish(*pending, delivered);
+                    let mut messaging = self.lock();
+                    let answer = messaging.finish(*pending, delivered);
                     self.delivered.notify_all();
+                    self.tell_held(&mut messaging, &host);
                     return answer;
                 }
             }
@@ -191,6 +204,7 @@ impl AgentMessages {
 
     /// The 5-second look: the host's own senders' receipts and moves, and
     /// the messages that still wait for something while the group is on.
+    /// While it is off, only those that wait for the person.
     /// While a call holds the messages (a slow send, say), this round is
     /// skipped rather than waited for; the next comes 5 seconds later.
     fn look(self: &Arc<Self>) {
@@ -204,15 +218,13 @@ impl AgentMessages {
         let Ok(snapshot) = self.snapshot() else {
             return;
         };
-        if !Preferences::read(&snapshot["settings"]).enabled {
-            return;
-        }
+        let on = Preferences::read(&snapshot["settings"]).enabled;
         let mut messaging = match self.messaging.try_lock() {
             Ok(messaging) => messaging,
             Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(TryLockError::WouldBlock) => return,
         };
-        if !messaging.waiting() {
+        if !(messaging.holding() || on && messaging.waiting()) {
             return;
         }
         let query = self.query_until(Some(Instant::now() + LOOK_WAIT));
@@ -223,6 +235,7 @@ impl AgentMessages {
         };
         let now = chrono::Utc::now().timestamp_millis();
         let planned = messaging.plan_maintenance(&host, now);
+        self.tell_held(&mut messaging, &host);
         drop(messaging);
         if planned.is_empty() {
             return;
@@ -231,6 +244,7 @@ impl AgentMessages {
         hand_over(planned, now, deliver, move |pending, delivered| {
             let _ = owner.lock().finish(pending, delivered);
             owner.delivered.notify_all();
+            let _ = owner.held(None);
         });
     }
 
