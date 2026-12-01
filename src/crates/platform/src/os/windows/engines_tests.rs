@@ -94,6 +94,7 @@ fn executable_dirs_and_versions_cover_windows_package_managers_and_agy() {
     ]);
     let dirs = executable_dirs(home, &env);
     for expected in [
+        home.join("AppData/Local/agy/bin"),
         home.join("nvm4w"),
         home.join("volta/bin"),
         home.join("fnm/current"),

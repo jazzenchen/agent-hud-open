@@ -2,7 +2,7 @@ use super::super::merge::timestamp;
 use super::*;
 use crate::access::{Basis, By, Closed};
 use crate::account::fake::FakeHost;
-use crate::account::{account_id, legacy_account, legacy_unresolved};
+use crate::account::{account_id, legacy_account, legacy_unresolved, Occasion};
 use crate::Os;
 use chrono::Utc;
 
@@ -71,23 +71,108 @@ fn agent_hud_reads_only_the_status_line() {
     assert!(!host.read.borrow().contains(&SIGN_IN.into()));
 }
 
+/// The status line and `/usage` open; the service and the sign-in closed.
+static NO_SERVICE: [Closed; 1] = [Closed {
+    agent: "antigravity",
+    uses: &[Use::LocalService, Use::SavedSignIn],
+    by: &[By::Here, By::Remote, By::Agent],
+    basis: Basis::Terms,
+    policy: "",
+    about: None,
+    checked: "",
+}];
+
 #[test]
 fn with_only_its_command_open_the_cli_is_found_without_the_service() {
-    static NO_SERVICE: [Closed; 1] = [Closed {
-        agent: "antigravity",
-        uses: &[Use::LocalService, Use::SavedSignIn],
-        by: &[By::Here, By::Remote, By::Agent],
-        basis: Basis::Terms,
-        policy: "",
-        about: None,
-        checked: "",
-    }];
-    let host = everything_there();
+    for os in [Os::MacOs, Os::Windows, Os::Linux] {
+        let mut host = everything_there();
+        host.os = os;
+        host.occasion = Occasion::Start;
+        let reading = read_with(&host, Access::of(&NO_SERVICE)).unwrap();
+        assert_eq!(reading.quotas[0]["usedPercent"], 75.0);
+        let account = reading.account.unwrap();
+        assert_eq!(account["label"], "Antigravity CLI");
+        assert_eq!(account["identity"], "local-home");
+        assert_eq!(account["readBy"], json!([ANTIGRAVITY_CLI]));
+        assert_eq!(reading.notice, None);
+        assert_eq!(host.started.borrow().len(), 1);
+        assert!(!host.read.borrow().contains(&SIGN_IN.into()));
+    }
+}
+
+#[test]
+fn the_command_never_runs_on_the_schedule_or_beside_a_status_line_report() {
+    let open = Access::of(&NO_SERVICE);
+    let mut host = everything_there();
+    let reading = read_with(&host, open).unwrap();
+    assert!(reading.account.is_none() && reading.quotas.is_empty());
+    assert!(host.started.borrow().is_empty());
+    // A report is the reading whoever asks, however old it is.
+    host.account_reports.insert(
+        "antigravity".into(),
+        vec![json!({
+            "observedAt":"2026-11-25T08:00:00Z",
+            "email":"me@example.com",
+            "quota":{"gemini-5h":{"remaining_fraction":0.5}},
+        })],
+    );
+    for occasion in [Occasion::Asked, Occasion::Start, Occasion::Schedule] {
+        host.occasion = occasion;
+        let reading = read_with(&host, open).unwrap();
+        assert_eq!(reading.account.unwrap()["label"], "me@example.com");
+        assert!(host.started.borrow().is_empty(), "{occasion:?}");
+    }
+}
+
+#[test]
+fn with_nothing_read_the_notice_says_what_would_read_it() {
+    let notice = |host: &FakeHost| {
+        let reading = read_with(host, Access::of(&NO_SERVICE)).unwrap();
+        reading.notice.unwrap()
+    };
+    // The CLI without a status line: connect it, or refresh.
+    let mut host = everything_there();
+    assert!(notice(&host).starts_with("Connect the Antigravity CLI"));
+    assert!(notice(&host).contains("or refresh in Agent HUD"));
+    // Connected, with no report yet; and Windows, where it can't connect.
+    let refresh = "Refresh in Agent HUD to read Antigravity's quota.";
+    host.account_homes
+        .insert("antigravity".into(), vec!["/u/settings.json".into()]);
+    assert_eq!(notice(&host), refresh);
+    let mut windows = everything_there();
+    windows.os = Os::Windows;
+    assert_eq!(notice(&windows), refresh);
+    // No CLI, on any system, even when the person asks.
+    for os in [Os::MacOs, Os::Windows, Os::Linux] {
+        let mut host = everything_there();
+        host.os = os;
+        host.occasion = Occasion::Asked;
+        host.executables.clear();
+        assert!(notice(&host).contains("its CLI, which wasn't found"));
+        assert!(host.started.borrow().is_empty());
+    }
+}
+
+#[test]
+fn the_desktop_ides_launcher_is_not_run_as_the_cli() {
+    for (program, text) in [
+        ("/ide/bin/agy", "#!/usr/bin/env bash\n"),
+        ("/ide/bin/antigravity", ""),
+        (r"C:\ide\bin\agy.cmd", "@echo off\r\n"),
+    ] {
+        let mut host = everything_there().file(program, text);
+        host.executables.insert("agy".into(), program.into());
+        host.occasion = Occasion::Asked;
+        let reading = read_with(&host, Access::of(&NO_SERVICE)).unwrap();
+        assert!(reading.notice.unwrap().contains("wasn't found"));
+        assert!(host.started.borrow().is_empty(), "{program}");
+    }
+    let program = r"C:\Users\me\AppData\Local\agy\bin\agy.exe";
+    let mut host = everything_there().file(program, "MZ");
+    host.executables.insert("agy".into(), program.into());
+    host.occasion = Occasion::Asked;
     let reading = read_with(&host, Access::of(&NO_SERVICE)).unwrap();
-    assert_eq!(reading.quotas[0]["usedPercent"], 75.0);
-    assert_eq!(reading.account.unwrap()["label"], "Antigravity CLI");
-    assert_eq!(host.started.borrow().len(), 1);
-    assert!(!host.read.borrow().contains(&SIGN_IN.into()));
+    assert!(reading.account.is_some());
 }
 
 fn status_body() -> Value {
@@ -251,6 +336,7 @@ fn a_tokenless_running_cli_is_read_when_no_native_quota_is_available() {
         ("antigravity".into(), "ReadAccounts".into()),
         Ok(json!({"accounts":[],"cliExecutable":"/installed/agy"})),
     );
+    host.occasion = Occasion::Start;
     host.engine_output.insert("-p".into(), vec![json!({
             "status":"SUCCESS","command":{"name":"usage","data":{"groups":[
                 {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}

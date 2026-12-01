@@ -11,6 +11,7 @@ mod quotas;
 mod reducer;
 pub mod statusline;
 pub mod transcript;
+mod usage;
 
 use crate::Discovery;
 use crate::{Agent, Carries, Channel, PerOs, Support};

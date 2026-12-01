@@ -13,8 +13,8 @@ pub mod quota_reading;
 mod unread;
 
 pub use host::{
-    Answer, Engine, EngineStart, FileInfo, Host, HttpFailure, HttpRequest, WebSession, WebSignIn,
-    WebSite, MAX_BODY, WEB_USER_AGENT,
+    Answer, Engine, EngineStart, FileInfo, Host, HttpFailure, HttpRequest, Occasion, WebSession,
+    WebSignIn, WebSite, MAX_BODY, WEB_USER_AGENT,
 };
 pub use ids::{account_id, hash, jwt_claims, legacy_account, legacy_unresolved, status};
 pub use places::{

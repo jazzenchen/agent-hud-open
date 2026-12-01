@@ -148,6 +148,9 @@ impl AccountService {
             self.shared.wake.notify_all();
         }
         if state.enabled != enabled || state.running != running || state.finished != finished {
+            // A refresh asked for before an agent was turned off is not
+            // made when it is turned on again.
+            state.asked.retain(|provider| enabled.contains(provider));
             state.enabled = enabled;
             state.running = running;
             state.finished = finished;

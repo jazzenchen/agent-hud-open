@@ -77,7 +77,9 @@ fn antigravity_cli_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
         local_app(home, env).join("Programs/antigravity"),
         program_files(env).join("Antigravity"),
     ];
-    let mut dirs = Vec::new();
+    // The CLI's own installer (antigravity.google/cli/install.ps1), then the
+    // desktop apps.
+    let mut dirs = vec![local_app(home, env).join("agy/bin")];
     for root in roots {
         dirs.push(root.join("bin"));
         dirs.push(root.join("resources/app/bin"));

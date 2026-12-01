@@ -30,6 +30,7 @@ pub fn sanitize(payload: &Value, observed_at: &str) -> Option<Value> {
         };
         let reset = bucket["reset_time"]
             .as_str()
+            .filter(|value| super::quotas::is_reset(value))
             .and_then(|value| DateTime::parse_from_rfc3339(value).ok());
         quota.insert(
             id.clone(),
@@ -202,6 +203,17 @@ mod tests {
         .unwrap();
         assert!(empty.quotas.is_empty());
         assert!(empty.notice.is_some());
+    }
+
+    #[test]
+    fn a_window_not_in_use_has_no_reset_and_is_not_stale() {
+        let mut payload = payload();
+        payload["quota"]["3p-5h"] =
+            json!({"remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"});
+        let report = sanitize(&payload, "2026-10-23T08:00:00Z").unwrap();
+        let reading = parse_at(&report, now()).unwrap();
+        assert!(reading.quotas[0]["resetAt"].is_null());
+        assert_eq!(reading.quotas[0]["status"], "normal");
     }
 
     #[test]
