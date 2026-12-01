@@ -1,0 +1,140 @@
+{
+  "name": {
+    "message": "Agent HUD · Gemini Web"
+  },
+  "description": {
+    "message": "Lets the agents on your computer work with Gemini on the web through Agent HUD."
+  },
+  "title": {
+    "message": "Agent HUD"
+  },
+  "statusOffline": {
+    "message": "Not connected to the Gemini Web bridge"
+  },
+  "statusNoTools": {
+    "message": "Agent HUD's agent tools are off: Settings → Agents → Let agents message each other"
+  },
+  "statusReady": {
+    "message": "Connected to Agent HUD"
+  },
+  "statusStandby": {
+    "message": "Gemini Web is active in another Chrome profile"
+  },
+  "released": {
+    "message": "Let go: it goes in once the conversation is idle"
+  },
+  "decided": {
+    "message": "Decided on another page"
+  },
+  "stale": {
+    "message": "The conversation changed: this ask is withdrawn"
+  },
+  "statusNoConversation": {
+    "message": "Send this chat a first message: it gets its id then"
+  },
+  "roster": {
+    "message": "Sessions"
+  },
+  "insert": {
+    "message": "Insert into the prompt"
+  },
+  "inserted": {
+    "message": "Inserted into the prompt"
+  },
+  "send": {
+    "message": "Send"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "dismiss": {
+    "message": "Dismiss"
+  },
+  "sending": {
+    "message": "Sending…"
+  },
+  "delivered": {
+    "message": "Delivered"
+  },
+  "maybe": {
+    "message": "May have been delivered (not confirmed)"
+  },
+  "refused": {
+    "message": "Not sent"
+  },
+  "cancelled": {
+    "message": "Cancelled"
+  },
+  "actionSend": {
+    "message": "Message to $1"
+  },
+  "actionReply": {
+    "message": "Reply to $1"
+  },
+  "actionStart": {
+    "message": "New $1 session"
+  },
+  "actionList": {
+    "message": "Sessions on this computer"
+  },
+  "actionModels": {
+    "message": "Models"
+  },
+  "invalid": {
+    "message": "Not an action Agent HUD takes"
+  },
+  "steer": {
+    "message": "Goes into the recipient's turn in progress (steer)"
+  },
+  "model": {
+    "message": "Model: $1"
+  },
+  "folder": {
+    "message": "Folder: $1"
+  },
+  "ignored": {
+    "message": "Left out: $1"
+  },
+  "started": {
+    "message": "Started $1"
+  },
+  "heldTitle": {
+    "message": "A message held back: it looks like it holds a secret"
+  },
+  "heldShow": {
+    "message": "Show"
+  },
+  "heldRelease": {
+    "message": "Put it to Gemini"
+  },
+  "heldDiscard": {
+    "message": "Drop it"
+  },
+  "heldDropped": {
+    "message": "Dropped; the sender gets no answer"
+  },
+  "incoming": {
+    "message": "Put a message from $1 to Gemini"
+  },
+  "putFailed": {
+    "message": "Could not put a message to Gemini"
+  },
+  "standbyTitle": {
+    "message": "Gemini Web serves another Chrome profile"
+  },
+  "standbyNote": {
+    "message": "Messages go to Gemini in that profile, and this profile's turns are not recorded. To use this profile instead: quit Chrome, run install.mjs --reset-profile, then open Gemini in this profile first."
+  },
+  "reloadTitle": {
+    "message": "The extension was updated or reloaded: reload this page"
+  },
+  "reloadNote": {
+    "message": "This page still runs the extension's old copy, which can no longer reach Agent HUD: it takes and sends nothing now. Reload the page to go on."
+  },
+  "statusReload": {
+    "message": "Reload this page to reconnect"
+  },
+  "reload": {
+    "message": "Reload page"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx5TmwyyFdgu13qJf452I/pbLe65jlFVDC39xQOaFn9l6iTixXpTAko97qZXl8Iooha1XsB9tppR1ims9sFqkcgzRBYimDAYsIxEerKCOmpu9EZ9tdaCHMTtwF+FdKE1iR3aEd1XR7Td7xMk7iRPNBD8xHMV6iW5eXKJoF9r1vRqWv9BbTCf7GTzZ1lE+Q3Icf2DCB1GKqROueFaxbL1npKj3j04snvI9ktUwCm3+iyitNyeCMXFEAENmYiTDXPZ8/zZEmahgKWtADdCEucNk+t+9vYeCqg/UAbkPNL2FvdQKSw4Z3YlcZ6nKM5ySiLRa9J+2JUoDl1PUXK8VHh33XwIDAQAB",
+  "permissions": ["nativeMessaging", "storage"],
+  "host_permissions": ["https://gemini.google.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["page.js", "panel.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Agent HUD"
+  }
+}

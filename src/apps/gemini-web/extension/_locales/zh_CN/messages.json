@@ -1,0 +1,140 @@
+{
+  "name": {
+    "message": "Agent HUD · Gemini 网页版"
+  },
+  "description": {
+    "message": "让这台电脑上的 agents 通过 Agent HUD 与网页版 Gemini 协同。"
+  },
+  "title": {
+    "message": "Agent HUD"
+  },
+  "statusOffline": {
+    "message": "未连接 Gemini Web 桥"
+  },
+  "statusNoTools": {
+    "message": "Agent HUD 的协同工具未开启：设置 → Agents → 让 agents 互发消息"
+  },
+  "statusReady": {
+    "message": "已连接 Agent HUD"
+  },
+  "statusStandby": {
+    "message": "Gemini Web 正在另一个 Chrome 配置文件里运行"
+  },
+  "released": {
+    "message": "已放行，会在对话空闲时送出"
+  },
+  "decided": {
+    "message": "已在另一个标签页处理"
+  },
+  "stale": {
+    "message": "对话已切换，这个请求已作废"
+  },
+  "statusNoConversation": {
+    "message": "先给这个对话发一条消息，它那时才有 ID"
+  },
+  "roster": {
+    "message": "名册"
+  },
+  "insert": {
+    "message": "插入到输入框"
+  },
+  "inserted": {
+    "message": "已插入输入框"
+  },
+  "send": {
+    "message": "派出"
+  },
+  "cancel": {
+    "message": "取消"
+  },
+  "dismiss": {
+    "message": "关闭"
+  },
+  "sending": {
+    "message": "发送中…"
+  },
+  "delivered": {
+    "message": "已送达"
+  },
+  "maybe": {
+    "message": "可能已送达（未确认）"
+  },
+  "refused": {
+    "message": "未送达"
+  },
+  "cancelled": {
+    "message": "已取消"
+  },
+  "actionSend": {
+    "message": "发给 $1"
+  },
+  "actionReply": {
+    "message": "回复 $1"
+  },
+  "actionStart": {
+    "message": "新建 $1 会话"
+  },
+  "actionList": {
+    "message": "本机会话名册"
+  },
+  "actionModels": {
+    "message": "可用模型"
+  },
+  "invalid": {
+    "message": "不是 Agent HUD 能执行的动作"
+  },
+  "steer": {
+    "message": "将插入对方正在进行的一轮（steer）"
+  },
+  "model": {
+    "message": "模型：$1"
+  },
+  "folder": {
+    "message": "目录：$1"
+  },
+  "ignored": {
+    "message": "已忽略：$1"
+  },
+  "started": {
+    "message": "已新建 $1"
+  },
+  "heldTitle": {
+    "message": "已扣下一条消息：疑似含密钥"
+  },
+  "heldShow": {
+    "message": "查看"
+  },
+  "heldRelease": {
+    "message": "仍然发给 Gemini"
+  },
+  "heldDiscard": {
+    "message": "丢弃"
+  },
+  "heldDropped": {
+    "message": "已丢弃，发件方不会收到回复"
+  },
+  "incoming": {
+    "message": "已把 $1 的消息交给 Gemini"
+  },
+  "putFailed": {
+    "message": "没能把消息交给 Gemini"
+  },
+  "standbyTitle": {
+    "message": "Gemini Web 正在为另一个 Chrome 配置工作"
+  },
+  "standbyNote": {
+    "message": "消息只会送到那个配置里的 Gemini，这个配置的对话不会被记录。要改用这个配置：先退出 Chrome，运行 install.mjs --reset-profile，再先在这个配置里打开 Gemini。"
+  },
+  "reloadTitle": {
+    "message": "扩展已更新或重新加载：请刷新本页"
+  },
+  "reloadNote": {
+    "message": "本页运行的仍是扩展的旧版本，已无法连接 Agent HUD，不会再收发任何消息。刷新本页后即可继续使用。"
+  },
+  "statusReload": {
+    "message": "请刷新本页以重新连接"
+  },
+  "reload": {
+    "message": "刷新本页"
+  }
+}
