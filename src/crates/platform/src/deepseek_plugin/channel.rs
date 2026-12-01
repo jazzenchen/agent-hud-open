@@ -2,7 +2,7 @@
 //! session, the notes that name a call's session, and the module itself.
 use super::{file_name, CALL_LIFETIME, SCRIPT, STEER_LIFETIME};
 use crate::claude_plugin::{
-    file_age, millis, valid_name, write_json, ClaudeChannel, PromptState, Refusal,
+    file_age, millis, valid_name, write_json, ClaudeChannel, PromptState, Refusal, TakenBack,
 };
 use serde_json::{json, Value};
 use std::{
@@ -142,6 +142,17 @@ impl DeepSeekChannel {
     /// Asks the plugin not to submit `id`.
     pub fn cancel(&self, session: &str, id: &str) -> Result<PromptState, Refusal> {
         self.prompts.cancel(session, id)
+    }
+
+    /// Takes back the words `id` left for `session`. Harness's plugin takes
+    /// words without claiming them first.
+    pub fn take_back(
+        &self,
+        session: &str,
+        id: &str,
+        now: SystemTime,
+    ) -> Result<TakenBack, Refusal> {
+        self.prompts.take_back(session, id, false, now)
     }
 
     /// The session calling `tool` with `arguments` in the Harness host whose

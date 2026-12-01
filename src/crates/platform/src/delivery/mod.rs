@@ -20,6 +20,7 @@ mod sending;
 mod service;
 mod setup;
 mod starts;
+mod take_back;
 mod targets;
 pub mod undelivered;
 // What sending and starting need from the operating system: private files
@@ -64,6 +65,7 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
+pub use take_back::TakenBack;
 pub use targets::{takes_messages_on, Capability, ReachableTarget};
 
 pub type Result<T> = std::result::Result<T, Failure>;

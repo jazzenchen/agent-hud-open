@@ -239,7 +239,7 @@ impl LocalClients {
             .or_default()
             .clone()
     }
-    fn deepseek(&self) -> Result<&DeepSeekChannel> {
+    pub(super) fn deepseek(&self) -> Result<&DeepSeekChannel> {
         self.deepseek
             .as_ref()
             .ok_or_else(|| Failure::Unavailable(deepseek::UNAVAILABLE_REASON.into()))

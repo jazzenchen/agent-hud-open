@@ -136,6 +136,16 @@ impl ClaudeChannel {
             Err(refusal) => Err(refusal.into()),
         }
     }
+    /// `plugin::ClaudeChannel::take_back`.
+    pub(super) fn take_back(
+        &self,
+        session: &str,
+        request: &str,
+        claims: bool,
+        now: SystemTime,
+    ) -> Result<plugin::TakenBack> {
+        Ok(self.0.take_back(session, request, claims, now)?)
+    }
     /// Who asked for the message `request` (`plugin::ClaudeChannel::asked_by`).
     pub(super) fn asked_by(&self, key: &str, request: &str) -> By {
         self.0.asked_by(key, request)

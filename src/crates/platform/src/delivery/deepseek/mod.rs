@@ -160,6 +160,17 @@ impl DeepSeekChannel {
             Err(refusal) => Err(failure(refusal)),
         }
     }
+    /// `claude_plugin::ClaudeChannel::take_back`: Harness's plugin claims
+    /// nothing, so a withdrawal has to stand first.
+    pub(super) fn take_back(
+        &self,
+        session: &str,
+        request: &str,
+        now: SystemTime,
+    ) -> Result<TakenBack> {
+        let back = self.0.take_back(bare(session), request, now);
+        back.map_err(failure)
+    }
     pub fn sweep(&self, now: SystemTime) {
         self.0.sweep(now);
     }

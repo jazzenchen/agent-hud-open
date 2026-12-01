@@ -21,6 +21,7 @@ use std::{
 mod channel;
 mod records;
 mod replies;
+mod take_back;
 
 pub use channel::ClaudeChannel;
 pub use records::{
@@ -28,6 +29,7 @@ pub use records::{
     remove_arguments,
 };
 pub use replies::ClaudeReplies;
+pub use take_back::{TakenBack, SETTLE, UNTAKEN_LIFETIME};
 
 /// A session that has not checked in for this long no longer runs the plugin.
 pub const CHECK_IN_LIFETIME: Duration = Duration::from_secs(20);
