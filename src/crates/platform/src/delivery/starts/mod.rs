@@ -14,6 +14,7 @@ use std::{
 };
 
 mod acp;
+mod antigravity_cli;
 mod clients;
 // Only Windows has a Desktop project catalog on this start route.
 #[cfg(windows)]

@@ -1,8 +1,14 @@
 //! Runs client processes. Protocol decisions and retry identity stay with the
 //! callers; a fixture runner can stand in without running a client.
 use super::*;
-use std::{collections::BTreeMap, path::PathBuf, process::Stdio, time::Instant};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Instant,
+};
 
+mod printing;
 mod stdio;
 // Reading a child's pipes without blocking, and ending its descendants with
 // it: non-blocking descriptors on macOS and Linux; `PeekNamedPipe` and a job
@@ -37,19 +43,43 @@ pub trait ProcessRunner: Send + Sync {
     /// with `input` on its standard input, which then closes. The plan's
     /// timeout is not used: the process ends when its work does.
     fn launch(&self, plan: &CommandPlan, input: &str) -> Result<Launched>;
+    /// `launch`, for a client that prints all through its work: what it has
+    /// printed so far can be read while it runs (`Launched::printed`). It
+    /// prints into files in `folder`, removed as soon as they are open,
+    /// because a pipe would break when the app exits and end it with its
+    /// next line.
+    fn launch_printing(&self, plan: &CommandPlan, input: &str, folder: &Path) -> Result<Launched>;
 }
-/// A process `ProcessRunner::launch` started: how it ended, once it did.
+/// A process `ProcessRunner::launch` started: what it has printed, where that
+/// is read as it runs, and how it ended, once it did.
 #[derive(Clone, Default)]
-pub struct Launched(Arc<Mutex<Option<ProcessOutput>>>);
+pub struct Launched {
+    printed: Arc<Mutex<Vec<u8>>>,
+    ended: Arc<Mutex<Option<ProcessOutput>>>,
+}
 impl Launched {
     /// Its exit code and what it wrote; none while it still runs.
     pub fn ended(&self) -> Option<ProcessOutput> {
-        self.0.lock().ok().and_then(|ended| ended.clone())
+        self.ended.lock().ok().and_then(|ended| ended.clone())
     }
     /// Records how it ended: a native process's watcher, or a test's fake.
     pub fn end(&self, output: ProcessOutput) {
-        if let Ok(mut ended) = self.0.lock() {
+        if let Ok(mut ended) = self.ended.lock() {
             *ended = Some(output);
+        }
+    }
+    /// The first of what it wrote on its standard output so far; empty
+    /// unless `launch_printing` started it.
+    pub fn printed(&self) -> Vec<u8> {
+        self.printed
+            .lock()
+            .map(|printed| printed.clone())
+            .unwrap_or_default()
+    }
+    /// Records what it has printed since: its watcher, or a test's fake.
+    pub fn print(&self, more: &[u8]) {
+        if let Ok(mut printed) = self.printed.lock() {
+            printed.extend_from_slice(more);
         }
     }
 }
@@ -185,6 +215,9 @@ impl ProcessRunner for NativeProcessRunner {
             });
         });
         Ok(launched)
+    }
+    fn launch_printing(&self, plan: &CommandPlan, input: &str, folder: &Path) -> Result<Launched> {
+        printing::launch(plan, input, folder)
     }
 }
 

@@ -11,6 +11,13 @@ pub const PROGRAM: &str = "agy";
 /// The bundle of the Antigravity desktop app.
 const DESKTOP_BUNDLE: &str = "com.google.antigravity";
 
+/// Whether the program found as `agy`, which starts with `head`, is the CLI
+/// itself. Antigravity's desktop IDE installs a launcher under the same name,
+/// a script or on Windows `agy.cmd`, which opens the IDE instead.
+pub fn is_command_line(program: &Path, head: &[u8]) -> bool {
+    crate::process::native_program(program, PROGRAM) && !head.starts_with(b"#!")
+}
+
 /// Whether a path names an Antigravity CLI or language-server executable.
 fn is_antigravity_binary(path: &Path) -> bool {
     crate::process::native_program(path, PROGRAM)
@@ -42,7 +49,8 @@ fn app_data_dir<'a>(caller: &'a Caller) -> Option<&'a str> {
 }
 
 /// Whether CLI arguments start an interactive terminal session rather than a
-/// one-shot prompt or `agentapi` command.
+/// one-shot prompt, a run that reads its prompts from standard input
+/// (`--input-format`, which no other kind takes) or an `agentapi` command.
 fn interactive(arguments: &[String]) -> bool {
     for argument in arguments.iter().skip(1) {
         if argument == "--" {
@@ -51,7 +59,7 @@ fn interactive(arguments: &[String]) -> bool {
         let option = argument.split('=').next().unwrap_or("");
         if matches!(
             option,
-            "-p" | "--print" | "--prompt" | "--headless" | "agentapi"
+            "-p" | "--print" | "--prompt" | "--input-format" | "--headless" | "agentapi"
         ) {
             return false;
         }
@@ -173,6 +181,16 @@ mod tests {
     }
 
     #[test]
+    fn the_ides_launcher_is_not_the_command_line() {
+        let cli = |path: &str, head: &[u8]| is_command_line(Path::new(path), head);
+        assert!(cli("/Users/me/.local/bin/agy", b"\xcf\xfa"));
+        assert!(cli(r"C:\agy\bin\agy.exe", b"MZ"));
+        assert!(!cli("/Users/me/.antigravity/bin/agy", b"#!/usr/bin/env"));
+        assert!(!cli(r"C:\antigravity\bin\agy.cmd", b"@e"));
+        assert!(!cli("/opt/bin/antigravity", b"\xcf\xfa"));
+    }
+
+    #[test]
     fn distinguishes_desktop_ide_and_cli_origins() {
         let desktop = run(
             "/Applications/Antigravity.app/Contents/Resources/bin/language_server",
@@ -227,6 +245,15 @@ mod tests {
             (headless.category, headless.app),
             (Some(Category::Sdk), None)
         );
+
+        // Prompts on standard input: how Agent HUD starts one.
+        let streamed = run(
+            "/Users/me/.local/bin/agy",
+            &["agy", "--input-format", "stream-json"],
+            &[],
+            None,
+        );
+        assert_eq!((streamed.host, streamed.interactive), ("cli", false));
 
         let unknown = run("/usr/bin/python3", &["python3"], &[], None);
         assert_eq!(unknown, Origin::unsupported());
