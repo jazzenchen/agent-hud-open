@@ -12,6 +12,7 @@ import type { GuideRecord, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import { modePatch } from "../lib/mode-patch";
 import { HUDGuideCard } from "./HUDGuideCard";
+import { usesMacWords } from "../lib/host-os";
 import { newsWidth } from "./HUDGuideNews";
 import {
   atStep,
@@ -196,6 +197,7 @@ export function useHUDGuide({
         view={view}
         looked={looked}
         place={config}
+        mac={usesMacWords(snapshot)}
         screens={screens}
         moving={moving}
         count={[

@@ -1636,5 +1636,9 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "除非用户要求，不要再发送其中任何一条。这条通知不用回复。",
   "Folders agents may start sessions in": "智能体可开新会话的文件夹",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "在各智能体本来就用的文件夹之外再加。每行一个完整路径，或以 ~/ 开头的路径。",
-  "Each folder needs a full path, or one starting with ~/.": "每个文件夹都要写完整路径，或以 ~/ 开头。"
+  "Each folder needs a full path, or one starting with ~/.": "每个文件夹都要写完整路径，或以 ~/ 开头。",
+  "Press Alt to open": "按 Alt 才展开",
+  "Startup & tray": "启动与托盘",
+  "Show tray icon": "显示托盘图标",
+  "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "按住 Alt，把鼠标移到 HUD 上，停一会儿，额度面板就会展开。智能体的新消息、等你点头的请求，也会出现在这里。"
 }

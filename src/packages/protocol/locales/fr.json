@@ -1704,5 +1704,9 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "N’en renvoyez aucun, sauf si l’utilisateur le demande. Cet avis n’appelle pas de réponse.",
   "Folders agents may start sessions in": "Dossiers où les agents peuvent démarrer des sessions",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "En plus des dossiers où chaque agent travaille déjà. Un chemin complet par ligne, ou un chemin commençant par ~/.",
-  "Each folder needs a full path, or one starting with ~/.": "Chaque dossier doit avoir un chemin complet, ou un chemin commençant par ~/."
+  "Each folder needs a full path, or one starting with ~/.": "Chaque dossier doit avoir un chemin complet, ou un chemin commençant par ~/.",
+  "Press Alt to open": "Appuyer sur Alt pour ouvrir",
+  "Startup & tray": "Démarrage et zone de notification",
+  "Show tray icon": "Afficher l’icône dans la zone de notification",
+  "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Maintenez Alt et laissez le pointeur sur le HUD : son panneau de quotas s’ouvre. Les nouveaux messages de vos agents et les demandes qui vous attendent s’affichent aussi ici."
 }

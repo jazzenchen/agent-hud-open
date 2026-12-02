@@ -14,6 +14,7 @@ import {
   type SettingsPaneProps,
 } from "./SettingsPrimitives";
 import { AllScreensSection } from "./display/AllScreensSection";
+import { usesMacWords } from "../lib/host-os";
 import { GlowSection } from "./display/GlowSection";
 import { AutoHideSection } from "./display/RestRows";
 import { HUDSection } from "./display/HUDSection";
@@ -125,7 +126,7 @@ export function DisplayPane({
           <AutoHideSection {...shared} />
           <GlowSection {...shared} />
           <PanelSection snapshot={snapshot} {...shared} />
-          <AllScreensSection {...shared} />
+          <AllScreensSection mac={usesMacWords(snapshot)} {...shared} />
           <ResetSection
             {...shared}
             screenName={selected ? screenName(selected) : undefined}

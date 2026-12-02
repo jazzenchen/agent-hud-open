@@ -1636,5 +1636,9 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "ユーザーから求められない限り、どのメッセージも再送しないでください。このお知らせへの返信は不要です。",
   "Folders agents may start sessions in": "エージェントがセッションを開始できるフォルダ",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "各エージェントがすでに使っているフォルダに加えて使えます。1 行に 1 つ、フルパスか ~/ で始まるパスを入力します。",
-  "Each folder needs a full path, or one starting with ~/.": "各フォルダはフルパスか、~/ で始まるパスで入力してください。"
+  "Each folder needs a full path, or one starting with ~/.": "各フォルダはフルパスか、~/ で始まるパスで入力してください。",
+  "Press Alt to open": "Alt キーで開く",
+  "Startup & tray": "起動と通知領域",
+  "Show tray icon": "通知領域にアイコンを表示",
+  "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Alt キーを押しながらポインタを HUD に置くと、使用上限パネルが開きます。エージェントからの新しいメッセージや、あなたの対応を待つリクエストもここに表示されます。"
 }
