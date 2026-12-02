@@ -459,6 +459,7 @@
   "Enter the relay's key": "Introduce la clave del relé",
   "Estimated cost": "Costo estimado",
   "Estimated depletion": "Agotamiento estimado",
+  "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.": "Estimación para el ciclo completo: {{value}}, a partir del {{percent}} de la cuota consumido entre {{from}} y {{to}}.",
   "Estimated from the whole window": "Estimado a partir de toda la ventana",
   "Estimated spending history": "Historial de gasto estimado",
   "Every model it used is hidden by the filter": "El filtro oculta todos los modelos que usó",

@@ -1060,3 +1060,110 @@ fn a_reply_rate_needs_three_calls_and_five_seconds() {
     );
     assert!(reply_rate([(900, 30_000, 2), (300, 3_000, 2)]).is_none());
 }
+
+#[test]
+fn whole_cycle_estimates_use_matching_meter_buckets_and_known_prices() {
+    let db = Connection::open_in_memory().unwrap();
+    crate::database::schema(&db).unwrap();
+    let to = 1_800_000_000_000;
+    let from = to - 3_600_000;
+    let path = "/logs/claude.jsonl";
+    let paths = [path.into(), "/logs/codex.jsonl".into()];
+    let regions = pricing::PriceRegions::default();
+    write(
+        &db,
+        path,
+        "claude",
+        &[
+            event("before", from - 1),
+            event("first", from),
+            event("last", to - 1),
+            event("after", to),
+        ],
+    )
+    .unwrap();
+    write(
+        &db,
+        "/logs/codex.jsonl",
+        "codex",
+        &[event("other", from + 1)],
+    )
+    .unwrap();
+
+    let row = json!({
+        "id": "q", "consumerSource": "claude", "allModels": true,
+        "usedPercent": 30.0, "observedAt": iso(to), "resetAt": iso(to + 3_600_000),
+        "windowDurationSeconds": 18_000.0
+    });
+    let samples = Samples::from([("q".into(), vec![(from, 90.0), (to, 70.0)])]);
+    let estimate =
+        |view: View| view.metrics(&row, to, true, false, &samples)["capacityEstimate"].clone();
+    let priced = estimate(View::load(&db, &paths, to, &regions).unwrap());
+    assert_eq!(priced["tokens"], 150.0);
+    assert_eq!(priced["from"], iso(from));
+    assert_eq!(priced["to"], iso(to));
+    assert_eq!(priced["usedPercent"], 20.0);
+    assert!(priced["amounts"]["USD"].as_f64().unwrap() > 0.0);
+
+    write(
+        &db,
+        path,
+        "claude",
+        &[Event {
+            model: "unknown-model".into(),
+            ..event("unknown", from + 1)
+        }],
+    )
+    .unwrap();
+    let unpriced = estimate(View::load(&db, &paths, to, &regions).unwrap());
+    assert_eq!(unpriced["tokens"], 225.0);
+    assert!(unpriced["amounts"].is_null());
+}
+
+#[test]
+fn whole_cycle_estimates_need_sufficient_consumption_and_unambiguous_boundaries() {
+    let db = Connection::open_in_memory().unwrap();
+    crate::database::schema(&db).unwrap();
+    let to = 1_800_000_000_000;
+    let from = to - 3_600_000;
+    let path = "/logs/claude.jsonl";
+    write(
+        &db,
+        path,
+        "claude",
+        &[
+            event("first", from),
+            event("last", to - 1),
+            event("after", to),
+        ],
+    )
+    .unwrap();
+    let view = View::load(
+        &db,
+        &[path.into()],
+        to + 5_000,
+        &pricing::PriceRegions::default(),
+    )
+    .unwrap();
+    let estimate = |observed, complete, readings: Vec<(i64, f64)>| {
+        let row = json!({
+            "id": "q", "consumerSource": "claude", "allModels": true,
+            "usedPercent": 30.0, "observedAt": iso(observed), "resetAt": iso(to + 3_600_000),
+            "windowDurationSeconds": 18_000.0
+        });
+        let samples = Samples::from([("q".into(), readings)]);
+        view.metrics(&row, to + 5_000, complete, false, &samples)["capacityEstimate"].clone()
+    };
+    assert!(estimate(to, true, vec![(from, 90.0), (to, 70.0)]).is_object());
+    assert!(estimate(to, false, vec![(from, 90.0), (to, 70.0)]).is_null());
+    assert!(estimate(to, true, vec![(from, 89.9), (to, 70.0)]).is_null());
+    assert!(estimate(to + 1, true, vec![(from, 90.0), (to, 70.0)]).is_null());
+    assert!(estimate(to, true, vec![(from + 1, 90.0), (to, 70.0)]).is_null());
+    assert!(estimate(to + 1, true, vec![(from, 90.0), (to + 1, 70.0)]).is_null());
+    assert!(estimate(
+        to,
+        true,
+        vec![(from, 96.0), (from + 1, 86.0), (from + 2, 89.0), (to, 70.0)],
+    )
+    .is_null());
+}

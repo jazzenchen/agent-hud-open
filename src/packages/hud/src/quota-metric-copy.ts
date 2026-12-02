@@ -1,7 +1,35 @@
 // What a quota row's measure says when it has no value, where Core gave no
 // reason of its own; kept apart from the readings, as quota-alert-copy is.
-import type { QuotaMeasure } from "@agent-hud/protocol";
-import { translate, type Language } from "@agent-hud/ui/format";
+import type { QuotaMeasure, QuotaMetrics } from "@agent-hud/protocol";
+import {
+  locale,
+  monthDayTime,
+  numberFormat,
+  translate,
+  type FormatSettings,
+  type Language,
+} from "@agent-hud/ui/format";
+
+export function capacityHint(
+  estimate: NonNullable<QuotaMetrics["capacityEstimate"]>,
+  value: string,
+  { calendar, language }: FormatSettings,
+) {
+  const percent = numberFormat(locale(language), {
+    style: "percent",
+    maximumFractionDigits: 1,
+  }).format(estimate.usedPercent / 100);
+  return translate(
+    language,
+    "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.",
+    {
+      value,
+      percent,
+      from: monthDayTime(Date.parse(estimate.from), calendar, language),
+      to: monthDayTime(Date.parse(estimate.to), calendar, language),
+    },
+  );
+}
 
 /** Why a measure has no value, where Core gave no reason of its own. */
 export function missing(measure: QuotaMeasure, language: Language) {

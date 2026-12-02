@@ -457,6 +457,7 @@
   "Enter the relay's key": "请填写中转站的 key",
   "Estimated cost": "估算花费",
   "Estimated depletion": "预计用完",
+  "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.": "整周期估算：{{value}}，根据 {{from}} 至 {{to}} 期间消耗的 {{percent}} 额度推算。",
   "Estimated from the whole window": "按整个窗口估算",
   "Estimated spending history": "估算花费记录",
   "Every model it used is hidden by the filter": "它用过的模型都被筛选隐藏了",

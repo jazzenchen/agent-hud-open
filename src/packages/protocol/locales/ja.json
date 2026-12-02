@@ -457,6 +457,7 @@
   "Enter the relay's key": "リレーのキーを入力してください",
   "Estimated cost": "推定コスト",
   "Estimated depletion": "使い切る見込み",
+  "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.": "サイクル全体の推定：{{value}}（{{from}} から {{to}} の間に消費した {{percent}} を基に算出）。",
   "Estimated from the whole window": "枠全体から推定",
   "Estimated spending history": "推定支出の履歴",
   "Every model it used is hidden by the filter": "使用したモデルがすべてフィルタで非表示になっています",

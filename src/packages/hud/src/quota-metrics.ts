@@ -17,7 +17,7 @@ import {
   translate,
   type FormatSettings,
 } from "@agent-hud/ui/format";
-import { missing } from "./quota-metric-copy.ts";
+import { capacityHint, missing } from "./quota-metric-copy.ts";
 
 export interface QuotaMetricReading {
   value: string;
@@ -220,6 +220,19 @@ export function quotaMetric(
           language,
           "Only observed usage in its known cycle is counted.",
         );
+    if (
+      metrics.capacityEstimate &&
+      used.unit === "tokens" &&
+      used.capacity == null
+    ) {
+      result.hint +=
+        "\n" +
+        capacityHint(
+          metrics.capacityEstimate,
+          tokensShort(metrics.capacityEstimate.tokens),
+          settings,
+        );
+    }
   } else if (measure === "cost" && metrics?.cost) {
     const cost = metrics.cost;
     const currencies = Object.keys(cost.amounts).sort();
@@ -241,6 +254,14 @@ export function quotaMetric(
         language,
         "List-price estimate for this window's observed current-cycle model usage. Subscription fees are not billed by token. Currencies remain separate.",
       );
+      const estimate = metrics.capacityEstimate;
+      if (estimate?.amounts) {
+        const value = Object.entries(estimate.amounts)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([currency, amount]) => moneyShort(amount, currency, language))
+          .join(" + ");
+        result.hint += "\n" + capacityHint(estimate, value, settings);
+      }
     }
   }
   return result;
