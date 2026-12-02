@@ -33,12 +33,8 @@ pub(super) fn connection<R: Record>(
         .set_write_timeout(Some(Duration::from_secs(15)))
         .map_err(|_| "LAN write deadline")?;
     let nearby = socket.local_addr().is_ok_and(|here| {
-        crate::os::nearby(
-            address.ip(),
-            here.ip(),
-            &crate::os::addresses(),
-            &crate::os::overlay_addresses(),
-        )
+        let (lan, overlay) = crate::os::addresses();
+        crate::os::nearby(address.ip(), here.ip(), &lan, &overlay)
     });
     let session = rustls::ServerConnection::new(shared.identity.tls.clone())
         .map_err(|_| "LAN TLS session")?;

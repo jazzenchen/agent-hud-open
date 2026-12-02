@@ -2,8 +2,8 @@
 //! windows.rs provide the same items, and the rest of the crate never branches
 //! on the operating system:
 //!   wake_pair, Wake, Waiter, wait, Wait   listener cancellation
-//!   addresses                             this device's LAN IPv4 addresses
-//!   overlay_addresses                     its Tailscale-style tunnel IPv4 addresses
+//!   addresses                             this device's LAN IPv4 addresses and its
+//!                                         Tailscale-style tunnel ones, from one read
 //!   nearby                                whether a caller is on this device's own network or Tailscale
 //!   create_directory, protect_directory,  owner-only credentials on disk
 //!     private_file

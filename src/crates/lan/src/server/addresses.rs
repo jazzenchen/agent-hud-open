@@ -8,11 +8,10 @@ use std::sync::PoisonError;
 impl<R: Record + Send + 'static> LanServer<R> {
     pub fn refresh_address(&self) -> bool {
         let (endpoint, alternates) = match self.port {
-            Some(port) => endpoints(
-                &crate::os::addresses(),
-                &crate::os::overlay_addresses(),
-                port,
-            ),
+            Some(port) => {
+                let (lan, overlay) = crate::os::addresses();
+                endpoints(&lan, &overlay, port)
+            }
             None => (None, Vec::new()),
         };
         self.set_endpoints(endpoint, alternates)

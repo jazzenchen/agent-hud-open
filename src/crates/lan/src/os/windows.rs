@@ -45,16 +45,13 @@ pub(crate) fn wait(_listener: &TcpListener, _waiter: &Waiter) -> Wait {
     Wait::Accept
 }
 
-pub(crate) fn addresses() -> Vec<String> {
-    adapters()
-        .into_iter()
-        .map(|(_, ip)| ip.to_string())
-        .collect()
-}
-
-/// Tunnel adapters' addresses in the overlay range, such as Tailscale's.
-pub(crate) fn overlay_addresses() -> Vec<String> {
-    overlay_only(adapters())
+/// This device's addresses, from one read of its adapters: all of them,
+/// ranked, and the tunnel adapters' addresses in the overlay range, such as
+/// Tailscale's.
+pub(crate) fn addresses() -> (Vec<String>, Vec<String>) {
+    let rows = adapters();
+    let all = rows.iter().map(|(_, ip)| ip.to_string()).collect();
+    (all, overlay_only(rows))
 }
 
 fn overlay_only(rows: Vec<((bool, u32), Ipv4Addr)>) -> Vec<String> {

@@ -23,13 +23,14 @@ pub mod server;
 /// the device's own network or its Tailscale, not another tunnel or the internet (the listener's
 /// own rule, `Request::nearby`), for a host that listens beside it.
 pub fn nearby(peer: std::net::IpAddr, here: std::net::IpAddr) -> bool {
-    os::nearby(peer, here, &os::addresses(), &os::overlay_addresses())
+    let (lan, overlay) = os::addresses();
+    os::nearby(peer, here, &lan, &overlay)
 }
 
 /// This device's addresses a caller can reach it at: those on its own network
 /// (Ethernet and Wi-Fi), then those of an overlay network such as Tailscale.
 pub fn addresses() -> (Vec<String>, Vec<String>) {
-    (os::addresses(), os::overlay_addresses())
+    os::addresses()
 }
 
 /// One replicated item. `id` is its stable key.

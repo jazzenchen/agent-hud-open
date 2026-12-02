@@ -60,30 +60,31 @@ pub(crate) fn wait(listener: &TcpListener, waiter: &Waiter) -> Wait {
     Wait::Accept
 }
 
-/// Up, non-loopback IPv4 addresses of Ethernet/Wi-Fi (`en*`) interfaces first,
-/// then bridges.
-pub(crate) fn addresses() -> Vec<String> {
-    let mut rows: Vec<_> = interfaces()
-        .into_iter()
+/// This device's addresses, from one read of its interfaces (each read can
+/// take milliseconds, as under WSL): up, non-loopback IPv4 addresses of
+/// Ethernet/Wi-Fi (`en*`) interfaces first, then bridges; and tunnel
+/// addresses in the overlay range, Tailscale's `utun*` on macOS and
+/// `tailscale*` on Linux. A proxy's tunnel (198.18.0.0/15) is not one.
+pub(crate) fn addresses() -> (Vec<String>, Vec<String>) {
+    let rows = interfaces();
+    let mut lan: Vec<_> = rows
+        .iter()
         .filter(|(name, _)| name.starts_with("en") || name.starts_with("bridge"))
         .map(|(name, ip)| (!name.starts_with("en"), name, ip.to_string()))
         .collect();
-    rows.sort();
-    rows.into_iter().map(|(_, _, ip)| ip).collect()
-}
-
-/// Tunnel addresses in the overlay range: Tailscale's `utun*` on macOS,
-/// `tailscale*` on Linux. A proxy's tunnel (198.18.0.0/15) is not one.
-pub(crate) fn overlay_addresses() -> Vec<String> {
-    let mut rows: Vec<_> = interfaces()
-        .into_iter()
+    lan.sort();
+    let mut overlay: Vec<_> = rows
+        .iter()
         .filter(|(name, ip)| {
             (name.starts_with("utun") || name.starts_with("tailscale")) && super::overlay(*ip)
         })
         .map(|(name, ip)| (name, ip.to_string()))
         .collect();
-    rows.sort();
-    rows.into_iter().map(|(_, ip)| ip).collect()
+    overlay.sort();
+    (
+        lan.into_iter().map(|(_, _, ip)| ip).collect(),
+        overlay.into_iter().map(|(_, ip)| ip).collect(),
+    )
 }
 
 /// Up, non-loopback IPv4 addresses with their interface names.
