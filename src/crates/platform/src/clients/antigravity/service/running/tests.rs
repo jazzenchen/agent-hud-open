@@ -191,3 +191,31 @@ fn a_server_with_no_token_on_its_command_line_takes_the_one_it_saved() {
     assert_eq!(custom_saved.get(&10).map(String::as_str), Some("custom-10"));
     assert!(!custom_saved.contains_key(&1));
 }
+
+#[test]
+fn homebrews_cask_cli_is_found_running_under_its_own_name() {
+    // Homebrew's `agy` wrapper execs this program, so it runs under this name.
+    // Under a folder that is absolute on every system.
+    let cask = std::env::temp_dir()
+        .join("homebrew/Caskroom/antigravity-cli/1.5.21,6662629461196800/antigravity");
+    let cask = cask.to_str().unwrap();
+    let found = parse_servers(vec![
+        process(1, cask, "antigravity --csrf_token fixture-1"),
+        process(
+            2,
+            "/Applications/Antigravity.app/Contents/MacOS/Antigravity",
+            "Antigravity --csrf_token fixture-2",
+        ),
+    ]);
+    assert_eq!(
+        found
+            .iter()
+            .map(|server| (server.pid, server.client, server.priority))
+            .collect::<Vec<_>>(),
+        [(1, "antigravity-cli", 1)]
+    );
+    assert_eq!(
+        cli_from(vec![process(1, cask, "antigravity")]).as_deref(),
+        Some(cask)
+    );
+}

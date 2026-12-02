@@ -34,6 +34,23 @@ pub fn is_command_line(
                 .is_some_and(|head| !head.is_empty() && native(&head)))
 }
 
+/// Whether a running process is Antigravity's CLI, from its executable: `agy`
+/// itself, or the program Homebrew's `antigravity-cli` cask keeps at
+/// `Caskroom/antigravity-cli/<version>/antigravity`, which its `agy` wrapper
+/// becomes once it runs ([`homebrew_wrapper`]).
+pub fn is_command_line_process(executable: &Path) -> bool {
+    if crate::process::native_program(executable, PROGRAM) {
+        return true;
+    }
+    let text = executable.to_string_lossy().replace('\\', "/");
+    let mut parts = text.rsplit('/');
+    let named = |part: Option<&str>, name: &str| part.is_some_and(|p| p.eq_ignore_ascii_case(name));
+    named(parts.next(), "antigravity")
+        && parts.next().is_some_and(|version| !version.is_empty())
+        && named(parts.next(), "antigravity-cli")
+        && named(parts.next(), "caskroom")
+}
+
 /// The program a Homebrew cask's `command_wrapper` runs. Homebrew writes it
 /// as two lines, `#!/bin/bash` and `KEY="value" exec "/path" "$@"`
 /// (`Pathname#write_env_script`); the IDE's launcher never has that shape.
@@ -280,6 +297,26 @@ mod tests {
                 "{script}"
             );
         }
+    }
+
+    #[test]
+    fn homebrews_cask_program_is_the_running_command_line() {
+        let cli = |path: &str| is_command_line_process(Path::new(path));
+        assert!(cli("/Users/me/.local/bin/agy"));
+        assert!(cli(r"C:\agy\bin\agy.exe"));
+        assert!(cli(
+            "/opt/homebrew/Caskroom/antigravity-cli/1.5.21,6662629461196800/antigravity"
+        ));
+        assert!(cli(
+            "/home/linuxbrew/.linuxbrew/caskroom/antigravity-cli/1.5.21/antigravity"
+        ));
+        assert!(!cli(
+            "/Applications/Antigravity.app/Contents/MacOS/Antigravity"
+        ));
+        assert!(!cli("/opt/homebrew/Caskroom/antigravity/1.0/antigravity"));
+        assert!(!cli("/opt/homebrew/Caskroom/antigravity-cli/antigravity"));
+        assert!(!cli("/opt/x/antigravity-cli/1.5.21/antigravity"));
+        assert!(!cli("antigravity"));
     }
 
     #[test]

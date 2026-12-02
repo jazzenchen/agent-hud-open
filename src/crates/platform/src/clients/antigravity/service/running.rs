@@ -104,7 +104,7 @@ fn parse_servers(
         let pid = process.pid;
         let command = process.command.as_str();
         let executable = process.executable.to_lowercase().replace('\\', "/");
-        let cli = matches!(executable.rsplit('/').next(), Some("agy" | "agy.exe"));
+        let cli = antigravity::process::is_command_line_process(Path::new(&executable));
         let data_dir = flag(command, "app_data_dir");
         let server = (executable.contains("language_server")
             || executable.contains("language-server"))
@@ -185,14 +185,8 @@ pub(super) fn cli_executable() -> Result<Option<String>, String> {
 fn cli_from(processes: Vec<crate::os::ProcessInfo>) -> Option<String> {
     processes.into_iter().find_map(|process| {
         let path = std::path::Path::new(&process.executable);
-        (path.is_absolute()
-            && path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    name.eq_ignore_ascii_case("agy") || name.eq_ignore_ascii_case("agy.exe")
-                }))
-        .then_some(process.executable)
+        (path.is_absolute() && antigravity::process::is_command_line_process(path))
+            .then_some(process.executable)
     })
 }
 
