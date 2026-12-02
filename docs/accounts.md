@@ -122,6 +122,31 @@ Risk colors, low-quota alerts, burn rates and stored readings continue to use
 the actual consumption. Unknown quota remains unknown, and currency balances
 and token counts are unchanged.
 
+## Isolated Claude Code and Codex sign-ins
+
+In **Settings → Agents**, open Claude Code or Codex and choose **+ Sign in new
+account**. Agent HUD creates a folder under its own `account-homes` directory
+that only the current OS user can access. It runs the installed
+`claude auth login` or `codex login` with `CLAUDE_CONFIG_DIR` or `CODEX_HOME` set for
+that process. Finish authorization in the provider's browser page. A successful
+CLI exit registers the folder for quota readings. The sign-in flow uses the
+CLI's result and leaves credential storage to the CLI.
+
+To use an account, select its folder under **Launch command**, copy the
+command, and run it in your terminal. Each launch uses the account you chose.
+You can also add an existing folder on the same settings page. Removing a
+folder from the list leaves its files on disk.
+
+By default, extra folders supply subscription readings, including the quota
+windows Codex records in its sessions. To count tokens and sessions from those
+folders in usage statistics, turn on **Settings → General → Usage
+display → Count sessions from extra account folders**. This also covers
+new folders added later. Turning it off excludes those transcripts from the
+active totals. When each account has a known home, the HUD can attribute
+local usage to individual accounts. If any account of that provider has no
+home, as can happen with a desktop sign-in or Pi, cycle figures use the
+existing provider-level calculation.
+
 ## Multiple Codex accounts
 
 In **Settings → Agents → Codex → More Codex accounts**, add the
@@ -133,17 +158,12 @@ default account only. The list is saved locally as `settings.codexHomes`.
 The account worker reads the homes sequentially, using the selected
 `CODEX_HOME` only for that child process. It resolves duplicate directories and
 merges repeated subscription identities, including Pi's ChatGPT sign-in. The
-same email in different workspaces remains separate. When Codex leaves the
-email or the workspace out of a reading, the home's own `auth.json` (its
-tokens' account id and its id token's email) completes them, only where it is
-the same sign-in, so one subscription never appears twice. A failed home reports a
+same email in different workspaces remains separate. For an added home, identity comes from the CLI and the workspace/email pairing
+previously reported for that home. The default home retains its existing
+identity fallback when Codex omits the email or workspace. A failed home reports a
 notice while successful homes still appear; if every reading fails, the last
 reading remains marked stale. Saving a changed list discards readings from the
 previous list, including results still in flight.
-
-These additional homes provide subscription quotas. They do not change the
-client's active account, install hooks, or add transcript directories to token
-statistics.
 
 ## Multiple Claude Code accounts
 
@@ -188,10 +208,6 @@ account (Grok Bot's slot names Cursor's user): xAI merges a Cursor account
 into SuperGrok, and then one account serves both. Saving a changed
 list discards readings from the previous list, including results still in
 flight.
-
-As with Codex, these folders provide subscription quotas only. They do not
-change Claude Code's active account, install hooks, or add transcript folders to
-token statistics.
 
 ## Claude Code's usage record
 

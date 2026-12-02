@@ -15,7 +15,13 @@ impl crate::AgentHudCore {
         let unworded = self
             .logs
             .values()
-            .filter(|log| log.source == CLAUDE.id && !log.gone)
+            .filter(|log| {
+                log.source == CLAUDE.id
+                    && !log.gone
+                    && !self
+                        .profile_root_history
+                        .excludes(log.origin_path.as_ref().unwrap_or(&log.path))
+            })
             .filter_map(|log| {
                 let ask = log.live.activity.as_ref()?.desktop_ask.as_ref()?;
                 (!ask.is_worded() && ask.offset.is_some() && now - ask.at < 1_800_000).then(|| {

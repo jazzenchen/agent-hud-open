@@ -39,6 +39,7 @@ impl crate::AgentHudCore {
         let failed = account["stale"] == true;
         account["warning"] = json!(notice.filter(|_| failed));
         account["notice"] = json!(notice.filter(|_| !failed));
+        account.as_object_mut().unwrap().remove("home");
         account
     }
 

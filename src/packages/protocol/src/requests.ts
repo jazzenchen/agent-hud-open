@@ -132,3 +132,22 @@ export interface IslandEvent {
   /** Where in the agent the user allows its hooks. */
   step?: string | null;
 }
+
+export type AccountProfileProvider = "claude" | "codex";
+
+export interface AccountProfileSignInStatus {
+  signInAvailable?: boolean;
+  state: "idle" | "signing_in" | "completed" | "failed" | "cancelled";
+  provider: AccountProfileProvider;
+  home?: string | null;
+  authUrl?: string | null;
+  error?: string | null;
+  profiles?: { settingPath: string; label?: string | null }[];
+  added?: boolean;
+}
+
+export interface AccountProfileLaunchCommand {
+  provider: AccountProfileProvider;
+  command: string;
+  shell: "sh" | "powershell";
+}

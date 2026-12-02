@@ -113,6 +113,8 @@ export interface AppSettings {
   codexHomes?: string[];
   /** Additional Claude Code CLAUDE_CONFIG_DIR folders whose signed-in accounts should be read. */
   claudeHomes?: string[];
+  /** Include session transcripts from additional Claude Code and Codex folders. */
+  includeExtraAccountTranscripts?: boolean;
   /** CLI settings files connected to Antigravity's account status callback. */
   antigravityCliSettings?: string[];
   appearance: "dark" | "light" | "system";

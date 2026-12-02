@@ -514,3 +514,31 @@ fn an_antigravity_turn_starts_when_its_prompt_was_written() {
         assert_eq!(starts(&facts), Some(Some(t)), "{facts:#?}");
     }
 }
+
+#[test]
+fn catch_up_skips_a_stored_transcript_as_soon_as_its_profile_is_disabled() {
+    let dir = tempfile::tempdir().unwrap();
+    let projects = dir.path().join("work/projects");
+    std::fs::create_dir_all(&projects).unwrap();
+    let path = projects.join(format!("{ID}.jsonl"));
+    write(
+        &path,
+        &[prompt(Utc::now().timestamp_millis(), "p1", "saved prompt")],
+        false,
+    );
+    let root = SourceRoot {
+        path: projects,
+        provider: "claude",
+    };
+    let mut core = AgentHudCore::new(vec![], dir.path().join("data"));
+    core.set_source_roots(vec![root.clone()]).unwrap();
+    core.request("snapshot", Value::Null).unwrap();
+    let store = Arc::new(Store::default());
+    core.set_conversation_sink(Some(store.clone()));
+    core.set_source_roots(vec![]).unwrap();
+    core.catch_up_conversations();
+    assert!(store.batches.lock().unwrap().is_empty());
+    core.set_source_roots(vec![root]).unwrap();
+    core.catch_up_conversations();
+    assert_eq!(store.batches.lock().unwrap()[0].path, path);
+}

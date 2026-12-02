@@ -54,6 +54,7 @@ fn the_desktop_apps_account_is_read_from_its_sessions() {
         let reading = read(&host).unwrap();
         let account = reading.account.unwrap();
         assert_eq!(account["label"], "Codex Desktop");
+        assert!(account.get("home").is_none());
         assert_eq!(account["plan"], "pro");
         assert_eq!(
             account["id"],
@@ -64,6 +65,31 @@ fn the_desktop_apps_account_is_read_from_its_sessions() {
         assert_eq!(reading.quotas[0]["observedAt"], "2026-11-18T01:05:00Z");
         assert_eq!(reading.notice, None, "no sign-in is asked for");
     }
+}
+
+#[test]
+fn a_registered_home_supplies_its_recorded_quota_when_the_engine_is_signed_out() {
+    let home = std::env::temp_dir().join("codex-work");
+    let rollout = home.join("sessions/2026/11/18/rollout.jsonl");
+    let mut host = FakeHost::new("/u").file(
+        &rollout.to_string_lossy(),
+        &log("work-ws", "codex_cli_rs", 42.0),
+    );
+    host.account_homes
+        .insert("codex".into(), vec![home.clone()]);
+    engine(&mut host, false);
+    let reading = read(&host).unwrap();
+    let account = reading.account.unwrap();
+    assert_eq!(account["home"], json!(home));
+    assert_eq!(
+        account["id"],
+        legacy_account("Codex", "", "work-ws").unwrap()
+    );
+    assert_eq!(reading.quotas.len(), 1);
+    assert_eq!(reading.quotas[0]["accountId"], account["id"]);
+    assert_eq!(reading.quotas[0]["usedPercent"], 42.0);
+    assert_eq!(reading.quotas[0]["observedAt"], "2026-11-18T01:05:00Z");
+    assert!(!host.read.borrow().contains(&home.join("auth.json")));
 }
 
 /// The command line signed in to one account and the desktop app using

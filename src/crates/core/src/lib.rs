@@ -39,6 +39,7 @@ mod plan_value;
 mod presentation;
 mod prices;
 mod pricing;
+mod profile_sources;
 pub mod projects;
 mod quota_history;
 pub mod replies;
@@ -50,6 +51,7 @@ mod settings;
 mod snapshot;
 mod source_batches;
 mod source_db;
+mod source_roots;
 mod statistics;
 mod usage;
 mod usage_buckets;
@@ -76,6 +78,7 @@ pub(crate) use log_files::{FileStamp, LogFiles};
 pub(crate) use usage::UsageProjection;
 
 /// A discovered source supplied by a platform adapter, never a frontend path.
+#[derive(Clone)]
 pub struct SourceRoot {
     pub path: PathBuf,
     pub provider: &'static str,
@@ -96,6 +99,8 @@ pub struct AgentHudCore {
     island_events: island_events::Tracker,
     source_notice: Option<String>,
     provider_roots: Vec<(PathBuf, &'static str)>,
+    profile_root_history: source_roots::History,
+    profile_sources: Option<profile_sources::ProfileSources>,
     settings_path: PathBuf,
     platform: String,
     /// Shows `--demo`'s sample sources rather than this machine's.
@@ -182,7 +187,7 @@ impl AgentHudCore {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
-        let mut settings = json!({"quotaDisplay":"consumed","codexHomes":[],"claudeHomes":[],"antigravityCliSettings":[],"appearance":"system","appearanceFollowsScreen":false,"language":"system","clientHooks":false,"optInApprovals":[],"readCopilotQuota":false,"quotaReading":{},"agentRoutes":{},"approvalWaitMinutes":10,"launchAtLogin":true,"animations":true,"hudVisible":true,"showMenuBarIcon":true,"hudTools":false,"claudeAnswers":true,"agentMessages":false,"agentMessagesAsUser":false,"agentMessagesReplies":"whenNeeded","agentMessagesSteerOnOwn":false,"agentMessagesLimit":10,"agentStartFolders":[],"claudeMessages":true,"deepseekMessages":true,"liveStatus":true,"answerInHud":true,"answerOn":[],"answerOff":[],"autoApprove":false,"autoApproveOn":[],"autoApproveOff":[],"relayReading":[],"customPrices":{},"relayMultipliers":{},"localKinds":{},"guide":null});
+        let mut settings = json!({"quotaDisplay":"consumed","codexHomes":[],"claudeHomes":[],"includeExtraAccountTranscripts":false,"antigravityCliSettings":[],"appearance":"system","appearanceFollowsScreen":false,"language":"system","clientHooks":false,"optInApprovals":[],"readCopilotQuota":false,"quotaReading":{},"agentRoutes":{},"approvalWaitMinutes":10,"launchAtLogin":true,"animations":true,"hudVisible":true,"showMenuBarIcon":true,"hudTools":false,"claudeAnswers":true,"agentMessages":false,"agentMessagesAsUser":false,"agentMessagesReplies":"whenNeeded","agentMessagesSteerOnOwn":false,"agentMessagesLimit":10,"agentStartFolders":[],"claudeMessages":true,"deepseekMessages":true,"liveStatus":true,"answerInHud":true,"answerOn":[],"answerOff":[],"autoApprove":false,"autoApproveOn":[],"autoApproveOff":[],"relayReading":[],"customPrices":{},"relayMultipliers":{},"localKinds":{},"guide":null});
         if let Some(values) = stored["settings"].as_object() {
             for (key, value) in values {
                 if settings.get(key).is_some() {
@@ -233,10 +238,12 @@ impl AgentHudCore {
             hook_events: hook_events::HookEvidence::default(),
             island_events: island_events::Tracker::new(),
             source_notice: None,
+            profile_root_history: source_roots::History::load(database.as_ref(), &roots),
             provider_roots: roots
                 .into_iter()
                 .map(|source| (source.path, source.provider))
                 .collect(),
+            profile_sources: None,
             settings_path,
             platform: "Desktop".into(),
             demo: false,

@@ -211,3 +211,80 @@ fn a_cycle_read_long_before_its_end_hides_its_peak() {
     );
     assert!(cycles.iter().all(|cycle| cycle.same_plan));
 }
+
+#[test]
+fn profile_homes_scope_metered_usage_and_missing_homes_restore_provider_cycles() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let home = dir.path().join(".claude");
+    let work = dir.path().join("work");
+    let root = |home: &Path| SourceRoot {
+        path: home.join("projects"),
+        provider: "claude",
+    };
+    let now = Utc::now();
+    for (home, id, tokens) in [
+        (&home, "11111111-1111-4111-8111-111111111111", 150000),
+        (&work, "22222222-2222-4222-8222-222222222222", 30000),
+    ] {
+        let projects = home.join("projects/p");
+        fs::create_dir_all(&projects).unwrap();
+        let event = json!({"type":"assistant","sessionId":id,"timestamp":now.to_rfc3339(),"message":{
+            "id":id,"model":"claude-opus-4-6","content":[],"stop_reason":"end_turn",
+            "usage":{"input_tokens":tokens,"output_tokens":0}}});
+        fs::write(projects.join(format!("{id}.jsonl")), format!("{event}\n")).unwrap();
+    }
+    let snapshot = |core: &mut AgentHudCore| core.request("snapshot", Value::Null).unwrap();
+    let used =
+        |snap: &Value, index: usize| snap["quotas"][index]["metrics"]["consumed"]["used"].clone();
+    let mut core = AgentHudCore::new(vec![root(&home)], data.clone());
+    let mut accounts = crate::AccountProjection::default();
+    for (id, path) in [("personal", &home), ("work", &work)] {
+        accounts
+            .accounts
+            .push(json!({"id":id,"provider":"claude","plan":"pro","home":path}));
+        accounts.quotas.push(json!({"id":id,"accountId":id,"vendor":"claude","name":"Current session",
+            "resetAt":(now+chrono::Duration::hours(3)).to_rfc3339(),"usedPercent":40,"status":"normal",
+            "consumerSource":"claude","windowDurationSeconds":18000,"allModels":true,"modelFamilies":["claude"]}));
+    }
+    core.set_account_projection(accounts.clone());
+    let off = snapshot(&mut core);
+    assert_eq!(used(&off, 0), 150000);
+    assert!(used(&off, 1).is_null());
+    assert!(off["accounts"][0].get("home").is_none());
+    core.set_source_roots(vec![root(&home), root(&work)])
+        .unwrap();
+    let enabled = snapshot(&mut core);
+    assert_eq!(used(&enabled, 0), 150000);
+    assert_eq!(used(&enabled, 1), 30000);
+    let plan = core.request("plan_value", Value::Null).unwrap();
+    assert_eq!(plan["accounts"][0]["value"]["tokens"], 150000);
+    assert_eq!(plan["accounts"][1]["value"]["tokens"], 30000);
+
+    // A separate desktop sign-in has no corresponding transcript directory.
+    accounts.accounts[1].as_object_mut().unwrap().remove("home");
+    core.set_account_projection(accounts);
+    let fallback = snapshot(&mut core);
+    assert_eq!(used(&fallback, 0), 180000);
+    assert_eq!(used(&fallback, 1), 180000);
+    assert!(core.request("plan_value", Value::Null).unwrap()["accounts"][0]["value"].is_null());
+
+    core.set_source_roots(vec![root(&home)]).unwrap();
+    let shares = core.claude_window_shares(now.timestamp_millis());
+    assert_eq!(shares.len(), 1);
+    assert_eq!(shares.values().next(), Some(&40.0));
+    core.set_source_roots(vec![root(&home), root(&work)])
+        .unwrap();
+    snapshot(&mut core);
+
+    // The setting changed while the HUD was closed. Reopening selects only
+    // the default transcripts, including when extra rows remain in SQLite.
+    drop(core);
+    let mut core = AgentHudCore::new(vec![root(&home)], data);
+    assert_eq!(snapshot(&mut core)["totals"]["total"], 150000);
+    core.set_source_roots(vec![root(&home), root(&work)])
+        .unwrap();
+    assert_eq!(snapshot(&mut core)["totals"]["total"], 180000);
+    core.set_source_roots(vec![root(&home)]).unwrap();
+    assert_eq!(snapshot(&mut core)["totals"]["total"], 150000);
+}

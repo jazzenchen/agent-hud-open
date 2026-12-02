@@ -23,7 +23,7 @@ import {
 import { usePending } from "./use-pending";
 
 const appearanceKeys = ["appearance", "appearanceFollowsScreen", "language"];
-const usageKeys = ["quotaDisplay"];
+const usageKeys = ["quotaDisplay", "includeExtraAccountTranscripts"];
 const startupKeys = ["launchAtLogin", "showMenuBarIcon"];
 
 export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
@@ -131,6 +131,15 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
                 change={setting("quotaDisplay")}
               />
             </Row>
+            <ToggleRow
+              title={t("Count sessions from extra account folders")}
+              subtitle={t(
+                "Include transcripts from the additional Claude Code and Codex folders in Settings.",
+              )}
+              checked={settings.includeExtraAccountTranscripts ?? false}
+              disabled={pending}
+              change={setting("includeExtraAccountTranscripts")}
+            />
             {problem(usageKeys)}
           </Section>
         </Column>

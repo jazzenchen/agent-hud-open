@@ -207,10 +207,11 @@ fn reading(host: &dyn Host, home: &Path, record: &Record) -> Option<Reading> {
     for row in &mut reading.quotas {
         row["observedAt"] = record.at.clone();
     }
-    read_by(
-        &mut reading,
-        of_log(super::AGENT.id, record.client.as_deref()),
-    );
+    let client = of_log(super::AGENT.id, record.client.as_deref());
+    if client == super::AGENT.id {
+        reading = reading.with_home(home);
+    }
+    read_by(&mut reading, client);
     if let Some(account) = &mut reading.account {
         account["checkedAt"] = record.at.clone();
         // An account seen only in sessions has no email: it is named by the

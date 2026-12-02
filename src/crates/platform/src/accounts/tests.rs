@@ -291,7 +291,7 @@ fn callback_inbox_reaches_only_the_selected_account_context() {
     assert!(agents::Host::account_reports(&context, "antigravity").is_empty());
 }
 
-fn entry(reading: AccountReading, checked_at: Option<&str>, restored: bool) -> Entry {
+pub(super) fn entry(reading: AccountReading, checked_at: Option<&str>, restored: bool) -> Entry {
     Entry {
         reading,
         checked_at: checked_at.map(str::to_owned),

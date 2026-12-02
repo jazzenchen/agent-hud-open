@@ -26,8 +26,13 @@ use std::{
 mod credentials;
 mod engine;
 mod homes;
+mod transcript_roots;
+pub use transcript_roots::with_profile_transcripts;
 mod host;
 pub(crate) mod http;
+mod launch_cmd;
+mod managed_profiles;
+mod profile_login;
 mod projection;
 mod restart_copy;
 mod schedule;
@@ -127,6 +132,7 @@ pub struct AccountService {
     shared: Arc<Shared>,
     context: AccountContext,
     gate: CollectionGate,
+    profile_sign_in: managed_profiles::Active,
 }
 
 impl AccountService {
@@ -217,6 +223,7 @@ impl AccountService {
             shared,
             context,
             gate,
+            profile_sign_in: Default::default(),
         })
     }
     pub fn set_waker(&self, waker: Waker) {
@@ -228,6 +235,7 @@ impl AccountService {
     }
     pub fn stop(&self) {
         self.context.cancelled.store(true, Ordering::Release);
+        self.finish_profile_sign_in();
         let mut copy = None;
         {
             let mut state = self

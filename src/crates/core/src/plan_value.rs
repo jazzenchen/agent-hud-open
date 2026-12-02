@@ -77,7 +77,7 @@ struct Cycle {
 }
 
 impl AgentHudCore {
-    pub(super) fn plan_value(&self, params: Value) -> Result<Value, String> {
+    pub(super) fn plan_value(&mut self, params: Value) -> Result<Value, String> {
         let hidden = match &params["hiddenModels"] {
             Value::Null => BTreeSet::new(),
             Value::Array(items) => items
@@ -90,7 +90,8 @@ impl AgentHudCore {
         let keep = |source: &str, model: &str| {
             hidden.is_empty() || !hidden.contains(&model_id(source, model))
         };
-        let now = Utc::now().timestamp_millis();
+        self.ensure_usage_projection();
+        let now = self.prepare_meters()?;
         let since = now - VALUE_MS;
         let db = self.database.as_ref().ok_or("Plan value is unavailable")?;
         let pending = self.pending_meter_bounds();
@@ -136,17 +137,19 @@ impl AgentHudCore {
             let sources = agent_hud_agents::account_provider(provider)
                 .map(|reader| reader.sources())
                 .unwrap_or_default();
-            let shared = accounts
-                .iter()
-                .filter(|other| other["provider"] == provider)
-                .count()
-                > 1;
+            let scoped = self
+                .meters
+                .account_view(&account["provider"], &account["id"]);
+            let active = scoped.or(self.meters.view.as_ref());
+            let shared = scoped.is_none()
+                && accounts
+                    .iter()
+                    .filter(|other| other["provider"] == provider)
+                    .count()
+                    > 1;
             // The provider's models over the stretch, as the value counts
             // them, most used first.
-            let mut models = self
-                .meters
-                .view
-                .as_ref()
+            let mut models = active
                 .map(|view| view.models_between(since, now))
                 .unwrap_or_default()
                 .into_iter()
@@ -171,7 +174,7 @@ impl AgentHudCore {
                 Some(tr!(
                     "This Mac's usage cannot be told apart between this provider's accounts"
                 ))
-            } else if let Some(view) = &self.meters.view {
+            } else if let Some(view) = active {
                 let (spent, oldest) = view.spent(sources, since, now, keep);
                 if spent.tokens == 0 && !models.is_empty() {
                     Some(tr!("Every model it used is hidden by the filter"))

@@ -34,8 +34,9 @@ impl crate::AgentHudCore {
         }
         let now = wall_clock_ms();
         self.statistics.observed_at = Some(now);
+        let changed = self.meters.view.is_none() || !self.meters.changes.is_empty();
         if let Some(database) = &self.database {
-            if self.meters.view.is_none() || !self.meters.changes.is_empty() {
+            if changed {
                 let paths = self
                     .usage_projection
                     .as_ref()
@@ -68,6 +69,14 @@ impl crate::AgentHudCore {
                 view.refresh_clock(now);
             }
         }
+        self.meters.prepare_homes(
+            &self.accounts.accounts,
+            &self.settings,
+            &self.provider_roots,
+            &self.price_regions,
+            now,
+            changed,
+        );
         if self.meters.samples.is_none() {
             if let Some(database) = &self.database {
                 match metering::samples(database, now) {

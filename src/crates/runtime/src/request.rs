@@ -25,6 +25,28 @@ impl Runtime {
         self.core.request(method, params)
     }
     pub fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        if matches!(method, "snapshot" | "refresh" | "request_snapshot") {
+            // A failed save stays pending. Settings reports the error and can
+            // retry, while the collector still serves its usual snapshot.
+            let _ = self.register_completed_profile(None);
+        }
+        let result = self.dispatch_request(method, params);
+        if let Some(roots) = self.core.take_profile_watch_roots() {
+            self.changes.set_roots(&roots);
+        }
+        result
+    }
+
+    fn dispatch_request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        if matches!(
+            method,
+            "account_profile_sign_in_start"
+                | "account_profile_sign_in_status"
+                | "account_profile_sign_in_cancel"
+                | "account_profile_launch_command"
+        ) {
+            return self.account_profile_request(method, params);
+        }
         if matches!(
             method,
             "credentials_status"

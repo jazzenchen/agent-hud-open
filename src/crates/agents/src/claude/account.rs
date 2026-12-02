@@ -257,7 +257,8 @@ fn recorded(
     record: &usage_record::Record,
 ) -> Option<Reading> {
     let windows = windows(record.utilization)?;
-    let mut reading = plan_reading(host, windows, profile, profile_plan(profile), &folder.path);
+    let mut reading = plan_reading(host, windows, profile, profile_plan(profile), &folder.path)
+        .with_home(&folder.path);
     let fetched = json!(crate::iso(record.fetched_ms));
     for row in &mut reading.quotas {
         row["observedAt"] = fetched.clone();

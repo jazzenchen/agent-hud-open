@@ -83,7 +83,9 @@ fn signed_in(host: &dyn Host, home: &str) -> (String, String) {
 /// show the same subscription as a second account.
 fn completed(host: &dyn Host, home: &str, workspace: &str, email: &str) -> (String, String) {
     let (mut workspace, mut email) = (workspace.trim().to_owned(), email.trim().to_owned());
-    if !workspace.is_empty() && !email.is_empty() {
+    if (!workspace.is_empty() && !email.is_empty())
+        || !super::account::is_default_home(host, std::path::Path::new(home))
+    {
         return (workspace, email);
     }
     let (own_workspace, own_email) = signed_in(host, home);

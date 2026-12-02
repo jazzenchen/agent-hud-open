@@ -44,7 +44,7 @@ impl crate::AgentHudCore {
                     ))
                 }) {
                     for row in rows.flatten() {
-                        if row.1 > 0 {
+                        if row.1 > 0 && !self.profile_root_history.excludes(&row.0) {
                             by_path.insert(row.0, row.1);
                         }
                     }
@@ -54,6 +54,7 @@ impl crate::AgentHudCore {
         if by_path.is_empty() {
             for log in self.logs.values() {
                 if log.source == "claude"
+                    && !self.profile_root_history.excludes(&log.path)
                     && !log.gone
                     && log.updated_at.is_some_and(|at| at >= window_start)
                 {

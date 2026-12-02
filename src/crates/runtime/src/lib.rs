@@ -8,6 +8,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
+mod account_profiles;
 mod demo;
 mod log_reminders;
 mod open;
@@ -77,12 +78,16 @@ impl Runtime {
     ) -> Result<Self, String> {
         let platform = NativePlatform::new()?;
         let roots = platform.source_roots();
-        let changes = FileChanges::new(&roots);
         let data_dir = data_dir.unwrap_or_else(|| platform.data_dir());
-        let mut core = AgentHudCore::new(roots, data_dir.clone());
+        let mut core = AgentHudCore::new(roots.clone(), data_dir.clone());
         if let Some(seed) = initial_settings.as_ref() {
             core.seed_initial_preferences(seed)?;
         }
+        let home = platform.home_dir().to_owned();
+        core.configure_profile_sources(move |settings| {
+            agent_hud_platform::with_profile_transcripts(&roots, &home, settings)
+        })?;
+        let changes = FileChanges::new(&core.take_profile_watch_roots().expect("initial roots"));
         let hooks = Arc::new(Mutex::new(hooks::Hooks::start(
             data_dir.clone(),
             core.requests(),

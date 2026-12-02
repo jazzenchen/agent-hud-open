@@ -122,7 +122,7 @@ impl crate::AgentHudCore {
             self.requests.apply_settings(&self.settings);
         }
         self.apply_user_prices();
-        Ok(())
+        self.sync_profile_sources()
     }
 
     /// Prices calls by what the owner set on the price page; when it changed,
@@ -163,6 +163,7 @@ impl crate::AgentHudCore {
             | "agentMessagesSteerOnOwn"
             | "claudeMessages"
             | "deepseekMessages"
+            | "includeExtraAccountTranscripts"
             | "readCopilotQuota"
             | "liveStatus"
             | "answerInHud"
@@ -291,7 +292,7 @@ impl crate::AgentHudCore {
             self.usage_projection = None;
             self.meters.view = None;
         }
-        Ok(())
+        self.sync_profile_sources()
     }
 
     pub(crate) fn save(&self) -> Result<(), String> {
