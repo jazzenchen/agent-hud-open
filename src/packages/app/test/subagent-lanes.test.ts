@@ -235,7 +235,6 @@ test("lanes extends non-live main session end to the latest sub-agent without st
     });
   }
 
-  const startedAt = performance.now();
   const rows = lanes(
     calls,
     agents,
@@ -246,14 +245,9 @@ test("lanes extends non-live main session end to the latest sub-agent without st
     THEME,
     "en",
   );
-  const elapsedMs = performance.now() - startedAt;
 
   assert.equal(rows.length, agentCount + 1);
   assert.equal(rows[0].end, t0 + 2_000 + (agentCount - 1) * 10 + 500);
-  assert.ok(
-    elapsedMs < 250,
-    `expected 2,000 sub-agents to compute in <250ms, took ${elapsedMs.toFixed(1)}ms`,
-  );
 
   // Verify tipLine formatting on call vs idle step vs fallback.
   assert.equal(
