@@ -94,14 +94,17 @@ export function useHeldEnd(
       try {
         setView(await held.act(id, action));
       } catch (reason) {
-        setFailed({ id, reason: String(reason) });
+        // The person reads that it didn't work; the host's words are for
+        // the log.
+        console.error("A held message's action failed", action, reason);
+        setFailed({ id, reason: t("Couldn't do that. Try again.") });
         // What it offered is out of date: show what it offers now.
         held.state().then(setView, () => {});
       } finally {
         setBusy(null);
       }
     },
-    [held, busy],
+    [held, busy, t],
   );
   /** Goes to the message's session; `done` once it is there. */
   const openSession = async (id: string, done: () => void) => {
@@ -143,7 +146,7 @@ export function useHeldEnd(
       ),
     /** Changes with everything that changes the panel's height. */
     shape: JSON.stringify([
-      messages.map(({ id, reason, actions }) => [id, reason, actions]),
+      messages.map(({ id, code, actions }) => [id, code, actions]),
       asked,
       failed,
       whole,

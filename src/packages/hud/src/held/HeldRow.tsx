@@ -7,6 +7,7 @@ import { clientDisplayName } from "../IslandNews";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertInk, alertText } from "../tokens";
+import { heldReason } from "./held-reason";
 import type { HeldEnd } from "./useHeldEnd";
 
 /** Longer words show their start, until the person asks for the rest. */
@@ -44,6 +45,26 @@ function sentAt(at: number): string {
     hour: "numeric",
     minute: "2-digit",
   }).format(sent);
+}
+
+/** A session's title beside its client, cut short to fit. */
+function Title({ title, light }: { title: string; light: boolean }) {
+  const ground = useGround(light);
+  return (
+    <span
+      style={{
+        flex: "0 1 auto",
+        minWidth: 40,
+        fontSize: 11,
+        color: alertInk(0.55, ground),
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {title}
+    </span>
+  );
 }
 
 function Client({ client, light }: { client: string; light: boolean }) {
@@ -120,7 +141,8 @@ export function HeldRow({
 }) {
   const t = useT();
   const ground = useGround(light);
-  const { id, from, to, text, reason, stage, actions } = message;
+  const { id, from, to, text, code, stage, actions } = message;
+  const reason = heldReason(code, clientDisplayName(to.client), t);
   const short = shortened(text);
   const whole = held.whole.includes(id);
   const busy = held.busy === id || stage === "sending";
@@ -148,6 +170,7 @@ export function HeldRow({
         }}
       >
         <Client client={from.client} light={light} />
+        {from.title && <Title title={from.title} light={light} />}
         <ArrowRight
           size={12}
           strokeWidth={2}
@@ -155,21 +178,7 @@ export function HeldRow({
           aria-hidden="true"
         />
         <Client client={to.client} light={light} />
-        {to.title && (
-          <span
-            style={{
-              flex: 1,
-              minWidth: 60,
-              fontSize: 11,
-              color: alertInk(0.55, ground),
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {to.title}
-          </span>
-        )}
+        {to.title && <Title title={to.title} light={light} />}
         <time
           dateTime={new Date(message.sentAtMs).toISOString()}
           style={{
@@ -212,20 +221,18 @@ export function HeldRow({
           {whole ? t("Show less") : t("Show all")}
         </button>
       )}
-      {reason && (
-        <div
-          style={{
-            ...quiet,
-            overflowWrap: "anywhere",
-            color:
-              stage === "unsure" || stage === "tooLate"
-                ? alertText("warning", ground)
-                : alertInk(0.55, ground),
-          }}
-        >
-          {reason}
-        </div>
-      )}
+      <div
+        style={{
+          ...quiet,
+          overflowWrap: "anywhere",
+          color:
+            stage === "unsure" || stage === "tooLate"
+              ? alertText("warning", ground)
+              : alertInk(0.55, ground),
+        }}
+      >
+        {reason}
+      </div>
       {asked && (
         <div
           role="alert"

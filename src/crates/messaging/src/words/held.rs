@@ -87,6 +87,20 @@ pub fn held_because(language: Language, reason: String) -> String {
     }
 }
 
+/// The bubble's code for a refusal its sender was told in `reason`, where
+/// the delivery code alone would say less (`held_because`).
+pub fn held_code(language: Language, reason: Option<&str>) -> Option<&'static str> {
+    use super::super::held::shown;
+    let reason = reason?;
+    if reason == super::no_turn_to_steer(language) {
+        Some(shown::NO_TURN)
+    } else if reason == super::steer_codex_unanswered(language) {
+        Some(shown::NO_STEER)
+    } else {
+        None
+    }
+}
+
 /// What a sender is told once the person decided: each message's id, where
 /// it was going and what they chose.
 pub fn told(language: Language, id: &str, told: &[(&str, &Party, Outcome)]) -> String {

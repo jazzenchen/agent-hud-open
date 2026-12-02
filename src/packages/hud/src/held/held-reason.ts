@@ -1,0 +1,95 @@
+// Why a message waits for the person, in their words. The host sends a code
+// (`held_view`); the reason its sender was told is for agents and logs and
+// never comes to the screen.
+import type { Translate } from "@agent-hud/ui/format";
+
+/** Every code the host may send for a held message. One it adds later reads
+ * as "It wasn't delivered." until this list words it. */
+export const HELD_CODES = [
+  "notTaken",
+  "messagesOff",
+  "clientClosed",
+  "refused",
+  "timedOut",
+  "mayHaveRun",
+  "cancelled",
+  "macProblem",
+  "closed",
+  "unreachable",
+  "passLimit",
+  "hookFailed",
+  "noTurn",
+  "noSteer",
+  "queued",
+  "taken",
+  "notSent",
+] as const;
+
+/** The words for `code`; `client` is the recipient's name as people know it. */
+export function heldReason(code: string, client: string, t: Translate): string {
+  const named = { client };
+  switch (code) {
+    case "notTaken":
+      return t(
+        "{{client}} did not take it within an hour. It goes in only if you send it.",
+        named,
+      );
+    case "messagesOff":
+      return t(
+        "Sending messages to {{client}} is turned off in Agent HUD.",
+        named,
+      );
+    case "clientClosed":
+      return t(
+        "{{client}} isn't open, or doesn't have this session open.",
+        named,
+      );
+    case "refused":
+      return t("{{client}} turned it down.", named);
+    case "timedOut":
+      return t("{{client}} didn't answer in time.", named);
+    case "mayHaveRun":
+      return t(
+        "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.",
+      );
+    case "cancelled":
+      return t("It was cancelled before it went in.");
+    case "macProblem":
+      return t("Agent HUD couldn't hand it over. Nothing went in.");
+    case "closed":
+      return t(
+        "Agent HUD doesn't let agents send messages to {{client}} right now.",
+        named,
+      );
+    case "unreachable":
+      return t(
+        "{{client}} can't take messages in this session right now.",
+        named,
+      );
+    case "passLimit":
+      return t(
+        "It would pass messages on more times than agents may (Settings → Agents).",
+      );
+    case "hookFailed":
+      return t(
+        "{{client}}'s Agent HUD hook couldn't read it. It still waits in the session's queue.",
+        named,
+      );
+    case "noTurn":
+      return t("It was meant for a turn in progress, and none was running.");
+    case "noSteer":
+      return t(
+        "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.",
+      );
+    case "queued":
+      return t(
+        "It is in the session's queue and goes in when the session can take it.",
+      );
+    case "taken":
+      return t(
+        "The session had already taken this message, so it can't be cancelled.",
+      );
+    default:
+      return t("It wasn't delivered.");
+  }
+}

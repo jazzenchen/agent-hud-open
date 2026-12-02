@@ -219,6 +219,7 @@ impl Messaging {
         }
         row.shown = true;
         row.reason = Some(reason);
+        row.code = code.map(str::to_owned);
         // How the journal's record stands now; one that went in keeps what
         // its own look found.
         let state = match stage {

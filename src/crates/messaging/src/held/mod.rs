@@ -24,7 +24,7 @@ mod store;
 mod told;
 
 pub use act::HeldStep;
-pub(crate) use store::{Held, HeldStore, Stage, RULES};
+pub(crate) use store::{shown, Held, HeldStore, Stage, RULES};
 pub(crate) use told::{Outcome, ToldStore};
 
 use super::*;
@@ -102,18 +102,22 @@ impl Messaging {
             message.reason.clone(),
             message.code.clone(),
         );
+        let parked = words::held_code(language, message.reason.as_deref())
+            .map(str::to_owned)
+            .or_else(|| message.code.clone());
         // Refused, as its receipt reads, but did nothing get it? Its sender
         // hears the same as the person.
-        let (stage, reason) = if tries == 0 || self.proven_unsent(message) {
+        let (stage, reason, code) = if tries == 0 || self.proven_unsent(message) {
             let why = reason.as_deref().unwrap_or_default();
             message.state = "held".into();
             message.reason = Some(words::held(language, why));
-            (Stage::Parked, reason)
+            (Stage::Parked, reason, parked)
         } else {
             message.state = "uncertain".into();
             message.reason = Some(words::held_unsure(language));
             message.code = Some(undelivered::MAY_HAVE_RUN.into());
-            (Stage::Unsure, message.reason.clone())
+            let code = message.code.clone();
+            (Stage::Unsure, message.reason.clone(), code)
         };
         let row = Held {
             message: message.clone(),
@@ -124,6 +128,7 @@ impl Messaging {
             stage,
             at_ms: message.sent_at_ms,
             reason,
+            code,
             shown: true,
             stuck_ms: None,
             rules: RULES,
@@ -160,6 +165,7 @@ impl Messaging {
             stage: Stage::Queued,
             at_ms: message.sent_at_ms,
             reason: draft.stuck.clone(),
+            code: message.code.clone(),
             shown: draft.stuck.is_some(),
             stuck_ms: None,
             rules: RULES,
@@ -203,11 +209,7 @@ impl Messaging {
         let session = &message.to.session_id;
         match self.clients.receipt(provider, session, &message.request_id) {
             Ok(None) => true,
-            Ok(Some(receipt)) => match undelivered::code(&receipt) {
-                Some(undelivered::REFUSED) => refusals,
-                Some(undelivered::CLIENT_CLOSED) => true,
-                _ => never_tried(&receipt),
-            },
+            Ok(Some(receipt)) => proves_unsent(&receipt, refusals),
             Err(_) => false,
         }
     }
@@ -227,6 +229,18 @@ impl Messaging {
     /// tell the HUD.
     pub fn held_revision(&self) -> u64 {
         self.held.revision()
+    }
+}
+
+/// Whether `receipt` proves that nothing got its message: its client was
+/// not there, turned it down (where `refusals` count), or was never asked.
+/// A timeout, a lost connection or an answer that could not be read proves
+/// nothing: the client may have it. The one rule for sending again.
+pub(crate) fn proves_unsent(receipt: &delivery::Receipt, refusals: bool) -> bool {
+    match undelivered::code(receipt) {
+        Some(undelivered::REFUSED) => refusals,
+        Some(undelivered::CLIENT_CLOSED) => true,
+        _ => never_tried(receipt),
     }
 }
 

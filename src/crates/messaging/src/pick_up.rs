@@ -15,11 +15,6 @@ const LISTED_MS: i64 = 24 * 60 * 60_000;
 /// under the relay's and the MCP clients' own waits for a call.
 pub const MOST_WAIT_S: u64 = 20;
 
-/// What the sender of a message that asked for a reply is told to do.
-const PICK_UP: &str = "This session takes no messages from Agent HUD, so a reply to this message is kept for you instead: call get_replies with this id to read it. A reply is kept for an hour after it comes.";
-/// What the one who replied is told.
-const KEPT: &str = "Kept for its sender, which takes no messages from Agent HUD, to read with get_replies within an hour.";
-
 pub(crate) struct Reply {
     /// The message it answers; a follow-up's, the message followed up.
     parent: String,
@@ -70,7 +65,7 @@ impl Messaging {
             cursor: None,
             fingerprint: transcript::fingerprint(text),
             state: "kept".into(),
-            reason: Some(KEPT.into()),
+            reason: Some(words::reply_kept(language(host.snapshot))),
             code: None,
             turn: None,
             // No turn of the sender's begins with it: no answer is looked for.
@@ -94,7 +89,7 @@ impl Messaging {
             read: false,
         });
         self.journal.settle(&parent.id, &id);
-        let answer = receipt(&message, false);
+        let answer = receipt(&message, false, language(host.snapshot));
         self.journal.add(message, text);
         let from_left = same_session(&left, &caller.session_id);
         (self.fly)(flight(&sender, &parent.from, from_left, false, false));
@@ -126,7 +121,8 @@ impl Messaging {
             Some(id) => match self.journal.find(id).filter(|message| own(message)) {
                 Some(message) => vec![message.id.clone()],
                 None => {
-                    return json!({"messages": [], "reason": format!("This session sent no message with id {id} that Agent HUD still knows.")});
+                    let reason = words::no_such_sent(language(host.snapshot), id);
+                    return json!({"messages": [], "reason": reason});
                 }
             },
             None => self
@@ -158,7 +154,8 @@ impl Messaging {
                     .filter(|reply| again || !reply.read)
                     .collect::<Vec<_>>();
                 read.extend(given.iter().map(|reply| reply.id.clone()));
-                self.reply_row(message, &given, replies.len() - given.len())
+                let before = replies.len() - given.len();
+                self.reply_row(message, &given, before, language(host.snapshot))
             })
             .collect::<Vec<_>>();
         // Given once, a reply is read: the next call leaves it out, and its
@@ -185,7 +182,13 @@ impl Messaging {
     }
 
     /// `replies` are those given now; `before` were given to an earlier call.
-    fn reply_row(&self, message: &Message, replies: &[&Reply], before: usize) -> Value {
+    fn reply_row(
+        &self,
+        message: &Message,
+        replies: &[&Reply],
+        before: usize,
+        language: Language,
+    ) -> Value {
         let mut row = json!({
             "id": message.id.as_str(),
             "to": {
@@ -196,9 +199,7 @@ impl Messaging {
             "sentAtMs": message.sent_at_ms,
         });
         let state = if !message.pick_up {
-            row["note"] =
-                "A reply to this message comes into your session as a new turn; none is kept here."
-                    .into();
+            row["note"] = words::reply_not_kept(language).into();
             "notKept"
         } else if message.state == "held" {
             row["waitsForUser"] = true.into();
@@ -228,14 +229,13 @@ impl Messaging {
             "replied"
         } else if before > 0 {
             row["readBefore"] = before.into();
-            row["note"] = "Every reply kept for this message was given to you before. Pass again: true to read them again; a wait waits for a further reply.".into();
+            row["note"] = words::replies_read(language).into();
             "read"
         } else if message.replied_by.is_some() {
-            row["note"] = "A reply came and was dropped: it is kept an hour, and none is kept once Agent HUD quits. Ask again if it still matters.".into();
+            row["note"] = words::reply_expired(language).into();
             "expired"
         } else {
-            row["note"] =
-                "No reply yet. Call get_replies again later; do not send the message again.".into();
+            row["note"] = words::no_reply_yet(language).into();
             "waiting"
         };
         row["state"] = state.into();
@@ -262,11 +262,11 @@ impl Messaging {
 }
 
 /// What a sending call's receipt adds for a message whose reply is kept.
-pub(crate) fn pick_up_receipt(message: &Message, answer: &mut Value) {
+pub(crate) fn pick_up_receipt(message: &Message, answer: &mut Value, language: Language) {
     if message.pick_up {
         answer["id"] = message.id.as_str().into();
         answer["replies"] = "pickUp".into();
-        answer["note"] = PICK_UP.into();
+        answer["note"] = words::pick_up(language).into();
     }
 }
 

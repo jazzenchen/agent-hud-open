@@ -32,7 +32,7 @@ pub(crate) fn start_reason(reason: &str, language: Language) -> String {
 }
 /// What a sending call answered when it sent `message`, as it stands now;
 /// `waits` when the message waits for the user.
-pub(crate) fn receipt(message: &Message, waits: bool) -> Value {
+pub(crate) fn receipt(message: &Message, waits: bool, language: Language) -> Value {
     let mut answer = json!({
         "state": message.state,
         "reason": message.reason,
@@ -44,7 +44,7 @@ pub(crate) fn receipt(message: &Message, waits: bool) -> Value {
             session => session.into(),
         };
     }
-    pick_up::pick_up_receipt(message, &mut answer);
+    pick_up::pick_up_receipt(message, &mut answer, language);
     answer
 }
 

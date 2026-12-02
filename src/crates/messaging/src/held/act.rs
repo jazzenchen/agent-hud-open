@@ -44,7 +44,9 @@ impl Messaging {
                 "from": {"client": from.client, "title": from.title},
                 "to": {"client": to.client, "title": to.title, "sessionId": to.session_id},
                 "text": row.text.chars().take(SHOWN_TEXT).collect::<String>(),
-                "reason": row.reason,
+                // Why it waits, for the person's screen to word; the
+                // reason is its sender's, never shown.
+                "code": row.shown_code(),
                 "stage": row.stage,
                 "actions": self.actions(row, host, &extras, &loaded),
             })

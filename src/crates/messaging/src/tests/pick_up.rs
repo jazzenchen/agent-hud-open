@@ -180,3 +180,33 @@ fn a_start_from_a_closed_client_says_its_reply_is_kept() {
     assert_eq!(started["replies"], "pickUp", "{started}");
     assert_eq!(started["id"], kept.id.as_str());
 }
+
+/// What a sender that picks its replies up is told follows the app's
+/// language, as every other answer to an agent does.
+#[test]
+fn what_get_replies_says_follows_the_app_language() {
+    let mut world = World::on();
+    world.antigravity();
+    world.snapshot["language"] = json!("zh");
+    let sent = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "send_message",
+        json!({"to":CODEX,"text":"Review this"}),
+    );
+    let in_language = |words: &str| {
+        words != words::no_reply_yet(Language::En)
+            && words
+                .chars()
+                .any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+    };
+    let note = sent["note"].as_str().unwrap();
+    assert!(in_language(note), "{note}");
+    assert_eq!(note, words::pick_up(Language::from_tag("zh").unwrap()));
+    let id = sent["id"].as_str().unwrap();
+    let waiting = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    let note = waiting["messages"][0]["note"].as_str().unwrap();
+    assert!(in_language(note), "{note}");
+    let unknown = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":"m-0"}));
+    let reason = unknown["reason"].as_str().unwrap();
+    assert!(in_language(reason), "{reason}");
+}
