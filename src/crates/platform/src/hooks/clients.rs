@@ -8,8 +8,11 @@ pub(super) struct Clients {
     context: Option<InstallContext>,
     rows: Vec<Value>,
     notice: Option<String>,
-    /// The clients whose opt-in hooks the user turned on.
+    /// The clients whose opt-in approval hooks the user turned on.
     opted_in: Vec<String>,
+    /// Whether the steer hooks go in: "Steer Codex through its hooks", a
+    /// setting of its own (`codexHookSteer`).
+    steer: bool,
     /// Whether the clients' hooks are in: the last install put them in.
     on: bool,
     /// Agent HUD's hook channel folder, written into the observer scripts
@@ -17,14 +20,31 @@ pub(super) struct Clients {
     channel: Option<std::path::PathBuf>,
 }
 /// Every hook the client has, in install order, each with whether it goes
-/// in: one that waits for the user only once they turned it on.
-fn flags(source: &str, opted_in: bool) -> Vec<(&'static str, bool)> {
+/// in: an approval hook that waits for the user only once they turned it on
+/// (`opted_in`), the steer hooks only with their own setting (`steer`).
+fn flags(source: &str, opted_in: bool, steer: bool) -> Vec<(&'static str, bool)> {
     agent_hud_agents::hooks::hooks_by_id(source)
         .map(|hooks| hooks.all_flags())
         .unwrap_or_default()
         .into_iter()
-        .map(|(flag, opt_in)| (flag, opted_in || !opt_in))
+        .map(|(flag, opt_in)| {
+            let wanted = if flag == STEER {
+                steer && steers_here(source)
+            } else {
+                opted_in || !opt_in
+            };
+            (flag, wanted)
+        })
         .collect()
+}
+/// The steer hooks' flag.
+const STEER: &str = "--steer-hook";
+/// Whether `source` takes a steer through its own hooks on this operating
+/// system (`agent_hud_agents::hooks::steer`).
+pub fn steers_here(source: &str) -> bool {
+    agent_hud_agents::hooks::hooks_by_id(source)
+        .and_then(|hooks| hooks.steer.as_ref())
+        .is_some_and(|steer| steer.on.on(crate::os::OS).value().is_some())
 }
 /// Whether the client's hooks have a way to launch on `os`. Where they have
 /// none (Antigravity's on Windows) its settings are left alone, and that is
@@ -84,6 +104,14 @@ fn ours_in(context: &InstallContext, source: &str, flag: &str) -> bool {
         .into_iter()
         .any(|plan| plan.is_ok_and(|plan| plan.changed))
 }
+/// The clients that take a steer through their own hooks here.
+fn steered() -> Vec<&'static str> {
+    agent_hud_agents::ALL
+        .iter()
+        .map(|agent| agent.id)
+        .filter(|id| steers_here(id))
+        .collect()
+}
 /// The clients found on this computer, whose settings the hooks go into.
 fn found(context: &InstallContext) -> Vec<String> {
     crate::discovery::discover_at(&context.home, &context.environment)
@@ -140,7 +168,10 @@ impl Clients {
             let kept = enabled && agent_hud_agents::hooks::asks_again(&source);
             // Every settings file, one per profile where the client keeps
             // them: a file that cannot be changed leaves the others to go in.
-            for (flag, wanted) in flags(&source, opted_in).into_iter().filter(|_| hooked) {
+            for (flag, wanted) in flags(&source, opted_in, self.steer)
+                .into_iter()
+                .filter(|_| hooked)
+            {
                 if kept && wanted && ours_in(context, &source, flag) {
                     continue;
                 }
@@ -164,7 +195,7 @@ impl Clients {
         }
         let mut errors = Vec::new();
         let opted_in = self.opted_in.iter().any(|kept| kept == source);
-        for (flag, wanted) in flags(source, opted_in) {
+        for (flag, wanted) in flags(source, opted_in, self.steer) {
             for plan in install::install_plans(context, source, flag, wanted) {
                 if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
                     errors.push(error);
@@ -195,52 +226,7 @@ impl Clients {
             .filter(|source| previous.contains(source) != self.opted_in.contains(source))
             .cloned()
             .collect();
-        if !self.on || changed.is_empty() {
-            let notice = self.notice.take();
-            self.refresh(notice);
-            return Ok(());
-        }
-        let errors = self.put_opt_in(&changed);
-        if !errors.is_empty() {
-            // Puts back what went in for the other clients.
-            self.opted_in = previous;
-            self.put_opt_in(&changed);
-        }
-        let notice = self.notice.take();
-        self.refresh(notice);
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors.join("; "))
-        }
-    }
-    /// Puts each found client's opt-in hooks in, or takes them out, as the
-    /// list says; the errors of those that could not.
-    fn put_opt_in(&self, sources: &[String]) -> Vec<String> {
-        let Some(context) = self.context.as_ref() else {
-            return Vec::new();
-        };
-        let found = found(context);
-        let mut errors = Vec::new();
-        for source in sources {
-            if !found.contains(source) || !launches(source, crate::os::OS) {
-                continue;
-            }
-            let opted_in = self.opted_in.contains(source);
-            let opt_in = agent_hud_agents::hooks::hooks_by_id(source)
-                .map(|hooks| hooks.all_flags())
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|(_, opt_in)| *opt_in);
-            for (flag, _) in opt_in {
-                for plan in install::install_plans(context, source, flag, opted_in) {
-                    if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
-                        errors.push(format!("{source}: {error}"));
-                    }
-                }
-            }
-        }
-        errors
+        self.put_changed(&changed, false, |clients| clients.opted_in = previous)
     }
     fn refresh(&mut self, notice: Option<String>) {
         self.notice = notice;
@@ -265,7 +251,7 @@ impl Clients {
                 }
             }
             let hooked = launches(&source, crate::os::OS);
-            let wanted = flags(&source, self.opted_in.contains(&source))
+            let wanted = flags(&source, self.opted_in.contains(&source), self.steer)
                 .into_iter()
                 .filter(|(_, wanted)| *wanted && hooked);
             for (flag, _) in wanted {
@@ -324,238 +310,12 @@ impl Clients {
                 )
             })
         });
-        json!({"supported":true,"enabled":enabled,"desired":desired,"installed":installed,"installable":self.context.is_some(),"notice":notice,"clients":self.rows})
+        json!({"supported":true,"enabled":enabled,"desired":desired,"installed":installed,"installable":self.context.is_some(),"notice":notice,"clients":self.rows,"steers":steered()})
     }
 }
 
+#[path = "clients_opt_in.rs"]
+mod opt_in;
 #[cfg(test)]
-mod tests {
-    use agent_hud_agents::Os;
-
-    #[test]
-    fn hooks_go_in_only_where_the_client_can_launch_them() {
-        // Antigravity's hooks run as a POSIX command, which Windows lacks.
-        assert!(!super::launches("antigravity", Os::Windows));
-        assert!(super::launches("antigravity", Os::MacOs));
-        for client in ["claude", "codex"] {
-            assert!(super::launches(client, Os::Windows), "{client}");
-            assert!(super::launches(client, Os::MacOs), "{client}");
-        }
-        assert!(!super::launches("not-a-client", Os::MacOs));
-    }
-
-    /// Open #115: list_sessions and Settings say "not on this system yet" for
-    /// exactly these; on macOS every client that takes messages by hook has them.
-    #[test]
-    fn which_message_hook_clients_have_their_hooks_on_each_system() {
-        let clients = [
-            "cursor",
-            "trae",
-            "trae-cn",
-            "workbuddy",
-            "codebuddy",
-            "zcode",
-            "qoder",
-            "qoder-cn",
-            "qoder-work",
-            "kimi",
-        ];
-        let on = |os| -> Vec<&str> {
-            clients
-                .into_iter()
-                .filter(|c| super::launches(c, os))
-                .collect()
-        };
-        assert_eq!(on(Os::MacOs), clients);
-        // None is checked on Windows yet; each joins once it is (Open #89).
-        assert!(on(Os::Windows).is_empty());
-    }
-
-    /// Codex stops running hooks that changed until the user reviews them:
-    /// at launch its older hooks stay as they are and only its button
-    /// (`update`) brings them up to this copy; other clients' go in at once.
-    #[test]
-    fn codex_keeps_its_older_hooks_until_the_user_updates_them() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        fs::create_dir_all(home.join(".codex")).unwrap(); // plain directory
-        fs::write(home.join(".codex/config.toml"), "").unwrap();
-        let clients_with = |name: &str| {
-            // A regular file passes the fixed-owner check; it is never launched.
-            let executable = temp.path().join(name);
-            fs::write(&executable, "fixture only").unwrap();
-            let mut clients = Clients::default();
-            clients
-                .delegate(InstallContext {
-                    home: home.clone(),
-                    environment: HashMap::new(),
-                    canonical_executable: Some(executable.clone()),
-                    executable,
-                })
-                .unwrap();
-            clients
-        };
-        let file = home.join(".codex/hooks.json");
-        let state = |clients: &Clients| {
-            let status = clients.status(true, true);
-            let rows = status["clients"].as_array().unwrap().clone();
-            let row = rows.into_iter().find(|row| row["source"] == "codex");
-            row.unwrap()["state"].clone()
-        };
-
-        let mut first = clients_with("first owner");
-        first.install(true).unwrap();
-        let written = fs::read(&file).unwrap();
-        assert_eq!(state(&first), "there");
-
-        let mut later = clients_with("later owner");
-        assert_eq!(state(&later), "older");
-        later.install(true).unwrap();
-        assert_eq!(fs::read(&file).unwrap(), written, "left as they were");
-        assert_eq!(state(&later), "older");
-        later.update("codex").unwrap();
-        assert_ne!(fs::read(&file).unwrap(), written);
-        assert_eq!(state(&later), "there");
-
-        // Missing, they go in at launch.
-        fs::remove_file(&file).unwrap();
-        let mut again = clients_with("later owner");
-        assert_eq!(state(&again), "missing");
-        again.install(true).unwrap();
-        assert_eq!(state(&again), "there");
-    }
-
-    #[test]
-    fn copilots_approval_hook_goes_in_only_while_the_user_has_it_on() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        // Copilot is found by its own settings.
-        fs::create_dir_all(home.join(".copilot")).unwrap(); // plain directory
-        fs::write(home.join(".copilot/config.json"), "{}").unwrap();
-        // A regular file passes the fixed-owner check; it is never launched.
-        let executable = temp.path().join("fixed hook owner");
-        fs::write(&executable, "fixture only").unwrap();
-        let mut clients = Clients::default();
-        clients
-            .delegate(InstallContext {
-                home: home.clone(),
-                environment: HashMap::new(),
-                canonical_executable: Some(executable.clone()),
-                executable,
-            })
-            .unwrap();
-        let file = home.join(".copilot/hooks/agent-hud.json");
-        let events = || -> Vec<String> {
-            let Ok(bytes) = fs::read(&file) else {
-                return Vec::new();
-            };
-            let settings: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-            let mut events: Vec<String> = settings["hooks"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .filter(|(_, handlers)| handlers.as_array().is_some_and(|h| !h.is_empty()))
-                .map(|(event, _)| event.clone())
-                .collect();
-            events.sort();
-            events
-        };
-        let copilot = || vec!["copilot".to_owned()];
-
-        clients.install(true).unwrap();
-        assert_eq!(events(), ["agentStop"]);
-        // Turned on while hooks are in, it goes in at once; off, it comes out
-        // and the completion hook stays.
-        clients.set_opted_in(copilot()).unwrap();
-        assert_eq!(events(), ["agentStop", "permissionRequest"]);
-        let status = clients.status(true, true);
-        let rows = status["clients"].as_array().unwrap();
-        let row = rows.iter().find(|row| row["source"] == "copilot").unwrap();
-        assert_eq!(row["installed"], true, "its row counts the approval hook");
-        clients.set_opted_in(Vec::new()).unwrap();
-        assert_eq!(events(), ["agentStop"]);
-
-        // Turning client hooks off takes it out with the others; turned on
-        // while they are off, it waits for them.
-        clients.set_opted_in(copilot()).unwrap();
-        clients.install(false).unwrap();
-        assert!(events().is_empty());
-        clients.set_opted_in(Vec::new()).unwrap();
-        clients.set_opted_in(copilot()).unwrap();
-        assert!(events().is_empty());
-        clients.install(true).unwrap();
-        assert_eq!(events(), ["agentStop", "permissionRequest"]);
-        // Only a client whose hook waits for the user changes anything.
-        let claude = || fs::read(home.join(".claude/settings.json")).ok();
-        let before = claude();
-        clients.set_opted_in(vec!["claude".to_owned()]).unwrap();
-        assert_eq!(events(), ["agentStop"]);
-        assert_eq!(claude(), before);
-    }
-
-    #[test]
-    fn an_approval_hook_that_cannot_go_in_leaves_the_switch_as_it_was() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        fs::create_dir_all(home.join(".copilot/hooks")).unwrap(); // plain directory
-        fs::write(home.join(".copilot/config.json"), "{}").unwrap();
-        let executable = temp.path().join("fixed hook owner");
-        fs::write(&executable, "fixture only").unwrap();
-        let mut clients = Clients::default();
-        clients
-            .delegate(InstallContext {
-                home: home.clone(),
-                environment: HashMap::new(),
-                canonical_executable: Some(executable.clone()),
-                executable,
-            })
-            .unwrap();
-        clients.install(true).unwrap();
-        let file = home.join(".copilot/hooks/agent-hud.json");
-        // The user broke the file by hand after the hooks went in.
-        fs::write(&file, "{ not json").unwrap();
-        let error = clients
-            .set_opted_in(vec!["copilot".to_owned()])
-            .unwrap_err();
-        assert!(error.starts_with("copilot: "), "{error}");
-        assert!(clients.opted_in().is_empty());
-        assert_eq!(fs::read_to_string(&file).unwrap(), "{ not json");
-    }
-
-    #[test]
-    fn a_client_with_no_hooks_is_never_marked_unsupported() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        fs::create_dir_all(home.join(".dsh")).unwrap(); // plain directory
-        fs::write(home.join(".dsh/settings.yaml"), "{}").unwrap();
-        let executable = temp.path().join("fixed hook owner");
-        fs::write(&executable, "fixture only").unwrap();
-        let context = InstallContext {
-            home,
-            environment: HashMap::new(),
-            canonical_executable: Some(executable.clone()),
-            executable,
-        };
-        let discovered = super::found(&context);
-        assert!(
-            discovered.iter().any(|id| id == "deepseek"),
-            "fixture must discover DeepSeek Harness before checking rows: {discovered:?}"
-        );
-        let mut clients = Clients::default();
-        clients.delegate(context).unwrap();
-        let status = clients.status(true, true);
-        let rows = status["clients"].as_array().unwrap();
-        assert!(
-            !rows.iter().any(|row| row["source"] == "deepseek"),
-            "hookless DeepSeek Harness should not appear as unsupported: {rows:?}"
-        );
-    }
-}
+#[path = "clients_tests.rs"]
+mod tests;

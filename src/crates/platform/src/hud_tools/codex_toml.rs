@@ -64,9 +64,53 @@ pub(super) fn turn_on(original: &str) -> Option<String> {
     Some(document.to_string())
 }
 
+/// Whether Codex gives its sessions Agent HUD's `tool`: the file lists Agent
+/// HUD's entry, it is not turned off (`enabled`), and its tool filters
+/// (`enabled_tools`, `disabled_tools`) leave the tool in.
+pub(super) fn lists_tool(original: &str, tool: &str) -> bool {
+    let Ok(document) = original.parse::<DocumentMut>() else {
+        return false;
+    };
+    let Some(server) = document
+        .get("mcp_servers")
+        .and_then(Item::as_table_like)
+        .and_then(|servers| servers.get(SERVER_NAME))
+        .and_then(Item::as_table_like)
+    else {
+        return false;
+    };
+    let names = |key: &str| {
+        server
+            .get(key)
+            .and_then(Item::as_array)
+            .map(|names| names.iter().any(|name| name.as_str() == Some(tool)))
+    };
+    server.get("enabled").and_then(Item::as_bool) != Some(false)
+        && names("enabled_tools") != Some(false)
+        && names("disabled_tools") != Some(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tool_is_listed_only_where_codexs_entry_and_its_filters_leave_it() {
+        let listed = |text: &str| lists_tool(text, "read_message");
+        assert!(listed("[mcp_servers.agent-hud]\ncommand = \"a\"\n"));
+        assert!(!listed("[mcp_servers.other]\ncommand = \"a\"\n"));
+        assert!(!listed("[mcp_servers.agent-hud]\nenabled = false\n"));
+        assert!(!listed(
+            "[mcp_servers.agent-hud]\nenabled_tools = [\"send_message\"]\n"
+        ));
+        assert!(listed(
+            "[mcp_servers.agent-hud]\nenabled_tools = [\"read_message\"]\n"
+        ));
+        assert!(!listed(
+            "[mcp_servers.agent-hud]\ndisabled_tools = [\"read_message\"]\n"
+        ));
+        assert!(!listed("not toml ["));
+    }
 
     const APP: &str = "/Applications/Agent HUD.app/Contents/MacOS/Agent HUD";
 

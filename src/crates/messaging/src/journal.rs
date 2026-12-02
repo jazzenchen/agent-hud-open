@@ -75,6 +75,10 @@ pub struct Message {
     /// that began after.
     #[serde(default)]
     pub steered_into: Option<String>,
+    /// A steer left for the turn's own hooks, which that turn reads itself
+    /// (`read_message`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub steer_waits: bool,
     /// The relay's own name for the tool call that sent it, when it gave
     /// one: a caller whose answer was lost asks what became of the call by
     /// it, and a call that comes twice sends once.
@@ -115,12 +119,15 @@ impl Message {
     pub fn never_went(&self) -> bool {
         matches!(self.state.as_str(), "refused" | "held" | "cancelled")
     }
-    /// Sent into a client's own channel (Claude Code's, Harness's), and
-    /// not yet read back as taken or started (`maintain`).
+    /// Sent into a client's own channel (Claude Code's, Harness's), or a
+    /// steer left for a Codex turn's hooks, which waits in the hook channel
+    /// as these clients' messages do, and not yet read back as taken or
+    /// started (`capture`).
     pub fn capture_due(&self) -> bool {
         self.kind == Kind::Send
             && matches!(self.state.as_str(), "queued" | "taken")
-            && Provider::parse(&self.to.client).is_some_and(Provider::queues_in_channel)
+            && (self.steer_waits
+                || Provider::parse(&self.to.client).is_some_and(Provider::queues_in_channel))
     }
     /// An Agent HUD notice (no answer is awaited) whose delivery is still
     /// to be read. A sender's message keeps the look going until it is
@@ -218,8 +225,11 @@ impl Journal {
     /// forgets it.
     pub fn pending(&self) -> bool {
         self.messages.iter().any(|message| {
-            (!message.answered || message.follow_up_due() || message.notice_unread())
-                && !message.stands_still()
+            ((!message.answered || message.follow_up_due() || message.notice_unread())
+                && !message.stands_still())
+                // A steer left for a Codex turn's hooks, answered or not,
+                // until its receipt says how it went.
+                || (message.steer_waits && message.state == "queued")
         })
     }
     /// The ids of replies: messages that went back to the sender of the

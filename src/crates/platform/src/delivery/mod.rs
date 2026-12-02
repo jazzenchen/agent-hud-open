@@ -35,6 +35,7 @@ pub use crate::brand::phone_continues as brand_phone_continues;
 mod service;
 mod setup;
 mod starts;
+mod steer;
 mod take_back;
 mod targets;
 pub mod undelivered;
@@ -256,6 +257,8 @@ pub struct LocalClients {
     /// none, and no Harness session takes a message.
     deepseek: Option<DeepSeekChannel>,
     timeout: Duration,
+    /// Whether a steer may go through Codex's own hooks (`set_hook_steer`).
+    hook_steer: std::sync::atomic::AtomicBool,
     /// The folder whose hook inbox records which of Agent HUD's surfaces
     /// sent each prompt (`delivered`); none records nothing.
     deliveries: Option<PathBuf>,

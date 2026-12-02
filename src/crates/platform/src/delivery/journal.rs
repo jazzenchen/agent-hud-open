@@ -83,9 +83,11 @@ impl LocalClients {
     pub fn maintain(&self, now: SystemTime) -> Result<()> {
         // Capture final plugin receipts before its source-compatible 60-second
         // taken-file cleanup. This is explicit housekeeping, never a new collector.
-        // Only a receipt still open in a channel has anything to capture.
+        // Only a receipt still open in a channel, or a steer still waiting
+        // for a Codex turn's hooks, has anything to capture.
         for (file, receipt, settled) in self.attempts()? {
-            if !settled && receipt.provider.queues_in_channel() && open(&receipt) {
+            let in_channel = !settled && receipt.provider.queues_in_channel() && open(&receipt);
+            if in_channel || super::steer::hook_steer_waits(&receipt) {
                 let gate = self.gate(receipt.provider, &receipt.session_id);
                 let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
                 if let Some(latest) = read_attempt(&file)? {
@@ -101,6 +103,14 @@ impl LocalClients {
         file: &Path,
         now: SystemTime,
     ) -> Result<Receipt> {
+        if let Some((state, reason)) = self.hook_steer_state(&attempt.receipt, now) {
+            if attempt.receipt.state != state || attempt.receipt.reason != reason {
+                attempt.receipt.state = state;
+                attempt.receipt.reason = reason;
+                write_attempt(file, &attempt, false)?;
+            }
+            return Ok(attempt.receipt);
+        }
         if !attempt.settled
             && attempt.receipt.provider.queues_in_channel()
             && open(&attempt.receipt)

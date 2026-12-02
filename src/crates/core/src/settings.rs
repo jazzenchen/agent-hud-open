@@ -145,6 +145,7 @@ impl crate::AgentHudCore {
             | "claudeAnswers"
             | "agentMessages"
             | "agentMessagesAsUser"
+            | "codexHookSteer"
             | "claudeMessages"
             | "deepseekMessages"
             | "readCopilotQuota"

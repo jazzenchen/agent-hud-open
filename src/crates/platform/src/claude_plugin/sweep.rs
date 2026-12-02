@@ -43,8 +43,13 @@ impl ClaudeChannel {
                             Duration::from_secs(60)
                         };
                         // Words nothing took go as they expire, and their
-                        // file stays to say so.
-                        let gone = if Self::untaken(&value) {
+                        // file stays to say so. A steer left for a Codex
+                        // turn's hooks stays a day: its turn may read it
+                        // again after a compaction however long that turn
+                        // runs (`crate::steers`).
+                        let gone = if value.get("turn").is_some() {
+                            age > STEER_KEPT
+                        } else if Self::untaken(&value) {
                             age > UNTAKEN_LIFETIME
                         } else {
                             (taken && age > kept)
@@ -61,3 +66,6 @@ impl ClaudeChannel {
         }
     }
 }
+
+/// How long a steer left for a Codex turn's hooks stays in the folder.
+const STEER_KEPT: Duration = Duration::from_secs(86_400);

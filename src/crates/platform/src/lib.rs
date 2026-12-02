@@ -30,6 +30,7 @@ mod os;
 mod packaged;
 pub use packaged::packaged;
 pub mod repo;
+pub mod steers;
 #[cfg(target_os = "windows")]
 #[path = "windows/session.rs"]
 pub mod windows_session;

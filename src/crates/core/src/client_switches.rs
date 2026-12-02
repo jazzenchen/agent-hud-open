@@ -45,6 +45,11 @@ impl AgentHudCore {
             .collect()
     }
 
+    /// Whether "Steer Codex through its hooks" (`codexHookSteer`) is on.
+    pub fn codex_hook_steer(&self) -> bool {
+        self.settings["codexHookSteer"] == true
+    }
+
     /// Whether the client with this id is on (`split::is_on`).
     pub(crate) fn client_on(&self, id: &str) -> bool {
         split::is_on(id, &|key| self.enabled.get(key).copied())

@@ -10,9 +10,9 @@ pub const DEFAULT_LIMIT: u32 = 10;
 /// other" (`agentMessages`), "Send as me" (`agentMessagesAsUser`), "Ask for
 /// replies" (`agentMessagesReplies`: never, when needed or always), "Steer
 /// into a turn in progress" (`agentMessagesSteer`: when asked, when agents
-/// decide, or always) and how many
-/// passes in a row before the user looks (`agentMessagesLimit`, null for no
-/// limit), and the folders agents may start sessions in
+/// decide, or always), "Steer Codex through its hooks" (`codexHookSteer`)
+/// and how many passes in a row before the user looks (`agentMessagesLimit`,
+/// null for no limit), and the folders agents may start sessions in
 /// (`agentStartFolders`). On the Claude Code and DeepSeek Harness plugins'
 /// rows: "Send messages" (`claudeMessages`, `deepseekMessages`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +28,9 @@ pub struct Preferences {
     pub replies: Replies,
     /// When a message goes into a turn in progress (`Steering`).
     pub steering: Steering,
+    /// A steer into a Codex turn may go through Codex's own hooks where its
+    /// app takes none from outside.
+    pub codex_hook_steer: bool,
     /// Passes in a row with no word from the user; None is no limit.
     pub limit: Option<u32>,
     /// Messages may go into Claude Code sessions.
@@ -106,6 +109,7 @@ impl Default for Preferences {
             as_user: false,
             replies: Replies::WhenNeeded,
             steering: Steering::WhenAsked,
+            codex_hook_steer: false,
             limit: Some(DEFAULT_LIMIT),
             claude: true,
             deepseek: true,
@@ -136,6 +140,7 @@ impl Preferences {
             as_user: settings["agentMessagesAsUser"] == true,
             replies: Replies::read(settings),
             steering: Steering::read(settings),
+            codex_hook_steer: settings["codexHookSteer"] == true,
             limit,
             claude: settings["claudeMessages"] != false,
             deepseek: settings["deepseekMessages"] != false,

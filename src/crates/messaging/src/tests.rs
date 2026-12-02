@@ -625,6 +625,12 @@ impl World {
     }
     /// One call from `caller`, answered as its agent reads it.
     fn raw(&mut self, caller: Option<(&str, &str)>, name: &str, arguments: Value) -> Value {
+        let caller =
+            caller.map(|(client, id)| json!({"client":client,"sessionId":id,"turnId":null}));
+        self.raw_params(&json!({"name":name,"arguments":arguments,"caller":caller}))
+    }
+    /// One call as the relay sends it.
+    fn raw_params(&mut self, params: &Value) -> Value {
         let query = self.transcripts.query();
         let host = Host {
             snapshot: &self.snapshot,
@@ -639,15 +645,7 @@ impl World {
             Some(_) => self.transcripts.tick(),
             None => 1_792_600_000_000,
         };
-        let caller =
-            caller.map(|(client, id)| json!({"client":client,"sessionId":id,"turnId":null}));
-        self.messaging
-            .call(
-                &json!({"name":name,"arguments":arguments,"caller":caller}),
-                &host,
-                now,
-            )
-            .unwrap()
+        self.messaging.call(params, &host, now).unwrap()
     }
     fn send(&mut self, from: (&str, &str), to: &str, text: &str) -> Value {
         self.call(Some(from), "send_message", json!({"to":to,"text":text}))
@@ -859,13 +857,16 @@ fn a_queued_message_that_waits_for_its_thread_to_open_says_so() {
 #[test]
 fn the_group_lists_its_six_tools_only_while_it_is_on() {
     assert_eq!(
-        Messaging::tools(&Preferences::default()),
+        Messaging::tools(&Preferences::default(), Some("codex")),
         json!({"tools":[]})
     );
-    let names = Messaging::tools(&Preferences {
-        enabled: true,
-        ..every_message_asks()
-    })["tools"]
+    let names = Messaging::tools(
+        &Preferences {
+            enabled: true,
+            ..every_message_asks()
+        },
+        Some("codex"),
+    )["tools"]
         .as_array()
         .unwrap()
         .iter()
@@ -882,10 +883,13 @@ fn the_group_lists_its_six_tools_only_while_it_is_on() {
             "get_replies"
         ]
     );
-    for tool in Messaging::tools(&Preferences {
-        enabled: true,
-        ..every_message_asks()
-    })["tools"]
+    for tool in Messaging::tools(
+        &Preferences {
+            enabled: true,
+            ..every_message_asks()
+        },
+        Some("codex"),
+    )["tools"]
         .as_array()
         .unwrap()
     {
@@ -896,10 +900,13 @@ fn the_group_lists_its_six_tools_only_while_it_is_on() {
 
 #[test]
 fn start_session_offers_the_open_clients_the_table_lets_agents_start() {
-    let tools = Messaging::tools(&Preferences {
-        enabled: true,
-        ..every_message_asks()
-    });
+    let tools = Messaging::tools(
+        &Preferences {
+            enabled: true,
+            ..every_message_asks()
+        },
+        None,
+    );
     let start = tools["tools"]
         .as_array()
         .unwrap()
@@ -1268,11 +1275,14 @@ fn always_lets_a_reply_ask_on_request_and_never_asks_nothing() {
 #[test]
 fn the_reply_choice_is_listed_as_ask_for_replies_says() {
     let listed = |replies| {
-        Messaging::tools(&Preferences {
-            enabled: true,
-            replies,
-            ..Default::default()
-        })
+        Messaging::tools(
+            &Preferences {
+                enabled: true,
+                replies,
+                ..Default::default()
+            },
+            Some("codex"),
+        )
     };
     // When needed unless the user chose; the old switch off reads as Always.
     assert_eq!(Preferences::read(&json!({})).replies, Replies::WhenNeeded);
@@ -2853,10 +2863,13 @@ fn every_message_asks_for_a_reply_with_send_message_and_no_tool_reads_answers() 
         line(Language::ZhHans),
         "做完后用 agent-hud 的 MCP 工具 mcp__agent_hud__send_message 回复，reply_to: m-1，只说一句“完成”也行；回复会作为一条消息送到发件方。"
     );
-    let tools = Messaging::tools(&Preferences {
-        enabled: true,
-        ..every_message_asks()
-    })
+    let tools = Messaging::tools(
+        &Preferences {
+            enabled: true,
+            ..every_message_asks()
+        },
+        Some("codex"),
+    )
     .to_string();
     assert!(!tools.contains("reply_hint"), "{tools}");
     assert!(!tools.contains("get_message"), "{tools}");
@@ -3244,6 +3257,7 @@ impl Preferences {
                 Steering::OnOwn => "onOwn",
                 Steering::Always => "always",
             },
+            "codexHookSteer": self.codex_hook_steer,
             "agentMessagesLimit": self.limit,
             "claudeMessages": self.claude,
             "deepseekMessages": self.deepseek,

@@ -78,6 +78,7 @@ export function AgentMessagesRow({
     ),
   }[steering];
   const startFolders = t("Folders agents may start sessions in");
+  const steerCodex = t("Steer Codex through its hooks");
   return (
     <>
       {/* "Send as me" carries a caution tag, which PluginControl has no
@@ -133,6 +134,26 @@ export function AgentMessagesRow({
           ]}
         />
       </Row>
+      {/* Only where the hooks were checked (macOS). */}
+      {snapshot.connection.clientHooks?.steers?.includes("codex") && (
+        <Row
+          title={
+            <>
+              {steerCodex} <Pill tone="orange">{t("Caution")}</Pill>
+            </>
+          }
+          subtitle={t(
+            "Where the Codex app takes no steer. Allow its hooks once in Codex (Settings → Hooks), then quit and reopen it. While a turn runs, a small process waits beside it.",
+          )}
+        >
+          <Switch
+            aria-label={steerCodex}
+            checked={settings.codexHookSteer === true}
+            disabled={pending}
+            onCheckedChange={(value) => set("codexHookSteer", value)}
+          />
+        </Row>
+      )}
       <Row
         title={t("Passes in a row")}
         subtitle={t("Then they wait for you. Your next message resets it.")}

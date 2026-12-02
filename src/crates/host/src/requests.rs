@@ -138,7 +138,7 @@ pub(crate) async fn native_request(
         let mut params=params;
         // The demo never reaches outside its own folder: no login item, no
         // client's hooks.
-        if method=="set_setting" && app.state::<AppState>().demo && matches!(params["key"].as_str(),Some("launchAtLogin"|"clientHooks"|"optInApprovals")) {
+        if method=="set_setting" && app.state::<AppState>().demo && matches!(params["key"].as_str(),Some("launchAtLogin"|"clientHooks"|"optInApprovals"|"codexHookSteer")) {
             return Err(agent_hud_runtime::l10n::tr("The demo leaves this setting alone."));
         }
         if method=="set_setting" {if let Some(value)=app.state::<system::System>().set_setting(params["key"].as_str().ok_or("Setting key is required")?,&params["value"])? {params["value"]=value;}}
@@ -172,6 +172,22 @@ pub(crate) async fn native_request(
             let result=backend.lock().unwrap_or_else(PoisonError::into_inner).request(&app,&method,params);
             if result.is_err() && hooks.lock().unwrap_or_else(PoisonError::into_inner).set_opted_in(previous).is_err(){
                 return Err("The approval setting failed and its previous hooks could not be restored".into());
+            }
+            return result;
+        }
+        // "Steer Codex through its hooks", a setting of its own: its hooks go
+        // in or come out as an approval hook does.
+        if method=="set_setting" && params["key"]=="codexHookSteer" {
+            let on=params["value"].as_bool().ok_or("codexHookSteer must be a boolean")?;
+            let _action=hook_actions.lock().unwrap_or_else(PoisonError::into_inner);
+            if stopped.load(Ordering::Acquire){return Err("The application is stopping".into());}
+            let previous={
+                let mut hooks=hooks.lock().unwrap_or_else(PoisonError::into_inner);
+                let previous=hooks.steer();hooks.set_steer(on)?;previous
+            };
+            let result=backend.lock().unwrap_or_else(PoisonError::into_inner).request(&app,&method,params);
+            if result.is_err() && hooks.lock().unwrap_or_else(PoisonError::into_inner).set_steer(previous).is_err(){
+                return Err("The steer setting failed and its previous hooks could not be restored".into());
             }
             return result;
         }
