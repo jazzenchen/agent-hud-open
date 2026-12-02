@@ -26,8 +26,13 @@ use std::{
 mod credentials;
 mod engine;
 mod homes;
+mod transcript_roots;
+pub use transcript_roots::with_profile_transcripts;
 mod host;
 pub(crate) mod http;
+mod launch_cmd;
+mod managed_profiles;
+mod profile_login;
 mod projection;
 mod restart_copy;
 mod schedule;
@@ -46,6 +51,7 @@ pub(super) struct AccountContext {
     pub home: PathBuf,
     pub data_dir: PathBuf,
     pub env: HashMap<String, String>,
+    pub include_extra_account_transcripts: bool,
     pub account_homes: HashMap<String, Vec<PathBuf>>,
     pub http: Client,
     pub children: Arc<Mutex<Vec<Weak<Mutex<Child>>>>>,
@@ -116,6 +122,7 @@ struct Control {
     entries: BTreeMap<&'static str, Entry>,
     /// Status pages by address.
     pages: HashMap<&'static str, PageReading>,
+    include_extra_account_transcripts: bool,
     account_homes: HashMap<String, Vec<PathBuf>>,
     waker: Option<Waker>,
 }
@@ -127,6 +134,7 @@ pub struct AccountService {
     shared: Arc<Shared>,
     context: AccountContext,
     gate: CollectionGate,
+    profile_sign_in: managed_profiles::Active,
 }
 
 impl AccountService {
@@ -180,6 +188,7 @@ impl AccountService {
             home,
             data_dir,
             env: std::env::vars().collect(),
+            include_extra_account_transcripts: false,
             account_homes: HashMap::new(),
             http,
             children: Arc::new(Mutex::new(Vec::new())),
@@ -201,6 +210,7 @@ impl AccountService {
                 finished: HashMap::new(),
                 entries,
                 pages: HashMap::new(),
+                include_extra_account_transcripts: restored.include_extra_account_transcripts,
                 account_homes: restored.account_homes,
                 waker: None,
             }),
@@ -217,6 +227,7 @@ impl AccountService {
             shared,
             context,
             gate,
+            profile_sign_in: Default::default(),
         })
     }
     pub fn set_waker(&self, waker: Waker) {
@@ -228,6 +239,7 @@ impl AccountService {
     }
     pub fn stop(&self) {
         self.context.cancelled.store(true, Ordering::Release);
+        self.finish_profile_sign_in();
         let mut copy = None;
         {
             let mut state = self
@@ -237,7 +249,11 @@ impl AccountService {
                 .unwrap_or_else(PoisonError::into_inner);
             // The next launch starts from what the app shows now.
             if !state.stopped {
-                copy = Some(restart_copy::copy(&state.entries, &state.account_homes));
+                copy = Some(restart_copy::copy(
+                    &state.entries,
+                    &state.account_homes,
+                    state.include_extra_account_transcripts,
+                ));
             }
             state.stopped = true;
             self.shared.wake.notify_all();

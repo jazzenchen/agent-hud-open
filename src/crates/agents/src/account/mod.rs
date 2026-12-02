@@ -50,6 +50,14 @@ pub struct Reading {
     pub unreviewed_hooks: Vec<String>,
 }
 impl Reading {
+    /// The CLI home whose transcripts can be attributed to this account.
+    pub(crate) fn with_home(mut self, path: &std::path::Path) -> Self {
+        if let (Some(account), Some(home)) = (&mut self.account, path.to_str()) {
+            account["home"] = serde_json::json!(home);
+        }
+        self
+    }
+
     pub fn empty(provider: &'static str) -> Self {
         Self {
             provider,
@@ -99,6 +107,9 @@ pub fn merge(reading: &mut Reading, other: Reading) {
             .chain(&mut reading.additional_accounts)
             .find(|row| row["id"] == account["id"])
         {
+            if known["home"] != account["home"] {
+                known.as_object_mut().unwrap().remove("home");
+            }
             add_readers(known, &account);
             continue;
         }

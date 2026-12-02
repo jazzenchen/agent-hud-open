@@ -10,6 +10,7 @@ import type {
   Snapshot,
 } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
+import AccountProfiles from "../AccountProfiles";
 import AccountHomes from "../AccountHomes";
 import AntigravityAccounts from "../AntigravityAccounts";
 import { CodexModelSettings } from "../CodexModelSettings";
@@ -51,6 +52,16 @@ export function AgentAccounts({
       className={`agents-detail-rest${source.enabled ? "" : " is-off"}`}
       inert={!source.enabled}
     >
+      {(source.id === "claude" || source.id === "codex") && (
+        <AccountProfiles
+          key={source.id}
+          t={t}
+          provider={source.id}
+          snapshot={snapshot}
+          active={source.enabled && (active ?? true)}
+          action={action}
+        />
+      )}
       {source.id === "codex" && (
         <AccountHomes
           t={t}

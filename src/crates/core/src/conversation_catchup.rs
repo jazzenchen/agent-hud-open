@@ -94,7 +94,8 @@ impl AgentHudCore {
         let now = chrono::Utc::now().timestamp_millis();
         let mut wanted = Vec::new();
         for log in self.logs.values() {
-            if log.gone
+            if self.profile_root_history.excludes(&log.path)
+                || log.gone
                 || log.live.is_internal
                 || log.id.is_empty()
                 || log.source == "codex-index"

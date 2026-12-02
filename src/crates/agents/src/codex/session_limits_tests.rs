@@ -54,6 +54,7 @@ fn the_desktop_apps_account_is_read_from_its_sessions() {
         let reading = read(&host).unwrap();
         let account = reading.account.unwrap();
         assert_eq!(account["label"], "Codex Desktop");
+        assert!(account.get("home").is_none());
         assert_eq!(account["plan"], "pro");
         assert_eq!(
             account["id"],

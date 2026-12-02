@@ -31,7 +31,11 @@ impl crate::AgentHudCore {
             .filter(|value| self.shown(value, "vendor"))
             .map(|value| {
                 let mut row = value.clone();
-                if let Some(view) = &self.meters.view {
+                if let Some(view) = self
+                    .meters
+                    .account_view(&value["vendor"], &value["accountId"])
+                    .or(self.meters.view.as_ref())
+                {
                     let cycle_start = value["resetAt"]
                         .as_str()
                         .and_then(metering::date_ms)

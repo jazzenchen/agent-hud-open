@@ -98,6 +98,11 @@ fn default_home(host: &dyn Host) -> std::path::PathBuf {
     variable(host, "CODEX_HOME").unwrap_or_else(|| host.home().join(".codex"))
 }
 
+pub(super) fn is_default_home(host: &dyn Host, path: &Path) -> bool {
+    let default = default_home(host);
+    path == default || host.canonical(&default).as_deref() == Some(path)
+}
+
 fn read_native(host: &dyn Host, executable: &Path) -> Result<Reading, Unread> {
     let home = default_home(host);
     let mut seen = HashSet::new();
@@ -253,7 +258,7 @@ fn read_home(host: &dyn Host, executable: &Path, home: &Path) -> Result<Reading,
     )
     .map(|mut reading| {
         reading.unreviewed_hooks = unreviewed_hooks;
-        reading
+        reading.with_home(home)
     })
     .map_err(Unread::from)
 }

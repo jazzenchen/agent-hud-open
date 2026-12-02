@@ -184,7 +184,7 @@ impl AgentHudCore {
         let mut recent: Vec<(&PathBuf, i64)> = self
             .logs
             .values()
-            .filter(|log| !log.gone)
+            .filter(|log| !log.gone && !self.profile_root_history.excludes(&log.path))
             .filter_map(|log| {
                 // A session that just began may have been read before its
                 // first line was whole, so it has no event yet. Its client can

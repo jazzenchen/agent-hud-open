@@ -33,7 +33,13 @@ pub(super) fn with_sessions(
     home: &Path,
     read: Result<Reading, Unread>,
 ) -> Result<Reading, Unread> {
-    let recorded = readings(host, home);
+    let recorded = if super::account::is_default_home(host, home)
+        || host.include_extra_account_transcripts()
+    {
+        readings(host, home)
+    } else {
+        Vec::new()
+    };
     // The engine reads the home's own sign-in, the command line's.
     let read = read.map(|mut reading| {
         read_by(&mut reading, super::AGENT.id);
@@ -207,10 +213,11 @@ fn reading(host: &dyn Host, home: &Path, record: &Record) -> Option<Reading> {
     for row in &mut reading.quotas {
         row["observedAt"] = record.at.clone();
     }
-    read_by(
-        &mut reading,
-        of_log(super::AGENT.id, record.client.as_deref()),
-    );
+    let client = of_log(super::AGENT.id, record.client.as_deref());
+    if client == super::AGENT.id {
+        reading = reading.with_home(home);
+    }
+    read_by(&mut reading, client);
     if let Some(account) = &mut reading.account {
         account["checkedAt"] = record.at.clone();
         // An account seen only in sessions has no email: it is named by the

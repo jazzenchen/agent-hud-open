@@ -148,7 +148,7 @@ pub(super) fn from_engine(
         }
         let windows = windows(&payload["rate_limits"]).ok_or_else(malformed)?;
         let plan = plan(&after, payload["subscription_type"].as_str());
-        return Ok(plan_reading(host, windows, &after, plan, &folder.path));
+        return Ok(plan_reading(host, windows, &after, plan, &folder.path).with_home(&folder.path));
     }
     let reason = process
         .stderr_preview(200)

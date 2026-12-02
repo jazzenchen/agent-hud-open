@@ -30,6 +30,7 @@ pub mod repo;
 #[cfg(target_os = "windows")]
 #[path = "windows/session.rs"]
 pub mod windows_session;
+pub use accounts::with_profile_transcripts;
 pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
 #[cfg(target_os = "macos")]
