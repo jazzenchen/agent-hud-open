@@ -254,7 +254,9 @@ fn never_tried(receipt: &delivery::Receipt) -> bool {
 /// Whether a message was turned down for what it says or asks for, before
 /// its client was asked: too long, a slash command, a model or a steer it
 /// takes none of. Only its sender can put that right, so it is told why and
-/// the person is not asked.
+/// the person is not asked. So is one refused because Agent HUD has closed
+/// the recipient's access (`check_open`): it never enters the bubble (owner,
+/// 2026-12-03).
 pub(crate) fn for_sender(delivered: &Delivered) -> bool {
     let (Delivered::Sent(Err(error)) | Delivered::Queued(Err(error), ..)) = delivered else {
         return false;
