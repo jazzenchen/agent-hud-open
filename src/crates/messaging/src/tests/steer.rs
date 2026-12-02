@@ -466,6 +466,56 @@ fn a_reply_whose_waiting_turn_just_ended_is_queued_instead() {
     assert!(queued.is_some(), "the reply was queued: {left:?}");
 }
 
+/// The plugin took the reply for the waiting turn, and then its answer could
+/// not be read: the reply may be in that turn, so no queued copy follows it.
+/// A reply goes exactly once.
+#[test]
+fn a_reply_whose_steer_answer_is_lost_is_not_sent_again() {
+    let mut world = World::on();
+    running_harness(&mut world, "7");
+    sent_from_turn(&mut world);
+    let asked = world.send(("deepseek", HARNESS_OWN), CLAUDE, "Review the parser");
+    let folder = world.harness_channel.join(format!("prompts/{HARNESS_OWN}"));
+    let plugin = {
+        let folder = folder.clone();
+        std::thread::spawn(move || {
+            for _ in 0..400 {
+                let steer = std::fs::read_dir(&folder).ok().and_then(|files| {
+                    files.flatten().map(|file| file.path()).find(|path| {
+                        std::fs::read(path)
+                            .ok()
+                            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+                            .is_some_and(|left| left["mode"] == "steer")
+                    })
+                });
+                if let Some(path) = steer {
+                    // Taken, then an answer nobody can read.
+                    std::fs::write(&path, b"{\"takenAt\":1,").unwrap();
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        })
+    };
+    let reply = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"text":"Looks fine","reply_to":asked["id"]}),
+    );
+    plugin.join().unwrap();
+    assert_ne!(reply["state"], "queued", "{reply}");
+    let copies = std::fs::read_dir(&folder)
+        .unwrap()
+        .flatten()
+        .filter_map(|file| std::fs::read(file.path()).ok())
+        .filter(|bytes| String::from_utf8_lossy(bytes).contains("Looks fine"))
+        .count();
+    assert_eq!(
+        copies, 0,
+        "only the steer had the words, and the plugin took it"
+    );
+}
+
 /// A sender now in a turn that began after its message went out is not
 /// waiting for the reply in that turn: the reply is queued.
 #[test]

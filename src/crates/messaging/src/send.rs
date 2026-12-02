@@ -148,7 +148,7 @@ impl Messaging {
         // The person has these very words from here to there: a second try
         // is told so, and nothing more is sent or kept.
         if let Some(kept) = self.held_already(&sender, &recipient, text) {
-            return Ok(receipt(kept, true).into());
+            return Ok(receipt(kept, true, language).into());
         }
         // One whose recipient cannot take it now waits for the person, and
         // nothing is queued.
@@ -297,7 +297,7 @@ impl Messaging {
             if let Some(parent) = &settles {
                 self.journal.settle(parent, &message.id);
             }
-            let answer = receipt(&message, true);
+            let answer = receipt(&message, true, language);
             self.journal.add(message, text);
             return Ok(answer.into());
         }

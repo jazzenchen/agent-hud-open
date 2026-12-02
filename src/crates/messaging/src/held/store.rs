@@ -59,8 +59,13 @@ pub(crate) struct Held {
     pub stage: Stage,
     /// When that stage began.
     pub at_ms: i64,
-    /// Why it waits, as the person reads it.
+    /// Why it waits, in the words its sender was told: for logs and agents,
+    /// never for the screen.
     pub reason: Option<String>,
+    /// Why it waits, as a code the person's screen puts in their words
+    /// (`shown`); none on a row an older Agent HUD kept.
+    #[serde(default)]
+    pub code: Option<String>,
     /// Whether the person sees it: one its session is about to take is only
     /// followed.
     pub shown: bool,
@@ -72,7 +77,42 @@ pub(crate) struct Held {
     pub rules: u32,
 }
 
+/// Why a held message waits, as the bubble says it: a delivery code
+/// (`undelivered`, `reason`) or one of these, which only the bubble has.
+pub mod shown {
+    /// It was meant for a turn in progress, and none was running.
+    pub const NO_TURN: &str = "noTurn";
+    /// It was meant for a turn in progress, and nothing open for that Codex
+    /// session takes one.
+    pub const NO_STEER: &str = "noSteer";
+    /// It is in its session's queue, which takes nothing now.
+    pub const QUEUED: &str = "queued";
+    /// The session had already taken it when the person cancelled it.
+    pub const TAKEN: &str = "taken";
+    /// Nothing has it, and nothing says more why.
+    pub const NOT_SENT: &str = "notSent";
+}
+
 impl Held {
+    /// Why it waits, as a code for the person's screen.
+    pub fn shown_code(&self) -> String {
+        use agent_hud_platform::delivery::undelivered;
+        self.code
+            .clone()
+            .or_else(|| match self.stage {
+                Stage::Parked => self.message.code.clone(),
+                _ => None,
+            })
+            .unwrap_or_else(|| {
+                match self.stage {
+                    Stage::Unsure => undelivered::MAY_HAVE_RUN,
+                    Stage::TooLate => shown::TAKEN,
+                    Stage::Parked => shown::NOT_SENT,
+                    _ => shown::QUEUED,
+                }
+                .to_owned()
+            })
+    }
     /// A request id no try used: a client answers one it has seen as it did
     /// before, whatever comes with it.
     pub fn next_request(&self) -> String {
@@ -148,5 +188,42 @@ impl HeldStore {
 
     fn path(&self, id: &str) -> PathBuf {
         self.folder.join(format!("{id}.json"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use agent_hud_platform::delivery::undelivered;
+
+    /// The HUD words every code the bubble may be sent; one it has no case
+    /// for would read only as "It wasn't delivered."
+    #[test]
+    fn every_code_the_bubble_is_sent_is_worded_by_the_hud() {
+        let hud = include_str!("../../../../packages/hud/src/held/held-reason.ts");
+        let codes = [
+            super::shown::NO_TURN,
+            super::shown::NO_STEER,
+            super::shown::QUEUED,
+            super::shown::TAKEN,
+            undelivered::NOT_TAKEN,
+            undelivered::MESSAGES_OFF,
+            undelivered::CLIENT_CLOSED,
+            undelivered::REFUSED,
+            undelivered::TIMED_OUT,
+            undelivered::MAY_HAVE_RUN,
+            undelivered::CANCELLED,
+            undelivered::APP_PROBLEM,
+            crate::reason::CLOSED,
+            crate::reason::UNREACHABLE,
+            crate::reason::PASS_LIMIT,
+            crate::reason::HOOK_FAILED,
+        ];
+        for code in codes {
+            assert!(
+                hud.contains(&format!("case \"{code}\":")),
+                "{code} is not worded in held-reason.ts"
+            );
+        }
+        assert!(hud.contains(&format!("\"{}\"", super::shown::NOT_SENT)));
     }
 }

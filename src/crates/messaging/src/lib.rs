@@ -247,7 +247,12 @@ impl Messaging {
             }
             // The same call again: what it sent the first time, sent once.
             if let Some(message) = self.journal.by_call(call) {
-                return Ok(Prepared::Answer(receipt(message, self.waits(message))));
+                let language = language(host.snapshot);
+                return Ok(Prepared::Answer(receipt(
+                    message,
+                    self.waits(message),
+                    language,
+                )));
             }
         }
         let extras = self.live_extras(host);
