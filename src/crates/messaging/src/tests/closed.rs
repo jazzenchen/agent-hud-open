@@ -1,7 +1,7 @@
 //! A client Agent HUD has closed (`delivery::Access`), as Antigravity is
 //! until the person turns on a route to it: no words go into its sessions,
 //! whoever sends them, and no session of it starts. Its own messages still
-//! go, and ask for no reply.
+//! go, and a reply to one is kept for it to pick up (`tests/pick_up.rs`).
 use super::*;
 use agent_hud_platform::delivery::{route, Route};
 
@@ -186,39 +186,6 @@ fn a_closed_client_takes_nothing_from_the_person_either() {
         assert_eq!(answer["state"], "refused", "{answer}");
         assert_eq!(answer["reason"], REASON);
     }
-}
-
-/// "Ask for replies" is Always in this world: a message from a client that
-/// takes none still asks for nothing, since no reply could come back.
-#[test]
-fn a_closed_clients_own_message_goes_and_asks_for_no_reply() {
-    let mut world = World::on();
-    world.antigravity();
-    let antigravity = ("antigravity", ANTIGRAVITY);
-    let sent = world.send(antigravity, CODEX, "Review this");
-    assert_eq!(sent["delivered"], true, "{sent}");
-    let text = world.codex.0.lock().unwrap()[0].text.clone();
-    assert!(text.contains("Antigravity"), "{text}");
-    assert!(!text.contains("reply_to"), "{text}");
-
-    // One that needs an answer is not sent at all, and says what to do.
-    let refused = world.raw(
-        Some(antigravity),
-        "send_message",
-        json!({"to":CODEX,"text":"Which one?","require_reply":true}),
-    );
-    assert_eq!(refused["delivered"], false, "{refused}");
-    let reason = refused["reason"].as_str().unwrap();
-    assert!(reason.contains("without require_reply"), "{reason}");
-    assert_eq!(world.codex.0.lock().unwrap().len(), 1);
-
-    // An answer sent all the same waits for the person, with the reason.
-    let reply = world.raw(
-        Some(("codex", CODEX)),
-        "send_message",
-        json!({"reply_to":sent["id"],"text":"Looks right"}),
-    );
-    waits(&reply, REASON);
 }
 
 /// A message that asked before its sender's client was closed is let go: its

@@ -30,9 +30,6 @@ impl Messaging {
         if client == "deepseek" && !self.preferences.deepseek {
             return Ok(refused_as(MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF).into());
         }
-        if let Some(why) = self.reply_cannot_return(caller, arguments, language) {
-            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
-        }
         if let Some(why) = check_text(text, language) {
             return Ok(refused_as(reason::INVALID, &why).into());
         }
@@ -108,7 +105,7 @@ impl Messaging {
             return Ok(refused_as(reason::PASS_LIMIT, &words::limit(language, limit)).into());
         }
         let id = message_id();
-        let (form, ask) = self.shape(&caller.client, arguments, false);
+        let (form, ask) = self.shape(arguments, false);
         let from = party(host.snapshot, &caller.client, &caller.session_id);
         let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();
@@ -147,6 +144,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
+            pick_up: ask && !self.takes_replies(&caller.client),
         };
         Ok(Prepared::Deliver(Box::new(Pending {
             work: Work::Start {

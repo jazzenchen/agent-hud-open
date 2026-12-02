@@ -98,6 +98,11 @@ pub struct Message {
     /// sender's behalf; it is no pass of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<String>,
+    /// It asked for a reply, and its sender's client takes no messages from
+    /// Agent HUD: a reply to it is kept for the sender to pick up with
+    /// `get_replies` (`pick_up`), not delivered.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pick_up: bool,
 }
 impl Message {
     /// It did not go in, as far as anyone can tell, so no turn and no answer

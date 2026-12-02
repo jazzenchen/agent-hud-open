@@ -27,6 +27,7 @@ mod maintain;
 mod models;
 mod outcome;
 mod pass;
+mod pick_up;
 mod preferences;
 mod send;
 mod sender_commit;
@@ -45,6 +46,7 @@ pub use deliver::{Delivered, Pending, Step};
 pub use exchanges::{reason, Exchange, Exchanges};
 pub use held::{HeldStep, HELD};
 pub use journal::Party;
+pub use pick_up::{replies_settled, replies_wait, MOST_WAIT_S};
 pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
@@ -165,6 +167,8 @@ pub struct Messaging {
     /// senders are still to be told.
     held: HeldStore,
     told: ToldStore,
+    /// Replies kept for senders that take no messages (`pick_up`).
+    kept: pick_up::Kept,
 }
 
 impl Messaging {
@@ -191,6 +195,7 @@ impl Messaging {
             wakes: Default::default(),
             held: HeldStore::load(directory.join("messaging/held")),
             told: ToldStore::load(directory.join("messaging/told.json")),
+            kept: Default::default(),
         }
     }
 
@@ -226,6 +231,14 @@ impl Messaging {
                 caller.as_ref(),
                 arguments,
                 host,
+            )));
+        }
+        if name == "get_replies" {
+            return Ok(Prepared::Answer(self.get_replies(
+                caller.as_ref(),
+                arguments,
+                host,
+                now,
             )));
         }
         if let Some(call) = call.filter(|_| matches!(name, "send_message" | "start_session")) {

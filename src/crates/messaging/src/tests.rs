@@ -855,7 +855,7 @@ fn a_queued_message_that_waits_for_its_thread_to_open_says_so() {
 }
 
 #[test]
-fn the_group_lists_its_five_tools_only_while_it_is_on() {
+fn the_group_lists_its_six_tools_only_while_it_is_on() {
     assert_eq!(
         Messaging::tools(&Preferences::default()),
         json!({"tools":[]})
@@ -876,7 +876,8 @@ fn the_group_lists_its_five_tools_only_while_it_is_on() {
             "list_models",
             "send_message",
             "start_session",
-            "list_sent_messages"
+            "list_sent_messages",
+            "get_replies"
         ]
     );
     for tool in Messaging::tools(&Preferences {
@@ -3588,6 +3589,7 @@ mod held;
 mod kept_folders;
 mod kimi;
 mod models;
+mod pick_up;
 mod steer;
 
 /// The follow-up the journal kept for message `id`, and the words it carried

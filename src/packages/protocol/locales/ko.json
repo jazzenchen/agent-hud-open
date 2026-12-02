@@ -187,7 +187,6 @@
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "메시지, 새 세션, 모델 목록, 권한 요청, 사용량 한도. 데스크톱 앱도 지원합니다.",
   "New sessions, the model list, and the quota when you refresh.": "새 세션, 모델 목록, 새로 고칠 때 사용량 한도.",
   "Not available through {{route}}. You can change the route under Route on this page.": "{{route}}을(를) 통해서는 사용할 수 없습니다. 이 페이지의 ‘연결 방식’에서 변경할 수 있습니다.",
-  "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.": "전송되지 않았습니다. Agent HUD가 {{client}}에 메시지를 보내는 기능을 일시 중지하여 답장을 받을 수 없습니다. require_reply 없이 다시 보내세요.",
   "Off. Choose how Agent HUD works with this agent. You will see the risks before you turn it on.": "꺼짐. Agent HUD가 이 에이전트에 연결하는 방식을 선택하세요. 켜기 전에 위험을 안내합니다.",
   "Off. The notice for {{route}} has changed. Choose it again to read the new one.": "꺼짐. {{route}}의 안내가 변경되었습니다. 다시 선택하면 새 안내를 읽을 수 있습니다.",
   "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "꺼짐. 사용하려면 이 페이지의 ‘연결 방식’에서 선택하세요. 켜기 전에 위험을 안내합니다.",

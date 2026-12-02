@@ -187,7 +187,6 @@
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "訊息、新增工作階段、模型列表、權限請求和額度，桌面 App 也支援。",
   "New sessions, the model list, and the quota when you refresh.": "新增工作階段、模型列表，以及重新整理時讀取額度。",
   "Not available through {{route}}. You can change the route under Route on this page.": "透過 {{route}} 時無法使用。可以在本頁的「連接方式」中變更。",
-  "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.": "訊息未傳送：Agent HUD 已暫停向 {{client}} 傳送訊息，你無法收到回覆。請移除 require_reply 後重新傳送。",
   "Off. Choose how Agent HUD works with this agent. You will see the risks before you turn it on.": "已關閉。選擇 Agent HUD 與此 Agent 的連接方式，開啟前會先說明風險。",
   "Off. The notice for {{route}} has changed. Choose it again to read the new one.": "已關閉。{{route}} 的說明已更新，重新選擇即可閱讀新說明。",
   "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "已關閉。如需使用，請在本頁的「連接方式」中選擇一種，開啟前會先說明風險。",

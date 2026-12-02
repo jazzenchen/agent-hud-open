@@ -150,11 +150,33 @@ impl AgentMessages {
             query: &query,
             conversations: self.conversations.as_deref(),
         };
+        // A `get_replies` that asks to wait reads again each time a call
+        // ends (a reply kept is one) until something other than waiting
+        // comes, or its time is up.
+        if let Some(wait) = agent_hud_messaging::replies_wait(params) {
+            let until = Instant::now() + wait;
+            let mut messaging = self.lock();
+            loop {
+                let now = chrono::Utc::now().timestamp_millis();
+                let answer = messaging.call(params, &host, now)?;
+                let left = until.saturating_duration_since(Instant::now());
+                if left.is_zero() || agent_hud_messaging::replies_settled(&answer) {
+                    return Ok(answer);
+                }
+                messaging = self
+                    .delivered
+                    .wait_timeout(messaging, left.min(Duration::from_secs(1)))
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0;
+            }
+        }
         let now = chrono::Utc::now().timestamp_millis();
         let mut messaging = self.lock();
         loop {
             match messaging.begin(params, &host, now) {
                 Step::Answer(answer) => {
+                    // A reply kept for its sender ends a wait for it.
+                    self.delivered.notify_all();
                     self.tell_held(&mut messaging, &host);
                     return answer;
                 }

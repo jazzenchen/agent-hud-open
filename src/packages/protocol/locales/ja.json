@@ -187,7 +187,6 @@
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "メッセージ、新規セッション、モデル一覧、権限リクエスト、使用上限。デスクトップアプリにも対応。",
   "New sessions, the model list, and the quota when you refresh.": "新規セッション、モデル一覧、更新時の使用上限。",
   "Not available through {{route}}. You can change the route under Route on this page.": "{{route}} 経由では使用できません。このページの「接続方法」で変更できます。",
-  "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.": "送信されませんでした。Agent HUD は {{client}} へのメッセージ送信を一時停止しているため、返信を受け取れません。require_reply を付けずに送り直してください。",
   "Off. Choose how Agent HUD works with this agent. You will see the risks before you turn it on.": "オフ。Agent HUD とこのエージェントの接続方法を選択します。オンにする前にリスクが表示されます。",
   "Off. The notice for {{route}} has changed. Choose it again to read the new one.": "オフ。{{route}} の説明が変わりました。もう一度選ぶと新しい説明を確認できます。",
   "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "オフ。使用するには、このページの「接続方法」で方法を選択してください。オンにする前にリスクが表示されます。",
