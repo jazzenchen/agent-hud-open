@@ -878,6 +878,7 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
     let antigravity_exe = touch("antigravity/Antigravity.exe");
     let antigravity_ide_exe = touch("Antigravity IDE/Antigravity IDE.exe");
     let deepseek_exe = touch("DeepSeek Harness/DeepSeek Harness.exe");
+    let deepseek_next_exe = touch("DSH NEXT/DSH NEXT.exe");
     let codex_exe = touch("Codex/Codex.exe");
     let claude_exe = touch("Claude/Claude.exe");
     let claude_store = apps_dir.join("Packages/Claude_pzs8sxrjxfjjc");
@@ -909,6 +910,19 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
     assert!(desktop_in(
         std::slice::from_ref(&deepseek_exe),
         Provider::DeepSeek
+    ));
+    // Harness's 2.x build, DSH NEXT, as a program or the folder holding it.
+    assert!(desktop_in(
+        std::slice::from_ref(&deepseek_next_exe),
+        Provider::DeepSeek
+    ));
+    assert!(desktop_in(
+        &[deepseek_next_exe.parent().unwrap().to_path_buf()],
+        Provider::DeepSeek
+    ));
+    assert!(!desktop_in(
+        std::slice::from_ref(&deepseek_next_exe),
+        Provider::Codex
     ));
     assert!(desktop_in(
         std::slice::from_ref(&codex_exe),

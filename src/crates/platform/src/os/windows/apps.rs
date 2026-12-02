@@ -35,7 +35,8 @@ const BROWSERS: &[&str] = &["msedge.exe", "chrome.exe", "firefox.exe", "brave.ex
 fn programs(bundle_id: &str) -> &'static [&'static str] {
     match bundle_id {
         CODEX => &["Codex.exe", "ChatGPT.exe"],
-        DEEPSEEK => &["DeepSeek Harness.exe"],
+        // DSH NEXT is Harness's newer build under its own name (2.x).
+        DEEPSEEK => &["DeepSeek Harness.exe", "DSH NEXT.exe"],
         CLAUDE => &["Claude.exe"],
         ANTIGRAVITY => &["Antigravity.exe", "Antigravity IDE.exe"],
         "com.exafunction.windsurf" => &["Windsurf.exe"],
@@ -135,9 +136,14 @@ pub(super) fn installed_in(home: &Path, env: &Environment, bundle_id: &str) -> V
         }
         DEEPSEEK => {
             for base in &bases {
-                let path = base.join("DeepSeek Harness").join("DeepSeek Harness.exe");
-                if path.is_file() {
-                    found.push(path);
+                for (folder, exe) in [
+                    ("DeepSeek Harness", "DeepSeek Harness.exe"),
+                    ("DSH NEXT", "DSH NEXT.exe"),
+                ] {
+                    let path = base.join(folder).join(exe);
+                    if path.is_file() {
+                        found.push(path);
+                    }
                 }
             }
         }
@@ -343,6 +349,7 @@ mod tests {
         let antigravity = touch(local.join("Programs/antigravity/Antigravity.exe"));
         let antigravity_ide = touch(local.join("Programs/Antigravity IDE/Antigravity IDE.exe"));
         let deepseek = touch(local.join("Programs/DeepSeek Harness/DeepSeek Harness.exe"));
+        let deepseek_next = touch(pf.join("DSH NEXT/DSH NEXT.exe"));
 
         let claude_found = installed_in(&home, &env, CLAUDE);
         assert!(claude_found.contains(&claude_squirrel), "{claude_found:?}");
@@ -351,6 +358,9 @@ mod tests {
             installed_in(&home, &env, ANTIGRAVITY),
             vec![antigravity, antigravity_ide]
         );
-        assert_eq!(installed_in(&home, &env, DEEPSEEK), vec![deepseek]);
+        assert_eq!(
+            installed_in(&home, &env, DEEPSEEK),
+            vec![deepseek, deepseek_next]
+        );
     }
 }

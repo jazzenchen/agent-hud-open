@@ -289,7 +289,10 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
             &["Antigravity.app", "Antigravity IDE.app"],
             &["Antigravity.exe", "Antigravity IDE.exe"],
         ),
-        Provider::DeepSeek => (&["DeepSeek Harness.app"], &["DeepSeek Harness.exe"]),
+        Provider::DeepSeek => (
+            &["DeepSeek Harness.app"],
+            &["DeepSeek Harness.exe", "DSH NEXT.exe"],
+        ),
         Provider::Cursor
         | Provider::Trae
         | Provider::WorkBuddy
