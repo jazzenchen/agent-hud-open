@@ -1,9 +1,9 @@
 //! agy's read-only `/usage` slash command, as recorded by the native app's
 //! AntigravityCLITests. It takes no model turn, and reports quota groups but
 //! no signed-in identity. `usage` says when it may run.
+use super::buckets;
 use crate::account::{account_id, legacy_unresolved, status, Answer, EngineStart, Host, Reading};
 use crate::l10n::tr;
-use crate::naming::{vendor_windows, window_names::Period};
 use chrono::Utc;
 use serde_json::{json, Value};
 use std::{
@@ -87,6 +87,7 @@ fn parse(scope: &str, body: &Value) -> Result<Reading, String> {
     let mut active_groups = BTreeSet::new();
     for (index, group) in groups.iter().enumerate() {
         let buckets = group["buckets"].as_array().ok_or_else(failure)?;
+        let group_name = group["name"].as_str().unwrap_or("");
         for bucket in buckets {
             let key = bucket["id"]
                 .as_str()
@@ -95,7 +96,8 @@ fn parse(scope: &str, body: &Value) -> Result<Reading, String> {
             if !ids.insert(key) {
                 return Err(failure());
             }
-            active_groups.insert(index);
+            let spec = buckets::classify(key, Some(group_name), bucket["window"].as_str());
+            active_groups.insert((index, spec.pool));
             let Some(fraction) = bucket["remaining_fraction"]
                 .as_f64()
                 .filter(|value| value.is_finite() && (0.0..=1.0).contains(value))
@@ -103,49 +105,26 @@ fn parse(scope: &str, body: &Value) -> Result<Reading, String> {
                 continue;
             };
             let used = (1.0 - fraction) * 100.0;
-            let group_name = group["name"].as_str().unwrap_or("");
             let bucket_name = bucket["name"].as_str().unwrap_or(key);
             let name = if group_name.is_empty() {
                 bucket_name.to_owned()
             } else {
                 format!("{group_name} · {bucket_name}")
             };
-            let duration = match bucket["window"].as_str() {
-                Some("weekly") => Some(604800),
-                Some("5h") => Some(18000),
-                _ => None,
-            };
-            let word = vendor_windows::antigravity_group_word(group_name);
-            let short = Period::from_seconds(duration.map(f64::from)).map_or_else(
-                || word.clone(),
-                |period| format!("{word} {}", period.after_word()),
-            );
             let reset = bucket["reset_time"]
                 .as_str()
                 .filter(|value| super::quotas::is_reset(value));
-            let lower = group_name.to_lowercase();
             let mut quota = json!({"id":format!("{id}:{key}"),"windowKey":format!("antigravity:{key}"),"vendor":"antigravity","accountId":account,
-                "account":"Antigravity CLI","name":name,"shortLabel":short,"usedPercent":used,
-                "status":status(used),"resetAt":reset,"windowDurationSeconds":duration});
-            if lower.contains("gemini") {
-                quota["modelFamilies"] = json!(["gemini"]);
-            } else if lower.contains("claude") || lower.contains("gpt") {
-                quota["modelFamilies"] = json!(["claude", "gpt"]);
-            }
+                "account":"Antigravity CLI","name":name,"usedPercent":used,
+                "status":status(used),"resetAt":reset});
+            spec.apply(&mut quota);
             reading.quotas.push(quota);
         }
     }
-    for quota in &mut reading.quotas {
-        let all = active_groups.len() == 1;
-        quota["allModels"] = json!(all);
-        // Its calls are logged by model, which picks the pool.
-        quota["consumerSource"] = json!("antigravity");
-        if all {
-            if let Some(period) = Period::from_seconds(quota["windowDurationSeconds"].as_f64()) {
-                quota["shortLabel"] = json!(period.short_name());
-            }
-        }
-    }
+    buckets::finish(
+        &mut reading.quotas,
+        active_groups.into_iter().map(|(_, pool)| pool),
+    );
     if reading.quotas.is_empty() {
         reading.notice = Some(tr!("agy reports no quota percentage."));
     }
