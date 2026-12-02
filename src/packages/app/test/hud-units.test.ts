@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   dragToHost,
   geometryToPage,
+  notchInCanvas,
   pageZoom,
   pointerToPage,
   rectToHost,
@@ -165,4 +166,39 @@ test("at zoom 1 nothing is converted", () => {
     shiftKey: null,
   };
   assert.equal(pointerToPage(pointer, 1), pointer);
+});
+
+// Measured on Ubuntu 24.04, XFCE (X11) at 1920x1080 with its 27 px top panel:
+// the Notch HUD's 940 px canvas sits at x=490 in the work area, y=27.
+test("the notch stand-in sits at the screen's centre, below a top panel", () => {
+  const geometry = {
+    notchInViewport: null,
+    screen: { x: 0, y: 0, width: 1920, height: 1080 },
+    canvas: { x: 490, y: 27, width: 940, height: 1053 },
+    menuBarHeight: 24,
+  };
+  const notch = notchInCanvas(geometry);
+  assert.deepEqual(notch, { x: 370, y: 0, width: 200, height: 24 });
+  assert.equal(geometry.canvas.x + notch.x + notch.width / 2, 960);
+});
+
+test("a canvas at the screen's top keeps the stand-in at the top", () => {
+  const notch = notchInCanvas({
+    notchInViewport: null,
+    screen: { x: 1920, y: 0, width: 2560, height: 1440 },
+    canvas: { x: 2730, y: 0, width: 940, height: 1440 },
+    menuBarHeight: 24,
+  });
+  assert.deepEqual(notch, { x: 370, y: 0, width: 200, height: 24 });
+});
+
+test("a real notch wins over the stand-in", () => {
+  const real = { x: 300, y: 0, width: 185, height: 32 };
+  const notch = notchInCanvas({
+    notchInViewport: real,
+    screen: { x: 0, y: 0, width: 1512, height: 982 },
+    canvas: { x: 286, y: 0, width: 940, height: 982 },
+    menuBarHeight: 32,
+  });
+  assert.equal(notch, real);
 });
