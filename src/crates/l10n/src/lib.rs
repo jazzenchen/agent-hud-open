@@ -195,6 +195,7 @@ mod tests {
         assert_eq!(Language::from_tag("zh_TW.UTF-8"), Some(Language::ZhHant));
         assert_eq!(Language::from_tag("pt-PT"), Some(Language::PtBr));
         assert_eq!(Language::from_tag("ja-JP"), Some(Language::Ja));
+        assert_eq!(Language::from_tag("tr-TR"), Some(Language::Tr));
         assert_eq!(Language::from_tag("it-IT"), None);
     }
 

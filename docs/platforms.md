@@ -31,7 +31,7 @@ The table describes the release downloads. A build from this repository can diff
 | iPhone and Apple Watch over the local network | ✓; paired devices on the same network | Not verified; paired iPhone; iPhone app 1.7.9+ | —; Linux has no secure identity for the local network yet, so pairing fails in the release too ([identity][linux-lan]) | [Supported hosts][desktop], [Mobile features][remote], [0.6.5 release][release], [Phone sharing adapter][adapters] |
 | Agent HUD Remote (iCloud) | ✓; release-only; subscription required | — | — | [Remote and subscription features][remote], [0.6.5 release][release] |
 | Web Remote in a browser on the local network, with the session timeline | Not verified | Not verified | —; needs the same local-network identity ([identity][linux-lan]) | [0.7.2 release][release-072], [Linux identity][linux-lan] |
-| Languages | ✓; nine languages, or follow the system | Not verified; same language choices | Preview; Not verified; same language choices | [0.6.4 language addition][languages-release], [0.6.5 language choices][languages] |
+| Languages | ✓; ten languages, or follow the system | Not verified; same language choices | Preview; Not verified; same language choices | [0.6.4 language addition][languages-release], [0.6.5 language choices][languages] |
 
 ## Limits to check before installing
 
