@@ -8,6 +8,7 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod compact;
 mod icon;
 #[cfg(target_os = "linux")]

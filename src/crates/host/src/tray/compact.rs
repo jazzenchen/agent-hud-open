@@ -1,6 +1,5 @@
 //! Compacts tall tray menus into submenus so bottom actions stay on screen
 //! on desktop panels that clip long native menus (Linux AppIndicator/DBusMenu).
-#![allow(dead_code)]
 
 use super::projection::Entry;
 use agent_hud_runtime::l10n::{tr_in, Language};
@@ -108,7 +107,7 @@ fn compact_section(section: Vec<(usize, &Entry)>) -> Option<CompactEntry> {
             enabled: *enabled,
         }),
         [(
-            first_index,
+            _,
             Entry::Item {
                 title: header,
                 value: header_value,
@@ -129,7 +128,6 @@ fn compact_section(section: Vec<(usize, &Entry)>) -> Option<CompactEntry> {
                 .iter()
                 .map(|(index, entry)| flat_entry(*index, entry))
                 .collect();
-            let _ = first_index;
             Some(CompactEntry::Submenu { label, items })
         }
         _ => {

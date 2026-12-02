@@ -336,6 +336,11 @@ a:focus-visible {
   overflow-y: auto;
   overflow-x: hidden;
 }
+.statistics-scroll:focus,
+.session-statistics-native:focus,
+.session-statistics-native [tabindex="-1"]:focus {
+  outline: none;
+}
 .statistics-page {
   max-width: none;
   padding: 8px 22px 24px;

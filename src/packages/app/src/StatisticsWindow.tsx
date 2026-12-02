@@ -50,6 +50,22 @@ export function StatisticsWindow({
   const { language } = useFormat();
   const [statisticsTab, setStatisticsTab] = useState("tokens");
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [usageScroller, setUsageScroller] = useState<HTMLDivElement | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!windowActive || !usageScroller || statisticsTab !== "tokens") return;
+    const focused = document.activeElement;
+    if (focused && usageScroller.contains(focused)) return;
+    if (
+      focused instanceof HTMLElement &&
+      focused.closest('[role="tablist"]') &&
+      focused.matches(":focus-visible")
+    ) {
+      return;
+    }
+    usageScroller.focus({ preventScroll: true });
+  }, [windowActive, usageScroller, statisticsTab]);
   useEffect(() => {
     setSelectedSession(null);
   }, [demo]);
@@ -124,7 +140,9 @@ export function StatisticsWindow({
               }
             >
               <div
+                ref={setUsageScroller}
                 className="statistics-scroll"
+                tabIndex={-1}
                 style={{
                   display: statisticsTab === "tokens" ? "block" : "none",
                 }}

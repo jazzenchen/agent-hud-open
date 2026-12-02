@@ -133,6 +133,28 @@ export default function SessionStatistics({
   useEffect(() => {
     if (active && !split && pick) ref.current?.scrollTo(0, 0);
   }, [split, pick?.kind, pick?.id]);
+  // Give the active scroll container focus when Sessions opens so Page Down
+  // and Space scroll immediately without clicking into the page first.
+  useEffect(() => {
+    if (!active) return;
+    const section = ref.current;
+    if (!section) return;
+    const focused = document.activeElement;
+    if (focused && section.contains(focused)) return;
+    if (
+      focused instanceof HTMLElement &&
+      focused.closest('[role="tablist"]') &&
+      focused.matches(":focus-visible")
+    ) {
+      return;
+    }
+    const target = split
+      ? section.querySelector<HTMLElement>(
+          ".session-statistics-list-column, .session-statistics-detail-column",
+        )
+      : section;
+    target?.focus({ preventScroll: true });
+  }, [active, split]);
   const open = (id: string) => actionRef.current("open_session", { id });
 
   const listColumn = (

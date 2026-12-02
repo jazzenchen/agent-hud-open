@@ -54,6 +54,7 @@ export function SessionColumns({
     <section
       ref={sectionRef}
       className="session-statistics-native"
+      tabIndex={split ? undefined : -1}
       style={
         split
           ? {
@@ -68,6 +69,7 @@ export function SessionColumns({
             }
           : {
               ...style,
+              padding: "0 22px 24px",
               flex: 1,
               minHeight: 0,
               height: "100%",
@@ -82,6 +84,7 @@ export function SessionColumns({
             <div
               key={name === "pick" ? `pick:${pickKey}` : name}
               className={`session-statistics-${name === "session" ? "detail" : name}-column`}
+              tabIndex={-1}
               style={column(name, index)}
             >
               {columns[name]}
