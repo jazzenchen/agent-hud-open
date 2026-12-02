@@ -25,7 +25,6 @@ pub(super) const SAVE_INTERVAL: Duration = Duration::from_secs(300);
 
 #[derive(Default)]
 pub(super) struct Restored {
-    pub include_extra_account_transcripts: bool,
     pub readings: Vec<(AccountReading, String)>,
     /// Scope of the cached readings, compared with current settings before use.
     pub account_homes: HashMap<String, Vec<PathBuf>>,
@@ -75,14 +74,6 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
         })
         .collect();
     Restored {
-        // Before the switch, the Codex reader included its added homes' session windows.
-        include_extra_account_transcripts: copy["includeExtraAccountTranscripts"]
-            .as_bool()
-            .unwrap_or_else(|| {
-                copy["accountHomes"]["codex"]
-                    .as_array()
-                    .is_some_and(|v| !v.is_empty())
-            }),
         readings,
         account_homes: serde_json::from_value(copy["accountHomes"].clone()).unwrap_or_default(),
     }
@@ -93,7 +84,6 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
 pub(super) fn copy(
     entries: &BTreeMap<&'static str, Entry>,
     account_homes: &HashMap<String, Vec<PathBuf>>,
-    include_extra_account_transcripts: bool,
 ) -> Value {
     let providers = entries
         .values()
@@ -113,7 +103,7 @@ pub(super) fn copy(
             }))
         })
         .collect::<Vec<_>>();
-    json!({"version": VERSION, "providers": providers, "accountHomes": account_homes, "includeExtraAccountTranscripts": include_extra_account_transcripts})
+    json!({"version": VERSION, "providers": providers, "accountHomes": account_homes})
 }
 
 /// Replaces the copy in `data_dir` with `copy`, readable by this user only.

@@ -137,8 +137,9 @@ command, and run it in your terminal. Each launch uses the account you chose.
 You can also add an existing folder on the same settings page. Removing a
 folder from the list leaves its files on disk.
 
-By default, extra folders supply subscription readings. To include their
-session logs in usage statistics, turn on **Settings → General → Usage
+By default, extra folders supply subscription readings, including the quota
+windows Codex records in its sessions. To count tokens and sessions from those
+folders in usage statistics, turn on **Settings → General → Usage
 display → Count sessions from extra account folders**. This also covers
 new folders added later. Turning it off excludes those transcripts from the
 active totals. When each account has a known home, the HUD can attribute

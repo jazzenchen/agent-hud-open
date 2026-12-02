@@ -566,25 +566,15 @@ fn pi_and_codex_in_full_read_pis_sign_in() {
 }
 
 #[test]
-fn an_added_home_uses_the_engine_identity_without_opening_credentials_or_sessions() {
+fn an_added_home_uses_the_engine_identity_without_opening_credentials() {
     let work = std::env::temp_dir().join("codex-work");
-    let mut host = installed(limits(), json!({"email":"default@example.com"}))
-        .file(
-            &work.join("auth.json").to_string_lossy(),
-            r#"{"tokens":{"account_id":"secret"}}"#,
-        )
-        .file(
-            &work
-                .join("sessions/2026/11/17/rollout.jsonl")
-                .to_string_lossy(),
-            "{}",
-        );
+    let auth = work.join("auth.json");
+    let mut host = installed(limits(), json!({"email":"default@example.com"})).file(
+        &auth.to_string_lossy(),
+        r#"{"tokens":{"account_id":"secret"}}"#,
+    );
     additional(&mut host, &work, limits(), json!({}));
     let reading = read(&host).unwrap();
     assert_eq!(reading.additional_accounts[0]["home"], json!(work));
-    assert!(host
-        .read
-        .borrow()
-        .iter()
-        .all(|path| !path.starts_with(&work)));
+    assert!(!host.read.borrow().contains(&auth));
 }

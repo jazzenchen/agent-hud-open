@@ -23,8 +23,6 @@ enum Job {
         &'static str,
         &'static Provider,
         HashMap<String, Vec<PathBuf>>,
-        /// Whether additional Codex homes may contribute transcript windows.
-        bool,
         /// Whether the person asked for it.
         bool,
     ),
@@ -102,7 +100,6 @@ pub(super) fn run(
                             selected.0,
                             selected.1,
                             state.account_homes.clone(),
-                            state.include_extra_account_transcripts,
                             asked,
                         );
                     }
@@ -121,9 +118,7 @@ pub(super) fn run(
         };
         burst.get_or_insert_with(Instant::now);
         let selected = match selected {
-            Job::Account(provider, facts, homes, include_extra, asked) => {
-                (provider, facts, homes, include_extra, asked)
-            }
+            Job::Account(provider, facts, homes, asked) => (provider, facts, homes, asked),
             Job::Page(page) => {
                 let attempted = Instant::now();
                 let summary = {
@@ -173,7 +168,6 @@ pub(super) fn run(
                 return;
             }
             let mut reading_context = context.clone();
-            reading_context.include_extra_account_transcripts = selected.3;
             reading_context.account_homes = selected.2.clone();
             let level = agents::account::Host::quota_reading(&reading_context, selected.0);
             if level == agents::account::QuotaReading::Off {
@@ -183,7 +177,7 @@ pub(super) fn run(
                 off.notice = Some(agents::account::quota_reading::off_notice());
                 Ok(off)
             } else {
-                reading_context.occasion = if selected.4 {
+                reading_context.occasion = if selected.3 {
                     Occasion::Asked
                 } else {
                     Occasion::Schedule
@@ -197,9 +191,7 @@ pub(super) fn run(
                 return;
             }
             // A removed home must not reappear when its in-flight read completes.
-            if state.account_homes.get(selected.0) != selected.2.get(selected.0)
-                || (selected.0 == "codex" && selected.3 != state.include_extra_account_transcripts)
-            {
+            if state.account_homes.get(selected.0) != selected.2.get(selected.0) {
                 continue;
             }
             // Nor one made on a route that has been changed since; the change
@@ -221,13 +213,7 @@ pub(super) fn run(
             );
             let copy = saved
                 .is_none_or(|at| at.elapsed() >= restart_copy::SAVE_INTERVAL)
-                .then(|| {
-                    restart_copy::copy(
-                        &state.entries,
-                        &state.account_homes,
-                        state.include_extra_account_transcripts,
-                    )
-                });
+                .then(|| restart_copy::copy(&state.entries, &state.account_homes));
             (state.waker.clone(), copy)
         };
         if let Some(copy) = copy {

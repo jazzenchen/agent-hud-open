@@ -218,10 +218,6 @@ pub trait Host {
     fn account_homes(&self, _agent: &str) -> Vec<PathBuf> {
         Vec::new()
     }
-    /// Whether added CLI homes may contribute their session transcripts.
-    fn include_extra_account_transcripts(&self) -> bool {
-        false
-    }
     /// Sanitized subscription reports supplied by a connected client's callback.
     fn account_reports(&self, _agent: &str) -> Vec<Value> {
         Vec::new()

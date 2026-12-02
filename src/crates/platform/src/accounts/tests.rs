@@ -49,7 +49,6 @@ fn control() -> Control {
         finished: HashMap::new(),
         entries: BTreeMap::new(),
         pages: HashMap::new(),
-        include_extra_account_transcripts: false,
         account_homes: HashMap::new(),
         waker: None,
     }
@@ -401,7 +400,7 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
     entries.insert("third", entry(AccountReading::empty("third"), None, false));
     restart_copy::save(
         directory.path(),
-        &restart_copy::copy(&entries, &HashMap::new(), false),
+        &restart_copy::copy(&entries, &HashMap::new()),
     );
 
     let restored = restart_copy::load(directory.path(), &FAKE).readings;
@@ -464,10 +463,7 @@ fn restored_accounts_keep_their_home_scope_and_removed_homes_do_not_return() {
             ),
         )]);
         for (configured, retained) in [(json!(["~/work"]), true), (json!([]), false)] {
-            restart_copy::save(
-                directory.path(),
-                &restart_copy::copy(&entries, &homes, false),
-            );
+            restart_copy::save(directory.path(), &restart_copy::copy(&entries, &homes));
             let gate = CollectionGate::default();
             let pass = gate.lock().unwrap();
             let service = AccountService::with_readers(

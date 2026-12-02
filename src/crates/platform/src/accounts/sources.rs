@@ -133,13 +133,6 @@ impl AccountService {
             .state
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let include_extra = snapshot["settings"]["includeExtraAccountTranscripts"] == true;
-        if state.include_extra_account_transcripts != include_extra {
-            state.include_extra_account_transcripts = include_extra;
-            state.entries.remove("codex");
-            state.force.insert("codex".into());
-            self.shared.wake.notify_all();
-        }
         if state.account_homes != account_homes {
             let changed = state
                 .account_homes

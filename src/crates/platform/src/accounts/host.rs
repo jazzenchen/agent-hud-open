@@ -37,9 +37,6 @@ impl Host for AccountContext {
     fn env(&self, name: &str) -> Option<&str> {
         crate::os::environment_value(&self.env, name)
     }
-    fn include_extra_account_transcripts(&self) -> bool {
-        self.include_extra_account_transcripts
-    }
     fn account_homes(&self, agent: &str) -> Vec<PathBuf> {
         self.account_homes.get(agent).cloned().unwrap_or_default()
     }

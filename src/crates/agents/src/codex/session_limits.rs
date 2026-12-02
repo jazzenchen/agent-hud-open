@@ -33,13 +33,7 @@ pub(super) fn with_sessions(
     home: &Path,
     read: Result<Reading, Unread>,
 ) -> Result<Reading, Unread> {
-    let recorded = if super::account::is_default_home(host, home)
-        || host.include_extra_account_transcripts()
-    {
-        readings(host, home)
-    } else {
-        Vec::new()
-    };
+    let recorded = readings(host, home);
     // The engine reads the home's own sign-in, the command line's.
     let read = read.map(|mut reading| {
         read_by(&mut reading, super::AGENT.id);
