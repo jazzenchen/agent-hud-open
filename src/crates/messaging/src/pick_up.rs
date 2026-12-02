@@ -8,6 +8,9 @@ use super::*;
 
 /// How long a kept reply stays after it came.
 pub(crate) const KEPT_MS: i64 = 60 * 60_000;
+/// How long a message with no reply yet is listed by a `get_replies` that
+/// names none: a recipient may work for hours before it answers.
+const LISTED_MS: i64 = 24 * 60 * 60_000;
 /// The longest a `get_replies` call waits for a reply, in seconds: well
 /// under the relay's and the MCP clients' own waits for a call.
 pub const MOST_WAIT_S: u64 = 20;
@@ -24,6 +27,9 @@ pub(crate) struct Reply {
     from: Party,
     text: String,
     sent_at_ms: i64,
+    /// A `get_replies` gave it to its sender already: it is not given again
+    /// unless the sender asks for it (`again`), so no reply is acted on twice.
+    read: bool,
 }
 
 /// The replies kept, oldest first.
@@ -85,6 +91,7 @@ impl Messaging {
             from: sender.clone(),
             text: text.to_owned(),
             sent_at_ms: now,
+            read: false,
         });
         self.journal.settle(&parent.id, &id);
         let answer = receipt(&message, false);
@@ -95,9 +102,11 @@ impl Messaging {
     }
 
     /// `get_replies`: for each message `caller` sent that asked for a reply
-    /// to be kept (the one named by `id`, else every one sent in the last
-    /// hour or with a reply still kept), how it stands: waiting, replied
-    /// (with the replies' words), expired, or refused.
+    /// to be kept (the one named by `id`, else every one with a reply still
+    /// kept, or with none yet and sent in the last day), how it stands:
+    /// waiting, replied (with the words of the replies not given before),
+    /// read (every reply was given before), expired, or refused. `again`
+    /// gives the replies given before too.
     pub(crate) fn get_replies(
         &mut self,
         caller: Option<&Caller>,
@@ -125,12 +134,13 @@ impl Messaging {
                 .messages()
                 .filter(|message| own(message) && message.pick_up && message.follows.is_none())
                 .filter(|message| {
-                    message.sent_at_ms >= now - KEPT_MS
-                        || self.kept.0.iter().any(|reply| reply.parent == message.id)
+                    self.kept.0.iter().any(|reply| reply.parent == message.id)
+                        || message.replied_by.is_none() && message.sent_at_ms >= now - LISTED_MS
                 })
                 .map(|message| message.id.clone())
                 .collect(),
         };
+        let again = arguments["again"] == true;
         let mut read = Vec::new();
         let rows = ids
             .iter()
@@ -142,12 +152,26 @@ impl Messaging {
                     .iter()
                     .filter(|reply| reply.parent == message.id)
                     .collect::<Vec<_>>();
-                read.extend(replies.iter().map(|reply| reply.id.clone()));
-                self.reply_row(message, &replies)
+                let given = replies
+                    .iter()
+                    .copied()
+                    .filter(|reply| again || !reply.read)
+                    .collect::<Vec<_>>();
+                read.extend(given.iter().map(|reply| reply.id.clone()));
+                self.reply_row(message, &given, replies.len() - given.len())
             })
             .collect::<Vec<_>>();
-        // Read once, a reply's record says its sender took it; it stays
-        // readable until its hour is over.
+        // Given once, a reply is read: the next call leaves it out, and its
+        // record says its sender took it. It stays for `again` until its hour
+        // is over.
+        for reply in self
+            .kept
+            .0
+            .iter_mut()
+            .filter(|reply| read.contains(&reply.id))
+        {
+            reply.read = true;
+        }
         for id in read {
             if self
                 .journal
@@ -160,7 +184,8 @@ impl Messaging {
         json!({"messages": rows, "count": rows.len()})
     }
 
-    fn reply_row(&self, message: &Message, replies: &[&Reply]) -> Value {
+    /// `replies` are those given now; `before` were given to an earlier call.
+    fn reply_row(&self, message: &Message, replies: &[&Reply], before: usize) -> Value {
         let mut row = json!({
             "id": message.id.as_str(),
             "to": {
@@ -197,7 +222,14 @@ impl Messaging {
                     })
                 })
                 .collect();
+            if before > 0 {
+                row["readBefore"] = before.into();
+            }
             "replied"
+        } else if before > 0 {
+            row["readBefore"] = before.into();
+            row["note"] = "Every reply kept for this message was given to you before. Pass again: true to read them again; a wait waits for a further reply.".into();
+            "read"
         } else if message.replied_by.is_some() {
             row["note"] = "A reply came and was dropped: it is kept an hour, and none is kept once Agent HUD quits. Ask again if it still matters.".into();
             "expired"
@@ -248,10 +280,11 @@ pub fn replies_wait(params: &Value) -> Option<std::time::Duration> {
         .map(|wait| std::time::Duration::from_secs(wait.min(MOST_WAIT_S)))
 }
 
-/// Whether a `get_replies` answer has something other than waiting to say,
-/// so a call that waits ends.
+/// Whether a `get_replies` answer has news, so a call that waits ends:
+/// anything but waiting, or replies read before with nothing new.
 pub fn replies_settled(answer: &Value) -> bool {
-    answer["messages"]
-        .as_array()
-        .is_none_or(|rows| rows.iter().any(|row| row["state"] != "waiting"))
+    answer["messages"].as_array().is_none_or(|rows| {
+        rows.iter()
+            .any(|row| !matches!(row["state"].as_str(), Some("waiting" | "read")))
+    })
 }

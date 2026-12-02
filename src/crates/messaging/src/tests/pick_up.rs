@@ -58,9 +58,33 @@ fn a_reply_to_a_closed_client_is_kept_for_it_to_pick_up() {
             .as_deref(),
         Some(reply_id.as_str())
     );
-    // Read again, it is still there.
-    let again = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    // Read again, it is not given twice, and a wait would not end on it.
+    let read = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    let row = &read["messages"][0];
+    assert_eq!(row["state"], "read", "{read}");
+    assert_eq!(row["readBefore"], 1);
+    assert!(row["replies"].is_null(), "{read}");
+    assert!(!replies_settled(&read));
+    // Asked for again, it is.
+    let again = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "get_replies",
+        json!({"id":id,"again":true}),
+    );
     assert_eq!(again["messages"][0]["replies"][0]["text"], "Looks right");
+    // A second reply is new, and given alone.
+    let second = world.raw(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"reply_to":id,"text":"One more thing"}),
+    );
+    assert_eq!(second["delivered"], true, "{second}");
+    let more = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    let row = &more["messages"][0];
+    assert_eq!(row["state"], "replied", "{more}");
+    assert_eq!(row["replies"].as_array().unwrap().len(), 1);
+    assert_eq!(row["replies"][0]["text"], "One more thing");
+    assert_eq!(row["readBefore"], 1);
 
     // Only its sender reads it.
     let other = world.raw(Some(("claude", CLAUDE)), "get_replies", json!({"id":id}));
@@ -139,4 +163,20 @@ fn a_wait_is_twenty_seconds_at_most() {
         replies_wait(&asked("list_sessions", json!({"wait":5}))),
         None
     );
+}
+
+/// A session Antigravity starts answers it the same way.
+#[test]
+fn a_start_from_a_closed_client_says_its_reply_is_kept() {
+    let mut world = World::on();
+    world.antigravity();
+    let started = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "start_session",
+        json!({"client":"claude","text":"Begin"}),
+    );
+    let kept = world.messaging.journal.messages().last().unwrap().clone();
+    assert!(kept.pick_up, "{started}");
+    assert_eq!(started["replies"], "pickUp", "{started}");
+    assert_eq!(started["id"], kept.id.as_str());
 }
