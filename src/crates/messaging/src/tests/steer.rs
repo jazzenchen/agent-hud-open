@@ -481,11 +481,15 @@ fn a_reply_whose_steer_answer_is_lost_is_not_sent_again() {
         std::thread::spawn(move || {
             for _ in 0..400 {
                 let steer = std::fs::read_dir(&folder).ok().and_then(|files| {
+                    // The app writes a temporary file and renames it to
+                    // <id>.json; the plugin reads only .json files.
                     files.flatten().map(|file| file.path()).find(|path| {
-                        std::fs::read(path)
-                            .ok()
-                            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-                            .is_some_and(|left| left["mode"] == "steer")
+                        path.extension()
+                            .is_some_and(|extension| extension == "json")
+                            && std::fs::read(path)
+                                .ok()
+                                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+                                .is_some_and(|left| left["mode"] == "steer")
                     })
                 });
                 if let Some(path) = steer {
