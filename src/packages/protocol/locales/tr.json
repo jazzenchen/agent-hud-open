@@ -188,7 +188,6 @@
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Mesajlar, yeni oturumlar, model listesi, izin istekleri ve kota; masaüstü uygulamasında da.",
   "New sessions, the model list, and the quota when you refresh.": "Yeni oturumlar, model listesi ve yenilediğinizde kota.",
   "Not available through {{route}}. You can change the route under Route on this page.": "{{route}} üzerinden kullanılamaz. Yolu bu sayfadaki Bağlantı yolu bölümünden değiştirebilirsiniz.",
-  "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.": "Hiçbir şey gönderilmedi: Agent HUD {{client}} uygulamasına mesajları duraklattı, bu yüzden size bir yanıt geri gelemezdi. require_reply olmadan yeniden gönderin.",
   "Off. Choose how Agent HUD works with this agent. You will see the risks before you turn it on.": "Kapalı. Agent HUD'un bu ajanla nasıl çalışacağını seçin. Açmadan önce riskleri göreceksiniz.",
   "Off. The notice for {{route}} has changed. Choose it again to read the new one.": "Kapalı. {{route}} ile ilgili bildirim değişti. Yenisini okumak için yeniden seçin.",
   "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "Kapalı. Bunu kullanmak için bu sayfadaki Bağlantı yolu bölümünden bir yol seçin. Agent HUD, açmadan önce size risklerini anlatır.",
