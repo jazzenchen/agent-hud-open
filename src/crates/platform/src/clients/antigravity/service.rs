@@ -28,28 +28,6 @@ use kept::{check_open, service};
 
 pub use message::{message_session, MessageError, MessageSession};
 
-#[cfg(test)]
-mod tests {
-    /// A write through the read path would be asked of every running service.
-    #[test]
-    fn a_write_is_never_asked_of_one_service_after_another() {
-        for method in [
-            "StartCascade",
-            "SendUserCascadeMessage",
-            "SendAgentMessage",
-            "CancelCascadeInvocation",
-            "HandleCascadeUserInteraction",
-        ] {
-            assert!(super::allowed(method).is_ok());
-            assert_eq!(
-                super::call(method, &serde_json::json!({})).unwrap_err(),
-                super::WRITE_NEEDS_ONE_SERVICE
-            );
-        }
-        assert!(!super::writes("GetUserStatus"));
-    }
-}
-
 #[derive(Clone, PartialEq, Eq)]
 pub struct Endpoint {
     scheme: &'static str,
@@ -364,3 +342,25 @@ fn service_error(response: reqwest::blocking::Response) -> String {
 #[cfg(all(test, target_os = "windows"))]
 #[path = "service_tests_windows.rs"]
 mod windows_live_test;
+
+#[cfg(test)]
+mod tests {
+    /// A write through the read path would be asked of every running service.
+    #[test]
+    fn a_write_is_never_asked_of_one_service_after_another() {
+        for method in [
+            "StartCascade",
+            "SendUserCascadeMessage",
+            "SendAgentMessage",
+            "CancelCascadeInvocation",
+            "HandleCascadeUserInteraction",
+        ] {
+            assert!(super::allowed(method).is_ok());
+            assert_eq!(
+                super::call(method, &serde_json::json!({})).unwrap_err(),
+                super::WRITE_NEEDS_ONE_SERVICE
+            );
+        }
+        assert!(!super::writes("GetUserStatus"));
+    }
+}
