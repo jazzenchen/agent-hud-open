@@ -121,6 +121,16 @@ fn on_gtk<T: Send + 'static>(
         .map_err(|_| "The GTK thread did not answer for the HUD window".to_owned())?
 }
 
+/// `frame`, in the monitor's points.
+fn requested(frame: Rect, scale: f64) -> LogicalRect {
+    LogicalRect {
+        x: f64::from(frame.x) / scale,
+        y: f64::from(frame.y) / scale,
+        width: f64::from(frame.width) / scale,
+        height: f64::from(frame.height) / scale,
+    }
+}
+
 /// On layer-shell, makes the window a layer surface before its first show and
 /// lets it cover the whole output that contains the requested frame. Its
 /// pointer events are relative to the surface, so a surface that moved or
@@ -136,14 +146,17 @@ pub(super) fn place(
     mode: super::types::Mode,
 ) -> Result<LogicalRect, String> {
     if !layer_shell() {
-        return super::generic::place(window, frame, canvas, scale, mode);
+        super::generic::place(window, frame, canvas, scale, mode)?;
+        // GTK moves an X11 window when the window manager gets to it, and
+        // tao's outer position is a copy kept from the last configure event:
+        // read right after the move it is still the old place (0,0 for a new
+        // window). The page centres the notch stand-in on the screen from this
+        // rect, so a stale x put it off-centre (940 px canvas at x=490 under
+        // XFCE). The frame lies inside the work area, where the window
+        // manager leaves it, so it is where the window is.
+        return Ok(requested(frame, scale));
     }
-    let requested = LogicalRect {
-        x: f64::from(frame.x) / scale,
-        y: f64::from(frame.y) / scale,
-        width: f64::from(frame.width) / scale,
-        height: f64::from(frame.height) / scale,
-    };
+    let requested = requested(frame, scale);
     let label = window.label().to_owned();
     let placed = on_gtk(window, move |toplevel, webview| {
         if !toplevel.is_layer_window() {

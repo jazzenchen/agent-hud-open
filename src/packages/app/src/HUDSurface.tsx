@@ -19,7 +19,7 @@ import type {
   NativeHUDMonitor,
 } from "./lib/use-hud-geometry";
 import { useHUDPointer } from "./lib/use-hud-pointer";
-import { dragToHost } from "./lib/hud-units";
+import { dragToHost, notchInCanvas } from "./lib/hud-units";
 import { HUDCanvas } from "./HUDCanvas";
 import { useHUDTextFocus } from "./lib/use-hud-text-focus";
 import type { ProductGuide } from "./guide/plan";
@@ -256,17 +256,7 @@ export default function NativeHUDSurface({
     }
     return primary;
   })();
-  const notchFrame = geometry
-    ? (geometry.notchInViewport ?? {
-        x:
-          geometry.screen.x +
-          (geometry.screen.width - 200) / 2 -
-          geometry.canvas.x,
-        y: geometry.screen.y - geometry.canvas.y,
-        width: 200,
-        height: geometry.menuBarHeight,
-      })
-    : undefined;
+  const notchFrame = geometry ? notchInCanvas(geometry) : undefined;
   return (
     <HUDCanvas
       geometry={geometry}
