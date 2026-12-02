@@ -14,14 +14,15 @@ pub(super) const TAKEN_MS: i64 = 6 * 60_000;
 impl Messaging {
     /// True when the journal changed.
     pub(crate) fn look_at_held(&mut self, host: &Host<'_>, now: i64) -> bool {
+        let older = self.look_at_older(host, now);
         let rows = self.held.rows().iter();
         let rows = rows.filter(|row| !row.stage.rests());
         let rows = rows.cloned().collect::<Vec<_>>();
         if rows.is_empty() {
-            return false;
+            return older;
         }
         let loaded = self.loaded();
-        let mut changed = false;
+        let mut changed = older;
         for row in rows {
             let to = (&row.message.to.client, &row.message.to.session_id);
             // Its own delivery, or another into its session, is under way.
@@ -38,6 +39,28 @@ impl Messaging {
                 Stage::Sending => self.settle_try(row, host, now),
                 Stage::Parked | Stage::Unsure | Stage::TooLate => false,
             };
+        }
+        changed
+    }
+
+    /// The rows an older Agent HUD offered to send again, by today's rules:
+    /// one it kept on an Antigravity refusal may have gone in, so it becomes
+    /// one nobody can tell the fate of, never sent again. True when the
+    /// journal changed.
+    fn look_at_older(&mut self, host: &Host<'_>, now: i64) -> bool {
+        let older = self.held.rows().iter();
+        let older = older.filter(|row| row.rules < RULES && row.stage == Stage::Parked);
+        let mut changed = false;
+        for mut row in older.cloned().collect::<Vec<_>>() {
+            let doubtful = self.doubtful(&row);
+            row.rules = RULES;
+            if doubtful {
+                let why = words::held_unsure(language(host.snapshot));
+                let why = (why, Some(undelivered::MAY_HAVE_RUN));
+                changed |= self.keep_as(row, Stage::Unsure, why, host, now);
+            } else {
+                let _ = self.held.put(row);
+            }
         }
         changed
     }

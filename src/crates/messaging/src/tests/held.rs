@@ -788,3 +788,82 @@ fn an_unreadable_file_leaves_the_other_messages() {
     world.restarts();
     assert_eq!(world.shown().len(), 1);
 }
+
+impl World {
+    /// Agent HUD again, with Antigravity open to agents.
+    fn restarts_with_antigravity(&mut self) {
+        (self.clients, self.messaging) = World::run(
+            &self.fixture,
+            (false, &[], Access::OPEN, None),
+            &self.codex,
+            (&self.followed, &self.flights),
+        );
+    }
+    /// What the person may do with the first message shown.
+    fn first_actions(&mut self) -> Vec<String> {
+        let shown = self.shown();
+        let actions = shown[0]["actions"].as_array().unwrap();
+        actions
+            .iter()
+            .map(|a| a.as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+/// Antigravity refused: kept for the person, offered again by today's rules.
+fn refused_by_antigravity(world: &mut World) -> String {
+    world.antigravity();
+    let sent = world.send(("claude", CLAUDE), ANTIGRAVITY, "Plan it (lost connection)");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    assert!(world.first_actions().contains(&"queue".to_owned()));
+    id
+}
+
+/// Before Open de6cf644 Agent HUD also called a timeout or a lost connection
+/// to Antigravity a refusal, though the message may have gone in: a row an
+/// older Agent HUD kept on one is never sent again, before a look or after.
+#[test]
+fn an_antigravity_refusal_an_older_agent_hud_kept_is_never_sent_again() {
+    let mut world = World::on_with_antigravity();
+    let id = refused_by_antigravity(&mut world);
+    let file = world
+        .fixture
+        .root
+        .join(format!("data/messaging/held/{id}.json"));
+    let mut row: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(row["rules"], 1);
+    row.as_object_mut().unwrap().remove("rules");
+    std::fs::write(&file, row.to_string()).unwrap();
+    world.restarts_with_antigravity();
+    let actions = world.first_actions();
+    assert!(
+        !actions.iter().any(|a| a == "queue" || a == "steer"),
+        "{actions:?}"
+    );
+    for action in ["queue", "steer"] {
+        assert!(world.act(&id, action, SENT).is_err(), "{action}");
+    }
+    world.maintain(SENT + 5 * SECOND);
+    assert_eq!(
+        world.first_actions().last().map(String::as_str),
+        Some("dismiss")
+    );
+    let message = world.messaging.journal.find(&id).unwrap();
+    assert_eq!(message.state, "uncertain");
+    assert_eq!(message.code.as_deref(), Some("mayHaveRun"));
+    let again = world
+        .clients
+        .receipt(Provider::Antigravity, ANTIGRAVITY, &format!("{id}-2"));
+    assert!(again.unwrap().is_none(), "never sent again");
+}
+
+/// One kept by today's rules is offered as before, after a restart too.
+#[test]
+fn an_antigravity_refusal_kept_by_todays_rules_is_offered_after_a_restart() {
+    let mut world = World::on_with_antigravity();
+    let id = refused_by_antigravity(&mut world);
+    world.restarts_with_antigravity();
+    world.maintain(SENT + 5 * SECOND);
+    assert!(world.first_actions().contains(&"queue".to_owned()));
+    assert_eq!(world.messaging.journal.find(&id).unwrap().state, "held");
+}

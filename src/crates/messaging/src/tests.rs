@@ -106,6 +106,10 @@ impl AntigravityTransport for Antigravity {
         if self.uncertain {
             return Err(delivery::Failure::AcceptanceUncertain);
         }
+        // Antigravity's own refusal, or what an older Agent HUD called one.
+        if request.text.contains("lost connection") {
+            return Err(delivery::Failure::Rejected("lost connection".into()));
+        }
         Ok(Receipt {
             provider: Provider::Antigravity,
             session_id: target.session_id.clone(),

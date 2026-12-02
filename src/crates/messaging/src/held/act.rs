@@ -89,7 +89,7 @@ impl Messaging {
         extras: &[Value],
         loaded: &std::collections::BTreeSet<String>,
     ) -> Option<Ways> {
-        if row.stage != Stage::Parked || !self.preferences.enabled {
+        if row.stage != Stage::Parked || !self.preferences.enabled || self.doubtful(row) {
             return None;
         }
         let client = row.message.to.client.as_str();

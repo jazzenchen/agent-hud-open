@@ -7,6 +7,13 @@ use serde::Serialize;
 /// The most that are kept: past it, a message is refused as before.
 const MOST: usize = 100;
 
+/// The rules a row's stage is decided by. From 1, Agent HUD calls a send to
+/// Antigravity refused only when Antigravity itself refused it (Open
+/// de6cf644). Before, it also called a timeout or a lost connection on
+/// macOS and Linux a refusal, after the message may have gone in, so such a
+/// refusal proves nothing about a row an older Agent HUD kept.
+pub(crate) const RULES: u32 = 1;
+
 /// What may have a message's words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,6 +66,10 @@ pub(crate) struct Held {
     pub shown: bool,
     /// Since when its session takes nothing, while only followed.
     pub stuck_ms: Option<i64>,
+    /// The rules its stage was decided by (`RULES`); 0 for a row an older
+    /// Agent HUD kept.
+    #[serde(default)]
+    pub rules: u32,
 }
 
 impl Held {

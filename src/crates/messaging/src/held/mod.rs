@@ -24,7 +24,7 @@ mod store;
 mod told;
 
 pub use act::HeldStep;
-pub(crate) use store::{Held, HeldStore, Stage};
+pub(crate) use store::{Held, HeldStore, Stage, RULES};
 pub(crate) use told::{Outcome, ToldStore};
 
 use super::*;
@@ -126,6 +126,7 @@ impl Messaging {
             reason,
             shown: true,
             stuck_ms: None,
+            rules: RULES,
         };
         let kept = self.held.add(row);
         if !kept {
@@ -161,6 +162,7 @@ impl Messaging {
             reason: draft.stuck.clone(),
             shown: draft.stuck.is_some(),
             stuck_ms: None,
+            rules: RULES,
         });
         if let (false, Some(before)) = (kept, told) {
             message.reason = before;
@@ -173,18 +175,39 @@ impl Messaging {
     /// began, or its client was not there or turned it down. Not after a
     /// failure such as a timeout, when it may have.
     pub(crate) fn proven_unsent(&self, message: &Message) -> bool {
+        self.unsent_by(message, true)
+    }
+
+    /// `proven_unsent` for `row` by the rules it was kept by: before
+    /// `RULES` 1, an Antigravity refusal proves nothing.
+    pub(crate) fn proven_unsent_row(&self, row: &Held) -> bool {
+        let trusted =
+            row.rules >= RULES || provider(&row.message.to.client) != Provider::Antigravity;
+        self.unsent_by(&row.message, trusted)
+    }
+
+    /// Whether `row` is offered to send again only on a refusal that proves
+    /// nothing: an older Agent HUD kept it so. It is never sent again.
+    pub(crate) fn doubtful(&self, row: &Held) -> bool {
+        row.rules < RULES
+            && row.stage == Stage::Parked
+            && row.tries > 0
+            && !self.proven_unsent_row(row)
+    }
+
+    /// `proven_unsent`, with a refusal counting only where `refusals`.
+    fn unsent_by(&self, message: &Message, refusals: bool) -> bool {
         let Some(provider) = Provider::parse(&message.to.client) else {
             return false;
         };
         let session = &message.to.session_id;
         match self.clients.receipt(provider, session, &message.request_id) {
             Ok(None) => true,
-            Ok(Some(receipt)) => {
-                matches!(
-                    undelivered::code(&receipt),
-                    Some(undelivered::REFUSED | undelivered::CLIENT_CLOSED)
-                ) || never_tried(&receipt)
-            }
+            Ok(Some(receipt)) => match undelivered::code(&receipt) {
+                Some(undelivered::REFUSED) => refusals,
+                Some(undelivered::CLIENT_CLOSED) => true,
+                _ => never_tried(&receipt),
+            },
             Err(_) => false,
         }
     }

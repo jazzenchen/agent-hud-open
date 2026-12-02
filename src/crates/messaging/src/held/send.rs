@@ -119,6 +119,8 @@ impl Messaging {
         row.message = message;
         row.at_ms = now;
         row.stuck_ms = None;
+        // This try was made, and its receipt written, by today's rules.
+        row.rules = RULES;
         let sent = match row.message.state.as_str() {
             "refused" if self.proven_unsent(&row.message) => {
                 row.stage = Stage::Parked;
@@ -178,7 +180,7 @@ impl Messaging {
                 );
                 self.keep_as(row, Stage::Parked, why, host, now)
             }
-            Some(Refused | Failed) if self.proven_unsent(&row.message) => {
+            Some(Refused | Failed) if self.proven_unsent_row(&row) => {
                 let why = (
                     words::held_stopped(language),
                     Some(undelivered::APP_PROBLEM),
