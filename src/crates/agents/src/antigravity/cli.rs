@@ -16,17 +16,21 @@ fn failure() -> String {
     tr!("The Antigravity CLI's quota could not be read")
 }
 
-/// The installed CLI, which is a native program. The desktop IDE installs a
-/// launcher under the same name: a script, or on Windows `agy.cmd`. It would
-/// open the IDE rather than answer, so it is never taken for the CLI.
+/// The installed CLI, never the desktop IDE's launcher of the same name,
+/// which would open the IDE rather than answer
+/// ([`super::process::is_command_line`]).
 pub(super) fn find(host: &dyn Host) -> Option<PathBuf> {
-    let program = host.executable(super::process::PROGRAM)?;
-    let script = matches!(
-        host.read_file(&program, 1),
-        Answer::Found(head) if head.starts_with(b"#!")
-    );
-    (crate::process::native_program(&program, super::process::PROGRAM) && !script)
-        .then_some(program)
+    use super::process::{is_command_line, PROGRAM, READ};
+    let program = host.executable(PROGRAM)?;
+    let contents = match host.read_file(&program, READ) {
+        Answer::Found(contents) => contents,
+        _ => Vec::new(),
+    };
+    let read = |target: &Path| match host.read_file(target, 1) {
+        Answer::Found(head) => Some(head),
+        _ => None,
+    };
+    is_command_line(&program, &contents, read).then_some(program)
 }
 
 pub(super) fn read(host: &dyn Host, executable: &Path) -> Result<Reading, String> {

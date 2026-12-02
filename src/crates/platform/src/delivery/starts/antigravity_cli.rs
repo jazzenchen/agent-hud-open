@@ -115,17 +115,22 @@ impl SessionStarts {
     /// starts it takes it from here. Never the launcher of Antigravity's
     /// desktop IDE, which goes by the same name.
     pub(super) fn agy(&self) -> Result<&Path> {
+        use agent_hud_agents::antigravity::process::{is_command_line, READ};
         use std::io::Read;
         if let Some(rule) = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine) {
             return Err(Failure::Unsupported(closed_notice(self.access, rule)));
         }
+        let read = |path: &Path, limit: u64| {
+            let mut contents = Vec::new();
+            fs::File::open(path)
+                .and_then(|file| file.take(limit).read_to_end(&mut contents))
+                .ok()
+                .map(|_| contents)
+        };
         self.executable(Provider::Antigravity)
             .filter(|program| {
-                let mut head = Vec::new();
-                if let Ok(file) = fs::File::open(program) {
-                    let _ = file.take(2).read_to_end(&mut head);
-                }
-                agent_hud_agents::antigravity::process::is_command_line(program, &head)
+                let contents = read(program, READ).unwrap_or_default();
+                is_command_line(program, &contents, |target| read(target, 2))
             })
             .ok_or_else(|| Failure::Unavailable("Antigravity CLI was not found".into()))
     }

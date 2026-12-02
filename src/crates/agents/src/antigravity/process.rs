@@ -4,18 +4,56 @@
 use crate::naming::surfaces::Category;
 use crate::process::{Caller, Origin};
 use serde_json::json;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Antigravity's command-line program.
 pub const PROGRAM: &str = "agy";
 /// The bundle of the Antigravity desktop app.
 const DESKTOP_BUNDLE: &str = "com.google.antigravity";
 
-/// Whether the program found as `agy`, which starts with `head`, is the CLI
-/// itself. Antigravity's desktop IDE installs a launcher under the same name,
-/// a script or on Windows `agy.cmd`, which opens the IDE instead.
-pub fn is_command_line(program: &Path, head: &[u8]) -> bool {
-    crate::process::native_program(program, PROGRAM) && !head.starts_with(b"#!")
+/// How much of the program found as `agy` [`is_command_line`] needs: all of
+/// Homebrew's wrapper, the start of anything else.
+pub const READ: u64 = 4096;
+
+/// Whether the program found as `agy`, which starts with `contents` (its
+/// first [`READ`] bytes), is the CLI itself. Antigravity's desktop IDE
+/// installs a launcher under the same name, a script or on Windows
+/// `agy.cmd`, which opens the IDE instead. The one script taken is the
+/// wrapper Homebrew's `antigravity-cli` cask installs, when the program it
+/// runs, whose first bytes `read` gives, is native.
+pub fn is_command_line(
+    program: &Path,
+    contents: &[u8],
+    read: impl FnOnce(&Path) -> Option<Vec<u8>>,
+) -> bool {
+    let native = |head: &[u8]| !head.starts_with(b"#!");
+    crate::process::native_program(program, PROGRAM)
+        && (native(contents)
+            || homebrew_wrapper(contents)
+                .and_then(|target| read(&target))
+                .is_some_and(|head| !head.is_empty() && native(&head)))
+}
+
+/// The program a Homebrew cask's `command_wrapper` runs. Homebrew writes it
+/// as two lines, `#!/bin/bash` and `KEY="value" exec "/path" "$@"`
+/// (`Pathname#write_env_script`); the IDE's launcher never has that shape.
+fn homebrew_wrapper(contents: &[u8]) -> Option<PathBuf> {
+    let text = std::str::from_utf8(contents).ok()?;
+    let mut lines = text.lines();
+    if lines.next()? != "#!/bin/bash" {
+        return None;
+    }
+    let line = lines.next()?;
+    if lines.any(|rest| !rest.trim().is_empty()) {
+        return None;
+    }
+    let (assignments, rest) = line.split_once("exec \"")?;
+    let (target, arguments) = rest.split_once('"')?;
+    let target = PathBuf::from(target);
+    (assignments.is_empty() || assignments.ends_with(' '))
+        .then_some(())
+        .filter(|()| arguments.trim_end().ends_with("\"$@\"") && target.is_absolute())
+        .map(|()| target)
 }
 
 /// Whether a path names an Antigravity CLI or language-server executable.
@@ -182,12 +220,60 @@ mod tests {
 
     #[test]
     fn the_ides_launcher_is_not_the_command_line() {
-        let cli = |path: &str, head: &[u8]| is_command_line(Path::new(path), head);
+        let cli = |path: &str, head: &[u8]| {
+            is_command_line(Path::new(path), head, |_| panic!("not a wrapper"))
+        };
         assert!(cli("/Users/me/.local/bin/agy", b"\xcf\xfa"));
         assert!(cli(r"C:\agy\bin\agy.exe", b"MZ"));
         assert!(!cli("/Users/me/.antigravity/bin/agy", b"#!/usr/bin/env"));
         assert!(!cli(r"C:\antigravity\bin\agy.cmd", b"@e"));
         assert!(!cli("/opt/bin/antigravity", b"\xcf\xfa"));
+    }
+
+    #[test]
+    fn homebrews_wrapper_is_the_command_line_when_it_runs_a_native_program() {
+        // What `brew install --cask antigravity-cli` writes for /opt/homebrew/bin/agy.
+        let wrapper = "#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=\"true\" exec \"/opt/homebrew/Caskroom/antigravity-cli/1.5.21,6662629461196800/antigravity\"  \"$@\"\n";
+        let target =
+            Path::new("/opt/homebrew/Caskroom/antigravity-cli/1.5.21,6662629461196800/antigravity");
+        let program = Path::new("/opt/homebrew/bin/agy");
+        let reads = |head: &'static [u8]| {
+            move |path: &Path| {
+                assert_eq!(path, target);
+                Some(head.to_vec())
+            }
+        };
+        assert!(is_command_line(
+            program,
+            wrapper.as_bytes(),
+            reads(b"\xcf\xfa")
+        ));
+        assert!(!is_command_line(
+            program,
+            wrapper.as_bytes(),
+            reads(b"#!/usr/bin/env")
+        ));
+        assert!(!is_command_line(program, wrapper.as_bytes(), reads(b"")));
+        assert!(!is_command_line(program, wrapper.as_bytes(), |_| None));
+        assert!(!is_command_line(
+            Path::new("/opt/homebrew/bin/antigravity"),
+            wrapper.as_bytes(),
+            reads(b"\xcf\xfa")
+        ));
+        // Other scripts are never followed, even ones that exec a program.
+        for script in [
+            "#!/bin/bash\nexec \"/opt/x/agy\"\n",
+            "#!/bin/sh\nexec \"/opt/x/agy\" \"$@\"\n",
+            "#!/bin/bash\nexec \"agy\" \"$@\"\n",
+            "#!/bin/bash\necho hi\nexec \"/opt/x/agy\" \"$@\"\n",
+            "#!/bin/bash\nexec \"/opt/x/agy\" \"$@\"\nopen -a Antigravity\n",
+            "#!/usr/bin/env bash\nELECTRON_RUN_AS_NODE=1 \"$ELECTRON\" \"$CLI\" \"$@\"\n",
+        ] {
+            assert!(
+                !is_command_line(program, script.as_bytes(), |_| Some(b"\xcf\xfa".to_vec())),
+                "{script}"
+            );
+        }
     }
 
     #[test]

@@ -176,6 +176,19 @@ fn the_desktop_ides_launcher_is_not_run_as_the_cli() {
         assert!(reading.notice.unwrap().contains("wasn't found"));
         assert!(host.started.borrow().is_empty(), "{program}");
     }
+    // Homebrew's cask wrapper is read as the CLI it runs, so long as that is native.
+    let wrapper =
+        "#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=\"true\" exec \"/cask/antigravity\"  \"$@\"\n";
+    for (target, found) in [("\u{cf}", true), ("#!/bin/sh\n", false)] {
+        let mut host = everything_there()
+            .file("/opt/homebrew/bin/agy", wrapper)
+            .file("/cask/antigravity", target);
+        host.executables
+            .insert("agy".into(), "/opt/homebrew/bin/agy".into());
+        host.occasion = Occasion::Asked;
+        let reading = read_with(&host, AGY).unwrap();
+        assert_eq!(reading.account.is_some(), found, "{target}");
+    }
     let program = r"C:\Users\me\AppData\Local\agy\bin\agy.exe";
     let mut host = everything_there().file(program, "MZ");
     host.executables.insert("agy".into(), program.into());
