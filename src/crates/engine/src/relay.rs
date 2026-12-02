@@ -48,7 +48,10 @@ pub fn run(directory: &Path) -> io::Result<()> {
                         &|request| local_tools::request(&directory, request),
                         SEND_WAIT,
                     ),
-                    || local_tools::saved_host_tools(&directory),
+                    || {
+                        let client = request["params"]["client"].as_str();
+                        local_tools::saved_host_tools(&directory, client)
+                    },
                 ),
                 Err(_) => {
                     json!({"id":null,"error":{"code":"parse_error","message":"Expected one JSON request per line"}})
@@ -79,13 +82,14 @@ fn or_saved(request: &Value, response: Value, saved: impl FnOnce() -> Option<Val
     }
 }
 
-/// The relay's name for `request` when it is a call that sends.
+/// The relay's name for `request` when it is a call that sends, or that
+/// reads what was sent (`read_message`, which marks it read).
 fn sending_call(request: &Value) -> Option<&str> {
     let params = &request["params"];
     (request["method"] == "host_tool"
         && matches!(
             params["name"].as_str(),
-            Some("send_message" | "start_session")
+            Some("send_message" | "start_session" | "read_message")
         ))
     .then(|| params["call"].as_str())
     .flatten()
@@ -185,6 +189,25 @@ mod tests {
             json!({"id":7,"method":"host_tool","params":{"name":"call_result","call":"c-1"}})
         );
         assert_eq!(requests.len(), 3);
+    }
+
+    #[test]
+    fn a_read_whose_answer_was_lost_is_asked_again_by_its_name() {
+        let read = json!({"id":9,"method":"host_tool","params":{"name":"read_message","call":"r-1","arguments":{}}});
+        let messages = json!({"messages":[{"id":"m-1","text":"Hi"}]});
+        let (response, requests) = asked(
+            &read,
+            vec![
+                Err(NO_ANSWER.into()),
+                Ok(json!({"id":9,"result":{"found":true,"result":messages}})),
+            ],
+            LONG,
+        );
+        assert_eq!(response, json!({"id":9,"result":messages}));
+        assert_eq!(
+            requests[1],
+            json!({"id":9,"method":"host_tool","params":{"name":"call_result","call":"r-1"}})
+        );
     }
 
     #[test]

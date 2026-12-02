@@ -74,7 +74,9 @@ impl Messaging {
     /// `id` in progress now: only a client that takes one
     /// (`Provider::takes_steer`), while a turn runs and waits on nothing, in
     /// a Codex that has the thread open and whose desktop app (or CLI daemon)
-    /// answers, or a DeepSeek Harness session whose
+    /// answers, or else whose own hooks take it ("Steer Codex through its
+    /// hooks" on, they ran in this turn and the session can read it: the
+    /// reason says which is missing), or a DeepSeek Harness session whose
     /// plugin checked in and is new enough to take one. Read from the
     /// snapshot, so a send still finds out for itself (a headless Harness,
     /// for one, refuses it then).
@@ -98,8 +100,10 @@ impl Messaging {
             Provider::Codex => {
                 if !delivery::codex_thread_open(&self.places.codex_data, id) {
                     false
-                } else if !self.clients.codex_takes_steer() {
-                    return (false, words::steer_codex_unanswered(language));
+                } else if !self.clients.codex_takes_steer()
+                    && !self.clients.codex_hooks_take_steer(id)
+                {
+                    return (false, self.codex_unanswered(id, language));
                 } else {
                     true
                 }
@@ -114,6 +118,19 @@ impl Messaging {
             (true, words::steer_ready(language))
         } else {
             (false, words::steer_closed(language, client))
+        }
+    }
+
+    /// Why nothing takes a steer into a Codex turn in progress.
+    pub(crate) fn codex_unanswered(&self, id: &str, language: Language) -> String {
+        if !self.preferences.codex_hook_steer {
+            words::steer_codex_unanswered(language)
+        } else if !self.clients.codex_lists_read() {
+            words::steer_codex_no_tool(language)
+        } else if self.clients.codex_reads_steers(id) {
+            words::steer_codex_hooks_silent(language)
+        } else {
+            words::steer_codex_reopen(language)
         }
     }
 

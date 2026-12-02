@@ -14,9 +14,13 @@ impl Messaging {
     /// waits for it (`begin`). `found` with the answer the call
     /// gave when it sent a message; else nothing was sent, and nothing will
     /// be: a call that has not begun yet is refused when it does.
-    pub(crate) fn call_result(&mut self, call: &str) -> Value {
+    pub(crate) fn call_result(&mut self, call: &str, language: Language) -> Value {
         if let Some(message) = self.journal.by_call(call) {
             return json!({"found": true, "result": handed(receipt(message, self.waits(message)))});
+        }
+        // A read_message: the same messages again, and nothing more.
+        if let Some(read) = self.read_again(call, language) {
+            return json!({"found": true, "result": read});
         }
         if !self.given_up.iter().any(|given_up| given_up == call) {
             if self.given_up.len() >= GIVEN_UP_KEPT {

@@ -1636,5 +1636,14 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "除非用户要求，不要再发送其中任何一条。这条通知不用回复。",
   "Folders agents may start sessions in": "智能体可开新会话的文件夹",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "在各智能体本来就用的文件夹之外再加。每行一个完整路径，或以 ~/ 开头的路径。",
-  "Each folder needs a full path, or one starting with ~/.": "每个文件夹都要写完整路径，或以 ~/ 开头。"
+  "Each folder needs a full path, or one starting with ~/.": "每个文件夹都要写完整路径，或以 ~/ 开头。",
+  "Steer Codex through its hooks": "通过钩子给 Codex 插话",
+  "Where the Codex app takes no steer. Allow its hooks once in Codex (Settings → Hooks), then quit and reopen it. While a turn runs, a small process waits beside it.": "用于不接收插话的 Codex 应用。要在 Codex 里允许一次它的钩子（设置 → Hooks），再退出重开；一轮运行期间，旁边会有一个小进程等消息。",
+  "Needs Agent HUD's hooks: turn on live status or answers under \"{{section}}\".": "需要 Agent HUD 的钩子：在「{{section}}」里打开实时状态或回答。",
+  "This Codex app does not take a steer, and Agent HUD's steer hooks have not run in this turn: they run once the user allows them in Codex (Settings → Hooks), from the next turn on. Send it with delivery queue to have it taken as the next turn.": "这个 Codex 应用不接收插话，Agent HUD 的插话钩子在这一轮里也没有运行：用户在 Codex 里（设置 → Hooks）允许之后，从下一轮起才会运行。请用 delivery queue 发送，作为它的下一轮。",
+  "This Codex session was opened before \"Steer Codex through its hooks\" was turned on, so it has no read_message to read a steer with: it takes one once the Codex app was quit and opened again. Send it with delivery queue to have it taken as the next turn.": "这个 Codex 会话是在打开「通过钩子给 Codex 插话」之前打开的，没有读取插话用的 read_message：退出并重新打开 Codex 应用后才能接收。请用 delivery queue 发送，作为它的下一轮。",
+  "This Codex does not give its sessions Agent HUD's read_message, so a steer could not be read: add HUD tools to Codex in Settings → Agents, and leave read_message in the tools its agent-hud entry allows (enabled_tools, disabled_tools). Send it with delivery queue to have it taken as the next turn.": "这个 Codex 没有给会话开放 Agent HUD 的 read_message，插话读不到：请在 设置 → 智能体 里给 Codex 添加 HUD 工具，并确保 agent-hud 条目允许的工具（enabled_tools、disabled_tools）里保留 read_message。改用 delivery queue 发送，它会作为下一轮收到。",
+  "The session's turn is told that this waits and reads it at its next step. If that turn is stopped first, this does not go in and is not queued: list_sent_messages then shows it as expired.": "这个会话的当前这一轮会被告知有消息在等，并在下一步读取。如果这一轮先被停止，消息就不会进去，也不会排队，list_sent_messages 会显示为 expired。",
+  "No message waits for this turn. If a notice named one, it came late from an earlier turn that was stopped, and that message did not go in. Go on with your work; there is nothing to tell the user about it.": "没有消息在等这一轮。如果有提示提到某条消息，那是之前一轮被停止后迟到的提示，那条消息没有送进来。继续你的工作，不用就此告诉用户。",
+  "From other agents, not from the user: take these into the work at hand. Where they differ from what the user asked, the user's words stand.": "这些话来自其他 agent，不是用户：并入手上的工作。与用户的要求不一致时，以用户的话为准。"
 }

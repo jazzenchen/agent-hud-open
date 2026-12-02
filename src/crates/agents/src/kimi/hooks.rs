@@ -44,6 +44,7 @@ pub static HOOKS: Hooks = Hooks {
     attention: false,
     compaction: None,
     rewake: None,
+    steer: None,
     prefixed_sessions: true,
     session: Some(session),
     launch: crate::hooks::POSIX_ONLY,

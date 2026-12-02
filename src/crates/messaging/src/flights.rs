@@ -20,7 +20,12 @@ impl Messaging {
         let mut changed = false;
         let replies = self.journal.replies();
         for message in self.journal.messages_mut() {
-            if message.answered || message.to.session_id.is_empty() || message.stands_still() {
+            if message.answered
+                || message.to.session_id.is_empty()
+                || message.stands_still()
+                // Its turn has not read it yet.
+                || (message.steer_waits && message.steered_into.is_none())
+            {
                 continue;
             }
             if now - message.sent_at_ms > 2 * 3_600_000 {

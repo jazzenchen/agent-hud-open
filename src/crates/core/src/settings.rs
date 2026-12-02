@@ -25,6 +25,11 @@ impl crate::AgentHudCore {
             .collect()
     }
 
+    /// Whether "Steer Codex through its hooks" (`codexHookSteer`) is on.
+    pub fn codex_hook_steer(&self) -> bool {
+        self.settings["codexHookSteer"] == true
+    }
+
     pub fn antigravity_cli_settings(&self) -> Vec<PathBuf> {
         self.settings["antigravityCliSettings"]
             .as_array()
@@ -161,6 +166,7 @@ impl crate::AgentHudCore {
             | "agentMessages"
             | "agentMessagesAsUser"
             | "agentMessagesSteerOnOwn"
+            | "codexHookSteer"
             | "claudeMessages"
             | "deepseekMessages"
             | "readCopilotQuota"

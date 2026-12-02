@@ -258,6 +258,15 @@ pub fn repoint_codex_server(file: &Path, executable: &Path) -> Result<bool, Stri
     Ok(true)
 }
 
+/// Whether Codex, whose folder is `codex_data`, gives its sessions Agent
+/// HUD's `tool` (`codex_toml::lists_tool`).
+pub fn codex_lists_tool(codex_data: &Path, tool: &str) -> bool {
+    read(&codex_data.join("config.toml"))
+        .ok()
+        .flatten()
+        .is_some_and(|text| codex_toml::lists_tool(&text, tool))
+}
+
 /// Settings files are small; anything bigger is not one Agent HUD should edit.
 const LIMIT: u64 = 4 * 1024 * 1024;
 

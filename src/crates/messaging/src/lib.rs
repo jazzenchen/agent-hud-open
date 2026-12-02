@@ -34,6 +34,7 @@ mod sender_commit;
 mod sent;
 mod snapshot;
 mod start;
+mod steers;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -201,6 +202,7 @@ impl Messaging {
 
     fn answer(&mut self, params: &Value, host: &Host<'_>, now: i64) -> Result<Prepared> {
         self.preferences = Preferences::read(&host.snapshot["settings"]);
+        self.sync_hook_steer(host);
         let caller = serde_json::from_value::<Caller>(params["caller"].clone()).ok();
         let arguments = &params["arguments"];
         let name = params["name"].as_str().unwrap_or("");
@@ -222,9 +224,10 @@ impl Messaging {
         // a sender by the same session under any of its id's spellings, so
         // the caller needs no canonical id here.
         if name == "call_result" {
-            return Ok(Prepared::Answer(
-                self.call_result(call.ok_or("call is required")?),
-            ));
+            return Ok(Prepared::Answer(self.call_result(
+                call.ok_or("call is required")?,
+                language(host.snapshot),
+            )));
         }
         if name == "list_sent_messages" {
             return Ok(Prepared::Answer(self.sent(
@@ -257,6 +260,9 @@ impl Messaging {
             "list_sessions" => Ok(Prepared::Answer(self.list(caller.as_ref(), host, &extras))),
             "list_models" => self
                 .models(arguments, language(host.snapshot))
+                .map(Prepared::Answer),
+            "read_message" => self
+                .read_steers(caller.as_ref(), host, call)
                 .map(Prepared::Answer),
             "send_message" | "start_session" => {
                 let Some(caller) = caller else {
