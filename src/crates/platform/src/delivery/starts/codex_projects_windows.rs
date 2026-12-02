@@ -39,6 +39,12 @@ impl ProjectCatalog {
         result
     }
 
+    /// Whether a Codex Desktop project covers `folder`: a start there needs one.
+    pub(super) fn covers(&self, starts: &SessionStarts, folder: &Path) -> bool {
+        let projects = self.read(&starts.config, false).unwrap_or_default();
+        codex::project_for_folder(&projects, folder).is_ok_and(|id| id.is_some())
+    }
+
     pub(super) fn offer_folders(
         &self,
         starts: &SessionStarts,

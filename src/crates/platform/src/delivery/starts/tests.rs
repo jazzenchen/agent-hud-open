@@ -9,6 +9,7 @@ mod codex_test_host;
 #[cfg(unix)]
 #[path = "tests/unix.rs"]
 mod codex_test_host;
+mod kept;
 use codex_test_host::{mock_empty_codex_projects, CODEX_WITHOUT_DESKTOP};
 
 #[test]

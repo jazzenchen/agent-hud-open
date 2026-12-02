@@ -3235,6 +3235,7 @@ impl Preferences {
             "agentMessagesLimit": self.limit,
             "claudeMessages": self.claude,
             "deepseekMessages": self.deepseek,
+            "agentStartFolders": self.start_folders,
         })
     }
 }
@@ -3580,6 +3581,7 @@ mod commit;
 mod exchanges;
 mod flying;
 mod held;
+mod kept_folders;
 mod kimi;
 mod models;
 mod steer;

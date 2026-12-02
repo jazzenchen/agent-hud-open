@@ -9,8 +9,9 @@ pub const DEFAULT_LIMIT: u32 = 10;
 /// replies" (`agentMessagesReplies`: never, when needed or always), "Let agents
 /// decide when to steer" (`agentMessagesSteerOnOwn`) and how many
 /// passes in a row before the user looks (`agentMessagesLimit`, null for no
-/// limit). On the Claude Code and DeepSeek Harness plugins' rows: "Send
-/// messages" (`claudeMessages`, `deepseekMessages`).
+/// limit), and the folders agents may start sessions in
+/// (`agentStartFolders`). On the Claude Code and DeepSeek Harness plugins'
+/// rows: "Send messages" (`claudeMessages`, `deepseekMessages`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub enabled: bool,
@@ -28,6 +29,9 @@ pub struct Preferences {
     pub claude: bool,
     /// Messages may go into DeepSeek Harness sessions.
     pub deepseek: bool,
+    /// Folders `start_session` may open a session in beside the clients'
+    /// own: only the person adds them, in Settings.
+    pub start_folders: Vec<String>,
 }
 /// "Ask for replies": which messages end with the line asking the recipient
 /// to reply, which Agent HUD follows up when no reply comes.
@@ -69,6 +73,7 @@ impl Default for Preferences {
             limit: Some(DEFAULT_LIMIT),
             claude: true,
             deepseek: true,
+            start_folders: Vec::new(),
         }
     }
 }
@@ -92,6 +97,13 @@ impl Preferences {
             limit,
             claude: settings["claudeMessages"] != false,
             deepseek: settings["deepseekMessages"] != false,
+            start_folders: settings["agentStartFolders"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
         }
     }
 }

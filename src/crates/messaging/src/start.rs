@@ -58,9 +58,11 @@ impl Messaging {
             },
         };
         let provider = provider(client);
-        let offers = self
-            .starts
-            .offers_by(&all_sessions(host.snapshot), By::Agent);
+        let offers = self.starts.offers_kept(
+            &all_sessions(host.snapshot),
+            By::Agent,
+            &self.preferences.start_folders,
+        );
         let Some(offer) = offers.iter().find(|offer| offer.provider == provider) else {
             let why = if let Some(off) = self.clients.acp_off(provider) {
                 words::acp_cannot_start(language, client, &off)

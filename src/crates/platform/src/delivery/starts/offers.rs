@@ -1,6 +1,6 @@
 //! The folders each client offers to start in: the latest ten of its own
 //! sessions' projects, Codex Desktop projects on Windows, Harness workspaces,
-//! and a task with no project.
+//! the folders the person keeps for starts, and a task with no project.
 use super::*;
 
 /// The clients Agent HUD starts sessions in (`Abilities::starts`), in the
@@ -26,6 +26,14 @@ impl SessionStarts {
     /// starts of for them. `offers_for` does not say, and gives what an agent
     /// may start.
     pub fn offers_by(&self, sessions: &[Value], by: By) -> Vec<StartOffer> {
+        self.offers_kept(sessions, by, &[])
+    }
+    /// `offers_by`, with the folders the person keeps for starts (`kept`, as
+    /// Settings holds them) offered too, however long since a session ran in
+    /// one: each that exists, after the client's own, where the client would
+    /// start in it (Claude Code's workspace trust, a Codex Desktop project on
+    /// Windows). Only the person adds to them; agents only choose among them.
+    pub fn offers_kept(&self, sessions: &[Value], by: By, kept: &[String]) -> Vec<StartOffer> {
         let asked = Asked { by, agent: None };
         let mut rows = sessions
             .iter()
@@ -85,6 +93,22 @@ impl SessionStarts {
                     if folder.is_dir() && !folders.contains(&written) {
                         folders.push(written);
                     }
+                }
+            }
+            // Each as the folder's own parts, so `D:/work` and `D:\work`, or a
+            // trailing `/`, are one folder.
+            let kept = kept
+                .iter()
+                .filter_map(|folder| self.project_folder(folder))
+                .map(|folder| folder.components().collect::<PathBuf>());
+            for folder in kept {
+                let written = self.written(&folder);
+                if folder.is_dir()
+                    && !folders.contains(&written)
+                    && trust.is_none_or(|settings| super::trust::trusts(settings, &folder))
+                    && (provider != Provider::Codex || self.codex_projects.covers(self, &folder))
+                {
+                    folders.push(written);
                 }
             }
             // Each client also offers a task with no project, in a folder of

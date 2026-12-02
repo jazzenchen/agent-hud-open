@@ -1702,5 +1702,8 @@
   "{{id}} to {{client}}: sent": "{{id}} para {{client}}: enviada",
   "{{id}} to {{client}}: cancelled, so it was not delivered": "{{id}} para {{client}}: cancelada, não foi entregue",
   "{{id}} to {{client}}: let go; nothing confirmed whether it was delivered": "{{id}} para {{client}}: descartada; não há confirmação de que foi entregue",
-  "Do not send any of them again unless the user asks. This notice needs no reply.": "Não envie nenhuma delas de novo, a menos que o usuário peça. Este aviso não precisa de resposta."
+  "Do not send any of them again unless the user asks. This notice needs no reply.": "Não envie nenhuma delas de novo, a menos que o usuário peça. Este aviso não precisa de resposta.",
+  "Folders agents may start sessions in": "Pastas onde os agentes podem iniciar sessões",
+  "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "Além das pastas em que cada agente já trabalha. Um caminho completo por linha, ou um que comece com ~/.",
+  "Each folder needs a full path, or one starting with ~/.": "Cada pasta precisa de um caminho completo, ou de um que comece com ~/."
 }

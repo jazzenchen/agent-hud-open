@@ -1634,5 +1634,8 @@
   "{{id}} to {{client}}: sent": "{{id}}（傳給 {{client}}）：已傳送",
   "{{id}} to {{client}}: cancelled, so it was not delivered": "{{id}}（傳給 {{client}}）：已取消，沒有送到",
   "{{id}} to {{client}}: let go; nothing confirmed whether it was delivered": "{{id}}（傳給 {{client}}）：已移除，沒有確認是否送到",
-  "Do not send any of them again unless the user asks. This notice needs no reply.": "除非使用者要求，不要再傳送其中任何一則。這則通知不用回覆。"
+  "Do not send any of them again unless the user asks. This notice needs no reply.": "除非使用者要求，不要再傳送其中任何一則。這則通知不用回覆。",
+  "Folders agents may start sessions in": "Agent 可啟動工作階段的資料夾",
+  "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "除了各 Agent 原本就在用的資料夾之外再加。每行一個完整路徑，或以 ~/ 開頭的路徑。",
+  "Each folder needs a full path, or one starting with ~/.": "每個資料夾都要寫完整路徑，或以 ~/ 開頭。"
 }

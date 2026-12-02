@@ -1634,5 +1634,8 @@
   "{{id}} to {{client}}: sent": "{{id}}（{{client}} 宛て）：送信済み",
   "{{id}} to {{client}}: cancelled, so it was not delivered": "{{id}}（{{client}} 宛て）：キャンセルされ、届いていません",
   "{{id}} to {{client}}: let go; nothing confirmed whether it was delivered": "{{id}}（{{client}} 宛て）：一覧から削除されました。届いたかどうかは確認できていません",
-  "Do not send any of them again unless the user asks. This notice needs no reply.": "ユーザーから求められない限り、どのメッセージも再送しないでください。このお知らせへの返信は不要です。"
+  "Do not send any of them again unless the user asks. This notice needs no reply.": "ユーザーから求められない限り、どのメッセージも再送しないでください。このお知らせへの返信は不要です。",
+  "Folders agents may start sessions in": "エージェントがセッションを開始できるフォルダ",
+  "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "各エージェントがすでに使っているフォルダに加えて使えます。1 行に 1 つ、フルパスか ~/ で始まるパスを入力します。",
+  "Each folder needs a full path, or one starting with ~/.": "各フォルダはフルパスか、~/ で始まるパスで入力してください。"
 }

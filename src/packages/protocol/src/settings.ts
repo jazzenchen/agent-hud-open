@@ -157,6 +157,8 @@ export interface AppSettings {
   agentMessagesSteerOnOwn?: boolean;
   /** Passes in a row with no word from the user before agents' messages stop; null for no limit. */
   agentMessagesLimit?: number | null;
+  /** Folders agents may start sessions in beside each client's own, absolute or under ~; only the person adds them. */
+  agentStartFolders?: string[];
   /** Messages may go into Claude Code sessions through Agent HUD's plugin; on unless turned off. */
   claudeMessages?: boolean;
   /** Messages may go into DeepSeek Harness sessions through Agent HUD's plugin; on unless turned off. */

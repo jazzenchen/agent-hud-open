@@ -53,7 +53,11 @@ impl Messaging {
         // window also start Pi and OpenCode (`Starts::Person`).
         let starts = self
             .starts
-            .offers_by(&all_sessions(host.snapshot), By::Agent)
+            .offers_kept(
+                &all_sessions(host.snapshot),
+                By::Agent,
+                &self.preferences.start_folders,
+            )
             .into_iter()
             .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {

@@ -178,6 +178,17 @@ impl crate::AgentHudCore {
             // looks; null for no limit.
             "agentMessagesLimit"
                 if value.is_null() || value.as_u64().is_some_and(|v| (1..=1000).contains(&v)) => {}
+            // Folders agents may start sessions in, which only the person
+            // adds (messaging `Preferences::start_folders`): each absolute or
+            // under `~`, once.
+            "agentStartFolders"
+                if value.as_array().is_some_and(|folders| {
+                    folders.len() <= 100
+                        && folders.iter().enumerate().all(|(index, folder)| {
+                            folder.as_str().is_some_and(start_folder)
+                                && !folders[..index].contains(folder)
+                        })
+                }) => {}
             "approvalWaitMinutes"
                 if value
                     .as_u64()
@@ -305,9 +316,44 @@ fn opts_in(id: &str) -> bool {
     agent_hud_agents::hooks::hooks_by_id(id).is_some_and(agent_hud_agents::hooks::Hooks::opt_in)
 }
 
+/// A folder as the person wrote it for starts: absolute, or `~` and under it.
+fn start_folder(folder: &str) -> bool {
+    folder.len() <= 1024
+        && folder.trim() == folder
+        && !folder.contains('\0')
+        && (folder == "~" || folder.starts_with("~/") || Path::new(folder).is_absolute())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn start_folders_persist_and_take_only_absolute_or_home_paths_once() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        let absolute = home.path().join("work").to_string_lossy().into_owned();
+        let folders = json!(["~/project", "~", absolute]);
+        core.apply_setting("agentStartFolders", &folders).unwrap();
+        let reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(reopened.settings["agentStartFolders"], folders);
+        core.apply_setting("agentStartFolders", &json!([])).unwrap();
+        for invalid in [
+            json!(["relative/folder"]),
+            json!(["~project"]),
+            json!([" ~/project"]),
+            json!(["~/project", "~/project"]),
+            json!([""]),
+            json!([7]),
+            json!("~/project"),
+        ] {
+            assert!(
+                core.apply_setting("agentStartFolders", &invalid).is_err(),
+                "{invalid}"
+            );
+            assert_eq!(core.settings["agentStartFolders"], json!([]));
+        }
+    }
 
     #[test]
     fn quota_display_defaults_to_consumed_and_persists_only_supported_choices() {

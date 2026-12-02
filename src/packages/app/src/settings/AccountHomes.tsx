@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
-import { Notice, Section } from "./SettingsPrimitives";
+import { Section } from "./SettingsPrimitives";
 import type { Translate } from "@agent-hud/ui/format";
-import { SmallButton } from "./SettingsControls";
-import { usePending } from "./use-pending";
+import { FolderLines } from "./FolderLines";
 
 /** Extra client folders (CODEX_HOME, CLAUDE_CONFIG_DIR), one per signed-in
  * account, read beside the default one. */
@@ -22,23 +20,6 @@ export default function AccountHomes({
   homes: string[];
   onSave: (homes: string[]) => Promise<unknown>;
 }) {
-  const saved = homes.join("\n");
-  const [text, setText] = useState(saved);
-  const { pending, error, run } = usePending();
-  useEffect(() => setText(saved), [saved]);
-
-  async function save() {
-    const next = [
-      ...new Set(
-        text
-          .split(/\r?\n/)
-          .map((path) => path.trim())
-          .filter(Boolean),
-      ),
-    ];
-    if (await run(() => onSave(next))) setText(next.join("\n"));
-  }
-
   return (
     <Section
       title={label}
@@ -47,27 +28,13 @@ export default function AccountHomes({
         { variable },
       )}
     >
-      <div className="settings-field">
-        <textarea
-          aria-label={label}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          disabled={pending}
-          rows={3}
-          spellCheck={false}
-          placeholder={placeholder}
-        />
-        <div className="settings-actions">
-          <SmallButton
-            variant="default"
-            disabled={pending || text === saved}
-            onClick={() => void save()}
-          >
-            {pending ? t("Saving…") : t("Save")}
-          </SmallButton>
-        </div>
-      </div>
-      {error && <Notice tone="error">{error}</Notice>}
+      <FolderLines
+        t={t}
+        label={label}
+        placeholder={placeholder}
+        folders={homes}
+        onSave={onSave}
+      />
     </Section>
   );
 }

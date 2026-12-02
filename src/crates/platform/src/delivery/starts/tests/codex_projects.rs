@@ -119,3 +119,26 @@ fn stale_project_offers_and_explicit_models_are_refused_before_recording_a_start
     assert!(codex.without_folder);
     assert_eq!(fs::read_dir(fixture.receipts()).unwrap().count(), 0);
 }
+
+#[test]
+fn a_kept_folder_is_offered_to_codex_only_where_a_desktop_project_covers_it() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    fixture.install("ChatGPT.app", false, true);
+    let home = fixture.home();
+    let covered = home.join("project/inner");
+    let loose = home.join("loose");
+    crate::os::private_directory(&covered).unwrap();
+    crate::os::private_directory(&loose).unwrap();
+    let project = codex::Project::new("project".into(), vec![home.join("project")]);
+    mock_codex_projects(&fixture, &mut starts, Ok(vec![project]));
+    let kept = ["~/project/inner".to_owned(), "~/loose".to_owned()];
+    let offers = starts.offers_kept(&[], By::Agent, &kept);
+    let offer = offers
+        .iter()
+        .find(|offer| offer.provider == Provider::Codex)
+        .unwrap();
+    // The project's own root, then the kept folder inside it; the one no
+    // project covers is left out.
+    assert_eq!(offer.folders, ["~/project", "~/project/inner"]);
+}
