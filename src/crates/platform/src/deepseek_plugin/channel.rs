@@ -105,6 +105,24 @@ impl DeepSeekChannel {
         }
     }
 
+    /// The process id of the Harness host that has `session` open: the one
+    /// it checked in from lately, while it has not ended. A desktop app's
+    /// host runs as the app's own program, so this names which app it is.
+    pub fn host(&self, session: &str, now: SystemTime) -> Option<u32> {
+        let at = self.last_check_in(session)?;
+        if now.duration_since(at).unwrap_or_default() >= crate::claude_plugin::CHECK_IN_LIFETIME {
+            return None;
+        }
+        let data = fs::read(
+            self.directory
+                .join("sessions")
+                .join(format!("{session}.json")),
+        )
+        .ok()?;
+        let value: Value = serde_json::from_slice(&data).ok()?;
+        u32::try_from(value["host"].as_u64()?).ok()
+    }
+
     /// The channel version of the plugin `session` last checked in from:
     /// 2 and later choose a model for a message or a new session; 3 and
     /// later take a steer.

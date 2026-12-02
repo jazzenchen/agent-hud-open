@@ -58,6 +58,14 @@ pub(super) fn of(pids: &[u32]) -> Vec<HWND> {
     search.found
 }
 
+/// The process that owns a window.
+pub(super) fn process(window: HWND) -> u32 {
+    let mut pid = 0;
+    // SAFETY: `window` is a valid HWND from `of`; `pid` is a valid out pointer.
+    unsafe { GetWindowThreadProcessId(window, &mut pid) };
+    pid
+}
+
 fn window_title(window: HWND) -> String {
     // SAFETY: `window` is a valid HWND from `of`.
     let len = unsafe { GetWindowTextLengthW(window) };

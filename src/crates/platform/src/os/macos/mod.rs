@@ -276,6 +276,12 @@ pub(crate) fn open_url_in_app(bundle_id: &str, url: &str) -> bool {
     .is_ok()
 }
 
+/// A DeepSeek Harness link opens as any other here: one Harness app is
+/// known on this host, so the host with the session open needs no choosing.
+pub(crate) fn open_harness_url(url: &str, _host: Option<u32>) -> Result<(), String> {
+    open_session_url(url)
+}
+
 pub(crate) fn open_session_url(url: &str) -> Result<(), String> {
     super::unix::spawn_script(
         include_str!("../../../scripts/macos/open-session-url.sh"),
