@@ -54,7 +54,9 @@ impl LocalClients {
             let Some(attempt) = read_attempt(&file)? else {
                 continue;
             };
-            if attempt.receipt.provider.queues_in_channel() {
+            if attempt.receipt.provider.queues_in_channel()
+                || super::steer::hook_steer_waits(&attempt.receipt)
+            {
                 let gate = self.gate(attempt.receipt.provider, &attempt.receipt.session_id);
                 let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
                 if let Some(latest) = read_attempt(&file)? {
@@ -70,6 +72,14 @@ impl LocalClients {
         file: &Path,
         now: SystemTime,
     ) -> Result<Receipt> {
+        if let Some((state, reason)) = self.hook_steer_state(&attempt.receipt, now) {
+            if attempt.receipt.state != state || attempt.receipt.reason != reason {
+                attempt.receipt.state = state;
+                attempt.receipt.reason = reason;
+                write_attempt(file, &attempt, false)?;
+            }
+            return Ok(attempt.receipt);
+        }
         if !attempt.settled
             && attempt.receipt.provider.queues_in_channel()
             && matches!(

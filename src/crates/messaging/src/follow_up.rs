@@ -198,6 +198,7 @@ impl Messaging {
             answered: true,
             replied_by: None,
             steered_into: None,
+            steer_waits: false,
             call: None,
             asked: false,
             ended_at_ms: None,

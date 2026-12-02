@@ -79,7 +79,7 @@ fn app(data: &Path, tools: &Value) -> Server {
         }),
     )
     .unwrap();
-    local_tools::save_host_tools(data, tools).unwrap();
+    local_tools::save_host_tools(data, None, tools).unwrap();
     server
 }
 
@@ -132,4 +132,35 @@ fn a_relay_started_while_the_app_restarts_still_lists_agent_messages() {
     let off = json!({"tools":[]});
     drop(app(&data, &off));
     assert_eq!(Relay::start(&data).tools()["result"], off);
+}
+
+#[test]
+fn a_relay_started_while_the_app_restarts_lists_its_own_clients_tools() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("data");
+    let any = json!({"tools":[
+        {"name":"send_message","description":"Send.","inputSchema":{"type":"object"},"readOnly":false}
+    ]});
+    let codex = json!({"tools":[
+        {"name":"send_message","description":"Send.","inputSchema":{"type":"object"},"readOnly":false},
+        {"name":"read_message","description":"Read.","inputSchema":{"type":"object"},"readOnly":false}
+    ]});
+    local_tools::save_host_tools(&data, None, &any).unwrap();
+    local_tools::save_host_tools(&data, Some("codex"), &codex).unwrap();
+
+    // No app: each relay lists what was kept for the client that started it.
+    let mut relay = Relay::start(&data);
+    assert_eq!(
+        relay.ask("host_tools", json!({"client":"codex"}))["result"],
+        codex
+    );
+    assert_eq!(
+        relay.ask("host_tools", json!({"client":"claudeCode"}))["result"],
+        any
+    );
+    assert_eq!(relay.ask("host_tools", json!({}))["result"], any);
+    assert_eq!(
+        relay.ask("host_tools", json!({"client":"../codex"}))["result"],
+        any
+    );
 }

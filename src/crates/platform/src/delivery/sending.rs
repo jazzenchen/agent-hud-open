@@ -19,6 +19,21 @@ impl LocalClients {
         asked: Asked<'_>,
         now: SystemTime,
     ) -> Result<Receipt> {
+        self.send_with(request, asked, now, true)
+    }
+    /// `send_as`, but a steer is never left for a Codex turn's hooks: for one
+    /// the caller queues itself should no turn take it, such as a reply
+    /// steered into the turn that waits for it.
+    pub fn send_past_hooks(&self, request: SendRequest, asked: Asked<'_>) -> Result<Receipt> {
+        self.send_with(request, asked, SystemTime::now(), false)
+    }
+    fn send_with(
+        &self,
+        request: SendRequest,
+        asked: Asked<'_>,
+        now: SystemTime,
+        hooks: bool,
+    ) -> Result<Receipt> {
         validate(&request)?;
         let gate = self.gate(request.provider, &request.session_id);
         let _guard = gate
@@ -111,10 +126,13 @@ impl LocalClients {
                     receipt.reason = None;
                     receipt.clone()
                 }),
-            Provider::Codex => {
-                self.codex
-                    .deliver(&self.paths.codex_data, &target, &request, self.timeout)
-            }
+            Provider::Codex => self
+                .codex
+                .deliver(&self.paths.codex_data, &target, &request, self.timeout)
+                .or_else(|error| match hooks {
+                    true => self.leave_steer(&target, &request, error, now),
+                    false => Err(error),
+                }),
             Provider::Antigravity => self.antigravity.deliver(&target, &request, self.timeout),
             Provider::DeepSeek => self
                 .deepseek()
@@ -206,6 +224,11 @@ impl LocalClients {
         let file = self.attempt_path(provider, session_id, request_id);
         let mut attempt =
             read_attempt(&file)?.ok_or_else(|| Failure::Unavailable("Unknown request".into()))?;
+        if let Some(state) = self.cancel_hook_steer(&attempt.receipt) {
+            attempt.receipt.state = state?;
+            write_attempt(&file, &attempt, false)?;
+            return Ok(attempt.receipt);
+        }
         attempt.receipt.state = match provider {
             Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
                 .cancel(session_id, request_id)?,

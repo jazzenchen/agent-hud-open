@@ -119,24 +119,11 @@ impl Messaging {
         if !target["parentId"].is_null() {
             return Ok(refused_as(reason::SUB_AGENT, &words::child(language)).into());
         }
-        // Only a client that takes a message into a turn in progress gets a
-        // steer (Open #68); a reply takes none (Agent HUD steers it below when its
-        // sender's turn waits for it), and a session waiting on
-        // an approval or a question would not read one until it is answered.
-        if steer {
-            if !Provider::parse(client).is_some_and(Provider::takes_steer) {
-                return Ok(refused_as(
-                    reason::UNSUPPORTED,
-                    &words::steer_unsupported(language, client),
-                )
-                .into());
-            }
-            if reply_to.is_some() {
-                return Ok(refused_as(reason::UNSUPPORTED, &words::steer_reply(language)).into());
-            }
-            if state(target) == "waitingForApproval" {
-                return Ok(refused_as(reason::UNSUPPORTED, &words::steer_waiting(language)).into());
-            }
+        if let Some(why) = steer
+            .then(|| self.steer_refused(client, reply_to.is_some(), target, language))
+            .flatten()
+        {
+            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
         }
         // A model only when named, and only where a message can switch it.
         let model = match self.named_model(client, arguments, true, language) {
@@ -274,6 +261,7 @@ impl Messaging {
             answered: false,
             replied_by: None,
             steered_into: None,
+            steer_waits: false,
             call: self.calling.clone(),
             asked: ask && !own_steer,
             ended_at_ms: None,

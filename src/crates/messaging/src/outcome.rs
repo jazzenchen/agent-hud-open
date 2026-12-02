@@ -142,40 +142,46 @@ pub(crate) fn outcome_code(delivered: &Delivered, state: &str) -> Option<String>
     }
 }
 
-/// The journal's state and reason for a send's receipt.
-pub(crate) fn send_outcome(
-    receipt: &std::result::Result<agent_hud_platform::delivery::Receipt, String>,
-    steer: bool,
-    client: &str,
-    language: Language,
-) -> (&'static str, Option<String>) {
-    match receipt {
-        Ok(receipt) if receipt.state == DeliveryState::Steered => ("steered", None),
-        Ok(receipt)
-            if receipt
-                .reason
-                .as_deref()
-                .is_some_and(|reason| reason.contains(delivery::NO_TURN_TO_STEER)) =>
-        {
-            ("refused", Some(words::no_turn_to_steer(language)))
+impl Messaging {
+    /// Captures each message's state while the channel it waits in still
+    /// says it: Claude Code's, DeepSeek Harness's and the hook clients'
+    /// (their files go a minute after they are taken), and a steer left for
+    /// a Codex turn's hooks. True when any changed.
+    pub(crate) fn capture(&mut self, clients: &LocalClients) -> bool {
+        let mut changed = false;
+        for message in self.journal.messages_mut() {
+            // A steer left for a Codex turn's hooks waits in the hook
+            // channel as these clients' messages do.
+            let in_channel = message.steer_waits
+                || Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel);
+            if message.kind != Kind::Send
+                || !in_channel
+                || !matches!(message.state.as_str(), "queued" | "taken")
+            {
+                continue;
+            }
+            if let Ok(Some(receipt)) = clients.receipt(
+                provider(&message.to.client),
+                &message.to.session_id,
+                &message.request_id,
+            ) {
+                let state = match receipt.state {
+                    DeliveryState::Steered => "steered",
+                    // Still waiting: the reason it was given stays.
+                    DeliveryState::Waiting if message.steer_waits => continue,
+                    other => delivered(other),
+                };
+                if state != message.state {
+                    message.state = state.to_owned();
+                    message.reason = receipt.reason.clone();
+                    message.code = delivery::undelivered::code(&receipt).map(str::to_owned);
+                    if receipt.state == DeliveryState::Steered {
+                        message.steered_into = receipt.turn_id.clone();
+                    }
+                    changed = true;
+                }
+            }
         }
-        // Nothing that takes a steer answers for this Codex thread: say what
-        // the sender can do instead of naming a socket (#178).
-        Ok(receipt)
-            if steer
-                && client == "codex"
-                && receipt.state == DeliveryState::Failed
-                && receipt
-                    .reason
-                    .as_deref()
-                    .is_some_and(|reason| reason.starts_with("Unavailable(")) =>
-        {
-            ("refused", Some(words::steer_codex_unanswered(language)))
-        }
-        Ok(receipt) => (
-            delivered_or_refused(receipt.state),
-            receipt.reason.as_deref().map(plain),
-        ),
-        Err(error) => ("refused", Some(plain(error))),
+        changed
     }
 }

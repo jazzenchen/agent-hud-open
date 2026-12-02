@@ -40,6 +40,7 @@ pub static HOOKS: Hooks = Hooks {
     attention: false,
     compaction: None,
     rewake: None,
+    steer: None,
     prefixed_sessions: true,
     session: None,
     // Goose turns a plugin on by itself, without asking, so its hooks wait

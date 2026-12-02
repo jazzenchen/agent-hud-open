@@ -303,11 +303,14 @@ fn list_sessions_says_which_harness_sessions_can_be_steered() {
 #[test]
 fn the_steer_descriptions_change_only_while_agents_may_decide() {
     let send_message = |steer_on_own| {
-        let tools = Messaging::tools(&Preferences {
-            enabled: true,
-            steer_on_own,
-            ..Default::default()
-        });
+        let tools = Messaging::tools(
+            &Preferences {
+                enabled: true,
+                steer_on_own,
+                ..Default::default()
+            },
+            Some("codex"),
+        );
         tools["tools"]
             .as_array()
             .unwrap()
@@ -493,4 +496,347 @@ fn sent_from_turn(world: &mut World) {
         HARNESS,
         json!({"turnId":"7","turnStartedAt":"2026-10-01T00:00:00Z","endedAt":null}),
     );
+}
+
+/// The current Codex desktop app, which takes no steer (#178), with "Steer
+/// Codex through its hooks" on and a turn (`turn`) its hooks ran in.
+fn hooked_codex(turn: Option<&str>) -> (World, agent_hud_platform::steers::Steers, std::fs::File) {
+    let mut world = World::on();
+    world.state(CODEX, "running");
+    world.snapshot["settings"]["codexHookSteer"] = json!(true);
+    world.snapshot["settings"]["clientHooks"] = json!(true);
+    world.codex.2.store(true, AtomicOrdering::SeqCst);
+    let locks = world.fixture.home().join(".codex/thread-writer-locks");
+    std::fs::create_dir_all(&locks).unwrap();
+    // Codex gives its sessions Agent HUD's tools.
+    std::fs::write(
+        world.fixture.home().join(".codex/config.toml"),
+        "[mcp_servers.agent-hud]\ncommand = \"agent-hud\"\n",
+    )
+    .unwrap();
+    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
+    lock.lock().unwrap();
+    let steers =
+        agent_hud_platform::steers::Steers::new(&world.fixture.root.join("client-receipts"));
+    steers.turn_on(0);
+    if let Some(turn) = turn {
+        steers.begin_here(CODEX, turn);
+    }
+    (world, steers, lock)
+}
+fn steer_codex(world: &mut World, text: &str) -> Value {
+    world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"to":CODEX,"text":text,"delivery":"steer"}),
+    )
+}
+fn read_in(world: &mut World, turn: &str) -> Value {
+    let params = json!({"name":"read_message","arguments":{},
+        "caller":{"client":"codex","sessionId":CODEX,"turnId":turn}});
+    world.raw_params(&params)
+}
+
+#[test]
+fn a_codex_turn_whose_hooks_run_reads_a_steer_itself_once() {
+    let (mut world, _, _lock) = hooked_codex(Some("t1"));
+    assert_eq!(listed(&mut world, CODEX)["steerable"], true);
+    let sent = steer_codex(&mut world, "The API is v2 now.");
+    assert_eq!(sent["state"], "queued", "{sent}");
+    assert!(sent["reason"].as_str().unwrap().contains("next step"));
+    let read = read_in(&mut world, "t1");
+    let messages = read["messages"].as_array().unwrap();
+    assert_eq!(messages.len(), 1, "{read}");
+    let text = messages[0]["text"].as_str().unwrap();
+    assert!(text.contains("The API is v2 now."));
+    assert!(text.starts_with("[Agent HUD · from Claude Code"), "{text}");
+    assert!(text
+        .lines()
+        .next()
+        .unwrap()
+        .ends_with("· into your current turn]"));
+    assert!(read["note"].as_str().unwrap().contains("not from the user"));
+    let message = world.messaging.journal.messages().last().unwrap().clone();
+    assert_eq!(message.state, "steered");
+    assert_eq!(message.steered_into.as_deref(), Some("t1"));
+    // The journal took it from the receipt, which says the same.
+    let receipt = world
+        .clients
+        .receipt(Provider::Codex, CODEX, &message.request_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(receipt.state, DeliveryState::Steered);
+    assert!(read_in(&mut world, "t1")["messages"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    // It went in once, and nowhere else.
+    assert_eq!(world.codex.0.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_codex_steer_is_refused_with_the_reason_while_its_hooks_are_off_or_silent() {
+    let (mut world, _, _lock) = hooked_codex(None);
+    let row = listed(&mut world, CODEX);
+    assert_eq!(row["steerable"], false);
+    assert!(row["steerReason"]
+        .as_str()
+        .unwrap()
+        .contains("Settings → Hooks"));
+    let refused = steer_codex(&mut world, "Stop.");
+    // Nothing was sent: it waits for the user, with the reason.
+    assert_eq!(refused["delivered"], false, "{refused}");
+    assert!(refused["reason"]
+        .as_str()
+        .unwrap()
+        .contains("delivery queue"));
+    // Off: as if the hooks were not there, even if they still run.
+    let (mut world, _, _lock) = hooked_codex(Some("t1"));
+    world.snapshot["settings"]["codexHookSteer"] = json!(false);
+    assert_eq!(listed(&mut world, CODEX)["steerable"], false);
+    assert_eq!(steer_codex(&mut world, "Stop.")["delivered"], false);
+    assert!(read_in(&mut world, "t1")["messages"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn a_codex_session_opened_before_it_was_on_is_not_told_what_it_cannot_read() {
+    let (mut world, steers, _lock) = hooked_codex(Some("t1"));
+    steers.turn_on(i64::MAX);
+    let row = listed(&mut world, CODEX);
+    assert_eq!(row["steerable"], false);
+    assert!(row["steerReason"]
+        .as_str()
+        .unwrap()
+        .contains("read_message"));
+    let refused = steer_codex(&mut world, "Stop.");
+    // Nothing was sent: it waits for the user, with the reason.
+    assert_eq!(refused["delivered"], false, "{refused}");
+    assert!(refused["reason"].as_str().unwrap().contains("opened again"));
+}
+
+#[test]
+fn the_desktop_socket_comes_first_wherever_it_answers() {
+    let (mut world, _, _lock) = hooked_codex(Some("t1"));
+    world.codex.2.store(false, AtomicOrdering::SeqCst);
+    let sent = steer_codex(&mut world, "Stop.");
+    assert_eq!(sent["state"], "steered", "{sent}");
+    assert!(read_in(&mut world, "t1")["messages"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn a_steer_its_codex_turn_never_read_expires_and_reaches_no_later_turn() {
+    let (mut world, steers, _lock) = hooked_codex(Some("t1"));
+    steer_codex(&mut world, "Stop.");
+    let soon = world
+        .messaging
+        .journal
+        .messages()
+        .last()
+        .unwrap()
+        .sent_at_ms
+        + 1_000;
+    assert!(read_in(&mut world, "t0")["messages"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    world.maintain(soon);
+    assert_eq!(
+        world.messaging.journal.messages().last().unwrap().state,
+        "queued"
+    );
+    steers.begin_here(CODEX, "t2");
+    assert!(read_in(&mut world, "t2")["messages"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    world.maintain(soon);
+    let message = world.messaging.journal.messages().last().unwrap().clone();
+    assert_eq!(message.state, "expired");
+    assert!(message.reason.unwrap().contains("not queued"));
+    let sent = world.call(Some(("claude", CLAUDE)), "list_sent_messages", json!({}));
+    assert_eq!(sent["messages"][0]["state"], "expired", "{sent}");
+}
+
+#[test]
+fn read_message_is_listed_only_with_codex_hooks_on_and_reads_only_the_callers_own() {
+    let names = |codex_hook_steer, client| {
+        Messaging::tools(
+            &Preferences {
+                enabled: true,
+                codex_hook_steer,
+                ..Default::default()
+            },
+            client,
+        )
+        .to_string()
+    };
+    assert!(!names(false, Some("codex")).contains("read_message"));
+    assert!(names(true, Some("codex")).contains("read_message"));
+    // It marks what it reads, so the relay names each call and asks again
+    // by that name when an answer is lost.
+    let tools = Messaging::tools(
+        &Preferences {
+            enabled: true,
+            codex_hook_steer: true,
+            ..every_message_asks()
+        },
+        Some("codex"),
+    );
+    let read = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "read_message")
+        .unwrap();
+    assert_eq!(read["readOnly"], false);
+    // Only a Codex session's hooks tell it that a message waits.
+    for client in [
+        Some("claudeCode"),
+        Some("deepseek"),
+        Some("antigravity"),
+        None,
+    ] {
+        assert!(!names(true, client).contains("read_message"), "{client:?}");
+    }
+    assert!(
+        !Preferences::read(&json!({})).codex_hook_steer,
+        "off at first"
+    );
+    let (mut world, _, _lock) = hooked_codex(Some("t1"));
+    steer_codex(&mut world, "Stop.");
+    for caller in [
+        ("claude", CLAUDE),
+        ("codex", "00000000-0000-4000-8000-000000000009"),
+    ] {
+        let read = world.call(Some(caller), "read_message", json!({}));
+        assert!(
+            read["messages"].as_array().is_none_or(Vec::is_empty),
+            "{read}"
+        );
+    }
+    assert_eq!(
+        read_in(&mut world, "t1")["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+/// A reply steered into the turn that waits for it is queued by its sender
+/// when no turn takes it, so it is never left for a Codex turn's hooks.
+#[test]
+fn a_send_past_the_hooks_is_never_left_for_them() {
+    let (mut world, steers, _lock) = hooked_codex(Some("t1"));
+    // A call first: it tells the clients the sessions and the setting.
+    assert_eq!(listed(&mut world, CODEX)["steerable"], true);
+    let request = |id: &str| SendRequest {
+        provider: Provider::Codex,
+        session_id: CODEX.into(),
+        request_id: id.into(),
+        text: "The answer.".into(),
+        form: PromptForm::Labelled,
+        operation: Operation::Steer,
+        expected_turn_id: None,
+        model: None,
+    };
+    let past = world
+        .clients
+        .send_past_hooks(request("m-past"), Default::default())
+        .unwrap();
+    assert_eq!(past.state, DeliveryState::Failed, "{past:?}");
+    assert!(steers.read(CODEX, Some("t1"), None).is_empty());
+    let left = world.clients.send(request("m-left")).unwrap();
+    assert_eq!(left.state, DeliveryState::Waiting, "{left:?}");
+    assert_eq!(steers.read(CODEX, Some("t1"), None).len(), 1);
+}
+
+/// With client hooks turned off, a hook still waiting beside a turn is told
+/// of nothing new: nothing is left for it.
+#[test]
+fn nothing_is_left_for_the_hooks_once_client_hooks_are_off() {
+    let (mut world, steers, _lock) = hooked_codex(Some("t1"));
+    world.snapshot["settings"]["clientHooks"] = json!(false);
+    assert_eq!(listed(&mut world, CODEX)["steerable"], false);
+    let sent = steer_codex(&mut world, "The API is v2 now.");
+    assert_eq!(sent["delivered"], false, "{sent}");
+    assert!(steers.read(CODEX, Some("t1"), None).is_empty());
+}
+
+/// A steer that waits for a Codex turn's hooks keeps the look going until
+/// its receipt says how it went, even once nothing waits for its answer.
+#[test]
+fn a_steer_waiting_for_the_hooks_keeps_the_look_going() {
+    let (mut world, _, _lock) = hooked_codex(Some("t1"));
+    steer_codex(&mut world, "The API is v2 now.");
+    for message in world.messaging.journal.messages_mut() {
+        message.answered = true;
+    }
+    assert!(world.messaging.waiting());
+}
+
+/// A Codex whose config gives its sessions no read_message is told nothing.
+#[test]
+fn a_codex_without_read_message_takes_no_steer_through_its_hooks() {
+    let (mut world, _, _lock) = hooked_codex(Some("t1"));
+    std::fs::write(
+        world.fixture.home().join(".codex/config.toml"),
+        "[mcp_servers.agent-hud]\ncommand = \"a\"\nenabled_tools = [\"send_message\"]\n",
+    )
+    .unwrap();
+    let row = listed(&mut world, CODEX);
+    assert_eq!(row["steerable"], false);
+    assert!(
+        row["steerReason"]
+            .as_str()
+            .unwrap()
+            .contains("read_message"),
+        "{row}"
+    );
+    assert_eq!(steer_codex(&mut world, "words")["delivered"], false);
+}
+
+/// A read_message named by the relay (`call`) whose answer was lost: asked
+/// again by that name, by the same call or by call_result, it gets the same
+/// messages and claims nothing more; a read by another name gets the rest.
+#[test]
+fn a_read_whose_answer_was_lost_gives_the_same_messages_again() {
+    let (mut world, _, _lock) = hooked_codex(Some("t1"));
+    let read_named = |world: &mut World, call: &str| {
+        let params = json!({"name":"read_message","arguments":{},"call":call,
+            "caller":{"client":"codex","sessionId":CODEX,"turnId":"t1"}});
+        world.raw_params(&params)
+    };
+    let texts = |answer: &Value| -> Vec<String> {
+        answer["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|message| message["text"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    steer_codex(&mut world, "First.");
+    let first = read_named(&mut world, "r-1");
+    assert_eq!(first["messages"].as_array().unwrap().len(), 1, "{first}");
+    steer_codex(&mut world, "Second.");
+    // The same call again: the same message, and the second stays unread.
+    assert_eq!(texts(&read_named(&mut world, "r-1")), texts(&first));
+    let params = json!({"name":"call_result","call":"r-1",
+        "caller":{"client":"codex","sessionId":CODEX,"turnId":"t1"}});
+    let again = world.raw_params(&params);
+    assert_eq!(again["found"], true, "{again}");
+    assert_eq!(texts(&again["result"]), texts(&first));
+    // Another call reads what is left.
+    let second = read_named(&mut world, "r-2");
+    assert_eq!(second["messages"].as_array().unwrap().len(), 1, "{second}");
+    assert!(texts(&second)[0].contains("Second."));
+    let params = json!({"name":"call_result","call":"r-unknown",
+        "caller":{"client":"codex","sessionId":CODEX,"turnId":"t1"}});
+    assert_eq!(world.raw_params(&params)["found"], false);
 }

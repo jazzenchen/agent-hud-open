@@ -22,6 +22,7 @@ mod channel;
 mod records;
 mod replies;
 mod sweep;
+mod take;
 mod take_back;
 
 pub use channel::ClaudeChannel;
@@ -203,67 +204,10 @@ impl ClaudeChannel {
         session: &str,
         now: SystemTime,
     ) -> Result<Option<(String, String)>, Refusal> {
-        if !valid_name(session) {
-            return Err(Refusal::InvalidInput("identity".into()));
-        }
-        // No folder is an empty queue; one that cannot be read is not.
-        let files = match fs::read_dir(self.directory().join("prompts").join(session)) {
-            Ok(files) => files,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error.into()),
-        };
-        let mut items: Vec<(u64, String, PathBuf, Value)> = files
-            .filter_map(|entry| {
-                let path = entry.ok()?.path();
-                let id = path.file_stem()?.to_str()?.to_string();
-                if path.extension()?.to_str()? != "json" || !valid_name(&id) {
-                    return None;
-                }
-                let value: Value = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
-                Some((value["at"].as_u64().unwrap_or(0), id, path, value))
-            })
-            .collect();
-        items.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-        let at = millis(now);
-        for (_, id, path, mut value) in items {
-            if [
-                "cancelledAt",
-                "expiredAt",
-                "refused",
-                "startedAt",
-                "takenAt",
-            ]
-            .iter()
-            .any(|key| value.get(*key).is_some())
-            {
-                continue;
-            }
-            let cancel = self.cancel_path(session, &id)?;
-            if cancel.exists() {
-                value["cancelledAt"] = serde_json::json!(at);
-                write_json(&path, &value)?;
-                let _ = fs::remove_file(cancel);
-                continue;
-            }
-            if value["expiresAt"].as_u64().is_some_and(|exp| exp <= at) {
-                value["expiredAt"] = serde_json::json!(at);
-                write_json(&path, &value)?;
-                continue;
-            }
-            if let Some(text) = value["text"].as_str().map(str::to_owned) {
-                match crate::os::private_file(&path.with_extension("claim"), true) {
-                    Ok(_) => {}
-                    // Another process claimed it a moment ago.
-                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                    Err(error) => return Err(error.into()),
-                }
-                value["takenAt"] = serde_json::json!(at);
-                value["startedAt"] = serde_json::json!(at);
-                write_json(&path, &value)?;
-                return Ok(Some((id, text)));
-            }
-        }
-        Ok(None)
+        Ok(self
+            .take_where(session, now, Some(1), |_| true)?
+            .into_iter()
+            .next())
     }
 
     /// Claims the waiting prompt `id` for `session`, so no hook can take it

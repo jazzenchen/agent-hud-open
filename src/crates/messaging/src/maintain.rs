@@ -15,6 +15,8 @@ impl Messaging {
     /// are delivered with the lock let go, then `finish`ed.
     pub fn plan_maintenance(&mut self, host: &Host<'_>, now: i64) -> Vec<Pending> {
         self.preferences = Preferences::read(&host.snapshot["settings"]);
+        // A follow-up steers by it with no tool called since the app started.
+        self.sync_hook_steer(host);
         let clients = self.clients.clone();
         let mut planned = Vec::new();
         // Until a call names the sessions, as after the app opens, none reads
@@ -33,27 +35,7 @@ impl Messaging {
         let mut changed = self.journal.prune(now);
         changed |= self.fly_answers(host, now);
         changed |= self.follow_ups(host, now, &mut planned);
-        for message in self.journal.messages_mut() {
-            if message.kind != Kind::Send
-                || !Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel)
-                || !matches!(message.state.as_str(), "queued" | "taken")
-            {
-                continue;
-            }
-            if let Ok(Some(receipt)) = clients.receipt(
-                provider(&message.to.client),
-                &message.to.session_id,
-                &message.request_id,
-            ) {
-                let state = delivered(receipt.state).to_owned();
-                if state != message.state {
-                    message.state = state;
-                    message.reason = receipt.reason.clone();
-                    message.code = delivery::undelivered::code(&receipt).map(str::to_owned);
-                    changed = true;
-                }
-            }
-        }
+        changed |= self.capture(&clients);
         changed |= self.note_hook_failures();
         changed |= self.look_at_held(host, now);
         if changed {

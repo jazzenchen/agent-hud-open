@@ -21,6 +21,7 @@ mod inbox;
 mod install;
 pub mod mailbox;
 mod statusline_install;
+mod steer;
 pub use statusline_install::AntigravityCliChange;
 mod observers;
 pub(crate) mod origins;
@@ -130,6 +131,22 @@ impl Hooks {
     /// changed.
     pub fn set_opted_in(&mut self, sources: Vec<String>) -> Result<(), String> {
         self.clients.set_opted_in(sources)
+    }
+    /// Whether "Steer Codex through its hooks" is on.
+    pub fn steer(&self) -> bool {
+        self.clients.steer()
+    }
+    /// "Steer Codex through its hooks" (`codexHookSteer`), changed as an
+    /// opt-in approval hook is: its hooks go in or come out at once while
+    /// client hooks are in, and on an error nothing changed.
+    /// Refused where the steer hooks were not checked (`steers_here`).
+    pub fn set_steer(&mut self, on: bool) -> Result<(), String> {
+        if on && !clients::steers_here("codex") {
+            return Err("Steering Codex through its hooks is not available on this system".into());
+        }
+        self.clients.set_steer(on)?;
+        crate::steers::Steers::new(&self.data).turned(on, now_ms());
+        Ok(())
     }
     pub fn status(&self, desired: bool) -> serde_json::Value {
         self.clients.status(self.is_listening(), desired)

@@ -38,6 +38,7 @@ impl LocalClients {
             antigravity: Arc::new(NativeAntigravityTransport),
             deepseek: None,
             timeout,
+            hook_steer: Default::default(),
             deliveries: None,
             acp: None,
             access: Access::BUILT_IN,

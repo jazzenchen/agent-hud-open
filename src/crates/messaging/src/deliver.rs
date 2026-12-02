@@ -87,14 +87,20 @@ impl Pending {
     /// agent's call or Agent HUD's follow-up planned is asked for by an agent,
     /// also where it goes as the user's own words ("Send as me").
     pub fn deliver(&self, now: i64) -> Delivered {
-        let send = |clients: &LocalClients, request: &SendRequest| {
-            let asked = Asked {
-                by: By::Agent,
-                agent: Some(&self.message.to.client),
-            };
-            clients
-                .send_as(request.clone(), asked, std::time::SystemTime::now())
-                .map_err(|e| e.to_string())
+        // `past_hooks`: never left for a Codex turn's hooks.
+        let send = |clients: &LocalClients, request: &SendRequest, past_hooks: bool| {
+            let (request, asked) = (
+                request.clone(),
+                Asked {
+                    by: By::Agent,
+                    agent: Some(&self.message.to.client),
+                },
+            );
+            match past_hooks {
+                true => clients.send_past_hooks(request, asked),
+                false => clients.send_as(request, asked, std::time::SystemTime::now()),
+            }
+            .map_err(|e| e.to_string())
         };
         match &self.work {
             Work::Send {
@@ -102,7 +108,10 @@ impl Pending {
                 request,
                 fallback,
             } => {
-                let receipt = send(clients, request);
+                // A reply into the turn that waits for it is queued when no
+                // turn takes it, so it is never left for a Codex turn's hooks,
+                // where a turn that ends unread would lose it.
+                let receipt = send(clients, request, fallback.is_some());
                 if let Ok(receipt) = &receipt {
                     clients.delivered(receipt, &self.surface, now);
                 }
@@ -117,7 +126,7 @@ impl Pending {
                             .is_some_and(|reason| reason.contains(delivery::NO_TURN_TO_STEER))
                 });
                 if let (true, Some((queued, fingerprint))) = (missed, fallback) {
-                    let receipt = send(clients, queued);
+                    let receipt = send(clients, queued, false);
                     if let Ok(receipt) = &receipt {
                         clients.delivered(receipt, &self.surface, now);
                     }
@@ -257,18 +266,11 @@ impl Messaging {
         }
         let start = message.kind == Kind::Start;
         let (state, reason) = match &delivered {
-            Delivered::Sent(receipt) => {
-                message.steered_into = receipt
-                    .as_ref()
-                    .ok()
-                    .filter(|r| r.state == DeliveryState::Steered)
-                    .and_then(|r| r.turn_id.clone());
-                send_outcome(receipt, steer, &message.to.client, language)
-            }
+            Delivered::Sent(receipt) => self.took(&mut message, receipt, steer, language),
             Delivered::Queued(receipt, request_id, fingerprint) => {
                 message.request_id = request_id.clone();
                 message.fingerprint = fingerprint.clone();
-                send_outcome(receipt, false, &message.to.client, language)
+                self.took(&mut message, receipt, false, language)
             }
             Delivered::Started(receipt) => match receipt {
                 Ok(receipt) => {

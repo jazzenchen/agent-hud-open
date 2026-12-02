@@ -33,6 +33,7 @@ pub static HOOKS: Hooks = Hooks {
         legacy_flag: Some("--session-origin-hook"),
     }),
     rewake: None,
+    steer: None,
     prefixed_sessions: false,
     session: None,
     launch: PerOs {
