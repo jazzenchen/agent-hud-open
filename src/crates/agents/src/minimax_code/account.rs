@@ -1,14 +1,19 @@
 //! MiniMax Code's (`id: "minimax-code"`) read-only local account reader.
 //! Reads `~/.minimax/auth/<env>/<region>/mcode-public/auth.json` (and companion
 //! `auth-state.json`) without ever calling `/oauth2/token` (which single-use
-//! rotates MiniMax's refresh token), then queries MiniMax's user & membership APIs.
+//! rotates MiniMax's refresh token). The plan's 5-hour and weekly windows come
+//! from MiniMax's API host (`plan`); the account's name, plan tier and credit
+//! balance from MiniMax Agent's user and membership APIs, which only add to
+//! the windows once those are read.
 use crate::account::{account_id, Host, HttpFailure, HttpRequest, Provider, Reading, Unread};
 use crate::l10n::tr;
+use crate::minimax::remains::Parsed;
 use chrono::Utc;
 use serde_json::{json, Value};
 use std::time::Duration;
 
 mod local;
+mod plan;
 use local::{discover_auth, str_field};
 
 const ORIGIN_CN: &str = "https://agent.minimax.cn";
@@ -23,47 +28,94 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let Some(local) = discover_auth(host)? else {
         return Ok(Reading::empty("minimax-code"));
     };
-    let origin = if local.region.eq_ignore_ascii_case("en")
-        || local.region.eq_ignore_ascii_case("global")
-        || local.region.eq_ignore_ascii_case("io")
-    {
-        ORIGIN_EN
-    } else {
-        ORIGIN_CN
-    };
+    let global = ["en", "global", "io"]
+        .iter()
+        .any(|name| local.region.eq_ignore_ascii_case(name));
+    let origin = if global { ORIGIN_EN } else { ORIGIN_CN };
     let bearer = format!("Bearer {}", local.access_token);
-    let info = request(host, &format!("{origin}/v1/api/user/info"), &bearer, None)?;
-    let (uid, nickname, email) = parse_user_info(&info);
+    let windows = match plan::windows(host, global, &bearer) {
+        Err(Unread::SignedOut(why)) => return Err(Unread::SignedOut(why)),
+        other => other,
+    };
+    // With the windows read, the agent site's details only add to them: a
+    // plan still shows when its membership is not answered (Open #217).
+    let required = !matches!(windows, Ok(Some(_)));
+    let details = details(host, origin, &bearer, required);
+    match (windows, details) {
+        (Ok(Some(parsed)), details) => {
+            build_reading(&local.region, details.unwrap_or_default(), Some(parsed))
+        }
+        (Ok(None), details) => build_reading(&local.region, details?, None),
+        // Credits alone stand for an account without a token plan; one with
+        // a plan whose windows failed waits for them.
+        (Err(_), Ok(details)) if !details.token_plan() => {
+            build_reading(&local.region, details, None)
+        }
+        (Err(why), _) => Err(why),
+    }
+}
 
-    let extra = request(
+/// What MiniMax Agent's APIs say of the account.
+#[derive(Default)]
+struct Details {
+    uid: Option<String>,
+    nickname: Option<String>,
+    email: Option<String>,
+    workspace: Option<Value>,
+    membership: Option<Value>,
+}
+
+impl Details {
+    /// Whether the membership names a token plan, whose windows a reading
+    /// carries.
+    fn token_plan(&self) -> bool {
+        self.membership.as_ref().is_some_and(|membership| {
+            membership["subscription_type"] != "none"
+                && str_field(&membership["token_plan_tier"]).is_some()
+        })
+    }
+}
+
+/// The account's name, personal workspace and membership. When `required`,
+/// the first failure ends the reading; otherwise what fails is left out.
+fn details(host: &dyn Host, origin: &str, bearer: &str, required: bool) -> Result<Details, Unread> {
+    let ask = |path: &str, body: Option<&Value>| match request(
         host,
-        &format!("{origin}/matrix/api/v1/user/get_user_extra_info"),
-        &bearer,
-        Some(&json!({})),
-    )?;
-    let personal = extra["workspaces"]
-        .as_array()
-        .and_then(|items| items.iter().find(|w| w["workspace_type"] == 0));
-    let ws_body = personal
+        &format!("{origin}{path}"),
+        bearer,
+        body,
+    ) {
+        Ok(value) => Ok(Some(value)),
+        Err(why) if required => Err(why),
+        Err(_) => Ok(None),
+    };
+    let info = ask("/v1/api/user/info", None)?;
+    let (uid, nickname, email) = info.as_ref().map(parse_user_info).unwrap_or_default();
+    let extra = ask("/matrix/api/v1/user/get_user_extra_info", Some(&json!({})))?;
+    let workspace = extra.as_ref().and_then(|extra| {
+        extra["workspaces"]
+            .as_array()?
+            .iter()
+            .find(|w| w["workspace_type"] == 0)
+            .cloned()
+    });
+    let ws_body = workspace
+        .as_ref()
         .and_then(|w| w.get("workspace_id"))
         .filter(|v| !v.is_null())
         .map(|id| json!({"workspace_id": id}))
         .unwrap_or_else(|| json!({}));
-    let membership = request(
-        host,
-        &format!("{origin}/matrix/api/v1/commerce/get_membership_info"),
-        &bearer,
+    let membership = ask(
+        "/matrix/api/v1/commerce/get_membership_info",
         Some(&ws_body),
     )?;
-
-    build_reading(
-        &local.region,
-        uid.as_deref(),
+    Ok(Details {
+        uid,
         nickname,
         email,
-        personal,
-        &membership,
-    )
+        workspace,
+        membership,
+    })
 }
 
 fn request(
@@ -127,22 +179,22 @@ fn parse_user_info(root: &Value) -> (Option<String>, Option<String>, Option<Stri
 
 fn build_reading(
     region: &str,
-    uid: Option<&str>,
-    nickname: Option<String>,
-    email: Option<String>,
-    workspace: Option<&Value>,
-    membership: &Value,
+    details: Details,
+    parsed: Option<Parsed>,
 ) -> Result<Reading, Unread> {
-    if membership.get("subscription_type").is_none()
-        && membership.get("op_credit_summary").is_none()
-        && membership.get("opcredit_balance").is_none()
-    {
+    let membership = details.membership.as_ref().filter(|membership| {
+        membership.get("subscription_type").is_some()
+            || membership.get("op_credit_summary").is_some()
+            || membership.get("opcredit_balance").is_some()
+    });
+    if parsed.is_none() && membership.is_none() {
         return Err(format_err());
     }
+    let membership = membership.unwrap_or(&Value::Null);
     let credits = &membership["op_credit_summary"];
     let total = credit_num(&credits["total_remaining_amount"])
         .or_else(|| credit_num(&membership["opcredit_balance"]))
-        .or_else(|| workspace.and_then(|w| credit_num(&w["opcredit_balance"])));
+        .or_else(|| (details.workspace.as_ref()).and_then(|w| credit_num(&w["opcredit_balance"])));
     let purchased = credit_num(&credits["purchased_remaining_amount"])
         .or_else(|| credit_num(&credits["purchased_credit"]));
     let gifted = credit_num(&credits["free_remaining_amount"])
@@ -154,15 +206,20 @@ fn build_reading(
             str_field(&membership["token_plan_tier"])
                 .or_else(|| str_field(&membership["plan_name"]))
         })
-        .flatten();
+        .flatten()
+        .or_else(|| parsed.as_ref().and_then(|parsed| parsed.plan.clone()));
 
     let id = account_id(
         "minimax-code",
-        &[region, uid.or(email.as_deref()).unwrap_or("default")],
+        &[
+            region,
+            (details.uid.as_deref())
+                .or(details.email.as_deref())
+                .unwrap_or("default"),
+        ],
     );
-    let label = email
-        .as_deref()
-        .or(nickname.as_deref())
+    let label = (details.email.as_deref())
+        .or(details.nickname.as_deref())
         .unwrap_or("MiniMax Code")
         .to_owned();
 
@@ -180,10 +237,21 @@ fn build_reading(
             "planCredits": purchased.filter(|&n| n > 0.0).map(round2),
             "rewardCredits": gifted.filter(|&n| n > 0.0).map(round2),
         }));
-    } else {
+    } else if parsed.is_none() {
         reading.notice = Some(tr!(
             "MiniMax Code reports no active plan or credit balance for this account."
         ));
+    }
+    if let Some(parsed) = &parsed {
+        for window in &parsed.windows {
+            let mut row = window.row(&id, Some(&label));
+            row["vendor"] = json!("minimax-code");
+            row["consumerSource"] = json!("minimax-code");
+            reading.quotas.push(row);
+        }
+        if reading.quotas.is_empty() && reading.billing.is_empty() {
+            reading.notice = Some(tr!("The MiniMax plan reports no limited window right now"));
+        }
     }
 
     let mut acc = json!({
@@ -194,7 +262,7 @@ fn build_reading(
         "checkedAt": Utc::now().to_rfc3339(),
         "signIn": "local",
     });
-    if let Some(email) = email {
+    if let Some(email) = details.email {
         acc["email"] = json!(email);
     }
     reading.account = Some(acc);
@@ -220,7 +288,7 @@ fn round2(n: f64) -> f64 {
     (n * 100.0).round() / 100.0
 }
 
-fn signed_out() -> Unread {
+pub(super) fn signed_out() -> Unread {
     Unread::SignedOut(tr!(
         "{{name}}'s saved sign-in has ended; sign in again in {{name}}.",
         name = "MiniMax Code"

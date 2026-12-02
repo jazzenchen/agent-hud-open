@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 /// Why an answer is not a quota.
 #[derive(Debug, PartialEq)]
-pub(super) enum Answer {
+pub(crate) enum Answer {
     /// The key is not accepted here.
     Refused,
     /// A `base_resp` status other than success.
@@ -17,13 +17,13 @@ pub(super) enum Answer {
 
 /// What a plan's answer says: its name and its windows.
 #[derive(Debug)]
-pub(super) struct Parsed {
-    pub(super) plan: Option<String>,
-    pub(super) windows: Vec<Window>,
+pub(crate) struct Parsed {
+    pub(crate) plan: Option<String>,
+    pub(crate) windows: Vec<Window>,
 }
 
 #[derive(Debug)]
-pub(super) struct Window {
+pub(crate) struct Window {
     key: String,
     pub(super) name: String,
     short: String,
@@ -35,7 +35,7 @@ pub(super) struct Window {
     pub(super) counts: Option<(f64, f64)>,
 }
 impl Window {
-    pub(super) fn row(&self, account: &str, plan: Option<&str>) -> Value {
+    pub(crate) fn row(&self, account: &str, plan: Option<&str>) -> Value {
         let mut row = json!({"id":format!("{account}:{}",self.key),"vendor":"minimax","name":self.name,"shortLabel":self.short,"usedPercent":self.used,"resetAt":self.reset.and_then(iso),"status":status(self.used),"account":plan,"accountId":account,"allModels":self.all_models,"windowDurationSeconds":self.duration});
         if let Some((used, capacity)) = self.counts {
             row["nativeUsage"] = json!({"used":used,"capacity":capacity,"unit":"prompts"});
@@ -131,7 +131,7 @@ const LANES: [Lane; 2] = [
     },
 ];
 
-pub(super) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
+pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
     let data = if root["data"].is_object() {
         &root["data"]
     } else {
