@@ -1,15 +1,29 @@
 //! A message into an existing Antigravity conversation, sent once to the
 //! running service that opened it.
-use super::{service, Endpoint};
+use super::{service, Endpoint, Unanswered};
 use serde_json::{json, Value};
 
-/// Failure before a message is sent, or an unconfirmed result after the one
-/// permitted send. Never retry an unconfirmed write against another service.
+/// Failure before a message is sent, the service's own refusal of it, or an
+/// unconfirmed result after the one permitted send. Never retry an
+/// unconfirmed write against another service.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MessageError {
     Invalid(String),
+    /// Nothing was sent.
     Unavailable(String),
+    /// The service answered with an error of its own.
+    Refused(String),
+    /// It was sent, and nothing says whether the service took it.
     Uncertain,
+}
+impl From<Unanswered> for MessageError {
+    fn from(unanswered: Unanswered) -> Self {
+        match unanswered {
+            Unanswered::NotSent(why) => Self::Unavailable(why),
+            Unanswered::Refused(why) => Self::Refused(why),
+            Unanswered::Unconfirmed(_) => Self::Uncertain,
+        }
+    }
 }
 
 /// An existing conversation and the running service that opened it. Its
@@ -109,17 +123,17 @@ impl MessageSession {
             .map_err(MessageError::Unavailable)
     }
 
-    /// The one write, to the service that opened the conversation. An error
-    /// after the request starts is uncertain, including a lost response or an
-    /// unexpected body, and is never retried on another service.
+    /// The one write, to the service that opened the conversation. Once the
+    /// request has left, a lost response or an unexpected body is uncertain,
+    /// and it is never retried on another service.
     pub fn send(&self, params: &Value) -> Result<Value, MessageError> {
         if params["cascadeId"].as_str() != Some(self.cascade_id.as_str()) {
             return Err(MessageError::Invalid("Antigravity session identity".into()));
         }
         service()
             .map_err(MessageError::Unavailable)?
-            .send(&self.endpoint, "SendUserCascadeMessage", params)
-            .map_err(|_| MessageError::Uncertain)
+            .ask(&self.endpoint, "SendUserCascadeMessage", params)
+            .map_err(MessageError::from)
     }
 
     /// Cancels the active invocation on the service that opened this
@@ -127,12 +141,12 @@ impl MessageSession {
     pub fn interrupt(&self) -> Result<Value, MessageError> {
         service()
             .map_err(MessageError::Unavailable)?
-            .send(
+            .ask(
                 &self.endpoint,
                 "CancelCascadeInvocation",
                 &json!({ "cascadeId": self.cascade_id }),
             )
-            .map_err(|_| MessageError::Uncertain)
+            .map_err(MessageError::from)
     }
 }
 

@@ -7,7 +7,11 @@ use super::*;
 
 /// The models the running language server offers now.
 pub fn models() -> Result<models::Models> {
-    let status = call("GetUserStatus", json!({ "metadata": metadata() }))?;
+    let status = crate::clients::antigravity::service::call(
+        "GetUserStatus",
+        &json!({ "metadata": metadata() }),
+    )
+    .map_err(Failure::Rejected)?;
     Ok(listed(&status, picker::picked()))
 }
 
