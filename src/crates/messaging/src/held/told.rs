@@ -185,6 +185,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
+            pick_up: false,
         };
         Some(deliver::Pending {
             work: deliver::Work::Send {

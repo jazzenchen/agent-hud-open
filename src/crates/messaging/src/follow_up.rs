@@ -46,7 +46,7 @@ impl Messaging {
                 && !message.to.session_id.is_empty()
                 && !message.stands_still()
                 && self.allows(&message.to.client)
-                && self.takes_replies(&message.from.client);
+                && (message.pick_up || self.takes_replies(&message.from.client));
             if message.follow_up_due() {
                 let waited = now - message.ended_at_ms.unwrap_or(now);
                 if !owed || waited > FOLLOW_UP_LATEST_MS {
@@ -204,6 +204,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: Some(message.id.clone()),
+            pick_up: message.pick_up,
         };
         deliver::Pending {
             work: deliver::Work::Send {

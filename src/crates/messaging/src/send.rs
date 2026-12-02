@@ -18,9 +18,6 @@ impl Messaging {
         if is_sub_agent(host.snapshot, caller) {
             return Ok(refused_as(reason::SUB_AGENT, &words::from_sub_agent(language)).into());
         }
-        if let Some(why) = self.reply_cannot_return(caller, arguments, language) {
-            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
-        }
         let reply_to = arguments["reply_to"].as_str().filter(|id| !id.is_empty());
         // Queued by default; a steer goes into the recipient's turn in progress.
         let steer = match arguments["delivery"].as_str() {
@@ -81,6 +78,16 @@ impl Messaging {
         }
         if let Some(why) = check_text(text, language) {
             return Ok(refused_as(reason::INVALID, &why).into());
+        }
+        // A reply to a sender that takes no messages is kept for it to pick
+        // up, not delivered.
+        if let Some(parent) = replied.as_ref().filter(|parent| parent.pick_up) {
+            if steer {
+                return Ok(refused_as(reason::UNSUPPORTED, &words::steer_reply(language)).into());
+            }
+            return Ok(self
+                .keep_reply(caller, parent, text, (host, extras), now)
+                .into());
         }
         // A reply goes to the very session that sent its parent, in that
         // session's client; a `to` names a session of whichever client has it.
@@ -172,7 +179,7 @@ impl Messaging {
         let steer = steer || into_waiting;
         // Another agent's words never read as the user's in the middle of a
         // turn: a steer carries Agent HUD's label even under "Send as me".
-        let (form, ask) = self.shape(&caller.client, arguments, steer);
+        let (form, ask) = self.shape(arguments, steer);
         // A steer the agent chose itself ends with its own last line, which
         // asks for no reply, in place of the reply line.
         let own_steer = steer && self.preferences.steer_on_own;
@@ -273,6 +280,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
+            pick_up: ask && !own_steer && !self.takes_replies(&caller.client),
         };
         if let Some((code, why)) = barrier {
             message.code = Some(code.into());

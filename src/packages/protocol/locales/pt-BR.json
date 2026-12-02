@@ -189,7 +189,6 @@
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Mensagens, novas sessões, lista de modelos, solicitações de permissão e cota, também no app para desktop.",
   "New sessions, the model list, and the quota when you refresh.": "Novas sessões, lista de modelos e a cota ao atualizar.",
   "Not available through {{route}}. You can change the route under Route on this page.": "Indisponível por meio de {{route}}. Você pode mudar isso em “Forma de conexão” nesta página.",
-  "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.": "Nada foi enviado: o Agent HUD pausou as mensagens para {{client}}, então você não receberia uma resposta. Envie de novo sem require_reply.",
   "Off. Choose how Agent HUD works with this agent. You will see the risks before you turn it on.": "Desativado. Escolha como o Agent HUD funciona com este agente. Você verá os riscos antes de ativar.",
   "Off. The notice for {{route}} has changed. Choose it again to read the new one.": "Desativado. O aviso sobre {{route}} mudou. Escolha essa opção de novo para ler o novo aviso.",
   "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "Desativado. Para usar, escolha uma opção em “Forma de conexão” nesta página. Você verá os riscos antes de ativar.",
