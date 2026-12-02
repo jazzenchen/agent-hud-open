@@ -105,7 +105,11 @@ pub(super) fn local_app(home: &Path, env: &Environment) -> PathBuf {
 /// the scheme goes to the lookup as the link wrote it.
 pub(crate) fn registered_url(url: &str) -> bool {
     url_scheme(url).is_some_and(apps::scheme_registered)
-        || (url == "dsh://open" && apps::registered_deepseek())
+        || (harness_link(url) && apps::registered_deepseek())
+}
+/// Harness's app link, bare or naming a session.
+fn harness_link(url: &str) -> bool {
+    url == "dsh://open" || url.starts_with("dsh://open?")
 }
 /// A link's scheme: the letters before its first colon, as RFC 3986 spells
 /// it. Anything else opens no app.
@@ -180,14 +184,36 @@ pub(crate) fn default_browser() -> Option<String> {
     None
 }
 
-pub(crate) fn open_session_url(url: &str) -> Result<(), String> {
-    // Harness's app link where no installer registered dsh://: Agent HUD
-    // finds Harness itself (`registered_url`).
-    if url == "dsh://open" && !apps::scheme_registered("dsh") {
-        return apps::open_deepseek()
-            .then_some(())
-            .ok_or_else(|| "The native client could not open this session".into());
+/// Harness's link, handed to the Harness app that has the session open:
+/// `host`, the process its plugin checked in from, when known. Two Harness
+/// apps can run at once (DeepSeek Harness and DSH NEXT, sharing one home),
+/// and `dsh://` names at most one of them.
+pub(crate) fn open_harness_url(url: &str, host: Option<u32>) -> Result<(), String> {
+    opened_harness(url, host).unwrap_or_else(|| open_link(url))
+}
+/// None when Harness's link is better opened as any other: it is not one,
+/// or the app `dsh://` names is the one to open, or none runs and it is
+/// registered.
+fn opened_harness(url: &str, host: Option<u32>) -> Option<Result<(), String>> {
+    if !harness_link(url) {
+        return None;
     }
+    let opened = apps::open_deepseek(url, host)?;
+    Some(
+        opened
+            .then_some(())
+            .ok_or_else(|| "The native client could not open this session".into()),
+    )
+}
+
+/// Harness's link goes to the Harness app in front (`open_harness_url`).
+pub(crate) fn open_session_url(url: &str) -> Result<(), String> {
+    open_harness_url(url, None)
+}
+
+/// Opens a link as Windows would, but for a session link whose scheme no
+/// installer registered, which goes to its app (`open_unregistered_link`).
+fn open_link(url: &str) -> Result<(), String> {
     // A Codex that runs already gets its link and may stay behind the window
     // in front; one that does not is started by the link itself.
     let codex_ran = url.starts_with("codex:") && app_running(apps::CODEX);
