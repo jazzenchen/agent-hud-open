@@ -103,10 +103,9 @@ impl Messaging {
             return None;
         }
         Some(Ways {
-            // Not into a Codex turn: no agent's words are steered there, and
-            // the person sending them on does not make them the person's.
-            steer: provider != Provider::Codex
-                && self.steerable(client, id, session, loaded, language).0,
+            // The person's click is the person asking for the steer, into a
+            // Codex turn as any other (Open #86).
+            steer: self.steerable(client, id, session, loaded, language).0,
             stuck: (reachable.is_null() && provider.queues_in_channel()).then_some(reason),
         })
     }
