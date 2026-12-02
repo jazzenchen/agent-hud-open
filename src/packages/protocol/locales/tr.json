@@ -1676,5 +1676,9 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}}, kullanıcının ajanların oturum başlatabileceği klasörler listesinde, ama Codex uygulamasında bir proje değil, bu yüzden orada oturum başlatılamaz. Kullanıcı onu Codex uygulamasında proje olarak ekleyebilir.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Şunlardan birini seçin: {{list}}; ya da kendi görev klasörü için boş bir klasör verin.",
   "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Oturum başlatılmadı: Codex bu bilgisayarda çalışmıyor. Codex ilk açıldığında arka plan hizmetini başlatır (bir terminalde codex çalıştırın); sonrasında oturumlar buradan başlatılabilir.",
-  "The user cancelled it in Agent HUD, so it was not delivered.": "Kullanıcı Agent HUD'da iptal etti, bu yüzden teslim edilmedi."
+  "The user cancelled it in Agent HUD, so it was not delivered.": "Kullanıcı Agent HUD'da iptal etti, bu yüzden teslim edilmedi.",
+  "Press Alt to open": "Açmak için Alt'a basın",
+  "Startup & tray": "Başlangıç ve sistem tepsisi",
+  "Show tray icon": "Sistem tepsisi simgesini göster",
+  "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Alt tuşunu basılı tutup imleci HUD'un üzerinde bekletin; kota paneli açılır. Ajanlarınızdan gelen yeni mesajlar ve sizi bekleyen istekler de burada görünür."
 }

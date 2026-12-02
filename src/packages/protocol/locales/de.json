@@ -1676,5 +1676,9 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} steht in der Liste der Ordner, in denen Agenten Sitzungen starten dürfen, ist aber kein Projekt in der Codex-App, daher kann dort keine Sitzung starten. Der Benutzer kann ihn in der Codex-App als Projekt hinzufügen.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Wählen Sie einen von: {{list}}; oder übergeben Sie einen leeren Ordner für seinen eigenen Aufgabenordner.",
   "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Es wurde keine Sitzung gestartet: Codex läuft auf diesem Computer nicht. Codex startet seinen Hintergrunddienst, wenn es zum ersten Mal geöffnet wird (codex in einem Terminal ausführen); danach können hier Sitzungen starten.",
-  "The user cancelled it in Agent HUD, so it was not delivered.": "Der Benutzer hat sie in Agent HUD abgebrochen, daher wurde sie nicht zugestellt."
+  "The user cancelled it in Agent HUD, so it was not delivered.": "Der Benutzer hat sie in Agent HUD abgebrochen, daher wurde sie nicht zugestellt.",
+  "Press Alt to open": "Zum Öffnen Alt drücken",
+  "Startup & tray": "Start & Infobereich",
+  "Show tray icon": "Symbol im Infobereich anzeigen",
+  "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Halten Sie die Alt-Taste gedrückt und lassen Sie den Zeiger auf dem HUD ruhen, dann öffnet sich das Kontingent-Fenster. Neue Nachrichten Ihrer Agenten und Anfragen, die auf Sie warten, erscheinen ebenfalls hier."
 }

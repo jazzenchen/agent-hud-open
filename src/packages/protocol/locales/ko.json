@@ -1642,5 +1642,9 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}}은(는) 에이전트가 세션을 시작할 수 있는 폴더 목록에 있지만, Codex 앱의 프로젝트가 아니어서 그곳에서 세션을 시작할 수 없습니다. 사용자가 Codex 앱에서 프로젝트로 추가할 수 있습니다.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "다음 중 하나를 선택하세요: {{list}}. 또는 빈 폴더를 전달하면 자체 작업 폴더를 사용합니다.",
   "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "세션을 시작하지 않았습니다: 이 컴퓨터에서 Codex가 실행 중이 아닙니다. Codex는 처음 열 때 백그라운드 서비스를 시작합니다(터미널에서 codex 실행). 그 뒤에는 여기서 세션을 시작할 수 있습니다.",
-  "The user cancelled it in Agent HUD, so it was not delivered.": "사용자가 Agent HUD에서 취소해서 전달되지 않았습니다."
+  "The user cancelled it in Agent HUD, so it was not delivered.": "사용자가 Agent HUD에서 취소해서 전달되지 않았습니다.",
+  "Press Alt to open": "Alt 키를 눌러 열기",
+  "Startup & tray": "시동 및 트레이",
+  "Show tray icon": "트레이 아이콘 표시",
+  "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Alt 키를 누른 채 포인터를 HUD 위에 잠시 두면 사용량 한도 패널이 열립니다. 에이전트의 새 메시지와 응답을 기다리는 요청도 여기에 표시됩니다."
 }

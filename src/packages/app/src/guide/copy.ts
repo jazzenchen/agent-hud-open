@@ -23,6 +23,8 @@ export function hudStepText(
   place: Place,
   looked: boolean,
   t: Translate,
+  /** Option on the Mac, Alt on Windows and Linux. */
+  mac = true,
 ): { title: string; body: string } {
   if (looked)
     return {
@@ -32,9 +34,13 @@ export function hudStepText(
   return {
     title: t("Agent HUD is here"),
     body: place.requiresOptionToOpen
-      ? t(
-          "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.",
-        )
+      ? mac
+        ? t(
+            "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.",
+          )
+        : t(
+            "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.",
+          )
       : t(
           "Rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.",
         ),

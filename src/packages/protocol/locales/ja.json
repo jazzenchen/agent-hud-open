@@ -1642,5 +1642,9 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、Codex アプリのプロジェクトではないため、そこではセッションを開始できません。ユーザーが Codex アプリでプロジェクトとして追加できます。",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "次のいずれかを選んでください: {{list}}。または空のフォルダを渡すと、クライアント独自のタスクフォルダで開始します。",
   "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "セッションは開始されませんでした: このコンピュータで Codex が動いていません。Codex は初めて開いたときにバックグラウンドサービスを起動します（ターミナルで codex を実行）。その後はここでセッションを開始できます。",
-  "The user cancelled it in Agent HUD, so it was not delivered.": "ユーザーが Agent HUD で取り消したため、届けられませんでした。"
+  "The user cancelled it in Agent HUD, so it was not delivered.": "ユーザーが Agent HUD で取り消したため、届けられませんでした。",
+  "Press Alt to open": "Alt キーで開く",
+  "Startup & tray": "起動と通知領域",
+  "Show tray icon": "通知領域にアイコンを表示",
+  "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Alt キーを押しながらポインタを HUD に置くと、使用上限パネルが開きます。エージェントからの新しいメッセージや、あなたの対応を待つリクエストもここに表示されます。"
 }

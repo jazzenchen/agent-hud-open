@@ -4,7 +4,15 @@
 import { Section } from "../SettingsPrimitives";
 import { displayControls, type DisplayProps } from "./controls";
 
-export function AllScreensSection({ config, update, t }: DisplayProps) {
+export function AllScreensSection({
+  config,
+  update,
+  t,
+  mac,
+}: DisplayProps & {
+  /** Option on the Mac, Alt on Windows and Linux. */
+  mac: boolean;
+}) {
   const { slider, toggle, fadeSlide, ms } = displayControls({
     config,
     update,
@@ -19,7 +27,7 @@ export function AllScreensSection({ config, update, t }: DisplayProps) {
       )}
       {toggle(
         "requiresOptionToOpen",
-        t("Press Option to open"),
+        mac ? t("Press Option to open") : t("Press Alt to open"),
         t("Hovering alone leaves the panel closed."),
       )}
       {toggle(
