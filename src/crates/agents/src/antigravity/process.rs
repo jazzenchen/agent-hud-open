@@ -232,11 +232,17 @@ mod tests {
 
     #[test]
     fn homebrews_wrapper_is_the_command_line_when_it_runs_a_native_program() {
-        // What `brew install --cask antigravity-cli` writes for /opt/homebrew/bin/agy.
-        let wrapper = "#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=\"true\" exec \"/opt/homebrew/Caskroom/antigravity-cli/1.5.21,6662629461196800/antigravity\"  \"$@\"\n";
-        let target =
-            Path::new("/opt/homebrew/Caskroom/antigravity-cli/1.5.21,6662629461196800/antigravity");
-        let program = Path::new("/opt/homebrew/bin/agy");
+        // What `brew install --cask antigravity-cli` writes for /opt/homebrew/bin/agy,
+        // under a folder that is absolute on every system.
+        let brew = std::env::temp_dir().join("homebrew");
+        let cask = brew.join("Caskroom/antigravity-cli/1.5.21,6662629461196800/antigravity");
+        let wrapper = format!(
+            "#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=\"true\" exec \"{}\"  \"$@\"\n",
+            cask.display()
+        );
+        let target = cask.as_path();
+        let agy = brew.join("bin/agy");
+        let program = agy.as_path();
         let reads = |head: &'static [u8]| {
             move |path: &Path| {
                 assert_eq!(path, target);
@@ -256,7 +262,7 @@ mod tests {
         assert!(!is_command_line(program, wrapper.as_bytes(), reads(b"")));
         assert!(!is_command_line(program, wrapper.as_bytes(), |_| None));
         assert!(!is_command_line(
-            Path::new("/opt/homebrew/bin/antigravity"),
+            &brew.join("bin/antigravity"),
             wrapper.as_bytes(),
             reads(b"\xcf\xfa")
         ));

@@ -177,14 +177,15 @@ fn the_desktop_ides_launcher_is_not_run_as_the_cli() {
         assert!(host.started.borrow().is_empty(), "{program}");
     }
     // Homebrew's cask wrapper is read as the CLI it runs, so long as that is native.
+    // Absolute on every system, as the wrapper's target must be.
+    let brew = std::env::temp_dir().join("homebrew");
+    let (agy, cask) = (brew.join("bin/agy"), brew.join("cask/antigravity"));
+    let (agy, cask) = (agy.to_str().unwrap(), cask.to_str().unwrap());
     let wrapper =
-        "#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=\"true\" exec \"/cask/antigravity\"  \"$@\"\n";
+        format!("#!/bin/bash\nAGY_CLI_DISABLE_AUTO_UPDATE=\"true\" exec \"{cask}\"  \"$@\"\n");
     for (target, found) in [("\u{cf}", true), ("#!/bin/sh\n", false)] {
-        let mut host = everything_there()
-            .file("/opt/homebrew/bin/agy", wrapper)
-            .file("/cask/antigravity", target);
-        host.executables
-            .insert("agy".into(), "/opt/homebrew/bin/agy".into());
+        let mut host = everything_there().file(agy, &wrapper).file(cask, target);
+        host.executables.insert("agy".into(), agy.into());
         host.occasion = Occasion::Asked;
         let reading = read_with(&host, AGY).unwrap();
         assert_eq!(reading.account.is_some(), found, "{target}");
