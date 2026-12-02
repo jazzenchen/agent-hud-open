@@ -59,6 +59,14 @@ impl SessionStarts {
                 "Codex Desktop runs a new thread's first message in its own model and reasoning effort".into(),
             ));
         }
+        if request.provider == Provider::Claude
+            && request.model.is_some()
+            && !self.model_at_start(Provider::Claude)
+        {
+            return Err(Failure::Unsupported(
+                "The Claude desktop app runs a session it takes in in its own model".into(),
+            ));
+        }
         if let Some(effort) = request.reasoning_effort.as_deref() {
             if !self.effort_at_start(request.provider) {
                 return Err(Failure::Unsupported(format!(

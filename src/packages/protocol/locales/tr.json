@@ -1414,8 +1414,8 @@
   "{{client}} offers no model named {{model}}; list_models lists the ones it does.": "{{client}}, {{model}} adlı bir model sunmuyor; sunduklarını list_models listeler.",
   "Agent HUD does not start a turn in an idle {{client}} session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour.": "Agent HUD boşta olan bir {{client}} oturumunda tur başlatmaz: mesaj, bu oturumun bir sonraki turu bitip stop hook'u onu teslim edene kadar bekler; bir saat içinde hiçbir tur bitmezse süresi dolar.",
   "{{client}} sessions cannot be steered; send it with delivery queue to have it taken as a new turn.": "{{client}} oturumlarına araya ekleme yapılamaz; yeni bir tur olarak alınması için delivery queue ile gönderin.",
-  "This Codex app does not take a steer, so nothing goes into the turn in progress. Send it with delivery queue to have it taken as the next turn.": "Bu Codex uygulaması araya eklemeyi kabul etmiyor, bu yüzden süren tura hiçbir şey girmez. Sonraki tur olarak alınması için delivery queue ile gönderin.",
-  "{{client}}'s desktop app runs a new session's first message in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} masaüstü uygulaması yeni bir oturumun ilk mesajını uygulamada seçili modelle çalıştırır, bu yüzden buradan yapılan bir başlatma model belirtemez. model'i boş bırakın.",
+  "Nothing open for this Codex session takes a steer, so nothing goes into a turn in progress. Send it with delivery queue to have it taken as the next turn.": "Bu Codex oturumu için araya girme kabul eden açık bir şey yok, bu yüzden süren bir tura hiçbir şey girmez. Sonraki tur olarak alınması için delivery queue ile gönderin.",
+  "{{client}}'s desktop app runs a new session in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} masaüstü uygulaması yeni bir oturumu uygulamada seçilen modelle çalıştırır, bu yüzden buradan başlatırken model belirtilemez. model'i çıkarın.",
   "{{cost}} at API prices": "API fiyatlarıyla {{cost}}",
   "{{count}} calls loaded_one": "{{count, number}} çağrı yüklendi",
   "{{count}} calls loaded_other": "{{count, number}} çağrı yüklendi",
@@ -1661,7 +1661,7 @@
   "This can't be done any more. Look at the message again.": "Bu artık yapılamaz. Mesaja yeniden bakın.",
   "The session had already taken this message, so it can't be cancelled.": "Oturum bu mesajı zaten almıştı, bu yüzden iptal edilemez.",
   "It was meant for a turn in progress, and none was running.": "Süren bir tur içindi, ancak çalışan bir tur yoktu.",
-  "It was meant for a turn in progress, and this Codex app takes nothing into one.": "Süren bir tur içindi, ancak bu Codex uygulaması süren tura hiçbir şey eklemiyor.",
+  "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.": "Süren bir tura gidecekti, ama bu Codex oturumu için araya girme kabul eden açık bir şey yok.",
   "[Agent HUD · notice · {{id}}]": "[Agent HUD · bildirim · {{id}}]",
   "The user decided about messages you sent that were waiting for them:": "Kullanıcı, gönderdiğiniz ve onu bekleyen mesajlar hakkında karar verdi:",
   "{{id}} to {{client}}: sent": "{{id}} → {{client}}: gönderildi",
@@ -1670,5 +1670,11 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "Kullanıcı istemedikçe hiçbirini yeniden göndermeyin. Bu bildirim yanıt gerektirmez.",
   "Folders agents may start sessions in": "Ajanların oturum başlatabileceği klasörler",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "Her ajanın zaten çalıştığı klasörlere ek olarak. Her satıra bir tam yol veya ~/ ile başlayan bir yol.",
-  "Each folder needs a full path, or one starting with ~/.": "Her klasör tam bir yol veya ~/ ile başlayan bir yol gerektirir."
+  "Each folder needs a full path, or one starting with ~/.": "Her klasör tam bir yol veya ~/ ile başlayan bir yol gerektirir.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}}, kullanıcının ajanların oturum başlatabileceği klasörler listesinde, ama artık yok.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}}, kullanıcının ajanların oturum başlatabileceği klasörler listesinde, ama {{client}} ona henüz güvenmiyor, bu yüzden orada oturum başlatılamaz. Kullanıcı {{client}}'i o klasörde bir kez açıp güvenmeyi kabul edince {{client}} klasöre güvenir.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}}, kullanıcının ajanların oturum başlatabileceği klasörler listesinde, ama Codex uygulamasında bir proje değil, bu yüzden orada oturum başlatılamaz. Kullanıcı onu Codex uygulamasında proje olarak ekleyebilir.",
+  "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Şunlardan birini seçin: {{list}}; ya da kendi görev klasörü için boş bir klasör verin.",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Oturum başlatılmadı: Codex bu bilgisayarda çalışmıyor. Codex ilk açıldığında arka plan hizmetini başlatır (bir terminalde codex çalıştırın); sonrasında oturumlar buradan başlatılabilir.",
+  "The user cancelled it in Agent HUD, so it was not delivered.": "Kullanıcı Agent HUD'da iptal etti, bu yüzden teslim edilmedi."
 }

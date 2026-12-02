@@ -723,9 +723,32 @@ fn a_sender_is_told_once_what_the_person_decided() {
     let list = world.call(Some(("claude", CLAUDE)), "list_sent_messages", json!({}));
     assert_eq!(list["count"], 2, "{list}");
     assert_eq!(list["messages"][0]["state"], "cancelled");
+    // A cancelled one says why.
+    assert_eq!(
+        list["messages"][0]["reason"],
+        "The user cancelled it in Agent HUD, so it was not delivered.",
+        "{list}"
+    );
     assert!(world.messaging.held.rows().is_empty());
+    // Nothing else waits, but the look goes on until it reads that the
+    // notice was taken: it does not stay queued in the record.
+    let notice = &notices[0].id;
+    assert_eq!(
+        world.messaging.journal.find(notice).unwrap().state,
+        "queued"
+    );
+    assert!(
+        world.messaging.waiting(),
+        "the notice's delivery is still to read"
+    );
     // The turn it began is no word of the person's: the next pass is 2.
-    world.plugin_began(CLAUDE, &notices[0].id);
+    world.plugin_began(CLAUDE, notice);
+    world.maintain(SENT + 35 * SECOND);
+    assert_eq!(
+        world.messaging.journal.find(notice).unwrap().state,
+        "started"
+    );
+    assert!(!world.messaging.waiting(), "nothing is left to read");
     world.transcripts.prompt(CLAUDE, "c1", &words);
     let next = world.send(("claude", CLAUDE), CODEX, "Then you do it");
     assert_eq!(next["pass"], 2, "{next}");

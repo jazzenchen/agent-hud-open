@@ -11,7 +11,48 @@ pub(in crate::delivery) fn started() -> impl Iterator<Item = Provider> {
         .filter(|provider| provider.abilities().starts != crate::delivery::Starts::Nobody)
 }
 
+/// Why a folder the person keeps for starts is not offered to a client.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeptRefusal {
+    /// The folder is gone.
+    Missing,
+    /// Claude Code has not trusted it: it starts only in a folder it trusts.
+    Untrusted,
+    /// No Codex Desktop project covers it (Windows).
+    NoCodexProject,
+}
+
 impl SessionStarts {
+    /// Why `folder`, one the person keeps for starts (`kept`), is not
+    /// offered to `provider`; None when it is not one of them, or nothing
+    /// here keeps it out.
+    pub fn kept_refusal(
+        &self,
+        provider: Provider,
+        kept: &[String],
+        folder: &str,
+    ) -> Option<KeptRefusal> {
+        let parts = |folder: &str| {
+            self.project_folder(folder)
+                .map(|folder| folder.components().collect::<PathBuf>())
+        };
+        let folder = parts(folder)?;
+        if !kept
+            .iter()
+            .any(|kept| parts(kept).as_ref() == Some(&folder))
+        {
+            return None;
+        }
+        if !folder.is_dir() {
+            Some(KeptRefusal::Missing)
+        } else if !self.accepts(provider, &folder) {
+            Some(KeptRefusal::Untrusted)
+        } else if provider == Provider::Codex && !self.codex_projects.covers(self, &folder) {
+            Some(KeptRefusal::NoCodexProject)
+        } else {
+            None
+        }
+    }
     pub fn update_offers(&mut self, sessions: &[Value]) -> Vec<StartOffer> {
         let offers = self.offers_for(sessions);
         self.offers = offers.clone();

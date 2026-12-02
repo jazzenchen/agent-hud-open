@@ -34,6 +34,7 @@ pub(super) use commands::environment;
 pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
+pub use offers::KeptRefusal;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

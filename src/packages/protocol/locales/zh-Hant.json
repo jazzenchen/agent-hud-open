@@ -1401,8 +1401,8 @@
   "{{client}} offers no model named {{model}}; list_models lists the ones it does.": "{{client}} 沒有名為 {{model}} 的模型；list_models 會列出它提供的模型。",
   "Agent HUD does not start a turn in an idle {{client}} session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour.": "Agent HUD 不會讓空閒的 {{client}} 工作階段開始新一輪：訊息會等到這個工作階段下一輪結束時由停止回呼交給它；一小時內沒有輪次結束就過期。",
   "{{client}} sessions cannot be steered; send it with delivery queue to have it taken as a new turn.": "{{client}} 工作階段不能插話；改用 delivery queue 傳送，它會作為新的一輪收到。",
-  "This Codex app does not take a steer, so nothing goes into the turn in progress. Send it with delivery queue to have it taken as the next turn.": "這個 Codex 應用程式不接收插話，所以不會有內容進入正在進行的一輪。改用 delivery queue 傳送，它會作為下一輪收到。",
-  "{{client}}'s desktop app runs a new session's first message in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} 桌面版會用它裡面選好的模型執行新工作階段的第一則訊息，所以在這裡新開工作階段不能指定模型。拿掉 model 即可。",
+  "Nothing open for this Codex session takes a steer, so nothing goes into a turn in progress. Send it with delivery queue to have it taken as the next turn.": "這個 Codex 工作階段現在沒有能接收插話的程式開著，所以不會有內容進入正在進行的一輪。改用 delivery queue 傳送，它會作為下一輪收到。",
+  "{{client}}'s desktop app runs a new session in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} 桌面版會用它裡面選好的模型跑新工作階段，所以在這裡新開工作階段不能指定模型。去掉 model 即可。",
   "{{cost}} at API prices": "{{cost}} 按 API 價",
   "{{count}} calls loaded_other": "已載入 {{count, number}} 次呼叫",
   "{{count}} calls_other": "{{count, number}} 次呼叫",
@@ -1627,7 +1627,7 @@
   "This can't be done any more. Look at the message again.": "現在不能這樣做了，請再看一下這則訊息。",
   "The session had already taken this message, so it can't be cancelled.": "這個工作階段已經收下這則訊息，不能取消了。",
   "It was meant for a turn in progress, and none was running.": "它原本要插進正在進行的一輪，但當時沒有正在進行的一輪。",
-  "It was meant for a turn in progress, and this Codex app takes nothing into one.": "它原本要插進正在進行的一輪，但這個 Codex 應用程式不接收插話。",
+  "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.": "它原本要插進正在進行的一輪，但這個 Codex 工作階段現在沒有能接收插話的程式開著。",
   "[Agent HUD · notice · {{id}}]": "[Agent HUD · 通知 · {{id}}]",
   "The user decided about messages you sent that were waiting for them:": "你傳的這些訊息之前在等使用者處理，使用者已經決定了：",
   "{{id}} to {{client}}: sent": "{{id}}（傳給 {{client}}）：已傳送",
@@ -1636,5 +1636,11 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "除非使用者要求，不要再傳送其中任何一則。這則通知不用回覆。",
   "Folders agents may start sessions in": "Agent 可啟動工作階段的資料夾",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "除了各 Agent 原本就在用的資料夾之外再加。每行一個完整路徑，或以 ~/ 開頭的路徑。",
-  "Each folder needs a full path, or one starting with ~/.": "每個資料夾都要寫完整路徑，或以 ~/ 開頭。"
+  "Each folder needs a full path, or one starting with ~/.": "每個資料夾都要寫完整路徑，或以 ~/ 開頭。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但這個資料夾已經不存在了。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但 {{client}} 還沒有信任它，所以不能在那裡新開工作階段。使用者在那個資料夾裡打開一次 {{client}} 並同意信任，就可以了。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但它不是 Codex 應用程式裡的專案，所以不能在那裡新開工作階段。使用者可以在 Codex 應用程式裡把它加為專案。",
+  "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "可選：{{list}}；或傳空字串，開在它自己的任務資料夾裡。",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "沒有新開工作階段：這台電腦上的 Codex 沒在執行。Codex 第一次打開時會啟動它的背景服務（在終端機裡執行 codex）；之後就能在這裡新開工作階段。",
+  "The user cancelled it in Agent HUD, so it was not delivered.": "使用者在 Agent HUD 裡取消了它，所以沒有送達。"
 }

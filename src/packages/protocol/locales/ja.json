@@ -1401,8 +1401,8 @@
   "{{client}} offers no model named {{model}}; list_models lists the ones it does.": "{{client}} に {{model}} という名前のモデルはありません。list_models で使えるモデルを確認できます。",
   "Agent HUD does not start a turn in an idle {{client}} session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour.": "Agent HUD は、アイドル状態の {{client}} セッションでターンを開始しません。メッセージはこのセッションの次のターンが終わるまで待ち、そのとき停止フックが渡します。1 時間以内にターンが終わらない場合は期限切れになります。",
   "{{client}} sessions cannot be steered; send it with delivery queue to have it taken as a new turn.": "{{client}} のセッションには割り込めません。delivery queue で送ると、新しいターンとして受け取られます。",
-  "This Codex app does not take a steer, so nothing goes into the turn in progress. Send it with delivery queue to have it taken as the next turn.": "この Codex アプリは割り込みを受け付けないため、進行中のターンには何も入りません。delivery queue で送ると、次のターンとして受け取られます。",
-  "{{client}}'s desktop app runs a new session's first message in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} のデスクトップアプリは、新しいセッションの最初のメッセージをアプリで選んだモデルで実行します。そのため、ここからの開始ではモデルを指定できません。model を外してください。",
+  "Nothing open for this Codex session takes a steer, so nothing goes into a turn in progress. Send it with delivery queue to have it taken as the next turn.": "この Codex セッションには割り込みを受け付けるものが開いていないため、進行中のターンには何も入りません。次のターンとして受け取らせるには delivery queue で送ってください。",
+  "{{client}}'s desktop app runs a new session in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} のデスクトップアプリは、アプリで選んだモデルで新しいセッションを実行するため、ここで開始するときにモデルは指定できません。model を省いてください。",
   "{{cost}} at API prices": "API 価格で {{cost}}",
   "{{count}} calls loaded_other": "{{count, number}} 回の呼び出しを読み込み済み",
   "{{count}} calls_other": "{{count, number}} 回の呼び出し",
@@ -1627,7 +1627,7 @@
   "This can't be done any more. Look at the message again.": "この操作はもうできません。メッセージをもう一度確認してください。",
   "The session had already taken this message, so it can't be cancelled.": "セッションがすでにこのメッセージを受け取ったため、キャンセルできません。",
   "It was meant for a turn in progress, and none was running.": "進行中のターンに割り込むメッセージでしたが、進行中のターンがありませんでした。",
-  "It was meant for a turn in progress, and this Codex app takes nothing into one.": "進行中のターンに割り込むメッセージでしたが、この Codex アプリは割り込みを受け付けません。",
+  "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.": "進行中のターンに入れるはずでしたが、この Codex セッションには割り込みを受け付けるものが開いていません。",
   "[Agent HUD · notice · {{id}}]": "[Agent HUD · お知らせ · {{id}}]",
   "The user decided about messages you sent that were waiting for them:": "ユーザーの判断を待っていたあなたのメッセージについて、ユーザーが決定しました。",
   "{{id}} to {{client}}: sent": "{{id}}（{{client}} 宛て）：送信済み",
@@ -1636,5 +1636,11 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "ユーザーから求められない限り、どのメッセージも再送しないでください。このお知らせへの返信は不要です。",
   "Folders agents may start sessions in": "エージェントがセッションを開始できるフォルダ",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "各エージェントがすでに使っているフォルダに加えて使えます。1 行に 1 つ、フルパスか ~/ で始まるパスを入力します。",
-  "Each folder needs a full path, or one starting with ~/.": "各フォルダはフルパスか、~/ で始まるパスで入力してください。"
+  "Each folder needs a full path, or one starting with ~/.": "各フォルダはフルパスか、~/ で始まるパスで入力してください。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、もう存在しません。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、{{client}} がまだ信頼していないため、そこではセッションを開始できません。ユーザーがそのフォルダで一度 {{client}} を開き、信頼に同意すれば使えます。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、Codex アプリのプロジェクトではないため、そこではセッションを開始できません。ユーザーが Codex アプリでプロジェクトとして追加できます。",
+  "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "次のいずれかを選んでください: {{list}}。または空のフォルダを渡すと、クライアント独自のタスクフォルダで開始します。",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "セッションは開始されませんでした: このコンピュータで Codex が動いていません。Codex は初めて開いたときにバックグラウンドサービスを起動します（ターミナルで codex を実行）。その後はここでセッションを開始できます。",
+  "The user cancelled it in Agent HUD, so it was not delivered.": "ユーザーが Agent HUD で取り消したため、届けられませんでした。"
 }

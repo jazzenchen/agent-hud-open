@@ -1401,8 +1401,8 @@
   "{{client}} offers no model named {{model}}; list_models lists the ones it does.": "{{client}} 没有名为 {{model}} 的模型；list_models 会列出它提供的模型。",
   "Agent HUD does not start a turn in an idle {{client}} session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour.": "Agent HUD 不会让空闲的 {{client}} 会话开始新一轮：消息会等到这个会话下一轮结束时由停止钩子交给它；一小时内没有轮次结束就过期。",
   "{{client}} sessions cannot be steered; send it with delivery queue to have it taken as a new turn.": "{{client}} 会话不能插话；改用 delivery queue 发送，它会作为新的一轮收到。",
-  "This Codex app does not take a steer, so nothing goes into the turn in progress. Send it with delivery queue to have it taken as the next turn.": "这个 Codex 应用不接收插话，所以不会有内容进入正在进行的一轮。改用 delivery queue 发送，它会作为下一轮收到。",
-  "{{client}}'s desktop app runs a new session's first message in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} 桌面版会用它里面选好的模型跑新会话的第一条消息，所以在这里新开会话不能指定模型。去掉 model 即可。",
+  "Nothing open for this Codex session takes a steer, so nothing goes into a turn in progress. Send it with delivery queue to have it taken as the next turn.": "这个 Codex 会话现在没有能接收插话的程序开着，所以不会有内容进入正在进行的一轮。改用 delivery queue 发送，它会作为下一轮收到。",
+  "{{client}}'s desktop app runs a new session in the model chosen in the app, so a start here cannot name one. Leave model out.": "{{client}} 桌面版会用它里面选好的模型跑新会话，所以在这里新开会话不能指定模型。去掉 model 即可。",
   "{{cost}} at API prices": "{{cost}} 按 API 价",
   "{{count}} calls loaded_other": "已加载 {{count, number}} 次调用",
   "{{count}} calls_other": "{{count, number}} 次调用",
@@ -1627,7 +1627,7 @@
   "This can't be done any more. Look at the message again.": "现在不能这样做了，请再看一下这条消息。",
   "The session had already taken this message, so it can't be cancelled.": "这个会话已经收下这条消息，不能取消了。",
   "It was meant for a turn in progress, and none was running.": "它原本要插进正在进行的一轮，但当时没有正在进行的一轮。",
-  "It was meant for a turn in progress, and this Codex app takes nothing into one.": "它原本要插进正在进行的一轮，但这个 Codex 应用不接收插话。",
+  "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.": "它原本要插进正在进行的一轮，但这个 Codex 会话现在没有能接收插话的程序开着。",
   "[Agent HUD · notice · {{id}}]": "[Agent HUD · 通知 · {{id}}]",
   "The user decided about messages you sent that were waiting for them:": "你发的这些消息之前在等用户处理，用户已经决定了：",
   "{{id}} to {{client}}: sent": "{{id}}（发给 {{client}}）：已发送",
@@ -1636,5 +1636,11 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "除非用户要求，不要再发送其中任何一条。这条通知不用回复。",
   "Folders agents may start sessions in": "智能体可开新会话的文件夹",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "在各智能体本来就用的文件夹之外再加。每行一个完整路径，或以 ~/ 开头的路径。",
-  "Each folder needs a full path, or one starting with ~/.": "每个文件夹都要写完整路径，或以 ~/ 开头。"
+  "Each folder needs a full path, or one starting with ~/.": "每个文件夹都要写完整路径，或以 ~/ 开头。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} 在用户允许代理新开会话的文件夹列表里，但这个文件夹已经不存在了。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} 在用户允许代理新开会话的文件夹列表里，但 {{client}} 还没有信任它，所以不能在那里新开会话。用户在那个文件夹里打开一次 {{client}} 并同意信任，就可以了。",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} 在用户允许代理新开会话的文件夹列表里，但它不是 Codex 应用里的项目，所以不能在那里新开会话。用户可以在 Codex 应用里把它加为项目。",
+  "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "可选：{{list}}；或传空字符串，开在它自己的任务文件夹里。",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "没有新开会话：这台电脑上的 Codex 没在运行。Codex 第一次打开时会启动它的后台服务（在终端里运行 codex）；之后就能在这里新开会话。",
+  "The user cancelled it in Agent HUD, so it was not delivered.": "用户在 Agent HUD 里取消了它，所以没有送达。"
 }

@@ -54,6 +54,13 @@ pub fn held_changed(language: Language) -> String {
         "This can't be done any more. Look at the message again.",
     )
 }
+/// Why a message the person cancelled went nowhere.
+pub fn held_cancelled(language: Language) -> String {
+    tr_in(
+        language,
+        "The user cancelled it in Agent HUD, so it was not delivered.",
+    )
+}
 /// A withdrawal that came too late.
 pub fn held_taken(language: Language) -> String {
     tr_in(
@@ -73,7 +80,7 @@ pub fn held_because(language: Language, reason: String) -> String {
     } else if reason == super::steer_codex_unanswered(language) {
         tr_in(
             language,
-            "It was meant for a turn in progress, and this Codex app takes nothing into one.",
+            "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.",
         )
     } else {
         reason

@@ -258,6 +258,28 @@ fn codex_desktop_refuses_either_start_selection_before_creating_a_receipt() {
 }
 
 #[test]
+fn claude_desktop_refuses_a_named_model_before_creating_a_receipt() {
+    let fixture = StartFixture::new();
+    let starts = fixture.starts();
+    assert!(starts.model_at_start(Provider::Claude));
+    fixture.install("Claude.app", false, true);
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    // The desktop app takes the session in after its first turn and runs
+    // the rest in the model chosen in the app.
+    assert!(!starts.model_at_start(Provider::Claude));
+    let request = StartRequest {
+        model: Some("haiku".into()),
+        ..without_project(REQUEST)
+    };
+    assert!(
+        matches!(starts.start(request), Err(Failure::Unsupported(message)) if message.contains("Claude desktop app"))
+    );
+    assert!(fs::read_dir(fixture.receipts()).unwrap().next().is_none());
+    assert!(fixture.fake.calls.lock().unwrap().is_empty());
+}
+
+#[test]
 fn claude_offers_a_task_with_no_project_like_codex() {
     let fixture = StartFixture::new();
     let mut starts = fixture.starts();

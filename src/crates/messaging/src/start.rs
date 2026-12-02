@@ -83,11 +83,12 @@ impl Messaging {
             offer.folders.contains(&folder)
         };
         if !offered {
-            return Ok(refused_as(
-                reason::CANNOT_START,
-                &words::folder(language, &folder, &offer.folders),
-            )
-            .into());
+            let kept = &self.preferences.start_folders;
+            let why = match self.starts.kept_refusal(provider, kept, &folder) {
+                Some(why) => words::kept_folder(language, client, &folder, why, &offer.folders),
+                None => words::folder(language, &folder, &offer.folders),
+            };
+            return Ok(refused_as(reason::CANNOT_START, &why).into());
         }
         let (chain, count) = self.next_pass(caller, host, None);
         let sender = party(host.snapshot, &caller.client, &caller.session_id);

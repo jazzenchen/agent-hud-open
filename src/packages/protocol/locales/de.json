@@ -1414,8 +1414,8 @@
   "{{client}} offers no model named {{model}}; list_models lists the ones it does.": "{{client}} bietet kein Modell namens {{model}} an; list_models listet die angebotenen auf.",
   "Agent HUD does not start a turn in an idle {{client}} session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour.": "Agent HUD startet in einer inaktiven {{client}}-Sitzung keine Runde: Die Nachricht wartet, bis die nächste Runde dieser Sitzung endet und ihr Stop-Hook sie übergibt, und verfällt, wenn innerhalb einer Stunde keine Runde endet.",
   "{{client}} sessions cannot be steered; send it with delivery queue to have it taken as a new turn.": "In {{client}}-Sitzungen lässt sich nichts einschieben; senden Sie es mit delivery queue, dann kommt es als neuer Turn an.",
-  "This Codex app does not take a steer, so nothing goes into the turn in progress. Send it with delivery queue to have it taken as the next turn.": "Diese Codex-App nimmt keine Einschübe an, daher geht nichts in den laufenden Turn. Senden Sie es mit delivery queue, dann kommt es als nächster Turn an.",
-  "{{client}}'s desktop app runs a new session's first message in the model chosen in the app, so a start here cannot name one. Leave model out.": "Die Desktop-App von {{client}} führt die erste Nachricht einer neuen Sitzung im dort gewählten Modell aus, daher kann ein Start von hier kein Modell nennen. Lass model weg.",
+  "Nothing open for this Codex session takes a steer, so nothing goes into a turn in progress. Send it with delivery queue to have it taken as the next turn.": "Für diese Codex-Sitzung ist nichts geöffnet, das Einwürfe annimmt, daher gelangt nichts in einen laufenden Zug. Senden Sie sie mit delivery queue, damit sie als nächster Zug angenommen wird.",
+  "{{client}}'s desktop app runs a new session in the model chosen in the app, so a start here cannot name one. Leave model out.": "Die Desktop-App von {{client}} führt eine neue Sitzung mit dem in der App gewählten Modell aus, daher kann ein Start hier keines festlegen. Lassen Sie model weg.",
   "{{cost}} at API prices": "{{cost}} zu API-Preisen",
   "{{count}} calls loaded_one": "{{count, number}} Aufruf geladen",
   "{{count}} calls loaded_other": "{{count, number}} Aufrufe geladen",
@@ -1661,7 +1661,7 @@
   "This can't be done any more. Look at the message again.": "Das ist nicht mehr möglich. Sieh dir die Nachricht noch einmal an.",
   "The session had already taken this message, so it can't be cancelled.": "Die Sitzung hat diese Nachricht bereits angenommen, sie lässt sich nicht mehr abbrechen.",
   "It was meant for a turn in progress, and none was running.": "Sie war für einen laufenden Turn gedacht, aber es lief keiner.",
-  "It was meant for a turn in progress, and this Codex app takes nothing into one.": "Sie war für einen laufenden Turn gedacht, aber diese Codex-App nimmt keine Einschübe an.",
+  "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.": "Sie war für einen laufenden Zug gedacht, und für diese Codex-Sitzung ist nichts geöffnet, das Einwürfe annimmt.",
   "[Agent HUD · notice · {{id}}]": "[Agent HUD · Hinweis · {{id}}]",
   "The user decided about messages you sent that were waiting for them:": "Der Nutzer hat über Nachrichten von dir entschieden, die auf ihn gewartet haben:",
   "{{id}} to {{client}}: sent": "{{id}} an {{client}}: gesendet",
@@ -1670,5 +1670,11 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "Sende keine davon noch einmal, außer der Nutzer bittet darum. Auf diesen Hinweis ist keine Antwort nötig.",
   "Folders agents may start sessions in": "Ordner, in denen Agenten Sitzungen starten dürfen",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "Zusätzlich zu den Ordnern, in denen jeder Agent schon arbeitet. Ein vollständiger Pfad pro Zeile oder einer, der mit ~/ beginnt.",
-  "Each folder needs a full path, or one starting with ~/.": "Jeder Ordner braucht einen vollständigen Pfad oder einen, der mit ~/ beginnt."
+  "Each folder needs a full path, or one starting with ~/.": "Jeder Ordner braucht einen vollständigen Pfad oder einen, der mit ~/ beginnt.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} steht in der Liste der Ordner, in denen Agenten Sitzungen starten dürfen, existiert aber nicht mehr.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} steht in der Liste der Ordner, in denen Agenten Sitzungen starten dürfen, aber {{client}} vertraut ihm noch nicht, daher kann dort keine Sitzung starten. {{client}} vertraut einem Ordner, sobald der Benutzer es dort öffnet und dem Vertrauen zustimmt.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} steht in der Liste der Ordner, in denen Agenten Sitzungen starten dürfen, ist aber kein Projekt in der Codex-App, daher kann dort keine Sitzung starten. Der Benutzer kann ihn in der Codex-App als Projekt hinzufügen.",
+  "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Wählen Sie einen von: {{list}}; oder übergeben Sie einen leeren Ordner für seinen eigenen Aufgabenordner.",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Es wurde keine Sitzung gestartet: Codex läuft auf diesem Computer nicht. Codex startet seinen Hintergrunddienst, wenn es zum ersten Mal geöffnet wird (codex in einem Terminal ausführen); danach können hier Sitzungen starten.",
+  "The user cancelled it in Agent HUD, so it was not delivered.": "Der Benutzer hat sie in Agent HUD abgebrochen, daher wurde sie nicht zugestellt."
 }

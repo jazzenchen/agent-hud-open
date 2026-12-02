@@ -7,7 +7,9 @@ const LIMIT: usize = 60;
 
 /// The title a prompt gives its session: its first line, trimmed, at most 60
 /// characters. Slash-command or meta prompts (`<…>`) and interruption notices
-/// give none.
+/// give none. A message Agent HUD delivered or started a session with opens
+/// with its label line (`[Agent HUD · from … · m-…]`): the words after it
+/// name the session, as they name a Codex thread Agent HUD starts.
 ///
 /// Better than Open: a Windows `\r\n` ends the first line too. Swift treats
 /// `\r\n` as one character, so Open kept the whole prompt.
@@ -17,9 +19,18 @@ pub fn from_prompt(text: &str) -> Option<String> {
     {
         return None;
     }
-    let first = trimmed.split(is_line_break).next().unwrap_or(trimmed);
+    let (first, rest) = trimmed.split_once(is_line_break).unwrap_or((trimmed, ""));
     let line = first.trim_matches(is_whitespace);
+    if is_agent_hud_label(line) {
+        return from_prompt(rest);
+    }
     (!line.is_empty()).then(|| clipped(line))
+}
+
+/// A whole line that is Agent HUD's label on a message, in any language: it
+/// says who sent it, not what it is about.
+fn is_agent_hud_label(line: &str) -> bool {
+    line.starts_with("[Agent HUD · ") && line.ends_with(']')
 }
 
 /// A title the client keeps for the session, whether the user gave it or the
@@ -260,6 +271,29 @@ mod tests {
         assert_eq!(
             display("codex", "codex:x", &prompted, None, None),
             "fix the build"
+        );
+    }
+
+    #[test]
+    fn a_message_agent_hud_delivered_is_named_by_its_words_not_its_label() {
+        let started = evidence(
+            &[],
+            &["[Agent HUD · from Claude Code · Release test · m-648709299cbc · sender bff97bb3]\n\nAgent HUD messaging test receiver\nReply READY"],
+        );
+        assert_eq!(
+            display("claude", "claude:x", &started, None, None),
+            "Agent HUD messaging test receiver"
+        );
+        let chinese = evidence(&[], &["[Agent HUD · 来自 Codex · m-7]\r\n\r\n跑一下测试"]);
+        assert_eq!(
+            display("claude", "claude:x", &chinese, None, None),
+            "跑一下测试"
+        );
+        // A line that only begins like a label is the prompt's own words.
+        let own = evidence(&[], &["[Agent HUD · notes] are wrong\nfix them"]);
+        assert_eq!(
+            display("codex", "codex:x", &own, None, None),
+            "[Agent HUD · notes] are wrong"
         );
     }
 

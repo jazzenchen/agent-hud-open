@@ -278,9 +278,10 @@ impl Messaging {
                         "uncertain" => "uncertain",
                         _ => "refused",
                     };
-                    (state, receipt.reason.clone())
+                    let reason = receipt.reason.as_deref();
+                    (state, reason.map(|reason| start_reason(reason, language)))
                 }
-                Err(error) => ("refused", Some(plain(error))),
+                Err(error) => ("refused", Some(start_reason(error, language))),
             },
         };
         message.state = state.into();

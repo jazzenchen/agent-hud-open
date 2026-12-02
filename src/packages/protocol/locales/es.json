@@ -1427,8 +1427,8 @@
   "{{client}} offers no model named {{model}}; list_models lists the ones it does.": "{{client}} no ofrece ningún modelo llamado {{model}}; list_models muestra los que ofrece.",
   "Agent HUD does not start a turn in an idle {{client}} session: the message waits for this session's next turn to end, when its stop hook hands it over, and expires if no turn ends within an hour.": "Agent HUD no inicia un turno en una sesión inactiva de {{client}}: el mensaje espera a que termine el siguiente turno de esta sesión, cuando su hook de parada lo entrega, y caduca si ningún turno termina en una hora.",
   "{{client}} sessions cannot be steered; send it with delivery queue to have it taken as a new turn.": "No se puede intervenir en las sesiones de {{client}}; envíalo con delivery queue para que llegue como un turno nuevo.",
-  "This Codex app does not take a steer, so nothing goes into the turn in progress. Send it with delivery queue to have it taken as the next turn.": "Esta app de Codex no admite intervenciones, así que nada entra en el turno en curso. Envíalo con delivery queue para que llegue como el siguiente turno.",
-  "{{client}}'s desktop app runs a new session's first message in the model chosen in the app, so a start here cannot name one. Leave model out.": "La app de escritorio de {{client}} ejecuta el primer mensaje de una sesión nueva en el modelo elegido en la app, así que un inicio desde aquí no puede nombrar uno. Quita model.",
+  "Nothing open for this Codex session takes a steer, so nothing goes into a turn in progress. Send it with delivery queue to have it taken as the next turn.": "No hay nada abierto para esta sesión de Codex que acepte una intervención, así que nada entra en un turno en curso. Envíalo con delivery queue para que se reciba como el siguiente turno.",
+  "{{client}}'s desktop app runs a new session in the model chosen in the app, so a start here cannot name one. Leave model out.": "La app de escritorio de {{client}} ejecuta una sesión nueva con el modelo elegido en la app, así que un inicio aquí no puede indicar uno. Omite model.",
   "{{cost}} at API prices": "{{cost}} a precios de API",
   "{{count}} calls loaded_many": "{{count, number}} llamadas cargadas",
   "{{count}} calls loaded_one": "{{count, number}} llamada cargada",
@@ -1695,7 +1695,7 @@
   "This can't be done any more. Look at the message again.": "Esto ya no se puede hacer. Vuelve a mirar el mensaje.",
   "The session had already taken this message, so it can't be cancelled.": "La sesión ya había recibido este mensaje, así que no se puede cancelar.",
   "It was meant for a turn in progress, and none was running.": "Era para un turno en curso, pero no había ninguno.",
-  "It was meant for a turn in progress, and this Codex app takes nothing into one.": "Era para un turno en curso, pero esta aplicación de Codex no admite intervenciones.",
+  "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.": "Era para un turno en curso, y no hay nada abierto para esta sesión de Codex que acepte una intervención.",
   "[Agent HUD · notice · {{id}}]": "[Agent HUD · aviso · {{id}}]",
   "The user decided about messages you sent that were waiting for them:": "El usuario ha decidido sobre mensajes tuyos que lo estaban esperando:",
   "{{id}} to {{client}}: sent": "{{id}} para {{client}}: enviado",
@@ -1704,5 +1704,11 @@
   "Do not send any of them again unless the user asks. This notice needs no reply.": "No vuelvas a enviar ninguno a menos que el usuario lo pida. No hace falta responder a este aviso.",
   "Folders agents may start sessions in": "Carpetas donde los agentes pueden iniciar sesiones",
   "Besides the folders each agent already works in. One full path per line, or one starting with ~/.": "Además de las carpetas en las que cada agente ya trabaja. Una ruta completa por línea, o una que empiece por ~/.",
-  "Each folder needs a full path, or one starting with ~/.": "Cada carpeta necesita una ruta completa, o una que empiece por ~/."
+  "Each folder needs a full path, or one starting with ~/.": "Cada carpeta necesita una ruta completa, o una que empiece por ~/.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} está en la lista de carpetas donde el usuario permite que los agentes inicien sesiones, pero ya no existe.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} está en la lista de carpetas donde el usuario permite que los agentes inicien sesiones, pero {{client}} aún no confía en ella, así que no se puede iniciar ahí ninguna sesión. {{client}} confía en una carpeta cuando el usuario lo abre ahí y acepta confiar en ella.",
+  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} está en la lista de carpetas donde el usuario permite que los agentes inicien sesiones, pero no es un proyecto en la app de Codex, así que no se puede iniciar ahí ninguna sesión. El usuario puede añadirla como proyecto en la app de Codex.",
+  "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Elige una de: {{list}}; o pasa una carpeta vacía para usar su propia carpeta de tareas.",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "No se inició ninguna sesión: Codex no se está ejecutando en este equipo. Codex inicia su servicio en segundo plano la primera vez que se abre (ejecuta codex en una terminal); después, aquí se pueden iniciar sesiones.",
+  "The user cancelled it in Agent HUD, so it was not delivered.": "El usuario lo canceló en Agent HUD, así que no se entregó."
 }

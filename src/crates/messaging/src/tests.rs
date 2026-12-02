@@ -3439,13 +3439,13 @@ fn a_codex_whose_app_answers_no_steer_is_not_offered_one_and_the_refusal_says_qu
     assert!(codex["steerReason"]
         .as_str()
         .unwrap()
-        .contains("does not take a steer"));
+        .contains("takes a steer, so nothing goes into"));
     let answer = world.call(
         Some(("claude", CLAUDE)),
         "send_message",
         json!({"to":CODEX,"text":"Stop: the API is v2 now.","delivery":"steer"}),
     );
-    waits(&answer, "this Codex app takes nothing into one");
+    waits(&answer, "nothing open for this Codex session takes a steer");
     let reason = answer["reason"].as_str().unwrap();
     assert!(!reason.contains("socket"), "{reason}");
     assert!(!reason.contains("delivery queue"), "{reason}");

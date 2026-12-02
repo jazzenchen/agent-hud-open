@@ -21,6 +21,15 @@ pub(crate) fn plain(reason: &str) -> String {
         },
     }
 }
+/// Why a start did not go as asked, as a person and an agent read it: a
+/// client's reason without its wrapping, and no Codex to start in said so.
+pub(crate) fn start_reason(reason: &str, language: Language) -> String {
+    if reason.contains(delivery::NO_CODEX_DAEMON) {
+        words::codex_not_running(language)
+    } else {
+        plain(reason)
+    }
+}
 /// What a sending call answered when it sent `message`, as it stands now;
 /// `waits` when the message waits for the user.
 pub(crate) fn receipt(message: &Message, waits: bool) -> Value {
@@ -177,5 +186,23 @@ pub(crate) fn send_outcome(
             receipt.reason.as_deref().map(plain),
         ),
         Err(error) => ("refused", Some(plain(error))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_start_reason_reads_as_words_not_as_a_client_error() {
+        let daemon = format!("Unavailable({:?})", delivery::NO_CODEX_DAEMON);
+        let said = start_reason(&daemon, Language::En);
+        assert!(
+            said.starts_with("No session was started: Codex isn't running"),
+            "{said}"
+        );
+        assert!(!said.contains("socket"), "{said}");
+        let other = start_reason("Rejected(\"Claude Code refused\")", Language::En);
+        assert_eq!(other, "Claude Code refused");
     }
 }

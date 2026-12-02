@@ -257,11 +257,15 @@ impl SessionStarts {
     /// Whether a new session of `provider` can start in a named model here.
     /// Codex's desktop app runs a new thread's first message (from Codex's
     /// queue) in the model chosen in the app; only the shared command-line
-    /// daemon runs it in the model the thread was started with.
+    /// daemon runs it in the model the thread was started with. Claude
+    /// Code's background job runs the first turn in it, but the desktop app
+    /// then takes the session in (`handoff`) and runs every later turn in
+    /// the model chosen in the app.
     pub fn model_at_start(&self, provider: Provider) -> bool {
         match provider {
             Provider::Codex => codex::MODEL_AT_START && !self.desktop(Provider::Codex),
-            Provider::Claude | Provider::Antigravity | Provider::DeepSeek => true,
+            Provider::Claude => !self.desktop(Provider::Claude),
+            Provider::Antigravity | Provider::DeepSeek => true,
             _ => false,
         }
     }

@@ -138,10 +138,15 @@ fn create_cli(
     message_id: &str,
     timeout: Duration,
 ) -> Result<StartReceipt> {
-    let mut connection = Cli::connect(
+    // Nothing listens: no Codex has started the daemon since the computer
+    // did. Said as that, not as the socket the connection was refused on.
+    let mut connection = match Cli::connect(
         &data.join("app-server-control/app-server-control.sock"),
         timeout,
-    )?;
+    ) {
+        Err(Failure::Unavailable(_)) => return Err(Failure::Unavailable(NO_CODEX_DAEMON.into())),
+        connected => connected?,
+    };
     let value = connection.request("thread/start", super::thread_start(folder, request), true)?;
     let thread = value["thread"]["id"]
         .as_str()
