@@ -34,6 +34,7 @@ mod sender_commit;
 mod sent;
 mod snapshot;
 mod start;
+mod steer_itself;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -47,7 +48,7 @@ pub use exchanges::{reason, Exchange, Exchanges};
 pub use held::{HeldStep, HELD};
 pub use journal::Party;
 pub use pick_up::{replies_settled, replies_wait, MOST_WAIT_S};
-pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
+pub use preferences::{Preferences, Replies, Steering, DEFAULT_LIMIT};
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
 pub use user::{UserTarget, USER_CLIENTS};

@@ -13,8 +13,10 @@ impl Messaging {
             Replies::WhenNeeded => reply_choice(&mut tools),
             Replies::Always => reply_choice_for_replies(&mut tools),
         }
-        if preferences.steer_on_own {
-            steer_choice(&mut tools);
+        match preferences.steering {
+            Steering::WhenAsked => {}
+            Steering::OnOwn => steer_words(&mut tools, &STEER_ON_OWN),
+            Steering::Always => steer_words(&mut tools, &STEER_ALWAYS),
         }
         tools
     }
@@ -112,9 +114,18 @@ const STEER_ON_OWN: [&str; 3] = [
     "steer: into the recipient's turn in progress, only for a short correction of the work it is doing now; Codex and DeepSeek Harness only.",
 ];
 
-/// "Let agents decide when to steer" is on: `send_message` says when an
-/// agent steers on its own. What Agent HUD accepts does not change.
-fn steer_choice(tools: &mut Value) {
+/// The same, while Agent HUD steers every message into a turn that takes
+/// one: the agent has nothing to choose.
+const STEER_ALWAYS: [&str; 3] = [
+    "You need not choose delivery steer: the user has Agent HUD put every message into the recipient's turn in progress whenever that session takes a steer now (steerable in list_sessions; Codex and DeepSeek Harness), and queue it should that turn end first; other sessions queue it. A message can therefore interrupt the work in progress: keep each one short and about what that session needs now. Agent HUD itself puts a reply into a waiting turn (see reply_to).",
+    "A steer always carries Agent HUD's label.",
+    "steer: into the recipient's turn in progress; Codex and DeepSeek Harness only. Agent HUD steers every message into a turn in progress anyway, so leave it out.",
+];
+
+/// "Steer into a turn in progress" is not "only when asked": `send_message`
+/// says when an agent's message goes into a turn in progress (`chosen`, in
+/// place of `STEER_WHEN_ASKED`).
+fn steer_words(tools: &mut Value, chosen: &[&str; 3]) {
     for tool in tools["tools"].as_array_mut().into_iter().flatten() {
         if tool["name"] != "send_message" {
             continue;
@@ -122,7 +133,7 @@ fn steer_choice(tools: &mut Value) {
         let words = |text: &str| {
             STEER_WHEN_ASKED
                 .iter()
-                .zip(STEER_ON_OWN)
+                .zip(chosen)
                 .fold(text.to_owned(), |text, (off, on)| text.replace(off, on))
         };
         let description = words(tool["description"].as_str().unwrap_or_default());

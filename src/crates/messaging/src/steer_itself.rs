@@ -1,0 +1,41 @@
+//! The steers Agent HUD makes itself, of a message the agent left queued.
+use super::*;
+
+impl Messaging {
+    /// Whether Agent HUD steers a message the agent left queued, to
+    /// `client`'s session `to` (`target`), into the turn in progress.
+    ///
+    /// A reply whose parent's sender is still in the turn that sent the
+    /// parent goes into that turn: the turn waits for it, and a queued reply
+    /// would wait for the turn to end. Under "Steer into a running turn:
+    /// always", every message goes into a turn that takes a steer now,
+    /// whatever the agent chose. Agent HUD decides both, not the agent.
+    pub(crate) fn steers_itself(
+        &self,
+        client: &str,
+        to: &str,
+        target: &Value,
+        replied: Option<&Message>,
+        language: Language,
+    ) -> bool {
+        let into_waiting = Provider::parse(client).is_some_and(Provider::takes_steer)
+            && replied.is_some_and(|parent| waits_for_reply(target, parent, client, to));
+        into_waiting
+            || (self.preferences.steering == Steering::Always
+                && self
+                    .steerable(client, to, target, &self.loaded(), language)
+                    .0)
+    }
+}
+
+/// Whether `target`, the sender of the message `parent` that a reply
+/// answers, is still in the turn that sent it: running a turn that began no
+/// later than the message went out.
+fn waits_for_reply(target: &Value, parent: &Message, client: &str, to: &str) -> bool {
+    same_identity((&parent.from.client, &parent.from.session_id), (client, to))
+        && state(target) == "running"
+        && target["liveFacts"]["turnStartedAt"]
+            .as_str()
+            .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
+            .is_some_and(|began| began.timestamp_millis() <= parent.sent_at_ms)
+}

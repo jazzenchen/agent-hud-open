@@ -153,7 +153,9 @@ export interface AppSettings {
   agentMessagesReplies?: "never" | "whenNeeded" | "always";
   /** Before agentMessagesReplies: false was "always". Read only when that is unset. */
   agentMessagesRequireReply?: boolean;
-  /** Agents steer on their own to correct a turn in progress; off unless turned on. */
+  /** When an agent's message goes into a Codex or DeepSeek Harness turn in progress: only when the user asked the agent to (the default), when the agent judges it corrects that turn's work, or every message while a turn runs. */
+  agentMessagesSteer?: "whenAsked" | "onOwn" | "always";
+  /** Before agentMessagesSteer: true was "onOwn". Read only when that is unset. */
   agentMessagesSteerOnOwn?: boolean;
   /** Passes in a row with no word from the user before agents' messages stop; null for no limit. */
   agentMessagesLimit?: number | null;

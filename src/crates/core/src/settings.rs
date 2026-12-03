@@ -160,7 +160,6 @@ impl crate::AgentHudCore {
             | "claudeAnswers"
             | "agentMessages"
             | "agentMessagesAsUser"
-            | "agentMessagesSteerOnOwn"
             | "claudeMessages"
             | "deepseekMessages"
             | "readCopilotQuota"
@@ -174,6 +173,9 @@ impl crate::AgentHudCore {
             // Which agents' messages ask for a reply.
             "agentMessagesReplies"
                 if matches!(value.as_str(), Some("never" | "whenNeeded" | "always")) => {}
+            // When agents' messages go into a turn in progress.
+            "agentMessagesSteer"
+                if matches!(value.as_str(), Some("whenAsked" | "onOwn" | "always")) => {}
             // Passes in a row agents may message each other before the user
             // looks; null for no limit.
             "agentMessagesLimit"

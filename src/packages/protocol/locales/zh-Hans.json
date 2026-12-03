@@ -1593,8 +1593,6 @@
   "Hide when idle": "空闲时隐藏",
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD 隐藏时围在细条外：每个 Agent 一种颜色，按用量变化，70% 起变黄、90% 起变红；有 Agent 工作时呼吸更快。",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "围在刘海外：每个 Agent 一种颜色，按用量变化，70% 起变黄、90% 起变红；有 Agent 工作时呼吸更快。",
-  "Let agents decide when to steer": "让智能体自己决定何时插话",
-  "Agents then interrupt each other's turns without asking you, to correct work in progress.": "打开后，智能体会不经询问打断其他会话正在进行的这一轮，用来纠正手上的工作。",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "这段话进入你当前这一轮：照着调整手上的工作，不用单独回复。它带来的改变写进这一轮的结果里。只有它向你提了问题时，才用 {{tool}} 回复，reply_to: {{id}}。",
   "An agent set on its own page keeps that setting.": "在智能体自己页面上设过的，以那里为准。",
   "This copy of Agent HUD is missing its ACP helper.": "这一份 Agent HUD 缺少 ACP 辅助程序。",
@@ -1665,5 +1663,12 @@
   "A reply to this message comes into your session as a new turn; none is kept here.": "对这条消息的回复会作为新的一轮进入你的会话，这里不保留。",
   "Every reply kept for this message was given to you before. Pass again: true to read them again; a wait waits for a further reply.": "为这条消息保留的回复都已经给过你。传 again: true 可以再读一遍；等待会等下一条回复。",
   "A reply came and was dropped: it is kept an hour, and none is kept once Agent HUD quits. Ask again if it still matters.": "有一条回复来过但已丢弃：回复只保留一小时，Agent HUD 退出后也不保留。如果还需要，请再问一次。",
-  "No reply yet. Call get_replies again later; do not send the message again.": "还没有回复。稍后再调用 get_replies，不要重发这条消息。"
+  "No reply yet. Call get_replies again later; do not send the message again.": "还没有回复。稍后再调用 get_replies，不要重发这条消息。",
+  "Steer into a running turn": "插话进正在进行的一轮",
+  "Only when I ask": "仅在我要求时",
+  "Let agents decide": "让智能体决定",
+  "Always": "总是",
+  "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "只有你让智能体插话时才插。其余消息等这一轮结束。",
+  "Agents interrupt each other's turns without asking you, to correct work in progress.": "智能体会不经询问打断其他会话正在进行的这一轮，用来纠正手上的工作。",
+  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "每条消息都直接插进 Codex 或 DeepSeek Harness 正在进行的这一轮。"
 }

@@ -1593,8 +1593,6 @@
   "Hide when idle": "유휴 시 숨기기",
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD가 숨겨진 동안 막대 주위에 표시: 에이전트마다 사용량에 따라 색이 바뀌며 70%부터 노랑, 90%부터 빨강입니다. 에이전트가 작업 중이면 더 빨리 숨 쉽니다.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "노치 주위에 표시: 에이전트마다 사용량에 따라 색이 바뀌며 70%부터 노랑, 90%부터 빨강입니다. 에이전트가 작업 중이면 더 빨리 숨 쉽니다.",
-  "Let agents decide when to steer": "끼어들기를 에이전트가 판단",
-  "Agents then interrupt each other's turns without asking you, to correct work in progress.": "켜면 에이전트가 묻지 않고 다른 세션의 진행 중인 턴에 끼어들어 작업을 바로잡습니다.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "이 메시지는 진행 중인 턴에 들어갑니다. 지금 하는 작업에 반영하고, 따로 답장하지 마세요. 바뀐 점은 이 턴의 결과에 담으세요. 질문을 받은 경우에만 {{tool}}(reply_to: {{id}})로 답하세요.",
   "An agent set on its own page keeps that setting.": "에이전트 페이지에서 따로 설정한 항목은 그 설정을 따릅니다.",
   "This copy of Agent HUD is missing its ACP helper.": "이 Agent HUD 사본에 ACP 도우미가 없습니다.",
@@ -1665,5 +1663,12 @@
   "A reply to this message comes into your session as a new turn; none is kept here.": "이 메시지에 대한 답장은 새 턴으로 세션에 들어오므로 여기에는 보관되지 않습니다.",
   "Every reply kept for this message was given to you before. Pass again: true to read them again; a wait waits for a further reply.": "이 메시지에 보관된 답장은 모두 전에 전달했습니다. again: true를 넘기면 다시 읽을 수 있고, 기다리면 다음 답장을 기다립니다.",
   "A reply came and was dropped: it is kept an hour, and none is kept once Agent HUD quits. Ask again if it still matters.": "답장이 왔지만 버려졌습니다. 답장은 1시간만 보관되고 Agent HUD를 끄면 남지 않습니다. 아직 필요하면 다시 물어보세요.",
-  "No reply yet. Call get_replies again later; do not send the message again.": "아직 답장이 없습니다. 나중에 get_replies를 다시 호출하고, 메시지를 다시 보내지 마세요."
+  "No reply yet. Call get_replies again later; do not send the message again.": "아직 답장이 없습니다. 나중에 get_replies를 다시 호출하고, 메시지를 다시 보내지 마세요.",
+  "Steer into a running turn": "진행 중인 턴에 끼어들기",
+  "Only when I ask": "요청할 때만",
+  "Let agents decide": "에이전트가 판단",
+  "Always": "항상",
+  "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "에이전트에게 끼어들라고 할 때만 끼어듭니다. 그 밖의 메시지는 턴이 끝나길 기다립니다.",
+  "Agents interrupt each other's turns without asking you, to correct work in progress.": "에이전트가 묻지 않고 다른 세션의 진행 중인 턴에 끼어들어 작업을 바로잡습니다.",
+  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "모든 메시지가 Codex나 DeepSeek Harness의 진행 중인 턴에 바로 들어갑니다."
 }

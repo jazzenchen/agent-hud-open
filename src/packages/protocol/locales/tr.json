@@ -1626,8 +1626,6 @@
   "Hide when idle": "Boştayken gizle",
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD gizliyken çubuğun çevresinde: her ajanın rengi kullanımına göre, %70'ten itibaren sarı, %90'dan itibaren kırmızı; biri çalışırken daha hızlı nefes alır.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Çentiğin çevresinde: her ajanın rengi kullanımına göre, %70'ten itibaren sarı, %90'dan itibaren kırmızı; biri çalışırken daha hızlı nefes alır.",
-  "Let agents decide when to steer": "Ne zaman araya gireceklerine ajanlar karar versin",
-  "Agents then interrupt each other's turns without asking you, to correct work in progress.": "Ajanlar böylece süren işi düzeltmek için size sormadan birbirlerinin turlarını keser.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Bu, mevcut turunuza girer: ayrı bir yanıt vermeden elinizdeki işe dahil edin. Değiştirdikleri bu turun sonucuna aittir. Yalnızca size bir şey soruyorsa {{tool}} ile yanıt verin, reply_to: {{id}}.",
   "An agent set on its own page keeps that setting.": "Kendi sayfasında ayarlanmış bir ajan o ayarı korur.",
   "This copy of Agent HUD is missing its ACP helper.": "Agent HUD'ın bu kopyasında ACP yardımcısı eksik.",
@@ -1699,5 +1697,12 @@
   "A reply to this message comes into your session as a new turn; none is kept here.": "Bu mesaja gelen yanıt oturumunuza yeni bir tur olarak gelir; burada saklanmaz.",
   "Every reply kept for this message was given to you before. Pass again: true to read them again; a wait waits for a further reply.": "Bu mesaj için saklanan her yanıt size daha önce verildi. Yeniden okumak için again: true verin; beklemek bir sonraki yanıtı bekler.",
   "A reply came and was dropped: it is kept an hour, and none is kept once Agent HUD quits. Ask again if it still matters.": "Bir yanıt geldi ve atıldı: bir saat saklanır ve Agent HUD kapanınca hiçbiri kalmaz. Hâlâ önemliyse yeniden sorun.",
-  "No reply yet. Call get_replies again later; do not send the message again.": "Henüz yanıt yok. get_replies'i daha sonra yeniden çağırın; mesajı yeniden göndermeyin."
+  "No reply yet. Call get_replies again later; do not send the message again.": "Henüz yanıt yok. get_replies'i daha sonra yeniden çağırın; mesajı yeniden göndermeyin.",
+  "Steer into a running turn": "Süren bir tura araya girme",
+  "Only when I ask": "Yalnızca ben istediğimde",
+  "Let agents decide": "Ajanlar karar versin",
+  "Always": "Her zaman",
+  "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "Yalnızca bir ajandan bunu istediğinizde. Aksi halde mesaj turun bitmesini bekler.",
+  "Agents interrupt each other's turns without asking you, to correct work in progress.": "Ajanlar süren işi düzeltmek için size sormadan birbirlerinin turlarını keser.",
+  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "Her mesaj doğrudan Codex veya DeepSeek Harness'te süren tura girer."
 }

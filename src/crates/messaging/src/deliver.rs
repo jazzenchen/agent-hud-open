@@ -30,8 +30,9 @@ pub(crate) enum Work {
     Send {
         clients: Arc<LocalClients>,
         request: SendRequest,
-        /// For a reply steered into the turn waiting for it: the same reply
-        /// queued, with its words' fingerprint, should that turn have ended.
+        /// For a reply steered into the turn waiting for it, or a message
+        /// Agent HUD steers itself ("always"): the same words queued, with
+        /// their fingerprint, should that turn have ended.
         fallback: Option<(SendRequest, String)>,
     },
     Start {

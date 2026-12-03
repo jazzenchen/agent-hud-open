@@ -1593,8 +1593,6 @@
   "Hide when idle": "閒置時隱藏",
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD 隱藏時圍在細條外：每個 Agent 一種顏色，依用量變化，70% 起變黃、90% 起變紅；有 Agent 工作時呼吸更快。",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "圍在瀏海外：每個 Agent 一種顏色，依用量變化，70% 起變黃、90% 起變紅；有 Agent 工作時呼吸更快。",
-  "Let agents decide when to steer": "讓 Agent 自己決定何時插話",
-  "Agents then interrupt each other's turns without asking you, to correct work in progress.": "開啟後，Agent 會不經詢問打斷其他會話正在進行的這一輪，用來糾正手上的工作。",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "這段話進入你目前這一輪：照著調整手上的工作，不用單獨回覆。它帶來的改變寫進這一輪的結果裡。只有它向你提了問題時，才用 {{tool}} 回覆，reply_to: {{id}}。",
   "An agent set on its own page keeps that setting.": "在 Agent 自己頁面上設過的，以那裡為準。",
   "This copy of Agent HUD is missing its ACP helper.": "這一份 Agent HUD 缺少 ACP 輔助程式。",
@@ -1665,5 +1663,12 @@
   "A reply to this message comes into your session as a new turn; none is kept here.": "對這則訊息的回覆會作為新的一輪進入你的工作階段，這裡不保留。",
   "Every reply kept for this message was given to you before. Pass again: true to read them again; a wait waits for a further reply.": "為這則訊息保留的回覆都已經給過你。傳 again: true 可以再讀一遍；等待會等下一則回覆。",
   "A reply came and was dropped: it is kept an hour, and none is kept once Agent HUD quits. Ask again if it still matters.": "有一則回覆來過但已丟棄：回覆只保留一小時，Agent HUD 結束後也不保留。如果還需要，請再問一次。",
-  "No reply yet. Call get_replies again later; do not send the message again.": "還沒有回覆。稍後再呼叫 get_replies，不要重傳這則訊息。"
+  "No reply yet. Call get_replies again later; do not send the message again.": "還沒有回覆。稍後再呼叫 get_replies，不要重傳這則訊息。",
+  "Steer into a running turn": "插話進正在進行的一輪",
+  "Only when I ask": "僅在我要求時",
+  "Let agents decide": "讓 Agent 決定",
+  "Always": "總是",
+  "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "只有你讓 Agent 插話時才插。其餘訊息等這一輪結束。",
+  "Agents interrupt each other's turns without asking you, to correct work in progress.": "Agent 會不經詢問打斷其他會話正在進行的這一輪，用來糾正手上的工作。",
+  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "每則訊息都直接插進 Codex 或 DeepSeek Harness 正在進行的這一輪。"
 }

@@ -1626,8 +1626,6 @@
   "Hide when idle": "Im Leerlauf ausblenden",
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Um den Balken, solange das HUD ausgeblendet ist: jeder Agent in einer Farbe nach seiner Nutzung, gelb ab 70 % und rot ab 90 %; es atmet schneller, während einer arbeitet.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Um die Notch: jeder Agent in einer Farbe nach seiner Nutzung, gelb ab 70 % und rot ab 90 %; es atmet schneller, während einer arbeitet.",
-  "Let agents decide when to steer": "Agenten entscheiden lassen, wann sie eingreifen",
-  "Agents then interrupt each other's turns without asking you, to correct work in progress.": "Agenten unterbrechen dann ohne Rückfrage den laufenden Turn anderer Sitzungen, um die Arbeit zu korrigieren.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Dies geht in Ihren laufenden Turn: Übernehmen Sie es in die aktuelle Arbeit, ohne eigene Antwort. Was sich dadurch ändert, gehört in das Ergebnis dieses Turns. Nur wenn Sie etwas gefragt werden, antworten Sie mit {{tool}}, reply_to: {{id}}.",
   "An agent set on its own page keeps that setting.": "Was auf der Seite eines Agenten eingestellt ist, gilt für diesen Agenten.",
   "This copy of Agent HUD is missing its ACP helper.": "Dieser Kopie von Agent HUD fehlt ihr ACP-Hilfsprogramm.",
@@ -1699,5 +1697,12 @@
   "A reply to this message comes into your session as a new turn; none is kept here.": "Eine Antwort auf diese Nachricht kommt als neuer Zug in Ihre Sitzung; hier wird keine aufbewahrt.",
   "Every reply kept for this message was given to you before. Pass again: true to read them again; a wait waits for a further reply.": "Jede für diese Nachricht aufbewahrte Antwort wurde Ihnen bereits gegeben. Übergeben Sie again: true, um sie erneut zu lesen; ein Warten wartet auf eine weitere Antwort.",
   "A reply came and was dropped: it is kept an hour, and none is kept once Agent HUD quits. Ask again if it still matters.": "Eine Antwort kam und wurde verworfen: Sie wird eine Stunde aufbewahrt, und keine bleibt, wenn Agent HUD beendet wird. Fragen Sie erneut, wenn es noch wichtig ist.",
-  "No reply yet. Call get_replies again later; do not send the message again.": "Noch keine Antwort. Rufen Sie get_replies später erneut auf; senden Sie die Nachricht nicht noch einmal."
+  "No reply yet. Call get_replies again later; do not send the message again.": "Noch keine Antwort. Rufen Sie get_replies später erneut auf; senden Sie die Nachricht nicht noch einmal.",
+  "Steer into a running turn": "In einen laufenden Turn eingreifen",
+  "Only when I ask": "Nur wenn ich es sage",
+  "Let agents decide": "Agenten entscheiden lassen",
+  "Always": "Immer",
+  "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "Nur wenn du einen Agenten darum bittest. Sonst wartet eine Nachricht, bis der Turn endet.",
+  "Agents interrupt each other's turns without asking you, to correct work in progress.": "Agenten unterbrechen ohne Rückfrage den laufenden Turn anderer Sitzungen, um die Arbeit zu korrigieren.",
+  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "Jede Nachricht geht direkt in einen laufenden Turn von Codex oder DeepSeek Harness."
 }

@@ -3236,7 +3236,11 @@ impl Preferences {
                 Replies::WhenNeeded => "whenNeeded",
                 Replies::Always => "always",
             },
-            "agentMessagesSteerOnOwn": self.steer_on_own,
+            "agentMessagesSteer": match self.steering {
+                Steering::WhenAsked => "whenAsked",
+                Steering::OnOwn => "onOwn",
+                Steering::Always => "always",
+            },
             "agentMessagesLimit": self.limit,
             "claudeMessages": self.claude,
             "deepseekMessages": self.deepseek,
