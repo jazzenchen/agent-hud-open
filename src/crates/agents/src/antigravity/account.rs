@@ -189,9 +189,9 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                     partial = true;
                 }
             }
-            // A local service that is not there yet (or dropped the call)
-            // passes by itself: it is not a sign-in problem.
-            Err(error) if reading.account.is_none() => return Err(Unread::transient(error)),
+            // Not the service being absent (that is an empty answer, below):
+            // the process list or the loopback client failed. It stays.
+            Err(error) if reading.account.is_none() => return Err(error.into()),
             Err(_) => partial = true,
         }
     }
@@ -201,6 +201,7 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                 return cli;
             }
         }
+        // No verified service yet: one still starting passes by itself.
         return Err(Unread::transient(tr!(
             "No authenticated already-running Antigravity service is available"
         )));
