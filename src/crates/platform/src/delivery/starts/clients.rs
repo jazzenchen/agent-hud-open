@@ -23,6 +23,9 @@ impl SessionStarts {
         if let Some(model) = &request.model {
             arguments.extend(["--model".into(), model.clone()]);
         }
+        if let Some(level) = &request.permission {
+            arguments.extend(["--permission-mode".into(), level.clone()]);
+        }
         arguments.extend(["--bg".into(), "--".into(), request.text.clone()]);
         let output = self
             .runner
@@ -64,7 +67,7 @@ impl SessionStarts {
                     state: "started".into(),
                     reason: None,
                     job_id: Some(job.into()),
-                    handoff_pending: self.desktop(Provider::Claude),
+                    handoff_pending: request.app == Some(StartApp::Desktop),
                 });
             }
             std::thread::sleep(Duration::from_millis(250));
@@ -78,12 +81,13 @@ impl SessionStarts {
         project: Option<&str>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
-        if request.model.is_some() && !self.model_at_start(Provider::Codex) {
+        let desktop = request.app == Some(StartApp::Desktop);
+        if request.model.is_some() && !self.model_at_start_in(Provider::Codex, desktop) {
             return Err(Failure::Unsupported(
                 "Codex's desktop app runs a new thread's first message in its own model".into(),
             ));
         }
-        if !self.desktop(Provider::Codex) {
+        if !desktop {
             if let Some(started) = codex::start_in_daemon(
                 &self.config.codex_data,
                 folder,
@@ -262,20 +266,11 @@ impl SessionStarts {
     /// then takes the session in (`handoff`) and runs every later turn in
     /// the model chosen in the app.
     pub fn model_at_start(&self, provider: Provider) -> bool {
-        match provider {
-            Provider::Codex => codex::MODEL_AT_START && !self.desktop(Provider::Codex),
-            Provider::Claude => !self.desktop(Provider::Claude),
-            Provider::Antigravity | Provider::DeepSeek => true,
-            _ => false,
-        }
+        self.model_at_start_in(provider, self.desktop(provider))
     }
     /// Whether this start route lets a caller choose independent effort.
     pub fn effort_at_start(&self, provider: Provider) -> bool {
-        match provider {
-            Provider::DeepSeek => true,
-            Provider::Codex => self.model_at_start(provider),
-            _ => false,
-        }
+        self.effort_at_start_in(provider, self.desktop(provider))
     }
     /// The models `provider` offers now, asked of the client itself: Codex's
     /// app-server, Antigravity's language server or, while that is closed,
@@ -290,6 +285,7 @@ impl SessionStarts {
             Provider::Codex => codex::models(&self.config),
             Provider::Antigravity if self.antigravity_service() => antigravity::models(),
             Provider::Antigravity => self.antigravity_cli_models(),
+            Provider::Kimi => super::acp::kimi_models(&self.config.home),
             Provider::DeepSeek => self
                 .deepseek
                 .as_ref()

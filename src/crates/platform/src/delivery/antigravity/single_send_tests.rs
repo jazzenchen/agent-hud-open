@@ -11,6 +11,8 @@ fn request() -> StartRequest {
         title: None,
         model: Some("MODEL_PLACEHOLDER_M318".into()),
         reasoning_effort: None,
+        app: None,
+        permission: None,
     }
 }
 

@@ -228,6 +228,8 @@ fn a_start_closed_to_an_agent_reaches_nothing_and_an_earlier_one_stands() {
         title: None,
         model: None,
         reasoning_effort: None,
+        app: None,
+        permission: None,
     };
     for refused in [
         closed.start_as(request.clone(), &offers, By::Agent),

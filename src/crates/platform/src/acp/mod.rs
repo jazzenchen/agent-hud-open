@@ -25,7 +25,9 @@ pub(crate) use helper::is_helper;
 pub use helper::{Helper, Launch, PackagedHelper};
 use std::{path::Path, sync::Arc, time::Duration};
 use wire::Order;
-pub use wire::{AcpError, AgentCommand, ChoiceKind, ErrorMark, PermissionAsk, PermissionChoice};
+pub use wire::{
+    AcpError, AgentCommand, ChoiceKind, ErrorMark, PermissionAsk, PermissionChoice, SessionOption,
+};
 
 /// Agent HUD's sessions in agents it drives over the protocol. One per app,
 /// shared. Only `delivery` has one: what it does with it first asks Agent
@@ -78,7 +80,8 @@ impl Acp {
         })
     }
 
-    /// A new session in `folder` (absolute) with `text` as its first prompt.
+    /// A new session in `folder` (absolute) with `text` as its first prompt,
+    /// `options` set on it first.
     /// Returns the session id once the agent took the prompt; the turn runs
     /// on.
     /// An order that takes a minute is given up, here and in `send`:
@@ -88,12 +91,14 @@ impl Acp {
         command: &AgentCommand,
         folder: &Path,
         text: &str,
+        options: &[SessionOption],
     ) -> Result<String, AcpError> {
         let session = self.client.order(|id| Order::Start {
             id,
             command: command.clone(),
             folder: folder.into(),
             text: text.into(),
+            options: options.to_vec(),
         })?;
         session.ok_or_else(|| AcpError::Failed("the agent named no session".into()))
     }

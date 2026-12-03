@@ -220,6 +220,9 @@ impl Messaging {
             },
             expected_turn_id: None,
             model,
+            images: Vec::new(),
+            permission: None,
+            reasoning_effort: None,
         };
         let fallback = queued.map(|text| {
             let fingerprint = transcript::fingerprint(&text);

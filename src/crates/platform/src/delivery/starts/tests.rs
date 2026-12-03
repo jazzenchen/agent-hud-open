@@ -232,6 +232,8 @@ fn without_project(request_id: &str) -> StartRequest {
         title: None,
         model: None,
         reasoning_effort: None,
+        app: None,
+        permission: None,
     }
 }
 
@@ -1055,12 +1057,15 @@ fn a_closed_client_starts_nothing_and_lists_no_models() {
         title: None,
         model: None,
         reasoning_effort: None,
+        app: None,
+        permission: None,
     };
     let offer = StartOffer {
         provider: Provider::Antigravity,
         folders: Vec::new(),
         without_folder: true,
         app: "cli".into(),
+        apps: Vec::new(),
     };
     assert!(matches!(
         starts.start_with(request, &[offer]),
@@ -1165,3 +1170,104 @@ mod link_test;
 #[cfg(unix)]
 #[path = "tests/link_unix.rs"]
 mod link_test;
+
+/// With both Claude's command line and its desktop app, a start names
+/// where it runs: on the command line it keeps a named model and permission
+/// level and moves nowhere; in the app it can take neither, and moves.
+#[test]
+fn a_claude_start_on_the_command_line_keeps_its_model_and_permission_level() {
+    let fixture = StartFixture::new();
+    fixture.install("Claude.app", false, true);
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    let offer = starts.update_offers_ref()[0].clone();
+    assert_eq!(
+        offer.app, "desktop",
+        "unchanged for a start that names none"
+    );
+    assert_eq!(offer.apps, ["cli", "desktop"]);
+    let choices = starts
+        .choices(Some(&offer), Provider::Claude, false)
+        .unwrap();
+    assert_eq!(choices.apps[0].app, StartApp::Cli);
+    assert!(choices.apps[0].model_at_start);
+    let levels: Vec<_> = choices.apps[0]
+        .permissions
+        .iter()
+        .map(|l| l.id.as_str())
+        .collect();
+    assert_eq!(levels, ["default", "acceptEdits", "plan"]);
+    assert!(!choices.apps[1].model_at_start && choices.apps[1].permissions.is_empty());
+
+    let receipt = starts
+        .start(StartRequest {
+            model: Some("opus".into()),
+            permission: Some("plan".into()),
+            app: Some(StartApp::Cli),
+            ..fixture.request()
+        })
+        .unwrap();
+    assert!(!receipt.handoff_pending);
+    assert_eq!(
+        fixture.fake.calls.lock().unwrap()[0],
+        vec![
+            "--model",
+            "opus",
+            "--permission-mode",
+            "plan",
+            "--bg",
+            "--",
+            "Look at the failing test"
+        ]
+    );
+
+    // A level that asks for nothing is never taken, nor one in the app.
+    for (permission, app) in [
+        ("bypassPermissions", StartApp::Cli),
+        ("plan", StartApp::Desktop),
+    ] {
+        let request = StartRequest {
+            permission: Some(permission.into()),
+            app: Some(app),
+            ..without_project("33333333-3333-4333-8333-333333333333")
+        };
+        assert!(matches!(
+            starts.start(request),
+            Err(Failure::Unsupported(_))
+        ));
+    }
+}
+
+/// Without the desktop app there is one way only, and naming the app fails.
+#[test]
+fn a_start_cannot_name_an_app_that_is_not_here() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    assert!(starts.update_offers_ref()[0].apps.is_empty());
+    let request = StartRequest {
+        app: Some(StartApp::Desktop),
+        ..fixture.request()
+    };
+    assert!(matches!(
+        starts.start(request),
+        Err(Failure::Unsupported(_))
+    ));
+}
+
+/// Codex's presets go with `thread/start`; its full access is not one.
+#[test]
+fn codex_permission_levels_are_its_own_presets() {
+    let request = |permission: &str| StartRequest {
+        provider: Provider::Codex,
+        permission: Some(permission.into()),
+        ..StartFixture::new().request()
+    };
+    let params = crate::delivery::codex::thread_start(Path::new("/p"), &request("auto"));
+    assert_eq!(params["approvalPolicy"], "on-request");
+    assert_eq!(params["sandbox"], "workspace-write");
+    let params = crate::delivery::codex::thread_start(Path::new("/p"), &request("read-only"));
+    assert_eq!(params["sandbox"], "read-only");
+    let params = crate::delivery::codex::thread_start(Path::new("/p"), &request("danger"));
+    assert!(params.get("sandbox").is_none());
+}
