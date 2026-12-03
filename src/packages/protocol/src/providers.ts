@@ -81,10 +81,20 @@ export interface AgentRouteChoice {
  * is not Agent HUD's own. */
 export interface AgentRouteNotice {
   version: number;
+  /** The command line the route runs and whether it is installed, looked
+   * for at the time; null for a route that runs none. */
+  program: AgentRouteProgram | null;
   parts: {
     heading: string;
     points: { text: string; source: { name: string; url: string } | null }[];
   }[];
+}
+/** What `agent_route_program` answers. */
+export interface AgentRouteProgram {
+  name: string;
+  found: boolean;
+  /** Its vendor's install page. */
+  install: string;
 }
 /** One client as Settings lists it. A command line and a desktop app are
  * separate clients, so one agent's data (`agent`, a provider's id) can hold

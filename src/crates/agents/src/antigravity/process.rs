@@ -34,6 +34,21 @@ pub fn is_command_line(
                 .is_some_and(|head| !head.is_empty() && native(&head)))
 }
 
+/// The first of `programs`, each a copy found as `agy` in the order it was
+/// found, that [`is_command_line`]: the IDE's launcher can come before the
+/// CLI, as on a `PATH` that lists the IDE first. `read` gives a file's first
+/// bytes, up to the limit; a program it can't read is taken as native, as
+/// before there was a choice (the host found it as a program file).
+pub fn first_command_line(
+    programs: impl IntoIterator<Item = PathBuf>,
+    read: impl Fn(&Path, u64) -> Option<Vec<u8>>,
+) -> Option<PathBuf> {
+    programs.into_iter().find(|program| {
+        let contents = read(program, READ).unwrap_or_default();
+        is_command_line(program, &contents, |target| read(target, 2))
+    })
+}
+
 /// Whether a running process is Antigravity's CLI, from its executable: `agy`
 /// itself, or the program Homebrew's `antigravity-cli` cask keeps at
 /// `Caskroom/antigravity-cli/<version>/antigravity`, which its `agy` wrapper
@@ -245,6 +260,27 @@ mod tests {
         assert!(!cli("/Users/me/.antigravity/bin/agy", b"#!/usr/bin/env"));
         assert!(!cli(r"C:\antigravity\bin\agy.cmd", b"@e"));
         assert!(!cli("/opt/bin/antigravity", b"\xcf\xfa"));
+    }
+
+    #[test]
+    fn a_launcher_found_first_does_not_hide_the_command_line() {
+        // The IDE's launcher first on PATH, then the CLI.
+        let found = |programs: &[&str]| {
+            first_command_line(programs.iter().map(PathBuf::from), |path, limit| {
+                assert!(limit == READ || limit == 2);
+                match path.to_str() {
+                    Some("/usr/local/bin/agy") => Some(b"#!/usr/bin/env bash".to_vec()),
+                    _ => Some(b"\xcf\xfa".to_vec()),
+                }
+            })
+        };
+        let cli = "/Users/me/.local/bin/agy";
+        assert_eq!(
+            found(&["/usr/local/bin/agy", cli]),
+            Some(PathBuf::from(cli))
+        );
+        assert_eq!(found(&["/usr/local/bin/agy"]), None);
+        assert_eq!(found(&[]), None);
     }
 
     #[test]

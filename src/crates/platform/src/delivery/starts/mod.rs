@@ -30,6 +30,8 @@ mod runs;
 mod start;
 mod trust;
 mod workspaces;
+pub use antigravity_cli::installed_agy;
+use commands::client_environment;
 pub(super) use commands::environment;
 pub use handoff::ClaudeMove;
 #[cfg(test)]
@@ -44,6 +46,9 @@ pub struct StartConfig {
     pub codex_data: PathBuf,
     pub claude_executable: Option<PathBuf>,
     pub codex_executable: Option<PathBuf>,
+    /// Antigravity's command line when it is fixed, as in tests; None, as
+    /// [`StartConfig::find`] leaves it, has it looked for at each use, so one
+    /// installed after launch is found.
     #[serde(default)]
     pub antigravity_executable: Option<PathBuf>,
     /// Not read by starts, which look for the desktop apps on disk at every
@@ -225,10 +230,7 @@ impl SessionStarts {
     /// The environment a started client sees: this app's own, with the
     /// configured variables and the command folders on its `PATH`.
     fn client_environment(&self) -> HashMap<String, String> {
-        std::env::vars()
-            .filter(|(key, _)| !host::is_path_key(key))
-            .chain(environment(&self.config))
-            .collect()
+        client_environment(&self.config)
     }
     fn executable(&self, provider: Provider) -> Option<&Path> {
         match provider {

@@ -11,6 +11,7 @@ const methods = new Set([
   "set_setting",
   "antigravity_cli_status",
   "agent_route_notice",
+  "agent_route_program",
   "set_provider",
   "answer_request",
   "session_detail",

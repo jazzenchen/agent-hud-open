@@ -30,6 +30,15 @@ fn only_settings_turns_a_route_on_and_every_check_follows_it() {
     };
     let agy = notice(&mut runtime, "agy");
     assert!(!agy["parts"].as_array().unwrap().is_empty());
+    // Whether agy is installed, looked for (never run) at each ask; this
+    // computer's answer is its own, so only its shape is checked.
+    assert_eq!(agy["program"]["name"], "agy");
+    assert!(agy["program"]["found"].is_boolean());
+    let program = json!({"agent": "antigravity", "route": "agy"});
+    let program = runtime.request("agent_route_program", program).unwrap();
+    assert_eq!(program["name"], "agy");
+    assert!(program["install"].as_str().unwrap().starts_with("https://"));
+    assert!(notice(&mut runtime, "languageServer")["program"].is_null());
     assert!(runtime
         .request("agent_route_notice", json!({"agent": "claude"}))
         .is_err());

@@ -310,6 +310,11 @@ pub trait Host {
     /// An installed client's program, by name, from the places the client
     /// installs it on this OS.
     fn executable(&self, name: &str) -> Option<PathBuf>;
+    /// Every copy of it [`Host::executable`] could take, in the order it
+    /// would, for a reader that has to pass over one that is not the client.
+    fn executables(&self, name: &str) -> Vec<PathBuf> {
+        self.executable(name).into_iter().collect()
+    }
     /// Start a client's program as an engine. It fails when the reading is
     /// being stopped.
     fn start_engine(&self, start: &EngineStart) -> Result<Box<dyn Engine>, String>;

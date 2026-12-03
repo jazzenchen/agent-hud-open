@@ -184,7 +184,7 @@ impl SessionStarts {
                     return Err(Failure::Unavailable(reason));
                 };
                 let output = self.runner.run(&self.plan(
-                    executable,
+                    &executable,
                     vec![
                         "-p".into(),
                         request.text.clone(),

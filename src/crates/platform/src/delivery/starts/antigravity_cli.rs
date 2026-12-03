@@ -12,6 +12,7 @@
 use super::super::process::ProcessOutput;
 use super::runs::plain_text;
 use super::*;
+use agent_hud_agents::antigravity::process::{first_command_line, PROGRAM};
 
 /// How long a start waits for the new conversation's id: `agy` signs in
 /// before it names one.
@@ -43,7 +44,7 @@ impl SessionStarts {
         let prompt =
             serde_json::json!({"event": "user", "message": {"content": request.text}}).to_string();
         let launched = self.runner.launch_printing(
-            &self.run_plan(self.agy()?, arguments, folder),
+            &self.run_plan(&self.agy()?, arguments, folder),
             &format!("{prompt}\n"),
             &self.receipts,
         )?;
@@ -92,7 +93,7 @@ impl SessionStarts {
     pub(super) fn antigravity_cli_models(&self) -> Result<models::Models> {
         let output = self
             .runner
-            .run(&self.plan(self.agy()?, vec!["models".into()], None, 30))?;
+            .run(&self.plan(&self.agy()?, vec!["models".into()], None, 30))?;
         if output.timed_out {
             return Err(Failure::TimedOut);
         }
@@ -114,26 +115,45 @@ impl SessionStarts {
     /// The command line, while it may be run at all: everything here that
     /// starts it takes it from here. Never the launcher of Antigravity's
     /// desktop IDE, which goes by the same name.
-    pub(super) fn agy(&self) -> Result<&Path> {
-        use agent_hud_agents::antigravity::process::{is_command_line, READ};
-        use std::io::Read;
+    pub(super) fn agy(&self) -> Result<PathBuf> {
         if let Some(rule) = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine) {
             return Err(Failure::Unsupported(closed_notice(self.access, rule)));
         }
-        let read = |path: &Path, limit: u64| {
-            let mut contents = Vec::new();
-            fs::File::open(path)
-                .and_then(|file| file.take(limit).read_to_end(&mut contents))
-                .ok()
-                .map(|_| contents)
-        };
-        self.executable(Provider::Antigravity)
-            .filter(|program| {
-                let contents = read(program, READ).unwrap_or_default();
-                is_command_line(program, &contents, |target| read(target, 2))
-            })
+        self.agy_program()
             .ok_or_else(|| Failure::Unavailable("Antigravity CLI was not found".into()))
     }
+    /// The command line, looked for each time ([`installed_agy`]); in tests
+    /// that name the command lines, only one they name.
+    pub(super) fn agy_program(&self) -> Option<PathBuf> {
+        match &self.commands {
+            Some(commands) if self.config.antigravity_executable.is_none() => {
+                let named = commands.get(&Provider::Antigravity).cloned();
+                first_command_line(named, read_head)
+            }
+            _ => installed_agy(&self.config),
+        }
+    }
+}
+
+/// Antigravity's command line as a start for `config` would take it now,
+/// looked for each time: one installed after Agent HUD started is found
+/// without a restart. A configured one, as tests give, is the only one.
+pub fn installed_agy(config: &StartConfig) -> Option<PathBuf> {
+    let programs = match &config.antigravity_executable {
+        Some(fixed) => vec![fixed.clone()],
+        None => crate::os::find_engines(&config.home, &client_environment(config), PROGRAM),
+    };
+    first_command_line(programs, read_head)
+}
+
+/// A file's first `limit` bytes; None when it can't be read.
+pub(crate) fn read_head(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut contents = Vec::new();
+    fs::File::open(path)
+        .and_then(|file| file.take(limit).read_to_end(&mut contents))
+        .ok()
+        .map(|_| contents)
 }
 
 /// The events in what `agy` printed; a line it is still writing is none yet.

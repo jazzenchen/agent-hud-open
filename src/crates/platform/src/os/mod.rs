@@ -81,9 +81,16 @@ pub(crate) fn variable(env: &Environment, key: &str) -> Option<PathBuf> {
 /// A client's own command line (`claude`, `codex`, `agy`), where it is found
 /// on this host: an app's bundled copy as well as one on PATH.
 pub(crate) fn find_engine(home: &Path, env: &Environment, name: &str) -> Option<PathBuf> {
+    find_engines(home, env, name).into_iter().next()
+}
+/// Every copy of a client's command line [`find_engine`] could take, in the
+/// order it would: for a check that the first one may fail, as when the
+/// desktop IDE's launcher of the same name comes before the CLI.
+pub(crate) fn find_engines(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
     engine_candidates(home, env, name)
         .into_iter()
-        .find(|path| engine_executable(path))
+        .filter(|path| engine_executable(path))
+        .collect()
 }
 /// A base folder of the agents' locations on this host.
 pub(crate) fn folder(home: &Path, env: &Environment, base: agent_hud_agents::Base) -> PathBuf {

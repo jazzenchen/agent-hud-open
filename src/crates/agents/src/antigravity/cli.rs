@@ -18,19 +18,15 @@ fn failure() -> String {
 
 /// The installed CLI, never the desktop IDE's launcher of the same name,
 /// which would open the IDE rather than answer
-/// ([`super::process::is_command_line`]).
+/// ([`super::process::is_command_line`]): the first copy that is the CLI,
+/// so a launcher found first does not hide it.
 pub(super) fn find(host: &dyn Host) -> Option<PathBuf> {
-    use super::process::{is_command_line, PROGRAM, READ};
-    let program = host.executable(PROGRAM)?;
-    let contents = match host.read_file(&program, READ) {
-        Answer::Found(contents) => contents,
-        _ => Vec::new(),
-    };
-    let read = |target: &Path| match host.read_file(target, 1) {
-        Answer::Found(head) => Some(head),
-        _ => None,
-    };
-    is_command_line(&program, &contents, read).then_some(program)
+    super::process::first_command_line(host.executables(super::process::PROGRAM), |path, limit| {
+        match host.read_file(path, limit) {
+            Answer::Found(contents) => Some(contents),
+            _ => None,
+        }
+    })
 }
 
 pub(super) fn read(host: &dyn Host, executable: &Path) -> Result<Reading, String> {

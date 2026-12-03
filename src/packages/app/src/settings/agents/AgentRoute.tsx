@@ -2,9 +2,10 @@
  * until the person turns a route on (`Provider.route`; agents
  * `access::route`). Turning one on shows its notice first and saves the
  * version that was read; turning it off takes effect at once. */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   AgentRouteNotice,
+  AgentRouteProgram,
   NativeMethod,
   Provider,
 } from "@agent-hud/protocol";
@@ -18,7 +19,7 @@ import {
 } from "@agent-hud/ui/components/dialog";
 import type { Translate } from "@agent-hud/ui/format";
 import { Menu, SmallButton } from "../SettingsControls";
-import { Row, Section } from "../SettingsPrimitives";
+import { Notice, Row, Section } from "../SettingsPrimitives";
 import type { Perform } from "./use-perform";
 
 const OFF = "off";
@@ -44,6 +45,29 @@ export function AgentRoute({
     notice: AgentRouteNotice;
   } | null>(null);
   const route = source.route;
+  const on = route?.on ?? null;
+  // Whether the route that is on finds its command line, looked for again
+  // when asked: one installed after Agent HUD started counts at once.
+  const [program, setProgram] = useState<AgentRouteProgram | null>(null);
+  const latestAction = useRef(action);
+  latestAction.current = action;
+  const look = (id: string) =>
+    latestAction
+      .current("agent_route_program", { agent: source.id, route: id })
+      .then((value) => value as AgentRouteProgram | null);
+  useEffect(() => {
+    let active = true;
+    setProgram(null);
+    if (on)
+      void look(on).then(
+        (value) => active && setProgram(value),
+        () => undefined,
+      );
+    return () => {
+      active = false;
+    };
+    // `look` reads the latest action through a ref, so it is no dependency.
+  }, [source.id, on]);
   if (!route) return null;
   const named = (id: string | null) =>
     route.choices.find((choice) => choice.id === id);
@@ -74,6 +98,36 @@ export function AgentRoute({
         });
     });
   };
+  const checkAgain = () =>
+    void perform(async () => {
+      if (asking) {
+        const found = await look(asking.route);
+        setAsking((now) =>
+          now && now.route === asking.route
+            ? { ...now, notice: { ...now.notice, program: found } }
+            : now,
+        );
+      } else if (on) setProgram(await look(on));
+    });
+  const missing = (found: AgentRouteProgram | null | undefined) =>
+    found && !found.found ? (
+      <Notice
+        tone="warning"
+        action={
+          <SmallButton disabled={pending} onClick={checkAgain}>
+            {t("Check again")}
+          </SmallButton>
+        }
+      >
+        {t(
+          "{{program}} was not found on this computer. Install it, then choose Check again. Agent HUD finds it without a restart.",
+          { program: found.name },
+        )}{" "}
+        <a href={found.install} target="_blank" rel="noreferrer">
+          {t("How to install {{program}}", { program: found.name })}
+        </a>
+      </Notice>
+    ) : null;
   const agree = () => {
     if (pending || !asking) return;
     setAsking(null);
@@ -107,6 +161,7 @@ export function AgentRoute({
             change={choose}
           />
         </Row>
+        {missing(program)}
       </Section>
       <Dialog
         open={asking !== null}
@@ -125,6 +180,7 @@ export function AgentRoute({
             </DialogTitle>
             <DialogDescription asChild>
               <div className="agents-route-notice">
+                {missing(asking?.notice.program)}
                 {asking?.notice.parts.map((part) => (
                   <section key={part.heading}>
                     <h3>{part.heading}</h3>
