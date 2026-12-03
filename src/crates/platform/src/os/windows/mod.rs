@@ -49,6 +49,17 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
+/// `text` as this file system compares folder names: backslashes for
+/// separators, Windows' long-name prefix dropped, and no letter case.
+pub(crate) fn comparable_folder(text: &str) -> String {
+    let text = match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.len() > 2 && rest.as_bytes()[1] == b':' => rest,
+        _ => text,
+    };
+    text.trim_end_matches(['\\', '/'])
+        .replace('/', "\\")
+        .to_lowercase()
+}
 pub(crate) const VALIDATION: &str = "unverified";
 pub(crate) const PORTABLE_VALIDATION: &str = "unverified";
 /// The operating system whose facts the agents' descriptors give here.

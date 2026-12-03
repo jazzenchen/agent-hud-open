@@ -29,20 +29,22 @@ impl Messaging {
                 words::cannot_start(language, client)
             }));
         };
+        let known = self.starts.offered_named(folder, &offer.folders);
         let offered = if folder.is_empty() {
             offer.without_folder
         } else {
-            offer.folders.iter().any(|known| known == folder)
+            known.is_some()
         };
         if !offered {
             return Ok(refused(&words::folder(language, folder, &offer.folders)));
         }
+        let folder = known.unwrap_or_else(|| folder.to_owned());
         let receipt = self.starts.start_as(
             StartRequest {
                 provider,
                 request_id: uuid::Uuid::new_v4().to_string(),
                 text: text.to_owned(),
-                folder: folder.to_owned(),
+                folder,
                 title: Some(title_of(text)),
                 model: None,
                 reasoning_effort: None,

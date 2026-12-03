@@ -1105,3 +1105,63 @@ fn desktop_detection_caches_live_probes_until_ttl_expires() {
     );
     assert_eq!(probes, 2, "once TTL expires, re-probes live desktop state");
 }
+
+/// The same folder, as a caller's client may spell it: a trailing
+/// separator, or written in full instead of under `~`.
+#[test]
+fn an_offered_folder_is_matched_by_another_spelling_of_it() {
+    let fixture = StartFixture::new();
+    let starts = fixture.starts();
+    let project = starts.written(&fixture.home().join("project"));
+    assert_eq!(project, "~/project");
+    for spelling in [
+        format!("{project}/"),
+        fixture
+            .home()
+            .join("project")
+            .to_string_lossy()
+            .into_owned(),
+    ] {
+        assert_eq!(
+            starts
+                .offered_named(&spelling, std::slice::from_ref(&project))
+                .as_deref(),
+            Some(project.as_str()),
+            "{spelling} names the offered folder"
+        );
+    }
+    assert_eq!(
+        starts.offered_named("", std::slice::from_ref(&project)),
+        None
+    );
+    assert_eq!(
+        starts.offered_named(
+            &fixture.home().join("elsewhere").to_string_lossy(),
+            &[project]
+        ),
+        None
+    );
+}
+
+/// A start asked for in another spelling lands in the folder the client was
+/// offered, not in a second name for it.
+#[test]
+fn a_start_takes_an_offered_folder_spelled_another_way() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    let mut request = fixture.request();
+    request.folder = format!("{}/project/", fixture.home().to_string_lossy());
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "started");
+    assert_eq!(receipt.session_id.as_deref(), Some(SESSION));
+}
+
+/// The folder reached through a link (a junction on Windows, a symbolic link
+/// elsewhere) is the folder it names, not another one.
+#[cfg(windows)]
+#[path = "tests/link_windows.rs"]
+mod link_test;
+#[cfg(unix)]
+#[path = "tests/link_unix.rs"]
+mod link_test;

@@ -3933,3 +3933,20 @@ fn words_sent_as_the_user_ask_nothing_unless_the_sender_asked() {
     assert_eq!(kept.form, PromptForm::Labelled);
     assert!(kept.asked);
 }
+
+/// The client asking may spell an offered folder its own way: in full
+/// instead of under `~`, with a trailing separator, or as the real path
+/// behind a directory junction. The session still starts, in that folder.
+#[test]
+fn start_session_takes_the_callers_spelling_of_an_offered_folder() {
+    let mut world = World::on();
+    let spelling = format!("{}/project/", world.fixture.home().to_string_lossy());
+    let started = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"claude","folder":spelling,"text":"Run the whole suite"}),
+    );
+    assert_eq!(started["state"], "started", "{started}");
+    assert_eq!(started["sessionId"], STARTED);
+    assert!(!world.fixture.fake.calls.lock().unwrap().is_empty());
+}

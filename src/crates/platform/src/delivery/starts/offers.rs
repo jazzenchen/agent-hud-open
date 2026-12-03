@@ -218,6 +218,32 @@ impl SessionStarts {
             .map(Path::to_path_buf);
         Some(project.unwrap_or(expanded))
     }
+    /// The offered spelling of `folder`, when `folders` names that folder.
+    /// A client spells a folder its own way: the real path behind a directory
+    /// junction (the common Windows mirror layout) or a symbolic link, another
+    /// letter case, or a trailing separator, while the client being started
+    /// only knows the folders it has worked in. None when no offer names it.
+    pub fn offered_named(&self, folder: &str, folders: &[String]) -> Option<String> {
+        if folder.is_empty() {
+            return None;
+        }
+        if let Some(known) = folders.iter().find(|known| known.as_str() == folder) {
+            return Some(known.clone());
+        }
+        let wanted = self.folder_key(folder)?;
+        folders
+            .iter()
+            .find(|known| self.folder_key(known).as_deref() == Some(wanted.as_str()))
+            .cloned()
+    }
+    /// How this host tells two spellings of one folder apart: its path with
+    /// every link followed (a directory junction, a symbolic link), as the
+    /// file system itself compares folder names.
+    fn folder_key(&self, folder: &str) -> Option<String> {
+        let path = self.project_folder(folder)?;
+        let path = path.canonicalize().unwrap_or(path);
+        Some(crate::os::comparable_folder(&path.to_string_lossy()))
+    }
     pub(super) fn written(&self, path: &Path) -> String {
         if path == self.config.home {
             "~".into()

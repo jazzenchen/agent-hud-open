@@ -106,12 +106,12 @@ impl SessionStarts {
                 .join(request.provider.as_str())
                 .join(&request.request_id)
         } else {
-            if !offer.folders.contains(&request.folder) {
-                return Err(Failure::Rejected(
-                    "Only an offered project folder may be selected".into(),
-                ));
-            }
-            self.project_folder(&request.folder)
+            let known = self
+                .offered_named(&request.folder, &offer.folders)
+                .ok_or_else(|| {
+                    Failure::Rejected("Only an offered project folder may be selected".into())
+                })?;
+            self.project_folder(&known)
                 .filter(|path| path.is_dir())
                 .ok_or_else(|| Failure::Unavailable("The offered folder no longer exists".into()))?
         };
