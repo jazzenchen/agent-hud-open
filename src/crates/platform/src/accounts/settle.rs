@@ -151,10 +151,11 @@ pub(super) fn failed_reading(
         } => Some(attempted + (*wait).min(MOST_RETRY_AFTER)),
         _ => None,
     };
+    // Kept even while the failure is not shown: the next try waits by it.
+    entry.failure = Some(unread.kind());
     if unnoticed {
         return;
     }
-    entry.failure = Some(unread.kind());
     entry.notice = Some(unread.reason().to_owned());
     entry.failed = true;
 }

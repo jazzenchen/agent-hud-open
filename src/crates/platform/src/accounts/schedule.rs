@@ -6,13 +6,18 @@ use std::time::{Duration, Instant};
 /// Retries after failed readings wait 60 s, then twice as long each time,
 /// up to this.
 pub(super) const MOST_BACKOFF: Duration = Duration::from_secs(15 * 60);
+/// A failure that passes by itself (`Unread::Transient`: no client service
+/// yet, a dropped connection) waits no longer than this, whatever the count:
+/// a client that starts after the app would otherwise keep its last reading,
+/// shown as failed, for a quarter of an hour after its service came up.
+pub(super) const MOST_TRANSIENT_BACKOFF: Duration = Duration::from_secs(5 * 60);
 
 /// How long after a failed reading the next one waits, by how many failed in
-/// a row.
-fn backoff(failures: u32) -> Duration {
+/// a row and by what kind of failure the last one was.
+fn backoff(failures: u32, most: Duration) -> Duration {
     Duration::from_secs(60)
         .saturating_mul(1u32 << failures.saturating_sub(1).min(10))
-        .min(MOST_BACKOFF)
+        .min(most)
 }
 /// How often a provider is read while a turn of its sources runs.
 const RUNNING: u64 = 120;
@@ -69,10 +74,15 @@ pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Dur
     // a refresh the user asked for tries at once, and a turn ending as above
     // (signing in again and working is how many failures end).
     if entry.failures > 0 {
+        let most = if entry.failure == Some("transient") {
+            MOST_TRANSIENT_BACKOFF
+        } else {
+            MOST_BACKOFF
+        };
         let mut retry = if state.force.contains(provider) {
             Duration::ZERO
         } else {
-            backoff(entry.failures).saturating_sub(elapsed)
+            backoff(entry.failures, most).saturating_sub(elapsed)
         };
         if let Some(after) = after_finish {
             retry = retry.min(after);
