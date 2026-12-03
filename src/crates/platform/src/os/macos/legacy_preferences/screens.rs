@@ -89,7 +89,7 @@ pub(super) fn placement(from: &Value) -> Map<String, Value> {
     );
     for (key, min, max) in [
         ("offset", 0., 1.),
-        ("simpleSize", 20., 60.),
+        ("simpleSize", 12., 60.),
         ("simpleGapScale", 0.1, 0.6),
         ("ringWidth", 1., 4.),
         ("solidTransparency", 0., 1.),
