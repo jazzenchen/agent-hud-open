@@ -333,6 +333,38 @@ fn a_last_known_desktop_account_without_a_matching_token_keeps_the_cli_sign_out(
 }
 
 #[test]
+fn another_desktop_accounts_failure_keeps_the_claude_code_sign_out() {
+    // Claude Code signed in as user-1 signs itself out; the desktop app is
+    // on user-2 and its tokens expired a day ago. Opening the desktop app
+    // would bring back user-2's quota, so Claude Code's reason stays.
+    let expired = [("0a1b-2c3d", "user:profile", "test-expired", -DAY)];
+    let host = desktop_tokens(signed_out(), "user-2", &expired);
+    let failure = read(&host).err().unwrap();
+    assert!(matches!(failure, Unread::SignedOut(_)));
+    let (own, desktop) = failure.reason().split_once('\n').unwrap();
+    assert_eq!(own, SIGNED_OUT);
+    assert!(desktop.starts_with("Claude Desktop: "));
+    assert!(desktop.contains("Open the Claude desktop app"));
+    assert!(host.asked.borrow().is_empty());
+
+    // With Claude Code's own record, that record is kept under its own
+    // sign-out, and the desktop's reason is added under it.
+    let mut host = desktop_tokens(signed_out(), "user-2", &expired);
+    record(&mut host, "/u/.claude.json", 2 * 3_600_000, None);
+    let reading = read(&host).unwrap();
+    let failure = reading.failure.unwrap();
+    assert!(matches!(failure, Unread::SignedOut(_)));
+    assert_eq!(
+        failure.reason(),
+        format!("{SIGNED_OUT} · Showing Claude Code's own reading from 2h ago")
+    );
+    assert!(reading
+        .notice
+        .unwrap()
+        .starts_with("Claude Desktop: The Claude desktop app's sign-in token has expired"));
+}
+
+#[test]
 fn a_desktop_token_without_quota_scope_keeps_the_cli_reason() {
     let host = desktop_tokens(
         signed_out(),
@@ -523,8 +555,8 @@ fn an_added_folder_never_reads_the_desktop_apps_sign_in() {
     assert_eq!(error.reason().matches(signed_out).count(), 1);
 
     // Without a desktop sign-in both folders are signed out.
-    host.files
-        .remove(Path::new("/u/AppData/Claude/config.json"));
+    let config = host.app_data("Claude").join("config.json");
+    host.files.remove(&config);
     let error = read(&host).err().unwrap();
     assert!(matches!(error, Unread::SignedOut(_)));
     assert_eq!(error.reason().matches(signed_out).count(), 2);
@@ -805,11 +837,14 @@ fn claude_codes_record_never_stands_in_for_another_desktop_account() {
     let mut other = desktop_tokens(signed_out_with_desktop(), "user-2", &[DESKTOP_TOKEN])
         .answer(TOKEN_USAGE, Err(HttpFailure::Status(500)));
     record(&mut other, "/u/.claude.json", 5 * 86_400_000, None);
-    let failure = read(&other).err().unwrap();
-    assert!(matches!(failure, Unread::Transient { .. }));
-    assert!(!failure
-        .reason()
-        .contains("Showing Claude Code's own reading"));
+    // Claude Code's own sign-out stays the reason, so its record is shown
+    // as Claude Code's, never as the desktop account's.
+    let reading = read(&other).unwrap();
+    let failure = reading.failure.unwrap();
+    assert!(matches!(failure, Unread::SignedOut(_)));
+    assert!(failure.reason().starts_with(SIGNED_OUT));
+    assert!(reading.notice.unwrap().starts_with("Claude Desktop: "));
+    assert_eq!(reading.account.unwrap()["label"], "me@example.com");
 }
 
 #[test]

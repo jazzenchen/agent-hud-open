@@ -27,6 +27,13 @@ pub(super) fn desktop_user(host: &dyn Host) -> Option<String> {
 pub(super) fn desktop_is_claude_codes(host: &dyn Host, folder: &Folder) -> bool {
     desktop_user(host).is_some_and(|user| profile(host, folder)["accountUuid"] == user.as_str())
 }
+/// Whether the desktop app last signed in to an account, and Claude Code in
+/// `folder` to another one.
+pub(super) fn desktop_is_another_account(host: &dyn Host, folder: &Folder) -> bool {
+    let code = profile(host, folder);
+    let code = code["accountUuid"].as_str().filter(|user| !user.is_empty());
+    desktop_user(host).is_some_and(|user| code.is_some_and(|code| code != user))
+}
 /// The plan limits through the Claude desktop app's own sign-in
 /// (`desktop_token`), asked at `desktop_pace`'s pace. None when the desktop
 /// app has no sign-in to offer, or the user did not allow reading it: the
