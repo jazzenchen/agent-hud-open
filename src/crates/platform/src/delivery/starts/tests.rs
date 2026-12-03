@@ -1105,3 +1105,85 @@ fn desktop_detection_caches_live_probes_until_ttl_expires() {
     );
     assert_eq!(probes, 2, "once TTL expires, re-probes live desktop state");
 }
+
+/// The same folder, as a caller's client may spell it: a trailing
+/// separator, or written in full instead of under `~`.
+#[test]
+fn an_offered_folder_is_matched_by_another_spelling_of_it() {
+    let fixture = StartFixture::new();
+    let starts = fixture.starts();
+    let project = starts.written(&fixture.home().join("project"));
+    assert_eq!(project, "~/project");
+    for spelling in [
+        format!("{project}/"),
+        fixture
+            .home()
+            .join("project")
+            .to_string_lossy()
+            .into_owned(),
+    ] {
+        assert_eq!(
+            starts
+                .offered_named(&spelling, std::slice::from_ref(&project))
+                .as_deref(),
+            Some(project.as_str()),
+            "{spelling} names the offered folder"
+        );
+    }
+    assert_eq!(starts.offered_named("", &[project.clone()]), None);
+    assert_eq!(
+        starts.offered_named(
+            &fixture.home().join("elsewhere").to_string_lossy(),
+            &[project]
+        ),
+        None
+    );
+}
+
+/// A start asked for in another spelling lands in the folder the client was
+/// offered, not in a second name for it.
+#[test]
+fn a_start_takes_an_offered_folder_spelled_another_way() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    let mut request = fixture.request();
+    request.folder = format!("{}/project/", fixture.home().to_string_lossy());
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "started");
+    assert_eq!(receipt.session_id.as_deref(), Some(SESSION));
+}
+
+/// A directory junction (Windows, as a cloud drive's mirror folder is often
+/// reached) or a symbolic link (elsewhere) is that folder, not another one.
+#[test]
+fn a_folder_reached_through_a_link_is_the_folder_it_names() {
+    let fixture = StartFixture::new();
+    let starts = fixture.starts();
+    let project = fixture.home().join("project");
+    let link = fixture.home().join("link-to-project");
+    #[cfg(windows)]
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(&link)
+        .arg(&project)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success());
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&project, &link).is_ok();
+    assert!(
+        made,
+        "this machine cannot link a folder, so it cannot test one"
+    );
+    let offered = starts.written(&project);
+    let through = starts.written(&link);
+    assert_ne!(through, offered);
+    assert_eq!(
+        starts
+            .offered_named(&through, std::slice::from_ref(&offered))
+            .as_deref(),
+        Some(offered.as_str())
+    );
+}

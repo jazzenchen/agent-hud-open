@@ -220,6 +220,42 @@ impl SessionStarts {
             .map(Path::to_path_buf);
         Some(project.unwrap_or(expanded))
     }
+    /// The offered spelling of `folder`, when `folders` names that folder.
+    /// A client spells a folder its own way: the real path behind a directory
+    /// junction (the common Windows mirror layout) or a symbolic link, another
+    /// letter case, or a trailing separator, while the client being started
+    /// only knows the folders it has worked in. None when no offer names it.
+    pub fn offered_named(&self, folder: &str, folders: &[String]) -> Option<String> {
+        if folder.is_empty() {
+            return None;
+        }
+        if let Some(known) = folders.iter().find(|known| known.as_str() == folder) {
+            return Some(known.clone());
+        }
+        let wanted = self.folder_key(folder)?;
+        folders
+            .iter()
+            .find(|known| self.folder_key(known).as_deref() == Some(wanted.as_str()))
+            .cloned()
+    }
+    /// How this host tells two spellings of one folder apart: its path with
+    /// every link followed, Windows' long-name prefix dropped, and no letter
+    /// case where the file system keeps none.
+    fn folder_key(&self, folder: &str) -> Option<String> {
+        let path = self.project_folder(folder)?;
+        let path = path.canonicalize().unwrap_or(path);
+        let text = path.to_string_lossy();
+        let text = match text.strip_prefix(r"\\?\") {
+            Some(rest) if rest.len() > 2 && rest.as_bytes()[1] == b':' => rest,
+            _ => text.as_ref(),
+        };
+        let text = text.trim_end_matches(|letter| letter == '\\' || letter == '/');
+        Some(if cfg!(windows) {
+            text.replace('/', "\\").to_lowercase()
+        } else {
+            text.to_owned()
+        })
+    }
     pub(super) fn written(&self, path: &Path) -> String {
         if path == self.config.home {
             "~".into()
