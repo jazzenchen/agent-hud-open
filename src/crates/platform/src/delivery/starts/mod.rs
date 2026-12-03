@@ -71,9 +71,18 @@ impl StartConfig {
     /// them in.
     pub fn codex_queue(&self) -> Option<QueueRoute> {
         Some(QueueRoute {
-            executable: self.codex_executable.clone()?,
+            executable: self.codex()?,
             environment: environment(self),
             applications: self.codex_applications(),
+        })
+    }
+    /// Codex's command line now: the one found at launch while it is still
+    /// there, else looked for again, so one an update moved (a Windows Store
+    /// package's folder names its version) or one installed later is found
+    /// without a restart (agent-hud-open#231).
+    pub fn codex(&self) -> Option<PathBuf> {
+        crate::os::follow_engine(self.codex_executable.as_deref(), || {
+            crate::os::find_engine(&self.home, &client_environment(self), "codex")
         })
     }
     /// Where the Codex desktop app is: its app folders on macOS, its own
@@ -196,11 +205,11 @@ impl SessionStarts {
     fn client_environment(&self) -> HashMap<String, String> {
         client_environment(&self.config)
     }
-    fn executable(&self, provider: Provider) -> Option<&Path> {
+    fn executable(&self, provider: Provider) -> Option<PathBuf> {
         match provider {
-            Provider::Claude => self.config.claude_executable.as_deref(),
-            Provider::Codex => self.config.codex_executable.as_deref(),
-            Provider::Antigravity => self.config.antigravity_executable.as_deref(),
+            Provider::Claude => self.config.claude_executable.clone(),
+            Provider::Codex => self.config.codex(),
+            Provider::Antigravity => self.config.antigravity_executable.clone(),
             Provider::DeepSeek
             | Provider::Cursor
             | Provider::Trae

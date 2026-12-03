@@ -100,11 +100,10 @@ impl SessionStarts {
         }
         let executable = self
             .config
-            .codex_executable
-            .as_ref()
+            .codex()
             .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
         let mut server = StdioServer::open(
-            executable,
+            &executable,
             &self.config.codex_data,
             &environment(&self.config),
             Duration::from_secs(20),

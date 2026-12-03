@@ -17,8 +17,10 @@ mod model_list;
 #[cfg(windows)]
 mod projects;
 pub(super) use model_list::{models, persist_started_thread, thread_start};
+mod route;
 #[cfg(windows)]
 pub(super) use projects::{project_for_folder, projects, Project};
+pub use route::QueueRoute;
 
 /// Host injection point for isolated fixtures or a shared native state adapter.
 pub trait CodexTransport: Send + Sync {
@@ -45,14 +47,6 @@ pub trait CodexTransport: Send + Sync {
 #[derive(Clone, Debug, Default)]
 pub struct NativeCodexTransport {
     pub queue: Option<QueueRoute>,
-}
-/// How a message reaches Codex's queue without a shared daemon, and the
-/// folders its desktop app is looked for in to wake a thread nobody has open.
-#[derive(Clone, Debug)]
-pub struct QueueRoute {
-    pub executable: std::path::PathBuf,
-    pub environment: std::collections::BTreeMap<String, String>,
-    pub applications: Vec<std::path::PathBuf>,
 }
 impl CodexTransport for NativeCodexTransport {
     fn deliver(
@@ -82,7 +76,7 @@ fn enqueue_stdio(
     timeout: Duration,
 ) -> Result<()> {
     let mut server =
-        process::StdioServer::open(&route.executable, data, &route.environment, timeout)?;
+        process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
     let value = server.mutation(
         "thread/queue/add",
         serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,

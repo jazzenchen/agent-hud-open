@@ -73,7 +73,10 @@ impl ProjectCatalog {
 
 impl SessionStarts {
     pub(super) fn can_start_codex(&self) -> bool {
-        self.desktop(Provider::Codex) && self.executable(Provider::Codex).is_some_and(Path::is_file)
+        self.desktop(Provider::Codex)
+            && self
+                .executable(Provider::Codex)
+                .is_some_and(|path| path.is_file())
     }
 
     pub(super) fn codex_start_project(

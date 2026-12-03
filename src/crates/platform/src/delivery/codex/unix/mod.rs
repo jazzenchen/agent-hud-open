@@ -119,7 +119,7 @@ fn enqueue(
         Err(Failure::Unavailable(_)) if queue.is_some() => {
             let route = queue.unwrap();
             let mut server =
-                process::StdioServer::open(&route.executable, data, &route.environment, timeout)?;
+                process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
             let value = server.mutation("thread/queue/add", params)?;
             server.finish();
             accepted(value)?;
