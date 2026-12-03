@@ -124,6 +124,8 @@ impl Messaging {
             title: Some(text.to_owned()),
             model,
             reasoning_effort,
+            app: None,
+            permission: None,
         };
         let message = Message {
             id: id.clone(),

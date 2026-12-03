@@ -23,6 +23,7 @@ mod starts;
 mod take_back;
 mod targets;
 pub mod undelivered;
+pub mod uploads;
 // What sending and starting need from the operating system: private files
 // and folders, where apps and command lines are installed, and how a client
 // link opens. macOS and Linux share `unix.rs`.
@@ -57,8 +58,8 @@ use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
 pub use starts::{
-    installed_agy, ClaudeMove, HandoffCheck, KeptRefusal, SessionStarts, StartConfig, StartOffer,
-    StartReceipt, StartRequest,
+    installed_agy, AppChoices, ClaudeMove, ClientChoices, HandoffCheck, KeptRefusal,
+    PermissionLevel, SessionStarts, StartApp, StartConfig, StartOffer, StartReceipt, StartRequest,
 };
 use std::{
     collections::HashMap,

@@ -890,6 +890,8 @@ mod start {
                 title: None,
                 model: None,
                 reasoning_effort: None,
+                app: None,
+                permission: None,
             })
             .unwrap();
         assert_eq!(receipt.state, "started");

@@ -48,6 +48,8 @@ impl Messaging {
                 title: Some(title_of(text)),
                 model: None,
                 reasoning_effort: None,
+                app: None,
+                permission: None,
             },
             &offers,
             By::Here,

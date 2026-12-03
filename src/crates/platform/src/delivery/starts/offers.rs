@@ -165,6 +165,11 @@ impl SessionStarts {
                 .into(),
                 folders,
                 without_folder: true,
+                apps: self
+                    .start_apps(provider)
+                    .into_iter()
+                    .map(|app| app.as_str().to_owned())
+                    .collect(),
             });
         }
         offers

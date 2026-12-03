@@ -240,6 +240,8 @@ impl StartFixture {
             title: None,
             model: None,
             reasoning_effort: None,
+            app: None,
+            permission: None,
         }
     }
     pub fn saved_receipt(&self) -> StartReceipt {
