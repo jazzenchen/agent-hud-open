@@ -16,9 +16,11 @@
 //! the desktop app to renew, and one the service refuses is not sent again.
 use super::account::{profile, Folder};
 use super::desktop_pace::Last;
-use super::desktop_usage::{desktop_user, DESKTOP};
+use super::desktop_usage::{user_in, DESKTOP};
 use super::quota_windows::{plan_reading, profile_plan, windows};
-use crate::account::{read_by, read_json, Host, HttpFailure, HttpRequest, Reading, Unread};
+use crate::account::{
+    read_by, read_json_bounded, Answer, Host, HttpFailure, HttpRequest, Reading, Unread,
+};
 use crate::l10n::tr;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
@@ -27,6 +29,7 @@ use std::time::Duration;
 const API: &str = "https://api.anthropic.com/api/oauth";
 const CACHE: &str = "oauth:tokenCacheV2";
 const SERVICE: &str = ":https://api.anthropic.com:";
+const MIN_VALIDITY_MS: i64 = 60_000;
 
 /// One of the desktop app's sign-ins that may read the usage.
 struct SignIn {
@@ -41,25 +44,58 @@ struct SignIn {
     plan: Value,
 }
 
-/// The desktop app's unexpired sign-ins whose scopes hold `user:profile`.
-fn sign_ins(host: &dyn Host, now: i64) -> Vec<SignIn> {
-    let config = host.app_data(DESKTOP).join("config.json");
-    let Some(cache) = read_json(host, &config)
-        .and_then(|config| STANDARD.decode(config[CACHE].as_str()?).ok())
-        .and_then(|sealed| host.unseal_safe_storage(DESKTOP, &sealed).found())
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-    else {
-        return vec![];
+/// The selected desktop account and its usable tokens, from one read of
+/// config.json and one opening of safe storage.
+pub(super) struct DesktopSignIn {
+    pub(super) user: Option<String>,
+    tokens: Vec<SignIn>,
+}
+
+fn unreadable() -> Unread {
+    Unread::transient(tr!(
+        "Couldn't read the Claude desktop app's sign-in right now"
+    ))
+}
+
+/// Missing sign-in leaves the CLI's reason in place. A sign-in that cannot
+/// be used reports its own reason, before a kept desktop reading can hide it.
+pub(super) fn desktop_sign_in(host: &dyn Host) -> Result<Option<DesktopSignIn>, Unread> {
+    let config = match read_json_bounded(
+        host,
+        &host.app_data(DESKTOP).join("config.json"),
+        16 * 1024 * 1024,
+    ) {
+        Answer::Found(config) if config.is_object() => config,
+        Answer::Missing => return Ok(None),
+        _ => return Err(unreadable()),
     };
-    let entries = cache.as_object().into_iter().flatten();
-    entries
+    let user = user_in(&config);
+    let Some(sealed) = config[CACHE]
+        .as_str()
+        .filter(|sealed| !sealed.trim().is_empty())
+    else {
+        return Ok(None);
+    };
+    let sealed = STANDARD.decode(sealed).map_err(|_| unreadable())?;
+    let opened = match host.unseal_safe_storage(DESKTOP, &sealed) {
+        Answer::Found(opened) => opened,
+        Answer::Failed => return Err(unreadable()),
+        Answer::Missing | Answer::Denied | Answer::Unsupported => return Ok(None),
+    };
+    let entries: serde_json::Map<String, Value> =
+        serde_json::from_str(&opened).map_err(|_| unreadable())?;
+
+    let mut tokens: Vec<SignIn> = entries.iter()
         .filter_map(|(key, entry)| {
             let (who, scopes) = key.strip_prefix("acct:")?.split_once(SERVICE)?;
             let (account, rest) = who.split_once('|')?;
+            if user.is_some_and(|user| account != user) {
+                return None;
+            }
             let organization = rest.split(':').nth(1)?;
             let expires = entry["expiresAt"].as_f64()? as i64;
             let token = entry["token"].as_str().filter(|token| !token.is_empty())?;
-            (scopes.split(' ').any(|scope| scope == "user:profile") && expires > now + 60_000)
+            scopes.split(' ').any(|scope| scope == "user:profile")
                 .then(|| SignIn {
                     id: format!("{key}@{expires}"),
                     token: token.into(),
@@ -73,12 +109,23 @@ fn sign_ins(host: &dyn Host, now: i64) -> Vec<SignIn> {
                     }),
                 })
         })
-        .collect()
-}
-
-/// Whether the desktop app keeps a token that may read the usage.
-pub(super) fn has_token(host: &dyn Host) -> bool {
-    !sign_ins(host, chrono::Utc::now().timestamp_millis()).is_empty()
+        .collect();
+    if tokens.is_empty() {
+        // A remembered account or a token without the quota scope does not
+        // offer a desktop quota reading.
+        return Ok(None);
+    }
+    let cutoff = chrono::Utc::now().timestamp_millis() + MIN_VALIDITY_MS;
+    tokens.retain(|sign_in| sign_in.expires > cutoff);
+    if tokens.is_empty() {
+        return Err(Unread::Failed(tr!(
+            "The Claude desktop app's sign-in token has expired or will expire soon. Open the Claude desktop app to renew it."
+        )));
+    }
+    Ok(Some(DesktopSignIn {
+        user: user.map(str::to_owned),
+        tokens,
+    }))
 }
 
 /// The plan limits of the account the desktop app last signed in to: in
@@ -89,21 +136,21 @@ pub(super) fn has_token(host: &dyn Host) -> bool {
 pub(super) fn from_token(
     host: &dyn Host,
     folder: &Folder,
+    desktop: &DesktopSignIn,
     last: &mut Last,
 ) -> Option<Result<Reading, Unread>> {
-    let now = chrono::Utc::now().timestamp_millis();
-    let user = desktop_user(host);
+    let user = desktop.user.as_deref();
     let cli = profile(host, folder);
-    let preferred = (cli["accountUuid"].as_str() == user.as_deref() && user.is_some())
-        .then(|| cli["organizationUuid"].as_str().map(str::to_owned))
+    let preferred = (cli["accountUuid"].as_str() == user && user.is_some())
+        .then(|| cli["organizationUuid"].as_str())
         .flatten();
-    let sign_in = sign_ins(host, now)
-        .into_iter()
-        .filter(|sign_in| user.as_deref().is_none_or(|user| sign_in.account == user))
+    let sign_in = desktop
+        .tokens
+        .iter()
         .filter(|sign_in| last.refused.as_deref() != Some(sign_in.id.as_str()))
         .max_by_key(|sign_in| {
             (
-                preferred.as_deref() == Some(sign_in.organization.as_str()),
+                preferred == Some(sign_in.organization.as_str()),
                 sign_in.profiled,
                 sign_in.expires,
             )
@@ -125,7 +172,7 @@ pub(super) fn from_token(
         Ok(limits) => limits,
         // Ended, or without the scope after all.
         Err(HttpFailure::Status(401 | 403)) => {
-            last.refused = Some(sign_in.id);
+            last.refused = Some(sign_in.id.clone());
             return None;
         }
         Err(failure) => return Some(Err(failure.unread())),
@@ -148,7 +195,7 @@ pub(super) fn from_token(
                 .ok()
                 .and_then(|profile| profile["account"]["email"].as_str().map(str::to_owned));
         }
-        let mut who = sign_in.plan;
+        let mut who = sign_in.plan.clone();
         who["accountUuid"] = json!(sign_in.account);
         who["organizationUuid"] = json!(sign_in.organization);
         who["emailAddress"] = json!(last.label);

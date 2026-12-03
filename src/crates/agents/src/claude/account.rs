@@ -12,7 +12,9 @@
 //! answer then, so the engine is not started for it. When every way fails,
 //! the record's windows stand in, as old as they are, and the failure stays
 //! what it was: a signed-out Claude Code is still told to sign in again.
-use super::desktop_usage::{desktop_is_claude_codes, from_desktop, with_desktop};
+use super::desktop_usage::{
+    desktop_is_another_account, desktop_is_claude_codes, from_desktop, with_desktop,
+};
 use super::engine_usage::{from_engine, EngineUnread};
 use super::quota_windows::{plan_reading, profile_plan, windows};
 use super::usage_record;
@@ -193,6 +195,21 @@ fn read_folder(host: &dyn Host, folder: &Folder) -> (Result<Reading, Unread>, bo
                 // record stands in for it only when it is the same account.
                 Some(Err(failure)) if desktop_is_claude_codes(host, folder) => {
                     kept(host, folder, failure)
+                }
+                // Another account's: opening the desktop app brings back its
+                // quota, not Claude Code's, so Claude Code's own sign-out
+                // stays the reason and the desktop's is added under it.
+                Some(Err(failure)) if installed && desktop_is_another_account(host, folder) => {
+                    let desktop = format!("Claude Desktop: {}", failure.reason());
+                    match kept(host, folder, Unread::SignedOut(reason)) {
+                        Ok(mut reading) => {
+                            append_notice(&mut reading, desktop);
+                            Ok(reading)
+                        }
+                        Err(signed_out) => {
+                            Err(signed_out.reworded(|reason| format!("{reason}\n{desktop}")))
+                        }
+                    }
                 }
                 // Read, but less often than Claude Code's own sign-in is:
                 // the user is told why, and what brings the usual pace back.
