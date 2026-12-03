@@ -1070,3 +1070,83 @@ fn a_session_opens_where_its_row_says_from_the_detail_too() {
         assert_eq!(detail["navigationTarget"], expected, "{source} detail");
     }
 }
+
+/// A Claude Code session the desktop app holds in tab `tab`, last active
+/// `days_ago`, started from tab `from` when given.
+fn desktop_tab_fixture(home: &Path, suffix: u8, days_ago: i64, from: Option<u8>) -> String {
+    let cli = format!("33333333-3333-4333-8333-{suffix:012}");
+    let tab = |suffix: u8| format!("local_44444444-4444-4444-8444-{suffix:012}");
+    let folder = home.join("Library/Application Support/Claude/claude-code-sessions/org/account");
+    fs::create_dir_all(&folder).unwrap();
+    let mut metadata = json!({"sessionId":tab(suffix),"cliSessionId":cli,"isArchived":false});
+    if let Some(from) = from {
+        metadata["spawnedFrom"] = json!({"sessionId":tab(from),"title":"x","sideSession":true});
+    }
+    fs::write(
+        folder.join(format!("{}.json", tab(suffix))),
+        metadata.to_string(),
+    )
+    .unwrap();
+    let root = home.join(".claude/projects/synthetic");
+    fs::create_dir_all(&root).unwrap();
+    let when = Utc::now() - chrono::Duration::days(days_ago);
+    let at = when.to_rfc3339();
+    let lines = [
+        json!({"sessionId":cli,"type":"user","uuid":format!("prompt{suffix}"),"timestamp":at,"entrypoint":"claude-desktop","isSidechain":false,"message":{"role":"user","content":"Synthetic task"}}),
+        json!({"sessionId":cli,"type":"assistant","uuid":format!("reply{suffix}"),"timestamp":at,"message":{"id":format!("reply{suffix}"),"role":"assistant","model":"synthetic-model","content":[{"type":"text","text":"Synthetic reply"}],"usage":{"input_tokens":10,"output_tokens":3}}}),
+    ];
+    let path = root.join(format!("{cli}.jsonl"));
+    fs::write(
+        &path,
+        lines
+            .iter()
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(when.into())
+        .unwrap();
+    cli
+}
+
+#[test]
+fn a_recent_list_brings_in_the_sessions_a_listed_session_started() {
+    let temp = tempfile::tempdir().unwrap();
+    let starter = desktop_tab_fixture(temp.path(), 1, 0, None);
+    let started = desktop_tab_fixture(temp.path(), 2, 11, Some(1));
+    let alone = desktop_tab_fixture(temp.path(), 3, 11, None);
+    let mut core = fixture(temp.path());
+    core.request("snapshot", json!({})).unwrap();
+    let listed = |core: &mut AgentHudCore, scope: &str| {
+        core.request("sessions", json!({"scope":scope,"rootsOnly":false}))
+            .unwrap()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["id"].as_str().unwrap().to_owned(),
+                    row["startedBy"].clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let recent = listed(&mut core, "recent");
+    let ids = recent.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>();
+    assert!(ids.contains(&starter.as_str()), "{recent:?}");
+    // Eleven days quiet, but its starter is in the window: it comes along.
+    assert!(
+        recent.contains(&(started.clone(), json!(starter))),
+        "{recent:?}"
+    );
+    // Eleven days quiet and on its own: still out of the window.
+    assert!(!ids.contains(&alone.as_str()), "{recent:?}");
+    let all = listed(&mut core, "all");
+    assert!(all.iter().any(|(id, _)| *id == alone), "{all:?}");
+}

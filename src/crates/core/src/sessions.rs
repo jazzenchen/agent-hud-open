@@ -5,6 +5,7 @@ use super::*;
 use std::hash::{Hash, Hasher};
 
 mod detail;
+mod families;
 mod list;
 
 /// A log as the session list shows it, before its head is written. The
