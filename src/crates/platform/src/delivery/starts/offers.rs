@@ -239,22 +239,12 @@ impl SessionStarts {
             .cloned()
     }
     /// How this host tells two spellings of one folder apart: its path with
-    /// every link followed, Windows' long-name prefix dropped, and no letter
-    /// case where the file system keeps none.
+    /// every link followed (a directory junction, a symbolic link), as the
+    /// file system itself compares folder names.
     fn folder_key(&self, folder: &str) -> Option<String> {
         let path = self.project_folder(folder)?;
         let path = path.canonicalize().unwrap_or(path);
-        let text = path.to_string_lossy();
-        let text = match text.strip_prefix(r"\\?\") {
-            Some(rest) if rest.len() > 2 && rest.as_bytes()[1] == b':' => rest,
-            _ => text.as_ref(),
-        };
-        let text = text.trim_end_matches(|letter| letter == '\\' || letter == '/');
-        Some(if cfg!(windows) {
-            text.replace('/', "\\").to_lowercase()
-        } else {
-            text.to_owned()
-        })
+        Some(crate::os::comparable_folder(&path.to_string_lossy()))
     }
     pub(super) fn written(&self, path: &Path) -> String {
         if path == self.config.home {

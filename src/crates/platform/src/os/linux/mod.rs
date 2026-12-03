@@ -28,6 +28,12 @@ pub(crate) const READS_PROCESS_ENVIRONMENT: bool = false;
 pub(crate) const MOVES_CLAUDE_JOBS: bool = false;
 /// Claude has no desktop app on this host to open a Project thread in.
 pub(crate) const OPENS_CLAUDE_PROJECTS: bool = false;
+/// `text` as this file system compares folder names: plain text, with no
+/// trailing separator, and letter case kept (a case-sensitive volume keeps
+/// two folders apart that differ in case only).
+pub(crate) fn comparable_folder(text: &str) -> String {
+    text.trim_end_matches('/').to_owned()
+}
 pub(crate) const VALIDATION: &str = "unverified";
 pub(crate) const PORTABLE_VALIDATION: &str = "unverified";
 /// The operating system whose facts the agents' descriptors give here.

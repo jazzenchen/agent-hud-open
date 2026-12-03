@@ -38,6 +38,12 @@ mod legacy_preferences;
 pub(crate) fn legacy_preferences() -> Option<serde_json::Value> {
     legacy_preferences::read()
 }
+/// `text` as this file system compares folder names: plain text, with no
+/// trailing separator. Letter case is kept: a case-sensitive volume keeps two
+/// folders apart that differ in case only.
+pub(crate) fn comparable_folder(text: &str) -> String {
+    text.trim_end_matches('/').to_owned()
+}
 pub(crate) const VALIDATION: &str = "macos-live-verified";
 pub(crate) const PORTABLE_VALIDATION: &str = "live-verified";
 /// The operating system whose facts the agents' descriptors give here.

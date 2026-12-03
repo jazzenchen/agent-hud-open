@@ -1130,7 +1130,10 @@ fn an_offered_folder_is_matched_by_another_spelling_of_it() {
             "{spelling} names the offered folder"
         );
     }
-    assert_eq!(starts.offered_named("", &[project.clone()]), None);
+    assert_eq!(
+        starts.offered_named("", std::slice::from_ref(&project)),
+        None
+    );
     assert_eq!(
         starts.offered_named(
             &fixture.home().join("elsewhere").to_string_lossy(),
@@ -1155,35 +1158,11 @@ fn a_start_takes_an_offered_folder_spelled_another_way() {
 }
 
 /// A directory junction (Windows, as a cloud drive's mirror folder is often
-/// reached) or a symbolic link (elsewhere) is that folder, not another one.
-#[test]
-fn a_folder_reached_through_a_link_is_the_folder_it_names() {
-    let fixture = StartFixture::new();
-    let starts = fixture.starts();
-    let project = fixture.home().join("project");
-    let link = fixture.home().join("link-to-project");
-    #[cfg(windows)]
-    let made = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(&link)
-        .arg(&project)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success());
-    #[cfg(unix)]
-    let made = std::os::unix::fs::symlink(&project, &link).is_ok();
-    assert!(
-        made,
-        "this machine cannot link a folder, so it cannot test one"
-    );
-    let offered = starts.written(&project);
-    let through = starts.written(&link);
-    assert_ne!(through, offered);
-    assert_eq!(
-        starts
-            .offered_named(&through, std::slice::from_ref(&offered))
-            .as_deref(),
-        Some(offered.as_str())
-    );
-}
+/// The folder reached through a link (a junction on Windows, a symbolic link
+/// elsewhere) is the folder it names, not another one.
+#[cfg(windows)]
+#[path = "tests/link_windows.rs"]
+mod link_test;
+#[cfg(unix)]
+#[path = "tests/link_unix.rs"]
+mod link_test;
