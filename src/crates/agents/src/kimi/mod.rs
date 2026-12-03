@@ -1,6 +1,7 @@
 //! Kimi.
 pub mod acp;
 pub mod hooks;
+pub mod kap;
 pub mod process;
 pub mod transcript;
 

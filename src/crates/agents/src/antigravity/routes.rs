@@ -21,6 +21,7 @@ pub static AGY: Route = Route {
     id: "agy",
     name: |_| "agy".to_owned(),
     recommended: true,
+    on_by_default: false,
     version: 2,
     summary: || tr!("New sessions, the model list, and the quota when you refresh."),
     notice: agy,
@@ -32,6 +33,7 @@ pub static LANGUAGE_SERVER: Route = Route {
     id: "languageServer",
     name: |language| tr_in(language, "Antigravity's local language server"),
     recommended: false,
+    on_by_default: false,
     version: 2,
     summary: || {
         tr!("Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.")

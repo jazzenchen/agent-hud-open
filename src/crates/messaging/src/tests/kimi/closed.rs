@@ -332,12 +332,8 @@ fn an_agent_is_offered_no_start_and_gets_none() {
     assert_eq!(list["startFolders"]["kimi"], Value::Null);
     let refused = world.call(caller, "start_session", start.clone());
     assert_eq!(refused["delivered"], false, "{refused}");
-    let rule = words::closed(
-        Language::En,
-        delivery::Why::Rule(Basis::Unclear),
-        Use::Starts,
-        "kimi",
-    );
+    // Off until the person turns on Kimi Code's KAP route.
+    let rule = words::closed(Language::En, delivery::Why::Off, Use::Starts, "kimi");
     assert_eq!(refused["reason"], rule);
     assert_eq!(world.messaging.journal.messages().count(), 0);
     assert!(fake.log().is_empty(), "{:?}", fake.log());

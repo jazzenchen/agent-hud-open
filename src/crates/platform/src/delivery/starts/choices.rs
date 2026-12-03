@@ -100,8 +100,9 @@ impl SessionStarts {
             Provider::Codex => codex::MODEL_AT_START && !desktop,
             Provider::Claude => !desktop,
             Provider::Antigravity | Provider::DeepSeek => true,
-            // Its ACP server takes a model before the first prompt.
-            Provider::Kimi => provider.over_acp(),
+            // Its ACP server takes a model before the first prompt; over KAP
+            // it starts in its own.
+            Provider::Kimi => self.kap_drives(provider).is_none() && provider.over_acp(),
             _ => false,
         }
     }
@@ -138,7 +139,7 @@ impl SessionStarts {
                 vec![level("read-only", "Read Only"), level("auto", "Auto")]
             }
             // Kimi Code's modes over ACP; YOLO approves everything.
-            Provider::Kimi if provider.over_acp() => vec![
+            Provider::Kimi if self.kap_drives(provider).is_none() && provider.over_acp() => vec![
                 level("default", "Default"),
                 level("plan", "Plan"),
                 level("auto", "Auto"),

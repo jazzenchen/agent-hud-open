@@ -5,8 +5,9 @@
 //! asks the rules changes.
 //!
 //! The saved choice (`SETTING`) holds the version of the notice the person
-//! agreed to. A missing one, one for another version and one for a route
-//! that is gone all count as off. Agent HUD's Settings alone saves it
+//! agreed to. One for another version and one for a route that is gone count
+//! as off, and so does a missing one, but for a route on by default
+//! (`Route::on_by_default`), which only a saved choice turns off. Agent HUD's Settings alone saves it
 //! (`Runtime::set_agent_route`), never a general settings request.
 use crate::l10n::Language;
 use serde::Serialize;
@@ -25,6 +26,10 @@ pub struct Route {
     pub name: fn(Language) -> String,
     /// The one Agent HUD recommends, where there are several.
     pub recommended: bool,
+    /// On until the person turns it off, where nothing is saved for its
+    /// agent; turning it off is saved as `{"route": null}`. Only an agent
+    /// with one route has one that is on by default.
+    pub on_by_default: bool,
     /// The notice's version: raised when its text changes in substance, so
     /// the person is asked again.
     pub version: u64,
@@ -75,9 +80,10 @@ impl Point {
 }
 
 /// Every route, in the order Settings offers them.
-pub static ROUTES: [&Route; 2] = [
+pub static ROUTES: [&Route; 3] = [
     &crate::antigravity::routes::AGY,
     &crate::antigravity::routes::LANGUAGE_SERVER,
+    &crate::kimi::kap::KAP,
 ];
 
 /// `agent`'s routes; none for an agent that has no such choice.
@@ -97,11 +103,13 @@ pub fn outdated(setting: &Value, agent: &str) -> Option<&'static Route> {
     (saved["notice"].as_u64() != Some(route.version)).then_some(route)
 }
 
-/// The routes a `SETTING` value turns on.
+/// The routes a `SETTING` value turns on, those on by default included
+/// while nothing is saved for their agent.
 pub fn confirmed(setting: &Value) -> Vec<&'static Route> {
     let on = |route: &&'static Route| {
         let saved = &setting[route.agent];
-        saved["route"] == route.id && saved["notice"].as_u64() == Some(route.version)
+        (route.on_by_default && saved.is_null())
+            || (saved["route"] == route.id && saved["notice"].as_u64() == Some(route.version))
     };
     ROUTES.into_iter().filter(on).collect()
 }
@@ -120,6 +128,10 @@ pub fn choose(
     }
     let mut next = setting.as_object().cloned().unwrap_or_default();
     match route {
+        // Off stays off, also where a route is on by default.
+        None if offered(agent).any(|route| route.on_by_default) => {
+            next.insert(agent.into(), json!({"route": null}));
+        }
         None => {
             next.remove(agent);
         }

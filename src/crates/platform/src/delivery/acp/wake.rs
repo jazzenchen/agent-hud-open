@@ -80,7 +80,12 @@ impl LocalClients {
     /// planning a wake and listing sessions ask this, and `wake`, the one way
     /// for a message to get there, asks it again right before it claims the
     /// message. A rule only closes: none proves anything of a session.
+    /// Over KAP (`LocalClients::with_kap`) any session of the client will
+    /// do: its server says itself when another process holds one.
     pub fn may_wake(&self, provider: Provider, session: &str, prompted: &Prompted, by: By) -> bool {
+        if let Some(kap) = self.kap_drives(provider) {
+            return !self.wake_closed(provider, by) && kap.ready();
+        }
         let client = self.proven_client(provider, session, prompted);
         provider.abilities_of(client).idle == Idle::Acp
             && !self.wake_closed(provider, by)
@@ -120,9 +125,33 @@ impl LocalClients {
         folder: &Path,
         prompted: &Prompted,
     ) -> Result<Receipt> {
+        if let Some(kap) = self.kap_drives(provider).cloned() {
+            // No folder: Kimi's server opens the session where it is kept.
+            let send = |text: &str| {
+                let sent = kap.send(session, request_id, text);
+                sent.map(|_| ()).map_err(crate::delivery::kap::as_acp)
+            };
+            return self.hand_over(provider, (session, request_id), prompted, false, send);
+        }
         let acp = self
             .drives(provider)
-            .ok_or_else(|| Failure::Unsupported("No ACP server drives this client".into()))?;
+            .ok_or_else(|| Failure::Unsupported("No ACP server drives this client".into()))?
+            .clone();
+        let send = |text: &str| acp.send(provider, session, folder, text);
+        self.hand_over(provider, (session, request_id), prompted, true, send)
+    }
+
+    /// Claims the waiting message `request_id`, sends it with `send`, and
+    /// says what became of it. `over_acp` notes the turn as Agent HUD's own
+    /// over ACP (`Event::Sent`), which only ACP's proof of a session reads.
+    fn hand_over(
+        &self,
+        provider: Provider,
+        (session, request_id): (&str, &str),
+        prompted: &Prompted,
+        over_acp: bool,
+        send: impl FnOnce(&str) -> std::result::Result<(), AcpError>,
+    ) -> Result<Receipt> {
         let key = hook_session_key(provider, session)
             .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
         let gate = self.gate(provider, session);
@@ -149,7 +178,7 @@ impl LocalClients {
         };
         // It is claimed, and nothing has gone to the agent: this is the last
         // place where refusing can still put it back, as `back` does below.
-        let sent = acp.send(provider, session, folder, &text);
+        let sent = send(&text);
         let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
         let back = |reason: String| match channel.put_back(&key, request_id) {
             Ok(()) => (DeliveryState::Waiting, Some(reason)),
@@ -160,7 +189,9 @@ impl LocalClients {
             Ok(()) => {
                 // Only the file's own note of it: the receipt says it too.
                 let _ = channel.started(&key, request_id, SystemTime::now());
-                self.note_acp(provider, session, Event::Sent);
+                if over_acp {
+                    self.note_acp(provider, session, Event::Sent);
+                }
                 (DeliveryState::Started, None)
             }
             Err(AcpError::Uncertain(_)) => {

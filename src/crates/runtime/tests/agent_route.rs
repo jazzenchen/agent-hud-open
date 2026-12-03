@@ -57,9 +57,12 @@ fn only_settings_turns_a_route_on_and_every_check_follows_it() {
     let mut unread = on.clone();
     unread["notice"] = json!(agy["version"].as_u64().unwrap() + 1);
     assert!(runtime.set_agent_route(&unread).is_err());
-    assert!(route::all_on().is_empty() && !open(Use::Starts));
+    assert!(antigravity_off() && !open(Use::Starts));
 
     let snapshot = runtime.set_agent_route(&on).unwrap();
+    // Kimi Code's KAP route is on too, with nothing saved for it.
+    let kap = |r: &&route::Route| (r.agent, r.id) == ("kimi", "kap");
+    assert!(route::all_on().iter().any(kap));
     assert!(open(Use::Starts) && open(Use::Models) && open(Use::QuotaCommand));
     assert!(!open(Use::LocalService) && !open(Use::Messages) && !open(Use::Requests));
     let (can, closed) = features(&snapshot);
@@ -100,5 +103,12 @@ fn only_settings_turns_a_route_on_and_every_check_follows_it() {
     runtime
         .set_agent_route(&json!({"agent": "antigravity", "route": null}))
         .unwrap();
-    assert!(route::all_on().is_empty() && !open(Use::Starts));
+    assert!(antigravity_off() && !open(Use::Starts));
+}
+
+/// No route of Antigravity's is on; Kimi Code's is on by default and stays.
+fn antigravity_off() -> bool {
+    route::all_on()
+        .iter()
+        .all(|route| route.agent != "antigravity")
 }

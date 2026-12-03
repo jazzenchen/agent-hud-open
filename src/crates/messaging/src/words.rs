@@ -11,6 +11,8 @@ mod delivery;
 pub use delivery::*;
 mod follow_up;
 pub use follow_up::*;
+mod kap;
+pub use kap::*;
 mod held;
 pub use held::*;
 mod models;

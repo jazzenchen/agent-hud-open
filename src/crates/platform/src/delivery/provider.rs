@@ -105,6 +105,14 @@ impl Provider {
     pub fn over_acp(self) -> bool {
         self.abilities().idle == Idle::Acp
     }
+    /// Whether Agent HUD reaches the client's sessions through its own KAP
+    /// server (`delivery::kap`), into any idle session and to start one,
+    /// where it has that driver: Kimi Code's desktop app and `kimi web`
+    /// serve the command line's sessions too. Kimi is then never driven over
+    /// ACP.
+    pub fn over_kap(self) -> bool {
+        self == Self::Kimi
+    }
     /// Whether the session takes a message through Agent HUD's hook channel:
     /// its own stop hook, or Agent HUD's observer in the client.
     pub fn uses_hook_channel(self) -> bool {

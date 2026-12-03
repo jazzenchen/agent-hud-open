@@ -159,16 +159,21 @@ static CLOSED: [Closed; 5] = [
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
         checked: "2026-12-01",
     },
-    // Its stop hook still hands messages over when a turn ends.
+    // Kimi documents its KAP server for other agents, and its community
+    // guidelines keep subscriptions for personal interactive use without
+    // saying whether that covers turns another agent starts. So waking and
+    // starting are the person's choice, through that server alone (its route
+    // and notice): Kimi's ACP server opens nothing. Its stop hook still hands
+    // messages over when a turn ends.
     Closed {
         agent: crate::kimi::AGENT.id,
         uses: &[Use::Wake, Use::Starts],
         by: &[By::Agent],
         basis: Basis::Unclear,
-        opened_by: &[],
-        policy: "https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html",
+        opened_by: &[&crate::kimi::kap::KAP],
+        policy: crate::kimi::kap::GUIDELINES,
         about: None,
-        checked: "2026-11-30",
+        checked: "2026-12-03",
     },
 ];
 
@@ -329,6 +334,17 @@ mod tests {
         let kimi = Access::with_route(Some(&AGY));
         assert!(kimi.closed("kimi", Use::Starts, By::Agent).is_some());
         assert_eq!(kimi.route("kimi"), None);
+        // Kimi Code's KAP server opens its wakes and starts, and nothing of
+        // Antigravity's.
+        let kap = Access::with_route(Some(&crate::kimi::kap::KAP));
+        for what in USES {
+            assert!(kap.closed("kimi", what, By::Agent).is_none(), "{what:?}");
+        }
+        assert_eq!(open(kap), []);
+        let rule = Access::BUILT_IN
+            .closed("kimi", Use::Wake, By::Agent)
+            .unwrap();
+        assert_eq!(Access::with_route(None).why(rule), Why::Off);
     }
 
     #[test]

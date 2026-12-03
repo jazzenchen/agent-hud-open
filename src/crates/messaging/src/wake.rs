@@ -1,5 +1,6 @@
 //! A queued message to an idle session Agent HUD may open over its client's
-//! ACP server (`LocalClients::may_wake`): rather than wait for the session's
+//! own server, Kimi Code's KAP server or an ACP server
+//! (`LocalClients::may_wake`): rather than wait for the session's
 //! next turn to end, it goes in at once (`LocalClients::wake`). Who asked for
 //! it, as its own file says, is part of that: where Agent HUD has closed
 //! waking to them, it waits for its stop hook, as if there were no wakes. The
@@ -86,7 +87,7 @@ impl Messaging {
             .filter(queued)
             .filter_map(|message| {
                 let provider = Provider::parse(&message.to.client)
-                    .filter(|provider| self.clients.wakes_over_acp(*provider))?;
+                    .filter(|provider| self.clients.wakes_idle_now(*provider))?;
                 let (session, request) = (&message.to.session_id, &message.request_id);
                 let by = self.clients.asked_by(provider, session, request);
                 (!self.clients.wake_closed(provider, by)).then_some((message, by))
@@ -170,8 +171,16 @@ impl Messaging {
         language: Language,
         delivered_to: &Delivered,
     ) -> Value {
-        let name = acp::name(provider(&woken.to.client));
-        let failed = |reason: &str| words::acp_failed(language, name, &plain(reason));
+        let provider = provider(&woken.to.client);
+        let over_kap = self.clients.over_kap(provider);
+        let name = match over_kap {
+            true => agent_hud_platform::delivery::kap::name(provider),
+            false => acp::name(provider),
+        };
+        let failed = |reason: &str| match over_kap {
+            true => words::kap_failed(language, &plain(reason)),
+            false => words::acp_failed(language, name, &plain(reason)),
+        };
         let (mut tried, mut in_use) = (true, false);
         // None: what the channel says of it stands.
         let (state, reason) = match delivered_to {
