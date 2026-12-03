@@ -248,6 +248,13 @@ impl Messaging {
                 now,
             )));
         }
+        // A read_message the relay gave up on reads nothing when it comes
+        // late: what it claimed would reach nobody.
+        if let Some(call) = call.filter(|_| name == "read_message") {
+            if self.given_up.iter().any(|given_up| given_up == call) {
+                return Err(GAVE_UP.into());
+            }
+        }
         if let Some(call) = call.filter(|_| matches!(name, "send_message" | "start_session")) {
             if self.given_up.iter().any(|given_up| given_up == call) {
                 return Err(GAVE_UP.into());

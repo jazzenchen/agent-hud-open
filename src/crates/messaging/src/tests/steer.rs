@@ -899,6 +899,38 @@ fn a_send_past_the_hooks_is_never_left_for_them() {
     assert_eq!(steers.read(CODEX, Some("t1"), None).len(), 1);
 }
 
+/// "Steer into a running turn: always" where only Codex's hooks take a
+/// steer: a message the agent left queued is never left for the hooks, where
+/// a turn that ends unread would lose it, but queued as the setting promises.
+#[test]
+fn always_queues_what_only_the_hooks_would_take() {
+    let (mut world, steers, _lock) = hooked_codex(Some("t1"));
+    world.snapshot["settings"]["agentMessagesSteer"] = json!("always");
+    assert_eq!(listed(&mut world, CODEX)["steerable"], true);
+    let sent = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"to":CODEX,"text":"The API is v2 now."}),
+    );
+    assert_eq!(sent["state"], "queued", "{sent}");
+    assert!(steers.read(CODEX, Some("t1"), None).is_empty());
+    let message = world.messaging.journal.messages().last().unwrap().clone();
+    assert!(!message.steer_waits);
+    let operations = world
+        .codex
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| request.operation)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        operations.last(),
+        Some(&Operation::Enqueue),
+        "{operations:?}"
+    );
+}
+
 /// With client hooks turned off, a hook still waiting beside a turn is told
 /// of nothing new: nothing is left for it.
 #[test]
@@ -981,4 +1013,25 @@ fn a_read_whose_answer_was_lost_gives_the_same_messages_again() {
     let params = json!({"name":"call_result","call":"r-unknown",
         "caller":{"client":"codex","sessionId":CODEX,"turnId":"t1"}});
     assert_eq!(world.raw_params(&params)["found"], false);
+    // A read the relay gave up on, that comes after: it claims nothing.
+    steer_codex(&mut world, "Third.");
+    let late = json!({"name":"read_message","arguments":{},"call":"r-unknown",
+        "caller":{"client":"codex","sessionId":CODEX,"turnId":"t1"}});
+    let refused = {
+        let World {
+            messaging,
+            transcripts,
+            snapshot,
+            ..
+        } = &mut world;
+        let query = transcripts.query();
+        let host = Host {
+            snapshot,
+            query: &query,
+            conversations: None,
+        };
+        messaging.call(&late, &host, 1_792_600_000_000).is_err()
+    };
+    assert!(refused);
+    assert!(texts(&read_named(&mut world, "r-3"))[0].contains("Third."));
 }
