@@ -129,10 +129,32 @@ export default function SessionStatistics({
     list: listRows,
   } = sessionColumns(width, Boolean(selectedId), Boolean(pick));
   const split = layout !== "one";
-  // One column at a time scrolls the window: a pick opens at its top.
+  // One column at a time scrolls inside its section: a pick opens at its top.
   useEffect(() => {
-    if (active && !split && pick) document.scrollingElement?.scrollTo(0, 0);
+    if (active && !split && pick) ref.current?.scrollTo(0, 0);
   }, [split, pick?.kind, pick?.id]);
+  // Give the active scroll container focus when Sessions opens so Page Down
+  // and Space scroll immediately without clicking into the page first.
+  useEffect(() => {
+    if (!active) return;
+    const section = ref.current;
+    if (!section) return;
+    const focused = document.activeElement;
+    if (focused && section.contains(focused)) return;
+    if (
+      focused instanceof HTMLElement &&
+      focused.closest('[role="tablist"]') &&
+      focused.matches(":focus-visible")
+    ) {
+      return;
+    }
+    const target = split
+      ? section.querySelector<HTMLElement>(
+          ".session-statistics-list-column, .session-statistics-detail-column",
+        )
+      : section;
+    target?.focus({ preventScroll: true });
+  }, [active, split]);
   const open = (id: string) => actionRef.current("open_session", { id });
 
   const listColumn = (
@@ -148,7 +170,7 @@ export default function SessionStatistics({
         onQuery={setQuery}
         page={list.page}
         theme={theme}
-        stickyTop={split ? 0 : 44}
+        stickyTop={0}
       />
       <SessionList
         list={list}
@@ -181,7 +203,7 @@ export default function SessionStatistics({
       {(listHidden || parent) && (
         <SessionBackBar
           label={parent?.title ?? t("All sessions")}
-          top={split ? 0 : 44}
+          top={0}
           onBack={() =>
             parent ? show(parent.id) : split ? setPick(null) : show(null)
           }

@@ -50,6 +50,22 @@ export function StatisticsWindow({
   const { language } = useFormat();
   const [statisticsTab, setStatisticsTab] = useState("tokens");
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [usageScroller, setUsageScroller] = useState<HTMLDivElement | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!windowActive || !usageScroller || statisticsTab !== "tokens") return;
+    const focused = document.activeElement;
+    if (focused && usageScroller.contains(focused)) return;
+    if (
+      focused instanceof HTMLElement &&
+      focused.closest('[role="tablist"]') &&
+      focused.matches(":focus-visible")
+    ) {
+      return;
+    }
+    usageScroller.focus({ preventScroll: true });
+  }, [windowActive, usageScroller, statisticsTab]);
   useEffect(() => {
     setSelectedSession(null);
   }, [demo]);
@@ -117,9 +133,16 @@ export function StatisticsWindow({
         {snapshot ? (
           <ViewErrorBoundary onReset={() => setSelectedSession(null)}>
             <Suspense
-              fallback={statisticsTab === "tokens" ? placeholder : null}
+              fallback={
+                statisticsTab === "tokens" ? (
+                  <div className="statistics-scroll">{placeholder}</div>
+                ) : null
+              }
             >
               <div
+                ref={setUsageScroller}
+                className="statistics-scroll"
+                tabIndex={-1}
                 style={{
                   display: statisticsTab === "tokens" ? "block" : "none",
                 }}
@@ -136,8 +159,9 @@ export function StatisticsWindow({
                 />
               </div>
               <div
+                className="statistics-body"
                 style={{
-                  display: statisticsTab === "sessions" ? "block" : "none",
+                  display: statisticsTab === "sessions" ? "flex" : "none",
                 }}
               >
                 <SessionStatistics
@@ -152,19 +176,21 @@ export function StatisticsWindow({
             </Suspense>
           </ViewErrorBoundary>
         ) : !error && statisticsTab === "tokens" ? (
-          placeholder
+          <div className="statistics-scroll">{placeholder}</div>
         ) : (
-          <LoadingState
-            label={
-              error
-                ? t("Couldn’t read local activity")
-                : t("Reading local activity…")
-            }
-            failed={!!error}
-            detail={error}
-            retryLabel={t("Retry")}
-            onRetry={() => void refresh()}
-          />
+          <div className="statistics-scroll">
+            <LoadingState
+              label={
+                error
+                  ? t("Couldn’t read local activity")
+                  : t("Reading local activity…")
+              }
+              failed={!!error}
+              detail={error}
+              retryLabel={t("Retry")}
+              onRetry={() => void refresh()}
+            />
+          </div>
         )}
         <Toaster theme={theme} />
       </div>
