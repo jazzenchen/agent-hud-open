@@ -40,6 +40,8 @@ pub(crate) const READS_PROCESS_ENVIRONMENT: bool = false;
 pub(crate) const MOVES_CLAUDE_JOBS: bool = false;
 /// Claude Desktop's Project thread links are unverified here.
 pub(crate) const OPENS_CLAUDE_PROJECTS: bool = false;
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) use files::stand_in_executable;
 pub(crate) use files::{
     hook_configuration, hook_text, owned_by_user, owner_only, private_append, private_directory,
     private_file, read_stdin, small_file, user_transcript,

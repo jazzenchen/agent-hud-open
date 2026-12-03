@@ -161,3 +161,11 @@ fn hook_command(executable: &Path, flag: &str, source: &str) -> String {
         source
     )
 }
+
+/// Writes a stand-in for a command line that tests name but never run,
+/// runnable by this user (0700).
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) fn stand_in_executable(path: &Path) -> io::Result<()> {
+    fs::write(path, b"stand-in, never run")?;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+}
