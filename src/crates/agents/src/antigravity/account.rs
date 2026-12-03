@@ -189,7 +189,9 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                     partial = true;
                 }
             }
-            Err(error) if reading.account.is_none() => return Err(error.into()),
+            // A local service that is not there yet (or dropped the call)
+            // passes by itself: it is not a sign-in problem.
+            Err(error) if reading.account.is_none() => return Err(Unread::transient(error)),
             Err(_) => partial = true,
         }
     }
@@ -199,9 +201,9 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                 return cli;
             }
         }
-        return Err(
-            tr!("No authenticated already-running Antigravity service is available").into(),
-        );
+        return Err(Unread::transient(tr!(
+            "No authenticated already-running Antigravity service is available"
+        )));
     }
     // The CLI, though it is not running: the account its saved sign-in names.
     if let Some(email) = open(Use::SavedSignIn).then(|| cli_email(host)).flatten() {
