@@ -68,7 +68,7 @@ pub(crate) fn models(config: &StartConfig) -> Result<models::Models> {
         .codex_queue()
         .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
     let mut server = process::StdioServer::open(
-        &route.executable,
+        &route.program()?,
         &config.codex_data,
         &route.environment,
         Duration::from_secs(20),

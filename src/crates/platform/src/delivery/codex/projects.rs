@@ -31,7 +31,7 @@ pub(crate) fn projects(config: &StartConfig) -> Result<Vec<Project>> {
         .codex_queue()
         .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
     let mut server = process::StdioServer::open(
-        &route.executable,
+        &route.program()?,
         &config.codex_data,
         &route.environment,
         Duration::from_secs(5),
