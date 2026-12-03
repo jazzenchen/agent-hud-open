@@ -4,6 +4,8 @@ use super::{Environment, ProcessInfo};
 mod files;
 pub(crate) mod folders;
 mod pids;
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) use files::stand_in_executable;
 pub(crate) use files::{
     hook_configuration, hook_text, owned_by_user, owner_only, private_append, private_directory,
     private_file, read_stdin, small_file, user_transcript,

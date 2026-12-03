@@ -176,8 +176,16 @@ impl StartFixture {
             .unwrap(),
         )
         .unwrap();
+        // Codex is looked for again when its path is gone, which would find
+        // whatever this computer has; a stand-in keeps the fixture's own.
+        let codex = Self::codex_at(&root);
+        crate::os::private_directory(codex.parent().unwrap()).unwrap();
+        crate::os::stand_in_executable(&codex).unwrap();
         let fake = Arc::new(FakeClaude::new(home.join(".claude")));
         Self { root, fake }
+    }
+    fn codex_at(root: &std::path::Path) -> PathBuf {
+        root.join(format!("bin/codex{}", std::env::consts::EXE_SUFFIX))
     }
     pub fn home(&self) -> PathBuf {
         self.root.join("home")
@@ -192,7 +200,7 @@ impl StartFixture {
             codex_data: self.home().join(".codex"),
             // Never executed: the fake runner answers instead.
             claude_executable: Some(self.root.join("bin/claude")),
-            codex_executable: Some(self.root.join("bin/codex")),
+            codex_executable: Some(Self::codex_at(&self.root)),
             antigravity_executable: None,
             claude_desktop: false,
             codex_desktop: false,
