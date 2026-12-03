@@ -71,7 +71,7 @@ export function HUDSection({
       </Row>
       {config.mode === "simple" && (
         <>
-          {slider("simpleSize", t("Size"), 20, 60, 1, pt)}
+          {slider("simpleSize", t("Size"), 12, 60, 1, pt)}
           {slider(
             "simpleGapScale",
             t("Logo spacing"),

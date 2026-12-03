@@ -126,9 +126,16 @@ export function isWholeRing(arc: Pick<UsageArc, "start" | "end">): boolean {
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** A Simple mark's ring box at `size`: the ring is the mark, its rings stay
- * outside the 55% a logo takes, and two segments are 1.5 pt apart at 22 pt. */
+ * outside the 55% a logo takes, and two segments are 1.5 pt apart at 22 pt.
+ * A ring is never more than a fifth of the mark, so a small mark keeps its
+ * logo; from 20 pt up every ring width fits. */
 export function simpleRingSpec(size: number, width: number): RingSpec {
-  return { size, width, hole: size * 0.55, gap: Math.max(1, size * 0.068) };
+  return {
+    size,
+    width: Math.min(width, size / 5),
+    hole: size * 0.55,
+    gap: Math.max(1, size * 0.068),
+  };
 }
 
 /** The logo a Simple mark keeps inside `arcs`: 55% of the mark, smaller where

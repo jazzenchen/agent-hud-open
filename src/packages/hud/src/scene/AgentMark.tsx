@@ -20,7 +20,7 @@ import { MarkBars, MarkRing, markItems } from "../usage-meter/mark-usage";
 import { compactMark } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 
-const clampedSize = (size: number) => Math.max(20, Math.min(60, size));
+const clampedSize = (size: number) => Math.max(12, Math.min(60, size));
 
 /** One agent's mark on a dock: its bot or logo, with its usage as rings,
  * bars or a number in Simple mode, and a dot while it waits for an answer.

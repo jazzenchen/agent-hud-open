@@ -70,7 +70,7 @@ export function dockEnds(
   const thick = notch
     ? clamp(strip.height - 12, 18, 26)
     : metrics.mark +
-      2 * Math.max(3, Math.round(clamp(config.simpleSize, 20, 60) * 0.18));
+      2 * Math.max(3, Math.round(clamp(config.simpleSize, 12, 60) * 0.18));
   // Each end is a circle as thick as the dock.
   const length = { head: thick, held: thick, tail: thick, clip: thick };
   // The circle's place across the dock: centred on the dock's own band, or

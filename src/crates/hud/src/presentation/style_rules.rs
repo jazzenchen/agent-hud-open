@@ -47,7 +47,7 @@ const FIELDS: &[Field] = &[
         name: "simpleSize",
         stored: "simpleSize",
         modes: &["simple"],
-        range: Some((20., 60.)),
+        range: Some((12., 60.)),
     },
     Field {
         name: "simpleGap",
