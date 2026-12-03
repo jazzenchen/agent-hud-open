@@ -1157,7 +1157,6 @@ fn a_start_takes_an_offered_folder_spelled_another_way() {
     assert_eq!(receipt.session_id.as_deref(), Some(SESSION));
 }
 
-/// A directory junction (Windows, as a cloud drive's mirror folder is often
 /// The folder reached through a link (a junction on Windows, a symbolic link
 /// elsewhere) is the folder it names, not another one.
 #[cfg(windows)]
