@@ -4,7 +4,11 @@ use crate::antigravity::routes::{AGY, LANGUAGE_SERVER};
 const ANTIGRAVITY: &str = "antigravity";
 
 fn chosen(route: &str, notice: Value) -> Value {
-    json!({ ANTIGRAVITY: {"route": route, "notice": notice} })
+    chosen_for(ANTIGRAVITY, route, notice)
+}
+
+fn chosen_for(agent: &str, route: &str, notice: Value) -> Value {
+    json!({ agent: {"route": route, "notice": notice} })
 }
 
 #[test]
@@ -20,23 +24,62 @@ fn nothing_saved_or_readable_turns_a_route_on() {
         chosen("agy", json!("1")),
         chosen("acp", json!(1)),
         json!({"kimi": {"route": "agy", "notice": 1}}),
+        json!({"kimi": {"route": "acp", "notice": 1}}),
     ] {
-        assert!(confirmed(&setting).is_empty(), "{setting}");
+        // Only a route on by default, while nothing is saved for its agent.
+        let defaults = ROUTES
+            .into_iter()
+            .filter(|route| route.on_by_default && setting[route.agent].is_null())
+            .collect::<Vec<_>>();
+        assert_eq!(confirmed(&setting), defaults, "{setting}");
     }
+}
+
+/// The routes `setting` turns on for `agent` alone.
+fn of(setting: &Value, agent: &str) -> Vec<&'static Route> {
+    confirmed(setting)
+        .into_iter()
+        .filter(|route| route.agent == agent)
+        .collect()
+}
+
+/// Kimi Code's KAP route is on until the person turns it off, and off stays
+/// saved; turning it on again takes the notice, as any route's does.
+#[test]
+fn a_route_on_by_default_stays_off_once_turned_off() {
+    use crate::kimi::kap::KAP;
+    let on_by_default = ROUTES.into_iter().filter(|route| route.on_by_default);
+    assert_eq!(on_by_default.collect::<Vec<_>>(), [&KAP]);
+    assert_eq!(of(&json!({}), "kimi"), [&KAP]);
+    let off = choose(&json!({}), "kimi", None, None).unwrap();
+    assert_eq!(off, json!({"kimi": {"route": null}}));
+    assert!(of(&off, "kimi").is_empty());
+    assert_eq!(outdated(&off, "kimi"), None);
+    assert!(choose(&off, "kimi", Some("kap"), None).is_err());
+    let on = choose(&off, "kimi", Some("kap"), Some(KAP.version)).unwrap();
+    assert_eq!(of(&on, "kimi"), [&KAP]);
+    // Antigravity's routes stay off until chosen.
+    assert!(of(&json!({}), ANTIGRAVITY).is_empty());
+    assert_eq!(
+        choose(&json!({}), ANTIGRAVITY, None, None).unwrap(),
+        json!({})
+    );
 }
 
 #[test]
 fn only_the_notices_own_version_turns_its_route_on() {
     for route in ROUTES {
-        let now = chosen(route.id, json!(route.version));
-        assert_eq!(confirmed(&now), [route]);
-        assert_eq!(outdated(&now, ANTIGRAVITY), None);
+        let now = chosen_for(route.agent, route.id, json!(route.version));
+        assert_eq!(of(&now, route.agent), [route]);
+        assert_eq!(outdated(&now, route.agent), None);
         for other in [route.version - 1, route.version + 1] {
-            let setting = chosen(route.id, json!(other));
-            assert!(confirmed(&setting).is_empty(), "{setting}");
-            assert_eq!(outdated(&setting, ANTIGRAVITY), Some(route));
+            let setting = chosen_for(route.agent, route.id, json!(other));
+            assert!(of(&setting, route.agent).is_empty(), "{setting}");
+            assert_eq!(outdated(&setting, route.agent), Some(route));
         }
     }
+    // One agent's route is no other's.
+    assert!(of(&chosen("kap", json!(1)), ANTIGRAVITY).is_empty());
     assert_eq!(outdated(&json!({}), ANTIGRAVITY), None);
 }
 
@@ -52,7 +95,7 @@ fn a_choice_needs_the_current_notice_and_replaces_the_last_one() {
     assert!(choose(&off, "claude", None, None).is_err());
 
     let agy = choose(&off, ANTIGRAVITY, Some("agy"), version).unwrap();
-    assert_eq!(confirmed(&agy), [&AGY]);
+    assert_eq!(of(&agy, ANTIGRAVITY), [&AGY]);
     let server = choose(
         &agy,
         ANTIGRAVITY,
@@ -60,7 +103,7 @@ fn a_choice_needs_the_current_notice_and_replaces_the_last_one() {
         Some(LANGUAGE_SERVER.version),
     )
     .unwrap();
-    assert_eq!(confirmed(&server), [&LANGUAGE_SERVER]);
+    assert_eq!(of(&server, ANTIGRAVITY), [&LANGUAGE_SERVER]);
     assert_eq!(choose(&server, ANTIGRAVITY, None, None).unwrap(), off);
 }
 
@@ -110,6 +153,7 @@ fn a_notices_text_is_the_one_its_version_stands_for() {
         [
             ("agy", 2, "66d233e27a36ccfb".into()),
             ("languageServer", 2, "73e700e50ec147a8".into()),
+            ("kap", 1, "57ba3757c746a0cd".into()),
         ]
     );
 }

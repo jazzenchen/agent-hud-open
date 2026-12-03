@@ -192,6 +192,11 @@ impl SessionStarts {
             Provider::DeepSeek => self.start_deepseek(&folder, &request),
             Provider::Pi => self.start_pi(&folder, &request),
             Provider::OpenCode => self.start_opencode(&folder, &request),
+            provider if self.kap_drives(provider).is_some() => {
+                let kap = self.kap_drives(provider).cloned();
+                let kap = kap.ok_or_else(|| Failure::Unavailable("Kimi Code".into()))?;
+                self.start_over_kap(&kap, &folder, &request)
+            }
             provider if provider.over_acp() => self.start_over_acp(&folder, &request),
             Provider::Cursor
             | Provider::Trae

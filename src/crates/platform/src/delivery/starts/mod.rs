@@ -26,6 +26,7 @@ mod codex_host;
 mod codex_host;
 mod commands;
 mod handoff;
+mod kap;
 mod offers;
 mod request;
 mod runs;
@@ -126,6 +127,9 @@ pub struct SessionStarts {
     /// The clients' ACP servers, shared with sends (`LocalClients::acp`);
     /// none, and no session is offered or started over ACP.
     acp: Option<super::acp::AcpDriver>,
+    /// Kimi Code's KAP server, shared with sends (`LocalClients::kap`);
+    /// where it is set, Kimi starts through it and never over ACP.
+    kap: Option<super::kap::KapDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
 }
@@ -160,6 +164,7 @@ impl SessionStarts {
             deepseek: None,
             commands: None,
             acp: None,
+            kap: None,
             access: Access::BUILT_IN,
         })
     }

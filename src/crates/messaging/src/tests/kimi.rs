@@ -9,6 +9,7 @@ use agent_hud_platform::delivery::acp::standing::{Event, Hook, Runner};
 use std::{sync::mpsc, time::Instant};
 
 mod closed;
+mod kap;
 
 const KIMI: &str = "kimi:session_1:main";
 const OTHER: &str = "kimi:session_2:main";

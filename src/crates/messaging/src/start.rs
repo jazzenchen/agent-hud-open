@@ -61,7 +61,9 @@ impl Messaging {
             &self.preferences.start_folders,
         );
         let Some(offer) = offers.iter().find(|offer| offer.provider == provider) else {
-            let why = if let Some(off) = self.clients.acp_off(provider) {
+            let why = if let Some(off) = self.clients.kap_off(provider) {
+                words::kap_cannot_start(language, &words::kap_off(language, off))
+            } else if let Some(off) = self.clients.acp_off(provider) {
                 words::acp_cannot_start(language, client, &off)
             } else if client == "deepseek" {
                 words::deepseek_cannot_start(language)

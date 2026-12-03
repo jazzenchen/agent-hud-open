@@ -2,8 +2,8 @@
 use super::Own;
 use crate::{claude_plugin::ClaudePlugin, extension::Delivery};
 use agent_hud_runtime::delivery::{
-    acp::AcpDriver, Handoffs, LocalClientPaths, LocalClients, NativeCodexTransport, SessionStarts,
-    StartConfig,
+    acp::AcpDriver, kap::KapDriver, Handoffs, LocalClientPaths, LocalClients, NativeCodexTransport,
+    SessionStarts, StartConfig,
 };
 use std::{
     path::PathBuf,
@@ -13,7 +13,8 @@ use std::{
 use tauri::Manager;
 
 /// The host's own senders, over `data` and Agent HUD's plugins' folders,
-/// and the clients' ACP servers, whose permission requests go to `requests`.
+/// Kimi Code's KAP server, and the clients' ACP servers, whose permission
+/// requests go to `requests`.
 pub(super) fn own_delivery(
     app: &tauri::AppHandle,
     data: PathBuf,
@@ -39,7 +40,10 @@ pub(super) fn own_delivery(
     .with_deepseek_channel(Some(agent_hud_runtime::deepseek_plugin::channel_directory(
         &data,
     )))
-    .with_acp(AcpDriver::new(requests, config.clone()));
+    .with_acp(AcpDriver::new(requests, config.clone()))
+    // Kimi Code goes through its KAP server, never over ACP, while its route
+    // is on and the person has it open.
+    .with_kap(Some(KapDriver::new(&home)));
     let clients = Arc::new(clients);
     let start_receipts = receipts.join("starts");
     let starts = SessionStarts::new(config.clone(), start_receipts.clone())

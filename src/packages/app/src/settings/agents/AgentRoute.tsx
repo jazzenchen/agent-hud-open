@@ -1,7 +1,9 @@
 /* How Agent HUD works with one agent beyond its own files, where that is off
  * until the person turns a route on (`Provider.route`; agents
  * `access::route`). Turning one on shows its notice first and saves the
- * version that was read; turning it off takes effect at once. */
+ * version that was read; turning it off takes effect at once. An agent with
+ * one route (Kimi Code's KAP server) has a switch for it, whose subtitle is
+ * the route's one-line summary; one with several has a menu. */
 import { useEffect, useRef, useState } from "react";
 import type {
   AgentRouteNotice,
@@ -18,7 +20,7 @@ import {
   DialogTitle,
 } from "@agent-hud/ui/components/dialog";
 import type { Translate } from "@agent-hud/ui/format";
-import { Menu, SmallButton } from "../SettingsControls";
+import { Menu, SmallButton, ToggleRow } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
 import type { Perform } from "./use-perform";
 
@@ -72,6 +74,7 @@ export function AgentRoute({
   const named = (id: string | null) =>
     route.choices.find((choice) => choice.id === id);
   const outdated = named(route.outdated);
+  const single = route.choices.length === 1 ? route.choices[0] : null;
   const subtitle =
     named(route.on)?.summary ??
     (outdated
@@ -143,24 +146,41 @@ export function AgentRoute({
   return (
     <>
       <Section>
-        <Row title={t("Route")} subtitle={subtitle}>
-          <Menu
-            label={t("Route")}
-            value={route.on ?? OFF}
-            options={[
-              [OFF, t("Off")],
-              ...route.choices.map((choice): [string, string] => [
-                choice.id,
-                choice.recommended
-                  ? t("{{route}} (recommended)", { route: choice.name })
-                  : choice.name,
-              ]),
-            ]}
+        {single ? (
+          <ToggleRow
+            title={single.name}
+            subtitle={
+              outdated
+                ? t(
+                    "Off. The notice for {{route}} has changed. Turn it on again to read the new one.",
+                    { route: outdated.name },
+                  )
+                : single.summary
+            }
+            checked={on === single.id}
             disabled={pending}
-            width="auto"
-            change={choose}
+            change={(value) => choose(value ? single.id : OFF)}
           />
-        </Row>
+        ) : (
+          <Row title={t("Route")} subtitle={subtitle}>
+            <Menu
+              label={t("Route")}
+              value={route.on ?? OFF}
+              options={[
+                [OFF, t("Off")],
+                ...route.choices.map((choice): [string, string] => [
+                  choice.id,
+                  choice.recommended
+                    ? t("{{route}} (recommended)", { route: choice.name })
+                    : choice.name,
+                ]),
+              ]}
+              disabled={pending}
+              width="auto"
+              change={choose}
+            />
+          </Row>
+        )}
         {missing(program)}
       </Section>
       <Dialog

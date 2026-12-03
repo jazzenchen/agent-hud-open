@@ -1675,5 +1675,22 @@
   "Always": "总是",
   "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "只有你让智能体插话时才插。其余消息等这一轮结束。",
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "智能体会不经询问打断其他会话正在进行的这一轮，用来纠正手上的工作。",
-  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "每条消息都直接插进 Codex 或 DeepSeek Harness 正在进行的这一轮。"
+  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "每条消息都直接插进 Codex 或 DeepSeek Harness 正在进行的这一轮。",
+  "Off. The notice for {{route}} has changed. Turn it on again to read the new one.": "已关闭。{{route}} 的说明已更新，请重新打开以阅读新说明。",
+  "Agents can message idle Kimi Code sessions and start new ones, through the Kimi Code app or kimi web you have open.": "其他 agent 可以通过你已打开的 Kimi Code 应用或 kimi web，给空闲的 Kimi Code 会话发消息，也可以新开会话。",
+  "What Kimi says": "Kimi 的说法",
+  "Kimi documents KAP as the way for other agents, such as Claude Code and Codex, to work with your local Kimi Code.": "Kimi 在文档中把 KAP 列为其他 agent（如 Claude Code 和 Codex）与你本机 Kimi Code 协作的方式。",
+  "Kimi Code: working with other agents": "Kimi Code：与其他 agent 协作",
+  "Kimi Code subscriptions are for personal interactive use. Kimi does not say whether turns another of your agents starts count as that.": "Kimi Code 订阅仅供个人交互使用。Kimi 没有说明由你的其他 agent 发起的对话轮次是否算在内。",
+  "Kimi Code community guidelines": "Kimi Code 社区准则",
+  "When an agent sends a message to an idle Kimi Code session, or asks for a new one, Agent HUD hands it to the Kimi Code desktop app or kimi web you have open, using the key Kimi keeps on this computer. The turn shows in your Kimi Code window, and Kimi asks you there for any approval.": "当 agent 给空闲的 Kimi Code 会话发消息，或请求新开会话时，Agent HUD 会用 Kimi 保存在这台电脑上的密钥，把它交给你已打开的 Kimi Code 桌面版或 kimi web。这一轮会显示在你的 Kimi Code 窗口里，需要审批时 Kimi 会在那里问你。",
+  "Agent HUD never starts Kimi Code for this. With neither open, a message waits for the session's next turn to end, as it does with this route off.": "Agent HUD 不会为此启动 Kimi Code。两者都没打开时，消息会等到该会话下一轮结束，和关闭此路线时一样。",
+  "Kimi Code's KAP server": "Kimi Code 的 KAP 服务",
+  "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "只有在用户于 Agent HUD 中打开 {{route}}（设置 → Agent → {{client}}）后，Agent HUD 才会唤醒空闲的 {{client}} 会话；打开前会先说明风险。消息仍会在一轮结束时送达。",
+  "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.": "只有在用户于 Agent HUD 中打开 {{route}}（设置 → Agent → {{client}}）后，Agent HUD 才会新开 {{client}} 会话；打开前会先说明风险。",
+  "{{client}} is off until the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.": "{{client}} 已关闭，需用户在 Agent HUD 中打开 {{route}}（设置 → Agent → {{client}}）；打开前会先说明风险。",
+  "This Kimi Code session is idle: Agent HUD hands the message over at once through the Kimi Code app or kimi web open on this computer, and the turn shows there. A terminal the session is open in shows that turn only at its next input.": "这个 Kimi Code 会话处于空闲状态：Agent HUD 会立即通过这台电脑上打开的 Kimi Code 应用或 kimi web 送达消息，这一轮会显示在那里。若会话开在终端里，要等终端下次输入时才会显示这一轮。",
+  "The user has turned off Kimi Code's KAP route in Agent HUD's Settings.": "用户已在 Agent HUD 设置中关闭 Kimi Code 的 KAP 路线。",
+  "No Kimi Code desktop app or kimi web is running on this computer. Open Kimi Code first.": "这台电脑上没有运行 Kimi Code 桌面版或 kimi web。请先打开 Kimi Code。",
+  "Agent HUD could not hand the message to this Kimi Code session through Kimi Code's KAP server ({{reason}}): its stop hook hands the message over when its next turn ends, and the message expires if no turn ends within an hour.": "Agent HUD 无法通过 Kimi Code 的 KAP 服务把消息交给这个 Kimi Code 会话（{{reason}}）：它的 stop hook 会在下一轮结束时送达消息；若一小时内没有任何一轮结束，消息将过期。"
 }

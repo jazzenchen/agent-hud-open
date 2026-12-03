@@ -7,6 +7,26 @@ use agent_hud_platform::delivery::{Basis, Use, Why};
 /// the person can open says where.
 pub fn closed(language: Language, why: Why, what: Use, which: &str) -> String {
     let basis = match why {
+        // An agent with one route has a switch for it, which the route names.
+        Why::Off if single_route(which).is_some() => {
+            let route = single_route(which).map(|route| (route.name)(language));
+            let words = match what {
+                Use::Wake => tr_in(
+                    language,
+                    "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first. Messages still go in when a turn ends.",
+                ),
+                Use::Starts => tr_in(
+                    language,
+                    "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.",
+                ),
+                _ => tr_in(
+                    language,
+                    "{{client}} is off until the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.",
+                ),
+            };
+            let route = route.unwrap_or_default();
+            return fill(&words, &[("client", &client(which)), ("route", &route)]);
+        }
         Why::Off => return fill(
             &tr_in(
                 language,
@@ -51,4 +71,11 @@ pub fn closed(language: Language, why: Why, what: Use, which: &str) -> String {
         ),
     };
     fill(&words, &[("client", &client(which))])
+}
+
+/// The one route `which` has, where it has exactly one.
+fn single_route(which: &str) -> Option<&'static agent_hud_platform::delivery::Route> {
+    let mut routes = agent_hud_platform::delivery::route::offered(which);
+    let first = routes.next()?;
+    routes.next().is_none().then_some(first)
 }

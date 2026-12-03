@@ -89,6 +89,11 @@ mod tests {
     fn core(home: &std::path::Path) -> AgentHudCore {
         AgentHudCore::new(vec![], home.to_owned())
     }
+    /// Antigravity's routes turned on, apart from Kimi Code's on by default.
+    fn antigravity(core: &AgentHudCore) -> Vec<&'static route::Route> {
+        let on = core.agent_routes().into_iter();
+        on.filter(|route| route.agent == "antigravity").collect()
+    }
     fn row(core: &AgentHudCore) -> Value {
         core.route_row("antigravity").unwrap()
     }
@@ -98,7 +103,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let mut open = core(home.path());
         assert_eq!(open.settings["agentRoutes"], json!({}));
-        assert!(open.agent_routes().is_empty());
+        assert!(antigravity(&open).is_empty());
         assert!(open.route_row("claude").is_none());
         let choices = row(&open)["choices"].clone();
         assert_eq!(
@@ -111,19 +116,19 @@ mod tests {
             let agreed = open.set_agent_route("antigravity", Some("agy"), notice);
             assert!(agreed.is_err());
         }
-        assert!(open.agent_routes().is_empty());
+        assert!(antigravity(&open).is_empty());
         open.set_agent_route("antigravity", Some("agy"), Some(AGY.version))
             .unwrap();
         let mut reopened = core(home.path());
-        assert_eq!(reopened.agent_routes(), [&AGY]);
+        assert_eq!(antigravity(&reopened), [&AGY]);
         assert_eq!(row(&reopened)["on"], "agy");
         let server = LANGUAGE_SERVER.id;
         reopened
             .set_agent_route("antigravity", Some(server), Some(LANGUAGE_SERVER.version))
             .unwrap();
-        assert_eq!(core(home.path()).agent_routes(), [&LANGUAGE_SERVER]);
+        assert_eq!(antigravity(&core(home.path())), [&LANGUAGE_SERVER]);
         reopened.set_agent_route("antigravity", None, None).unwrap();
-        assert!(core(home.path()).agent_routes().is_empty());
+        assert!(antigravity(&core(home.path())).is_empty());
     }
 
     #[test]
@@ -133,7 +138,7 @@ mod tests {
         let saved = json!({"settings": {"agentRoutes": older}, "providers": {}});
         fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
         let core = core(home.path());
-        assert!(core.agent_routes().is_empty());
+        assert!(antigravity(&core).is_empty());
         assert_eq!(row(&core)["on"], Value::Null);
         assert_eq!(row(&core)["outdated"], "agy");
     }
@@ -162,6 +167,22 @@ mod tests {
         ] {
             assert!(core.request(method, params).is_err(), "{method}");
         }
-        assert!(core.agent_routes().is_empty());
+        assert!(antigravity(&core).is_empty());
+    }
+
+    /// Kimi Code's KAP route is on with nothing saved, and turned off it
+    /// stays off.
+    #[test]
+    fn kimis_route_is_on_until_turned_off() {
+        use agent_hud_agents::kimi::kap::KAP;
+        let home = tempfile::tempdir().unwrap();
+        let mut open = core(home.path());
+        assert_eq!(open.agent_routes(), [&KAP]);
+        assert_eq!(open.route_row("kimi").unwrap()["on"], "kap");
+        open.set_agent_route("kimi", None, None).unwrap();
+        let reopened = core(home.path());
+        assert!(reopened.agent_routes().is_empty());
+        assert_eq!(reopened.route_row("kimi").unwrap()["on"], Value::Null);
+        assert_eq!(reopened.route_row("kimi").unwrap()["outdated"], Value::Null);
     }
 }

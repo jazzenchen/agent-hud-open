@@ -19,6 +19,7 @@ pub mod delivery;
 pub mod hooks;
 pub mod hud_tools;
 pub mod json_text;
+pub mod kap;
 #[cfg(windows)]
 pub mod local_ipc;
 pub mod local_tools;

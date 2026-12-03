@@ -89,7 +89,8 @@ impl AgentMessages {
         let starts = SessionStarts::new(delivery.starts, delivery.start_receipts)
             .map_err(|error| error.to_string())?
             .with_deepseek_channel(delivery.clients.deepseek_channel())
-            .with_acp(delivery.clients.acp());
+            .with_acp(delivery.clients.acp())
+            .with_kap(delivery.clients.kap());
         let clients = delivery.clients.clone();
         let flights = app.clone();
         let messaging = Messaging::new(
