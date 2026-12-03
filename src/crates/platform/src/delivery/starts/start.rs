@@ -52,7 +52,7 @@ impl SessionStarts {
         check_open(self.access, request.provider, Use::Starts, asked)?;
         let mut request = request;
         // Where it runs, settled once: every later check reads it.
-        let desktop = self.into_desktop(&request)?;
+        let desktop = self.runs_in_desktop(&request)?;
         request.app = Some(if desktop {
             StartApp::Desktop
         } else {

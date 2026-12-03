@@ -45,9 +45,10 @@ pub fn serve(
                 command,
                 folder,
                 text,
+                options,
             }) => {
                 let reply = replies.expect(id, &command.client);
-                agents.start(command, folder, text, reply);
+                agents.start(command, folder, text, options, reply);
             }
             Ok(Order::Send {
                 id,

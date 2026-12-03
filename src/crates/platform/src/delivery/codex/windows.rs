@@ -25,6 +25,11 @@ pub(super) fn steer_owner(data: &Path) -> bool {
     LocalSocket::connect(&endpoint(data), Duration::from_millis(300)).is_ok()
 }
 
+/// Windows has no shared daemon to take a message's choices.
+pub(super) fn takes_choices(_data: &Path, _thread: &str) -> bool {
+    false
+}
+
 pub(super) fn deliver(
     data: &Path,
     target: &SessionTarget,
@@ -37,6 +42,13 @@ pub(super) fn deliver(
         .as_deref()
         .filter(|thread| valid_uuid(thread))
         .ok_or_else(|| Failure::InvalidInput("Codex thread identity".into()))?;
+    // Windows has no shared daemon: the desktop app and the queue run a
+    // message in their own model and settings.
+    if request.model.is_some() || request.sets_session() {
+        return Err(Failure::Unsupported(
+            "Codex on Windows runs a message in the desktop app's own model and settings".into(),
+        ));
+    }
     if request.operation != Operation::Enqueue {
         // Only a proven absence before anything was written lets a message go
         // another way, as on macOS and Linux. The current desktop app no

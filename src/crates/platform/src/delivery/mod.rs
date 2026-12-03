@@ -54,6 +54,7 @@ pub use deepseek::DeepSeekChannel;
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
+pub use sending::MessageChoices;
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
@@ -185,6 +186,25 @@ pub struct SendRequest {
     /// one with a message do (`models::per_message`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// The thinking level the session runs at from these words on, where
+    /// the route this message takes applies one (`LocalClients::message_choices`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+    /// A permission level the client offers (`SessionStarts::permission_levels`),
+    /// from these words on, where the route applies one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<String>,
+    /// Pictures that go with the words, as files on this computer, where the
+    /// route takes them as pictures; their paths are in `text` too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<PathBuf>,
+}
+impl SendRequest {
+    /// Whether it names a thinking level or permission level, which only some
+    /// routes apply (`LocalClients::message_choices`).
+    pub fn sets_session(&self) -> bool {
+        self.reasoning_effort.is_some() || self.permission.is_some()
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

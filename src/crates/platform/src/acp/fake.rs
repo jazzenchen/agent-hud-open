@@ -181,8 +181,13 @@ impl Fake {
                     continue;
                 }
                 _ if self.dies.swap(false, Ordering::SeqCst) => return,
-                Order::Start { id, text, .. } => {
+                Order::Start {
+                    id, text, options, ..
+                } => {
                     made += 1;
+                    for option in options {
+                        self.note(format!("set {} {}", option.id, option.value));
+                    }
                     (id, None, text)
                 }
                 Order::Send {

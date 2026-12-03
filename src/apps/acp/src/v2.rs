@@ -4,7 +4,7 @@ use crate::{
     agents::Jobs,
     link::{choice_kind, lock, wire_name, Link},
     turns::{self, open_error},
-    wire::{AcpError, PermissionAsk, PermissionChoice},
+    wire::{AcpError, PermissionAsk, PermissionChoice, SessionOption},
 };
 use agent_client_protocol::{
     schema::ProtocolVersion,
@@ -159,6 +159,23 @@ impl turns::Peer for Peer {
 
     async fn gone(&self) {
         self.cx.incoming_closed().await;
+    }
+
+    async fn configure(&self, session: &str, options: &[SessionOption]) -> Result<(), AcpError> {
+        for option in options {
+            let set = schema::SetSessionConfigOptionRequest::new(
+                session.to_owned(),
+                option.id.clone(),
+                option.value.as_str(),
+            );
+            if let Err(error) = self.cx.send_request(set).block_task().await {
+                return Err(AcpError::Failed(format!(
+                    "{} turned down {} {}: {error}",
+                    self.link.client, option.id, option.value
+                )));
+            }
+        }
+        Ok(())
     }
 
     async fn make(&self, folder: &Path) -> Result<String, AcpError> {

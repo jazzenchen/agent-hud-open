@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::{collections::BTreeMap, path::PathBuf};
 
 /// Raised with every change the other side could misread.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 /// From the app to the helper.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -30,6 +30,10 @@ pub enum Order {
         command: AgentCommand,
         folder: PathBuf,
         text: String,
+        /// Set on the new session before its first prompt, in this order:
+        /// the agent's own option ids and values (`session/set_config_option`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<SessionOption>,
     },
     /// `text` into the existing `session`, opened in `folder` for it.
     /// Replied to once the agent took it.
@@ -50,6 +54,14 @@ pub enum Order {
     /// Close every open session, end every agent and exit. The end of the
     /// input means the same.
     Stop,
+}
+
+/// One of a session's options as the agent names it (`configOptions`), and
+/// the value it is set to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionOption {
+    pub id: String,
+    pub value: String,
 }
 
 /// From the helper to the app.

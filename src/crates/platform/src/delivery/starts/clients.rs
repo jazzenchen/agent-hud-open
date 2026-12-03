@@ -285,6 +285,7 @@ impl SessionStarts {
             Provider::Codex => codex::models(&self.config),
             Provider::Antigravity if self.antigravity_service() => antigravity::models(),
             Provider::Antigravity => self.antigravity_cli_models(),
+            Provider::Kimi => super::acp::kimi_models(&self.config.home),
             Provider::DeepSeek => self
                 .deepseek
                 .as_ref()

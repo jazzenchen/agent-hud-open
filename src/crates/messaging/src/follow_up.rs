@@ -178,6 +178,9 @@ impl Messaging {
             },
             expected_turn_id: None,
             model: None,
+            images: Vec::new(),
+            permission: None,
+            reasoning_effort: None,
         };
         let record = Message {
             id: id.clone(),

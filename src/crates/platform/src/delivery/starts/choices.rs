@@ -74,7 +74,7 @@ impl SessionStarts {
     }
     /// Whether a start runs in the client's desktop app: the one it names,
     /// where the client has it, else the client's usual way.
-    pub(super) fn into_desktop(&self, request: &StartRequest) -> Result<bool> {
+    pub(super) fn runs_in_desktop(&self, request: &StartRequest) -> Result<bool> {
         let usual = self.desktop(request.provider);
         match request.app {
             None => Ok(usual),
@@ -100,6 +100,8 @@ impl SessionStarts {
             Provider::Codex => codex::MODEL_AT_START && !desktop,
             Provider::Claude => !desktop,
             Provider::Antigravity | Provider::DeepSeek => true,
+            // Its ACP server takes a model before the first prompt.
+            Provider::Kimi => provider.over_acp(),
             _ => false,
         }
     }
@@ -108,7 +110,7 @@ impl SessionStarts {
     pub fn effort_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
         match provider {
             Provider::DeepSeek => true,
-            Provider::Codex => self.model_at_start_in(provider, desktop),
+            Provider::Codex | Provider::Kimi => self.model_at_start_in(provider, desktop),
             _ => false,
         }
     }
@@ -117,9 +119,10 @@ impl SessionStarts {
     /// holds for its background job, and only while it stays one: the
     /// desktop app runs a session it takes in in its own. Codex's shared
     /// daemon takes an approval policy and sandbox with `thread/start`; its
-    /// desktop app runs the first message in the app's own. Levels that ask
-    /// for nothing (Claude's bypass and auto, Codex's full access) are not
-    /// offered.
+    /// desktop app runs the first message in the app's own. Kimi Code's ACP
+    /// server takes a mode before the first prompt. Levels that ask for
+    /// nothing (Claude's bypass and auto, Codex's full access, Kimi's YOLO)
+    /// are not offered.
     pub fn permission_levels(&self, provider: Provider, desktop: bool) -> Vec<PermissionLevel> {
         let level = |id: &str, name: &str| PermissionLevel {
             id: id.into(),
@@ -134,6 +137,12 @@ impl SessionStarts {
             Provider::Codex if !desktop && codex::MODEL_AT_START => {
                 vec![level("read-only", "Read Only"), level("auto", "Auto")]
             }
+            // Kimi Code's modes over ACP; YOLO approves everything.
+            Provider::Kimi if provider.over_acp() => vec![
+                level("default", "Default"),
+                level("plan", "Plan"),
+                level("auto", "Auto"),
+            ],
             _ => Vec::new(),
         }
     }
