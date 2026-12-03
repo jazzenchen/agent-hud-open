@@ -58,12 +58,9 @@ impl Messaging {
                 continue;
             }
             // Asked and not answered with a reply: Agent HUD follows up a
-            // minute after this turn ended (`follow_ups`).
-            if message.asked
-                && message.ended_at_ms.is_none()
-                && message.replied_by.is_none()
-                && !replies.contains(&message.id)
-            {
+            // minute after this turn ended (`follow_ups`), a reply sent with
+            // `require_reply` as well.
+            if message.asked && message.ended_at_ms.is_none() && message.replied_by.is_none() {
                 message.ended_at_ms = Some(ended_at(&found, live, now));
                 changed = true;
             }

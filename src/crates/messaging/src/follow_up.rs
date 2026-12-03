@@ -35,15 +35,16 @@ impl Messaging {
         if !self.preferences.enabled {
             return false;
         }
-        let replies = self.journal.replies();
         let mut due = Vec::new();
         let mut let_go = Vec::new();
         for message in self.journal.messages() {
             if !message.asked || message.follows.is_some() || message.replied_by.is_some() {
                 continue;
             }
-            let owed = !replies.contains(&message.id)
-                && !message.to.session_id.is_empty()
+            // A reply is followed up like any message once it asked (sent
+            // with `require_reply`); one that did not ask is skipped above,
+            // so two agents still do not answer each other without end.
+            let owed = !message.to.session_id.is_empty()
                 && !message.stands_still()
                 && self.allows(&message.to.client)
                 && (message.pick_up || self.takes_replies(&message.from.client));
