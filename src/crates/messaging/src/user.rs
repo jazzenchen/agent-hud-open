@@ -172,7 +172,11 @@ impl Messaging {
         if let Some(reason) = self.user_client_off(client, Use::Messages, host.snapshot, language) {
             return Ok(refused(&reason));
         }
-        let extras = self.live_extras(host);
+        let mut extras = self.live_extras(host);
+        // One the recent list leaves out that the app's index knows (Open #232).
+        if find_in_any(host.snapshot, &extras, client, session_id).is_none() {
+            extras.extend(self.indexed_session(host, Some(client), session_id));
+        }
         self.sync_targets(host, &extras);
         let Some(session) = find_in_any(host.snapshot, &extras, client, session_id) else {
             return Ok(refused(&words::unknown(language)));

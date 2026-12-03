@@ -82,6 +82,32 @@ impl Messaging {
         }))
     }
 
+    /// A main session the app's index knows (`hud_sessions` with `scope:
+    /// "all"`) though neither the 24-hour snapshot nor the live extras list
+    /// it (Open #232): an idle "contact window" a send names by its exact id.
+    /// Of `client` where one is named; never a sub-agent, an archived
+    /// session, or one of a client the person turned off. Whether it takes
+    /// a message now is still decided as for any other session.
+    pub(crate) fn indexed_session(
+        &self,
+        host: &Host<'_>,
+        client: Option<&str>,
+        id: &str,
+    ) -> Option<Value> {
+        let detail = (host.query)("session_detail", json!({"id": id})).ok()?;
+        let session = &detail["session"];
+        let source = session["source"].as_str()?;
+        let known = Provider::parse(source).is_some()
+            && client.is_none_or(|client| client == source)
+            && session["id"]
+                .as_str()
+                .is_some_and(|own| same_session(own, id))
+            && agent_on(host.snapshot, source)
+            && is_visible_root(session)
+            && !(source == "codex" && delivery::codex_thread_archived(&self.places.codex_data, id));
+        known.then(|| session.clone())
+    }
+
     /// Updates `LocalClients` targets with both snapshot sessions and `extras`.
     pub(crate) fn sync_targets(&self, host: &Host<'_>, extras: &[Value]) {
         self.clients
