@@ -26,7 +26,7 @@ pub(super) fn cli(
         &data.join("app-server-control/app-server-control.sock"),
         timeout,
     )?;
-    let input = super::super::turn_input(request);
+    let input = super::turns::turn_input(request);
     let message_id = format!("agent-hud:{}", request.request_id);
     attach(&mut connection, thread)?;
     let mut selected = request.operation;
@@ -86,7 +86,7 @@ pub(super) fn cli(
         ));
     }
     let mut start = json!({"threadId":thread,"clientUserMessageId":message_id,"input":input});
-    super::super::turn_choices(&mut start, request);
+    super::turns::turn_choices(&mut start, request);
     let (state, turn) = match selected {
         Operation::Start => connection.mutation("turn/start", start, |value| {
             Ok((

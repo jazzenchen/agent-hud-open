@@ -9,6 +9,7 @@ use std::path::Path;
 
 mod daemon;
 mod tui;
+mod turns;
 
 /// Why a message that names a model, thinking level or permission level was
 /// not sent: only a Codex in a terminal takes them with a message.
