@@ -26,6 +26,8 @@ pub mod local_tools;
 mod navigation;
 mod os;
 mod packaged;
+#[cfg(test)]
+mod provider_pins;
 pub use packaged::packaged;
 pub mod repo;
 #[cfg(target_os = "windows")]

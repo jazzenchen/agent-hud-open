@@ -21,6 +21,7 @@ mod os;
 pub mod plans;
 pub mod process;
 pub mod protobuf;
+pub mod provider;
 pub mod relays;
 pub mod replies;
 pub mod split;
