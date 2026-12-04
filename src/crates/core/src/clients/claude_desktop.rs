@@ -6,6 +6,44 @@ use agent_hud_agents::claude::{transcript::*, AGENT as CLAUDE, REPLIES};
 use agent_hud_agents::replies::{AnswerFix, Unreachable};
 use agent_hud_agents::transcript::live::DesktopAsk;
 
+/// How long a question stands with no word from its session, as a request
+/// its log shows does.
+const STANDS_MS: i64 = 1_800_000;
+
+/// The question the desktop session `log` stands on now: the one a call in
+/// its log asks, while its session runs or waits; else the box the app drew
+/// itself under the answer its latest turn ended with, kept only in the
+/// app's record of the session (`boxes`), while nothing follows that answer
+/// in the log. None for one whose words this run could not read, or that
+/// stood for half an hour.
+fn standing_ask(
+    log: &crate::LogHead,
+    boxes: &HashMap<String, ClaudeAnswerBox>,
+    now: i64,
+) -> Option<DesktopAsk> {
+    if let Some(ask) = log
+        .live
+        .activity
+        .as_ref()
+        .and_then(|activity| activity.desktop_ask.as_ref())
+    {
+        let stands = ask.is_worded()
+            && now - ask.at < STANDS_MS
+            && matches!(
+                log.live.session_state(now, &log.source, None),
+                "running" | "waiting"
+            );
+        return stands.then(|| ask.clone());
+    }
+    let turn = log.live.turns.back().filter(|turn| !turn.running)?;
+    let answer = log.live.answer_uuid.as_deref()?;
+    let boxed = boxes.get(&log.id).filter(|boxed| boxed.after == answer)?;
+    if now - turn.observed >= STANDS_MS {
+        return None;
+    }
+    boxed.ask(turn.observed)
+}
+
 impl crate::AgentHudCore {
     /// Gives each desktop question that would show a card, and that a
     /// checkpoint gave back without its words, its words again from its
@@ -18,7 +56,7 @@ impl crate::AgentHudCore {
             .filter(|log| log.source == CLAUDE.id && !log.gone)
             .filter_map(|log| {
                 let ask = log.live.activity.as_ref()?.desktop_ask.as_ref()?;
-                (!ask.is_worded() && ask.offset.is_some() && now - ask.at < 1_800_000).then(|| {
+                (!ask.is_worded() && ask.offset.is_some() && now - ask.at < STANDS_MS).then(|| {
                     (
                         log.path.clone(),
                         log.origin_path.clone().unwrap_or_else(|| log.path.clone()),
@@ -154,7 +192,9 @@ pub(crate) struct ClaudeDesktop {
 impl crate::AgentHudCore {
     /// Puts the questions the Claude desktop app asks in its own window among
     /// the requests the user is asked about, in place of the ones asked
-    /// before. A next-step box whose session the host reaches is answerable
+    /// before: the ones a call in a session's log asks, and the next-step
+    /// boxes the app draws itself for a session whose agent has no such call
+    /// (`standing_ask`). A next-step box whose session the host reaches is answerable
     /// (a card of its own id, which replaces the display-only one, as a host
     /// that starts sending replaces Open's); any other has the reason it can
     /// only be answered in the app (agent-hud-native-open
@@ -172,21 +212,9 @@ impl crate::AgentHudCore {
                 .into_iter()
                 .filter(|log| log.source == claude)
                 .filter_map(|log| {
-                    let ask = log.live.activity.as_ref()?.desktop_ask.as_ref()?;
-                    // A question whose words this run could not read has no card.
-                    if !ask.is_worded() {
-                        return None;
-                    }
-                    if now - ask.at >= 1_800_000
-                        || !matches!(
-                            log.live.session_state(now, &log.source, None),
-                            "running" | "waiting"
-                        )
-                    {
-                        return None;
-                    }
+                    let ask = standing_ask(log, &self.claude_desktop.index.answer_boxes, now)?;
                     let key = crate::grok_cache::hash(&[&log.id, &ask.id]);
-                    Some((key, log.id.clone(), log.cwd.clone(), ask.clone()))
+                    Some((key, log.id.clone(), log.cwd.clone(), ask))
                 })
                 .collect::<Vec<_>>();
             for (key, session, cwd, ask) in candidates {

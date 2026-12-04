@@ -1,4 +1,5 @@
-//! The Claude desktop app's session index: archived sessions, its tabs, and Project workers.
+//! The Claude desktop app's session index: archived sessions, tabs, Project workers, answer boxes.
+use super::answer_box::ClaudeAnswerBox;
 use super::transcript::uuid;
 use serde_json::{json, Value};
 use std::{
@@ -22,6 +23,9 @@ pub struct ClaudeDesktopIndex {
     /// with `btw`), both by their Claude Code session ids: its owner's own
     /// aside to that session, shown with it.
     pub side_chats: HashMap<String, String>,
+    /// The next-step box the app drew itself under a session's answer, by
+    /// the Claude Code session id: its words are kept nowhere else.
+    pub answer_boxes: HashMap<String, ClaudeAnswerBox>,
     /// Each metadata file as last read, by its modification time and size, so
     /// a pass re-reads only the files that changed (agent-hud-native-open
     /// ClaudeDesktopSessions keeps the same cache).
@@ -56,6 +60,8 @@ struct DesktopTab {
     started_by: Option<String>,
     /// The tab this one is a side chat of, by that tab's own id.
     beside: Option<String>,
+    /// The next-step box the app drew under its latest answer.
+    answer_box: Option<ClaudeAnswerBox>,
 }
 
 impl ClaudeDesktopIndex {
@@ -185,6 +191,14 @@ impl ClaudeDesktopIndex {
                 (*beside != tab.cli_id).then(|| (tab.cli_id.clone(), (*beside).to_owned()))
             })
             .collect();
+        // A session open in two tabs has no one box.
+        let answer_boxes: HashMap<String, ClaudeAnswerBox> = self
+            .files
+            .values()
+            .filter_map(|file| file.tab.as_ref())
+            .filter(|tab| !tab.archived && !ambiguous.contains(&tab.cli_id))
+            .filter_map(|tab| Some((tab.cli_id.clone(), tab.answer_box.clone()?)))
+            .collect();
         for id in &ambiguous {
             if project_workers.contains_key(id) {
                 ambiguous_project_workers.insert(id.clone());
@@ -202,12 +216,14 @@ impl ClaudeDesktopIndex {
             || targets != self.targets
             || project_workers != self.project_workers
             || started_by != self.started_by
-            || side_chats != self.side_chats;
+            || side_chats != self.side_chats
+            || answer_boxes != self.answer_boxes;
         self.archived = archived;
         self.targets = targets;
         self.project_workers = project_workers;
         self.started_by = started_by;
         self.side_chats = side_chats;
+        self.answer_boxes = answer_boxes;
         changed
     }
 }
@@ -247,7 +263,7 @@ fn desktop_metadata_files(root: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The tab a metadata file records: only its ids and archive flag are read.
+/// The tab a metadata file records: only its ids, archive flag and box are read.
 fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
     let stem = path.file_stem()?.to_str()?.to_owned();
     let value = serde_json::from_slice::<Value>(&fs::read(path).ok()?).ok()?;
@@ -288,6 +304,9 @@ fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
             .flatten()
             .filter(|id| id.strip_prefix("local_").is_some_and(uuid))
             .map(str::to_owned),
+        answer_box: (kind == "claude-desktop")
+            .then(|| ClaudeAnswerBox::read(&value["answerBox"]))
+            .flatten(),
     })
 }
 

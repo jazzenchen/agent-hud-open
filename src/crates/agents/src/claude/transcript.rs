@@ -6,6 +6,7 @@ use crate::transcript::{
 };
 use serde_json::{json, Value};
 
+pub use super::answer_box::ClaudeAnswerBox;
 pub use super::desktop_ask::{
     claude_desktop_ask, desktop_ask_view, desktop_ask_words, reworded_desktop_ask,
 };

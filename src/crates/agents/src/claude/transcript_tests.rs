@@ -543,3 +543,157 @@ fn a_note_the_desktop_app_puts_before_a_prompt_is_not_the_prompt() {
     ]}});
     assert_eq!(message_items(&quoted, 0).unwrap().len(), 2);
 }
+
+#[test]
+fn a_box_the_app_drew_itself_asks_what_a_wrap_up_call_would() {
+    let after = "8b0db660-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    let content = json!({"afterUuid":after,"recap":"Checked the clip.","ask":"Keep that moment?",
+                         "actions":[{"label":"Cut it"},{"label":"Keep it"}]});
+    let boxed = |content: &Value| ClaudeAnswerBox {
+        after: after.into(),
+        content: content.clone(),
+    };
+    let ask = boxed(&content).ask(7).unwrap();
+    // No call asks it: the answer it stands under names it.
+    assert_eq!(ask.id, format!("answer-box:{after}"));
+    assert_eq!(ask.kind, "next_step");
+    assert_eq!(ask.question, "Keep that moment?");
+    assert_eq!(ask.recap.as_deref(), Some("Checked the clip."));
+    assert_eq!(
+        ask.options
+            .iter()
+            .map(|option| (option.label.as_str(), option.message.as_deref()))
+            .collect::<Vec<_>>(),
+        [("Cut it", None), ("Keep it", None)]
+    );
+    assert_eq!((ask.at, ask.offset), (7, None));
+    // The same buttons as the call's: an app action has the app's own words.
+    let commit = json!({"ask":"Commit it?","actions":[{"action":"commit"},{"label":"Not yet"}]});
+    let ask = boxed(&commit).ask(0).unwrap();
+    assert_eq!(ask.recap, None);
+    assert_eq!(
+        ask.options
+            .iter()
+            .map(|option| option.label.as_str())
+            .collect::<Vec<_>>(),
+        ["Commit", "Not yet"]
+    );
+    // A box that only recaps the turn, or draws no button, asks nothing.
+    assert!(boxed(&json!({"recap":"Done."})).ask(0).is_none());
+    assert!(boxed(&json!({"recap":"Done.","ask":"Go on?"}))
+        .ask(0)
+        .is_none());
+}
+
+#[test]
+fn the_answer_a_turn_ended_with_is_named_until_something_follows_it() {
+    let mut live = LiveLog::new(Path::new("s1.jsonl"), "claude");
+    let said = |uuid: &str, at: &str, stop: &str, content: Value| {
+        json!({"type":"assistant","uuid":uuid,"timestamp":at,
+               "message":{"role":"assistant","model":"claude-opus-5-5","id":format!("m-{uuid}"),
+                          "stop_reason":stop,"content":content}})
+    };
+    live.ingest("claude", &json!({"type":"user","uuid":"u1","timestamp":"2026-12-04T19:00:00Z","message":{"role":"user","content":"Check the clip"}}));
+    assert_eq!(live.answer_uuid, None);
+    live.ingest(
+        "claude",
+        &said(
+            "a1",
+            "2026-12-04T19:00:05Z",
+            "tool_use",
+            json!([{"type":"tool_use","id":"t1","name":"Bash","input":{}}]),
+        ),
+    );
+    live.ingest("claude", &json!({"type":"user","uuid":"r1","timestamp":"2026-12-04T19:00:06Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}));
+    assert_eq!(live.answer_uuid, None);
+    live.ingest(
+        "claude",
+        &said(
+            "a2",
+            "2026-12-04T19:00:32Z",
+            "end_turn",
+            json!([{"type":"text","text":"One moment needs your call.\n\nKeep that moment?"}]),
+        ),
+    );
+    assert_eq!(live.answer_uuid.as_deref(), Some("a2"));
+    // What the turn's end writes after the answer leaves it standing.
+    live.ingest("claude", &json!({"type":"system","subtype":"stop_hook_summary","uuid":"h1","timestamp":"2026-12-04T19:00:33Z"}));
+    assert_eq!(live.answer_uuid.as_deref(), Some("a2"));
+    // A checkpoint keeps it, so the box still has its answer after a restart.
+    let kept: LiveLog = serde_json::from_value(serde_json::to_value(&live).unwrap()).unwrap();
+    assert_eq!(kept.answer_uuid.as_deref(), Some("a2"));
+    // The next prompt is its answer: the box no longer stands.
+    live.ingest("claude", &json!({"type":"user","uuid":"u2","timestamp":"2026-12-04T19:15:03Z","message":{"role":"user","content":"Cut it"}}));
+    assert_eq!(live.answer_uuid, None);
+    // So does the agent going on with no prompt between.
+    live.ingest(
+        "claude",
+        &said(
+            "a3",
+            "2026-12-04T19:15:20Z",
+            "end_turn",
+            json!([{"type":"text","text":"Done."}]),
+        ),
+    );
+    assert_eq!(live.answer_uuid.as_deref(), Some("a3"));
+    live.ingest(
+        "claude",
+        &said(
+            "a4",
+            "2026-12-04T19:15:40Z",
+            "tool_use",
+            json!([{"type":"tool_use","id":"t2","name":"Bash","input":{}}]),
+        ),
+    );
+    assert_eq!(live.answer_uuid, None);
+}
+
+#[test]
+fn the_desktop_index_keeps_the_box_the_app_drew_under_an_answer() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().join("AppData/Roaming/Claude");
+    let account = base.join("claude-code-sessions/org/acct");
+    fs::create_dir_all(&account).unwrap();
+    let asking = (
+        "local_11111111-1111-4111-8111-111111111111",
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
+    let recapping = (
+        "local_22222222-2222-4222-8222-222222222222",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    );
+    let archived = (
+        "local_33333333-3333-4333-8333-333333333333",
+        "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    );
+    let answer = "8b0db660-dddd-4ddd-8ddd-dddddddddddd";
+    let write = |tab: (&str, &str), is_archived: bool, answer_box: Option<Value>| {
+        let mut meta = json!({"sessionId":tab.0,"cliSessionId":tab.1,"isArchived":is_archived});
+        if let Some(answer_box) = answer_box {
+            meta["answerBox"] = answer_box;
+        }
+        fs::write(account.join(format!("{}.json", tab.0)), meta.to_string()).unwrap();
+    };
+    let asked = json!({"afterUuid":answer,"recap":"Checked the clip.","ask":"Keep that moment?",
+                       "actions":[{"label":"Cut it"},{"label":"Keep it"}]});
+    write(asking, false, Some(asked.clone()));
+    // A box that only recaps the turn has nothing to answer.
+    write(
+        recapping,
+        false,
+        Some(json!({"afterUuid":answer,"recap":"Explained it."})),
+    );
+    write(archived, true, Some(asked.clone()));
+    let mut index = ClaudeDesktopIndex::default();
+    index.set_bases(vec![base]);
+    assert!(index.refresh(&[]));
+    let kept = &index.answer_boxes[asking.1];
+    assert_eq!(kept.after, answer);
+    assert_eq!(kept.content, asked);
+    assert!(!index.answer_boxes.contains_key(recapping.1));
+    assert!(!index.answer_boxes.contains_key(archived.1));
+    // The app takes the box away once it is answered: that alone is a change.
+    write(asking, false, None);
+    assert!(index.refresh(&[]));
+    assert!(!index.answer_boxes.contains_key(asking.1));
+}

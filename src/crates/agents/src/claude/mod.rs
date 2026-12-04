@@ -1,5 +1,6 @@
 //! Claude Code.
 pub mod account;
+mod answer_box;
 mod button_text;
 mod desktop_ask;
 mod desktop_index;
