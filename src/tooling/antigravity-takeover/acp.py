@@ -1,0 +1,668 @@
+"""`agy acp`, spoken to as a client would: what starting it does to the
+conversations of its data folder, with the person's folder and with one of its
+own, and what its protocol does. Run by run.py; see README.md."""
+import glob
+import json
+import os
+import shutil
+import signal
+import subprocess
+import threading
+import time
+
+from box import NOTICE, Box, wait
+
+PRIVATE = ("--gemini-dir", "{root}/private", "--app-data-dir", "antigravity-acp")
+
+
+class Server:
+    """One `agy acp`, its lines read as they come."""
+
+    def __init__(self, box, *arguments, env=None, choose=None):
+        self.box, self.choose = box, choose
+        self.began = time.time()
+        self.p = box.start("acp", *arguments, stdin=subprocess.PIPE, env=env)
+        self.said = f"{box.root}/acp{self.p.number}.jsonl"
+        self.sent, self.answers, self.notes, self.asks = 0, {}, [], []
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        rest = b""
+        with open(f"{self.box.root}/out{self.p.number}", "rb") as lines:
+            while True:
+                more = lines.read()
+                if not more:
+                    if self.p.poll() is not None:
+                        return
+                    time.sleep(0.05)
+                    continue
+                *whole, rest = (rest + more).split(b"\n")
+                for line in whole:
+                    try:
+                        self.take(json.loads(line))
+                    except ValueError:
+                        self.log("not json", line.decode(errors="replace")[:300])
+
+    def log(self, way, message):
+        with open(self.said, "a") as out:
+            out.write(json.dumps({"at": round(time.time() - self.began, 3), "way": way,
+                                  "message": message}) + "\n")
+
+    def take(self, message):
+        self.log("in", message)
+        if "method" not in message:
+            self.answers[message.get("id")] = message
+        elif "id" not in message:
+            self.notes.append(message)
+        else:
+            self.asks.append(message)
+            answer = self.choose(message) if self.choose else None
+            if answer is not None:
+                self.write({"jsonrpc": "2.0", "id": message["id"], **answer})
+
+    def write(self, message):
+        self.log("out", message)
+        self.p.stdin.write((json.dumps(message) + "\n").encode())
+        self.p.stdin.flush()
+
+    def begin(self, method, params):
+        self.sent += 1
+        self.write({"jsonrpc": "2.0", "id": self.sent, "method": method, "params": params})
+        return self.sent
+
+    def answer(self, call, seconds=40):
+        """The answer's result or error, shortened; None when none came."""
+        end = time.time() + seconds
+        while time.time() < end and call not in self.answers:
+            time.sleep(0.05)
+        return self.answers.get(call)
+
+    def call(self, method, params, seconds=40):
+        return self.answer(self.begin(method, params), seconds)
+
+    def initialize(self):
+        return self.call("initialize", {
+            "protocolVersion": 1,
+            "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
+                                   "terminal": False},
+            "clientInfo": {"name": "takeover-bench", "version": "0"}})
+
+    def new(self, folder=None):
+        made = self.call("session/new", {"cwd": folder or self.box.project, "mcpServers": []})
+        return made, ((made or {}).get("result") or {}).get("sessionId")
+
+    def prompt(self, session, text, seconds=40):
+        return self.call("session/prompt", {
+            "sessionId": session, "prompt": [{"type": "text", "text": text}]}, seconds)
+
+    def updates(self, session=None):
+        kinds = []
+        for note in self.notes:
+            if note["method"] == "session/update" and (
+                    session is None or note["params"].get("sessionId") == session):
+                kinds.append(note["params"]["update"].get("sessionUpdate"))
+        return kinds
+
+    def text(self, session):
+        return "".join(
+            note["params"]["update"].get("content", {}).get("text", "")
+            for note in self.notes if note["method"] == "session/update"
+            and note["params"].get("sessionId") == session
+            and note["params"]["update"].get("sessionUpdate") == "agent_message_chunk")
+
+
+def short(value, limit=400):
+    text = json.dumps(value)
+    return value if len(text) <= limit else text[:limit] + "..."
+
+
+def outcome(answer):
+    if answer is None:
+        return "no answer"
+    return short(answer.get("result", {"error": answer.get("error")}))
+
+
+def tree(folder):
+    """Every file under `folder` with its size and time, to tell a change."""
+    found = {}
+    for root, _, files in os.walk(folder):
+        for name in files:
+            path = os.path.join(root, name)
+            try:
+                stat = os.stat(path)
+            except OSError:
+                continue
+            found[path] = (stat.st_size, stat.st_mtime_ns)
+    return found
+
+
+def size(*folders):
+    return sum(size for folder in folders for size, _ in tree(folder).values())
+
+
+def private(box):
+    return [word.format(root=box.root) for word in PRIVATE]
+
+
+def allow_once(message):
+    """Answers a permission request with its first `allow_once` option."""
+    if message["method"] != "session/request_permission":
+        return {"error": {"code": -32601, "message": "not offered by this client"}}
+    for option in message["params"]["options"]:
+        if option.get("kind") == "allow_once":
+            return {"result": {"outcome": {"outcome": "selected", "optionId": option["optionId"]}}}
+    return {"result": {"outcome": {"outcome": "cancelled"}}}
+
+
+class Case:
+    def __init__(self, name, settings=None):
+        self.name, self.guard = name, "none"
+        self.box = Box(name, lambda _box: {})
+        if settings is not None:
+            self.box.settings(settings)
+        self.facts = {}
+        self.servers = []
+
+    def server(self, *arguments, **more):
+        server = Server(self.box, *arguments, **more)
+        self.servers.append(server)
+        return server
+
+    def victim(self, interrupted=False):
+        """A headless run in a turn, in the person's folder; killed there
+        when `interrupted`, so that nobody runs its conversation."""
+        box = self.box
+        self.a = box.stream("long job [hold] [mark-a]")
+        wait("the victim's turn", lambda: box.requests("a"))
+        time.sleep(6)
+        self.conversation = box.conversation("a")
+        self.before = box.transcript(self.conversation)
+        self.asked = len(box.requests("a"))
+        if interrupted:
+            os.killpg(self.a.pid, signal.SIGKILL)
+            self.a.wait()
+        self.files = tree(f"{box.home}/.gemini")
+
+    def harm(self):
+        """What has been done to the victim's conversation so far."""
+        box = self.box
+        folder = f"{box.cli}/brain/{self.conversation}/.system_generated/messages"
+        notices = sum(NOTICE in open(path).read() for path in glob.glob(f"{folder}/*.json"))
+        steps = [s for s in box.transcript(self.conversation) if s not in self.before]
+        others = [r for r in box.requests("a")[self.asked:] if r["pid"] != self.a.pid]
+        now = tree(f"{box.home}/.gemini")
+        changed = sorted(path.split("/.gemini/")[1] for path in now
+                         if self.files.get(path) != now[path] and "/log/" not in path)
+        return {"resumed, by log line": [n for _, n in resumes(box)], "notices": notices,
+                "new steps": len(steps), "model requests from another agy": len(others),
+                "files changed in the person's folder": len(changed),
+                "of them": changed[:6]}
+
+    def keep(self):
+        folder = f"/out/{self.name}"
+        shutil.rmtree(folder, ignore_errors=True)
+        os.makedirs(folder)
+        box = self.box
+        for path in [box.requests_log] + glob.glob(f"{box.root}/acp*.jsonl") + glob.glob(
+                f"{box.root}/err*"):
+            if os.path.exists(path):
+                shutil.copy(path, folder)
+        shutil.copytree(box.bodies, f"{folder}/bodies")
+        for n, logs in enumerate(glob.glob(f"{box.root}/**/log", recursive=True)):
+            shutil.copytree(logs, f"{folder}/log{n}")
+        with open(f"{folder}/facts.json", "w") as out:
+            json.dump(self.facts, out, indent=1)
+
+
+def resumes(box):
+    """As Box.resumes, over every data folder of the case."""
+    import re
+    found = []
+    for path in sorted(glob.glob(f"{box.root}/**/log/*.log", recursive=True)):
+        text = open(path, errors="replace").read()
+        for n in re.findall(r"Resuming (\d+) conversation\(s\) interrupted", text):
+            found.append((path, int(n)))
+    return found
+
+
+def phases(case, arguments, env=None):
+    """Starts a server beside the victim, and says what was done to the
+    victim's conversation after each step of a client's."""
+    facts, box = case.facts, case.box
+    server = case.server(*arguments, env=env)
+    time.sleep(8)
+    facts["after it started, nothing said to it"] = case.harm()
+    began = time.time()
+    hello = server.initialize()
+    facts["initialize took, s"] = round(time.time() - began, 2)
+    time.sleep(6)
+    facts["after initialize"] = case.harm()
+    made, session = server.new()
+    facts["session/new"] = outcome(made) if session is None else "made one"
+    time.sleep(6)
+    facts["after session/new"] = case.harm()
+    if session:
+        said = server.prompt(session, "another job [mark-b]")
+        facts["session/prompt"] = outcome(said)
+        time.sleep(4)
+        facts["after session/prompt"] = case.harm()
+    open(f"{box.root}/release", "w").close()
+    time.sleep(8)
+    facts["after the victim's held answer came"] = case.harm()
+    facts["the victim still runs"] = case.a.poll() is None
+    return hello
+
+
+def shared(interrupted=False, *more):
+    """In the person's folder, beside a conversation in a turn."""
+    name = "acp-shared" + ("-interrupted" if interrupted else "") + "".join(more)
+    case = Case(name)
+    case.victim(interrupted)
+    phases(case, more)
+    return case
+
+
+def apart(interrupted=False):
+    """With a data folder of its own, which has the made-up key's settings
+    and nothing else; without them it asks for a sign-in of its own."""
+    case = Case("acp-private" + ("-interrupted" if interrupted else ""))
+    case.victim(interrupted)
+    box = case.box
+    os.makedirs(f"{box.root}/private/antigravity-acp")
+    shutil.copy(f"{box.cli}/settings.json", f"{box.root}/private/antigravity-acp")
+    phases(case, private(box))
+    own = tree(f"{box.root}/private")
+    case.facts["files in its own folder"] = len(own)
+    case.facts["its own folder holds"] = sorted(
+        {"/".join(path.split("/private/")[1].split("/")[:2]) for path in own})[:12]
+    return case
+
+
+def beside(interrupted=False):
+    """In the person's Gemini folder, with only an application folder of
+    its own beside the command line's."""
+    case = Case("acp-beside" + ("-interrupted" if interrupted else ""))
+    case.victim(interrupted)
+    box = case.box
+    own = f"{box.home}/.gemini/antigravity-beside"
+    os.makedirs(own)
+    shutil.copy(f"{box.cli}/settings.json", own)
+    case.files = tree(f"{box.home}/.gemini")
+    phases(case, ("--app-data-dir", "antigravity-beside"))
+    now = tree(f"{box.home}/.gemini")
+    changed = {path.split("/.gemini/")[1] for path in now if case.files.get(path) != now[path]}
+    case.facts["changed outside both application folders"] = sorted(
+        path for path in changed if not path.startswith(("antigravity-beside/", "antigravity-cli/")))
+    case.facts["files in its own folder"] = len(tree(own))
+    return case
+
+
+def environment():
+    """Whether GEMINI_HOME or GEMINI_CLI_HOME alone moves its data."""
+    case = Case("acp-environment")
+    box = case.box
+    for name in ("GEMINI_HOME", "GEMINI_CLI_HOME"):
+        other = f"{box.root}/other-{name}"
+        os.makedirs(other)
+        before = tree(f"{box.home}/.gemini")
+        server = case.server(env={name: other})
+        server.initialize()
+        made, session = server.new()
+        time.sleep(3)
+        now = tree(f"{box.home}/.gemini")
+        case.facts[f"{name}: session/new"] = "made one" if session else outcome(made)
+        case.facts[f"{name}: files written in it"] = len(tree(other))
+        case.facts[f"{name}: files written in the home's .gemini"] = sum(
+            before.get(path) != now[path] for path in now)
+        os.killpg(server.p.pid, signal.SIGKILL)
+    return case
+
+
+def handshake():
+    """What it says of itself, how long that takes and what it writes."""
+    case = Case("acp-handshake")
+    box = case.box
+    before = size(box.root, "/tmp")
+    server = case.server()
+    began = time.time()
+    hello = server.initialize()
+    case.facts["initialize answered after, s"] = round(time.time() - began, 2)
+    result = (hello or {}).get("result") or {}
+    for key in ("protocolVersion", "agentInfo", "agentCapabilities", "authMethods"):
+        case.facts[key] = short(result.get(key), 1500)
+    began = time.time()
+    made, session = server.new()
+    case.facts["session/new answered after, s"] = round(time.time() - began, 2)
+    made = (made or {}).get("result") or {}
+    case.facts["session/new: modes"] = short(made.get("modes"), 900)
+    case.facts["session/new: configOptions"] = short(made.get("configOptions"), 1500)
+    case.facts["session/new: models"] = short(made.get("models"), 600)
+    case.facts["bytes written by then"] = size(box.root, "/tmp") - before
+    listed = server.call("session/list", {})
+    case.facts["session/list"] = outcome(listed)
+    for mode in ("yolo", "auto_edit", "accept-edits"):
+        set_mode = server.call("session/set_mode", {"sessionId": session, "modeId": mode})
+        case.facts[f"session/set_mode {mode}"] = outcome(set_mode)
+    unknown = server.prompt("00000000-0000-4000-8000-000000000000", "hello")
+    case.facts["session/prompt for an unknown session"] = outcome(unknown)
+    again = case.server()
+    began = time.time()
+    again.initialize()
+    case.facts["a second server's initialize, s"] = round(time.time() - began, 2)
+    case.facts["bytes written by both"] = size(box.root, "/tmp") - before
+    return case
+
+
+def signed_out():
+    """With no key and no sign-in: what a client is told."""
+    case = Case("acp-signed-out", settings={})
+    box = case.box
+    with open(f"{box.cli}/settings.json", "w") as out:
+        json.dump({"trustedWorkspaces": [box.project]}, out)
+    server = case.server(env={"GEMINI_API_KEY": "", "GOOGLE_GEMINI_BASE_URL": ""})
+    hello = server.initialize()
+    case.facts["authMethods"] = short(((hello or {}).get("result") or {}).get("authMethods"), 900)
+    made, session = server.new()
+    case.facts["session/new"] = "made one" if session else outcome(made)
+    methods = ((hello or {}).get("result") or {}).get("authMethods") or []
+    for method in methods:
+        answer = server.call("authenticate", {"methodId": method["id"]}, 20)
+        case.facts[f"authenticate {method['id']}"] = outcome(answer)
+    if session:
+        said = server.prompt(session, "hello [mark-o]", 60)
+        case.facts["session/prompt"] = outcome(said)
+        case.facts["its text"] = server.text(session)[:400]
+    return case
+
+
+def resume():
+    """A conversation a terminal's agy made and left idle, opened here."""
+    case = Case("acp-resume")
+    box, facts = case.box, case.facts
+    box.prompt("first job [mark-t]")
+    conversation = box.conversation("t")
+    facts["the terminal's conversation"] = bool(conversation)
+    for how in ("resume", "load"):
+        server = case.server()
+        hello = server.initialize()
+        capabilities = ((hello or {}).get("result") or {}).get("agentCapabilities")
+        facts["agentCapabilities"] = short(capabilities, 900)
+        listed = server.call("session/list", {"cwd": box.project})
+        sessions = ((listed or {}).get("result") or {}).get("sessions") or []
+        facts[f"{how}: session/list has it"] = any(
+            s.get("sessionId") == conversation for s in sessions)
+        opened = server.call(f"session/{how}", {
+            "sessionId": conversation, "cwd": box.project, "mcpServers": []})
+        facts[f"session/{how}"] = short(outcome(opened), 200)
+        facts[f"{how}: updates replayed"] = len(server.updates(conversation))
+        mark = f"mark-{how}"
+        said = server.prompt(conversation, f"next job [{mark}]")
+        facts[f"{how}: session/prompt"] = outcome(said)
+        mine = [r for r in box.requests() if mark in r["marks"]]
+        facts[f"{how}: its request carried the terminal's turn too"] = any(
+            "mark-t" in r["marks"] and r["pid"] == server.p.pid for r in mine)
+        if how == "resume":
+            # The terminal goes on in it, and this server's copy is then old.
+            box.prompt("the terminal again [mark-v]", "--conversation", conversation)
+            stale = server.prompt(conversation, "after the terminal [mark-w]")
+            facts["a prompt after the terminal went on in it"] = outcome(stale)
+            saw = [r for r in box.requests() if "mark-w" in r["marks"]]
+            facts["and its request carried the terminal's later turn"] = any(
+                "mark-v" in r["marks"] for r in saw)
+            # Closed and opened again in the same server, after another turn
+            # of the terminal's.
+            closed = server.call("session/close", {"sessionId": conversation})
+            facts["session/close"] = outcome(closed)
+            box.prompt("the terminal once more [mark-y]", "--conversation", conversation)
+            server.call("session/resume", {
+                "sessionId": conversation, "cwd": box.project, "mcpServers": []})
+            server.prompt(conversation, "after closing [mark-z]")
+            saw = [r for r in box.requests() if "mark-z" in r["marks"]]
+            facts["closed and resumed, its request carried the terminal's latest turn"] = any(
+                "mark-y" in r["marks"] for r in saw)
+            facts["and the turn this server ran before it"] = any(
+                "mark-w" in r["marks"] for r in saw)
+        os.killpg(server.p.pid, signal.SIGKILL)
+        time.sleep(1)
+    server = case.server()
+    server.initialize()
+    unknown = server.call("session/resume", {
+        "sessionId": "00000000-0000-4000-8000-000000000000", "cwd": box.project,
+        "mcpServers": []})
+    facts["session/resume of an unknown one"] = outcome(unknown)
+    return case
+
+
+def busy():
+    """A conversation another agy has in a turn, opened and prompted here;
+    then a second prompt into a turn of this server's own."""
+    case = Case("acp-busy")
+    box, facts = case.box, case.facts
+    case.victim()
+    server = case.server()
+    server.initialize()
+    opened = server.call("session/resume", {
+        "sessionId": case.conversation, "cwd": box.project, "mcpServers": []})
+    facts["session/resume of one in another agy's turn"] = short(outcome(opened), 200)
+    if opened and "result" in opened:
+        said = server.prompt(case.conversation, "into its turn [mark-x]", 15)
+        facts["session/prompt into it"] = outcome(said)
+    facts["the victim by then"] = case.harm()
+    made, session = server.new()
+    first = server.begin("session/prompt", {
+        "sessionId": session, "prompt": [{"type": "text", "text": "mine [hold] [mark-m]"}]})
+    wait("its own turn", lambda: box.requests("m"))
+    second = server.begin("session/prompt", {
+        "sessionId": session, "prompt": [{"type": "text", "text": "and this [mark-n]"}]})
+    time.sleep(4)
+    facts["a second prompt in a running turn, before the first ends"] = outcome(
+        server.answers.get(second))
+    open(f"{box.root}/release", "w").close()
+    facts["the first prompt"] = outcome(server.answer(first, 30))
+    facts["the second prompt"] = outcome(server.answer(second, 30))
+    facts["requests that carried the second's words"] = len(box.requests("n"))
+    return case
+
+
+def permission(mode=None):
+    """What it asks a client before a command, a file and a question."""
+    case = Case("acp-permission" + (f"-{mode}" if mode else ""))
+    box, facts = case.box, case.facts
+    with open(f"{box.cli}/settings.json", "w") as out:
+        json.dump({"modelProvider": "gemini", "trustedWorkspaces": [box.project]}, out)
+    server = case.server(choose=allow_once)
+    server.initialize()
+    made, session = server.new()
+    if mode:
+        facts[f"session/set_mode {mode}"] = outcome(
+            server.call("session/set_mode", {"sessionId": session, "modeId": mode}))
+    asks = {"a command": f"go [wait:echo ran > {box.root}/ran] [mark-c]",
+            "a file": f"go [write:{box.project}/made.txt] [mark-f]",
+            "a question": "go [ask] [mark-q]",
+            "a helper's command": "go [sub:run] [mark-h]",
+            "a helper's question": "go [sub:ask] [mark-i]"}
+    for what, text in asks.items():
+        seen = len(server.asks)
+        # A session each: the fake endpoint calls a tool once in a conversation.
+        if what != "a command":
+            _, session = server.new()
+            if mode:
+                server.call("session/set_mode", {"sessionId": session, "modeId": mode})
+        said = server.prompt(session, text, 60)
+        facts[f"{what}: session/prompt"] = outcome(said)
+        facts[f"{what}: its text"] = server.text(session)[-200:]
+        for ask in server.asks[seen:]:
+            params = ask.get("params") or {}
+            call = params.get("toolCall") or {}
+            facts[f"{what}: asked by"] = ask["method"]
+            facts[f"{what}: toolCallId"] = str(call.get("toolCallId"))[:60]
+            facts[f"{what}: call"] = short({k: v for k, v in call.items() if k != "toolCallId"}, 700)
+            facts[f"{what}: options"] = short(params.get("options"), 700)
+            facts[f"{what}: other fields"] = sorted(set(params) - {"toolCall", "options"})
+    facts["the command ran"] = os.path.exists(f"{box.root}/ran")
+    facts["the file was written"] = os.path.exists(f"{box.project}/made.txt")
+    return case
+
+
+def failure():
+    """A model call that fails: what the client is told."""
+    case = Case("acp-failure")
+    box, facts = case.box, case.facts
+    server = case.server()
+    server.initialize()
+    for code in (403, 500):
+        made, session = server.new()
+        began = time.time()
+        said = server.prompt(session, f"go [fail:{code}] [mark-e{code}]", 150)
+        facts[f"HTTP {code}: session/prompt"] = outcome(said)
+        facts[f"HTTP {code}: after, s"] = round(time.time() - began, 1)
+        facts[f"HTTP {code}: its text"] = server.text(session)[:300]
+        facts[f"HTTP {code}: updates"] = sorted(set(map(str, server.updates(session))))
+        facts[f"HTTP {code}: model requests"] = sum(
+            "failed" in r for r in box.lines(box.requests_log) if f"mark-e{code}" in r.get("marks", ()))
+    return case
+
+
+class Helper:
+    """Agent HUD's ACP helper (src/apps/acp), spoken to as the app does: an
+    order a line in, an event a line out."""
+    PROGRAM = "/opt/agent-hud-acp"
+
+    def __init__(self, box, oldest="1.5.22"):
+        self.box, self.sent, self.events = box, 0, []
+        self.command = {
+            "client": "antigravity", "executable": "/opt/agy",
+            "arguments": ["acp", "--app-data-dir", "antigravity-agent-hud"],
+            "environment": {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
+            "stale": {"codes": [], "words": []}, "inUse": {"codes": [], "words": []},
+            "oldest": oldest}
+        self.p = subprocess.Popen(
+            [self.PROGRAM], cwd=box.project, env=box.env, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=open(f"{box.root}/helper-err", "ab"),
+            start_new_session=True)
+        box.started.append(self.p)
+        threading.Thread(target=self.read, daemon=True).start()
+        self.order({"type": "hello", "protocol": 3, "graceMs": 3000})
+
+    def read(self):
+        for line in self.p.stdout:
+            self.events.append(json.loads(line))
+
+    def order(self, order):
+        self.p.stdin.write((json.dumps(order) + "\n").encode())
+        self.p.stdin.flush()
+
+    def ordered(self, kind, **more):
+        self.sent += 1
+        self.order({"type": kind, "id": self.sent, "command": self.command, **more})
+        return self.sent
+
+    def reply(self, order, seconds=60):
+        """What became of the order, answering every question with its
+        option that allows once."""
+        end, answered = time.time() + seconds, set()
+        while time.time() < end:
+            for event in list(self.events):
+                if event["type"] == "ask" and event["ask"] not in answered:
+                    answered.add(event["ask"])
+                    allow = [o["id"] for o in event["options"] if o["kind"] == "allow_once"]
+                    self.order({"type": "answer", "ask": event["ask"],
+                                "option": allow[0] if allow else None})
+                if event["type"] == "reply" and event["id"] == order:
+                    return {key: event[key] for key in ("ok", "error") if key in event}
+            time.sleep(0.05)
+        return "no reply"
+
+    def idle(self, session, seconds=40):
+        def ended():
+            said = [e["running"] for e in self.events
+                    if e["type"] == "running" and e["session"] == session]
+            # A question may still come: it is answered while this waits.
+            self.reply(-1, 0.2)
+            return said and not said[-1]
+        wait("the turn's end", ended, seconds)
+
+
+def helper():
+    """The helper itself with a real `agy acp`, beside a conversation in a
+    turn in the command line's folder: a start whose command asks, a later
+    message with no folder named, one for a session the server does not
+    have, and a server older than is asked for."""
+    case = Case("acp-helper")
+    box, facts = case.box, case.facts
+    if not os.path.exists(Helper.PROGRAM):
+        facts["not run"] = "no helper was given (AGY_TAKEOVER_HELPER)"
+        return case
+    own = f"{box.home}/.gemini/antigravity-agent-hud"
+    os.makedirs(own)
+    with open(f"{own}/settings.json", "w") as out:
+        json.dump({"modelProvider": "gemini", "trustedWorkspaces": [box.project]}, out)
+    case.victim()
+    case.files = tree(f"{box.home}/.gemini")
+    app = Helper(box)
+    began = time.time()
+    start = app.ordered("start", folder=box.project,
+                        text=f"go [wait:echo ran > {box.root}/ran] [mark-c]")
+    started = app.reply(start)
+    facts["a start"] = started
+    facts["answered after, s"] = round(time.time() - began, 2)
+    session = started.get("ok") if isinstance(started, dict) else None
+    if session:
+        app.idle(session)
+        asks = [e for e in app.events if e["type"] == "ask"]
+        facts["it asked"] = [[e["title"][:40], e["kind"], e.get("call", "")[:13],
+                              [o["kind"] for o in e["options"]]] for e in asks]
+        facts["the command ran"] = os.path.exists(f"{box.root}/ran")
+        sent = app.ordered("send", session=session, folder="", text="and again [mark-d]")
+        facts["a message, no folder named"] = app.reply(sent)
+        app.idle(session)
+        carried = [r for r in box.requests("d") if "mark-c" in r["marks"]]
+        facts["its request carried the start's turn too"] = bool(carried)
+        facts["the conversation is kept in its own folder"] = os.path.isdir(
+            f"{own}/brain/{session}")
+    unknown = app.ordered("send", session="00000000-0000-4000-8000-000000000000", folder="",
+                          text="hello [mark-u]")
+    facts["a message for a session it does not have"] = app.reply(unknown)
+    facts["requests with those words"] = len(box.requests("u"))
+    old = Helper(box, oldest="9.9.9")
+    refused = old.ordered("start", folder=box.project, text="never [mark-n]")
+    facts["a start, asking for a newer server"] = old.reply(refused)
+    facts["requests with those words too"] = len(box.requests("n"))
+    # A folder with no settings, so no key: the server asks for a sign-in.
+    out = Helper(box)
+    out.command["arguments"][2] = "antigravity-signed-out"
+    asked = out.ordered("start", folder=box.project, text="never [mark-o]")
+    facts["a start, signed out"] = out.reply(asked)
+    facts["the victim"] = case.harm()
+    for each in (app, old, out):
+        each.order({"type": "stop"})
+    time.sleep(6)
+    facts["agy acp still running after stop"] = len(
+        [p for p in os.listdir("/proc") if p.isdigit() and b"agy\0acp" in _command(p)])
+    facts["bytes in its own folder"] = size(own)
+    facts["the largest files there"] = [
+        [path.split("/antigravity-agent-hud/")[1], found[0]] for path, found in
+        sorted(tree(own).items(), key=lambda item: -item[1][0])[:3]]
+    return case
+
+
+def _command(pid):
+    try:
+        return open(f"/proc/{pid}/cmdline", "rb").read()
+    except OSError:
+        return b""
+
+
+CASES = {
+    "acp-shared": [shared, lambda: shared(True), lambda: shared(True, "--process-per-session")],
+    "acp-private": [apart, lambda: apart(True)],
+    "acp-beside": [beside, lambda: beside(True)],
+    "acp-environment": [environment],
+    "acp-handshake": [handshake],
+    "acp-signed-out": [signed_out],
+    "acp-resume": [resume],
+    "acp-busy": [busy],
+    "acp-permission": [permission, lambda: permission("accept-edits")],
+    "acp-failure": [failure],
+    "acp-helper": [helper],
+}

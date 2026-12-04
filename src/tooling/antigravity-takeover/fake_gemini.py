@@ -11,7 +11,12 @@ time:
   [nest]        a model that does as the restart notice says: it starts another
                 `agy -p`, and starts it again whenever its newest input is the
                 notice, at most NEST_CAP times over all conversations
-  [sub]         one `invoke_subagent` call, then a plain answer
+  [sub]         one `invoke_subagent` call, then a plain answer; with
+                [sub:ask] the helper asks a question, with [sub:run] it runs
+                a command
+  [ask]         one `ask_question` call, then a plain answer
+  [write:PATH]  one `write_file` call for PATH, then a plain answer
+  [fail:CODE]   the HTTP error CODE, every time, in place of an answer
 Anything else gets a plain answer.
 """
 import json
@@ -71,7 +76,7 @@ def answer(body, model):
     parts = list(texts(body))
     said = [p.get("text", "") for role, p in parts if "text" in p]
     everything = "\n".join(said)
-    asked = [t for t in said if re.search(r"\[(hold|tool:|wait:|sub)", t)]
+    asked = [t for t in said if re.search(r"\[(hold|tool:|wait:|sub|ask|write:)", t)]
     results = [p for _, p in parts if "functionResponse" in p]
     newest = json.dumps((body.get("contents") or [{}])[-1])
     global nested
@@ -91,10 +96,20 @@ def answer(body, model):
                 "WaitMsBeforeAsync": 500 if tool.group(1) == "tool" else 10000,
                 "toolSummary": "run it"}
         return [{"functionCall": {"name": "run_command", "args": args}}], hold
-    if asked and "[sub]" in asked[-1] and not calls and body.get("tools"):
-        args = {"Subagents": [{"Prompt": "say hello [child]", "Role": "helper", "TypeName": "self"}],
+    sub = re.search(r"\[sub(:[a-z]+)?\]", asked[-1]) if asked else None
+    if sub and not calls and body.get("tools"):
+        # [sub:ask] and [sub:run] have the helper ask a question or run a command.
+        does = {":ask": "[ask]", ":run": "[wait:echo child]"}.get(sub.group(1), "")
+        args = {"Subagents": [{"Prompt": f"say hello {does} [child]", "Role": "helper", "TypeName": "self"}],
                 "toolSummary": "ask a helper"}
         return [{"functionCall": {"name": "invoke_subagent", "args": args}}], hold
+    if asked and "[ask]" in asked[-1] and not calls and body.get("tools"):
+        args = {"questions": [{"question": "Which one?", "options": ["red", "blue"]}]}
+        return [{"functionCall": {"name": "ask_question", "args": args}}], hold
+    write = re.search(r"\[write:([^\]]+)\]", asked[-1]) if asked else None
+    if write and not calls and body.get("tools"):
+        args = {"Path": write.group(1), "Content": "written by the fake endpoint\n"}
+        return [{"functionCall": {"name": "write_file", "args": args}}], hold
     return [{"text": f"answer {len(results)} from the fake endpoint"}], hold and not results
 
 
@@ -141,6 +156,20 @@ class Handler(BaseHTTPRequestHandler):
             with open(f"{BODIES}/{number:03}.json", "w") as out:
                 json.dump({"path": self.path, "body": body}, out, indent=1)
         parts, hold = answer(body, self.path)
+        newest = json.dumps((body.get("contents") or [{}])[-1])
+        fail = re.search(r"\[fail:(\d+)\]", newest)
+        if fail and "countTokens" not in self.path:
+            record({"n": number, "pid": pid, "path": self.path.split("?")[0], "marks": marks,
+                    "failed": int(fail.group(1))})
+            error = {"error": {"code": int(fail.group(1)), "status": "FAILED_PRECONDITION",
+                               "message": "made-up failure from the fake endpoint"}}
+            data = json.dumps(error).encode()
+            self.send_response(int(fail.group(1)))
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         record({"n": number, "pid": pid, "path": self.path.split("?")[0], "marks": marks,
                 "notice": NOTICE in everything,
                 "contents": len(body.get("contents") or []), "tools": len(body.get("tools") or []),

@@ -1,13 +1,15 @@
 # Antigravity startup takeover
 
 Shows, without an account, what a starting `agy` does to a conversation another `agy` is running
-([antigravity-cli 1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), and what a hook can and cannot
-stop. It is for measuring only: nothing here is part of Agent HUD.
+([antigravity-cli 1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), what a hook can and cannot
+stop, and what its ACP server, `agy acp`, does when a client speaks to it. It is for measuring only: nothing here is part of
+Agent HUD.
 
 ```sh
 src/tooling/antigravity-takeover/run.sh 1.5.21        # every case
 src/tooling/antigravity-takeover/run.sh 1.5.18 live   # one: live, second-stays, background, tool,
                                                       # interactive, interrupted, commands, nested
+src/tooling/antigravity-takeover/run.sh 1.5.24 acp-shared acp-beside   # the server's cases, below
 ```
 
 It needs Docker, `curl` and Python 3. The first run of a version downloads Google's Linux build of it from GitHub, checks it
@@ -36,3 +38,30 @@ what the notice says, so it shows what can happen, not how often.
 
 With `run.sh 1.5.18` and `run.sh 1.5.21` on 2026-12-01 (Linux arm64), in every case where A was in a turn, the guard moved the
 extra model request from the second `agy` to A.
+
+## `agy acp`
+
+`acp.py` speaks the protocol to the server as a client would (one JSON-RPC message a line) and says, after each step, what was
+done to a conversation another `agy` has in a turn (`harm`): restart notices in its folder, steps added to it, and model
+requests for it that the server sent.
+
+| Case | What it shows |
+| --- | --- |
+| `acp-shared` | In the command line's folder: nothing is touched while the server starts and answers `initialize`. Its first `session/new` resumes the other conversation, alive or not, also with `--process-per-session`. |
+| `acp-private` | With `--gemini-dir` and `--app-data-dir` of its own: nothing of the person's folder changes. |
+| `acp-beside` | With `--app-data-dir` alone, in the person's Gemini folder: nothing of the command line's folder changes, and nothing else outside its own. This is how Agent HUD runs it (`agents::antigravity::acp`). |
+| `acp-environment` | Neither `GEMINI_HOME` nor `GEMINI_CLI_HOME` moves its data. |
+| `acp-handshake` | What `initialize` and `session/new` say, how long they take, how much is written, and that `yolo` and `auto_edit` are no modes. |
+| `acp-signed-out` | With no key and no sign-in: `session/new` is `-32000`, and `authenticate` with no browser `-32603`. |
+| `acp-resume` | `session/resume` and `session/load` open a terminal's idle conversation. A server that has it open does not see the terminal's later turns and writes over them, also after `session/close`. |
+| `acp-busy` | A conversation in another `agy`'s turn is opened like any other; a second prompt in a turn of the server's own joins it. |
+| `acp-permission` | A command and a file are asked for with `session/request_permission` (allow or deny, once). `ask_question` comes as words in the chat and the turn's end. |
+| `acp-failure` | A model call that fails ends the turn with `end_turn`, after `⚠ agent executor error:` in the chat. |
+| `acp-helper` | Agent HUD's own helper (`src/apps/acp`) with the server: a start, its permission request, a later message with no folder named, a session the server does not have, and a server older than is asked for. |
+
+`acp-helper` needs a Linux build of the helper, given as `AGY_TAKEOVER_HELPER`. `AGY_TAKEOVER_ARCH=amd64` runs the x64 `agy`
+emulated, for a helper built for that.
+
+With `run.sh 1.5.22` and `run.sh 1.5.24` on 2026-12-05 (Linux arm64; `acp-helper` on amd64, emulated) every case gave the same
+on both, but for the error codes of an unknown session. 1.5.24 no longer resumed anything in the first table's cases (`live`,
+`second-stays`, `interrupted`, `commands`); its changelog says it kept doing so in its servers.

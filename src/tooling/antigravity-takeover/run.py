@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+import acp
 from box import HARNESS, NOTICE, AGY, Box, running, wait
 
 PERSISTED = 6  # seconds for agy to write its conversation down, as in issue 1884
@@ -212,6 +213,7 @@ CASES = {
     "commands": [lambda: command("models"), lambda: command("-p", "/usage"),
                  lambda: command("--version")],
     "nested": [lambda: nested("none"), lambda: nested("bare")],
+    **acp.CASES,
 }
 
 if __name__ == "__main__":
