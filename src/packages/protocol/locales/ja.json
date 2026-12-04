@@ -1642,7 +1642,6 @@
   "Each folder needs a full path, or one starting with ~/.": "各フォルダはフルパスか、~/ で始まるパスで入力してください。",
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、もう存在しません。",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、{{client}} がまだ信頼していないため、そこではセッションを開始できません。ユーザーがそのフォルダで一度 {{client}} を開き、信頼に同意すれば使えます。",
-  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、Codex アプリのプロジェクトではないため、そこではセッションを開始できません。ユーザーが Codex アプリでプロジェクトとして追加できます。",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "次のいずれかを選んでください: {{list}}。または空のフォルダを渡すと、クライアント独自のタスクフォルダで開始します。",
   "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "セッションは開始されませんでした: このコンピュータで Codex が動いていません。Codex は初めて開いたときにバックグラウンドサービスを起動します（ターミナルで codex を実行）。その後はここでセッションを開始できます。",
   "The user cancelled it in Agent HUD, so it was not delivered.": "ユーザーが Agent HUD で取り消したため、届けられませんでした。",

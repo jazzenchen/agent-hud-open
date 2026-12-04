@@ -1642,7 +1642,6 @@
   "Each folder needs a full path, or one starting with ~/.": "각 폴더는 전체 경로이거나 ~/로 시작해야 합니다.",
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}}은(는) 에이전트가 세션을 시작할 수 있는 폴더 목록에 있지만, 더 이상 존재하지 않습니다.",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}}은(는) 에이전트가 세션을 시작할 수 있는 폴더 목록에 있지만, {{client}}이(가) 아직 신뢰하지 않아 그곳에서 세션을 시작할 수 없습니다. 사용자가 그 폴더에서 {{client}}을(를) 한 번 열고 신뢰에 동의하면 됩니다.",
-  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}}은(는) 에이전트가 세션을 시작할 수 있는 폴더 목록에 있지만, Codex 앱의 프로젝트가 아니어서 그곳에서 세션을 시작할 수 없습니다. 사용자가 Codex 앱에서 프로젝트로 추가할 수 있습니다.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "다음 중 하나를 선택하세요: {{list}}. 또는 빈 폴더를 전달하면 자체 작업 폴더를 사용합니다.",
   "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "세션을 시작하지 않았습니다: 이 컴퓨터에서 Codex가 실행 중이 아닙니다. Codex는 처음 열 때 백그라운드 서비스를 시작합니다(터미널에서 codex 실행). 그 뒤에는 여기서 세션을 시작할 수 있습니다.",
   "The user cancelled it in Agent HUD, so it was not delivered.": "사용자가 Agent HUD에서 취소해서 전달되지 않았습니다.",

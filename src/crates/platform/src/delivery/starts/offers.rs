@@ -18,8 +18,6 @@ pub enum KeptRefusal {
     Missing,
     /// Claude Code has not trusted it: it starts only in a folder it trusts.
     Untrusted,
-    /// No Codex Desktop project covers it (Windows).
-    NoCodexProject,
 }
 
 impl SessionStarts {
@@ -47,8 +45,6 @@ impl SessionStarts {
             Some(KeptRefusal::Missing)
         } else if !self.accepts(provider, &folder) {
             Some(KeptRefusal::Untrusted)
-        } else if provider == Provider::Codex && !self.codex_projects.covers(self, &folder) {
-            Some(KeptRefusal::NoCodexProject)
         } else {
             None
         }
@@ -72,8 +68,7 @@ impl SessionStarts {
     /// `offers_by`, with the folders the person keeps for starts (`kept`, as
     /// Settings holds them) offered too, however long since a session ran in
     /// one: each that exists, after the client's own, where the client would
-    /// start in it (Claude Code's workspace trust, a Codex Desktop project on
-    /// Windows). Only the person adds to them; agents only choose among them.
+    /// start in it (Claude Code's workspace trust). Only the person adds to them; agents only choose among them.
     pub fn offers_kept(&self, sessions: &[Value], by: By, kept: &[String]) -> Vec<StartOffer> {
         let asked = Asked { by, agent: None };
         let mut rows = sessions
@@ -146,7 +141,6 @@ impl SessionStarts {
                 if folder.is_dir()
                     && !folders.contains(&written)
                     && trust.is_none_or(|settings| super::trust::trusts(settings, &folder))
-                    && (provider != Provider::Codex || self.codex_projects.covers(self, &folder))
                 {
                     folders.push(written);
                 }

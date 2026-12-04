@@ -1642,7 +1642,6 @@
   "Each folder needs a full path, or one starting with ~/.": "每個資料夾都要寫完整路徑，或以 ~/ 開頭。",
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但這個資料夾已經不存在了。",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但 {{client}} 還沒有信任它，所以不能在那裡新開工作階段。使用者在那個資料夾裡打開一次 {{client}} 並同意信任，就可以了。",
-  "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但它不是 Codex 應用程式裡的專案，所以不能在那裡新開工作階段。使用者可以在 Codex 應用程式裡把它加為專案。",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "可選：{{list}}；或傳空字串，開在它自己的任務資料夾裡。",
   "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "沒有新開工作階段：這台電腦上的 Codex 沒在執行。Codex 第一次打開時會啟動它的背景服務（在終端機裡執行 codex）；之後就能在這裡新開工作階段。",
   "The user cancelled it in Agent HUD, so it was not delivered.": "使用者在 Agent HUD 裡取消了它，所以沒有送達。",

@@ -12,10 +12,6 @@ impl ProjectCatalog {
     ) -> Vec<String> {
         starts.recent_folders(recent)
     }
-    /// Any folder will do: a start needs no project of Codex's.
-    pub(super) fn covers(&self, _starts: &SessionStarts, _folder: &Path) -> bool {
-        true
-    }
 }
 
 impl SessionStarts {

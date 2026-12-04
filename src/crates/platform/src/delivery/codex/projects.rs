@@ -112,7 +112,7 @@ pub(crate) fn project_for_folder<'a>(
     }
     if ambiguous {
         return Err(Failure::Unavailable(format!(
-            "More than one Codex Desktop project covers {} at the same root depth",
+            "More than one Codex Desktop project covers {} at the same root depth, so a new thread there could belong to either; remove one of them in Codex Desktop, or choose another folder",
             folder.display()
         )));
     }
