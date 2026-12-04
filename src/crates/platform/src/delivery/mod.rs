@@ -13,6 +13,7 @@ mod files;
 pub mod fixtures;
 mod handoffs;
 mod journal;
+pub mod kap;
 pub mod models;
 pub mod process;
 mod provider;
@@ -246,6 +247,9 @@ pub struct LocalClients {
     /// The clients driven through their ACP servers; none, and an idle
     /// session of theirs waits for its next turn's end (`acp::AcpDriver`).
     acp: Option<acp::AcpDriver>,
+    /// Kimi Code's KAP server; where it is set, Kimi's idle sessions are
+    /// opened through it and never over ACP (`kap::KapDriver`).
+    kap: Option<kap::KapDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
 }

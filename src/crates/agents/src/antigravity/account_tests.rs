@@ -288,6 +288,20 @@ fn a_service_error_or_odd_answer_is_an_error() {
 }
 
 #[test]
+fn no_service_yet_passes_by_itself_and_a_native_error_stays() {
+    let mut host = FakeHost::new("/u");
+    host.natives.insert(
+        ("antigravity".into(), "ReadAccounts".into()),
+        Ok(json!({"accounts":[]})),
+    );
+    assert!(matches!(read(&host), Err(Unread::Transient { .. })));
+    assert!(matches!(
+        read(&answering(Err("no process list".into()))),
+        Err(Unread::Failed(_))
+    ));
+}
+
+#[test]
 fn every_account_is_kept_and_the_same_sign_in_is_not_duplicated() {
     let first = status_body();
     let mut second = status_body();

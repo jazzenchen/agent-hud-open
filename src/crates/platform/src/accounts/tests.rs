@@ -1,4 +1,4 @@
-use super::schedule::{due_after, MOST_BACKOFF};
+use super::schedule::{due_after, MOST_BACKOFF, MOST_TRANSIENT_BACKOFF};
 use super::settle::{failed_reading, retain_windows, settle};
 use super::*;
 use agents::account::Unread;
@@ -742,6 +742,45 @@ fn a_missed_answer_keeps_a_fresh_reading_as_it_was_and_backs_off() {
     let mut asked = control();
     asked.force.insert("claude".into());
     assert!(due_after(facts("claude"), &entry, &asked) <= Duration::from_secs(60));
+}
+
+#[test]
+fn a_failure_that_passes_by_itself_waits_no_longer_than_five_minutes() {
+    let now = Instant::now();
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let mut passing = entry(AccountReading::empty("antigravity"), None, false);
+    for _ in 0..13 {
+        failed_reading(
+            &mut passing,
+            Unread::transient("no service yet"),
+            now,
+            now_ms,
+        );
+    }
+    assert_eq!(
+        passing.failure,
+        Some("transient"),
+        "and it is not shown as one that stays"
+    );
+    let wait = due_after(facts("antigravity"), &passing, &control());
+    assert!(
+        wait > Duration::from_secs(60) && wait <= MOST_TRANSIENT_BACKOFF,
+        "{wait:?}"
+    );
+    // One that stays backs off as far as before.
+    let mut refused = entry(AccountReading::empty("antigravity"), None, false);
+    for _ in 0..13 {
+        failed_reading(
+            &mut refused,
+            Unread::Failed("the service refused the token".into()),
+            now,
+            now_ms,
+        );
+    }
+    assert!(
+        due_after(facts("antigravity"), &refused, &control()) > MOST_TRANSIENT_BACKOFF,
+        "a failure that stays waits longer than five minutes"
+    );
 }
 
 #[test]

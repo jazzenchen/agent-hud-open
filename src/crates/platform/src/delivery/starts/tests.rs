@@ -1263,11 +1263,11 @@ fn codex_permission_levels_are_its_own_presets() {
         permission: Some(permission.into()),
         ..StartFixture::new().request()
     };
-    let params = crate::delivery::codex::thread_start(Path::new("/p"), &request("auto"));
+    let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("auto"));
     assert_eq!(params["approvalPolicy"], "on-request");
     assert_eq!(params["sandbox"], "workspace-write");
-    let params = crate::delivery::codex::thread_start(Path::new("/p"), &request("read-only"));
+    let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("read-only"));
     assert_eq!(params["sandbox"], "read-only");
-    let params = crate::delivery::codex::thread_start(Path::new("/p"), &request("danger"));
+    let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("danger"));
     assert!(params.get("sandbox").is_none());
 }

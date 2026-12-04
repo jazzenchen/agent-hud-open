@@ -189,6 +189,8 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                     partial = true;
                 }
             }
+            // Not the service being absent (that is an empty answer, below):
+            // the process list or the loopback client failed. It stays.
             Err(error) if reading.account.is_none() => return Err(error.into()),
             Err(_) => partial = true,
         }
@@ -199,9 +201,10 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                 return cli;
             }
         }
-        return Err(
-            tr!("No authenticated already-running Antigravity service is available").into(),
-        );
+        // No verified service yet: one still starting passes by itself.
+        return Err(Unread::transient(tr!(
+            "No authenticated already-running Antigravity service is available"
+        )));
     }
     // The CLI, though it is not running: the account its saved sign-in names.
     if let Some(email) = open(Use::SavedSignIn).then(|| cli_email(host)).flatten() {

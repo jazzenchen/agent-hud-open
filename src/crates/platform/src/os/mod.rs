@@ -83,6 +83,19 @@ pub(crate) fn variable(env: &Environment, key: &str) -> Option<PathBuf> {
 pub(crate) fn find_engine(home: &Path, env: &Environment, name: &str) -> Option<PathBuf> {
     find_engines(home, env, name).into_iter().next()
 }
+/// A client's command line found earlier while it is still there, else
+/// looked for again: an update can move it while the app runs, as the
+/// Codex inside a Windows Store package, whose folder names the version
+/// (agent-hud-open#231).
+pub(crate) fn follow_engine(
+    found: Option<&Path>,
+    look: impl FnOnce() -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    match found {
+        Some(found) if engine_executable(found) => Some(found.to_path_buf()),
+        _ => look(),
+    }
+}
 /// Every copy of a client's command line [`find_engine`] could take, in the
 /// order it would: for a check that the first one may fail, as when the
 /// desktop IDE's launcher of the same name comes before the CLI.
@@ -217,6 +230,25 @@ pub(super) fn portable_cli_roots(home: &Path) -> Vec<agent_hud_core::SourceRoot>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A command line found earlier is kept while it is there; once an update
+    /// took it away, or none was found, it is looked for again (#231).
+    #[test]
+    fn a_command_line_gone_since_launch_is_looked_for_again() {
+        let here = std::env::current_exe().unwrap();
+        let now = std::env::temp_dir().join("codex-now");
+        assert_eq!(
+            follow_engine(Some(&here), || Some(now.clone())),
+            Some(here.clone())
+        );
+        let gone = here.with_file_name("gone-since-the-update");
+        assert_eq!(
+            follow_engine(Some(&gone), || Some(now.clone())),
+            Some(now.clone())
+        );
+        assert_eq!(follow_engine(None, || Some(now.clone())), Some(now));
+        assert_eq!(follow_engine(Some(&gone), || None), None);
+    }
 
     /// The sources every agent's descriptor names, under a home without
     /// variables set (Grok Bot's cache is left out: only macOS has it;

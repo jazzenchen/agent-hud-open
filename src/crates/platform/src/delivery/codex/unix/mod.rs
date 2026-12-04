@@ -9,6 +9,7 @@ use std::path::Path;
 
 mod daemon;
 mod tui;
+mod turns;
 
 /// Why a message that names a model, thinking level or permission level was
 /// not sent: only a Codex in a terminal takes them with a message.
@@ -118,7 +119,7 @@ fn enqueue(
         Err(Failure::Unavailable(_)) if queue.is_some() => {
             let route = queue.unwrap();
             let mut server =
-                process::StdioServer::open(&route.executable, data, &route.environment, timeout)?;
+                process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
             let value = server.mutation("thread/queue/add", params)?;
             server.finish();
             accepted(value)?;

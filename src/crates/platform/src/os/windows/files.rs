@@ -134,6 +134,13 @@ pub(crate) fn hook_text(
     agent_hud_agents::patch_text(source, flag, original, None)
 }
 
+/// Writes a stand-in for a command line that tests name but never run; a
+/// `.exe` name is what makes it a command line here.
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) fn stand_in_executable(path: &Path) -> io::Result<()> {
+    fs::write(path, b"stand-in, never run")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{complete_json, user_transcript};

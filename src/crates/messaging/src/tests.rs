@@ -505,6 +505,7 @@ impl World {
             .with_deepseek_channel(Some(fixture.root.join("deepseek-channel")))
             .with_antigravity_transport(Arc::new(Antigravity { uncertain }))
             .with_acp(kimi)
+            .with_kap(kimi_kap(fixture, access))
             .with_access(access),
         );
         let follow = followed.clone();
@@ -530,6 +531,7 @@ impl World {
                 starts
                     .with_deepseek_channel(clients.deepseek_channel())
                     .with_acp(clients.acp())
+                    .with_kap(clients.kap())
                     .with_access(access)
             },
             Arc::new(move |receipt| follow.lock().unwrap().push(receipt)),
@@ -3584,6 +3586,18 @@ fn reply_to_unindexed_codex_sender_requires_live_non_archived_root_thread() {
     assert_eq!(reply_sub["delivered"], false, "{reply_sub}");
 }
 
+/// Kimi Code's KAP server, where a test put a stand-in's Kimi folder in the
+/// fixture (`kimi::kap`); none, and Kimi goes as it did before.
+fn kimi_kap(
+    fixture: &StartFixture,
+    access: Access,
+) -> Option<agent_hud_platform::delivery::kap::KapDriver> {
+    let kimi = fixture.root.join("kimi-code");
+    kimi.join("server")
+        .exists()
+        .then(|| agent_hud_platform::delivery::kap::KapDriver::at(&kimi, access))
+}
+
 mod calls;
 mod closed;
 mod commit;
@@ -3592,6 +3606,7 @@ mod flying;
 mod held;
 mod kept_folders;
 mod kimi;
+mod known;
 mod models;
 mod pick_up;
 mod steer;

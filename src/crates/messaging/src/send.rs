@@ -45,17 +45,25 @@ impl Messaging {
         if named.is_none() && replied.is_none() {
             return Err("to is required, unless reply_to names a message you received".into());
         }
-        let mut owned_extras;
-        let extras = if let Some(row) = replied
+        let mut added = replied
             .as_ref()
             .and_then(|parent| self.reply_extra(host, extras, &parent.from))
-        {
-            owned_extras = extras.to_vec();
-            owned_extras.push(row);
+            .into_iter()
+            .collect::<Vec<_>>();
+        // A `to` the recent list leaves out may still name a session the
+        // app's index knows (Open #232).
+        let indexed = named
+            .filter(|to| find_any(host.snapshot, extras, to).is_none())
+            .and_then(|to| self.indexed_session(host, None, to));
+        let from_index = indexed.is_some();
+        added.extend(indexed);
+        let owned_extras;
+        let extras = if added.is_empty() {
+            extras
+        } else {
+            owned_extras = [extras, added.as_slice()].concat();
             self.sync_targets(host, &owned_extras);
             owned_extras.as_slice()
-        } else {
-            extras
         };
         // A reply and a target that name different sessions: the caller has
         // two answers to where this goes. Sending it to `to` and filing it as
@@ -155,6 +163,11 @@ impl Messaging {
         let rows = (target, host.snapshot);
         let (reachable, why) =
             self.reachable((client, to), By::Agent, &self.loaded(), rows, language);
+        // An older session found only in the index that cannot take it now
+        // is told so: nothing is held for the person (Open #232).
+        if from_index && reachable == false {
+            return Ok(refused_as(reason::UNREACHABLE, &why).into());
+        }
         let mut barrier = (reachable == false).then(|| (reason::UNREACHABLE, why.clone()));
         let stuck = reachable.is_null().then_some(why);
         let (chain, count) = self.next_pass(caller, host, replied.as_ref());

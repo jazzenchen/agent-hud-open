@@ -17,8 +17,10 @@ mod model_list;
 #[cfg(windows)]
 mod projects;
 pub(super) use model_list::{models, persist_started_thread, thread_start};
+mod route;
 #[cfg(windows)]
 pub(super) use projects::{project_for_folder, projects, Project};
+pub use route::QueueRoute;
 
 /// Host injection point for isolated fixtures or a shared native state adapter.
 pub trait CodexTransport: Send + Sync {
@@ -34,9 +36,8 @@ pub trait CodexTransport: Send + Sync {
     fn steer_owner(&self, _data: &Path) -> bool {
         true
     }
-    /// Whether a message to `thread` may name a model, thinking and
-    /// permission level now: a Codex in a terminal has it loaded. A fixture
-    /// never does.
+    /// Whether a message to `thread` may name a model, thinking and permission
+    /// level now: a terminal's Codex has it loaded. A fixture never does.
     fn takes_choices(&self, _data: &Path, _thread: &str) -> bool {
         false
     }
@@ -46,14 +47,6 @@ pub trait CodexTransport: Send + Sync {
 #[derive(Clone, Debug, Default)]
 pub struct NativeCodexTransport {
     pub queue: Option<QueueRoute>,
-}
-/// How a message reaches Codex's queue without a shared daemon, and the
-/// folders its desktop app is looked for in to wake a thread nobody has open.
-#[derive(Clone, Debug)]
-pub struct QueueRoute {
-    pub executable: std::path::PathBuf,
-    pub environment: std::collections::BTreeMap<String, String>,
-    pub applications: Vec<std::path::PathBuf>,
 }
 impl CodexTransport for NativeCodexTransport {
     fn deliver(
@@ -73,40 +66,6 @@ impl CodexTransport for NativeCodexTransport {
     }
 }
 
-/// A message's input for `turn/start` or `turn/steer`: its words, then each
-/// picture as one, which Codex shows the model (`localImage`).
-#[cfg_attr(not(unix), allow(dead_code))]
-pub(super) fn turn_input(request: &SendRequest) -> serde_json::Value {
-    let mut input = vec![serde_json::json!({"type":"text","text":request.text,"text_elements":[]})];
-    for image in &request.images {
-        input.push(serde_json::json!({"type":"localImage","path":image}));
-    }
-    serde_json::Value::Array(input)
-}
-
-/// What a message names for its turn and those after it: its model,
-/// thinking level and permission level, as `turn/start` takes them. A
-/// permission level is one of Codex's own presets
-/// (`SessionStarts::permission_levels`), asking before anything more.
-#[cfg_attr(not(unix), allow(dead_code))]
-pub(super) fn turn_choices(params: &mut serde_json::Value, request: &SendRequest) {
-    if let Some(model) = &request.model {
-        params["model"] = serde_json::json!(model);
-    }
-    if let Some(effort) = &request.reasoning_effort {
-        params["effort"] = serde_json::json!(effort);
-    }
-    let sandbox = match request.permission.as_deref() {
-        Some("read-only") => Some(serde_json::json!({"type":"readOnly"})),
-        Some("auto") => Some(serde_json::json!({"type":"workspaceWrite"})),
-        _ => None,
-    };
-    if let Some(sandbox) = sandbox {
-        params["approvalPolicy"] = serde_json::json!("on-request");
-        params["sandboxPolicy"] = sandbox;
-    }
-}
-
 /// Adds a message to Codex's queue through a short-lived app-server.
 fn enqueue_stdio(
     route: &QueueRoute,
@@ -117,7 +76,7 @@ fn enqueue_stdio(
     timeout: Duration,
 ) -> Result<()> {
     let mut server =
-        process::StdioServer::open(&route.executable, data, &route.environment, timeout)?;
+        process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
     let value = server.mutation(
         "thread/queue/add",
         serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
@@ -365,55 +324,4 @@ pub fn current_desktop_turn(state: &serde_json::Value) -> Result<Option<(String,
             .flatten()
             .collect(),
     )
-}
-
-#[cfg(test)]
-mod turn_tests {
-    use super::*;
-
-    fn request() -> SendRequest {
-        SendRequest {
-            provider: Provider::Codex,
-            session_id: "s".into(),
-            request_id: "r".into(),
-            text: "look".into(),
-            form: PromptForm::Own,
-            operation: Operation::Start,
-            expected_turn_id: None,
-            model: Some("gpt-5.5".into()),
-            reasoning_effort: Some("high".into()),
-            permission: Some("read-only".into()),
-            images: vec!["/u/1/shot.png".into()],
-        }
-    }
-
-    /// A message's choices and pictures go with its turn as Codex takes them.
-    #[test]
-    fn a_turn_carries_the_messages_choices_and_pictures() {
-        let request = request();
-        let input = turn_input(&request);
-        assert_eq!(
-            input[1],
-            serde_json::json!({"type":"localImage","path":"/u/1/shot.png"})
-        );
-        let mut params = serde_json::json!({});
-        turn_choices(&mut params, &request);
-        assert_eq!(params["model"], "gpt-5.5");
-        assert_eq!(params["effort"], "high");
-        assert_eq!(params["approvalPolicy"], "on-request");
-        assert_eq!(
-            params["sandboxPolicy"],
-            serde_json::json!({"type":"readOnly"})
-        );
-        // Full access is no level of ours.
-        let mut params = serde_json::json!({});
-        turn_choices(
-            &mut params,
-            &SendRequest {
-                permission: Some("danger".into()),
-                ..request
-            },
-        );
-        assert!(params.get("sandboxPolicy").is_none());
-    }
 }

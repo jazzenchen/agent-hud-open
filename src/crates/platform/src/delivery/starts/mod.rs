@@ -26,7 +26,9 @@ mod codex_host;
 mod codex_host;
 mod commands;
 mod handoff;
+mod kap;
 mod offers;
+mod request;
 mod runs;
 mod start;
 mod trust;
@@ -39,6 +41,7 @@ pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
 pub use offers::KeptRefusal;
+pub use request::{StartApp, StartOffer, StartReceipt, StartRequest};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,9 +72,18 @@ impl StartConfig {
     /// them in.
     pub fn codex_queue(&self) -> Option<QueueRoute> {
         Some(QueueRoute {
-            executable: self.codex_executable.clone()?,
+            executable: self.codex()?,
             environment: environment(self),
             applications: self.codex_applications(),
+        })
+    }
+    /// Codex's command line now: the one found at launch while it is still
+    /// there, else looked for again, so one an update moved (a Windows Store
+    /// package's folder names its version) or one installed later is found
+    /// without a restart (agent-hud-open#231).
+    pub fn codex(&self) -> Option<PathBuf> {
+        crate::os::follow_engine(self.codex_executable.as_deref(), || {
+            crate::os::find_engine(&self.home, &client_environment(self), "codex")
         })
     }
     /// Where the Codex desktop app is: its app folders on macOS, its own
@@ -80,74 +92,6 @@ impl StartConfig {
         host::codex_applications(&self.home)
     }
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StartRequest {
-    pub provider: Provider,
-    pub request_id: String,
-    pub text: String,
-    /// None is not an offered independent task; empty string explicitly selects it.
-    pub folder: String,
-    /// The new Codex thread's name; its first line of text when not given.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    /// The model the new session runs, as `list_models` names it; none
-    /// leaves it to the client's own choice.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
-    /// An effort from the selected model, when the start route supports it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reasoning_effort: Option<String>,
-    /// Where the session runs, where the client has both and the person
-    /// chose (`StartOffer::apps`); none leaves the offer's `app`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub app: Option<StartApp>,
-    /// One of the permission levels the client offers this start
-    /// (`SessionStarts::permission_levels`); none leaves the client's own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub permission: Option<String>,
-}
-/// Where a new session runs: the client's command line, or its desktop app.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum StartApp {
-    Cli,
-    Desktop,
-}
-impl StartApp {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Cli => "cli",
-            Self::Desktop => "desktop",
-        }
-    }
-}
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StartOffer {
-    pub provider: Provider,
-    /// Where a start that names no app runs: `desktop` or `cli`.
-    pub app: String,
-    /// Where a start may run, when the client has both its command line and
-    /// its desktop app here: `["cli","desktop"]`. Empty where only `app` can.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub apps: Vec<String>,
-    pub folders: Vec<String>,
-    pub without_folder: bool,
-}
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StartReceipt {
-    pub provider: Provider,
-    pub request_id: String,
-    pub session_id: Option<String>,
-    pub thread_id: Option<String>,
-    pub state: String,
-    pub reason: Option<String>,
-    pub job_id: Option<String>,
-    pub handoff_pending: bool,
-}
-
 /// Whether a started Claude job can move into the desktop app now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HandoffCheck {
@@ -183,6 +127,9 @@ pub struct SessionStarts {
     /// The clients' ACP servers, shared with sends (`LocalClients::acp`);
     /// none, and no session is offered or started over ACP.
     acp: Option<super::acp::AcpDriver>,
+    /// Kimi Code's KAP server, shared with sends (`LocalClients::kap`);
+    /// where it is set, Kimi starts through it and never over ACP.
+    kap: Option<super::kap::KapDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
 }
@@ -217,6 +164,7 @@ impl SessionStarts {
             deepseek: None,
             commands: None,
             acp: None,
+            kap: None,
             access: Access::BUILT_IN,
         })
     }
@@ -262,11 +210,11 @@ impl SessionStarts {
     fn client_environment(&self) -> HashMap<String, String> {
         client_environment(&self.config)
     }
-    fn executable(&self, provider: Provider) -> Option<&Path> {
+    fn executable(&self, provider: Provider) -> Option<PathBuf> {
         match provider {
-            Provider::Claude => self.config.claude_executable.as_deref(),
-            Provider::Codex => self.config.codex_executable.as_deref(),
-            Provider::Antigravity => self.config.antigravity_executable.as_deref(),
+            Provider::Claude => self.config.claude_executable.clone(),
+            Provider::Codex => self.config.codex(),
+            Provider::Antigravity => self.config.antigravity_executable.clone(),
             Provider::DeepSeek
             | Provider::Cursor
             | Provider::Trae

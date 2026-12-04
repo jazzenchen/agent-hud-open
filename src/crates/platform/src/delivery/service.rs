@@ -40,6 +40,7 @@ impl LocalClients {
             timeout,
             deliveries: None,
             acp: None,
+            kap: None,
             access: Access::BUILT_IN,
         })
     }

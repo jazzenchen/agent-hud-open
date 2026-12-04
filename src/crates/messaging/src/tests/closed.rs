@@ -237,8 +237,8 @@ impl World {
     }
 }
 
-/// No agent starts a Kimi Code session, and the reason is not put as Kimi's
-/// own rule. Its stop hook still takes messages, even "as me", and their
+/// No agent starts a Kimi Code session while its KAP route is off, and the
+/// reason says where the person turns it on, not that Kimi forbids it. Its stop hook still takes messages, even "as me", and their
 /// files say an agent asked.
 #[test]
 fn an_agent_starts_no_kimi_session_and_still_sends_to_one() {
@@ -255,7 +255,7 @@ fn an_agent_starts_no_kimi_session_and_still_sends_to_one() {
     );
     assert_eq!(
         started,
-        json!({"delivered": false, "reason": "Kimi Code's terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now."})
+        json!({"delivered": false, "reason": "Agent HUD starts Kimi Code sessions only once the user turns on Kimi Code's KAP server in Agent HUD (Settings → Agents → Kimi Code), which explains its risks first."})
     );
     let waking = world
         .messaging

@@ -222,12 +222,11 @@ mod tests {
 
     #[test]
     fn paths_follow_the_words_one_per_line() {
-        let paths = [PathBuf::from("/u/1/a.png"), PathBuf::from("/u/2/b c.txt")];
-        assert_eq!(
-            with_paths("look ", &paths),
-            "look\n\n/u/1/a.png\n/u/2/b c.txt"
-        );
-        assert_eq!(with_paths("", &paths[..1]), "/u/1/a.png");
+        let folder = std::env::temp_dir();
+        let paths = [folder.join("a.png"), folder.join("b c.txt")];
+        let [a, b] = [&paths[0], &paths[1]].map(|path| path.display().to_string());
+        assert_eq!(with_paths("look ", &paths), format!("look\n\n{a}\n{b}"));
+        assert_eq!(with_paths("", &paths[..1]), a);
         assert_eq!(with_paths("hi", &[]), "hi");
     }
 

@@ -172,9 +172,22 @@ impl Messaging {
                 let provider = provider(client);
                 let waiting = self.clients.hook_waiting(provider, id);
                 let prompted = wake::prompted(rows.0);
-                let acp = wake::idle_folder(rows.0).is_some()
+                let opens = wake::idle_folder(rows.0).is_some()
                     && self.clients.may_wake(provider, id, &prompted, by);
-                let (reachable, reason) = hook_reachable(client, rows, waiting, acp, language);
+                let over_kap = self.clients.over_kap(provider);
+                let way = opens.then_some(if over_kap { Way::Kap } else { Way::Acp });
+                let (reachable, reason) = hook_reachable(client, rows, waiting, way, language);
+                // Over KAP, what stops it is the route or a Kimi Code that
+                // does not run, whoever asks.
+                if over_kap {
+                    return match self.clients.kap_off(provider) {
+                        Some(off) if reachable.is_null() => {
+                            let off = words::kap_off(language, off);
+                            (reachable, words::acp_off(language, "Kimi Code", &off))
+                        }
+                        _ => (reachable, reason),
+                    };
+                }
                 // Closed to whoever asks, it is not for a proof or the
                 // helper to open: the message waits for the next turn's end.
                 let closed = self.clients.wake_closed(provider, by);
@@ -224,11 +237,19 @@ impl Messaging {
 /// session (`waiting`, Qoder CLI's) starts a turn in an idle one, or Agent
 /// HUD itself, which opens an idle session proven to be the command line's
 /// over its ACP server (`acp`, which says it may now; `wake`).
+/// How Agent HUD opens an idle session of a hook client: its KAP server
+/// (Kimi Code) or its ACP server.
+#[derive(Clone, Copy)]
+enum Way {
+    Kap,
+    Acp,
+}
+
 fn hook_reachable(
     client: &str,
     (session, snapshot): (&Value, &Value),
     waiting: bool,
-    acp: bool,
+    way: Option<Way>,
     language: Language,
 ) -> (Value, String) {
     if waiting {
@@ -245,9 +266,13 @@ fn hook_reachable(
     }
     // The state the hooks saw: a client's live status may be off for display.
     let running = session["hooks"]["state"] == "running" || session["state"] == "running";
-    if acp && !running {
-        let name = delivery::acp::name(provider(client));
-        return (json!(true), words::acp_ready(language, name));
+    match way {
+        Some(Way::Kap) if !running => return (json!(true), words::kap_ready(language)),
+        Some(Way::Acp) if !running => {
+            let name = delivery::acp::name(provider(client));
+            return (json!(true), words::acp_ready(language, name));
+        }
+        _ => {}
     }
     let week_ago = chrono::Utc::now() - chrono::Duration::days(7);
     let recent = |row: &Value| {
@@ -286,7 +311,7 @@ mod hook_tests {
             return false;
         }
         let (reachable, reason) =
-            hook_reachable(client, (session, snapshot), false, false, Language::En);
+            hook_reachable(client, (session, snapshot), false, None, Language::En);
         assert_eq!(reachable, json!(false));
         let system = agent_hud_platform::hooks::system_name();
         assert!(reason.contains(system), "{reason}");
@@ -306,28 +331,39 @@ mod hook_tests {
             return;
         }
         assert_eq!(
-            hook_reachable("kimi", (&running, &snapshot), false, false, Language::En).0,
+            hook_reachable("kimi", (&running, &snapshot), false, None, Language::En).0,
             json!(true)
         );
         let (reachable, reason) =
-            hook_reachable("kimi", (&idle, &snapshot), false, false, Language::En);
+            hook_reachable("kimi", (&idle, &snapshot), false, None, Language::En);
         assert_eq!(reachable, Value::Null);
         assert!(reason.contains("next turn"), "{reason}");
         // Where Agent HUD drives Kimi over ACP, it opens the idle session.
-        let (reachable, reason) =
-            hook_reachable("kimi", (&idle, &snapshot), false, true, Language::En);
+        let (reachable, reason) = hook_reachable(
+            "kimi",
+            (&idle, &snapshot),
+            false,
+            Some(Way::Acp),
+            Language::En,
+        );
         assert_eq!(reachable, json!(true));
         assert!(reason.contains("over ACP"), "{reason}");
-        let (_, reason) = hook_reachable("kimi", (&running, &snapshot), false, true, Language::En);
+        let (_, reason) = hook_reachable(
+            "kimi",
+            (&running, &snapshot),
+            false,
+            Some(Way::Acp),
+            Language::En,
+        );
         assert!(reason.contains("current turn ends"), "{reason}");
         let (reachable, reason) =
-            hook_reachable("trae", (&unseen, &snapshot), false, false, Language::En);
+            hook_reachable("trae", (&unseen, &snapshot), false, None, Language::En);
         assert_eq!(reachable, json!(false));
         assert!(reason.contains("TRAE Settings → Hooks"), "{reason}");
         // Another session of the same client proves its hooks run.
         let fresh = json!({"id":"kimi:session_d:main","source":"kimi","state":"idle"});
         assert_eq!(
-            hook_reachable("kimi", (&fresh, &snapshot), false, false, Language::En).0,
+            hook_reachable("kimi", (&fresh, &snapshot), false, None, Language::En).0,
             Value::Null
         );
     }
@@ -339,7 +375,7 @@ mod hook_tests {
             json!({"id":"q1","source":"qoder","state":"idle","hooks":{"at":now,"state":"idle"}});
         let snapshot = json!({"sessions":[idle.clone()]});
         let (reachable, reason) =
-            hook_reachable("qoder", (&idle, &snapshot), true, false, Language::En);
+            hook_reachable("qoder", (&idle, &snapshot), true, None, Language::En);
         assert_eq!(reachable, json!(true));
         assert!(reason.contains("at once"), "{reason}");
         if unsupported_here("qoder", &idle, &snapshot) {
@@ -347,7 +383,7 @@ mod hook_tests {
         }
         // No waiter: it says why, and waits for the session's next turn.
         let (reachable, reason) =
-            hook_reachable("qoder", (&idle, &snapshot), false, false, Language::En);
+            hook_reachable("qoder", (&idle, &snapshot), false, None, Language::En);
         assert_eq!(reachable, Value::Null);
         assert!(reason.contains("interactive"), "{reason}");
         assert!(reason.contains("next turn"), "{reason}");
@@ -403,7 +439,7 @@ mod hook_tests {
             });
             let snapshot = json!({"sessions": [running.clone()]});
             let (reachable, _) =
-                hook_reachable(id, (&running, &snapshot), false, false, Language::En);
+                hook_reachable(id, (&running, &snapshot), false, None, Language::En);
             assert_eq!(reachable, json!(launches), "{id} hook_reachable");
         }
         let _ = std::fs::remove_dir_all(&root);
