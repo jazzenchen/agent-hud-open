@@ -102,7 +102,7 @@ pub enum Why {
     NotOn(&'static Route),
 }
 
-static CLOSED: [Closed; 5] = [
+static CLOSED: [Closed; 6] = [
     // Google's terms, as revised on 2026-12-01, forbid using its credentials
     // outside its own programs, even for the account's name alone, and its
     // app's debugging port is no supported interface. No route opens these.
@@ -116,12 +116,10 @@ static CLOSED: [Closed; 5] = [
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
         checked: "2026-12-01",
     },
-    // Google's support says never to call its language server. Messages,
-    // stopping a turn and permission requests have no other route: the code
-    // for `agy acp` is not built (`antigravity::acp`).
+    // Google's support says never to call its language server.
     Closed {
         agent: crate::antigravity::AGENT.id,
-        uses: &[Use::LocalService, Use::Messages, Use::Requests],
+        uses: &[Use::LocalService],
         by: ANYONE,
         basis: Basis::Terms,
         opened_by: &[&crate::antigravity::routes::LANGUAGE_SERVER],
@@ -129,12 +127,31 @@ static CLOSED: [Closed; 5] = [
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
         checked: "2026-12-01",
     },
-    // The terms allow running `agy`, but any one that starts (1.5.17 to
-    // 1.5.21 at least) resumes conversations another live one is running,
-    // `/usage` and `models` included, and no hook can stop the live one from
-    // calling its model again (`src/tooling/antigravity-takeover` reproduces
-    // it without an account). So `agy` runs on its own route alone, whose
-    // notice says so: the language server's route never starts one.
+    // Messages and permission requests, on each route by its own means: the
+    // language server's for every session it has, and `agy acp` for those
+    // Agent HUD started with it, which it keeps in a data folder of its own
+    // (`antigravity::acp`). Stopping a turn is the language server's alone.
+    Closed {
+        agent: crate::antigravity::AGENT.id,
+        uses: &[Use::Messages, Use::Requests],
+        by: ANYONE,
+        basis: Basis::Terms,
+        opened_by: &[
+            &crate::antigravity::routes::AGY,
+            &crate::antigravity::routes::LANGUAGE_SERVER,
+        ],
+        policy: "https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602",
+        about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
+        checked: "2026-12-05",
+    },
+    // The terms allow running `agy`, but one that starts resumes
+    // conversations another live one is running in the same data folder:
+    // every `agy` from 1.5.17 to 1.5.22, `/usage` and `models` included,
+    // and from 1.5.24 on its servers alone, `agy acp` among them. No hook
+    // can stop the live one from calling its model again
+    // (`src/tooling/antigravity-takeover` reproduces it without an
+    // account). So `agy` runs on its own route alone, whose notice says so:
+    // the language server's route never starts one.
     Closed {
         agent: crate::antigravity::AGENT.id,
         uses: &[Use::CommandLine, Use::QuotaCommand],
@@ -143,7 +160,7 @@ static CLOSED: [Closed; 5] = [
         opened_by: &[&crate::antigravity::routes::AGY],
         policy: "https://github.com/google-antigravity/antigravity-cli/issues/1884",
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
-        checked: "2026-12-01",
+        checked: "2026-12-05",
     },
     // Built on both routes, each by its own means above.
     Closed {
@@ -314,8 +331,11 @@ mod tests {
         assert_eq!(
             open(Access::with_route(Some(&AGY))),
             [
+                Use::Messages,
+                Use::Wake,
                 Use::Starts,
                 Use::Models,
+                Use::Requests,
                 Use::CommandLine,
                 Use::QuotaCommand
             ]

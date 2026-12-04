@@ -15,7 +15,7 @@ use futures::{channel::oneshot, future::BoxFuture, FutureExt};
 use std::{
     collections::HashMap,
     future::Future,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
@@ -77,16 +77,17 @@ pub async fn serve(
             async move |request: schema::RequestPermissionRequest,
                         responder: Responder<schema::RequestPermissionResponse>,
                         cx: ConnectionTo<Agent>| {
-                let (kind, input) = match request.subject {
+                let (kind, input, call) = match request.subject {
                     Some(schema::RequestPermissionSubject::ToolCall(subject)) => {
                         let call = subject.tool_call;
                         (
                             call.kind.value().and_then(wire_name),
                             call.raw_input.take().unwrap_or_default(),
+                            Some(call.tool_call_id.to_string()),
                         )
                     }
-                    Some(other) => (None, serde_json::to_value(other).unwrap_or_default()),
-                    None => (None, serde_json::Value::Null),
+                    Some(other) => (None, serde_json::to_value(other).unwrap_or_default(), None),
+                    None => (None, serde_json::Value::Null, None),
                 };
                 let options = request.options.iter().map(|option| PermissionChoice {
                     id: option.option_id.to_string(),
@@ -100,6 +101,7 @@ pub async fn serve(
                     kind,
                     input,
                     options: options.collect(),
+                    call,
                 };
                 // The person can take minutes, and the connection must keep
                 // reading meanwhile.
@@ -121,7 +123,14 @@ pub async fn serve(
             let info = schema::Implementation::new("agent-hud", env!("CARGO_PKG_VERSION"));
             let initialize = schema::InitializeRequest::new(ProtocolVersion::V2, info);
             let agent = match cx.send_initialize(initialize).block_task().await? {
-                InitializeOutcome::Initialized(response) => response.capabilities,
+                InitializeOutcome::Initialized(response) => {
+                    let version = response.info.version.as_str();
+                    if let Some(error) = turns::too_old(link.command(), Some(version)) {
+                        turns::refuse(link, jobs, error).await;
+                        return Ok(true);
+                    }
+                    response.capabilities
+                }
                 _ => return Ok(false),
             };
             let peer = Peer {
@@ -187,6 +196,14 @@ impl turns::Peer for Peer {
             Ok(made) => Ok(made.session_id.to_string()),
             Err(error) => Err(AcpError::Failed(error.to_string())),
         }
+    }
+
+    /// No agent that speaks this version is sent an order without a folder.
+    async fn home(&self, _session: &str) -> Result<PathBuf, AcpError> {
+        let client = &self.link.client;
+        Err(AcpError::Unsupported(format!(
+            "{client} cannot say where it keeps a session"
+        )))
     }
 
     async fn open(&self, session: &str, folder: &Path) -> Result<(), AcpError> {

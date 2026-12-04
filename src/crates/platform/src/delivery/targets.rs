@@ -48,6 +48,11 @@ impl LocalClients {
                 capability.supported = false;
                 capability.operations.clear();
                 capability.notice = closed_notice(self.access, rule);
+            } else if self.to_started_alone(capability.provider) {
+                // Its ACP server takes words alone, into what it started.
+                capability.supported = self.sends_to_started(capability.provider);
+                capability.operations = vec![Operation::Automatic];
+                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a turn is not stopped or steered this way.".into();
             }
         }
         capabilities
@@ -176,6 +181,11 @@ impl LocalClients {
                     Provider::Codex => Cow::Borrowed(
                         "Known thread; native owner availability is verified at submission",
                     ),
+                    Provider::Antigravity if self.to_started_alone(target.provider) => {
+                        Cow::Borrowed(
+                            "Its ACP server says at submission whether it started this session",
+                        )
+                    }
                     Provider::Antigravity => Cow::Borrowed(
                         "Known cascade; local language server availability is verified at submission",
                     ),

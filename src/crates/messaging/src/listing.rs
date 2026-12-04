@@ -158,6 +158,11 @@ impl Messaging {
             }
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),
+            // On its command line's route only its ACP server can say
+            // whether it started the session.
+            "antigravity" if self.clients.to_started_alone(Provider::Antigravity) => {
+                (Value::Null, words::antigravity_started(language))
+            }
             "antigravity" => (Value::Null, words::antigravity_waits(language)),
             // Pi and OpenCode: Agent HUD's observer in the client takes it.
             _ if Provider::parse(client).is_some_and(Provider::uses_observer) => {

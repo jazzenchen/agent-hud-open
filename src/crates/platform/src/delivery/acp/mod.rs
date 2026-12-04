@@ -1,7 +1,9 @@
-//! Clients driven through their own ACP servers (`kimi acp`), for what their
-//! hooks cannot do: a message into a session that sits idle (`wake`) and a
-//! new session (`SessionStarts`). What differs between them is each agent's
-//! definition (`agents::acp::Acp`). One driver per app, made where
+//! Clients driven through their own ACP servers (`kimi acp`, `agy acp`), for
+//! what their hooks cannot do: a message into a session that sits idle
+//! (`wake`) and a new session (`SessionStarts`). Antigravity's is driven for
+//! its starts and for messages into what it started (`send_to_started`): it
+//! keeps those apart from the sessions its other programs run. What differs
+//! between the clients is each agent's definition (`agents::acp::Acp`). One driver per app, made where
 //! `LocalClients` is (`LocalClients::with_acp`); the clients' permission
 //! requests become the HUD's cards (`Cards`).
 mod cards;
@@ -96,7 +98,7 @@ impl AcpDriver {
     /// its command line is installed.
     fn command(&self, provider: Provider) -> Option<AgentCommand> {
         let (agent, acp) = self.driven(provider)?;
-        let environment = environment(&self.config);
+        let mut environment = environment(&self.config);
         let executable = match &self.executable {
             Some(executable) => executable.clone(),
             None => {
@@ -104,9 +106,12 @@ impl AcpDriver {
                     .filter(|(key, _)| !super::host::is_path_key(key))
                     .chain(environment.clone())
                     .collect();
-                crate::os::find_engine(&self.config.home, &lookup, agent.program?)?
+                let found = crate::os::find_engines(&self.config.home, &lookup, agent.program?);
+                (acp.command_line)(found, &super::starts::read_head)?
             }
         };
+        let own = |&(key, value): &(&str, &str)| (key.to_owned(), value.to_owned());
+        environment.extend(acp.environment.iter().map(own));
         Some(AgentCommand {
             client: agent.id.into(),
             executable,
@@ -114,6 +119,7 @@ impl AcpDriver {
             environment,
             stale: mark(&acp.stale),
             in_use: mark(&acp.in_use),
+            oldest: acp.oldest.map(str::to_owned),
         })
     }
 
@@ -146,22 +152,42 @@ impl AcpDriver {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
         let session = (acp.server_session)(session);
-        self.acp.send(&command, session, folder, text)
+        let sent = self.acp.send(&command, session, folder, text);
+        sent.map_err(|error| signed_out(provider, error))
     }
 
-    /// A new session in `folder` with `text` as its first prompt, `options`
-    /// set on it first (the client's own ids, `session/set_config_option`): its HUD
+    /// `text` into the HUD's session `session`, which Agent HUD started with
+    /// this server: the server says itself where it keeps the session, and
+    /// turns down one it does not have.
+    pub(crate) fn send_to_own(
+        &self,
+        provider: Provider,
+        session: &str,
+        text: &str,
+    ) -> Result<(), AcpError> {
+        self.send(provider, session, Path::new(""), text)
+    }
+
+    /// A new session in `folder` with `text` as its first prompt, what
+    /// `asked` names set on it first, as the client names its options
+    /// (`agents::acp::Acp::options`, `session/set_config_option`): its HUD
     /// id, once the client took the prompt; the turn runs on.
     pub(crate) fn start(
         &self,
         provider: Provider,
         folder: &Path,
         text: &str,
-        options: &[crate::acp::SessionOption],
+        asked: &agent_hud_agents::acp::Asked,
     ) -> Result<String, AcpError> {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
-        let session = self.acp.start(&command, folder, text, options)?;
+        let option = |(id, value): (&str, String)| crate::acp::SessionOption {
+            id: id.into(),
+            value,
+        };
+        let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
+        let started = self.acp.start(&command, folder, text, &options);
+        let session = started.map_err(|error| signed_out(provider, error))?;
         Ok((acp.session)(&session))
     }
 
@@ -193,6 +219,31 @@ fn no_command(text: &str) -> Result<(), AcpError> {
         return Err(AcpError::Failed(words.into()));
     }
     Ok(())
+}
+
+/// What the protocol's own error for a server with no sign-in says
+/// (`auth_required`), in lower case.
+const SIGN_IN_ASKED: &str = "authentication required";
+
+/// `error`, or, where it is the server asking for a sign-in it keeps apart
+/// from its command line's (`agents::acp::Acp::sign_in`), how the person
+/// gives it one. Nothing was taken either way.
+fn signed_out(provider: Provider, error: AcpError) -> AcpError {
+    let AcpError::Failed(words) = &error else {
+        return error;
+    };
+    let told = defined(provider.as_str()).and_then(|(agent, acp)| {
+        let program = agent.program?;
+        let arguments = acp.sign_in?.join(" ");
+        Some(format!(
+            "{} is not signed in for the sessions Agent HUD starts. Run `{program} {arguments}` in a terminal, sign in, then try again.",
+            acp.name
+        ))
+    });
+    match told {
+        Some(told) if words.to_lowercase().contains(SIGN_IN_ASKED) => AcpError::Failed(told),
+        _ => error,
+    }
 }
 
 fn driven_anywhere(acp: &agent_hud_agents::acp::Acp) -> bool {

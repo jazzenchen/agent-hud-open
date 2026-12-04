@@ -1,7 +1,9 @@
 //! Clients' permission requests over ACP as the HUD's approval cards. The
 //! card is shown whatever the person set for answering the client in the HUD
 //! (`hudOnly`): a turn Agent HUD runs over ACP has no window of the client's
-//! to answer it in.
+//! to answer it in. What a client's definition says of its requests
+//! (`agents::acp::Acp`) decides which answers a card offers and whether
+//! approving automatically may answer it.
 use super::defined;
 use crate::acp::{ChoiceKind, PermissionAsk, Permissions, Withdrawn};
 use agent_hud_core::requests::Requests;
@@ -49,7 +51,8 @@ impl Permissions for Cards {
         let answered = decision.is_some();
         let wanted = match decision.as_ref().and_then(|d| d["kind"].as_str()) {
             Some("allow") => ChoiceKind::AllowOnce,
-            Some("always") => ChoiceKind::AllowAlways,
+            // The card takes "always" only where it may be given.
+            Some("always") if allows_always(&ask) => ChoiceKind::AllowAlways,
             _ => ChoiceKind::RejectOnce,
         };
         let chosen = ask.options.iter().find(|option| option.kind == wanted);
@@ -61,6 +64,21 @@ impl Permissions for Cards {
         }
         chosen.map(|option| option.id.clone())
     }
+}
+
+/// Whether the person may answer `ask` with the client's "always": it
+/// offers one, and its definition lets Agent HUD give it
+/// (`agents::acp::Acp::always`).
+fn allows_always(ask: &PermissionAsk) -> bool {
+    let offered = |option: &crate::acp::PermissionChoice| option.kind == ChoiceKind::AllowAlways;
+    defined(&ask.client).is_none_or(|(_, acp)| acp.always) && ask.options.iter().any(offered)
+}
+
+/// Whether `ask` is a question of the client's to the person, by its
+/// definition (`agents::acp::Acp::question`): no rule answers one.
+fn is_question(ask: &PermissionAsk) -> bool {
+    let call = ask.call.as_deref().unwrap_or_default();
+    defined(&ask.client).is_some_and(|(_, acp)| (acp.question)(call))
 }
 
 /// The session as Agent HUD keeps it.
@@ -91,10 +109,16 @@ fn card(ask: &PermissionAsk, now: i64) -> Value {
         (input, None) => Some(input.to_string()),
     }
     .map(|text| text.chars().take(DETAIL_LIMIT).collect::<String>());
-    let always = ask
-        .options
-        .iter()
-        .any(|o| o.kind == ChoiceKind::AllowAlways);
+    let always = allows_always(ask);
+    // A question is no permission, so that approving automatically never
+    // answers it (`Requests::register_native_held`). Its card names no
+    // answers, as the protocol has none for one: the person can only leave
+    // it, which turns the request down.
+    let kind = if is_question(ask) {
+        "question"
+    } else {
+        "permission"
+    };
     json!({
         "source": ask.client,
         // Agent HUD drives the command line, whose id is its agent's: the
@@ -105,7 +129,7 @@ fn card(ask: &PermissionAsk, now: i64) -> Value {
         "title": title,
         "summary": title,
         "toolName": ask.kind.clone().unwrap_or_default(),
-        "kind": "permission",
+        "kind": kind,
         "hudOnly": true,
         "input": detail.clone().unwrap_or_default(),
         "detail": detail,

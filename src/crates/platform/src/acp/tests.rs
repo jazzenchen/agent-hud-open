@@ -48,6 +48,7 @@ fn kimi() -> AgentCommand {
             words: vec!["changed".into()],
         },
         in_use: ErrorMark::default(),
+        oldest: None,
     }
 }
 
@@ -361,6 +362,7 @@ fn each_line_is_written_as_the_other_side_reads_it() {
             name: "Allow".into(),
             kind: ChoiceKind::Other("allow_folder".into()),
         }],
+        call: Some("call_1".into()),
     };
     let in_use = Outcome::Error(AcpError::InUse("open".into()));
     let hello = Order::Hello {
@@ -407,7 +409,7 @@ fn each_line_is_written_as_the_other_side_reads_it() {
         ),
         (
             Event::Ask { ask: 3, question },
-            json!({"type":"ask","ask":3,"client":"kimi","session":"session_1","title":"Run ls","kind":null,"input":{"command":"ls"},"options":[{"id":"a","name":"Allow","kind":"allow_folder"}]}),
+            json!({"type":"ask","ask":3,"client":"kimi","session":"session_1","title":"Run ls","kind":null,"input":{"command":"ls"},"options":[{"id":"a","name":"Allow","kind":"allow_folder"}],"call":"call_1"}),
         ),
         (
             Event::Withdrawn { ask: 3 },

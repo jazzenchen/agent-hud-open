@@ -45,7 +45,7 @@ impl Messaging {
                 row["atStart"] = json!(self.starts.model_at_start(provider));
                 row["reasoningEffortAtStart"] = json!(self.starts.effort_at_start(provider));
                 row["perMessage"] = json!(
-                    models::per_message(provider)
+                    self.model_per_message(provider)
                         && self
                             .closed(client, Use::Messages, By::Agent, language)
                             .is_none()
@@ -54,6 +54,13 @@ impl Messaging {
             })
             .collect::<Vec<_>>();
         Ok(json!({"clients": rows}))
+    }
+
+    /// Whether a message to `provider`'s sessions can name a model here:
+    /// its client takes one with each message, and the message does not go
+    /// to its ACP server, which takes words alone.
+    fn model_per_message(&self, provider: Provider) -> bool {
+        models::per_message(provider) && !self.clients.to_started_alone(provider)
     }
 
     /// The model `arguments` names for `client`, as the client names it:
@@ -87,7 +94,7 @@ impl Messaging {
                 return Err(reason);
             }
         }
-        if per_message && !models::per_message(provider) {
+        if per_message && !self.model_per_message(provider) {
             return Err(words::model_per_message(language, client));
         }
         if !per_message && !self.starts.model_at_start(provider) {

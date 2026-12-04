@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::{collections::BTreeMap, path::PathBuf};
 
 /// Raised with every change the other side could misread.
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;
 
 /// From the app to the helper.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -35,7 +35,9 @@ pub enum Order {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         options: Vec<SessionOption>,
     },
-    /// `text` into the existing `session`, opened in `folder` for it.
+    /// `text` into the existing `session`, opened in `folder` for it; with
+    /// an empty `folder`, in the one the agent itself lists the session
+    /// with (`session/list`), and refused where it lists none.
     /// Replied to once the agent took it.
     Send {
         id: u64,
@@ -119,6 +121,12 @@ pub struct AgentCommand {
     /// The same, that the session is busy: another of its processes has it,
     /// or a turn runs there.
     pub in_use: ErrorMark,
+    /// The oldest version of the agent's server that is driven, as its
+    /// `initialize` names itself: an older one, or one that names none, is
+    /// told nothing more, and its orders are `Unsupported`. None where any
+    /// will do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oldest: Option<String>,
 }
 
 /// How one of an agent's own errors is told, as the protocol has no code for
@@ -160,6 +168,9 @@ pub struct PermissionAsk {
     /// The tool's input as the agent reports it, or null.
     pub input: Value,
     pub options: Vec<PermissionChoice>,
+    /// The tool call's id as the agent names it, when it names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub call: Option<String>,
 }
 
 /// One answer the agent offers.

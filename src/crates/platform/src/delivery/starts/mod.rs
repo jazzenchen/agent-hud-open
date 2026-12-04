@@ -34,6 +34,7 @@ mod start;
 mod trust;
 mod workspaces;
 pub use antigravity_cli::installed_agy;
+pub(crate) use antigravity_cli::read_head;
 pub use choices::{AppChoices, ClientChoices, PermissionLevel};
 use commands::client_environment;
 pub(super) use commands::environment;

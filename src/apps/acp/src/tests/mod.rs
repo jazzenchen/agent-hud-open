@@ -220,6 +220,7 @@ fn kimi() -> AgentCommand {
             &["session.occupied", "turn.agent_busy"],
             &["session", "in use"],
         ),
+        oldest: None,
     }
 }
 
@@ -283,6 +284,7 @@ fn a_permission_request_goes_to_the_person_and_their_answer_to_the_agent() {
                 choice("allow_once", "Allow", ChoiceKind::AllowOnce),
                 choice("reject_once", "Reject", ChoiceKind::RejectOnce),
             ],
+            call: Some("call_1".into()),
         };
         let events = app.events();
         assert!(events.contains(&Event::Ask { ask: 1, question }));

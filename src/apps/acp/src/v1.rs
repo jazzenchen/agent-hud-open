@@ -18,7 +18,7 @@ use futures::{
 use std::{
     collections::HashMap,
     future::Future,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
@@ -37,6 +37,8 @@ struct Peer {
     load: bool,
     /// It offers `session/close`.
     close: bool,
+    /// It offers `session/list`.
+    list: bool,
 }
 
 /// Serves `jobs` over a v1 connection until none are left.
@@ -63,6 +65,7 @@ pub async fn serve(
             async move |request: schema::RequestPermissionRequest,
                         responder: Responder<schema::RequestPermissionResponse>,
                         cx: ConnectionTo<Agent>| {
+                let id = request.tool_call.tool_call_id.to_string();
                 let call = request.tool_call.fields;
                 let options = request.options.iter().map(|option| PermissionChoice {
                     id: option.option_id.to_string(),
@@ -76,6 +79,7 @@ pub async fn serve(
                     kind: call.kind.as_ref().and_then(wire_name),
                     input: call.raw_input.unwrap_or_default(),
                     options: options.collect(),
+                    call: Some(id),
                 };
                 shown(&asked, &ask.session);
                 // The person can take minutes, and the connection must keep
@@ -97,11 +101,13 @@ pub async fn serve(
         .connect_with(transport, async |cx: ConnectionTo<Agent>| {
             let info = schema::Implementation::new("agent-hud", env!("CARGO_PKG_VERSION"));
             let initialize = schema::InitializeRequest::new(ProtocolVersion::V1).client_info(info);
-            let agent = cx
-                .send_request(initialize)
-                .block_task()
-                .await?
-                .agent_capabilities;
+            let said = cx.send_request(initialize).block_task().await?;
+            let version = said.agent_info.as_ref().map(|info| info.version.as_str());
+            if let Some(error) = turns::too_old(link.command(), version) {
+                turns::refuse(link, jobs, error).await;
+                return Ok(());
+            }
+            let agent = said.agent_capabilities;
             let peer = Peer {
                 link: link.clone(),
                 cx,
@@ -109,6 +115,7 @@ pub async fn serve(
                 resume: agent.session_capabilities.resume.is_some(),
                 load: agent.load_session,
                 close: agent.session_capabilities.close.is_some(),
+                list: agent.session_capabilities.list.is_some(),
             };
             turns::serve(peer, jobs).await
         })
@@ -174,6 +181,35 @@ impl turns::Peer for Peer {
         match self.cx.send_request(make).block_task().await {
             Ok(made) => Ok(made.session_id.to_string()),
             Err(error) => Err(AcpError::Failed(error.to_string())),
+        }
+    }
+
+    /// Every page of its list is asked for until one names the session.
+    async fn home(&self, session: &str) -> Result<PathBuf, AcpError> {
+        let client = &self.link.client;
+        if !self.list {
+            return Err(AcpError::Unsupported(format!(
+                "{client} cannot say where it keeps a session"
+            )));
+        }
+        let mut cursor = None;
+        loop {
+            let mut list = schema::ListSessionsRequest::new();
+            list.cursor = cursor;
+            let page = match self.cx.send_request(list).block_task().await {
+                Ok(page) => page,
+                Err(error) => return Err(AcpError::Failed(error.to_string())),
+            };
+            let named = |listed: &schema::SessionInfo| listed.session_id.to_string() == session;
+            if let Some(listed) = page.sessions.into_iter().find(named) {
+                return Ok(listed.cwd);
+            }
+            cursor = page.next_cursor;
+            if cursor.is_none() {
+                return Err(AcpError::Failed(format!(
+                    "{client} has no session {session}"
+                )));
+            }
         }
     }
 

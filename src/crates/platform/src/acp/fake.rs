@@ -271,5 +271,6 @@ fn question(session: &str) -> PermissionAsk {
             choice("allow_once", "Allow", ChoiceKind::AllowOnce),
             choice("reject_once", "Reject", ChoiceKind::RejectOnce),
         ],
+        call: None,
     }
 }

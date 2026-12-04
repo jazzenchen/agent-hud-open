@@ -1,6 +1,7 @@
 //! Drives a coding agent through its own Agent Client Protocol server
-//! (`kimi acp`) for what its hooks and plugins cannot do: start a session,
-//! or put a message into one that sits idle. Kimi Code CLI is the first.
+//! (`kimi acp`, `agy acp`) for what its hooks and plugins cannot do: start a
+//! session, or put a message into one that sits idle. Kimi Code CLI was the
+//! first; Antigravity CLI's server is given a data folder of its own.
 //!
 //! The protocol itself is spoken by a helper, `agent-hud-acp`
 //! (`src/apps/acp`), which runs the agents; here are the orders to it and

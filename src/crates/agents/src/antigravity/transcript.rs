@@ -10,12 +10,13 @@ use std::path::Path;
 
 /// Infers the Antigravity client surface (`Desktop`, `IDE`, or `CLI`) from a
 /// storage path (`~/.gemini/antigravity`, `~/.gemini/antigravity-ide`, or
-/// `~/.gemini/antigravity-cli`).
+/// `~/.gemini/antigravity-cli`). The folder Agent HUD gives the command
+/// line's ACP server (`acp::OWN_FOLDER`) is the command line's too.
 pub fn client_from_path(path: &Path) -> Option<String> {
     for part in path.components() {
         let name = part.as_os_str().to_str()?;
         match name {
-            "antigravity-cli" => return Some("CLI".into()),
+            "antigravity-cli" | super::acp::OWN_FOLDER => return Some("CLI".into()),
             "antigravity-ide" => return Some("IDE".into()),
             "antigravity" => return Some("Desktop".into()),
             _ => {}

@@ -210,6 +210,64 @@ impl LocalClients {
         Ok(attempt.receipt)
     }
 
+    /// Whether a message to `provider` goes to its ACP server alone, into a
+    /// session Agent HUD started with it: for a client whose other sessions
+    /// are reached through its own local service (Antigravity), while that
+    /// is closed. The service is then never asked, whether or not the
+    /// server can be driven.
+    pub fn to_started_alone(&self, provider: Provider) -> bool {
+        !provider.over_acp() && closed_entirely(self.access, provider, Use::LocalService).is_some()
+    }
+
+    /// Whether such a message can go now: the client's command line may be
+    /// run, and its server and Agent HUD's ACP helper are there.
+    pub(in crate::delivery) fn sends_to_started(&self, provider: Provider) -> bool {
+        self.to_started_alone(provider)
+            && closed_entirely(self.access, provider, Use::CommandLine).is_none()
+            && self.acp.as_ref().is_some_and(|acp| acp.ready(provider))
+    }
+
+    /// Sends `request`'s words into a session Agent HUD started with the
+    /// client's ACP server, which finds it in its own data folder and turns
+    /// down one that is not there: `receipt` as started, once the server
+    /// took them. On the client's command line's route there is no local
+    /// service to ask instead. The server takes words alone: a turn is not
+    /// stopped this way, and a message names no model.
+    pub(in crate::delivery) fn send_to_started(
+        &self,
+        request: &SendRequest,
+        receipt: &Receipt,
+    ) -> Result<Receipt> {
+        let name = super::name(request.provider);
+        let absent = || Failure::Unavailable(format!("Agent HUD does not drive {name} here"));
+        let acp = self.acp.as_ref().ok_or_else(absent)?;
+        if !self.sends_to_started(request.provider) {
+            return Err(absent());
+        }
+        if matches!(request.operation, Operation::Interrupt | Operation::Steer) {
+            return Err(Failure::Unsupported(format!(
+                "Agent HUD cannot stop or steer a turn of {name} yet"
+            )));
+        }
+        if request.model.is_some() {
+            return Err(Failure::Unsupported(format!(
+                "A message to {name} cannot name a model"
+            )));
+        }
+        match acp.send_to_own(request.provider, &request.session_id, &request.text) {
+            Ok(()) => Ok(Receipt {
+                state: DeliveryState::Started,
+                reason: None,
+                ..receipt.clone()
+            }),
+            Err(AcpError::Uncertain(_)) => Err(Failure::AcceptanceUncertain),
+            Err(AcpError::Unsupported(words)) => Err(Failure::Unsupported(words)),
+            Err(AcpError::InUse(words) | AcpError::Failed(words)) => {
+                Err(Failure::Unavailable(words))
+            }
+        }
+    }
+
     /// Ends what Agent HUD drives over ACP, closing the sessions it opened:
     /// for when the app quits.
     pub fn stop(&self) {

@@ -47,6 +47,12 @@ pub fn antigravity_waits(language: Language) -> String {
         "Antigravity delivers the message through its running local service when sent.",
     )
 }
+pub fn antigravity_started(language: Language) -> String {
+    tr_in(
+        language,
+        "Antigravity takes the message only if Agent HUD started this session through agy acp.",
+    )
+}
 /// How a client is named in a reason.
 pub fn client_name(client: &str) -> &'static str {
     match client {

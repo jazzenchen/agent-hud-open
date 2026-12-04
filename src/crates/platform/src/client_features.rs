@@ -98,14 +98,14 @@ mod tests {
             .collect()
     }
 
-    /// Antigravity's answers and messages come with the language server's
-    /// route alone; elsewhere each says why it is closed.
+    /// Antigravity's answers and messages come with either route, each by
+    /// its own means; with none on, each says why it is closed.
     #[test]
     fn a_closed_feature_is_not_listed_and_says_why() {
         let closed = |why| vec![("answer", why), ("talk", why)];
         for (route, can, shut) in [
             (None, vec!["live", "tools"], closed(Why::Off)),
-            (Some(&AGY), vec!["live", "tools"], closed(Why::NotOn(&AGY))),
+            (Some(&AGY), vec!["live", "answer", "talk", "tools"], vec![]),
             (
                 Some(&LANGUAGE_SERVER),
                 vec!["live", "answer", "talk", "tools"],

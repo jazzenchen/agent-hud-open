@@ -151,7 +151,7 @@ fn a_notices_text_is_the_one_its_version_stands_for() {
     assert_eq!(
         texts,
         [
-            ("agy", 2, "66d233e27a36ccfb".into()),
+            ("agy", 3, "0060d18bcedea662".into()),
             ("languageServer", 2, "73e700e50ec147a8".into()),
             ("kap", 1, "57ba3757c746a0cd".into()),
         ]

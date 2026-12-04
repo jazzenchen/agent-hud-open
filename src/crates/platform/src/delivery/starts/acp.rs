@@ -2,9 +2,10 @@
 //! through it: the receipt carries the new session's id once the client took
 //! its first prompt, and that turn runs on in the server.
 use super::*;
-use crate::acp::{AcpError, SessionOption};
+use crate::acp::AcpError;
 use crate::delivery::acp::{name, AcpDriver};
 use crate::delivery::models;
+use agent_hud_agents::acp::Asked;
 
 impl SessionStarts {
     /// The clients driven through their ACP servers, by the driver sends use
@@ -27,8 +28,13 @@ impl SessionStarts {
         let acp = self.acp.as_ref().ok_or_else(|| {
             Failure::Unavailable(format!("Agent HUD does not drive {} here", name(provider)))
         })?;
+        let asked = Asked {
+            model: request.model.as_deref(),
+            effort: request.reasoning_effort.as_deref(),
+            permission: request.permission.as_deref(),
+        };
         let session = acp
-            .start(provider, folder, &request.text, &options(request))
+            .start(provider, folder, &request.text, &asked)
             .map_err(|error| match error {
                 AcpError::Unsupported(reason) => Failure::Unsupported(reason),
                 AcpError::InUse(reason) | AcpError::Failed(reason) => Failure::Unavailable(reason),
@@ -46,27 +52,6 @@ impl SessionStarts {
             handoff_pending: false,
         })
     }
-}
-
-/// What a start names, as Kimi Code's ACP server names its session options
-/// (`configOptions` of `session/new`): `model`, then `thinking`, whose values
-/// depend on the model, then `mode`. Each is one the start checked against
-/// what Kimi offers (`kimi_models`, `SessionStarts::permission_levels`).
-fn options(request: &StartRequest) -> Vec<SessionOption> {
-    let option = |id: &str, value: &Option<String>| {
-        value.as_ref().map(|value| SessionOption {
-            id: id.into(),
-            value: value.clone(),
-        })
-    };
-    [
-        option("model", &request.model),
-        option("thinking", &request.reasoning_effort),
-        option("mode", &request.permission),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 /// Kimi Code's models, as its settings list them (`~/.kimi-code/config.toml`):

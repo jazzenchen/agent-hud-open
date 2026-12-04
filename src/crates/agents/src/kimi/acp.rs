@@ -1,5 +1,5 @@
 //! Kimi Code's ACP server, `kimi acp`, for what its hooks cannot do.
-use crate::acp::{Acp, Mark};
+use crate::acp::{Acp, Asked, Mark};
 use crate::{PerOs, Support};
 
 /// Its errors are 2.8.1's, which a real one gave, but for `session.occupied`,
@@ -29,7 +29,28 @@ pub static ACP: Acp = Acp {
         // Nor have its hooks, which a message waits for, a launch here.
         windows: Support::Unsupported("Agent HUD does not drive Kimi Code CLI on Windows yet."),
     },
+    environment: &[],
+    oldest: None,
+    command_line: crate::acp::first_found,
+    options,
+    sign_in: None,
+    always: true,
+    question: crate::acp::no_question,
+    failure: crate::acp::no_failure,
 };
+
+/// `model`, then `thinking`, whose values depend on the model, then `mode`
+/// (`configOptions` of `session/new`).
+fn options(asked: &Asked) -> Vec<(&'static str, String)> {
+    [
+        ("model", asked.model),
+        ("thinking", asked.effort),
+        ("mode", asked.permission),
+    ]
+    .into_iter()
+    .filter_map(|(id, value)| Some((id, value?.to_owned())))
+    .collect()
+}
 
 /// Kimi's reader names a session `kimi:<session>:main`.
 fn session(server: &str) -> String {
@@ -54,11 +75,10 @@ mod tests {
     }
 
     /// A client is driven only once it is chosen here by name. Antigravity
-    /// has a definition, as its terms allow one since 2026-12-01
-    /// (<https://antigravity.google/terms>), and is driven nowhere
+    /// is since `agy acp` was run with a data folder of its own
     /// (`antigravity::acp`).
     #[test]
-    fn only_kimi_is_driven_and_on_the_systems_it_was() {
+    fn only_these_are_driven_and_kimi_on_the_systems_it_was() {
         let driven = ALL.iter().filter(|agent| agent.acp.is_some());
         let driven = driven.filter(|agent| {
             let on = |os| {
@@ -69,12 +89,25 @@ mod tests {
             [Os::MacOs, Os::Linux, Os::Windows].into_iter().any(on)
         });
         let driven = driven.map(|agent| agent.id).collect::<Vec<_>>();
-        assert_eq!(driven, ["kimi"]);
+        assert_eq!(driven, ["antigravity", "kimi"]);
         for agent in ALL.iter().filter(|agent| agent.acp.is_some()) {
             assert!(agent.program.is_some(), "{}", agent.id);
         }
         let on = |os| ACP.driven.on(os).value().is_some();
         assert!(on(Os::MacOs) && on(Os::Linux) && !on(Os::Windows));
         assert!(ACP.driven.macos.writes() && !ACP.driven.linux.writes());
+    }
+
+    #[test]
+    fn a_start_sets_what_it_names_in_kimis_order() {
+        let asked = Asked {
+            model: Some("k2"),
+            effort: None,
+            permission: Some("plan"),
+        };
+        assert_eq!(
+            options(&asked),
+            [("model", "k2".to_owned()), ("mode", "plan".to_owned())]
+        );
     }
 }

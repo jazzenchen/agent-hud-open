@@ -170,6 +170,16 @@ impl SessionStarts {
         request: &StartRequest,
     ) -> Result<StartReceipt> {
         if !self.antigravity_service() {
+            // Its command line's route: `agy acp`, which keeps the session
+            // apart from those the person's own `agy` runs, asks the person
+            // before a tool and takes a later message. The headless run
+            // only where Agent HUD cannot drive the server at all: it is
+            // chosen before anything is tried, never after a start that may
+            // have gone through.
+            self.agy()?;
+            if self.starts_over_acp(Provider::Antigravity) {
+                return self.start_over_acp(folder, request);
+            }
             return self.start_antigravity_headless(folder, request);
         }
         match antigravity::start_cascade(folder, request) {

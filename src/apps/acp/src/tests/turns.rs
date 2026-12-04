@@ -581,3 +581,103 @@ fn a_new_sessions_options_are_set_before_its_first_prompt() {
         .iter()
         .any(|line| line.starts_with("prompt session_2")));
 }
+
+/// A server older than its command asks for, or one that does not say, is
+/// told nothing after `initialize`: no session is made or opened.
+#[test]
+fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
+    let wants = |oldest: &str| AgentCommand {
+        oldest: Some(oldest.into()),
+        ..kimi()
+    };
+    for (version, oldest, driven) in [
+        (Some("1.5.22"), "1.5.22", true),
+        (Some("1.5.24"), "1.5.22", true),
+        (Some("1.10.0"), "1.5.22", true),
+        (Some("2.0"), "1.5.22", true),
+        (Some("1.5.21"), "1.5.22", false),
+        (Some("1.5"), "1.5.22", false),
+        (Some("nightly"), "1.5.22", false),
+        (None, "1.5.22", false),
+    ] {
+        let fake = Fake::new(Offers {
+            version,
+            resume: true,
+            close: true,
+            ..Offers::default()
+        });
+        let app = drive(&fake, LONG);
+        let started = app.try_start(wants(oldest), "hi");
+        let sent = app.order(|id| Order::Send {
+            id,
+            command: wants(oldest),
+            session: "session_old".into(),
+            folder: std::env::temp_dir(),
+            text: "hi".into(),
+        });
+        if driven {
+            assert_eq!(started, Ok(Some("session_1".into())), "{version:?}");
+            assert_eq!(sent, Ok(None), "{version:?}");
+        } else {
+            for refused in [started, sent] {
+                let Err(AcpError::Unsupported(words)) = &refused else {
+                    panic!("{version:?}: {refused:?}");
+                };
+                assert!(words.contains("1.5.22"), "{words}");
+            }
+            assert_eq!(asked(&fake), [] as [&str; 0], "{version:?}");
+        }
+        app.stop().unwrap();
+    }
+    // One whose command asks for none is driven whatever it says.
+    let app = drive(&agent(false), LONG);
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    app.stop().unwrap();
+}
+
+/// An order that names no folder opens the session where the agent lists
+/// it, on whichever page; one it does not list, or an agent that lists
+/// none, takes nothing.
+#[test]
+fn a_session_sent_to_without_a_folder_is_opened_where_the_agent_lists_it() {
+    let nowhere = |session: &str| {
+        let session = session.to_owned();
+        move |id| Order::Send {
+            id,
+            command: kimi(),
+            session,
+            folder: PathBuf::new(),
+            text: "hi".into(),
+        }
+    };
+    let fake = Fake::new(Offers {
+        resume: true,
+        lists: Some("/its/own"),
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    assert_eq!(app.order(nowhere("session_old")), Ok(None));
+    let expected = [
+        "list",
+        "list",
+        "in /its/own",
+        "resume session_old",
+        "prompt session_old hi",
+    ];
+    assert_eq!(asked(&fake), expected);
+    let unknown = app.order(nowhere("session_none"));
+    assert!(
+        matches!(&unknown, Err(AcpError::Failed(words)) if words.contains("has no session")),
+        "{unknown:?}"
+    );
+    assert_eq!(fake.count("resume session_none"), 0);
+    app.stop().unwrap();
+    // An agent that lists none cannot say.
+    let app = drive(&agent(false), LONG);
+    let refused = app.order(nowhere("session_old"));
+    assert!(
+        matches!(refused, Err(AcpError::Unsupported(_))),
+        "{refused:?}"
+    );
+    app.stop().unwrap();
+}
