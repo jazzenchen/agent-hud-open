@@ -40,7 +40,7 @@ docker pull -q --platform "linux/$arch" "$image" > /dev/null
 helper=()
 [ -n "${AGY_TAKEOVER_HELPER:-}" ] && helper=(-v "$AGY_TAKEOVER_HELPER:/opt/agent-hud-acp:ro")
 box=(docker run --rm --init --platform "linux/$arch" --network none --cap-drop ALL
-  --security-opt no-new-privileges "${helper[@]}"
+  --security-opt no-new-privileges ${helper[@]+"${helper[@]}"}
   --pids-limit 512 --memory 6g --tmpfs /work:exec,mode=1777
   -e HOME=/work/nobody -e NEST_CAP=6 -e PYTHONDONTWRITEBYTECODE=1
   -v "$bin/agy:/opt/agy:ro" -v "$here:/harness:ro" -v "$out:/out")

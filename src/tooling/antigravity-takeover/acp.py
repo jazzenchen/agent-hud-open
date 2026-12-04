@@ -297,6 +297,73 @@ def beside(interrupted=False):
     return case
 
 
+def beside_desktop(interrupted=False):
+    """As `beside`, but the conversation in a turn is in the folder the
+    desktop app keeps its own in (`antigravity`), run there by another
+    server: whether a server with its own application folder in the same
+    Gemini folder reads, lists or resumes it."""
+    case = Case("acp-beside-desktop" + ("-interrupted" if interrupted else ""))
+    box, facts = case.box, case.facts
+    for name in ("antigravity", "antigravity-beside"):
+        os.makedirs(f"{box.home}/.gemini/{name}")
+        shutil.copy(f"{box.cli}/settings.json", f"{box.home}/.gemini/{name}")
+    desktop = case.server("--app-data-dir", "antigravity")
+    desktop.initialize()
+    _, theirs = desktop.new()
+    held = desktop.begin("session/prompt", {
+        "sessionId": theirs, "prompt": [{"type": "text", "text": "long job [hold] [mark-a]"}]})
+    wait("the desktop folder's turn", lambda: box.requests("a"))
+    time.sleep(6)
+    if interrupted:
+        os.killpg(desktop.p.pid, signal.SIGKILL)
+        desktop.p.wait()
+    asked = len(box.requests("a"))
+    folder = f"{box.home}/.gemini/antigravity"
+    before = tree(folder)
+
+    def harm():
+        notices = 0
+        for path in glob.glob(f"{folder}/brain/*/.system_generated/messages/*.json"):
+            notices += NOTICE in open(path, errors="replace").read()
+        others = [r for r in box.requests("a")[asked:] if r["pid"] != desktop.p.pid]
+        now = tree(folder)
+        changed = sorted(path.split("/antigravity/")[1] for path in now
+                         if before.get(path) != now[path] and "/log/" not in path)
+        return {"notices": notices, "model requests from another agy": len(others),
+                "files changed in that folder": len(changed), "of them": changed[:5]}
+
+    server = case.server("--app-data-dir", "antigravity-beside")
+    server.initialize()
+    time.sleep(4)
+    facts["after initialize"] = harm()
+    listed = server.call("session/list", {})
+    sessions = ((listed or {}).get("result") or {}).get("sessions") or []
+    facts["session/list names the other folder's"] = any(
+        s.get("sessionId") == theirs for s in sessions)
+    time.sleep(3)
+    facts["after session/list"] = harm()
+    _, session = server.new()
+    time.sleep(6)
+    facts["after session/new"] = harm()
+    facts["session/prompt"] = outcome(server.prompt(session, "another job [mark-b]"))
+    time.sleep(4)
+    facts["after session/prompt"] = harm()
+    opened = server.call("session/resume", {
+        "sessionId": theirs, "cwd": box.project, "mcpServers": []})
+    facts["session/resume of the other folder's"] = short(outcome(opened), 200)
+    time.sleep(4)
+    facts["after that"] = harm()
+    said = "".join(open(path, errors="replace").read() for path in glob.glob(
+        f"{box.home}/.gemini/antigravity-beside/log/*.log"))
+    facts["its log's lines on listing"] = [
+        line.split("] ", 1)[-1][:150] for line in said.splitlines()
+        if "ListConversations" in line or "Failed to read conversations" in line][:6]
+    open(f"{box.root}/release", "w").close()
+    if not interrupted:
+        facts["the other folder's own turn"] = outcome(desktop.answer(held, 30))
+    return case
+
+
 def environment():
     """Whether GEMINI_HOME or GEMINI_CLI_HOME alone moves its data."""
     case = Case("acp-environment")
@@ -657,6 +724,7 @@ CASES = {
     "acp-shared": [shared, lambda: shared(True), lambda: shared(True, "--process-per-session")],
     "acp-private": [apart, lambda: apart(True)],
     "acp-beside": [beside, lambda: beside(True)],
+    "acp-beside-desktop": [beside_desktop, lambda: beside_desktop(True)],
     "acp-environment": [environment],
     "acp-handshake": [handshake],
     "acp-signed-out": [signed_out],

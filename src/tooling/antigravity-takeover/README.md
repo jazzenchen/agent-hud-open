@@ -50,6 +50,7 @@ requests for it that the server sent.
 | `acp-shared` | In the command line's folder: nothing is touched while the server starts and answers `initialize`. Its first `session/new` resumes the other conversation, alive or not, also with `--process-per-session`. |
 | `acp-private` | With `--gemini-dir` and `--app-data-dir` of its own: nothing of the person's folder changes. |
 | `acp-beside` | With `--app-data-dir` alone, in the person's Gemini folder: nothing of the command line's folder changes, and nothing else outside its own. This is how Agent HUD runs it (`agents::antigravity::acp`). |
+| `acp-beside-desktop` | The same, with the conversation in a turn in the desktop app's folder (`antigravity`) of that Gemini folder: the server opens its database at `session/list`, and neither lists, resumes nor writes a notice to it; `session/resume` of it is `-32002`. |
 | `acp-environment` | Neither `GEMINI_HOME` nor `GEMINI_CLI_HOME` moves its data. |
 | `acp-handshake` | What `initialize` and `session/new` say, how long they take, how much is written, and that `yolo` and `auto_edit` are no modes. |
 | `acp-signed-out` | With no key and no sign-in: `session/new` is `-32000`, and `authenticate` with no browser `-32603`. |
