@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addCatalog } from "@agent-hud/ui/format";
-import { quotaMetric } from "../src/quota-metrics.ts";
+import { quotaMetric, quotaMetricAvailability } from "../src/quota-metrics.ts";
 
 // The Chinese below is zh-Hans.json's.
 const locales = join(import.meta.dirname, "../../protocol/locales");
@@ -250,7 +250,10 @@ test("capacity estimates extend consumed and cost hints without changing output 
   const consumption = quotaMetric(projected, "consumed", now, en);
   const [consumedHint, tokensLine] = consumption.hint.split("\n");
   assert.equal(consumedHint, quotaMetric(baseline, "consumed", now, en).hint);
-  assert.match(tokensLine, /Estimated full cycle: 500.*20%.*08:00.*12:00/);
+  assert.match(
+    tokensLine,
+    /full quota is about 500.*08:00.*12:00.*account used 20%.*this computer only.*other devices also counts/,
+  );
   const [costHint, costLine] = quotaMetric(
     projected,
     "cost",
@@ -258,8 +261,18 @@ test("capacity estimates extend consumed and cost hints without changing output 
     en,
   ).hint.split("\n");
   assert.equal(costHint, quotaMetric(baseline, "cost", now, en).hint);
-  assert.match(costLine, /50.*15.*20%/);
-  assert.match(quotaMetric(projected, "consumed", now, zh).hint, /整周期估算/);
+  assert.match(costLine, /50.*15.*account used 20%.*this computer only/);
+  assert.match(
+    quotaMetric(projected, "consumed", now, zh).hint,
+    /整周期额度.*账号消耗.*本机数据/,
+  );
+
+  for (const measure of ["consumed", "cost"] as const) {
+    assert.deepEqual(
+      quotaMetricAvailability([projected], measure, now, en),
+      quotaMetricAvailability([baseline], measure, now, en),
+    );
+  }
 
   const missingPrices = row({
     metrics: {
@@ -280,6 +293,6 @@ test("capacity estimates extend consumed and cost hints without changing output 
   });
   assert.doesNotMatch(
     quotaMetric(credits, "consumed", now, en).hint,
-    /Estimated full cycle/,
+    /full quota/,
   );
 });

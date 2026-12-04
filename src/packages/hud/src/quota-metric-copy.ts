@@ -21,7 +21,7 @@ export function capacityHint(
   }).format(estimate.usedPercent / 100);
   return translate(
     language,
-    "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.",
+    "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.",
     {
       value,
       percent,

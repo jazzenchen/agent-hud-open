@@ -1167,3 +1167,85 @@ fn whole_cycle_estimates_need_sufficient_consumption_and_unambiguous_boundaries(
     )
     .is_null());
 }
+
+#[test]
+fn whole_cycle_estimates_walk_inward_without_splitting_usage_buckets() {
+    let db = Connection::open_in_memory().unwrap();
+    crate::database::schema(&db).unwrap();
+    let start = 1_800_000_000_000;
+    let from = start + 900_001;
+    let to = start + 2_700_001;
+    let latest = start + 3_600_001;
+    let path = "/logs/claude.jsonl";
+    let other = "/logs/codex.jsonl";
+    write(
+        &db,
+        path,
+        "claude",
+        &[
+            event("first-boundary", start + 1),
+            event("interior", start + 1_800_000),
+            event("latest-boundary", latest),
+        ],
+    )
+    .unwrap();
+    write(
+        &db,
+        other,
+        "codex",
+        &[event("unrelated", from), event("also-unrelated", to)],
+    )
+    .unwrap();
+
+    let view = View::load(
+        &db,
+        &[path.into(), other.into()],
+        latest,
+        &pricing::PriceRegions::default(),
+    )
+    .unwrap();
+    let estimate = |observed, readings| {
+        let row = json!({
+            "id": "q", "consumerSource": "claude", "allModels": true,
+            "usedPercent": 40.0, "observedAt": iso(observed),
+            "resetAt": iso(latest + 3_600_000), "windowDurationSeconds": 18_000.0
+        });
+        let samples = Samples::from([("q".into(), readings)]);
+        view.metrics(&row, latest, true, false, &samples)["capacityEstimate"].clone()
+    };
+    let readings = vec![(start + 1, 100.0), (from, 90.0), (to, 65.0), (latest, 60.0)];
+    let trimmed = estimate(latest, readings.clone());
+    assert_eq!(trimmed["from"], iso(from));
+    assert_eq!(trimmed["to"], iso(to));
+    assert_eq!(trimmed["usedPercent"], 25.0);
+    assert_eq!(trimmed["tokens"], 60.0);
+    assert!(
+        estimate(to, readings).is_null(),
+        "freshness uses the latest reading"
+    );
+
+    assert!(
+        estimate(
+            latest,
+            vec![(start + 1, 100.0), (from, 83.0), (to, 65.0), (latest, 60.0)],
+        )
+        .is_null(),
+        "the trimmed interval uses fewer than 20 points"
+    );
+
+    assert!(
+        estimate(
+            latest,
+            vec![
+                (start + 1, 100.0),
+                (from, 95.0),
+                (from + 1, 89.0),
+                (from + 2, 90.0),
+                (to, 71.0),
+                (latest, 60.0)
+            ],
+        )
+        .is_null(),
+        "a small upward change starts a fresh segment, not a bridge to old samples"
+    );
+}

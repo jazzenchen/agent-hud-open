@@ -23,10 +23,14 @@ impl CapacityInterval {
         current: &[(i64, f64)],
         remaining: f64,
         now: i64,
+        usable: impl Fn(i64) -> bool,
     ) -> Option<Self> {
-        let &(to, last) = current.last()?;
+        let &(latest_at, latest_remaining) = current.last()?;
         let observed = row["observedAt"].as_str().and_then(date_ms)?;
-        if row["status"] == "stale" || to != observed || (last - remaining).abs() > 0.000_001 {
+        if row["status"] == "stale"
+            || latest_at != observed
+            || (latest_remaining - remaining).abs() > 0.000_001
+        {
             return None;
         }
         // A restoration changes what a point of quota represents. Use only
@@ -35,34 +39,47 @@ impl CapacityInterval {
             .windows(2)
             .rposition(|pair| pair[1].1 > pair[0].1)
             .map_or(0, |index| index + 1);
-        let &(from, first) = current[start..]
+        // Find the clean endpoints independently of the freshness check.
+        let mut clean = current[start..]
             .iter()
-            .find(|(at, _)| *at >= now - READ_WINDOW_MS)?;
+            .filter(|(at, _)| *at >= now - READ_WINDOW_MS && usable(*at));
+        let &(from, first) = clean.next()?;
+        let &(to, last) = clean.next_back()?;
         let used = first - last;
         (from < to && (MIN_USED_POINTS..=100.0).contains(&used)).then_some(Self { from, to, used })
     }
 }
 
 impl View {
+    pub(super) fn capacity_boundary_is_usable(&self, link: &QuotaLink<'_>, at: i64) -> bool {
+        let offset = at.rem_euclid(BUCKET_MS);
+        if offset == 0 {
+            return true;
+        }
+        let start = at - offset;
+        let first = self.buckets.partition_point(|b| b.at < start);
+        !self.buckets[first..]
+            .iter()
+            .take_while(|b| b.at == start)
+            .any(|b| link.matches(&b.source, &b.model))
+    }
+
     pub(super) fn capacity_estimate(
         &self,
         link: &QuotaLink<'_>,
         interval: CapacityInterval,
     ) -> Option<Value> {
         let CapacityInterval { from, to, used } = interval;
-        let from_bucket = from - from.rem_euclid(BUCKET_MS);
-        let first = self.buckets.partition_point(|b| b.at < from_bucket);
+        let first = self.buckets.partition_point(|b| b.at < from);
         let mut tokens = 0;
         let mut all_priced = true;
         let mut amounts = BTreeMap::<&str, i128>::new();
-        for bucket in self.buckets[first..].iter().take_while(|b| b.at < to) {
+        for bucket in self.buckets[first..]
+            .iter()
+            .take_while(|b| b.at + BUCKET_MS <= to)
+        {
             if !link.matches(&bucket.source, &bucket.model) {
                 continue;
-            }
-            // The meter view has totals for each bucket. A populated bucket
-            // straddling a reading cannot be split between the two sides.
-            if bucket.at < from || bucket.at + BUCKET_MS > to {
-                return None;
             }
             tokens += bucket.usage.total();
             if let Some(cost) = &bucket.cost {

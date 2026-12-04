@@ -57,6 +57,7 @@ export function quotaMetric(
   measure: QuotaMeasure,
   now: number,
   settings: FormatSettings,
+  { includeEstimate = true } = {},
 ): QuotaMetricReading {
   const { language, calendar } = settings;
   const metrics = row.metrics;
@@ -221,6 +222,7 @@ export function quotaMetric(
           "Only observed usage in its known cycle is counted.",
         );
     if (
+      includeEstimate &&
       metrics.capacityEstimate &&
       used.unit === "tokens" &&
       used.capacity == null
@@ -255,7 +257,7 @@ export function quotaMetric(
         "List-price estimate for this window's observed current-cycle model usage. Subscription fees are not billed by token. Currencies remain separate.",
       );
       const estimate = metrics.capacityEstimate;
-      if (estimate?.amounts) {
+      if (includeEstimate && estimate?.amounts) {
         const value = Object.entries(estimate.amounts)
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([currency, amount]) => moneyShort(amount, currency, language))
@@ -273,7 +275,9 @@ export function quotaMetricAvailability(
   now: number,
   settings: FormatSettings,
 ) {
-  const readings = rows.map((row) => quotaMetric(row, measure, now, settings));
+  const readings = rows.map((row) =>
+    quotaMetric(row, measure, now, settings, { includeEstimate: false }),
+  );
   const selectable = readings.some((reading) => reading.selectable);
   return {
     selectable,

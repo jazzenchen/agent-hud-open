@@ -460,7 +460,7 @@
   "Enter the relay's key": "Digite a chave do relay",
   "Estimated cost": "Custo estimado",
   "Estimated depletion": "Esgotamento estimado",
-  "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.": "Estimativa para o ciclo completo: {{value}}, com base nos {{percent}} da cota consumidos entre {{from}} e {{to}}.",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "Nesse ritmo, a cota completa equivale a cerca de {{value}}. De {{from}} a {{to}}, a conta usou {{percent}} da cota. O uso e o custo são estimados apenas com os dados deste computador. O uso em outros dispositivos também conta para a cota.",
   "Estimated from the whole window": "Estimado pela janela inteira",
   "Estimated spending history": "Histórico estimado de gastos",
   "Every model it used is hidden by the filter": "Todos os modelos que ele usou estão ocultos pelo filtro",

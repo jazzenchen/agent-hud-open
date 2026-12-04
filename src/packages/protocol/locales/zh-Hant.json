@@ -458,7 +458,7 @@
   "Enter the relay's key": "請填寫中轉站的金鑰",
   "Estimated cost": "估算成本",
   "Estimated depletion": "預計用完",
-  "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.": "整週期估算：{{value}}，根據 {{from}} 至 {{to}} 期間消耗的 {{percent}} 額度推算。",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "按此速率，整週期額度約為 {{value}}。從 {{from}} 到 {{to}}，帳號消耗了 {{percent}} 的額度。用量和費用僅依據本機資料估算。其他裝置的用量也計入帳號額度。",
   "Estimated from the whole window": "按整個視窗估算",
   "Estimated spending history": "估算花費記錄",
   "Every model it used is hidden by the filter": "它用過的模型都被篩選隱藏了",

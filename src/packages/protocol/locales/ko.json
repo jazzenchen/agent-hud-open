@@ -458,7 +458,7 @@
   "Enter the relay's key": "릴레이 키를 입력하세요",
   "Estimated cost": "예상 비용",
   "Estimated depletion": "예상 소진 시점",
-  "Estimated full cycle: {{value}}, based on {{percent}} of quota used from {{from}} to {{to}}.": "전체 주기 추정값: {{value}}. {{from}}부터 {{to}}까지 사용한 할당량 {{percent}}를 기준으로 계산했습니다.",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "이 속도라면 전체 할당량은 약 {{value}}입니다. {{from}}부터 {{to}}까지 계정에서 할당량의 {{percent}}를 사용했습니다. 사용량과 비용은 이 컴퓨터의 데이터만으로 추정합니다. 다른 기기에서 사용한 양도 할당량에 포함됩니다.",
   "Estimated from the whole window": "전체 구간 기준 추정",
   "Estimated spending history": "예상 지출 기록",
   "Every model it used is hidden by the filter": "사용한 모든 모델이 필터에 의해 가려져 있습니다",

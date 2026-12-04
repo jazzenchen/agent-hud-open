@@ -1707,5 +1707,6 @@
   "Always": "Her zaman",
   "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "Yalnızca bir ajandan bunu istediğinizde. Aksi halde mesaj turun bitmesini bekler.",
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "Ajanlar süren işi düzeltmek için size sormadan birbirlerinin turlarını keser.",
-  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "Her mesaj doğrudan Codex veya DeepSeek Harness'te süren tura girer."
+  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "Her mesaj doğrudan Codex veya DeepSeek Harness'te süren tura girer.",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "Bu hızla tam kota yaklaşık {{value}} eder. Hesap, {{from}} ile {{to}} arasında kotasının {{percent}} kadarını kullandı. Kullanım ve maliyet yalnızca bu bilgisayarın verileriyle tahmin edilir. Diğer cihazlardaki kullanım da kotaya dâhildir."
 }
