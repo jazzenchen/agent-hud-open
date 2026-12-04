@@ -18,6 +18,8 @@ export interface SurfaceContentProps {
   frame: HUDRect;
   peek: boolean;
   open: boolean;
+  /** False while pre-warming during hover delay so entry starts on reveal. */
+  active?: boolean;
   reduceMotion: boolean;
   surfaceFlare: number;
   light: boolean;
@@ -52,6 +54,7 @@ export function SurfaceContent({
   frame,
   peek,
   open,
+  active = true,
   reduceMotion,
   surfaceFlare,
   light,
@@ -73,6 +76,17 @@ export function SurfaceContent({
   children,
 }: SurfaceContentProps) {
   const shownBody = useShownHeight(bodyWidth, onBodyHeight);
+  const entryHidden = reduceMotion
+    ? { x: 0, y: 0, opacity: 0 }
+    : {
+        x: horizontal(edge)
+          ? 0
+          : (edge === "left" ? -1 : 1) * HUD_METRICS.entryDistance,
+        y: horizontal(edge)
+          ? (edge === "top" ? -1 : 1) * HUD_METRICS.entryDistance
+          : 0,
+        opacity: 0,
+      };
   return (
     <div
       style={
@@ -149,20 +163,11 @@ export function SurfaceContent({
                 : (focusedVendor?.key ?? "all")
             }
             // Slides in from the edge the HUD sits on.
-            initial={
-              reduceMotion
-                ? false
-                : {
-                    [horizontal(edge) ? "y" : "x"]:
-                      (edge === "top" || edge === "left" ? -1 : 1) *
-                      HUD_METRICS.entryDistance,
-                    opacity: 0,
-                  }
-            }
-            animate={{ x: 0, y: 0, opacity: 1 }}
+            initial={reduceMotion ? false : entryHidden}
+            animate={active ? { x: 0, y: 0, opacity: 1 } : entryHidden}
             transition={{
-              duration: 0.22,
-              delay: 0.12,
+              duration: active && !reduceMotion ? 0.22 : 0,
+              delay: active && !reduceMotion ? 0.12 : 0,
               ease: [0.25, 0.46, 0.45, 0.94],
             }}
           >

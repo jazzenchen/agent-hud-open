@@ -154,9 +154,8 @@ export function HUDScene({
     () => ({ ...sourceConfig, ...dragPreview }),
     [sourceConfig, dragPreview],
   );
-  const reduced = useReducedMotion();
   const reduceMotion = Boolean(
-    reduced || !config.animations || !snapshot.settings.animations,
+    useReducedMotion() || !config.animations || !snapshot.settings.animations,
   );
   const ends = useDockEnds(reduceMotion);
   const id = useId().replaceAll(":", "");
@@ -482,6 +481,7 @@ export function HUDScene({
             config={config}
             edge={edge}
             cardVisible={cardVisible}
+            hoverPhase={state.phase}
             detached={detached}
             peek={peek}
             simplePeek={simplePeek}
