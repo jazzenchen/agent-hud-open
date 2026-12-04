@@ -1,9 +1,10 @@
 //! What a tool call did, in one shape for every client: a step of the
-//! agent's own plan, an edit to a file, or a command. Clients name their
+//! agent's own plan, an edit to a file, a command, or a file read or handed
+//! over. Clients name their
 //! tools and lay out their arguments each in their own way; a reader of a
 //! conversation (a page, a phone) is handed these and draws them.
 //!
-//! An action is a JSON object with one of three keys:
+//! An action is a JSON object with one of these keys:
 //!
 //! - `"plan"`: a change to the plan. `{"set":[{"text","status"}]}` is the
 //!   whole plan; `{"advance":true}` ends the step in hand and begins the next;
@@ -22,6 +23,8 @@
 //! - `"files"`: `{"paths":[…],"caption"?}`, files the agent handed its user
 //!   to look at (a picture, a video, a report), by where they lie on the
 //!   computer.
+//! - `"read"`: `{"path"}`, a file the agent read (a picture it looked at is
+//!   one), by where it lies on the computer.
 //!
 //! Sizes are bounded here, before anything is kept: see the constants.
 use serde_json::{json, Value};
@@ -41,7 +44,7 @@ use plan::{plan_set, task_update, update_plan};
 /// from before a rule shows what the rule now reads. Raise it with every
 /// change to what a call reads as: a tool newly read, a field added or cut
 /// differently. `the_rules_version_is_raised_with_the_rules` holds the door.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 /// The most of a command that is kept, in bytes.
 pub const COMMAND_BYTES: usize = 2 * 1024;
@@ -56,7 +59,7 @@ pub const EDIT_BYTES: usize = 8 * 1024;
 pub const PLAN_STEPS: usize = 50;
 pub(crate) const STEP_BYTES: usize = 200;
 
-/// The actions of one tool call: none for a tool that is none of the three
+/// The actions of one tool call: none for a tool that is none of these
 /// kinds, several for a patch over several files or a script of several
 /// commands. `arguments` is what the log holds: an object, JSON in a string,
 /// or a tool's raw text.
@@ -112,6 +115,7 @@ pub fn actions(name: &str, arguments: &Value) -> Vec<Value> {
                 vec![action]
             })
             .unwrap_or_default(),
+        "Read" | "read_file" | "view_image" => read(arguments),
         // The Claude desktop app's way of handing its user files to look at.
         "SendUserFile" => shown_files(arguments),
         // Codex Desktop runs a script whose `tools.…` calls are the tools.
@@ -156,6 +160,17 @@ fn all_json(arguments: &Value) -> bool {
 /// The most files one call hands over that are kept, and of each path.
 const SHOWN_FILES: usize = 20;
 const PATH_BYTES: usize = 1024;
+
+/// The file a call reads, as the agent wrote where it lies.
+fn read(arguments: &Value) -> Vec<Value> {
+    text_of(
+        arguments,
+        &["file_path", "path", "filePath", "absolute_path"],
+    )
+    .filter(|path| path.len() <= PATH_BYTES)
+    .map(|path| vec![json!({"read":{"path":path}})])
+    .unwrap_or_default()
+}
 
 /// The files a call hands the user: their paths as written, and what the
 /// agent said of them.

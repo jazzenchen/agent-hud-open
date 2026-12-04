@@ -261,6 +261,23 @@ fn files_handed_to_the_user_are_kept_by_their_paths() {
 }
 
 #[test]
+fn a_file_read_is_an_action_with_where_it_lies() {
+    assert_eq!(
+        actions("Read", &json!({"file_path":"/p/shots/a.jpg","limit":40})),
+        vec![json!({"read":{"path":"/p/shots/a.jpg"}})]
+    );
+    assert_eq!(
+        actions("read_file", &json!({"absolute_path":"/p/src/a.rs"})),
+        vec![json!({"read":{"path":"/p/src/a.rs"}})]
+    );
+    assert_eq!(
+        actions("view_image", &json!({"path":"/p/out/cover.png"})),
+        vec![json!({"read":{"path":"/p/out/cover.png"}})]
+    );
+    assert_eq!(actions("Read", &json!({})), Vec::<Value>::new());
+}
+
+#[test]
 fn antigravity_writes_each_argument_as_json_in_a_string() {
     assert_eq!(
         actions(
@@ -324,7 +341,7 @@ fn an_exit_code_is_read_from_a_commands_output_only() {
 #[test]
 fn tools_of_no_kind_have_no_action() {
     for (name, arguments) in [
-        ("Read", json!({"file_path":"/p/a.rs"})),
+        ("Grep", json!({"pattern":"fn main","path":"/p"})),
         (
             "mcp__claude-in-chrome__navigate",
             json!({"url":"https://example.com"}),
@@ -402,7 +419,7 @@ fn rules_text_hash() -> u64 {
 /// and records only the new hash.
 #[test]
 fn the_rules_version_is_raised_with_the_rules() {
-    const RECORDED: (u32, u64) = (5, 2_509_646_494_796_048_846);
+    const RECORDED: (u32, u64) = (6, 13_379_187_360_824_239_320);
     assert_eq!(
         (VERSION, rules_text_hash()),
         RECORDED,
