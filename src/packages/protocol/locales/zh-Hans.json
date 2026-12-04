@@ -151,6 +151,7 @@
   "Antigravity delivers the message through its running local service when sent.": "发送时会通过正在运行的 Antigravity 本地服务送达。",
   "Antigravity did not confirm receipt of the permission answer": "Antigravity 没有确认收到这个权限答复",
   "Antigravity is connected but reports no quota percentage.": "Antigravity 已连接，但未提供额度比例",
+  "Out of date: Antigravity's quota updates only while you use its CLI (agy) in a terminal.": "已过时：Antigravity 的额度只在你于终端里使用它的 CLI（agy）时更新。",
   "Antigravity is connected; its local service reports no quota percentage.": "Antigravity 已连接，但本地服务未提供额度比例",
   "Antigravity local service request failed": "Antigravity 本地服务请求失败",
   "Antigravity local service returned an unsupported account format.": "Antigravity 本地服务返回的账户格式无法识别",

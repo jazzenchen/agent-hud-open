@@ -152,6 +152,7 @@
   "Antigravity delivers the message through its running local service when sent.": "Antigravity, gönderildiğinde mesajı çalışan yerel hizmeti üzerinden iletir.",
   "Antigravity did not confirm receipt of the permission answer": "Antigravity izin yanıtının alındığını onaylamadı",
   "Antigravity is connected but reports no quota percentage.": "Antigravity bağlı ama kota yüzdesi bildirmiyor.",
+  "Out of date: Antigravity's quota updates only while you use its CLI (agy) in a terminal.": "Güncel değil: Antigravity'nin kotası yalnızca CLI'ını (agy) bir terminalde kullanırken güncellenir.",
   "Antigravity is connected; its local service reports no quota percentage.": "Antigravity bağlı; yerel hizmeti kota yüzdesi bildirmiyor.",
   "Antigravity local service request failed": "Antigravity yerel hizmet isteği başarısız oldu",
   "Antigravity local service returned an unsupported account format.": "Antigravity yerel hizmeti desteklenmeyen bir hesap biçimi döndürdü.",

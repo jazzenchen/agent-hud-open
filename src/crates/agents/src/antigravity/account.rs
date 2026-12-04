@@ -36,7 +36,15 @@ pub static PROVIDER: Provider = Provider {
 pub(super) const REPORTED: Reported = Reported {
     source: "antigravity_cli",
     stale_after_seconds: super::statusline::STALE_AFTER_SECONDS,
+    stale_notice,
 };
+
+/// Agent HUD never starts `agy` beside a report, however old it is: starting
+/// it resumes conversations another `agy` is running. So an old report stays
+/// until the CLI's status line sends a new one, and says so.
+fn stale_notice() -> String {
+    tr!("Out of date: Antigravity's quota updates only while you use its CLI (agy) in a terminal.")
+}
 
 pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     read_with(host, Access::BUILT_IN)

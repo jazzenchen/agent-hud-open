@@ -203,6 +203,9 @@ impl Provider {
 pub struct Reported {
     pub source: &'static str,
     pub stale_after_seconds: i64,
+    /// What the provider says while every account it shows is such a row
+    /// gone stale, and nothing else explains it: where a new one comes from.
+    pub stale_notice: fn() -> String,
 }
 
 /// A vendor's public status page (Atlassian Statuspage `summary.json`) and

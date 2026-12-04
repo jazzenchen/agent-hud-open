@@ -152,6 +152,7 @@
   "Antigravity delivers the message through its running local service when sent.": "Antigravity stellt die Nachricht beim Senden über seinen laufenden lokalen Dienst zu.",
   "Antigravity did not confirm receipt of the permission answer": "Antigravity hat den Empfang der Berechtigungsantwort nicht bestätigt",
   "Antigravity is connected but reports no quota percentage.": "Antigravity ist verbunden, meldet aber keinen Kontingent-Prozentwert.",
+  "Out of date: Antigravity's quota updates only while you use its CLI (agy) in a terminal.": "Veraltet: Das Kontingent von Antigravity wird nur aktualisiert, während du seine CLI (agy) in einem Terminal verwendest.",
   "Antigravity is connected; its local service reports no quota percentage.": "Antigravity ist verbunden; sein lokaler Dienst meldet keinen Kontingent-Prozentwert.",
   "Antigravity local service request failed": "Anfrage an den lokalen Antigravity-Dienst fehlgeschlagen",
   "Antigravity local service returned an unsupported account format.": "Der lokale Antigravity-Dienst hat ein nicht unterstütztes Account-Format zurückgegeben.",

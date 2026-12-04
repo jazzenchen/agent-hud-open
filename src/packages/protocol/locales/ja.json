@@ -151,6 +151,7 @@
   "Antigravity delivers the message through its running local service when sent.": "送信時に、Antigravity は実行中のローカルサービスを通じてメッセージを届けます。",
   "Antigravity did not confirm receipt of the permission answer": "Antigravity が権限の回答の受信を確認しませんでした",
   "Antigravity is connected but reports no quota percentage.": "Antigravity に接続しましたが、使用上限の割合が報告されていません。",
+  "Out of date: Antigravity's quota updates only while you use its CLI (agy) in a terminal.": "古い情報です：Antigravity の使用上限は、ターミナルで CLI（agy）を使っている間だけ更新されます。",
   "Antigravity is connected; its local service reports no quota percentage.": "Antigravity に接続しましたが、ローカルサービスから使用上限の割合が報告されていません。",
   "Antigravity local service request failed": "Antigravity のローカルサービスへのリクエストに失敗しました",
   "Antigravity local service returned an unsupported account format.": "Antigravity のローカルサービスが未対応のアカウント形式を返しました。",

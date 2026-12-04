@@ -151,6 +151,7 @@
   "Antigravity delivers the message through its running local service when sent.": "傳送時會透過正在執行的 Antigravity 本機服務送達。",
   "Antigravity did not confirm receipt of the permission answer": "Antigravity 沒有確認收到這個權限答覆",
   "Antigravity is connected but reports no quota percentage.": "Antigravity 已連線，但未提供額度比例",
+  "Out of date: Antigravity's quota updates only while you use its CLI (agy) in a terminal.": "已過時：Antigravity 的額度只在你於終端機裡使用它的 CLI（agy）時更新。",
   "Antigravity is connected; its local service reports no quota percentage.": "Antigravity 已連線，但本機服務未提供額度比例",
   "Antigravity local service request failed": "Antigravity 本機服務請求失敗",
   "Antigravity local service returned an unsupported account format.": "Antigravity 本機服務傳回的帳號格式無法辨識",

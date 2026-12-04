@@ -70,6 +70,9 @@ impl AccountService {
                     }
                     row
                 }));
+            // Whether every account shown is a client's own report gone
+            // stale (`Reported::stale_notice`); None while none is shown.
+            let mut all_stale_reports = None;
             for account in entry
                 .reading
                 .account
@@ -98,9 +101,21 @@ impl AccountService {
                         || account["stale"] == true
                         || stale_report(facts, &account, "checkedAt", now)
                 );
+                // An old report, not a failed read (that says why itself).
+                let stale_report = facts.reported.filter(|reported| {
+                    !entry.failed
+                        && account["stale"] == true
+                        && account["source"] == reported.source
+                });
                 if let Some(notice) = failure {
                     account["notice"] = json!(notice);
+                } else if let Some(reported) = stale_report.filter(|_| account["notice"].is_null())
+                {
+                    // Under the account, where the panel shows it.
+                    account["notice"] = json!((reported.stale_notice)());
                 }
+                let stale_report = stale_report.is_some();
+                all_stale_reports = Some(all_stale_reports.unwrap_or(true) && stale_report);
                 result.accounts.push(account);
             }
             result
@@ -110,6 +125,14 @@ impl AccountService {
                 .services
                 .extend(entry.reading.services.iter().cloned());
             let ready = !entry.reading.quotas.is_empty() || !entry.reading.billing.is_empty();
+            // Old numbers shown as if nothing were wrong say where new ones
+            // come from (Open #233).
+            let notice = entry.notice.clone().or_else(|| {
+                facts
+                    .reported
+                    .filter(|_| all_stale_reports == Some(true))
+                    .map(|reported| (reported.stale_notice)())
+            });
             // A failure shows with its kind, so what the agent's own state
             // is (signed out) stays apart from what only missed an answer.
             let failure = entry.failure.filter(|_| entry.failed);
@@ -136,7 +159,7 @@ impl AccountService {
             }
             // `unreviewedHooks`: Agent HUD's hooks the agent skips until the
             // user allows them in the agent itself, as its last good reading said.
-            result.providers.insert(entry.reading.provider.into(),json!({"status":if entry.failed {"error"}else if ready {"ready"}else{"unavailable"},"checkedAt":entry.checked_at,"notice":entry.notice,"failure":failure,"failingSince":failing_since,"service":service,"webSignIn":web_sign_in,"unreviewedHooks":entry.reading.unreviewed_hooks}));
+            result.providers.insert(entry.reading.provider.into(),json!({"status":if entry.failed {"error"}else if ready {"ready"}else{"unavailable"},"checkedAt":entry.checked_at,"notice":notice,"failure":failure,"failingSince":failing_since,"service":service,"webSignIn":web_sign_in,"unreviewedHooks":entry.reading.unreviewed_hooks}));
         }
         for metadata in credentials::status(&self.context)["providers"]
             .as_array()
