@@ -152,6 +152,24 @@ pub fn family(agent: &str) -> &'static [Client] {
         .unwrap_or(&[])
 }
 
+/// The command-line programs a client's descriptor names: a split client's
+/// own, else the agent's. None for a client without a command line, or an
+/// id that names no client.
+pub fn commands(client: &str) -> &'static [&'static str] {
+    SPLIT
+        .iter()
+        .flat_map(|clients| clients.iter())
+        .find(|split| split.id == client)
+        .map(|split| split.discovery)
+        .or_else(|| {
+            crate::ALL
+                .iter()
+                .find(|agent| agent.id == client && family(agent.id).is_empty())
+                .map(|agent| agent.discovery)
+        })
+        .map_or(&[], |discovery| discovery.commands)
+}
+
 /// Every client id of an agent: its own id first.
 pub fn ids(agent: &str) -> Vec<&str> {
     match family(agent) {

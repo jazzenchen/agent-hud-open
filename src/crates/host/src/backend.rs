@@ -112,6 +112,18 @@ impl Backend {
         Ok(serde_json::json!({"accepted":true}))
     }
 
+    /// Where a client's command line is, as the person wrote it in Settings
+    /// (`Runtime::set_program_path`).
+    pub(crate) fn set_program_path(
+        &mut self,
+        app: &tauri::AppHandle,
+        params: &Value,
+    ) -> Result<Value, String> {
+        let result = self.runtime.set_program_path(params)?;
+        self.install_snapshot(app, result);
+        Ok(serde_json::json!({"accepted":true}))
+    }
+
     pub(crate) fn request(
         &mut self,
         app: &tauri::AppHandle,

@@ -13,9 +13,8 @@ pub(super) fn discover(home: &Path) -> Vec<ProviderDiscovery> {
 /// Explicit inputs also allow isolated fixture verification without changing HOME.
 /// Each client's descriptor says where to look (`Agent::discovery`).
 pub fn discover_at(home: &Path, env: &HashMap<String, String>) -> Vec<ProviderDiscovery> {
-    let executable_dirs = crate::os::executable_dirs(home, env);
     ALL.iter()
-        .map(|agent| look_for(agent.id, agent.discovery, home, env, &executable_dirs))
+        .map(|agent| look_for(agent.id, agent.discovery, home, env))
         .collect()
 }
 
@@ -28,21 +27,21 @@ pub(super) fn discover_clients(home: &Path) -> Vec<ProviderDiscovery> {
 }
 
 pub fn discover_clients_at(home: &Path, env: &HashMap<String, String>) -> Vec<ProviderDiscovery> {
-    let executable_dirs = crate::os::executable_dirs(home, env);
     agent_hud_agents::split::SPLIT
         .iter()
         .flat_map(|clients| clients.iter())
-        .map(|client| look_for(client.id, client.discovery, home, env, &executable_dirs))
+        .map(|client| look_for(client.id, client.discovery, home, env))
         .collect()
 }
 
-/// What tells one client is here, by the descriptor's places.
+/// What tells one client is here, by the descriptor's places. Its programs
+/// and apps are the install record's (`installs`), the same answer a start
+/// or a route gets.
 fn look_for(
     id: &str,
     discovery: &agent_hud_agents::Discovery,
     home: &Path,
     env: &HashMap<String, String>,
-    executable_dirs: &[std::path::PathBuf],
 ) -> ProviderDiscovery {
     let look = Looking { home, env };
     let found = &mut ProviderDiscovery {
@@ -92,22 +91,23 @@ fn look_for(
     {
         mark(found, "usage", "local-session-files");
     }
+    // A command line of the client's own: on PATH, in an install folder or
+    // written in Settings. The copy an app or an editor's extension carries
+    // belongs to that app here, and another program's launcher under the
+    // name (the Antigravity IDE's `agy`) is not the client.
+    use crate::installs::Source;
     if discovery.commands.iter().any(|name| {
-        executable_dirs
-            .iter()
-            .any(|dir| crate::os::discovered_executable(&dir.join(name)))
+        let look = crate::installs::programs(home, env, name);
+        !look.seen.is_empty()
+            || look
+                .found
+                .iter()
+                .any(|found| !matches!(found.source, Source::App | Source::Extension))
     }) {
         mark(found, "installed", "executable");
     }
     if !found.installed
-        && (discovery
-            .apps
-            .iter()
-            .any(|name| crate::os::application_installed(home, env, name))
-            || discovery
-                .bundles
-                .iter()
-                .any(|id| crate::os::registered_bundle(id)))
+        && crate::installs::application(home, env, discovery.apps, discovery.bundles).found
     {
         mark(found, "installed", "desktop-application");
     }

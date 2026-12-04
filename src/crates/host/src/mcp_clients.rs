@@ -29,8 +29,7 @@ fn installed(client: Client, places: &Places) -> bool {
 /// Adds the server again with the client's own command line, so it starts
 /// `path`: removed first, so the add never meets an entry of that name.
 fn repoint(client: Client, places: &Places, path: &std::path::Path) -> Result<(), String> {
-    let executable = executable(client.id(), &places.home)
-        .ok_or("the client's command line is not installed")?;
+    let executable = executable(client.id()).ok_or("the client's command line is not installed")?;
     for install in [false, true] {
         run_client(
             &executable,
@@ -69,7 +68,7 @@ fn repair(
 /// clients without one, its folder or app.
 fn available(client: Client, places: &Places) -> bool {
     match client.command() {
-        Some(_) => executable(client.id(), &places.home).is_some(),
+        Some(_) => executable(client.id()).is_some(),
         None => client.present(places),
     }
 }
@@ -157,7 +156,7 @@ fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String>
         return Err("The packaged MCP relay is missing".into());
     }
     let server = match client.command() {
-        Some(_) => executable(client.id(), &home)
+        Some(_) => executable(client.id())
             .ok_or_else(|| "The client's command line is not installed".to_string())
             .and_then(|executable| {
                 run_client(

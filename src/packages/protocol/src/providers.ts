@@ -89,12 +89,26 @@ export interface AgentRouteNotice {
     points: { text: string; source: { name: string; url: string } | null }[];
   }[];
 }
-/** What `agent_route_program` answers. */
+/** What `agent_route_program` answers. Settings on this computer also gets
+ * the install record's line for the program (platform `installs::Install`):
+ * where it was found, or where Agent HUD looked. */
 export interface AgentRouteProgram {
   name: string;
   found: boolean;
   /** Its vendor's install page. */
   install: string;
+  /** The client whose command line this is, for `set_program_path`. */
+  client?: string;
+  path?: string | null;
+  source?: "manual" | "path" | "folder" | "app" | "extension" | null;
+  version?: string | null;
+  /** Every place looked at, in order. */
+  looked?: string[];
+  /** The path the person wrote in Settings, taken or not. */
+  written?: string | null;
+  /** Why the written path was not taken. */
+  problemKind?:
+    "notFullPath" | "missing" | "folder" | "notProgram" | "otherProgram" | null;
 }
 /** One client as Settings lists it. A command line and a desktop app are
  * separate clients, so one agent's data (`agent`, a provider's id) can hold

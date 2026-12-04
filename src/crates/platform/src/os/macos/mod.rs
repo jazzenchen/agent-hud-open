@@ -85,11 +85,22 @@ pub(crate) fn app_support(home: &Path, _env: &Environment) -> PathBuf {
 pub(crate) fn claude_desktop_bases(home: &Path, env: &Environment) -> Vec<PathBuf> {
     vec![app_support(home, env).join("Claude")]
 }
-pub(crate) fn application_installed(home: &Path, _env: &Environment, name: &str) -> bool {
-    [PathBuf::from("/Applications"), home.join("Applications")]
+pub(crate) fn application_installed(home: &Path, env: &Environment, name: &str) -> bool {
+    application_places(home, env, name)
         .iter()
-        .any(|dir| dir.join(format!("{name}.app")).is_dir())
+        .any(|app| app.is_dir())
 }
+/// Where an app of this name is looked for.
+pub(crate) fn application_places(home: &Path, _env: &Environment, name: &str) -> Vec<PathBuf> {
+    [PathBuf::from("/Applications"), home.join("Applications")]
+        .map(|dir| dir.join(format!("{name}.app")))
+        .to_vec()
+}
+/// Where Launch Services has the app with this bundle identifier.
+pub(crate) fn bundle_path(id: &str) -> Option<PathBuf> {
+    registered_applications(id).into_iter().next()
+}
+pub(crate) use super::unix::shell_path;
 pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     let mut dirs = path_entries(env);
     dirs.extend([

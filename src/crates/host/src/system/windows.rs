@@ -1,5 +1,4 @@
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
 use windows_registry::{Key, CURRENT_USER};
 const KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 fn expected() -> Result<String, String> {
@@ -49,21 +48,6 @@ pub(super) fn status(identifier: &str) -> Result<Value, String> {
 /// Launch at login is left to the user here; nothing is registered on first run.
 pub(super) fn register_if_never_registered() -> bool {
     false
-}
-
-/// The Claude desktop app's and the Codex app's bundled copies, which Settings
-/// shows as installed when neither CLI is on PATH.
-pub(crate) fn bundled_cli(command: &str) -> Option<PathBuf> {
-    agent_hud_runtime::client_executable(command)
-}
-/// npm installs .cmd shims beside native .exe files. Extensionless npm shims
-/// contain POSIX shell scripts and must not be offered to CreateProcessW.
-pub(crate) fn cli_candidates(_home: &Path, command: &str, dirs: Vec<PathBuf>) -> Vec<PathBuf> {
-    dirs.into_iter()
-        .flat_map(|dir| {
-            [".exe", ".cmd", ".bat"].map(|suffix| dir.join(format!("{command}{suffix}")))
-        })
-        .collect()
 }
 
 /// PowerShell needs the call operator for a quoted command name; single quotes
@@ -133,15 +117,6 @@ mod tests {
         set_entry(&key, public, false).unwrap();
         assert!(!entry_enabled(&key, public));
         assert!(entry_enabled(&key, product));
-    }
-
-    #[test]
-    fn client_candidates_select_native_and_batch_launchers() {
-        let dir = PathBuf::from(r"C:\Users\Alice\AppData\Roaming\npm");
-        assert_eq!(
-            cli_candidates(Path::new(r"C:\Users\Alice"), "codex", vec![dir.clone()]),
-            ["codex.exe", "codex.cmd", "codex.bat"].map(|name| dir.join(name))
-        );
     }
 
     #[test]

@@ -5,6 +5,9 @@
 use super::*;
 use agent_hud_agents::access::{route, Why};
 
+/// The setting that holds the program paths the person wrote.
+pub const PROGRAM_PATHS: &str = "programPaths";
+
 impl crate::AgentHudCore {
     /// The routes the saved choices turn on.
     pub fn agent_routes(&self) -> Vec<&'static route::Route> {
@@ -24,6 +27,48 @@ impl crate::AgentHudCore {
         let previous = std::mem::replace(&mut self.settings[route::SETTING], next);
         if let Err(error) = self.save() {
             self.settings[route::SETTING] = previous;
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// The program paths the person wrote (`programPaths`: client id to
+    /// path), which a lookup of that client's command line takes first.
+    pub fn program_paths(&self) -> &Value {
+        &self.settings[PROGRAM_PATHS]
+    }
+
+    /// Saves where `client`'s command line is, as the person wrote it, or
+    /// forgets it (`path` None or empty). Like a route, it is saved through
+    /// here alone, which the host calls only for its Settings window: what
+    /// it names is run, so `set_setting`, the agents' tools, a phone and a
+    /// web page never write it. Whether the file is there is not asked
+    /// here: the install record says why a path was not taken.
+    pub fn set_program_path(&mut self, client: &str, path: Option<&str>) -> Result<(), String> {
+        if agent_hud_agents::split::commands(client).is_empty() {
+            return Err("This client has no command line".into());
+        }
+        let path = path.map(str::trim).filter(|path| !path.is_empty());
+        if let Some(path) = path {
+            if path.contains('\0') || path.len() > 4096 {
+                return Err("The program path is not valid".into());
+            }
+            if !std::path::Path::new(path).is_absolute() {
+                return Err(tr!("Write the full path to the program."));
+            }
+        }
+        self.reload_preferences()?;
+        let mut next = match &self.settings[PROGRAM_PATHS] {
+            Value::Object(saved) => saved.clone(),
+            _ => serde_json::Map::new(),
+        };
+        match path {
+            Some(path) => next.insert(client.to_owned(), json!(path)),
+            None => next.remove(client),
+        };
+        let previous = std::mem::replace(&mut self.settings[PROGRAM_PATHS], Value::Object(next));
+        if let Err(error) = self.save() {
+            self.settings[PROGRAM_PATHS] = previous;
             return Err(error);
         }
         Ok(())
@@ -141,6 +186,42 @@ mod tests {
         assert!(antigravity(&core).is_empty());
         assert_eq!(row(&core)["on"], Value::Null);
         assert_eq!(row(&core)["outdated"], "agy");
+    }
+
+    /// Where a client's command line is, as the person wrote it: saved and
+    /// forgotten through its own action, for a client that has a command
+    /// line, and through nothing else. Whether the file is there is the
+    /// install record's to say.
+    #[test]
+    fn a_program_path_is_saved_only_through_its_own_action() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = core(home.path());
+        assert_eq!(core.program_paths(), &json!({}));
+        let path = home.path().join("tools").join("agy");
+        let path = path.to_string_lossy().into_owned();
+        core.set_program_path("antigravity-cli", Some(&format!(" {path} ")))
+            .unwrap();
+        let saved = json!({"antigravity-cli": path});
+        assert_eq!(self::core(home.path()).program_paths(), &saved);
+
+        for (client, written) in [
+            ("antigravity-cli", "bin/agy"),
+            ("claude-desktop", path.as_str()),
+            ("no-such-client", path.as_str()),
+        ] {
+            assert!(core.set_program_path(client, Some(written)).is_err());
+        }
+        assert!(core.apply_setting("programPaths", &saved).is_err());
+        assert!(core.set_presentation("programPaths", &saved).is_err());
+        let setting = json!({"key": "programPaths", "value": {"claude": path}});
+        assert!(core.request("set_setting", setting).is_err());
+        assert_eq!(core.program_paths(), &saved);
+
+        core.set_program_path("claude", Some(&path)).unwrap();
+        core.set_program_path("antigravity-cli", Some("")).unwrap();
+        assert_eq!(core.program_paths(), &json!({"claude": path}));
+        core.set_program_path("claude", None).unwrap();
+        assert_eq!(self::core(home.path()).program_paths(), &json!({}));
     }
 
     /// Every other way to write a setting refuses the choice: a request

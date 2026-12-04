@@ -275,3 +275,29 @@ fn the_codex_apps_own_codex_comes_first_and_batch_files_last() {
         "{candidates:?}"
     );
 }
+
+/// The registry keeps `PATH` with its `%NAME%` parts; each is the variable's
+/// value, whatever its case, and one that is not set stays as written.
+#[test]
+fn a_registry_path_has_its_variables_filled_in() {
+    let env = Environment::from([
+        ("LOCALAPPDATA".into(), r"C:\Users\a\AppData\Local".into()),
+        ("UserProfile".into(), r"C:\Users\a".into()),
+    ]);
+    assert_eq!(
+        expanded(
+            r"%LocalAppData%\agy\bin;%USERPROFILE%\.local\bin;C:\tools;%NOPE%\x;50%",
+            &env
+        ),
+        r"C:\Users\a\AppData\Local\agy\bin;C:\Users\a\.local\bin;C:\tools;%NOPE%\x;50%"
+    );
+}
+
+/// The folders a program started now would get on its `PATH`: read from the
+/// registry, each a full path.
+#[test]
+fn the_registry_path_reads_as_folders() {
+    let folders = shell_path();
+    assert!(!folders.is_empty());
+    assert!(folders.iter().all(|folder| folder.is_absolute()));
+}

@@ -37,6 +37,65 @@ pub(crate) fn engine_command<S: AsRef<OsStr>>(
     command.args(arguments);
     Ok(command)
 }
+/// The `PATH` the person's shell has now, as a login and interactive shell
+/// sets it (`.zprofile` and `.zshrc` alike): an app started from the Dock
+/// has neither, and one started before an install has the old one. Empty
+/// when the shell does not answer within a few seconds.
+pub(crate) fn shell_path() -> Vec<PathBuf> {
+    let shell = std::env::var_os("SHELL")
+        .map(PathBuf::from)
+        .filter(|shell| shell.is_absolute() && executable(shell))
+        .unwrap_or_else(|| PathBuf::from("/bin/sh"));
+    let fish = shell.file_name().is_some_and(|name| name == "fish");
+    let script = if fish {
+        "printf '\\n__AGENTHUD_PATH__%s__\\n' (string join : $PATH)"
+    } else {
+        "printf '\\n__AGENTHUD_PATH__%s__\\n' \"$PATH\""
+    };
+    let mut command = Command::new(shell);
+    command
+        .args(["-ilc", script])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null());
+    let Ok(mut child) = command.spawn() else {
+        return Vec::new();
+    };
+    // Read on a thread: a start-up file may print more than a pipe holds,
+    // and something it started may keep the pipe open after the shell ends.
+    let (sender, receiver) = std::sync::mpsc::channel();
+    if let Some(mut output) = child.stdout.take() {
+        std::thread::spawn(move || {
+            use std::io::Read;
+            let mut printed = Vec::new();
+            let _ = (&mut output).take(1024 * 1024).read_to_end(&mut printed);
+            let _ = sender.send(printed);
+        });
+    }
+    let printed = receiver.recv_timeout(std::time::Duration::from_secs(5));
+    let _ = child.kill();
+    let _ = child.wait();
+    printed
+        .ok()
+        .map(|printed| shell_path_in(&String::from_utf8_lossy(&printed)))
+        .unwrap_or_default()
+}
+
+/// The folders in what [`shell_path`]'s script printed, among whatever the
+/// shell's start-up files printed around it.
+fn shell_path_in(printed: &str) -> Vec<PathBuf> {
+    printed
+        .lines()
+        .rev()
+        .find_map(|line| line.strip_prefix("__AGENTHUD_PATH__")?.strip_suffix("__"))
+        .map(|path| {
+            std::env::split_paths(path)
+                .filter(|folder| folder.is_absolute())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(super) fn executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     fs::metadata(path)

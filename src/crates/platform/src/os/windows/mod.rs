@@ -23,8 +23,9 @@ pub(crate) use apps::{
     is_main_window, launch_app, registered_bundle, start_program,
 };
 pub(crate) use engines::{
-    application_installed, claude_desktop_bases, discovered_executable, engine_candidates,
-    engine_executable, engine_path, executable_dirs,
+    application_installed, application_places, bundle_path, claude_desktop_bases,
+    discovered_executable, engine_candidates, engine_executable, engine_path, executable_dirs,
+    shell_path,
 };
 pub(crate) use process::{
     codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,

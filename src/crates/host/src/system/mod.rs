@@ -20,19 +20,13 @@ use macos as target;
 use windows as target;
 
 // Each host file provides the same items:
-//   cli_candidates(home, command, dirs)  where a client's command line may be
-//                                        installed: `dirs` in order, with the host's
-//                                        executable names, after any bundled copy
-//   bundled_cli(command)                 a desktop app's own copy of a client's command
-//                                        line (none outside Windows)
 //   private_output(options)              a new file only this user can read
 //   client_command_line(arguments)       a command for the host's interactive shell
 //   configure_client_command(command)    client setup runs in the background, even
 //                                        for a console executable
 //   stop_client(child)
 pub(crate) use target::{
-    bundled_cli, cli_candidates, client_command_line, configure_client_command, private_output,
-    stop_client,
+    client_command_line, configure_client_command, private_output, stop_client,
 };
 
 pub struct System {

@@ -221,6 +221,10 @@ pub fn run_with_options(
                         eprintln!("Agent HUD client hooks: {error}");
                     }
                 }
+                // The PATH the person's shell has now, which an app started
+                // from the Dock or at login lacks: read once, off the launch
+                // path, for every later lookup of a client's command line.
+                std::thread::spawn(agent_hud_runtime::refresh_installs);
                 let launch_at_login = runtime.launch_at_login_enabled();
                 let data = agent_hud_runtime::local_tools_directory()?;
                 let service = Service::start(

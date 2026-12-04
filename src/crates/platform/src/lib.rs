@@ -6,6 +6,7 @@ pub use discovery::{discover_at, discover_clients_at};
 mod data_places;
 mod file_changes;
 pub mod home_folder;
+pub mod installs;
 pub mod instance;
 pub use file_changes::FileChanges;
 mod accounts;
@@ -85,9 +86,17 @@ fn web_link(url: &str) -> Result<(), String> {
 /// A client's own command line (`claude`, `codex`), where the account readers
 /// find it: an app's bundled copy as well as one on PATH.
 pub fn client_executable(name: &str) -> Option<std::path::PathBuf> {
+    client_program(name).map(|program| program.path)
+}
+/// The same, with where it came from (`installs`): the host's Claude Code
+/// plugin and HUD tools setup run this copy.
+pub fn client_program(name: &str) -> Option<installs::Program> {
     let home = os::home_dir().ok()?;
     let env = std::env::vars().collect::<os::Environment>();
-    os::find_engine(&home, &env, name)
+    installs::programs(&home, &env, name)
+        .found
+        .into_iter()
+        .next()
 }
 use std::path::{Path, PathBuf};
 
