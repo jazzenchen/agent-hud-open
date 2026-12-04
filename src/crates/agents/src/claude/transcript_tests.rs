@@ -183,6 +183,27 @@ fn a_limit_reset_reads_seconds_or_milliseconds() {
 }
 
 #[test]
+fn words_typed_into_a_running_turn_show_with_or_without_a_picture() {
+    let line = |prompt: Value| json!({"type":"attachment","uuid":"q1","timestamp":"2026-12-04T10:56:52Z","attachment":{"type":"queued_command","prompt":prompt,"origin":{"kind":"human"}}});
+    let picture =
+        json!({"type":"image","source":{"type":"base64","media_type":"image/webp","data":"UklG"}});
+    for prompt in [
+        json!("these are his settings"),
+        json!([picture, {"type":"text","text":"these are his settings"}]),
+    ] {
+        let said = (ITEMS.read)(&line(prompt), 0);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].is_prompt);
+        assert_eq!(said[0].role, items::LineRole::User);
+        assert_eq!(said[0].text.as_deref(), Some("these are his settings"));
+    }
+    assert!(
+        (ITEMS.read)(&line(json!([picture])), 0).is_empty(),
+        "a picture alone has no words to show"
+    );
+}
+
+#[test]
 fn a_narration_is_an_item_of_the_agents_text() {
     use base64::Engine;
     let message = |kind: &str| {
