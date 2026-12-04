@@ -379,3 +379,29 @@ fn this_computers_record() {
         println!("{}", serde_json::to_string(&install).unwrap());
     }
 }
+
+/// A probe, not a check: whether this computer's agy is found by an app
+/// started before agy was installed, whose `PATH` has no folder of agy's
+/// and which has not read the shell's `PATH` again. Nothing is run.
+/// `cargo test -p agent-hud-platform --lib agy_without_its_path -- --ignored --nocapture`
+#[test]
+#[ignore = "prints this computer's answer"]
+fn agy_without_its_path() {
+    let home = os::home_dir().unwrap();
+    let mut env: Environment = std::env::vars().collect();
+    let key = env
+        .keys()
+        .find(|key| key.eq_ignore_ascii_case("PATH"))
+        .cloned();
+    if let Some(key) = key {
+        let kept: Vec<PathBuf> = os::path_entries(&env)
+            .into_iter()
+            .filter(|folder| !folder.to_string_lossy().to_lowercase().contains("agy"))
+            .collect();
+        println!("PATH without agy: {} folders", kept.len());
+        env.insert(key, os::joined_path(kept));
+    }
+    let look = programs_given(&home, &env, "agy", &Given::default());
+    println!("found: {:?}", look.found);
+    println!("others: {:?}", look.others);
+}
