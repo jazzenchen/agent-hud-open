@@ -25,8 +25,16 @@ use std::path::{Path, PathBuf};
 ///   alive or not (`acp-shared`). 1.5.24 stopped this for `agy` and
 ///   `agy -p`, and says it kept it for its servers.
 /// - It resumes only within its application data folder: with this one,
-///   nothing of the command line's folder changed, and nothing else in the
-///   Gemini folder (`acp-beside`). A Gemini folder of its own
+///   nothing of the command line's folder changed (`acp-beside`). It does
+///   read what its other programs keep in the same Gemini folder: at its
+///   first `session/new`, and whenever it is asked for its list, it opens
+///   the conversations in the desktop app's folder and keeps a summary of
+///   each in its own; it lists and resumes none of them, and refuses to
+///   open one (`acp-beside-desktop`). So Agent HUD never asks for the list:
+///   it keeps the folder of each session it starts itself
+///   (`platform::delivery::acp`). `agy acp --login` reads those of the
+///   home's Gemini folder the same way, whichever folder it is given
+///   (`acp-login`). A Gemini folder of its own
 ///   (`--gemini-dir`) is as safe (`acp-private`), but then the person's
 ///   hooks, rules and MCP servers do not apply, and Agent HUD's readers,
 ///   which look in the Gemini folder, do not find the conversations. Neither

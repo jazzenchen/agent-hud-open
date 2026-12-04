@@ -13,8 +13,11 @@ use std::{path::Path, sync::PoisonError};
 impl LocalClients {
     /// The clients driven through their ACP servers, for sends here and for
     /// starts (`SessionStarts::with_acp`).
+    /// The driver keeps the folders of the sessions it starts in Agent
+    /// HUD's data folder, so set that (`recording_deliveries`) first.
     pub fn with_acp(mut self, acp: Option<AcpDriver>) -> Self {
-        self.acp = acp;
+        let kept = self.data().join("acp-sessions");
+        self.acp = acp.map(|acp| acp.keeping(kept));
         self
     }
 
@@ -228,8 +231,8 @@ impl LocalClients {
     }
 
     /// Sends `request`'s words into a session Agent HUD started with the
-    /// client's ACP server, which finds it in its own data folder and turns
-    /// down one that is not there: `receipt` as started, once the server
+    /// client's ACP server, opened in the folder it was started in; one it
+    /// did not start takes nothing: `receipt` as started, once the server
     /// took them. On the client's command line's route there is no local
     /// service to ask instead. The server takes words alone: a turn is not
     /// stopped this way, and a message names no model.

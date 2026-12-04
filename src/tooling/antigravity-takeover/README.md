@@ -50,15 +50,16 @@ requests for it that the server sent.
 | `acp-shared` | In the command line's folder: nothing is touched while the server starts and answers `initialize`. Its first `session/new` resumes the other conversation, alive or not, also with `--process-per-session`. |
 | `acp-private` | With `--gemini-dir` and `--app-data-dir` of its own: nothing of the person's folder changes. |
 | `acp-beside` | With `--app-data-dir` alone, in the person's Gemini folder: nothing of the command line's folder changes, and nothing else outside its own. This is how Agent HUD runs it (`agents::antigravity::acp`). |
-| `acp-beside-desktop` | The same, with the conversation in a turn in the desktop app's folder (`antigravity`) of that Gemini folder: the server opens its database at `session/list`, and neither lists, resumes nor writes a notice to it; `session/resume` of it is `-32002`. |
+| `acp-beside-desktop` | The same, with the conversation in a turn in the desktop app's folder (`antigravity`) of that Gemini folder, step by step: the server opens its database at `session/new`, and neither lists, resumes nor writes a notice to it; a later message in a server started anew (`session/resume` and `session/prompt` of its own session) opens nothing there; `session/resume` of the desktop's is `-32002`. |
 | `acp-environment` | Neither `GEMINI_HOME` nor `GEMINI_CLI_HOME` moves its data. |
 | `acp-handshake` | What `initialize` and `session/new` say, how long they take, how much is written, and that `yolo` and `auto_edit` are no modes. |
 | `acp-signed-out` | With no key and no sign-in: `session/new` is `-32000`, and `authenticate` with no browser `-32603`. |
+| `acp-login` | `agy acp --login`, before anyone signs in, reads the conversations in the desktop app's folder of the home's Gemini folder and keeps a summary of each in its own application folder, whatever `--gemini-dir` says; with another `HOME` it reads none. |
 | `acp-resume` | `session/resume` and `session/load` open a terminal's idle conversation. A server that has it open does not see the terminal's later turns and writes over them, also after `session/close`. |
 | `acp-busy` | A conversation in another `agy`'s turn is opened like any other; a second prompt in a turn of the server's own joins it. |
 | `acp-permission` | A command and a file are asked for with `session/request_permission` (allow or deny, once). `ask_question` comes as words in the chat and the turn's end. |
 | `acp-failure` | A model call that fails ends the turn with `end_turn`, after `⚠ agent executor error:` in the chat. |
-| `acp-helper` | Agent HUD's own helper (`src/apps/acp`) with the server: a start, its permission request, a later message with no folder named, a session the server does not have, and a server older than is asked for. |
+| `acp-helper` | Agent HUD's own helper (`src/apps/acp`) with the server: a start, its permission request, a later message, a session the server does not have, a server older than is asked for, and one with no sign-in. |
 
 `acp-helper` needs a Linux build of the helper, given as `AGY_TAKEOVER_HELPER`. `AGY_TAKEOVER_ARCH=amd64` runs the x64 `agy`
 emulated, for a helper built for that.

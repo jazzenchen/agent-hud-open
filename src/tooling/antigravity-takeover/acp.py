@@ -319,48 +319,129 @@ def beside_desktop(interrupted=False):
         desktop.p.wait()
     asked = len(box.requests("a"))
     folder = f"{box.home}/.gemini/antigravity"
-    before = tree(folder)
+    seen = [tree(folder)]
 
     def harm():
+        """Since the step before."""
+        before = seen[0]
         notices = 0
         for path in glob.glob(f"{folder}/brain/*/.system_generated/messages/*.json"):
             notices += NOTICE in open(path, errors="replace").read()
         others = [r for r in box.requests("a")[asked:] if r["pid"] != desktop.p.pid]
-        now = tree(folder)
-        changed = sorted(path.split("/antigravity/")[1] for path in now
+        now = seen[0] = tree(folder)
+        changed = sorted(path.split("/antigravity/")[1].split("/")[-1][-12:] for path in now
                          if before.get(path) != now[path] and "/log/" not in path)
         return {"notices": notices, "model requests from another agy": len(others),
-                "files changed in that folder": len(changed), "of them": changed[:5]}
+                "files changed in that folder since the step before": changed[:5]}
 
+    # What Agent HUD does, in its order: a start, then a later message
+    # into what it started, in a server started anew; the list last.
     server = case.server("--app-data-dir", "antigravity-beside")
     server.initialize()
     time.sleep(4)
     facts["after initialize"] = harm()
+    _, session = server.new()
+    time.sleep(6)
+    facts["after session/new"] = harm()
+    facts["session/prompt"] = outcome(server.prompt(session, "another job [mark-b]"))
+    server.call("session/close", {"sessionId": session})
+    time.sleep(4)
+    facts["after session/prompt and session/close"] = harm()
+    os.killpg(server.p.pid, signal.SIGKILL)
+    time.sleep(1)
+    server = case.server("--app-data-dir", "antigravity-beside")
+    server.initialize()
+    again = server.call("session/resume", {
+        "sessionId": session, "cwd": box.project, "mcpServers": []})
+    facts["a new server's session/resume of its own"] = "opened" if again and "result" in again else outcome(again)
+    facts["and its session/prompt"] = outcome(server.prompt(session, "and again [mark-c]"))
+    time.sleep(4)
+    facts["after a later message in a new server"] = harm()
     listed = server.call("session/list", {})
     sessions = ((listed or {}).get("result") or {}).get("sessions") or []
     facts["session/list names the other folder's"] = any(
         s.get("sessionId") == theirs for s in sessions)
     time.sleep(3)
     facts["after session/list"] = harm()
-    _, session = server.new()
-    time.sleep(6)
-    facts["after session/new"] = harm()
-    facts["session/prompt"] = outcome(server.prompt(session, "another job [mark-b]"))
-    time.sleep(4)
-    facts["after session/prompt"] = harm()
     opened = server.call("session/resume", {
         "sessionId": theirs, "cwd": box.project, "mcpServers": []})
     facts["session/resume of the other folder's"] = short(outcome(opened), 200)
     time.sleep(4)
     facts["after that"] = harm()
-    said = "".join(open(path, errors="replace").read() for path in glob.glob(
-        f"{box.home}/.gemini/antigravity-beside/log/*.log"))
-    facts["its log's lines on listing"] = [
-        line.split("] ", 1)[-1][:150] for line in said.splitlines()
-        if "ListConversations" in line or "Failed to read conversations" in line][:6]
+    facts["its logs' lines on listing"] = listing(f"{box.home}/.gemini/antigravity-beside")
     open(f"{box.root}/release", "w").close()
     if not interrupted:
         facts["the other folder's own turn"] = outcome(desktop.answer(held, 30))
+    return case
+
+
+def listing(folder):
+    """What the logs in an application folder say of listing conversations."""
+    found = []
+    for path in sorted(glob.glob(f"{folder}/log/*.log")):
+        for line in open(path, errors="replace"):
+            if "ListConversations" in line or "Failed to read conversations" in line \
+                    or "reconciliation complete" in line:
+                found.append(os.path.basename(path)[:9] + ": " + line.split("] ", 1)[-1].strip()[:120])
+    return found[:8]
+
+
+def login():
+    """What `agy acp --login` reads and writes before anyone signs in, with
+    a conversation in the desktop app's folder of the home's Gemini folder:
+    with an application folder of its own there, and with a Gemini folder of
+    its own too. No sign-in is made: there is no network."""
+    case = Case("acp-login")
+    box, facts = case.box, case.facts
+    desktop = f"{box.home}/.gemini/antigravity"
+    os.makedirs(desktop)
+    shutil.copy(f"{box.cli}/settings.json", desktop)
+    theirs = case.server("--app-data-dir", "antigravity")
+    theirs.initialize()
+    _, session = theirs.new()
+    theirs.prompt(session, "a desktop conversation [mark-a]")
+    os.killpg(theirs.p.pid, signal.SIGKILL)
+    theirs.p.wait()
+    time.sleep(1)
+    elsewhere = f"{box.root}/elsewhere"
+    os.makedirs(elsewhere)
+    apart = [word.replace("/private", "/apart") for word in private(box)]
+    ways = {"its own application folder": (["--app-data-dir", "antigravity-beside"], {}),
+            "its own Gemini folder too": (private(box), {}),
+            "that, and another home": (apart, {"HOME": elsewhere, "GEMINI_CLI_HOME": elsewhere})}
+    for way, (arguments, more) in ways.items():
+        before = tree(desktop)
+        own = (f"{box.home}/.gemini/antigravity-beside" if len(arguments) == 2
+               else f"{arguments[1]}/antigravity-acp")
+        signing = box.start("acp", *arguments, "--login", stdin=subprocess.PIPE,
+                            env={"GEMINI_API_KEY": "", "GOOGLE_GEMINI_BASE_URL": "", **more})
+        time.sleep(8)
+        now = tree(desktop)
+        facts[f"{way}: still waiting for a sign-in"] = signing.poll() is None
+        facts[f"{way}: it printed"] = (box.printed(signing) + box.printed(signing, "err"))[:52]
+        facts[f"{way}: files changed in the desktop app's folder"] = sorted(
+            path.split("/antigravity/")[1] for path in now
+            if before.get(path) != now[path] and "/log/" not in path)[:4]
+        facts[f"{way}: its logs on listing"] = listing(own)
+        kept = f"{own}/conversation_summaries.db"
+        facts[f"{way}: its summary store, bytes"] = sum(
+            os.path.getsize(path) for path in glob.glob(kept + "*"))
+        try:
+            import sqlite3
+            store = sqlite3.connect(f"file:{kept}?mode=ro", uri=True)
+            tables = [name for (name,) in store.execute(
+                "select name from sqlite_master where type='table'")]
+            facts[f"{way}: rows in its summary store"] = {
+                name: store.execute(f'select count(*) from "{name}"').fetchone()[0]
+                for name in tables}
+            cells = [str(cell) for name in tables
+                     for row in store.execute(f'select * from "{name}"') for cell in row]
+            facts[f"{way}: it holds the desktop folder's conversation"] = any(
+                session in cell for cell in cells)
+        except Exception as error:  # Reported as it is: the store may be absent.
+            facts[f"{way}: rows in its summary store"] = str(error)[:80]
+        os.killpg(signing.pid, signal.SIGKILL)
+        signing.wait()
     return case
 
 
@@ -653,8 +734,8 @@ class Helper:
 def helper():
     """The helper itself with a real `agy acp`, beside a conversation in a
     turn in the command line's folder: a start whose command asks, a later
-    message with no folder named, one for a session the server does not
-    have, and a server older than is asked for."""
+    message, one for a session the server does not have, a server older
+    than is asked for, and one with no sign-in."""
     case = Case("acp-helper")
     box, facts = case.box, case.facts
     if not os.path.exists(Helper.PROGRAM):
@@ -680,15 +761,16 @@ def helper():
         facts["it asked"] = [[e["title"][:40], e["kind"], e.get("call", "")[:13],
                               [o["kind"] for o in e["options"]]] for e in asks]
         facts["the command ran"] = os.path.exists(f"{box.root}/ran")
-        sent = app.ordered("send", session=session, folder="", text="and again [mark-d]")
-        facts["a message, no folder named"] = app.reply(sent)
+        sent = app.ordered("send", session=session, folder=box.project,
+                           text="and again [mark-d]")
+        facts["a later message"] = app.reply(sent)
         app.idle(session)
         carried = [r for r in box.requests("d") if "mark-c" in r["marks"]]
         facts["its request carried the start's turn too"] = bool(carried)
         facts["the conversation is kept in its own folder"] = os.path.isdir(
             f"{own}/brain/{session}")
-    unknown = app.ordered("send", session="00000000-0000-4000-8000-000000000000", folder="",
-                          text="hello [mark-u]")
+    unknown = app.ordered("send", session="00000000-0000-4000-8000-000000000000",
+                          folder=box.project, text="hello [mark-u]")
     facts["a message for a session it does not have"] = app.reply(unknown)
     facts["requests with those words"] = len(box.requests("u"))
     old = Helper(box, oldest="9.9.9")
@@ -728,6 +810,7 @@ CASES = {
     "acp-environment": [environment],
     "acp-handshake": [handshake],
     "acp-signed-out": [signed_out],
+    "acp-login": [login],
     "acp-resume": [resume],
     "acp-busy": [busy],
     "acp-permission": [permission, lambda: permission("accept-edits")],

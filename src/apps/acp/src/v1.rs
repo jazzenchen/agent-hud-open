@@ -18,7 +18,7 @@ use futures::{
 use std::{
     collections::HashMap,
     future::Future,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Arc, Mutex},
 };
 
@@ -37,8 +37,6 @@ struct Peer {
     load: bool,
     /// It offers `session/close`.
     close: bool,
-    /// It offers `session/list`.
-    list: bool,
 }
 
 /// Serves `jobs` over a v1 connection until none are left.
@@ -115,7 +113,6 @@ pub async fn serve(
                 resume: agent.session_capabilities.resume.is_some(),
                 load: agent.load_session,
                 close: agent.session_capabilities.close.is_some(),
-                list: agent.session_capabilities.list.is_some(),
             };
             turns::serve(peer, jobs).await
         })
@@ -181,35 +178,6 @@ impl turns::Peer for Peer {
         match self.cx.send_request(make).block_task().await {
             Ok(made) => Ok(made.session_id.to_string()),
             Err(error) => Err(AcpError::Failed(error.to_string())),
-        }
-    }
-
-    /// Every page of its list is asked for until one names the session.
-    async fn home(&self, session: &str) -> Result<PathBuf, AcpError> {
-        let client = &self.link.client;
-        if !self.list {
-            return Err(AcpError::Unsupported(format!(
-                "{client} cannot say where it keeps a session"
-            )));
-        }
-        let mut cursor = None;
-        loop {
-            let mut list = schema::ListSessionsRequest::new();
-            list.cursor = cursor;
-            let page = match self.cx.send_request(list).block_task().await {
-                Ok(page) => page,
-                Err(error) => return Err(AcpError::Failed(error.to_string())),
-            };
-            let named = |listed: &schema::SessionInfo| listed.session_id.to_string() == session;
-            if let Some(listed) = page.sessions.into_iter().find(named) {
-                return Ok(listed.cwd);
-            }
-            cursor = page.next_cursor;
-            if cursor.is_none() {
-                return Err(AcpError::Failed(format!(
-                    "{client} has no session {session}"
-                )));
-            }
         }
     }
 

@@ -40,6 +40,9 @@ pub struct AcpDriver {
     /// and it is looked up on disk at every use, so one installed while the
     /// app runs is used.
     executable: Option<PathBuf>,
+    /// Where the folder of each session started here is kept (`started`),
+    /// for the messages that follow; none, and none is kept.
+    kept: Option<PathBuf>,
 }
 
 /// An agent with its definition for ACP, and its id for `Provider`s.
@@ -81,7 +84,40 @@ impl AcpDriver {
             acp: acp::Acp::new(Arc::new(Cards::new(requests)), helper, GRACE),
             config,
             executable,
+            kept: None,
         }
+    }
+
+    /// Keeps the folder of each session started from now on in `folder`,
+    /// which lasts beyond this run of the app.
+    pub(crate) fn keeping(mut self, folder: PathBuf) -> Self {
+        self.kept = Some(folder);
+        self
+    }
+
+    /// The file that says where `provider`'s server session `session` was
+    /// started; none for an id that is no file name.
+    fn kept_at(&self, provider: Provider, session: &str) -> Option<PathBuf> {
+        let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+        let named = !session.is_empty() && session.len() <= 128 && session.chars().all(plain);
+        let name = format!("{}-{session}.json", provider.as_str());
+        let kept = self.kept.as_ref().filter(|_| named);
+        kept.map(|kept| kept.join(name))
+    }
+
+    /// Notes that Agent HUD started the server session `session` in
+    /// `folder`. Where that cannot be written, no later message goes to it.
+    pub(crate) fn started(&self, provider: Provider, session: &str, folder: &Path) {
+        if let Some(file) = self.kept_at(provider, session) {
+            let _ = super::atomic_json(&file, &serde_json::json!({ "folder": folder }));
+        }
+    }
+
+    /// The folder Agent HUD started the server session `session` in.
+    fn started_in(&self, provider: Provider, session: &str) -> Option<PathBuf> {
+        let bytes = std::fs::read(self.kept_at(provider, session)?).ok()?;
+        let kept: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        kept["folder"].as_str().map(PathBuf::from)
     }
 
     /// `provider`'s definition, where it is driven. A test's executable
@@ -156,16 +192,28 @@ impl AcpDriver {
         sent.map_err(|error| signed_out(provider, error))
     }
 
-    /// `text` into the HUD's session `session`, which Agent HUD started with
-    /// this server: the server says itself where it keeps the session, and
-    /// turns down one it does not have.
+    /// `text` into the HUD's session `session`, where Agent HUD started it
+    /// with this server (`started`), and opened in the folder it was
+    /// started in; nothing goes to a session it did not start. The server
+    /// is not asked for its list of sessions, which has Antigravity's open
+    /// every conversation its other programs keep in the same Gemini
+    /// folder (`acp-beside-desktop`).
     pub(crate) fn send_to_own(
         &self,
         provider: Provider,
         session: &str,
         text: &str,
     ) -> Result<(), AcpError> {
-        self.send(provider, session, Path::new(""), text)
+        let server = defined(provider.as_str()).map(|(_, acp)| (acp.server_session)(session));
+        let folder = server.and_then(|server| self.started_in(provider, server));
+        let Some(folder) = folder else {
+            let words = format!(
+                "Agent HUD did not start this session through {}",
+                name(provider)
+            );
+            return Err(AcpError::Failed(words));
+        };
+        self.send(provider, session, &folder, text)
     }
 
     /// A new session in `folder` with `text` as its first prompt, what
@@ -188,6 +236,7 @@ impl AcpDriver {
         let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
         let started = self.acp.start(&command, folder, text, &options);
         let session = started.map_err(|error| signed_out(provider, error))?;
+        self.started(provider, &session, folder);
         Ok((acp.session)(&session))
     }
 

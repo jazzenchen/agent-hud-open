@@ -62,6 +62,15 @@ fn clients(fixture: &StartFixture, fake: &Arc<Fake>, access: Access) -> LocalCli
         .with_access(access)
 }
 
+/// The same, with the conversation one Agent HUD started in the project.
+fn started(fixture: &StartFixture, fake: &Arc<Fake>, access: Access) -> LocalClients {
+    let clients = clients(fixture, fake, access);
+    let project = fixture.home().join("project");
+    let acp = clients.acp().unwrap();
+    acp.started(Provider::Antigravity, CONVERSATION, &project);
+    clients
+}
+
 fn message(id: &str, operation: Operation) -> SendRequest {
     SendRequest {
         provider: Provider::Antigravity,
@@ -123,6 +132,8 @@ fn a_start_on_its_route_goes_to_its_server_first() {
     let fake = Fake::new(Offers::default());
     let acp = driver(&fixture, &fake);
     let on = Access::with_route(Some(&AGY));
+    let kept = fixture.receipts().join("acp-sessions");
+    let acp = acp.keeping(kept.clone());
     let starts = starts(&fixture, Some(acp.clone()), on);
     let request = StartRequest {
         provider: Provider::Antigravity,
@@ -131,6 +142,11 @@ fn a_start_on_its_route_goes_to_its_server_first() {
     let receipt = starts.start(request).unwrap();
     assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
     assert_eq!(receipt.session_id.as_deref(), Some("antigravity:session_1"));
+    // Where it started is kept for the messages that follow.
+    let file = std::fs::read(kept.join("antigravity-session_1.json")).unwrap();
+    let noted: Value = serde_json::from_slice(&file).unwrap();
+    let project = fixture.home().join("project");
+    assert_eq!(noted["folder"].as_str(), project.to_str());
     waited(&fake, "prompt session_1 Look at the failing test");
     assert!(fixture.fake.launches().is_empty());
     acp.stop();
@@ -175,13 +191,13 @@ fn a_start_runs_headless_where_no_server_is_driven() {
     assert_eq!(fixture.fake.launches().len(), 1);
 }
 
-/// A message on the route goes to the server, which is asked where it keeps
-/// the session: the order names no folder.
+/// A message on the route goes to the server, into a session Agent HUD
+/// started with it, opened where it was started.
 #[test]
-fn a_message_goes_into_a_session_the_server_has() {
+fn a_message_goes_into_a_session_agent_hud_started() {
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers::default());
-    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
     assert!(clients.sends_to_started(Provider::Antigravity));
     let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
     assert_eq!((sent.state, sent.reason), (DeliveryState::Started, None));
@@ -197,18 +213,23 @@ fn a_message_goes_into_a_session_the_server_has() {
     clients.stop();
 }
 
-/// One the server turns down, as it does a session it does not have, was
-/// not sent.
+/// A session Agent HUD did not start takes nothing, and the server is not
+/// asked about it; one the server turns down was not sent.
 #[test]
-fn a_message_the_server_turns_down_fails() {
+fn a_message_for_a_session_agent_hud_did_not_start_goes_nowhere() {
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers::default());
-    let words = "antigravity has no session".to_owned();
-    fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));
-    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
-    let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    let others = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let sent = others.send(message("m-1", Operation::Automatic)).unwrap();
     assert_eq!(sent.state, DeliveryState::Failed);
-    assert!(sent.reason.unwrap().contains("has no session"));
+    assert!(sent.reason.unwrap().contains("did not start this session"));
+    assert!(fake.log().is_empty(), "{:?}", fake.log());
+    let words = "Session not found".to_owned();
+    fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let sent = clients.send(message("m-2", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Failed);
+    assert!(sent.reason.unwrap().contains("Session not found"));
     clients.stop();
 }
 
@@ -219,7 +240,7 @@ fn a_server_that_asks_for_a_sign_in_says_how_to_sign_in() {
     let fake = Fake::new(Offers::default());
     let words = "Authentication required".to_owned();
     fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));
-    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
     let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
     let reason = sent.reason.unwrap();
     let run = "`agy acp --app-data-dir antigravity-agent-hud --login`";

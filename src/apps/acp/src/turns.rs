@@ -50,10 +50,6 @@ pub trait Peer: Clone + Send + Sync + 'static {
         options: &[SessionOption],
     ) -> impl Future<Output = Result<(), AcpError>> + Send;
 
-    /// The folder the agent keeps the existing session `session` in, as it
-    /// lists it.
-    fn home(&self, session: &str) -> impl Future<Output = Result<PathBuf, AcpError>> + Send;
-
     /// Opens the existing session `session`.
     fn open(
         &self,
@@ -132,22 +128,12 @@ async fn send<P: Peer>(
     text: String,
     reply: Reply,
 ) -> Result<(), Error> {
-    // An order that names no folder is for a session in the folder the
-    // agent itself keeps it in.
-    let folder = match folder.as_os_str().is_empty() {
-        true => peer.home(&session).await,
-        false => Ok(folder),
-    };
-    let opened = match &folder {
-        Ok(folder) => peer.open(&session, folder).await,
-        Err(error) => Err(error.clone()),
-    };
-    match (opened, folder) {
-        (Ok(()), Ok(folder)) => {
+    match peer.open(&session, &folder).await {
+        Ok(()) => {
             say(&peer, &session, &folder, &text, reply, None).await;
             close(&peer, &session).await;
         }
-        (Err(error), _) | (_, Err(error)) => reply.send(Err(error)),
+        Err(error) => reply.send(Err(error)),
     }
     peer.link().over(&session);
     peer.link().rest().await;

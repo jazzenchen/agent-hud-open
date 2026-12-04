@@ -15,7 +15,7 @@ use futures::{channel::oneshot, future::BoxFuture, FutureExt};
 use std::{
     collections::HashMap,
     future::Future,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Arc, Mutex},
 };
 
@@ -196,14 +196,6 @@ impl turns::Peer for Peer {
             Ok(made) => Ok(made.session_id.to_string()),
             Err(error) => Err(AcpError::Failed(error.to_string())),
         }
-    }
-
-    /// No agent that speaks this version is sent an order without a folder.
-    async fn home(&self, _session: &str) -> Result<PathBuf, AcpError> {
-        let client = &self.link.client;
-        Err(AcpError::Unsupported(format!(
-            "{client} cannot say where it keeps a session"
-        )))
     }
 
     async fn open(&self, session: &str, folder: &Path) -> Result<(), AcpError> {

@@ -35,9 +35,7 @@ pub enum Order {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         options: Vec<SessionOption>,
     },
-    /// `text` into the existing `session`, opened in `folder` for it; with
-    /// an empty `folder`, in the one the agent itself lists the session
-    /// with (`session/list`), and refused where it lists none.
+    /// `text` into the existing `session`, opened in `folder` for it.
     /// Replied to once the agent took it.
     Send {
         id: u64,

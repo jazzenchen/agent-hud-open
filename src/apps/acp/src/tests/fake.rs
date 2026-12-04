@@ -34,9 +34,6 @@ pub struct Offers {
     /// The version it names itself by in `initialize` (v1); none, and it
     /// names none.
     pub version: Option<&'static str>,
-    /// It offers `session/list` (v1), and lists `session_old` in this
-    /// folder, on its second page.
-    pub lists: Option<&'static str>,
 }
 
 /// Where a fake agent stalls.
@@ -215,8 +212,7 @@ fn chatter() -> Vec<v1::schema::SessionUpdate> {
 
 fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
     use v1::schema as s;
-    let (a, b, c, d, e, f, g, l) = (
-        fake.clone(),
+    let (a, b, c, d, e, f, g) = (
         fake.clone(),
         fake.clone(),
         fake.clone(),
@@ -263,9 +259,6 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
                 if a.offers.close {
                     sessions = sessions.close(s::SessionCloseCapabilities::new());
                 }
-                if a.offers.lists.is_some() {
-                    sessions = sessions.list(s::SessionListCapabilities::new());
-                }
                 let can = s::AgentCapabilities::new()
                     .load_session(a.offers.load)
                     .session_capabilities(sessions);
@@ -275,27 +268,6 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
                         .agent_capabilities(can)
                         .agent_info(info),
                 )
-            },
-            on_receive_request!(),
-        )
-        .on_receive_request(
-            async move |request: s::ListSessionsRequest,
-                        responder: v1::Responder<s::ListSessionsResponse>,
-                        _cx| {
-                l.note("list");
-                let folder = l.offers.lists.unwrap_or_default();
-                let page = match request.cursor {
-                    None => s::ListSessionsResponse::new(vec![s::SessionInfo::new(
-                        "session_other",
-                        "/elsewhere",
-                    )])
-                    .next_cursor("2".to_owned()),
-                    Some(_) => s::ListSessionsResponse::new(vec![s::SessionInfo::new(
-                        "session_old",
-                        folder,
-                    )]),
-                };
-                responder.respond(page)
             },
             on_receive_request!(),
         )
@@ -313,9 +285,6 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
             async move |request: s::ResumeSessionRequest,
                         responder: v1::Responder<s::ResumeSessionResponse>,
                         cx: v1::ConnectionTo<Client>| {
-                if c.offers.lists.is_some() {
-                    c.note(format!("in {}", request.cwd.display()));
-                }
                 let resumes = format!("resume {}", request.session_id);
                 let opened = c.opening("resume", &request.session_id);
                 let reopens = c.stalls(Stall::Reopen) && c.count(&resumes) == 2;
