@@ -24,7 +24,8 @@ use std::{
 };
 
 /// How long a server stays up after its last order, so that the next need
-/// not start it again. No session is open in it meanwhile.
+/// not start it again, where its client's definition names no time of its
+/// own (`agents::acp::Acp::stays`). No session is open in it meanwhile.
 const GRACE: Duration = Duration::from_secs(120);
 
 /// Why a message woke no idle session and waits after all: the client was
@@ -156,6 +157,7 @@ impl AcpDriver {
             stale: mark(&acp.stale),
             in_use: mark(&acp.in_use),
             oldest: acp.oldest.map(str::to_owned),
+            grace_ms: acp.stays.map(|stays| stays.as_millis() as u64),
         })
     }
 

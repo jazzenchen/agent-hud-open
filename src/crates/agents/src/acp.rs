@@ -3,6 +3,7 @@
 //! drives each by this alone.
 use crate::PerOs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub mod standing;
 
@@ -39,6 +40,10 @@ pub struct Acp {
     /// that names none, is refused before any session is made or opened.
     /// None where any will do.
     pub oldest: Option<&'static str>,
+    /// How long its server stays up after its last order, where that is
+    /// not as long as the others stay (`platform::delivery::acp`). None of
+    /// its sessions is open in it meanwhile, and it ends with Agent HUD.
+    pub stays: Option<Duration>,
     /// Which of the programs found by the client's name, in the order they
     /// were found, is its command line; the bytes are a file's first, up to
     /// the limit asked for.

@@ -125,6 +125,10 @@ pub struct AgentCommand {
     /// will do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oldest: Option<String>,
+    /// How long the agent's process stays up after its last order, where
+    /// that is not the hello's `grace_ms`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grace_ms: Option<u64>,
 }
 
 /// How one of an agent's own errors is told, as the protocol has no code for

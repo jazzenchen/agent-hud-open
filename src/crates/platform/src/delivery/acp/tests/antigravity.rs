@@ -117,6 +117,15 @@ fn its_server_is_run_with_a_data_folder_of_its_own() {
         Some(&"true".to_owned())
     );
     assert_eq!(command.oldest.as_deref(), Some("1.5.22"));
+    // It stays up half an hour after its last order; Kimi's, as before.
+    assert_eq!(command.grace_ms, Some(30 * 60 * 1_000));
+    let kimi = AcpDriver::with_helper(
+        Requests::default(),
+        fake.launcher(),
+        fixture.config(),
+        fixture.root.join("bin/kimi"),
+    );
+    assert_eq!(kimi.command(Provider::Kimi).unwrap().grace_ms, None);
     // It has no error of its own for a session another process changed or
     // holds.
     assert!(command.stale.codes.is_empty() && command.stale.words.is_empty());

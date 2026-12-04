@@ -221,6 +221,7 @@ fn kimi() -> AgentCommand {
             &["session", "in use"],
         ),
         oldest: None,
+        grace_ms: None,
     }
 }
 
@@ -337,6 +338,40 @@ fn a_process_stays_up_for_the_grace_after_its_last_turn() {
     assert_eq!((fake.count("connect"), fake.count("gone")), (2, 1));
     until("the process's end", || fake.count("gone") == 2);
     assert!(ended.elapsed() >= grace, "{:?}", ended.elapsed());
+    app.stop().unwrap();
+}
+
+/// An agent whose command names a grace of its own stays up that long, and
+/// not as long as the others.
+#[test]
+fn an_agent_stays_up_for_the_grace_its_command_names() {
+    let fake = Fake::new(Offers {
+        shows: Some(says),
+        ..Offers::default()
+    });
+    // The others stay a minute; this one, a tenth of a second.
+    let app = drive(&fake, Duration::from_secs(60));
+    let brief = AgentCommand {
+        grace_ms: Some(100),
+        ..kimi()
+    };
+    let one = app.try_start(brief, "one").unwrap().unwrap();
+    until("the turn's end", || !app.running(&one));
+    until("the process's end", || fake.count("gone") == 2);
+    // And one that names a longer grace outlasts the others' own.
+    let fake = Fake::new(Offers {
+        shows: Some(says),
+        ..Offers::default()
+    });
+    let app = drive(&fake, Duration::from_millis(100));
+    let lasting = AgentCommand {
+        grace_ms: Some(60_000),
+        ..kimi()
+    };
+    let one = app.try_start(lasting, "one").unwrap().unwrap();
+    until("the turn's end", || !app.running(&one));
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(fake.count("gone"), 1, "{:?}", fake.log());
     app.stop().unwrap();
 }
 

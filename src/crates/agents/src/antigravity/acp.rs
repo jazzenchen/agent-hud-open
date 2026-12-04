@@ -11,6 +11,7 @@ use super::process::first_command_line;
 use crate::acp::{Acp, Asked, Mark};
 use crate::{PerOs, Support};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// The application data folder the server is given, beside the command
 /// line's own (`antigravity-cli`) in the person's Gemini folder. It is the
@@ -61,6 +62,16 @@ pub const OWN_FOLDER: &str = "antigravity-agent-hud";
 /// in the folder it was started in.
 pub const OLDEST: &str = "1.5.22";
 
+/// How long the server stays up after its last order. A server started anew
+/// writes its notice of a restart into every session it opens, each time,
+/// which the model then reads with the next message, and what a session
+/// left running in the background ends with the server (`acp-reopen`). So
+/// it stays long enough for a person to come back to a session. It is
+/// never ended for being idle while a turn of Agent HUD's runs in it, as
+/// no server is; what a session runs in the background after its turn's
+/// end Agent HUD cannot see, and that still ends with the server.
+pub const STAYS: Duration = Duration::from_secs(30 * 60);
+
 pub static ACP: Acp = Acp {
     name: "Antigravity CLI",
     // Never `--dangerously-skip-permissions`. `yolo` and `auto_edit` are no
@@ -81,6 +92,7 @@ pub static ACP: Acp = Acp {
     // the command line under the person was not measured.
     environment: &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true")],
     oldest: Some(OLDEST),
+    stays: Some(STAYS),
     command_line,
     options,
     // With no sign-in the server answers `session/new` with "Authentication
@@ -168,6 +180,7 @@ mod tests {
             assert!(!ACP.driven.on(os).writes(), "{os:?}");
         }
         assert_eq!(ACP.oldest, Some("1.5.22"));
+        assert_eq!(ACP.stays, Some(Duration::from_secs(1_800)));
         let sign_in = ACP.sign_in.unwrap();
         assert_eq!(sign_in[..3], ACP.arguments[..]);
         assert_eq!(sign_in[3], "--login");
