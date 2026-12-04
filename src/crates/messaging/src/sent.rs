@@ -16,7 +16,10 @@ impl Messaging {
     /// be: a call that has not begun yet is refused when it does.
     pub(crate) fn call_result(&mut self, call: &str) -> Value {
         if let Some(message) = self.journal.by_call(call) {
-            return json!({"found": true, "result": handed(receipt(message, self.waits(message)))});
+            // No snapshot is at hand: the app's language.
+            let language = agent_hud_core::l10n::current();
+            let answer = receipt(message, self.waits(message), language);
+            return json!({"found": true, "result": handed(answer)});
         }
         if !self.given_up.iter().any(|given_up| given_up == call) {
             if self.given_up.len() >= GIVEN_UP_KEPT {

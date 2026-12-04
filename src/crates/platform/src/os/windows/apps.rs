@@ -8,6 +8,7 @@
 //! Program Files (`D:\ChatGPT\app`) is found too. Neither runs a shell or a
 //! script, so discovery and Settings stay quick. Codex's Store package has
 //! no shortcut; `codex.rs` adds it.
+mod deepseek;
 mod link;
 mod package;
 mod running;
@@ -20,6 +21,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+pub(super) use deepseek::{open_deepseek, registered_deepseek};
 pub(super) use link::open_unregistered as open_unregistered_link;
 pub(super) use link::scheme_registered;
 pub(super) use window::allow_foreground;
@@ -224,39 +226,6 @@ fn running_pids(names: &[&str]) -> Vec<u32> {
         .into_iter()
         .map(|(pid, _)| pid)
         .collect()
-}
-
-fn deepseek_executable() -> Option<PathBuf> {
-    if let Some(found) = found_executable(DEEPSEEK) {
-        return Some(found);
-    }
-    let home = super::home_dir().ok()?;
-    let env: Environment = std::env::vars().collect();
-    installed_in(&home, &env, DEEPSEEK)
-        .into_iter()
-        .find(|path| path.is_file())
-}
-
-/// Whether DeepSeek Harness is here without a registered `dsh://`: its
-/// desktop app runs or is installed, or a browser window shows it.
-pub(crate) fn registered_deepseek() -> bool {
-    !running::processes(programs(DEEPSEEK)).is_empty()
-        || deepseek_executable().is_some()
-        || window::with_title_containing(&running_pids(BROWSERS), "DeepSeek Harness").is_some()
-}
-
-/// Brings DeepSeek Harness or a browser window showing DeepSeek Harness Web
-/// forward on Windows, launching DeepSeek Harness if available.
-pub(crate) fn open_deepseek() -> bool {
-    let desktop = running::processes(programs(DEEPSEEK));
-    if !desktop.is_empty() {
-        return surface(&desktop);
-    }
-    let browser_pids = running_pids(BROWSERS);
-    if let Some(window) = window::with_title_containing(&browser_pids, "DeepSeek Harness") {
-        return window::bring_forward(window);
-    }
-    deepseek_executable().is_some_and(|program| start(&program, None))
 }
 
 /// Brings a running app's window in front without starting anything: false

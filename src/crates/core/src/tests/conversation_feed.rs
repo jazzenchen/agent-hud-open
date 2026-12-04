@@ -514,3 +514,49 @@ fn an_antigravity_turn_starts_when_its_prompt_was_written() {
         assert_eq!(starts(&facts), Some(Some(t)), "{facts:#?}");
     }
 }
+
+#[test]
+fn a_store_that_never_saw_a_compressed_harness_log_gets_its_turns() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = home.path().join(".dsh/sessions/--w--/session-f8d6");
+    std::fs::create_dir_all(&folder).unwrap();
+    let at = Utc::now().timestamp_millis() - 60_000;
+    let rows = [
+        json!({"type":"session","version":4,"id":"session-f8d6","createdAt":at,"cwd":"/w"}),
+        json!({"type":"turn/start","seq":5,"time":at + 1_000,"data":{"turn":1}}),
+        json!({"type":"user/message","seq":8,"time":at + 1_010,"data":{"content":[{"type":"text","text":"Ask me one question."}],"source":{"kind":"user"},"role":"user"}}),
+        json!({"type":"assistant/message","seq":25,"time":at + 2_000,"data":{"turn":1,"step":1,"message":{"role":"assistant","content":[{"type":"text","text":"Which colour?"}]}}}),
+        json!({"type":"turn/end","seq":27,"time":at + 2_010,"data":{"turn":1,"reason":{"kind":"completed"}}}),
+    ];
+    // Every Harness log is compressed, a frame each time it writes.
+    let bytes = rows
+        .iter()
+        .flat_map(|row| zstd::stream::encode_all(format!("{row}\n").as_bytes(), 3).unwrap())
+        .collect::<Vec<_>>();
+    std::fs::write(folder.join("session.v4.jsonl.zstd"), bytes).unwrap();
+    let store = Arc::new(Store::default());
+    let mut core = fixture(home.path());
+    core.provider_roots
+        .push((home.path().join(".dsh/sessions"), "deepseek"));
+    core.set_conversation_sink(Some(store.clone()));
+    core.request("snapshot", json!({})).unwrap();
+    let facts = store.take();
+    let said = texts(&facts)
+        .into_iter()
+        .map(|(role, _, text, _)| (role, text))
+        .collect::<Vec<_>>();
+    assert!(
+        facts
+            .iter()
+            .any(|f| matches!(f, Fact::TurnStarted { turn, prompt, .. }
+            if turn == "1" && prompt.as_deref() == Some("Ask me one question."))),
+        "{facts:#?}"
+    );
+    assert!(
+        said.contains(&(Role::Assistant, "Which colour?".into())),
+        "{facts:#?}"
+    );
+    // Filled once: the next pass reads nothing again.
+    core.request("snapshot", json!({})).unwrap();
+    assert!(texts(&store.take()).is_empty());
+}

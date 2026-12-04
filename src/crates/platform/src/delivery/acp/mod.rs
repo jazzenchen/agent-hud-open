@@ -149,17 +149,19 @@ impl AcpDriver {
         self.acp.send(&command, session, folder, text)
     }
 
-    /// A new session in `folder` with `text` as its first prompt: its HUD
+    /// A new session in `folder` with `text` as its first prompt, `options`
+    /// set on it first (the client's own ids, `session/set_config_option`): its HUD
     /// id, once the client took the prompt; the turn runs on.
     pub(crate) fn start(
         &self,
         provider: Provider,
         folder: &Path,
         text: &str,
+        options: &[crate::acp::SessionOption],
     ) -> Result<String, AcpError> {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
-        let session = self.acp.start(&command, folder, text)?;
+        let session = self.acp.start(&command, folder, text, options)?;
         Ok((acp.session)(&session))
     }
 

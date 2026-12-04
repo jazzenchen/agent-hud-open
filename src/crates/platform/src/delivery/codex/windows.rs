@@ -1,7 +1,7 @@
 //! Codex on Windows: the desktop app's owner pipe, and Codex's queue through
-//! a short-lived app-server. Windows has no shared CLI daemon, so a thread
-//! only a terminal CLI holds takes no message here, and nothing is
-//! interrupted.
+//! a short-lived app-server, which takes a message or a start whenever the
+//! pipe is not there. Windows has no shared CLI daemon, so a thread only a
+//! terminal CLI holds takes no steer here, and nothing is interrupted.
 use super::*;
 
 /// Agent HUD sends to Codex on this host.
@@ -9,8 +9,8 @@ pub(crate) const SUPPORTED: bool = true;
 /// A new thread's first message goes through Codex's queue here, which the
 /// app that opens the thread runs in its own model: none can be named.
 pub(crate) const MODEL_AT_START: bool = false;
-/// What a send may ask for: start and steer through the desktop app, and
-/// Codex's queue. Interrupt is not offered.
+/// What a send may ask for: start and steer through the desktop app, a start
+/// through Codex's queue without it, and the queue itself. Interrupt is not offered.
 pub(crate) const OPERATIONS: &[Operation] = &[
     Operation::Automatic,
     Operation::Start,
@@ -25,6 +25,11 @@ pub(super) fn steer_owner(data: &Path) -> bool {
     LocalSocket::connect(&endpoint(data), Duration::from_millis(300)).is_ok()
 }
 
+/// Windows has no shared daemon to take a message's choices.
+pub(super) fn takes_choices(_data: &Path, _thread: &str) -> bool {
+    false
+}
+
 pub(super) fn deliver(
     data: &Path,
     target: &SessionTarget,
@@ -37,12 +42,33 @@ pub(super) fn deliver(
         .as_deref()
         .filter(|thread| valid_uuid(thread))
         .ok_or_else(|| Failure::InvalidInput("Codex thread identity".into()))?;
+    // Windows has no shared daemon: the desktop app and the queue run a
+    // message in their own model and settings.
+    if request.model.is_some() || request.sets_session() {
+        return Err(Failure::Unsupported(
+            "Codex on Windows runs a message in the desktop app's own model and settings".into(),
+        ));
+    }
     if request.operation != Operation::Enqueue {
-        return super::desktop::deliver(data, target, request, thread, timeout)?.ok_or_else(|| {
-            Failure::Unavailable(
-                "No active Codex Desktop owner; Windows CLI owner control is unavailable".into(),
-            )
-        });
+        // Only a proven absence before anything was written lets a message go
+        // another way, as on macOS and Linux. The current desktop app no
+        // longer opens its pipe (#178): a message or a start then goes into
+        // Codex's queue, which the app that has the thread open takes as its
+        // next turn. A steer has nowhere else to go.
+        let direct =
+            super::desktop::deliver(data, target, request, thread, timeout).and_then(|receipt| {
+                receipt.ok_or_else(|| {
+                    Failure::Unavailable(
+                        "No active Codex Desktop owner; Windows CLI owner control is unavailable"
+                            .into(),
+                    )
+                })
+            });
+        match direct {
+            Err(Failure::Unavailable(_))
+                if matches!(request.operation, Operation::Automatic | Operation::Start) => {}
+            result => return result,
+        }
     }
     let route = queue.ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
     let message_id = format!("agent-hud:{}", request.request_id);

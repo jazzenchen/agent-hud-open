@@ -51,3 +51,37 @@ fn a_kept_folder_is_not_offered_once_the_person_drops_it() {
     );
     assert_eq!(refused["state"], "refused", "{refused}");
 }
+
+/// A kept folder Claude Code has not trusted is refused with that reason,
+/// not as a folder the client never worked in.
+#[test]
+fn a_kept_folder_claude_code_has_not_trusted_is_refused_as_untrusted() {
+    let mut world = World::on();
+    // The fixture's Claude Code trusts the home folder only.
+    let outside = world.fixture.root.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let outside = outside.to_string_lossy().into_owned();
+    world.snapshot["settings"]["agentStartFolders"] = json!([outside, "~/gone"]);
+    for (folder, says) in [
+        (outside.as_str(), "Claude Code hasn't trusted it yet"),
+        ("~/gone", "it no longer exists"),
+    ] {
+        let refused = world.call(
+            Some(("claude", CLAUDE)),
+            "start_session",
+            json!({"client":"claude","folder":folder,"text":"Look around"}),
+        );
+        assert_eq!(refused["state"], "refused", "{refused}");
+        let reason = refused["reason"].as_str().unwrap();
+        assert!(reason.contains(says), "{reason}");
+        assert!(
+            reason.contains("~/project"),
+            "the folders it may choose: {reason}"
+        );
+        assert!(
+            !reason.contains("not a folder this client works in"),
+            "{reason}"
+        );
+    }
+    assert!(world.fixture.fake.calls.lock().unwrap().is_empty());
+}

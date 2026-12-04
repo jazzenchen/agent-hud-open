@@ -15,6 +15,10 @@ mod held;
 pub use held::*;
 mod models;
 pub use models::*;
+mod replies;
+pub use replies::*;
+mod starts;
+pub use starts::*;
 mod steer;
 pub use steer::*;
 
@@ -256,15 +260,6 @@ pub fn client_off(language: Language, which: &str) -> String {
     )
 }
 /// The sender passed `require_reply`, and its own client takes no messages.
-pub fn no_reply_to(language: Language, which: &str) -> String {
-    fill(
-        &tr_in(
-            language,
-            "Nothing was sent: Agent HUD has paused messages to {{client}}, so a reply could not come back to you. Send it again without require_reply.",
-        ),
-        &[("client", &client(which))],
-    )
-}
 pub fn folder(language: Language, folder: &str, folders: &[String]) -> String {
     let list = if folders.is_empty() {
         "—".to_owned()

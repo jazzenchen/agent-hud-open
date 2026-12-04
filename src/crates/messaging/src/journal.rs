@@ -1,7 +1,7 @@
 //! What was sent, kept a week: who to whom, the chain and pass, where the
 //! answer is. Never the words: only their fingerprint.
 use super::exchanges::Teller;
-use agent_hud_platform::delivery::{self, PromptForm};
+use agent_hud_platform::delivery::{self, PromptForm, Provider};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -98,6 +98,11 @@ pub struct Message {
     /// sender's behalf; it is no pass of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<String>,
+    /// It asked for a reply, and its sender's client takes no messages from
+    /// Agent HUD: a reply to it is kept for the sender to pick up with
+    /// `get_replies` (`pick_up`), not delivered.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pick_up: bool,
 }
 impl Message {
     /// It did not go in, as far as anyone can tell, so no turn and no answer
@@ -109,6 +114,19 @@ impl Message {
     /// Nothing got it: refused, withdrawn, or waiting for the person.
     pub fn never_went(&self) -> bool {
         matches!(self.state.as_str(), "refused" | "held" | "cancelled")
+    }
+    /// Sent into a client's own channel (Claude Code's, Harness's), and
+    /// not yet read back as taken or started (`maintain`).
+    pub fn capture_due(&self) -> bool {
+        self.kind == Kind::Send
+            && matches!(self.state.as_str(), "queued" | "taken")
+            && Provider::parse(&self.to.client).is_some_and(Provider::queues_in_channel)
+    }
+    /// An Agent HUD notice (no answer is awaited) whose delivery is still
+    /// to be read. A sender's message keeps the look going until it is
+    /// answered anyway, by which time its delivery was read.
+    pub fn notice_unread(&self) -> bool {
+        self.from.client == agent_hud_core::naming::surfaces::AGENT_HUD && self.capture_due()
     }
     /// Its turn ended with no reply and the follow-up is still to send.
     pub fn follow_up_due(&self) -> bool {
@@ -193,10 +211,15 @@ impl Journal {
                 && !message.never_went()
         })
     }
-    /// Messages not yet answered nor ended without one, or owed a follow-up.
+    /// Messages not yet answered nor ended without one, owed a follow-up,
+    /// or Agent HUD notices whose delivery is still to be read from the
+    /// client's channel: a notice waits for no answer, but stays `queued`
+    /// for good if nothing reads that it was taken before the channel
+    /// forgets it.
     pub fn pending(&self) -> bool {
         self.messages.iter().any(|message| {
-            (!message.answered || message.follow_up_due()) && !message.stands_still()
+            (!message.answered || message.follow_up_due() || message.notice_unread())
+                && !message.stands_still()
         })
     }
     /// The ids of replies: messages that went back to the sender of the

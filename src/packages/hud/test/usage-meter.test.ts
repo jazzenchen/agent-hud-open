@@ -105,3 +105,13 @@ test("a mark draws the windows of the account nearest its limit, in the panel's 
   );
   assert.deepEqual(markWindows({ quotas: [] }), []);
 });
+
+test("a small Simple mark keeps its logo under the thickest ring", () => {
+  const logo = (size: number, width: number) =>
+    simpleLogoSize(size, usageArcs("segments", 3, simpleRingSpec(size, width)));
+  // At 12 pt a 4 pt ring is held to a fifth of the mark, leaving half of it.
+  assert.ok(logo(12, 4) >= 6, `${logo(12, 4)}`);
+  // From 20 pt up every ring width is drawn as chosen.
+  assert.equal(simpleRingSpec(20, 4).width, 4);
+  assert.equal(simpleRingSpec(60, 4).width, 4);
+});

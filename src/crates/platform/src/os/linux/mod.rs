@@ -28,6 +28,12 @@ pub(crate) const READS_PROCESS_ENVIRONMENT: bool = false;
 pub(crate) const MOVES_CLAUDE_JOBS: bool = false;
 /// Claude has no desktop app on this host to open a Project thread in.
 pub(crate) const OPENS_CLAUDE_PROJECTS: bool = false;
+/// `text` as this file system compares folder names: plain text, with no
+/// trailing separator, and letter case kept (a case-sensitive volume keeps
+/// two folders apart that differ in case only).
+pub(crate) fn comparable_folder(text: &str) -> String {
+    text.trim_end_matches('/').to_owned()
+}
 pub(crate) const VALIDATION: &str = "unverified";
 pub(crate) const PORTABLE_VALIDATION: &str = "unverified";
 /// The operating system whose facts the agents' descriptors give here.
@@ -220,6 +226,12 @@ pub(crate) fn open_url_in_app(_bundle_id: &str, _url: &str) -> bool {
 /// Not implemented on this host: links open in the system's browser.
 pub(crate) fn default_browser() -> Option<String> {
     None
+}
+
+/// A DeepSeek Harness link opens as any other here: one Harness app is
+/// known on this host, so the host with the session open needs no choosing.
+pub(crate) fn open_harness_url(url: &str, _host: Option<u32>) -> Result<(), String> {
+    open_session_url(url)
 }
 
 pub(crate) fn open_session_url(url: &str) -> Result<(), String> {

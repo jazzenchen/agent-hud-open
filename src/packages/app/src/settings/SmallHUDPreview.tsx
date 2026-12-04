@@ -217,7 +217,7 @@ export function SmallHUDPreview({
                         )}
                         length={metrics.bar}
                         height={metrics.mark}
-                        size={Math.max(20, Math.min(60, sample.simpleSize))}
+                        size={Math.max(12, Math.min(60, sample.simpleSize))}
                         ringWidth={sample.ringWidth}
                         light={light}
                         reduceMotion={!sample.animations}

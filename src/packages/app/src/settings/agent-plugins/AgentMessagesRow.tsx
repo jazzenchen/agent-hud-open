@@ -2,13 +2,14 @@
 // read other Claude Code, Codex, Antigravity and DeepSeek Harness sessions on
 // this computer through Agent HUD's MCP server. Off unless turned on. While
 // on: "Send as me", "Ask for replies" (never, when the sending agent says a
-// message needs one, or always), "Let agents decide when to steer", how
-// many passes in a row before the user takes a look, and the folders agents
-// may start sessions in beside each client's own (only the user adds them). A message waits until
-// its session is idle, unless it is steered into a Codex or DeepSeek Harness
-// session's turn in progress: when the user asks an agent to, or, with
-// "Let agents decide when to steer" on, when the agent corrects that turn's
-// work on its own.
+// message needs one, or always), "Steer into a running turn" (only when the
+// user asks an agent to, when agents decide, or always), how many passes in
+// a row before the user takes a look, and the folders agents may start
+// sessions in beside each client's own (only the user adds them). A message
+// waits until its session is idle, unless it is steered into a Codex or
+// DeepSeek Harness session's turn in progress: when the user asks an agent
+// to, when the agent corrects that turn's work on its own (agents decide),
+// or every message (always).
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Snapshot } from "@agent-hud/protocol";
@@ -66,7 +67,23 @@ export function AgentMessagesRow({
     whenNeeded: t("The sending agent decides for each message."),
     always: t("Every message but a reply asks."),
   }[replies];
-  const steerOnOwn = t("Let agents decide when to steer");
+  const steerTitle = t("Steer into a running turn");
+  // Before the three choices, the switch "Let agents decide when to steer"
+  // on meant agents decide.
+  const steering =
+    settings.agentMessagesSteer ??
+    (settings.agentMessagesSteerOnOwn === true ? "onOwn" : "whenAsked");
+  const steeringSubtitle = {
+    whenAsked: t(
+      "Only when you ask an agent to. Otherwise a message waits for the turn to end.",
+    ),
+    onOwn: t(
+      "Agents interrupt each other's turns without asking you, to correct work in progress.",
+    ),
+    always: t(
+      "Every message goes straight into a Codex or DeepSeek Harness turn in progress.",
+    ),
+  }[steering];
   const startFolders = t("Folders agents may start sessions in");
   return (
     <>
@@ -108,23 +125,27 @@ export function AgentMessagesRow({
             ]}
           />
         </Row>
-        {/* Off unless turned on: an agent then interrupts another session's
-         * turn with no one asked, so it carries the caution tag too. */}
+        {/* Only when asked unless chosen otherwise: the other two let an
+         * agent's message interrupt another session's turn with no one
+         * asked, so the row carries the caution tag too. */}
         <Row
           title={
             <>
-              {steerOnOwn} <Pill tone="orange">{t("Caution")}</Pill>
+              {steerTitle} <Pill tone="orange">{t("Caution")}</Pill>
             </>
           }
-          subtitle={t(
-            "Agents then interrupt each other's turns without asking you, to correct work in progress.",
-          )}
+          subtitle={steeringSubtitle}
         >
-          <Switch
-            aria-label={steerOnOwn}
-            checked={settings.agentMessagesSteerOnOwn === true}
+          <Menu
+            label={steerTitle}
+            value={steering}
             disabled={pending}
-            onCheckedChange={(value) => set("agentMessagesSteerOnOwn", value)}
+            change={(value) => set("agentMessagesSteer", value)}
+            options={[
+              ["whenAsked", t("Only when I ask")],
+              ["onOwn", t("Let agents decide")],
+              ["always", t("Always")],
+            ]}
           />
         </Row>
         <Row

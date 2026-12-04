@@ -171,6 +171,27 @@ fn check_in(channel: &DeepSeekChannel, session: &str) {
 const SESSION: &str = "session-11111111-2222-4333-8444-555555555555";
 
 #[test]
+fn a_session_names_the_host_that_has_it_open_while_it_checks_in() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = DeepSeekChannel::new(temp.path().join("channel"));
+    let now = SystemTime::now();
+    assert_eq!(channel.host(SESSION, now), None);
+    check_in(&channel, SESSION);
+    assert_eq!(channel.host(SESSION, now), Some(4242));
+    let later = now + crate::claude_plugin::CHECK_IN_LIFETIME + Duration::from_secs(1);
+    assert_eq!(channel.host(SESSION, later), None, "stopped checking in");
+    let file = channel
+        .directory()
+        .join("sessions")
+        .join(format!("{SESSION}.json"));
+    fs::write(&file, json!({"ended": 1, "host": 4242}).to_string()).unwrap();
+    assert_eq!(channel.host(SESSION, now), None, "ended");
+    fs::write(&file, json!({"at": 1, "host": "4242"}).to_string()).unwrap();
+    assert_eq!(channel.host(SESSION, now), None, "not a process id");
+    assert_eq!(channel.host("../sessions", now), None);
+}
+
+#[test]
 fn words_for_a_checked_in_session_wait_in_its_prompts_folder() {
     let temp = tempfile::tempdir().unwrap();
     let channel = DeepSeekChannel::new(temp.path().join("channel"));

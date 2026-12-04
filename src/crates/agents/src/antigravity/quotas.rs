@@ -1,11 +1,9 @@
 //! An Antigravity account's quota windows, from its user status and the
 //! model quota summary.
+use super::buckets;
 use crate::account::{account_id, legacy_account, legacy_unresolved, status, Reading};
 use crate::l10n::tr;
-use crate::naming::{
-    vendor_windows,
-    window_names::{self, Period},
-};
+use crate::naming::{vendor_windows, window_names};
 use chrono::Utc;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -43,7 +41,8 @@ fn parse_summary_quotas(
             else {
                 continue;
             };
-            active_groups.insert(index);
+            let spec = buckets::classify(key, Some(group_name), bucket["window"].as_str());
+            active_groups.insert((index, spec.pool));
             let used = (1.0 - fraction) * 100.0;
             let bucket_name = bucket["displayName"]
                 .as_str()
@@ -54,21 +53,10 @@ fn parse_summary_quotas(
             } else {
                 format!("{group_name} · {bucket_name}")
             };
-            let duration = match bucket["window"].as_str() {
-                Some("weekly") => Some(604800),
-                Some("5h") => Some(18000),
-                _ => None,
-            };
-            let word = vendor_windows::antigravity_group_word(group_name);
-            let short = Period::from_seconds(duration.map(f64::from)).map_or_else(
-                || word.clone(),
-                |period| format!("{word} {}", period.after_word()),
-            );
             let reset = bucket["resetTime"]
                 .as_str()
                 .or_else(|| bucket["reset_time"].as_str())
                 .filter(|value| chrono::DateTime::parse_from_rfc3339(value).is_ok());
-            let lower = group_name.to_lowercase();
             let mut quota = json!({
                 "id": format!("{id}:{key}"),
                 "windowKey": format!("antigravity:{key}"),
@@ -76,34 +64,18 @@ fn parse_summary_quotas(
                 "accountId": account_identity,
                 "account": email,
                 "name": name,
-                "shortLabel": short,
                 "usedPercent": used,
                 "status": status(used),
                 "resetAt": reset,
-                "windowDurationSeconds": duration,
             });
-            if lower.contains("gemini") {
-                quota["modelFamilies"] = json!(["gemini"]);
-            } else if lower.contains("claude") || lower.contains("gpt") {
-                quota["modelFamilies"] = json!(["claude", "gpt"]);
-            }
+            spec.apply(&mut quota);
             quotas.push(quota);
         }
     }
     if quotas.is_empty() {
         return None;
     }
-    let all = active_groups.len() == 1;
-    for quota in &mut quotas {
-        quota["allModels"] = json!(all);
-        // Its calls are logged by model, which picks the pool.
-        quota["consumerSource"] = json!("antigravity");
-        if all {
-            if let Some(period) = Period::from_seconds(quota["windowDurationSeconds"].as_f64()) {
-                quota["shortLabel"] = json!(period.short_name());
-            }
-        }
-    }
+    buckets::finish(&mut quotas, active_groups.into_iter().map(|(_, pool)| pool));
     Some(quotas)
 }
 

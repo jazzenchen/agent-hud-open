@@ -118,37 +118,36 @@ impl AgentHudCore {
             .map(|l| (l.source.as_str(), l.id.as_str()))
             .collect::<HashSet<_>>();
         let children = Self::active_subagents(&logs, now);
-        let scoped = logs
-            .into_iter()
-            // Internal Project executors remain available by id and for usage,
-            // but their original conversation is the root list entry.
-            .filter(|log| !roots || parent.is_some() || !self.is_claude_project_worker(log))
-            .filter(|log| {
-                let related = if let Some(parent) = parent {
-                    log.live.parent_id.as_deref() == Some(parent)
-                } else {
-                    !roots
-                        || log
-                            .live
-                            .parent_id
-                            .as_deref()
-                            .is_none_or(|id| !ids.contains(&(log.source.as_str(), id)))
-                };
-                // A list's window is time alone: a turn that looks in flight
-                // keeps no session in it (owner, 2026-10-26).
-                let days = if scope == "active" { 1 } else { 7 };
-                related
-                    && (scope == "all"
-                        || presentation
-                            .activity_at(
-                                log,
-                                children
-                                    .get(&(log.source.as_str(), log.id.as_str()))
-                                    .copied(),
-                            )
-                            .is_some_and(|at| at >= now - days * 86_400_000))
-            })
-            .collect::<Vec<_>>();
+        let window = |log: &LogHead| {
+            // A list's window is time alone: a turn that looks in flight
+            // keeps no session in it (owner, 2026-10-26).
+            let days = if scope == "active" { 1 } else { 7 };
+            scope == "all"
+                || presentation
+                    .activity_at(
+                        log,
+                        children
+                            .get(&(log.source.as_str(), log.id.as_str()))
+                            .copied(),
+                    )
+                    .is_some_and(|at| at >= now - days * 86_400_000)
+        };
+        let scoped =
+            super::families::listed(&self.claude_desktop.index, &ids, &logs, window, |log| {
+                // Internal Project executors remain available by id and for usage,
+                // but their original conversation is the root list entry.
+                (!roots || parent.is_some() || !self.is_claude_project_worker(log))
+                    && if let Some(parent) = parent {
+                        log.live.parent_id.as_deref() == Some(parent)
+                    } else {
+                        !roots
+                            || log
+                                .live
+                                .parent_id
+                                .as_deref()
+                                .is_none_or(|id| !ids.contains(&(log.source.as_str(), id)))
+                    }
+            });
         let mut extras = if parent.is_none() && self.hook_events.revision() != 0 {
             let existing = self.known_sessions();
             self.hook_events

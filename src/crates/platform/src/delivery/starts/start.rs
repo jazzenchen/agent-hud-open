@@ -51,16 +51,43 @@ impl SessionStarts {
         let asked = Asked { by, agent: None };
         check_open(self.access, request.provider, Use::Starts, asked)?;
         let mut request = request;
+        // Where it runs, settled once: every later check reads it.
+        let desktop = self.runs_in_desktop(&request)?;
+        request.app = Some(if desktop {
+            StartApp::Desktop
+        } else {
+            StartApp::Cli
+        });
+        if let Some(level) = request.permission.as_deref() {
+            if !self
+                .permission_levels(request.provider, desktop)
+                .iter()
+                .any(|offered| offered.id == level)
+            {
+                return Err(Failure::Unsupported(format!(
+                    "A new {} session here cannot start at permission level {level}",
+                    request.provider.as_str()
+                )));
+            }
+        }
         if request.provider == Provider::Codex
             && (request.model.is_some() || request.reasoning_effort.is_some())
-            && !self.model_at_start(Provider::Codex)
+            && !self.model_at_start_in(Provider::Codex, desktop)
         {
             return Err(Failure::Unsupported(
                 "Codex Desktop runs a new thread's first message in its own model and reasoning effort".into(),
             ));
         }
+        if request.provider == Provider::Claude
+            && request.model.is_some()
+            && !self.model_at_start_in(Provider::Claude, desktop)
+        {
+            return Err(Failure::Unsupported(
+                "The Claude desktop app runs a session it takes in in its own model".into(),
+            ));
+        }
         if let Some(effort) = request.reasoning_effort.as_deref() {
-            if !self.effort_at_start(request.provider) {
+            if !self.effort_at_start_in(request.provider, desktop) {
                 return Err(Failure::Unsupported(format!(
                     "A new {} session cannot choose an independent reasoning effort",
                     request.provider.as_str()
@@ -98,12 +125,12 @@ impl SessionStarts {
                 .join(request.provider.as_str())
                 .join(&request.request_id)
         } else {
-            if !offer.folders.contains(&request.folder) {
-                return Err(Failure::Rejected(
-                    "Only an offered project folder may be selected".into(),
-                ));
-            }
-            self.project_folder(&request.folder)
+            let known = self
+                .offered_named(&request.folder, &offer.folders)
+                .ok_or_else(|| {
+                    Failure::Rejected("Only an offered project folder may be selected".into())
+                })?;
+            self.project_folder(&known)
                 .filter(|path| path.is_dir())
                 .ok_or_else(|| Failure::Unavailable("The offered folder no longer exists".into()))?
         };

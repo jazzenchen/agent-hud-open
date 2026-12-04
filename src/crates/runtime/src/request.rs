@@ -77,6 +77,9 @@ impl Runtime {
         if method == "agent_route_notice" {
             return crate::routes::notice(&params);
         }
+        if method == "agent_route_program" {
+            return crate::routes::program(&params);
+        }
         if method == "antigravity_cli_status" {
             return Ok(self
                 .hooks

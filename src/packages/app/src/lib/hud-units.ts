@@ -111,3 +111,24 @@ export function useHUDZoom(
   }, []);
   return geometry ? pageZoom(ratio, geometry) : 1;
 }
+
+/** Where the notch is in the canvas: the real one, or on a screen without
+ * one a 200-point stand-in centred on the screen's top. The stand-in hangs
+ * from the canvas's top when the canvas starts lower, as an X11 HUD does
+ * under a top panel (XFCE's is 27 px), so the panel never covers it. */
+export function notchInCanvas(
+  geometry: Pick<
+    NativeHUDGeometry,
+    "notchInViewport" | "screen" | "canvas" | "menuBarHeight"
+  >,
+): Rect {
+  if (geometry.notchInViewport) return geometry.notchInViewport;
+  const { screen, canvas } = geometry;
+  const width = 200;
+  return {
+    x: screen.x + (screen.width - width) / 2 - canvas.x,
+    y: Math.max(screen.y, canvas.y) - canvas.y,
+    width,
+    height: geometry.menuBarHeight,
+  };
+}

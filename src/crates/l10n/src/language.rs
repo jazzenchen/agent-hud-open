@@ -17,10 +17,11 @@ pub enum Language {
     De,
     Es,
     PtBr,
+    Tr,
 }
 
 impl Language {
-    pub const ALL: [Language; 9] = [
+    pub const ALL: [Language; 10] = [
         Language::En,
         Language::ZhHans,
         Language::ZhHant,
@@ -30,6 +31,7 @@ impl Language {
         Language::De,
         Language::Es,
         Language::PtBr,
+        Language::Tr,
     ];
 
     /// The code settings, snapshots and catalogs use.
@@ -44,6 +46,7 @@ impl Language {
             Language::De => "de",
             Language::Es => "es",
             Language::PtBr => "pt-BR",
+            Language::Tr => "tr",
         }
     }
 
@@ -69,6 +72,7 @@ impl Language {
             "de" => Language::De,
             "es" => Language::Es,
             "pt" => Language::PtBr,
+            "tr" => Language::Tr,
             _ => return None,
         })
     }
@@ -113,12 +117,13 @@ impl Language {
             Language::De => include_str!("../../../packages/protocol/locales/de.json"),
             Language::Es => include_str!("../../../packages/protocol/locales/es.json"),
             Language::PtBr => include_str!("../../../packages/protocol/locales/pt-BR.json"),
+            Language::Tr => include_str!("../../../packages/protocol/locales/tr.json"),
         }
     }
 
     /// The language's catalog, read the first time it is asked for.
     pub(crate) fn catalog(self) -> &'static HashMap<String, String> {
-        static CATALOGS: [OnceLock<HashMap<String, String>>; 9] = [const { OnceLock::new() }; 9];
+        static CATALOGS: [OnceLock<HashMap<String, String>>; 10] = [const { OnceLock::new() }; 10];
         CATALOGS[self.index() as usize]
             .get_or_init(|| serde_json::from_str(self.source()).expect("checked-in locale catalog"))
     }

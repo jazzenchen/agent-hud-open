@@ -18,9 +18,6 @@ impl Messaging {
         if is_sub_agent(host.snapshot, caller) {
             return Ok(refused_as(reason::SUB_AGENT, &words::from_sub_agent(language)).into());
         }
-        if let Some(why) = self.reply_cannot_return(caller, arguments, language) {
-            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
-        }
         let reply_to = arguments["reply_to"].as_str().filter(|id| !id.is_empty());
         // Queued by default; a steer goes into the recipient's turn in progress.
         let steer = match arguments["delivery"].as_str() {
@@ -82,6 +79,16 @@ impl Messaging {
         if let Some(why) = check_text(text, language) {
             return Ok(refused_as(reason::INVALID, &why).into());
         }
+        // A reply to a sender that takes no messages is kept for it to pick
+        // up, not delivered.
+        if let Some(parent) = replied.as_ref().filter(|parent| parent.pick_up) {
+            if steer {
+                return Ok(refused_as(reason::UNSUPPORTED, &words::steer_reply(language)).into());
+            }
+            return Ok(self
+                .keep_reply(caller, parent, text, (host, extras), now)
+                .into());
+        }
         // A reply goes to the very session that sent its parent, in that
         // session's client; a `to` names a session of whichever client has it.
         let target = match (named, &replied) {
@@ -141,7 +148,7 @@ impl Messaging {
         // The person has these very words from here to there: a second try
         // is told so, and nothing more is sent or kept.
         if let Some(kept) = self.held_already(&sender, &recipient, text) {
-            return Ok(receipt(kept, true).into());
+            return Ok(receipt(kept, true, language).into());
         }
         // One whose recipient cannot take it now waits for the person, and
         // nothing is queued.
@@ -160,22 +167,16 @@ impl Messaging {
             barrier.get_or_insert_with(|| (reason::PASS_LIMIT, words::limit(language, limit)));
         }
         let id = message_id();
-        // A reply whose parent's sender is still in the turn that sent the
-        // parent goes into that turn: the turn waits for it, and a queued
-        // reply would wait for the turn to end. Agent HUD decides this, not
-        // the agent; should the turn end first, it is queued after all.
-        let into_waiting = !steer
-            && Provider::parse(client).is_some_and(Provider::takes_steer)
-            && replied
-                .as_ref()
-                .is_some_and(|parent| waits_for_reply(target, parent, client, to));
-        let steer = steer || into_waiting;
+        // A message the agent left queued that Agent HUD steers itself
+        // (`steers_itself`), and queues after all should that turn end first.
+        let itself = !steer && self.steers_itself(client, to, target, replied.as_ref(), language);
+        let steer = steer || itself;
         // Another agent's words never read as the user's in the middle of a
         // turn: a steer carries Agent HUD's label even under "Send as me".
-        let (form, ask) = self.shape(&caller.client, arguments, steer);
+        let (form, ask) = self.shape(arguments, steer);
         // A steer the agent chose itself ends with its own last line, which
         // asks for no reply, in place of the reply line.
-        let own_steer = steer && self.preferences.steer_on_own;
+        let own_steer = steer && self.preferences.steering == Steering::OnOwn;
         let from = sender.clone();
         let delivered = words::compose(
             language,
@@ -191,7 +192,7 @@ impl Messaging {
         // What is queued should the waiting turn end before it is steered,
         // or should the person send it later.
         let plain = delivered.clone();
-        let queued = into_waiting.then(|| delivered.clone());
+        let queued = itself.then(|| delivered.clone());
         let delivered = match (steer, own_steer) {
             (true, true) => {
                 words::steer_last_line(language, client, &id, words::steered(language, delivered))
@@ -219,6 +220,9 @@ impl Messaging {
             },
             expected_turn_id: None,
             model,
+            images: Vec::new(),
+            permission: None,
+            reasoning_effort: None,
         };
         let fallback = queued.map(|text| {
             let fingerprint = transcript::fingerprint(&text);
@@ -273,6 +277,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
+            pick_up: ask && !own_steer && !self.takes_replies(&caller.client),
         };
         if let Some((code, why)) = barrier {
             message.code = Some(code.into());
@@ -289,7 +294,7 @@ impl Messaging {
             if let Some(parent) = &settles {
                 self.journal.settle(parent, &message.id);
             }
-            let answer = receipt(&message, true);
+            let answer = receipt(&message, true, language);
             self.journal.add(message, text);
             return Ok(answer.into());
         }
@@ -310,16 +315,4 @@ impl Messaging {
             again: false,
         })))
     }
-}
-
-/// Whether `target`, the sender of the message `parent` that a reply
-/// answers, is still in the turn that sent it: running a turn that began no
-/// later than the message went out.
-fn waits_for_reply(target: &Value, parent: &Message, client: &str, to: &str) -> bool {
-    same_identity((&parent.from.client, &parent.from.session_id), (client, to))
-        && state(target) == "running"
-        && target["liveFacts"]["turnStartedAt"]
-            .as_str()
-            .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
-            .is_some_and(|began| began.timestamp_millis() <= parent.sent_at_ms)
 }

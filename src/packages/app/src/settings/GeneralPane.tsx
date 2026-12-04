@@ -21,6 +21,7 @@ import {
   type SettingsPaneProps,
 } from "./SettingsPrimitives";
 import { usePending } from "./use-pending";
+import { usesMacWords } from "../lib/host-os";
 
 const appearanceKeys = ["appearance", "appearanceFollowsScreen", "language"];
 const usageKeys = ["quotaDisplay"];
@@ -34,6 +35,7 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
       );
   }, []);
   const t = useT();
+  const mac = usesMacWords(snapshot);
   const { pending, error, run } = usePending();
   const [savedKey, setSavedKey] = useState("");
 
@@ -135,7 +137,7 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
           </Section>
         </Column>
         <Column>
-          <Section title={t("Startup & menu bar")}>
+          <Section title={mac ? t("Startup & menu bar") : t("Startup & tray")}>
             <ToggleRow
               title={t("Launch at login")}
               checked={login?.enabled ?? settings.launchAtLogin}
@@ -145,7 +147,7 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
             />
             {loginNote && <Notice tone="warning">{loginNote}</Notice>}
             <ToggleRow
-              title={t("Show menu bar icon")}
+              title={mac ? t("Show menu bar icon") : t("Show tray icon")}
               checked={settings.showMenuBarIcon !== false}
               change={setting("showMenuBarIcon")}
             />

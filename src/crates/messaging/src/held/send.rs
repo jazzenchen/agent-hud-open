@@ -115,6 +115,9 @@ impl Messaging {
         let now = message.sent_at_ms;
         let channel = provider(&message.to.client).queues_in_channel();
         let reason = message.reason.clone();
+        let parked = words::held_code(language, reason.as_deref())
+            .map(str::to_owned)
+            .or_else(|| message.code.clone());
         let reason = reason.map(|reason| words::held_because(language, reason));
         row.message = message;
         row.at_ms = now;
@@ -128,6 +131,7 @@ impl Messaging {
                 let why = reason.as_deref().unwrap_or_default();
                 row.message.reason = Some(words::held(language, why));
                 row.reason = reason;
+                row.code = parked;
                 false
             }
             "refused" | "uncertain" => {
@@ -136,12 +140,14 @@ impl Messaging {
                 row.message.reason = Some(words::held_unsure(language));
                 row.message.code = Some(undelivered::MAY_HAVE_RUN.into());
                 row.reason = row.message.reason.clone();
+                row.code = row.message.code.clone();
                 false
             }
             "queued" if channel => {
                 row.stage = Stage::Queued;
                 row.shown = draft.stuck.is_some();
                 row.reason = draft.stuck.clone();
+                row.code = row.message.code.clone();
                 true
             }
             _ => {

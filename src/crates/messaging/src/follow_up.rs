@@ -35,18 +35,19 @@ impl Messaging {
         if !self.preferences.enabled {
             return false;
         }
-        let replies = self.journal.replies();
         let mut due = Vec::new();
         let mut let_go = Vec::new();
         for message in self.journal.messages() {
             if !message.asked || message.follows.is_some() || message.replied_by.is_some() {
                 continue;
             }
-            let owed = !replies.contains(&message.id)
-                && !message.to.session_id.is_empty()
+            // A reply is followed up like any message once it asked (sent
+            // with `require_reply`); one that did not ask is skipped above,
+            // so two agents still do not answer each other without end.
+            let owed = !message.to.session_id.is_empty()
                 && !message.stands_still()
                 && self.allows(&message.to.client)
-                && self.takes_replies(&message.from.client);
+                && (message.pick_up || self.takes_replies(&message.from.client));
             if message.follow_up_due() {
                 let waited = now - message.ended_at_ms.unwrap_or(now);
                 if !owed || waited > FOLLOW_UP_LATEST_MS {
@@ -177,6 +178,9 @@ impl Messaging {
             },
             expected_turn_id: None,
             model: None,
+            images: Vec::new(),
+            permission: None,
+            reasoning_effort: None,
         };
         let record = Message {
             id: id.clone(),
@@ -204,6 +208,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: Some(message.id.clone()),
+            pick_up: message.pick_up,
         };
         deliver::Pending {
             work: deliver::Work::Send {

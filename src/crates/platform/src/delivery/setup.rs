@@ -18,7 +18,8 @@ impl StartConfig {
                 .unwrap_or_else(|| home.join(".codex")),
             claude_executable: crate::client_executable("claude"),
             codex_executable: crate::client_executable("codex"),
-            antigravity_executable: crate::client_executable("agy"),
+            // Looked for at each use instead (`SessionStarts::agy`).
+            antigravity_executable: None,
             claude_desktop: false,
             codex_desktop: false,
             task_root: home.join(".agenthud").join("sessions"),

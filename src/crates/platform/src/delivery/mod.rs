@@ -23,6 +23,7 @@ mod starts;
 mod take_back;
 mod targets;
 pub mod undelivered;
+pub mod uploads;
 // What sending and starting need from the operating system: private files
 // and folders, where apps and command lines are installed, and how a client
 // link opens. macOS and Linux share `unix.rs`.
@@ -53,11 +54,13 @@ pub use deepseek::DeepSeekChannel;
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
+pub use sending::MessageChoices;
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
 pub use starts::{
-    ClaudeMove, HandoffCheck, SessionStarts, StartConfig, StartOffer, StartReceipt, StartRequest,
+    installed_agy, AppChoices, ClaudeMove, ClientChoices, HandoffCheck, KeptRefusal,
+    PermissionLevel, SessionStarts, StartApp, StartConfig, StartOffer, StartReceipt, StartRequest,
 };
 use std::{
     collections::HashMap,
@@ -112,6 +115,9 @@ pub const DEEPSEEK_MESSAGES_OFF: &str =
 /// Why a steer that names no turn was refused: the session has no turn in
 /// progress, so nothing was sent.
 pub const NO_TURN_TO_STEER: &str = "No turn is in progress to steer";
+/// Why a Codex start found nothing to take it: no desktop app, and the
+/// shared background daemon an interactive `codex` starts is not running.
+pub const NO_CODEX_DAEMON: &str = "Codex's background app-server is not running";
 
 pub use agent_hud_agents::access::{route, Access, Basis, By, Closed, Route, Use, Why};
 use asked::{check_open, closed_entirely, closed_for_all, closed_notice};
@@ -180,6 +186,25 @@ pub struct SendRequest {
     /// one with a message do (`models::per_message`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// The thinking level the session runs at from these words on, where
+    /// the route this message takes applies one (`LocalClients::message_choices`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+    /// A permission level the client offers (`SessionStarts::permission_levels`),
+    /// from these words on, where the route applies one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<String>,
+    /// Pictures that go with the words, as files on this computer, where the
+    /// route takes them as pictures; their paths are in `text` too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<PathBuf>,
+}
+impl SendRequest {
+    /// Whether it names a thinking level or permission level, which only some
+    /// routes apply (`LocalClients::message_choices`).
+    pub fn sets_session(&self) -> bool {
+        self.reasoning_effort.is_some() || self.permission.is_some()
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

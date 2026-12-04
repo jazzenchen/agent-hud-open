@@ -10,10 +10,11 @@ pub fn model_per_message(language: Language, client: &str) -> String {
     )
 }
 /// A new session of this client cannot start in a named model here: its
-/// desktop app runs the first message in the model chosen there (Codex).
+/// desktop app runs it in the model chosen there (Codex from the first
+/// message, Claude Code once the app takes the session in).
 pub fn model_at_start(language: Language, client: &str) -> String {
     fill(
-        &tr_in(language, "{{client}}'s desktop app runs a new session's first message in the model chosen in the app, so a start here cannot name one. Leave model out."),
+        &tr_in(language, "{{client}}'s desktop app runs a new session in the model chosen in the app, so a start here cannot name one. Leave model out."),
         &[("client", &super::client(client))],
     )
 }

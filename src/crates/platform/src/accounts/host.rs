@@ -202,6 +202,9 @@ impl Host for AccountContext {
     fn executable(&self, name: &str) -> Option<PathBuf> {
         crate::os::find_engine(&self.home, &self.env, name)
     }
+    fn executables(&self, name: &str) -> Vec<PathBuf> {
+        crate::os::find_engines(&self.home, &self.env, name)
+    }
     fn start_engine(&self, start: &EngineStart) -> Result<Box<dyn Engine>, String> {
         Ok(Box::new(engine::Engine::start(
             self,

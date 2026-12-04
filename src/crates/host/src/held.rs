@@ -14,9 +14,15 @@ pub(crate) async fn held_request(
     method: String,
     params: Value,
 ) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || answer(&app, &method, &params))
+    let answered = tauri::async_runtime::spawn_blocking(move || answer(&app, &method, &params))
         .await
-        .map_err(|_| "The message bubble's work stopped".to_owned())?
+        .map_err(|_| "The message bubble's work stopped".to_owned())
+        .and_then(|answer| answer);
+    // The bubble tells the person only that it didn't work; why is kept here.
+    if let Err(error) = &answered {
+        eprintln!("Agent HUD message bubble: {error}");
+    }
+    answered
 }
 
 fn answer(app: &tauri::AppHandle, method: &str, params: &Value) -> Result<Value, String> {

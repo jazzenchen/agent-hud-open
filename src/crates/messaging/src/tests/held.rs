@@ -130,8 +130,18 @@ fn a_message_past_the_limit_waits_and_the_person_sends_it_once() {
     assert_eq!(shown[0]["text"], "Two nits");
     assert_eq!(shown[0]["sentAtMs"], json!(SENT));
     assert_eq!(shown[0]["from"]["client"], "codex");
+    // The bubble names the sending session, not only its client.
+    assert!(
+        shown[0]["from"]["title"]
+            .as_str()
+            .is_some_and(|title| !title.is_empty()),
+        "{}",
+        shown[0]
+    );
     assert_eq!(shown[0]["to"]["sessionId"], CLAUDE);
-    assert!(shown[0]["reason"].as_str().unwrap().contains("1 times"));
+    // The screen gets a code to word, never its sender's reason.
+    assert_eq!(shown[0]["code"], "passLimit");
+    assert!(shown[0].get("reason").is_none(), "{}", shown[0]);
     assert_eq!(shown[0]["actions"], json!(["queue", "open", "cancel"]));
     assert_eq!(world.last_flight().held.as_deref(), Some(&*id));
 
@@ -171,10 +181,7 @@ fn a_send_cut_short_before_it_was_made_is_offered_again() {
     assert!(world.act(&id, "queue", SENT).is_err(), "not before a look");
     world.maintain(SENT + 5 * SECOND);
     assert_eq!(world.stage(&id), Some(Stage::Parked));
-    assert!(world.shown()[0]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("Nothing went in"));
+    assert_eq!(world.shown()[0]["code"], "macProblem");
     world.act(&id, "queue", SENT + 6 * SECOND).unwrap();
     let folder = world.channel.join(format!("prompts/{CLAUDE}"));
     assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1);
@@ -385,7 +392,7 @@ fn a_send_that_timed_out_may_have_gone_in_and_is_never_sent_again() {
     let id = sent["id"].as_str().unwrap().to_owned();
     assert_eq!(world.record(&id).state, "uncertain");
     let shown = world.shown();
-    assert_eq!(shown[0]["reason"], json!(reason));
+    assert_eq!(shown[0]["code"], "mayHaveRun");
     assert_eq!(shown[0]["actions"], json!(["open", "dismiss"]));
     assert!(world.act(&id, "queue", SENT).is_err());
     assert_eq!(world.codex.0.lock().unwrap().len(), 1);
@@ -422,8 +429,7 @@ fn a_cancel_that_comes_too_late_says_so() {
     world.act(&id, "cancel", SENT).unwrap();
     let shown = world.shown();
     assert_eq!(shown[0]["stage"], "tooLate", "or it would look cancelled");
-    let late = shown[0]["reason"].as_str().unwrap();
-    assert!(late.contains("already taken"), "{late}");
+    assert_eq!(shown[0]["code"], "taken");
     assert_eq!(shown[0]["actions"], json!(["open", "dismiss"]));
     assert_ne!(world.record(&id).state, "cancelled");
     world.act(&id, "dismiss", SENT).unwrap();
@@ -652,8 +658,7 @@ fn a_steer_that_found_no_turn_waits_again() {
     world.act(&id, "steer", SENT).unwrap();
     plugin.join().unwrap();
     assert_eq!(world.stage(&id), Some(Stage::Parked));
-    let reason = world.shown()[0]["reason"].clone();
-    assert!(reason.as_str().unwrap().contains("none was running"));
+    assert_eq!(world.shown()[0]["code"], "noTurn");
     world.act(&id, "queue", SENT).unwrap();
     let queued = world.harness_prompt(&format!("{id}-2"));
     let left: Value = serde_json::from_slice(&std::fs::read(queued).unwrap()).unwrap();
@@ -723,9 +728,32 @@ fn a_sender_is_told_once_what_the_person_decided() {
     let list = world.call(Some(("claude", CLAUDE)), "list_sent_messages", json!({}));
     assert_eq!(list["count"], 2, "{list}");
     assert_eq!(list["messages"][0]["state"], "cancelled");
+    // A cancelled one says why.
+    assert_eq!(
+        list["messages"][0]["reason"],
+        "The user cancelled it in Agent HUD, so it was not delivered.",
+        "{list}"
+    );
     assert!(world.messaging.held.rows().is_empty());
+    // Nothing else waits, but the look goes on until it reads that the
+    // notice was taken: it does not stay queued in the record.
+    let notice = &notices[0].id;
+    assert_eq!(
+        world.messaging.journal.find(notice).unwrap().state,
+        "queued"
+    );
+    assert!(
+        world.messaging.waiting(),
+        "the notice's delivery is still to read"
+    );
     // The turn it began is no word of the person's: the next pass is 2.
-    world.plugin_began(CLAUDE, &notices[0].id);
+    world.plugin_began(CLAUDE, notice);
+    world.maintain(SENT + 35 * SECOND);
+    assert_eq!(
+        world.messaging.journal.find(notice).unwrap().state,
+        "started"
+    );
+    assert!(!world.messaging.waiting(), "nothing is left to read");
     world.transcripts.prompt(CLAUDE, "c1", &words);
     let next = world.send(("claude", CLAUDE), CODEX, "Then you do it");
     assert_eq!(next["pass"], 2, "{next}");

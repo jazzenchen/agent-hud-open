@@ -38,6 +38,12 @@ mod legacy_preferences;
 pub(crate) fn legacy_preferences() -> Option<serde_json::Value> {
     legacy_preferences::read()
 }
+/// `text` as this file system compares folder names: plain text, with no
+/// trailing separator. Letter case is kept: a case-sensitive volume keeps two
+/// folders apart that differ in case only.
+pub(crate) fn comparable_folder(text: &str) -> String {
+    text.trim_end_matches('/').to_owned()
+}
 pub(crate) const VALIDATION: &str = "macos-live-verified";
 pub(crate) const PORTABLE_VALIDATION: &str = "live-verified";
 /// The operating system whose facts the agents' descriptors give here.
@@ -274,6 +280,12 @@ pub(crate) fn open_url_in_app(bundle_id: &str, url: &str) -> bool {
         &[std::ffi::OsStr::new(bundle_id), std::ffi::OsStr::new(url)],
     )
     .is_ok()
+}
+
+/// A DeepSeek Harness link opens as any other here: one Harness app is
+/// known on this host, so the host with the session open needs no choosing.
+pub(crate) fn open_harness_url(url: &str, _host: Option<u32>) -> Result<(), String> {
+    open_session_url(url)
 }
 
 pub(crate) fn open_session_url(url: &str) -> Result<(), String> {

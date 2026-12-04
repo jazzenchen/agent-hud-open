@@ -25,7 +25,7 @@ fn strip_width(
     match mode {
         Mode::Notch => notch_width,
         Mode::Simple => {
-            let size = screen.number("simpleSize").clamp(20.0, 60.0);
+            let size = screen.number("simpleSize").clamp(12.0, 60.0);
             let style = screen.simple_style();
             let rings = matches!(style, "rings" | "segments");
             let numbers = screen.shows_numbers();

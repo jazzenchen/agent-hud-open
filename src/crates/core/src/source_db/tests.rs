@@ -1069,3 +1069,103 @@ fn devin_sessions_take_their_client_from_the_hooks_and_count_once() {
     assert!(unknown["client"].is_null(), "{unknown}");
     assert_eq!(unknown["origins"]["latest"], "others:devin");
 }
+
+/// A client that touches its database without adding to it leaves its
+/// sessions' rows and the meter view as they are, and a new call has the view
+/// read that session again alone: neither rebuilds it from the whole ledger
+/// (Antigravity rewrote the write-ahead logs of 67 conversations every few
+/// seconds, and each pass read a month of every log's usage again).
+#[test]
+fn a_database_read_again_with_nothing_new_keeps_its_sessions_and_the_meter_view() {
+    let root = tempfile::tempdir().unwrap();
+    let state = root.path().join("session-state");
+    let session = state.join("c1");
+    std::fs::create_dir_all(&session).unwrap();
+    let at = chrono::Utc::now() - chrono::Duration::minutes(5);
+    let stamp = |seconds: i64| (at + chrono::Duration::seconds(seconds)).to_rfc3339();
+    let log = session.join("events.jsonl");
+    std::fs::write(
+        &log,
+        format!(
+            "{}\n",
+            json!({"type":"session.start","id":"e1","timestamp":stamp(0),"data":{"context":{"cwd":"/w/repo"}}}),
+        ),
+    )
+    .unwrap();
+    let store = root.path().join("session-store.db");
+    let db = Connection::open(&store).unwrap();
+    db.execute_batch(
+        "CREATE TABLE sessions(id TEXT PRIMARY KEY,cwd TEXT,created_at TEXT);
+         CREATE TABLE assistant_usage_events(id INTEGER PRIMARY KEY AUTOINCREMENT,
+           session_id TEXT,turn_index INTEGER,model TEXT,copilot_usage_model TEXT,
+           input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,
+           cache_write_tokens INTEGER,reasoning_tokens INTEGER,total_nano_aiu INTEGER,
+           duration_ms INTEGER,created_at TEXT);",
+    )
+    .unwrap();
+    let row = |seconds: i64, input: i64| {
+        db.execute(
+            "INSERT INTO assistant_usage_events(session_id,turn_index,model,input_tokens,
+               output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,duration_ms,
+               created_at) VALUES('c1',0,'gpt-5',?1,100,0,0,0,1500,?2)",
+            params![input, stamp(seconds)],
+        )
+        .unwrap();
+    };
+    row(1, 1_000);
+    let roots = || {
+        [state.as_path(), store.as_path()]
+            .map(|path| SourceRoot {
+                path: path.to_path_buf(),
+                provider: "copilot",
+            })
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    let hud = root.path().join("hud");
+    let mut backend = AgentHudCore::new(roots(), hud.clone());
+    assert_eq!(refresh(&mut backend)["totals"]["total"], 1_100);
+    let written = |backend: &AgentHudCore| -> i64 {
+        backend
+            .database
+            .as_ref()
+            .unwrap()
+            .query_row(
+                "SELECT updated_at_ms FROM ingestion_logs WHERE path=?1",
+                [log.to_string_lossy()],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let synced = |backend: &AgentHudCore| backend.last_synced_at_ms;
+    let (first, cursor) = (written(&backend), synced(&backend));
+    assert!(backend.meters.view.is_some() && backend.usage_projection.is_some());
+
+    // The file changes and its sessions do not.
+    db.execute_batch("PRAGMA user_version=7").unwrap();
+    backend.file_changes(None);
+    backend.collect();
+    assert!(synced(&backend) > cursor, "the database was read again");
+    assert_eq!(written(&backend), first, "the session's row stays");
+    assert!(backend.meters.view.is_some() && backend.meters.changes.is_empty());
+    assert!(backend.usage_projection.is_some());
+
+    // A new call: the view stays and reads this session again.
+    row(2, 2_000);
+    backend.file_changes(None);
+    backend.collect();
+    assert!(written(&backend) > first);
+    assert!(backend.meters.view.is_some());
+    assert_eq!(
+        backend.meters.changes.iter().collect::<Vec<_>>(),
+        [&log.to_string_lossy().into_owned()]
+    );
+    let total = refresh(&mut backend)["totals"]["total"].clone();
+    assert_eq!(total, 3_200);
+    let calls = timed_calls(&backend);
+    // The same as a start that reads the whole ledger.
+    drop(backend);
+    let mut fresh = AgentHudCore::new(roots(), hud);
+    assert_eq!(refresh(&mut fresh)["totals"]["total"], total);
+    assert_eq!(timed_calls(&fresh), calls);
+}

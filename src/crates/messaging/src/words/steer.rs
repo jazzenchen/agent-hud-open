@@ -59,7 +59,7 @@ pub fn steer_closed(language: Language, client: &str) -> String {
 /// desktop app no longer listens where a steer goes (#178). Said in
 /// list_sessions and when a steer is refused.
 pub fn steer_codex_unanswered(language: Language) -> String {
-    tr_in(language, "This Codex app does not take a steer, so nothing goes into the turn in progress. Send it with delivery queue to have it taken as the next turn.")
+    tr_in(language, "Nothing open for this Codex session takes a steer, so nothing goes into a turn in progress. Send it with delivery queue to have it taken as the next turn.")
 }
 /// A session waiting on an approval or a question reads no steer until it
 /// is answered.

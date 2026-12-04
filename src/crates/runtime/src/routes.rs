@@ -2,7 +2,10 @@
 //! from the saved choice to everything that follows it.
 use crate::Runtime;
 use agent_hud_core::AgentHudCore;
-use agent_hud_platform::{client_features, clients, delivery::route};
+use agent_hud_platform::{
+    client_features, clients,
+    delivery::{self, route},
+};
 use serde_json::{json, Value};
 use std::sync::PoisonError;
 
@@ -18,14 +21,37 @@ pub(crate) fn follow(core: &mut AgentHudCore) {
     );
 }
 
-/// What turning a route on says first, with the version that stands for it.
-pub(crate) fn notice(params: &Value) -> Result<Value, String> {
-    let route = params["agent"]
+fn asked(params: &Value) -> Result<&'static route::Route, String> {
+    params["agent"]
         .as_str()
         .zip(params["route"].as_str())
         .and_then(|(agent, id)| route::find(agent, id))
-        .ok_or("This agent has no such route")?;
-    Ok(json!({"version": route.version, "parts": (route.notice)()}))
+        .ok_or_else(|| "This agent has no such route".into())
+}
+
+/// What turning a route on says first, with the version that stands for it,
+/// and whether the command line it runs is installed.
+pub(crate) fn notice(params: &Value) -> Result<Value, String> {
+    let route = asked(params)?;
+    Ok(json!({"version": route.version, "parts": (route.notice)(), "program": program_of(route)}))
+}
+
+/// Whether the command line a route runs is installed, looked for now, so
+/// Settings can say so as soon as it is: null for a route that runs none.
+pub(crate) fn program(params: &Value) -> Result<Value, String> {
+    asked(params).map(program_of)
+}
+
+/// Only whether it was found, never where: the path names the person.
+fn program_of(route: &route::Route) -> Value {
+    if (route.agent, route.id) != ("antigravity", "agy") {
+        return Value::Null;
+    }
+    let found = crate::home_directory()
+        .ok()
+        .and_then(|home| delivery::installed_agy(&delivery::StartConfig::find(&home)))
+        .is_some();
+    json!({"name": "agy", "found": found, "install": "https://antigravity.google/docs/cli/install"})
 }
 
 impl Runtime {

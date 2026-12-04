@@ -21,3 +21,25 @@ fn a_kept_folder_is_offered_to_codex_wherever_it_is() {
     );
     assert!(folders(&offers, Provider::Claude).is_empty());
 }
+
+#[test]
+fn a_codex_start_with_no_codex_running_says_so() {
+    // No desktop app, and no daemon listens on Codex's control socket.
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&[]);
+    let receipt = starts
+        .start(StartRequest {
+            provider: Provider::Codex,
+            folder: String::new(),
+            ..fixture.request()
+        })
+        .unwrap();
+    assert_eq!(receipt.state, "rejected");
+    let reason = receipt.reason.unwrap();
+    assert!(
+        reason.contains(crate::delivery::NO_CODEX_DAEMON),
+        "{reason}"
+    );
+    assert!(!reason.contains("socket"), "{reason}");
+}

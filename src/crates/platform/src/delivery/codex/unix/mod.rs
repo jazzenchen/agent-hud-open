@@ -10,6 +10,10 @@ use std::path::Path;
 mod daemon;
 mod tui;
 
+/// Why a message that names a model, thinking level or permission level was
+/// not sent: only a Codex in a terminal takes them with a message.
+pub(crate) const CHOICES_IN_A_TERMINAL: &str =
+    "Only a Codex session open in a terminal takes a model, thinking or permission level with a message";
 /// Agent HUD sends to Codex on this host.
 pub(crate) const SUPPORTED: bool = true;
 /// A new thread can start in a named model: the shared CLI daemon runs its
@@ -39,6 +43,11 @@ pub(super) fn steer_owner(data: &Path) -> bool {
         .is_ok()
 }
 
+/// Whether a Codex in a terminal has `thread` loaded now (`tui::attached`).
+pub(super) fn takes_choices(data: &Path, thread: &str) -> bool {
+    valid_uuid(thread) && tui::attached(data, thread, Duration::from_millis(1500))
+}
+
 pub(super) fn deliver(
     data: &Path,
     target: &SessionTarget,
@@ -52,6 +61,15 @@ pub(super) fn deliver(
         .ok_or_else(|| Failure::Unavailable("Known target has no Codex thread identity".into()))?;
     if !valid_uuid(thread) {
         return Err(Failure::InvalidInput("Codex thread identity".into()));
+    }
+    // A model, thinking level or permission level goes only into a thread a
+    // Codex in a terminal has loaded, whose turn takes them; the desktop app
+    // and the queue would run the words in their own.
+    if request.model.is_some() || request.sets_session() {
+        return match tui::cli(data, target, request, thread, timeout) {
+            Err(Failure::Unavailable(_)) => Err(Failure::Unsupported(CHOICES_IN_A_TERMINAL.into())),
+            result => result,
+        };
     }
     if request.operation == Operation::Enqueue {
         return enqueue(data, target, request, thread, timeout, queue);
@@ -138,10 +156,15 @@ fn create_cli(
     message_id: &str,
     timeout: Duration,
 ) -> Result<StartReceipt> {
-    let mut connection = Cli::connect(
+    // Nothing listens: no Codex has started the daemon since the computer
+    // did. Said as that, not as the socket the connection was refused on.
+    let mut connection = match Cli::connect(
         &data.join("app-server-control/app-server-control.sock"),
         timeout,
-    )?;
+    ) {
+        Err(Failure::Unavailable(_)) => return Err(Failure::Unavailable(NO_CODEX_DAEMON.into())),
+        connected => connected?,
+    };
     let value = connection.request("thread/start", super::thread_start(folder, request), true)?;
     let thread = value["thread"]["id"]
         .as_str()

@@ -44,7 +44,9 @@ impl Messaging {
                 "from": {"client": from.client, "title": from.title},
                 "to": {"client": to.client, "title": to.title, "sessionId": to.session_id},
                 "text": row.text.chars().take(SHOWN_TEXT).collect::<String>(),
-                "reason": row.reason,
+                // Why it waits, for the person's screen to word; the
+                // reason is its sender's, never shown.
+                "code": row.shown_code(),
                 "stage": row.stage,
                 "actions": self.actions(row, host, &extras, &loaded),
             })
@@ -135,11 +137,11 @@ impl Messaging {
                 Ok(HeldStep::Done)
             }
             ("cancel", Stage::Parked) => {
-                self.decided(&row, Outcome::Cancelled, now);
+                self.decided(&row, Outcome::Cancelled, language, now);
                 Ok(HeldStep::Done)
             }
             ("dismiss", Stage::Unsure) => {
-                self.decided(&row, Outcome::Unsure, now);
+                self.decided(&row, Outcome::Unsure, language, now);
                 Ok(HeldStep::Done)
             }
             ("dismiss", Stage::TooLate) => {
@@ -167,7 +169,7 @@ impl Messaging {
             .take_back(provider, session, request, SystemTime::now());
         match taken {
             Ok(delivery::TakenBack::Yes | delivery::TakenBack::Refused(_)) => {
-                self.decided(&row, Outcome::Cancelled, now);
+                self.decided(&row, Outcome::Cancelled, language, now);
                 Ok(())
             }
             Ok(delivery::TakenBack::No) => {
@@ -194,10 +196,13 @@ impl Messaging {
     }
 
     /// Lets a message go as the person decided, and notes it for its sender.
-    fn decided(&mut self, row: &Held, outcome: Outcome, now: i64) {
+    /// A cancelled one says why wherever its sender looks (`get_replies`,
+    /// `list_sent_messages`).
+    fn decided(&mut self, row: &Held, outcome: Outcome, language: Language, now: i64) {
         if outcome == Outcome::Cancelled {
             let code = Some(undelivered::CANCELLED);
-            self.journal.mark(&row.message.id, "cancelled", None, code);
+            let why = Some(words::held_cancelled(language));
+            self.journal.mark(&row.message.id, "cancelled", why, code);
         }
         self.held.remove(&row.message.id);
         self.tell(&row.message, outcome, now);

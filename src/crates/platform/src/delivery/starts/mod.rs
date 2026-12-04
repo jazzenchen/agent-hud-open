@@ -15,6 +15,7 @@ use std::{
 
 mod acp;
 mod antigravity_cli;
+mod choices;
 mod clients;
 // Only Windows has a Desktop project catalog on this start route.
 #[cfg(windows)]
@@ -30,10 +31,14 @@ mod runs;
 mod start;
 mod trust;
 mod workspaces;
+pub use antigravity_cli::installed_agy;
+pub use choices::{AppChoices, ClientChoices, PermissionLevel};
+use commands::client_environment;
 pub(super) use commands::environment;
 pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
+pub use offers::KeptRefusal;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +48,9 @@ pub struct StartConfig {
     pub codex_data: PathBuf,
     pub claude_executable: Option<PathBuf>,
     pub codex_executable: Option<PathBuf>,
+    /// Antigravity's command line when it is fixed, as in tests; None, as
+    /// [`StartConfig::find`] leaves it, has it looked for at each use, so one
+    /// installed after launch is found.
     #[serde(default)]
     pub antigravity_executable: Option<PathBuf>,
     /// Not read by starts, which look for the desktop apps on disk at every
@@ -90,12 +98,40 @@ pub struct StartRequest {
     /// An effort from the selected model, when the start route supports it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<String>,
+    /// Where the session runs, where the client has both and the person
+    /// chose (`StartOffer::apps`); none leaves the offer's `app`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<StartApp>,
+    /// One of the permission levels the client offers this start
+    /// (`SessionStarts::permission_levels`); none leaves the client's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<String>,
+}
+/// Where a new session runs: the client's command line, or its desktop app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartApp {
+    Cli,
+    Desktop,
+}
+impl StartApp {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cli => "cli",
+            Self::Desktop => "desktop",
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartOffer {
     pub provider: Provider,
+    /// Where a start that names no app runs: `desktop` or `cli`.
     pub app: String,
+    /// Where a start may run, when the client has both its command line and
+    /// its desktop app here: `["cli","desktop"]`. Empty where only `app` can.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apps: Vec<String>,
     pub folders: Vec<String>,
     pub without_folder: bool,
 }
@@ -224,10 +260,7 @@ impl SessionStarts {
     /// The environment a started client sees: this app's own, with the
     /// configured variables and the command folders on its `PATH`.
     fn client_environment(&self) -> HashMap<String, String> {
-        std::env::vars()
-            .filter(|(key, _)| !host::is_path_key(key))
-            .chain(environment(&self.config))
-            .collect()
+        client_environment(&self.config)
     }
     fn executable(&self, provider: Provider) -> Option<&Path> {
         match provider {

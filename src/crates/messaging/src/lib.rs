@@ -27,12 +27,14 @@ mod maintain;
 mod models;
 mod outcome;
 mod pass;
+mod pick_up;
 mod preferences;
 mod send;
 mod sender_commit;
 mod sent;
 mod snapshot;
 mod start;
+mod steer_itself;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -45,7 +47,8 @@ pub use deliver::{Delivered, Pending, Step};
 pub use exchanges::{reason, Exchange, Exchanges};
 pub use held::{HeldStep, HELD};
 pub use journal::Party;
-pub use preferences::{Preferences, Replies, DEFAULT_LIMIT};
+pub use pick_up::{replies_settled, replies_wait, MOST_WAIT_S};
+pub use preferences::{Preferences, Replies, Steering, DEFAULT_LIMIT};
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
 pub use user::{UserTarget, USER_CLIENTS};
@@ -165,6 +168,8 @@ pub struct Messaging {
     /// senders are still to be told.
     held: HeldStore,
     told: ToldStore,
+    /// Replies kept for senders that take no messages (`pick_up`).
+    kept: pick_up::Kept,
 }
 
 impl Messaging {
@@ -191,6 +196,7 @@ impl Messaging {
             wakes: Default::default(),
             held: HeldStore::load(directory.join("messaging/held")),
             told: ToldStore::load(directory.join("messaging/told.json")),
+            kept: Default::default(),
         }
     }
 
@@ -228,13 +234,26 @@ impl Messaging {
                 host,
             )));
         }
+        if name == "get_replies" {
+            return Ok(Prepared::Answer(self.get_replies(
+                caller.as_ref(),
+                arguments,
+                host,
+                now,
+            )));
+        }
         if let Some(call) = call.filter(|_| matches!(name, "send_message" | "start_session")) {
             if self.given_up.iter().any(|given_up| given_up == call) {
                 return Err(GAVE_UP.into());
             }
             // The same call again: what it sent the first time, sent once.
             if let Some(message) = self.journal.by_call(call) {
-                return Ok(Prepared::Answer(receipt(message, self.waits(message))));
+                let language = language(host.snapshot);
+                return Ok(Prepared::Answer(receipt(
+                    message,
+                    self.waits(message),
+                    language,
+                )));
             }
         }
         let extras = self.live_extras(host);

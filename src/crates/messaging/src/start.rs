@@ -30,9 +30,6 @@ impl Messaging {
         if client == "deepseek" && !self.preferences.deepseek {
             return Ok(refused_as(MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF).into());
         }
-        if let Some(why) = self.reply_cannot_return(caller, arguments, language) {
-            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
-        }
         if let Some(why) = check_text(text, language) {
             return Ok(refused_as(reason::INVALID, &why).into());
         }
@@ -73,24 +70,31 @@ impl Messaging {
             };
             return Ok(refused_as(reason::CANNOT_START, &why).into());
         };
-        let folder = match arguments["folder"].as_str() {
+        let asked = match arguments["folder"].as_str() {
             Some(folder) => folder.to_owned(),
             None => find_in(host.snapshot, &caller.client, &caller.session_id)
                 .and_then(|session| session["cwd"].as_str())
                 .and_then(|cwd| self.starts.offered_folder(cwd))
                 .unwrap_or_default(),
         };
+        // The caller's client may spell an offered folder another way: the real
+        // path behind a directory junction, another letter case, or a trailing
+        // separator. Start in the offered spelling, which is the one the client
+        // being started knows.
+        let known = self.starts.offered_named(&asked, &offer.folders);
+        let folder = known.clone().unwrap_or_else(|| asked.clone());
         let offered = if folder.is_empty() {
             offer.without_folder
         } else {
-            offer.folders.contains(&folder)
+            known.is_some()
         };
         if !offered {
-            return Ok(refused_as(
-                reason::CANNOT_START,
-                &words::folder(language, &folder, &offer.folders),
-            )
-            .into());
+            let kept = &self.preferences.start_folders;
+            let why = match self.starts.kept_refusal(provider, kept, &asked) {
+                Some(why) => words::kept_folder(language, client, &asked, why, &offer.folders),
+                None => words::folder(language, &asked, &offer.folders),
+            };
+            return Ok(refused_as(reason::CANNOT_START, &why).into());
         }
         let (chain, count) = self.next_pass(caller, host, None);
         let sender = party(host.snapshot, &caller.client, &caller.session_id);
@@ -108,7 +112,7 @@ impl Messaging {
             return Ok(refused_as(reason::PASS_LIMIT, &words::limit(language, limit)).into());
         }
         let id = message_id();
-        let (form, ask) = self.shape(&caller.client, arguments, false);
+        let (form, ask) = self.shape(arguments, false);
         let from = party(host.snapshot, &caller.client, &caller.session_id);
         let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();
@@ -120,6 +124,8 @@ impl Messaging {
             title: Some(text.to_owned()),
             model,
             reasoning_effort,
+            app: None,
+            permission: None,
         };
         let message = Message {
             id: id.clone(),
@@ -147,6 +153,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
+            pick_up: ask && !self.takes_replies(&caller.client),
         };
         Ok(Prepared::Deliver(Box::new(Pending {
             work: Work::Start {

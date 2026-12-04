@@ -34,10 +34,7 @@ impl Messaging {
         changed |= self.fly_answers(host, now);
         changed |= self.follow_ups(host, now, &mut planned);
         for message in self.journal.messages_mut() {
-            if message.kind != Kind::Send
-                || !Provider::parse(&message.to.client).is_some_and(Provider::queues_in_channel)
-                || !matches!(message.state.as_str(), "queued" | "taken")
-            {
+            if !message.capture_due() {
                 continue;
             }
             if let Ok(Some(receipt)) = clients.receipt(

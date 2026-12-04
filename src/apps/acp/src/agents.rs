@@ -10,7 +10,7 @@ use crate::{
     events::{Asks, Events, Reply},
     link::{Connector, Link},
     v1, v2,
-    wire::{AcpError, AgentCommand, Event},
+    wire::{AcpError, AgentCommand, Event, SessionOption},
 };
 use futures::{
     channel::{mpsc, oneshot},
@@ -37,6 +37,7 @@ pub enum Job {
     Start {
         folder: PathBuf,
         text: String,
+        options: Vec<SessionOption>,
         reply: Reply,
     },
     /// `text` into the existing `session`; replied to once the agent took
@@ -130,6 +131,7 @@ impl Agents {
         command: AgentCommand,
         folder: PathBuf,
         text: String,
+        options: Vec<SessionOption>,
         reply: Reply,
     ) {
         let mut state = self.lock();
@@ -139,6 +141,7 @@ impl Agents {
         let job = Job::Start {
             folder,
             text,
+            options,
             reply,
         };
         let _ = process.jobs.unbounded_send(job);

@@ -548,3 +548,36 @@ fn an_order_given_up_while_its_stale_session_reopens_fails() {
     assert!(!saw(&fake, "prompt session_old hi"));
     app.stop().unwrap();
 }
+
+/// A new session's options are set before its first prompt, in order; one
+/// the agent turns down stops the start before its words go.
+#[test]
+fn a_new_sessions_options_are_set_before_its_first_prompt() {
+    use crate::wire::SessionOption;
+    let option = |id: &str, value: &str| SessionOption {
+        id: id.into(),
+        value: value.into(),
+    };
+    let fake = agent(false);
+    let app = drive(&fake, LONG);
+    let options = vec![option("model", "k3"), option("mode", "plan")];
+    let started = app.try_start_with(kimi(), "one", options).unwrap();
+    assert_eq!(started.as_deref(), Some("session_1"));
+    closed(&fake, 1);
+    let log = asked(&fake);
+    assert_eq!(
+        log[..3],
+        [
+            "new session_1",
+            "set session_1 model k3",
+            "set session_1 mode plan"
+        ]
+    );
+    assert!(log[3].starts_with("prompt session_1"), "{log:?}");
+
+    let refused = app.try_start_with(kimi(), "two", vec![option("mode", "refused")]);
+    assert!(matches!(refused, Err(AcpError::Failed(_))), "{refused:?}");
+    assert!(!asked(&fake)
+        .iter()
+        .any(|line| line.starts_with("prompt session_2")));
+}

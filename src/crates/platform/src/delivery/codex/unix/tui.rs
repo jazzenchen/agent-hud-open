@@ -4,6 +4,17 @@
 use super::*;
 use std::net::{SocketAddr, TcpStream};
 
+/// Whether a Codex in a terminal has `thread` loaded now, its listener alive:
+/// a message to it may name a model, thinking and permission level.
+pub(crate) fn attached(data: &Path, thread: &str, timeout: Duration) -> bool {
+    Cli::connect(
+        &data.join("app-server-control/app-server-control.sock"),
+        timeout,
+    )
+    .and_then(|mut connection| attach(&mut connection, thread))
+    .is_ok()
+}
+
 pub(super) fn cli(
     data: &Path,
     target: &SessionTarget,
@@ -15,8 +26,96 @@ pub(super) fn cli(
         &data.join("app-server-control/app-server-control.sock"),
         timeout,
     )?;
-    let input = json!([{"type":"text","text":request.text,"text_elements":[]}]);
+    let input = super::super::turn_input(request);
     let message_id = format!("agent-hud:{}", request.request_id);
+    attach(&mut connection, thread)?;
+    let mut selected = request.operation;
+    let mut expected = request.expected_turn_id.clone();
+    if selected == Operation::Automatic
+        || (matches!(selected, Operation::Interrupt | Operation::Steer) && expected.is_none())
+    {
+        let state = connection.request(
+            "thread/read",
+            json!({"threadId":thread,"includeTurns":false}),
+            false,
+        )?;
+        if state["thread"]["id"]
+            .as_str()
+            .and_then(|id| uuid::Uuid::parse_str(id).ok())
+            != uuid::Uuid::parse_str(thread).ok()
+        {
+            return Err(Failure::Protocol("CLI thread identity".into()));
+        }
+        match state["thread"]["status"]["type"].as_str() {
+            Some("idle") if selected == Operation::Automatic => selected = Operation::Start,
+            Some("idle") if selected == Operation::Steer => {
+                return Err(Failure::Rejected(NO_TURN_TO_STEER.into()))
+            }
+            Some("active") => {
+                let page=connection.request("thread/turns/list",json!({"threadId":thread,"limit":1,"sortDirection":"desc","itemsView":"notLoaded"}),false)?;
+                let turn = page["data"]
+                    .as_array()
+                    .and_then(|v| v.first())
+                    .ok_or_else(|| Failure::Protocol("CLI active turn".into()))?;
+                if turn["status"] != "inProgress" {
+                    return Err(Failure::Protocol("CLI active turn status".into()));
+                }
+                expected = Some(
+                    turn["id"]
+                        .as_str()
+                        .filter(|v| !v.is_empty())
+                        .ok_or_else(|| Failure::Protocol("CLI turn identity".into()))?
+                        .into(),
+                );
+                if selected == Operation::Automatic {
+                    selected = Operation::Steer;
+                }
+            }
+            Some("systemError") => {
+                return Err(Failure::Rejected(
+                    "The CLI thread is in an error state".into(),
+                ))
+            }
+            _ => return Err(Failure::Unavailable("No current CLI turn".into())),
+        }
+    }
+    let choices = request.model.is_some() || request.sets_session();
+    if choices && selected != Operation::Start {
+        return Err(Failure::Unsupported(
+            "A turn in progress keeps its model, thinking and permission level; send it once the turn ends".into(),
+        ));
+    }
+    let mut start = json!({"threadId":thread,"clientUserMessageId":message_id,"input":input});
+    super::super::turn_choices(&mut start, request);
+    let (state, turn) = match selected {
+        Operation::Start => connection.mutation("turn/start", start, |value| {
+            Ok((
+                DeliveryState::Started,
+                Some(nonempty(&value["turn"]["id"])?),
+            ))
+        }),
+        Operation::Steer => {
+            let expected =
+                expected.ok_or_else(|| Failure::InvalidInput("expectedTurnId".into()))?;
+            connection.mutation("turn/steer",json!({"threadId":thread,"expectedTurnId":expected,"clientUserMessageId":message_id,"input":input}),|value|{
+                let turn=nonempty(&value["turnId"])?;if turn!=expected{return Err(Failure::Protocol("Steer turn changed".into()));}Ok((DeliveryState::Steered,Some(turn)))})
+        }
+        Operation::Interrupt => {
+            let expected =
+                expected.ok_or_else(|| Failure::InvalidInput("expectedTurnId".into()))?;
+            connection.mutation(
+                "turn/interrupt",
+                json!({"threadId":thread,"turnId":expected}),
+                |_| Ok((DeliveryState::Interrupted, Some(expected))),
+            )
+        }
+        _ => Err(Failure::Unsupported("CLI operation".into())),
+    }?;
+    Ok(base_receipt(target, request, state, turn, None))
+}
+/// The thread is loaded in the shared daemon and a terminal's Codex (its
+/// `codex_tui` server) is attached to it, its loopback listener alive.
+fn attach(connection: &mut Cli, thread: &str) -> Result<()> {
     let mut cursor: Option<String> = None;
     let mut loaded = false;
     let mut seen = std::collections::HashSet::new();
@@ -73,85 +172,7 @@ pub(super) fn cli(
     }
     TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], port)), remaining)
         .map_err(|_| Failure::Unavailable("CLI TUI listener is not alive".into()))?;
-    let mut selected = request.operation;
-    let mut expected = request.expected_turn_id.clone();
-    if selected == Operation::Automatic
-        || (matches!(selected, Operation::Interrupt | Operation::Steer) && expected.is_none())
-    {
-        let state = connection.request(
-            "thread/read",
-            json!({"threadId":thread,"includeTurns":false}),
-            false,
-        )?;
-        if state["thread"]["id"]
-            .as_str()
-            .and_then(|id| uuid::Uuid::parse_str(id).ok())
-            != uuid::Uuid::parse_str(thread).ok()
-        {
-            return Err(Failure::Protocol("CLI thread identity".into()));
-        }
-        match state["thread"]["status"]["type"].as_str() {
-            Some("idle") if selected == Operation::Automatic => selected = Operation::Start,
-            Some("idle") if selected == Operation::Steer => {
-                return Err(Failure::Rejected(NO_TURN_TO_STEER.into()))
-            }
-            Some("active") => {
-                let page=connection.request("thread/turns/list",json!({"threadId":thread,"limit":1,"sortDirection":"desc","itemsView":"notLoaded"}),false)?;
-                let turn = page["data"]
-                    .as_array()
-                    .and_then(|v| v.first())
-                    .ok_or_else(|| Failure::Protocol("CLI active turn".into()))?;
-                if turn["status"] != "inProgress" {
-                    return Err(Failure::Protocol("CLI active turn status".into()));
-                }
-                expected = Some(
-                    turn["id"]
-                        .as_str()
-                        .filter(|v| !v.is_empty())
-                        .ok_or_else(|| Failure::Protocol("CLI turn identity".into()))?
-                        .into(),
-                );
-                if selected == Operation::Automatic {
-                    selected = Operation::Steer;
-                }
-            }
-            Some("systemError") => {
-                return Err(Failure::Rejected(
-                    "The CLI thread is in an error state".into(),
-                ))
-            }
-            _ => return Err(Failure::Unavailable("No current CLI turn".into())),
-        }
-    }
-    let (state, turn) = match selected {
-        Operation::Start => connection.mutation(
-            "turn/start",
-            json!({"threadId":thread,"clientUserMessageId":message_id,"input":input}),
-            |value| {
-                Ok((
-                    DeliveryState::Started,
-                    Some(nonempty(&value["turn"]["id"])?),
-                ))
-            },
-        ),
-        Operation::Steer => {
-            let expected =
-                expected.ok_or_else(|| Failure::InvalidInput("expectedTurnId".into()))?;
-            connection.mutation("turn/steer",json!({"threadId":thread,"expectedTurnId":expected,"clientUserMessageId":message_id,"input":input}),|value|{
-                let turn=nonempty(&value["turnId"])?;if turn!=expected{return Err(Failure::Protocol("Steer turn changed".into()));}Ok((DeliveryState::Steered,Some(turn)))})
-        }
-        Operation::Interrupt => {
-            let expected =
-                expected.ok_or_else(|| Failure::InvalidInput("expectedTurnId".into()))?;
-            connection.mutation(
-                "turn/interrupt",
-                json!({"threadId":thread,"turnId":expected}),
-                |_| Ok((DeliveryState::Interrupted, Some(expected))),
-            )
-        }
-        _ => Err(Failure::Unsupported("CLI operation".into())),
-    }?;
-    Ok(base_receipt(target, request, state, turn, None))
+    Ok(())
 }
 fn nonempty(value: &Value) -> Result<String> {
     value

@@ -465,7 +465,7 @@ fn misreadings_are_refused_with_open_sentences() {
         json!({"screen": "main", "hud": {"simpleSize": 90, "glow": {"hue": 3}}}),
     );
     assert!(
-        error.contains("hud.simpleSize is a number from 20 to 60."),
+        error.contains("hud.simpleSize is a number from 12 to 60."),
         "{error}"
     );
     assert!(

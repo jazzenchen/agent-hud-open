@@ -170,6 +170,20 @@ impl NativePlatform {
                 target["cwd"].as_str(),
             );
         }
+        if target["kind"] == "deepseek-session" {
+            if let Some(url) = navigation::session_url(target) {
+                // The app whose host has the session open, when two run.
+                let channel = deepseek_plugin::DeepSeekChannel::new(
+                    deepseek_plugin::channel_directory(&self.data_dir()),
+                );
+                let host = channel.host(
+                    target["id"].as_str().unwrap_or(""),
+                    std::time::SystemTime::now(),
+                );
+                os::open_harness_url(&url, host)?;
+                return Ok(true);
+            }
+        }
         if let Some(folder) = navigation::cursor_folder(target) {
             if os::open_folder_in_app(agent_hud_agents::cursor::BUNDLE, folder) {
                 return Ok(true);

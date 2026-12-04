@@ -227,6 +227,9 @@ fn an_agents_message_holds_back_none_behind_it() {
         operation: Operation::Enqueue,
         expected_turn_id: None,
         model: None,
+        images: Vec::new(),
+        permission: None,
+        reasoning_effort: None,
     };
     let asked = Asked {
         by: By::Here,

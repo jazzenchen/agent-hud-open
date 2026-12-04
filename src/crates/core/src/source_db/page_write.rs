@@ -1,5 +1,7 @@
 //! Writing a page read from a client's database to the ledger in one
-//! transaction: its sessions, their mappings and the file's cursor.
+//! transaction: its sessions, their mappings and the file's cursor. A session
+//! the page left as the ledger holds it is not written again, and the meter
+//! view reads again only the sessions that were.
 use crate::{
     checkpoints::{self, LogHead},
     metering, AgentHudCore, Log,
@@ -13,9 +15,19 @@ impl AgentHudCore {
     /// Writes a page's session logs and the file's cursor log
     /// (`checkpoint`), marks the logs they superseded gone and maps each
     /// session to its log, in one transaction; then caches the logs.
+    ///
+    /// `stored` is each session log as the ledger held it before the page. A
+    /// client that touches its database without adding to it (Antigravity
+    /// rewrites the write-ahead logs of every conversation it holds open,
+    /// every few seconds) gives the same sessions again: those keep their
+    /// rows, so only the file's cursor is written. The logs written here are
+    /// put in memory as they are and named to the meter view, which reads them
+    /// again alone, as a log file's are (`scan`); a log that reaches the
+    /// ledger another way still drops the view (`sync_holding`).
     pub(super) fn write_database_page(
         &mut self,
         logs: HashMap<PathBuf, Log>,
+        stored: HashMap<PathBuf, String>,
         checkpoint: Log,
         reset_contributions: HashSet<PathBuf>,
         superseded: HashSet<PathBuf>,
@@ -46,19 +58,28 @@ impl AgentHudCore {
             .transaction()
             .map_err(|_| "Could not begin client database ingestion")?;
 
-        for (log, head, payload, _) in &encoded {
+        // The file's cursor is last and always written: it holds the stamp
+        // the next pass compares the file with.
+        let cursor = encoded.len() - 1;
+        let mut written = vec![false; encoded.len()];
+        for (index, (log, head, payload, _)) in encoded.iter().enumerate() {
             let log_path = log.path.to_string_lossy();
-            if reset_contributions.contains(&log.path) {
+            let reset = reset_contributions.contains(&log.path);
+            if reset {
                 metering::reset(&transaction, &log_path)
                     .map_err(|_| "Could not reset superseded fallback usage")?;
             }
-            metering::write(
+            let counted = metering::write(
                 &transaction,
                 &log_path,
                 &log.source,
                 &log.meter_events.values().cloned().collect::<Vec<_>>(),
             )
             .map_err(|_| "Could not write client usage ledger")?;
+            if index != cursor && !reset && !counted && stored.get(&log.path) == Some(payload) {
+                continue;
+            }
+            written[index] = true;
             let head =
                 serde_json::to_string(head).map_err(|_| "Could not encode client session head")?;
             checkpoints::upsert_log(&transaction, log_path.as_ref(), payload, &head, now_ms)
@@ -81,7 +102,22 @@ impl AgentHudCore {
             }
         }
 
+        // A session keeps its mapping's row while it maps to the same log
+        // and that log was not written: its parent is the log's.
+        let mut moved = Vec::new();
         for (source, session_id, canonical_path, parent_id) in &mappings {
+            let key = (source.clone(), session_id.clone());
+            let moves = self.session_map.get(&key) != Some(canonical_path);
+            let log_written = encoded
+                .iter()
+                .zip(&written)
+                .any(|((log, ..), written)| *written && &log.path == canonical_path);
+            if !moves && !log_written {
+                continue;
+            }
+            if moves {
+                moved.push((key, canonical_path.clone()));
+            }
             checkpoints::upsert_session_mapping(
                 &transaction,
                 source,
@@ -97,10 +133,41 @@ impl AgentHudCore {
             .commit()
             .map_err(|_| "Could not commit client database page")?;
 
-        for (mut log, _, _, bytes) in encoded {
+        let mut held = Vec::new();
+        for (index, (mut log, mut head, _, bytes)) in encoded.into_iter().enumerate() {
+            if written[index] {
+                let path = log.path.to_string_lossy().into_owned();
+                // Turn text lives only in memory, as in `sync_holding`.
+                let earlier = self.logs.get(&log.path);
+                if let Some(earlier) = earlier {
+                    head.keep_words(earlier);
+                }
+                // The file's cursor holds no usage and is in no list: read
+                // again with nothing new, it leaves the totals, the counts
+                // and the order of the sessions as they are.
+                let same_cursor = index == cursor
+                    && earlier.is_some_and(|earlier| {
+                        earlier.updated == head.updated && earlier.gone == head.gone
+                    });
+                self.logs.insert(log.path.clone(), head);
+                if !same_cursor {
+                    self.usage_projection = None;
+                }
+                if index != cursor {
+                    // The meter view reads this session's calls again alone.
+                    self.meters.changes.insert(path.clone());
+                }
+                held.push(path);
+            }
             log.meter_events.clear();
             self.parser_cache.insert(log, bytes);
         }
-        Ok(())
+        // The mappings of the logs held are not read back either.
+        for (key, path) in moved {
+            // Another log now speaks for the session.
+            self.session_map.insert(key, path);
+            self.usage_projection = None;
+        }
+        self.sync_holding(&held.iter().map(String::as_str).collect::<Vec<_>>())
     }
 }

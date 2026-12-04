@@ -118,11 +118,21 @@ impl App {
     }
 
     fn try_start(&self, command: AgentCommand, text: &str) -> Result<Option<String>, AcpError> {
+        self.try_start_with(command, text, Vec::new())
+    }
+
+    fn try_start_with(
+        &self,
+        command: AgentCommand,
+        text: &str,
+        options: Vec<crate::wire::SessionOption>,
+    ) -> Result<Option<String>, AcpError> {
         self.order(|id| Order::Start {
             id,
             command,
             folder: std::env::temp_dir(),
             text: text.into(),
+            options,
         })
     }
 

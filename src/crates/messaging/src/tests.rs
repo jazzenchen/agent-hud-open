@@ -855,7 +855,7 @@ fn a_queued_message_that_waits_for_its_thread_to_open_says_so() {
 }
 
 #[test]
-fn the_group_lists_its_five_tools_only_while_it_is_on() {
+fn the_group_lists_its_six_tools_only_while_it_is_on() {
     assert_eq!(
         Messaging::tools(&Preferences::default()),
         json!({"tools":[]})
@@ -876,7 +876,8 @@ fn the_group_lists_its_five_tools_only_while_it_is_on() {
             "list_models",
             "send_message",
             "start_session",
-            "list_sent_messages"
+            "list_sent_messages",
+            "get_replies"
         ]
     );
     for tool in Messaging::tools(&Preferences {
@@ -3235,7 +3236,11 @@ impl Preferences {
                 Replies::WhenNeeded => "whenNeeded",
                 Replies::Always => "always",
             },
-            "agentMessagesSteerOnOwn": self.steer_on_own,
+            "agentMessagesSteer": match self.steering {
+                Steering::WhenAsked => "whenAsked",
+                Steering::OnOwn => "onOwn",
+                Steering::Always => "always",
+            },
             "agentMessagesLimit": self.limit,
             "claudeMessages": self.claude,
             "deepseekMessages": self.deepseek,
@@ -3438,13 +3443,13 @@ fn a_codex_whose_app_answers_no_steer_is_not_offered_one_and_the_refusal_says_qu
     assert!(codex["steerReason"]
         .as_str()
         .unwrap()
-        .contains("does not take a steer"));
+        .contains("takes a steer, so nothing goes into"));
     let answer = world.call(
         Some(("claude", CLAUDE)),
         "send_message",
         json!({"to":CODEX,"text":"Stop: the API is v2 now.","delivery":"steer"}),
     );
-    waits(&answer, "this Codex app takes nothing into one");
+    waits(&answer, "nothing open for this Codex session takes a steer");
     let reason = answer["reason"].as_str().unwrap();
     assert!(!reason.contains("socket"), "{reason}");
     assert!(!reason.contains("delivery queue"), "{reason}");
@@ -3588,6 +3593,7 @@ mod held;
 mod kept_folders;
 mod kimi;
 mod models;
+mod pick_up;
 mod steer;
 
 /// The follow-up the journal kept for message `id`, and the words it carried
@@ -3802,6 +3808,64 @@ fn a_message_answered_with_a_reply_or_that_asked_for_none_is_not_followed_up() {
     assert!(follow_up_of(&mut world, &id).is_empty());
 }
 
+/// A reply sent with `require_reply` asks like any message, so its turn
+/// ending without an answer is followed up (#226); a reply that asked
+/// nothing still is not, so two agents do not answer each other without end.
+#[test]
+fn a_reply_that_asked_for_an_answer_is_followed_up_and_one_that_did_not_is_not() {
+    for require_reply in [true, false] {
+        let mut world = World::on();
+        world.check_in(QUIET);
+        let sent = 1_792_600_000_000i64;
+        let first = world.send(("claude", CLAUDE), QUIET, "Review the retry loop");
+        let first_id = first["id"].as_str().unwrap().to_owned();
+        let delivered = world.claude_words(QUIET, &first_id);
+        world.transcripts.prompt(QUIET, "q1", &delivered);
+        let mut arguments =
+            json!({"text":"Two notes; does the second one hold?","reply_to":first_id});
+        if require_reply {
+            arguments["require_reply"] = json!(true);
+        }
+        let reply = world.call(Some(("claude", QUIET)), "send_message", arguments);
+        assert_eq!(reply["state"], "queued", "{reply}");
+        let id = reply["id"].as_str().unwrap().to_owned();
+        assert_eq!(
+            world.messaging.journal.find(&id).unwrap().asked,
+            require_reply
+        );
+        // The reply's own turn in the first sender's session ends with no
+        // answer sent back.
+        let words = world.claude_words(CLAUDE, &id);
+        world.transcripts.prompt(CLAUDE, "c1", &words);
+        world.transcripts.reply(CLAUDE, "c1", "It holds.");
+        world.state(CLAUDE, "idle");
+        world.live(
+            CLAUDE,
+            json!({"turnId":"c1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
+        );
+        world.maintain(sent + 5_000);
+        world.maintain(sent + 65_000);
+        let follow_ups = follow_up_of(&mut world, &id);
+        if require_reply {
+            assert_eq!(follow_ups.len(), 1, "{follow_ups:?}");
+            assert_eq!(follow_ups[0].to.session_id, CLAUDE);
+            assert_eq!(
+                follow_ups[0].count,
+                u32::try_from(reply["pass"].as_u64().unwrap()).unwrap(),
+                "no pass of its own"
+            );
+        } else {
+            assert!(follow_ups.is_empty(), "{follow_ups:?}");
+        }
+        world.maintain(sent + 120_000);
+        assert_eq!(
+            follow_up_of(&mut world, &id).len(),
+            usize::from(require_reply)
+        );
+        assert!(!world.messaging.waiting());
+    }
+}
+
 #[test]
 fn a_codex_turn_still_running_ten_minutes_on_gets_one_check_steered_in_then_a_follow_up() {
     let mut world = World::on();
@@ -3926,4 +3990,21 @@ fn words_sent_as_the_user_ask_nothing_unless_the_sender_asked() {
         .unwrap();
     assert_eq!(kept.form, PromptForm::Labelled);
     assert!(kept.asked);
+}
+
+/// The client asking may spell an offered folder its own way: in full
+/// instead of under `~`, with a trailing separator, or as the real path
+/// behind a directory junction. The session still starts, in that folder.
+#[test]
+fn start_session_takes_the_callers_spelling_of_an_offered_folder() {
+    let mut world = World::on();
+    let spelling = format!("{}/project/", world.fixture.home().to_string_lossy());
+    let started = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"claude","folder":spelling,"text":"Run the whole suite"}),
+    );
+    assert_eq!(started["state"], "started", "{started}");
+    assert_eq!(started["sessionId"], STARTED);
+    assert!(!world.fixture.fake.calls.lock().unwrap().is_empty());
 }

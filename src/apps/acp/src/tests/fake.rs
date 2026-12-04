@@ -209,7 +209,8 @@ fn chatter() -> Vec<v1::schema::SessionUpdate> {
 
 fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
     use v1::schema as s;
-    let (a, b, c, d, e, f) = (
+    let (a, b, c, d, e, f, g) = (
+        fake.clone(),
         fake.clone(),
         fake.clone(),
         fake.clone(),
@@ -219,6 +220,26 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
     );
     Agent
         .v1()
+        .on_receive_request(
+            async move |request: s::SetSessionConfigOptionRequest,
+                        responder: v1::Responder<s::SetSessionConfigOptionResponse>,
+                        _cx| {
+                let value = match &request.value {
+                    s::SessionConfigOptionValue::ValueId { value } => value.to_string(),
+                    _ => String::new(),
+                };
+                if value == "refused" {
+                    g.note(format!("refused {} {}", request.config_id, value));
+                    return responder.respond_with_error(Error::invalid_params());
+                }
+                g.note(format!(
+                    "set {} {} {value}",
+                    request.session_id, request.config_id
+                ));
+                responder.respond(s::SetSessionConfigOptionResponse::new(vec![]))
+            },
+            on_receive_request!(),
+        )
         .on_receive_request(
             async move |request: s::InitializeRequest,
                         responder: v1::Responder<s::InitializeResponse>,

@@ -69,6 +69,11 @@ impl AgentHudCore {
 const FILL: u64 = 2 * 1024 * 1024;
 /// Only logs written this recently are filled (the phone keeps 7 days).
 const FILL_AGE_MS: i64 = 7 * 86_400_000;
+/// The longest compressed log the catch-up decodes. Every DeepSeek Harness
+/// log is compressed, and is given whole from its start; the largest seen
+/// here was 3 MB (2026-12-03). A Codex rollout compressed while cold can be
+/// far longer, and one pass would decode all of it.
+const ARCHIVE_LIMIT: u64 = 16 * 1024 * 1024;
 /// How much a pass reads again for the store, at most, after its own reads.
 const PASS_BUDGET: u64 = 8 * 1024 * 1024;
 
@@ -98,7 +103,7 @@ impl AgentHudCore {
                 || log.live.is_internal
                 || log.id.is_empty()
                 || log.source == "codex-index"
-                || crate::compressed::is_archive(&log.path)
+                || (crate::compressed::is_archive(&log.path) && log.offset > ARCHIVE_LIMIT)
                 || log.offset == 0
             {
                 continue;
@@ -128,7 +133,12 @@ impl AgentHudCore {
                 continue;
             };
             let source = log.source.clone();
-            let start = crate::conversation::turn_start_before(&source, &path, from);
+            // A compressed log is decoded from its start, so it is given whole.
+            let start = if crate::compressed::is_archive(&path) {
+                Some(0)
+            } else {
+                crate::conversation::turn_start_before(&source, &path, from)
+            };
             match replay(&source, &path, start, from, to, log) {
                 Ok(facts) => {
                     budget = budget.saturating_sub(to.saturating_sub(start.unwrap_or(from)));
@@ -172,9 +182,18 @@ fn replay(
     use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
     let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let begin = start.unwrap_or(from);
-    file.seek(SeekFrom::Start(begin))
-        .map_err(|e| e.to_string())?;
-    let mut reader = BufReader::new(file.take(to.saturating_sub(begin)));
+    // Offsets address a compressed log's decoded text, which has no seeking.
+    let text: Box<dyn Read> = if crate::compressed::is_archive(path) {
+        let mut decoded = zstd::stream::read::Decoder::new(file).map_err(|e| e.to_string())?;
+        std::io::copy(&mut (&mut decoded).take(begin), &mut std::io::sink())
+            .map_err(|e| e.to_string())?;
+        Box::new(decoded)
+    } else {
+        file.seek(SeekFrom::Start(begin))
+            .map_err(|e| e.to_string())?;
+        Box::new(file)
+    };
+    let mut reader = BufReader::new(text.take(to.saturating_sub(begin)));
     let mut offset = begin;
     if start.is_none() && from > 0 {
         let mut partial = Vec::new();

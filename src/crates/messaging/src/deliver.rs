@@ -30,8 +30,9 @@ pub(crate) enum Work {
     Send {
         clients: Arc<LocalClients>,
         request: SendRequest,
-        /// For a reply steered into the turn waiting for it: the same reply
-        /// queued, with its words' fingerprint, should that turn have ended.
+        /// For a reply steered into the turn waiting for it, or a message
+        /// Agent HUD steers itself ("always"): the same words queued, with
+        /// their fingerprint, should that turn have ended.
         fallback: Option<(SendRequest, String)>,
     },
     Start {
@@ -107,15 +108,12 @@ impl Pending {
                     clients.delivered(receipt, &self.surface, now);
                 }
                 // The waiting turn ended before the reply reached it: nothing
-                // went in, so it is queued as any reply.
-                let missed = receipt.as_ref().is_ok_and(|receipt| {
-                    receipt.state == DeliveryState::Failed
-                        || receipt.state == DeliveryState::Refused
-                        || receipt
-                            .reason
-                            .as_deref()
-                            .is_some_and(|reason| reason.contains(delivery::NO_TURN_TO_STEER))
-                });
+                // went in, so it is queued as any reply. Only a receipt that
+                // proves nothing got it counts: one whose answer was lost may
+                // have gone in, and a reply goes once.
+                let missed = receipt
+                    .as_ref()
+                    .is_ok_and(|receipt| held::proves_unsent(receipt, true));
                 if let (true, Some((queued, fingerprint))) = (missed, fallback) {
                     let receipt = send(clients, queued);
                     if let Ok(receipt) = &receipt {
@@ -278,9 +276,10 @@ impl Messaging {
                         "uncertain" => "uncertain",
                         _ => "refused",
                     };
-                    (state, receipt.reason.clone())
+                    let reason = receipt.reason.as_deref();
+                    (state, reason.map(|reason| start_reason(reason, language)))
                 }
-                Err(error) => ("refused", Some(plain(error))),
+                Err(error) => ("refused", Some(start_reason(error, language))),
             },
         };
         message.state = state.into();
@@ -305,7 +304,7 @@ impl Messaging {
             }
         }
         let recipient = message.to.clone();
-        let answer = receipt(&message, waits);
+        let answer = receipt(&message, waits, language);
         self.journal.add(message, &text);
         if let Some((sender, to, from_left)) = plane {
             let to = if start { recipient } else { to };

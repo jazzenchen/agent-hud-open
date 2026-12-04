@@ -16,6 +16,8 @@ export interface HUDGuideCardProps {
   /** The first step's panel has been looked at. */
   looked: boolean;
   place: Place;
+  /** Option on the Mac, Alt on Windows and Linux. */
+  mac: boolean;
   screens: number;
   /** This step's place in the tour, and the tour's length. */
   count: [number, number];
@@ -79,8 +81,8 @@ export function HUDGuideCard(props: HUDGuideCardProps) {
   );
 }
 
-function HUDStep({ looked, place, t, moving, next }: HUDGuideCardProps) {
-  const text = hudStepText(place, looked, t);
+function HUDStep({ looked, place, mac, t, moving, next }: HUDGuideCardProps) {
+  const text = hudStepText(place, looked, t, mac);
   const edge = place.mode === "notch" ? "top" : place.edge;
   const Arrow = arrows[edge];
   const vertical = edge === "top" || edge === "bottom";

@@ -70,6 +70,27 @@ fn a_kept_folder_claude_code_does_not_trust_is_not_offered_to_it() {
     let written = outside.to_string_lossy().into_owned();
     let offers = starts.offers_kept(&[], By::Agent, &kept(&[&written]));
     assert!(folders(&offers, Provider::Claude).is_empty());
+    // Asked why, it says Claude Code has not trusted it; a folder nobody
+    // kept, or one Claude Code trusts, has no such reason.
+    let kept_here = kept(&[&written, "~/gone"]);
+    assert_eq!(
+        starts.kept_refusal(Provider::Claude, &kept_here, &written),
+        Some(KeptRefusal::Untrusted)
+    );
+    assert_eq!(
+        starts.kept_refusal(Provider::Claude, &kept_here, &format!("{written}/")),
+        Some(KeptRefusal::Untrusted)
+    );
+    assert_eq!(
+        starts.kept_refusal(Provider::Claude, &kept_here, "~/gone"),
+        Some(KeptRefusal::Missing)
+    );
+    assert_eq!(starts.kept_refusal(Provider::Claude, &[], &written), None);
+    fs::create_dir_all(fixture.home().join("trusted")).unwrap(); // plain directory
+    assert_eq!(
+        starts.kept_refusal(Provider::Claude, &kept(&["~/trusted"]), "~/trusted"),
+        None
+    );
     // Nor does a start take it there.
     let request = StartRequest {
         folder: written,

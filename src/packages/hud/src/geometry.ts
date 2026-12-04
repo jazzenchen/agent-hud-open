@@ -90,7 +90,7 @@ export function stripMetrics(
       radius: config.hasNotch ? 12 : 10,
       centers: [],
     };
-  const size = clamp(config.simpleSize, 20, 60),
+  const size = clamp(config.simpleSize, 12, 60),
     style = config.simpleStyle,
     ringed = isRingStyle(style),
     numbers = style === "numbers" || config.showsNumbers;

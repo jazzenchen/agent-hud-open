@@ -1,0 +1,212 @@
+//! Replies kept for a sender whose client takes no messages from Agent HUD,
+//! read with `get_replies` (Open #221).
+use super::*;
+use std::time::Duration;
+
+const ANTIGRAVITY_SENDS: (&str, &str) = ("antigravity", ANTIGRAVITY);
+
+/// "Ask for replies" is Always in this world: Antigravity, closed, asks all
+/// the same, and Codex's reply waits for it here instead of going in.
+#[test]
+fn a_reply_to_a_closed_client_is_kept_for_it_to_pick_up() {
+    let mut world = World::on();
+    world.antigravity();
+    let sent = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "send_message",
+        json!({"to":CODEX,"text":"Review this"}),
+    );
+    assert_eq!(sent["delivered"], true, "{sent}");
+    assert_eq!(sent["replies"], "pickUp", "{sent}");
+    assert!(sent["note"].as_str().unwrap().contains("get_replies"));
+    let id = sent["id"].as_str().unwrap().to_owned();
+    let text = world.codex.0.lock().unwrap()[0].text.clone();
+    assert!(text.contains("reply_to"), "{text}");
+
+    let waiting = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    assert_eq!(waiting["messages"][0]["state"], "waiting", "{waiting}");
+    assert!(!replies_settled(&waiting));
+
+    let reply = world.raw(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"reply_to":id,"text":"Looks right"}),
+    );
+    assert_eq!(reply["delivered"], true, "{reply}");
+    assert!(reply["waitsForUser"].is_null(), "{reply}");
+    assert!(world.messaging.held.rows().is_empty());
+
+    // Without an id: every such message sent in the last hour.
+    let replied = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({}));
+    let row = &replied["messages"][0];
+    assert_eq!(row["state"], "replied", "{replied}");
+    assert_eq!(row["replies"][0]["text"], "Looks right");
+    assert_eq!(row["replies"][0]["from"]["client"], "codex");
+    assert!(replies_settled(&replied));
+    let reply_id = row["replies"][0]["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        world.messaging.journal.find(&reply_id).unwrap().state,
+        "taken"
+    );
+    assert_eq!(
+        world
+            .messaging
+            .journal
+            .find(&id)
+            .unwrap()
+            .replied_by
+            .as_deref(),
+        Some(reply_id.as_str())
+    );
+    // Read again, it is not given twice, and a wait would not end on it.
+    let read = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    let row = &read["messages"][0];
+    assert_eq!(row["state"], "read", "{read}");
+    assert_eq!(row["readBefore"], 1);
+    assert!(row["replies"].is_null(), "{read}");
+    assert!(!replies_settled(&read));
+    // Asked for again, it is.
+    let again = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "get_replies",
+        json!({"id":id,"again":true}),
+    );
+    assert_eq!(again["messages"][0]["replies"][0]["text"], "Looks right");
+    // A second reply is new, and given alone.
+    let second = world.raw(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"reply_to":id,"text":"One more thing"}),
+    );
+    assert_eq!(second["delivered"], true, "{second}");
+    let more = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    let row = &more["messages"][0];
+    assert_eq!(row["state"], "replied", "{more}");
+    assert_eq!(row["replies"].as_array().unwrap().len(), 1);
+    assert_eq!(row["replies"][0]["text"], "One more thing");
+    assert_eq!(row["readBefore"], 1);
+
+    // Only its sender reads it.
+    let other = world.raw(Some(("claude", CLAUDE)), "get_replies", json!({"id":id}));
+    assert_eq!(other["messages"], json!([]), "{other}");
+    let nobody = world.raw(None, "get_replies", json!({"id":id}));
+    assert_eq!(nobody["state"], "refused", "{nobody}");
+
+    // An hour after it came it is gone, and the sender is told so.
+    world
+        .messaging
+        .drop_old_replies(4_000_000_000_000 + crate::pick_up::KEPT_MS);
+    let expired = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    assert_eq!(expired["messages"][0]["state"], "expired", "{expired}");
+}
+
+/// A reply nobody read is marked expired when it goes.
+#[test]
+fn a_reply_never_read_is_marked_expired() {
+    let mut world = World::on();
+    world.antigravity();
+    let sent = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "send_message",
+        json!({"to":CODEX,"text":"Review this"}),
+    );
+    let reply = world.raw(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"reply_to":sent["id"],"text":"Looks right"}),
+    );
+    assert_eq!(reply["delivered"], true, "{reply}");
+    let kept = world
+        .messaging
+        .journal
+        .messages()
+        .find(|message| message.state == "kept")
+        .unwrap()
+        .id
+        .clone();
+    world.messaging.drop_old_replies(4_000_000_000_000);
+    assert_eq!(
+        world.messaging.journal.find(&kept).unwrap().state,
+        "expired"
+    );
+}
+
+/// A client that takes messages gets its replies as turns, as before: none
+/// is kept, and `get_replies` says so.
+#[test]
+fn an_open_clients_reply_is_delivered_not_kept() {
+    let mut world = World::on();
+    let sent = world.raw(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"to":CODEX,"text":"Review this"}),
+    );
+    assert_eq!(sent["delivered"], true, "{sent}");
+    assert!(sent["replies"].is_null(), "{sent}");
+    let listed = world.raw(Some(("claude", CLAUDE)), "get_replies", json!({}));
+    assert_eq!(listed["count"], 0, "{listed}");
+}
+
+#[test]
+fn a_wait_is_twenty_seconds_at_most() {
+    let asked = |name: &str, arguments: Value| json!({"name":name,"arguments":arguments});
+    assert_eq!(
+        replies_wait(&asked("get_replies", json!({"wait":90}))),
+        Some(Duration::from_secs(MOST_WAIT_S))
+    );
+    assert_eq!(
+        replies_wait(&asked("get_replies", json!({"wait":5}))),
+        Some(Duration::from_secs(5))
+    );
+    assert_eq!(replies_wait(&asked("get_replies", json!({}))), None);
+    assert_eq!(
+        replies_wait(&asked("list_sessions", json!({"wait":5}))),
+        None
+    );
+}
+
+/// A session Antigravity starts answers it the same way.
+#[test]
+fn a_start_from_a_closed_client_says_its_reply_is_kept() {
+    let mut world = World::on();
+    world.antigravity();
+    let started = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "start_session",
+        json!({"client":"claude","text":"Begin"}),
+    );
+    let kept = world.messaging.journal.messages().last().unwrap().clone();
+    assert!(kept.pick_up, "{started}");
+    assert_eq!(started["replies"], "pickUp", "{started}");
+    assert_eq!(started["id"], kept.id.as_str());
+}
+
+/// What a sender that picks its replies up is told follows the app's
+/// language, as every other answer to an agent does.
+#[test]
+fn what_get_replies_says_follows_the_app_language() {
+    let mut world = World::on();
+    world.antigravity();
+    world.snapshot["language"] = json!("zh");
+    let sent = world.raw(
+        Some(ANTIGRAVITY_SENDS),
+        "send_message",
+        json!({"to":CODEX,"text":"Review this"}),
+    );
+    let in_language = |words: &str| {
+        words != words::no_reply_yet(Language::En)
+            && words
+                .chars()
+                .any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+    };
+    let note = sent["note"].as_str().unwrap();
+    assert!(in_language(note), "{note}");
+    assert_eq!(note, words::pick_up(Language::from_tag("zh").unwrap()));
+    let id = sent["id"].as_str().unwrap();
+    let waiting = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":id}));
+    let note = waiting["messages"][0]["note"].as_str().unwrap();
+    assert!(in_language(note), "{note}");
+    let unknown = world.raw(Some(ANTIGRAVITY_SENDS), "get_replies", json!({"id":"m-0"}));
+    let reason = unknown["reason"].as_str().unwrap();
+    assert!(in_language(reason), "{reason}");
+}

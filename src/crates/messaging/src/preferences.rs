@@ -6,8 +6,9 @@ pub const DEFAULT_LIMIT: u32 = 10;
 
 /// Settings → Agents. Among the agent tools: "Let agents message each
 /// other" (`agentMessages`), "Send as me" (`agentMessagesAsUser`), "Ask for
-/// replies" (`agentMessagesReplies`: never, when needed or always), "Let agents
-/// decide when to steer" (`agentMessagesSteerOnOwn`) and how many
+/// replies" (`agentMessagesReplies`: never, when needed or always), "Steer
+/// into a turn in progress" (`agentMessagesSteer`: when asked, when agents
+/// decide, or always) and how many
 /// passes in a row before the user looks (`agentMessagesLimit`, null for no
 /// limit), and the folders agents may start sessions in
 /// (`agentStartFolders`). On the Claude Code and DeepSeek Harness plugins'
@@ -19,10 +20,8 @@ pub struct Preferences {
     pub as_user: bool,
     /// Which messages ask for a reply (`Replies`).
     pub replies: Replies,
-    /// Agents may steer on their own, to correct the work a turn in progress
-    /// is doing, and a steer's last line asks for no reply of its own. Off:
-    /// the tools allow a steer only when the user asked for one.
-    pub steer_on_own: bool,
+    /// When a message goes into a turn in progress (`Steering`).
+    pub steering: Steering,
     /// Passes in a row with no word from the user; None is no limit.
     pub limit: Option<u32>,
     /// Messages may go into Claude Code sessions.
@@ -63,13 +62,43 @@ impl Replies {
     }
 }
 
+/// "Steer into a turn in progress": when an agent's message goes into a
+/// Codex or DeepSeek Harness turn that is running, rather than waiting for it
+/// to end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Steering {
+    /// Only when the user asked the sending agent to steer.
+    #[default]
+    WhenAsked,
+    /// When the sending agent judges its words correct the work that turn is
+    /// doing; a steer's last line then asks for no reply of its own.
+    OnOwn,
+    /// Every message to a session whose turn takes a steer now: Agent HUD
+    /// steers it whatever the agent chose, and queues it should the turn end
+    /// first.
+    Always,
+}
+impl Steering {
+    /// `agentMessagesSteer`; before it, the switch "Let agents decide when to
+    /// steer" (`agentMessagesSteerOnOwn`), whose on was OnOwn.
+    fn read(settings: &Value) -> Self {
+        match settings["agentMessagesSteer"].as_str() {
+            Some("onOwn") => Self::OnOwn,
+            Some("always") => Self::Always,
+            Some(_) => Self::WhenAsked,
+            None if settings["agentMessagesSteerOnOwn"] == true => Self::OnOwn,
+            None => Self::WhenAsked,
+        }
+    }
+}
+
 impl Default for Preferences {
     fn default() -> Self {
         Self {
             enabled: false,
             as_user: false,
             replies: Replies::WhenNeeded,
-            steer_on_own: false,
+            steering: Steering::WhenAsked,
             limit: Some(DEFAULT_LIMIT),
             claude: true,
             deepseek: true,
@@ -93,7 +122,7 @@ impl Preferences {
             enabled: settings["agentMessages"] == true,
             as_user: settings["agentMessagesAsUser"] == true,
             replies: Replies::read(settings),
-            steer_on_own: settings["agentMessagesSteerOnOwn"] == true,
+            steering: Steering::read(settings),
             limit,
             claude: settings["claudeMessages"] != false,
             deepseek: settings["deepseekMessages"] != false,

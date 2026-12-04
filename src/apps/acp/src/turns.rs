@@ -9,7 +9,7 @@ use crate::{
     agents::{Job, Jobs},
     events::Reply,
     link::Link,
-    wire::{AcpError, AgentCommand, ErrorMark},
+    wire::{AcpError, AgentCommand, ErrorMark, SessionOption},
 };
 use agent_client_protocol::{Error, ErrorCode};
 use async_io::Timer;
@@ -43,6 +43,13 @@ pub trait Peer: Clone + Send + Sync + 'static {
     /// Makes a session in `folder`: its id.
     fn make(&self, folder: &Path) -> impl Future<Output = Result<String, AcpError>> + Send;
 
+    /// Sets `options` on the open `session`, in order.
+    fn configure(
+        &self,
+        session: &str,
+        options: &[SessionOption],
+    ) -> impl Future<Output = Result<(), AcpError>> + Send;
+
     /// Opens the existing session `session`.
     fn open(
         &self,
@@ -70,8 +77,9 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
             Job::Start {
                 folder,
                 text,
+                options,
                 reply,
-            } => peer.spawn(start(peer.clone(), folder, text, reply))?,
+            } => peer.spawn(start(peer.clone(), folder, text, options, reply))?,
             Job::Send {
                 session,
                 folder,
@@ -87,12 +95,23 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
     Ok(())
 }
 
-async fn start<P: Peer>(peer: P, folder: PathBuf, text: String, reply: Reply) -> Result<(), Error> {
+async fn start<P: Peer>(
+    peer: P,
+    folder: PathBuf,
+    text: String,
+    options: Vec<SessionOption>,
+    reply: Reply,
+) -> Result<(), Error> {
     let made = peer.make(&folder).await;
     peer.link().made(made.as_deref().ok());
     match made {
         Ok(session) => {
-            say(&peer, &session, &folder, &text, reply, Some(&session)).await;
+            // An option the agent turned down: its words never go, rather
+            // than go in a model or mode the person did not pick.
+            match peer.configure(&session, &options).await {
+                Ok(()) => say(&peer, &session, &folder, &text, reply, Some(&session)).await,
+                Err(error) => reply.send(Err(error)),
+            }
             close(&peer, &session).await;
             peer.link().over(&session);
         }
