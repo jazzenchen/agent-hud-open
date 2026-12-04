@@ -1,17 +1,13 @@
-//! Case-folded session search without per-field heap allocations.
+//! Case-folded session search with a zero-allocation ASCII fast path.
 
 pub(super) struct FoldedQuery {
     raw: String,
-    chars: Vec<char>,
 }
 
 impl FoldedQuery {
     pub(super) fn new(raw: &str) -> Self {
-        let lowered = raw.trim().to_lowercase();
-        let chars = lowered.chars().collect();
         Self {
-            raw: lowered,
-            chars,
+            raw: raw.trim().to_lowercase(),
         }
     }
 
@@ -23,7 +19,10 @@ impl FoldedQuery {
         if self.raw.is_empty() {
             return true;
         }
-        if haystack.is_ascii() && self.raw.is_ascii() {
+        if haystack.is_ascii() {
+            if !self.raw.is_ascii() {
+                return false;
+            }
             let needle = self.raw.as_bytes();
             return needle.len() <= haystack.len()
                 && haystack
@@ -31,27 +30,7 @@ impl FoldedQuery {
                     .windows(needle.len())
                     .any(|window| window.eq_ignore_ascii_case(needle));
         }
-        let m = self.chars.len();
-        if m == 0 {
-            return true;
-        }
-        if m <= 64 {
-            let mut ring = ['\0'; 64];
-            let mut seen = 0usize;
-            for ch in haystack.chars().flat_map(char::to_lowercase) {
-                ring[seen % m] = ch;
-                seen += 1;
-                if seen >= m {
-                    let start = seen % m;
-                    if (0..m).all(|i| ring[(start + i) % m] == self.chars[i]) {
-                        return true;
-                    }
-                }
-            }
-            false
-        } else {
-            haystack.to_lowercase().contains(&self.raw)
-        }
+        haystack.to_lowercase().contains(&self.raw)
     }
 
     pub(super) fn matches_any<'a>(
@@ -80,10 +59,16 @@ mod tests {
         let cjk = FoldedQuery::new("调研报告");
         assert!(cjk.matches("项目：AI 调研报告 v2"));
         assert!(!cjk.matches("项目：周报"));
+        assert!(!cjk.matches("claude-opus-4.5"));
 
         // Multi-codepoint Unicode folding: 'İ' lowercases to 'i' + U+0307.
         let unicode = FoldedQuery::new("i\u{307}stanbul");
         assert!(unicode.matches("Welcome to İSTANBUL!"));
+
+        // Context-sensitive Greek final sigma matches str::to_lowercase() semantics.
+        let final_sigma = FoldedQuery::new("ος");
+        assert!(final_sigma.matches("ΛΟΓΟΣ"));
+        assert!(!FoldedQuery::new("οσ").matches("ΛΟΓΟΣ"));
 
         let ascii_in_cjk = FoldedQuery::new("codex");
         assert!(ascii_in_cjk.matches("会话 · CoDeX Desktop · 终端"));
