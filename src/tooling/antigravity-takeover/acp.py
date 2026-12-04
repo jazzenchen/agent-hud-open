@@ -445,6 +445,111 @@ def login():
     return case
 
 
+def shared_config():
+    """What a server with an application folder of its own writes to the
+    Gemini folder's shared `config/config.json`, and when."""
+    case = Case("acp-config")
+    facts = case.facts
+    ways = {
+        "no entry for the plugin": ({}, []),
+        "the plugin turned off there": ({"swarm": {"enabled": False}}, []),
+        "the plugin turned on there": ({"swarm": {"enabled": True}}, []),
+        "no entry, without default customizations": (
+            {}, ["--include-default-customizations=false"]),
+    }
+    for number, (way, (plugins, more)) in enumerate(ways.items()):
+        box = case.box if number == 0 else Box(f"acp-config-{number}", lambda _box: {})
+        shared = f"{box.home}/.gemini/config/config.json"
+        was = {"plugins": {"theirs": {"installedFrom": {"id": "made-up"}}, **plugins},
+               "userSettings": {"made": "up"}}
+        with open(shared, "w") as out:
+            json.dump(was, out)
+        own = f"{box.home}/.gemini/antigravity-beside"
+        os.makedirs(own)
+        shutil.copy(f"{box.cli}/settings.json", own)
+
+        def differs():
+            now = json.load(open(shared))
+            return {key: now.get(key) for key in now if now.get(key) != was.get(key)} or "nothing"
+
+        steps = {}
+        for start in ("the first start", "the second start"):
+            server = Server(box, "--app-data-dir", "antigravity-beside", *more)
+            server.initialize()
+            time.sleep(3)
+            steps[f"{start}, after initialize"] = short(differs(), 300)
+            _, session = server.new()
+            time.sleep(3)
+            steps[f"{start}, after session/new"] = short(differs(), 300)
+            if start == "the first start":
+                server.prompt(session, f"hello [mark-g{number}]")
+                asked = [r for r in box.requests(f"g{number}")]
+                body = json.load(open(f"{box.bodies}/{asked[0]['n']:03}.json"))["body"] if asked else {}
+                names = [f["name"] for t in body.get("tools") or []
+                         for f in t.get("functionDeclarations") or []]
+                steps["the model is offered the swarm tool"] = "swarm" in names
+            os.killpg(server.p.pid, signal.SIGKILL)
+            time.sleep(1)
+        facts[way] = steps
+        if number:
+            box.end()
+    return case
+
+
+def reopen():
+    """What a session is told when it is opened again: in the same server
+    after `session/close`, and in a server started anew, with resume and
+    with load; whether the notice of a restart is a model call of its own."""
+    case = Case("acp-reopen")
+    box, facts = case.box, case.facts
+    own = f"{box.home}/.gemini/antigravity-beside"
+    os.makedirs(own)
+    shutil.copy(f"{box.cli}/settings.json", own)
+    arguments = ("--app-data-dir", "antigravity-beside")
+    server = case.server(*arguments)
+    server.initialize()
+    _, session = server.new()
+    server.prompt(session, "first [mark-r0]")
+
+    def told(mark):
+        """Whether the request with `mark` carries the notice, where, and
+        how many model requests the step made."""
+        mine = [r for r in box.requests() if mark in r["marks"]]
+        every = [r for r in box.requests() if r["n"] > told.seen]
+        told.seen = max([r["n"] for r in box.requests()] or [0])
+        if not mine:
+            return "no request"
+        body = json.load(open(f"{box.bodies}/{mine[0]['n']:03}.json"))["body"]
+        texts = [part.get("text", "") for content in body["contents"]
+                 for part in content.get("parts") or []]
+        notices = sum(NOTICE in text for text in texts)
+        return {"model requests in this step": len(every), "notices in what the model reads": notices,
+                "in its newest input": NOTICE in json.dumps(body["contents"][-1])}
+    told.seen = max(r["n"] for r in box.requests())
+
+    server.call("session/close", {"sessionId": session})
+    server.call("session/resume", {"sessionId": session, "cwd": box.project, "mcpServers": []})
+    server.prompt(session, "second [mark-r1]")
+    facts["closed and resumed in the same server"] = told("mark-r1")
+    for number, how in enumerate(("resume", "resume", "load"), 2):
+        server.call("session/close", {"sessionId": session})
+        os.killpg(server.p.pid, signal.SIGKILL)
+        time.sleep(1.5)
+        server = case.server(*arguments)
+        server.initialize()
+        time.sleep(4)
+        waiting = [r for r in box.requests() if r["n"] > told.seen]
+        server.call(f"session/{how}", {"sessionId": session, "cwd": box.project, "mcpServers": []})
+        time.sleep(4)
+        before = len([r for r in box.requests() if r["n"] > told.seen])
+        server.prompt(session, f"next [mark-r{number}]")
+        step = told(f"mark-r{number}")
+        if isinstance(step, dict):
+            step["model requests before the prompt was sent"] = before + len(waiting)
+        facts[f"a server started anew, session/{how} ({number - 1})"] = step
+    return case
+
+
 def environment():
     """Whether GEMINI_HOME or GEMINI_CLI_HOME alone moves its data."""
     case = Case("acp-environment")
@@ -807,6 +912,8 @@ CASES = {
     "acp-private": [apart, lambda: apart(True)],
     "acp-beside": [beside, lambda: beside(True)],
     "acp-beside-desktop": [beside_desktop, lambda: beside_desktop(True)],
+    "acp-config": [shared_config],
+    "acp-reopen": [reopen],
     "acp-environment": [environment],
     "acp-handshake": [handshake],
     "acp-signed-out": [signed_out],

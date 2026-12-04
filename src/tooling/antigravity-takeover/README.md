@@ -51,6 +51,8 @@ requests for it that the server sent.
 | `acp-private` | With `--gemini-dir` and `--app-data-dir` of its own: nothing of the person's folder changes. |
 | `acp-beside` | With `--app-data-dir` alone, in the person's Gemini folder: nothing of the command line's folder changes, and nothing else outside its own. This is how Agent HUD runs it (`agents::antigravity::acp`). |
 | `acp-beside-desktop` | The same, with the conversation in a turn in the desktop app's folder (`antigravity`) of that Gemini folder, step by step: the server opens its database at `session/new`, and neither lists, resumes nor writes a notice to it; a later message in a server started anew (`session/resume` and `session/prompt` of its own session) opens nothing there; `session/resume` of the desktop's is `-32002`. |
+| `acp-config` | At its first `session/new` in a new application folder the server adds `plugins.swarm = {"enabled": true}` to the Gemini folder's shared `config/config.json`, where there is no entry for it; one that is there, on or off, is left, and nothing is written at a later start. `--include-default-customizations=false` does not stop it. |
+| `acp-reopen` | A session opened again in the same server is told nothing. In a server started anew, `session/resume` and `session/load` add the restart notice to it each time, with the next prompt and not as a model call of its own. |
 | `acp-environment` | Neither `GEMINI_HOME` nor `GEMINI_CLI_HOME` moves its data. |
 | `acp-handshake` | What `initialize` and `session/new` say, how long they take, how much is written, and that `yolo` and `auto_edit` are no modes. |
 | `acp-signed-out` | With no key and no sign-in: `session/new` is `-32000`, and `authenticate` with no browser `-32603`. |
