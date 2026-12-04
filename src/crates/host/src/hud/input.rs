@@ -46,7 +46,8 @@ pub async fn hud_report_regions(
         apply_ignore_cursor(&window, &mut state, ignored, true)?;
         // Apply input acceptance before notifying React: its expanded controls must be
         // able to receive clicks even if the ignore->accept switch causes no DOM enter.
-        publish_pointer(&app, &shared, &mut state, pointer.clone(), true);
+        // Unchanged pointer snapshots are returned directly by this RPC without re-emitting.
+        publish_pointer(&app, &shared, &mut state, pointer.clone(), false);
         ensure_worker(&app, &shared, &mut state)?;
         shared.changed.notify_all();
         Ok(HudInputStatus {

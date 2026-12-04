@@ -311,6 +311,7 @@ export function useHUDLayout({
     flared,
     frame,
     cardVisible,
+    notchTarget,
     notchGeometry,
     bodyPadding,
     surfacePadding,

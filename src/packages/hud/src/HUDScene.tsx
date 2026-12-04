@@ -154,9 +154,8 @@ export function HUDScene({
     () => ({ ...sourceConfig, ...dragPreview }),
     [sourceConfig, dragPreview],
   );
-  const reduced = useReducedMotion();
   const reduceMotion = Boolean(
-    reduced || !config.animations || !snapshot.settings.animations,
+    useReducedMotion() || !config.animations || !snapshot.settings.animations,
   );
   const ends = useDockEnds(reduceMotion);
   const id = useId().replaceAll(":", "");
@@ -205,8 +204,7 @@ export function HUDScene({
     sessions: snapshot.sessions,
   });
 
-  const safeSceneHeight = Math.max(180, height);
-  const screen = { width, height: safeSceneHeight };
+  const screen = { width, height: Math.max(180, height) };
   const {
     dragVisual,
     dragging,
@@ -283,6 +281,7 @@ export function HUDScene({
     flared,
     frame,
     cardVisible,
+    notchTarget,
     notchGeometry,
     bodyPadding,
     surfacePadding,
@@ -440,7 +439,7 @@ export function HUDScene({
           aria-label={`Agent HUD ${config.mode === "notch" ? "Classic" : "Simple"} preview`}
           style={{
             position: "relative",
-            height: safeSceneHeight,
+            height: screen.height,
             width: "100%",
             overflow: "hidden",
             isolation: "isolate",
@@ -494,6 +493,7 @@ export function HUDScene({
             surfaceFlare={surfaceFlare}
             metricsRadius={metrics.radius}
             targetSize={targetSize}
+            notchTarget={notchTarget}
             notchGeometry={notchGeometry}
             light={light}
             fill={fill}
