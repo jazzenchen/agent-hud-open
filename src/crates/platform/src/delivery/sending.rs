@@ -159,15 +159,17 @@ impl LocalClients {
                 Some(Err(why)) => Err(Failure::Unsupported(why.into())),
                 _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
             },
-            Provider::DeepSeek => self
-                .deepseek()
-                .and_then(|channel| channel.leave(&request, now))
-                .map(|(state, turn)| {
-                    receipt.state = state;
-                    receipt.turn_id = turn;
-                    receipt.reason = None;
-                    receipt.clone()
-                }),
+            Provider::DeepSeek => match way {
+                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                _ => self.deepseek(),
+            }
+            .and_then(|channel| channel.leave(&request, now))
+            .map(|(state, turn)| {
+                receipt.state = state;
+                receipt.turn_id = turn;
+                receipt.reason = None;
+                receipt.clone()
+            }),
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy

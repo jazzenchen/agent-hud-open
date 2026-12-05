@@ -46,7 +46,6 @@ const fn client(
 /// Every provider that has not moved to its brand (`crate::brand`), in
 /// `agents::ALL`'s order.
 pub static ALL: &[&Provider] = &[
-    &DEEPSEEK,
     &CURSOR,
     &GROK_CLI,
     &GROK_BOT,
@@ -100,34 +99,6 @@ static OBSERVER_RECORDS: Channel = live(Means::Observer, &[Read], &[]);
 static OBSERVER_MAILBOX: Channel = live(Means::Observer, &[TurnEnd, Idle, Read], &[]);
 /// A run of the command line that starts a session.
 static RUN_STARTS: Channel = live(Means::Run, &[Start], &[]);
-
-// ---- DeepSeek Harness ----------------------------------------------------
-
-mod deepseek {
-    use super::*;
-    /// Agent HUD's plugin in the Harness host, which the app and `dsh`
-    /// both run: the session's own queue, a steer, a new session, its model
-    /// and its requests.
-    pub static PLUGIN: Channel = live(Means::Plugin, &[TurnEnd, Idle, Start, Answer, Steer, Model, StartModel], &[]);
-}
-static DEEPSEEK: Provider = Provider {
-    id: "deepseek",
-    name: "DeepSeek",
-    clients: &[
-        client(Desktop, "deepseek", "DeepSeek Harness", &[&deepseek::PLUGIN, &FILES]),
-        client(Cli, "deepseek", "dsh", &[&deepseek::PLUGIN, &FILES]),
-    ],
-    sessions: Sessions::Shared,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["deepseek"],
-        sources: &[
-            Source::person("a DeepSeek key saved in Agent HUD"),
-            Source::client(Cli, WeAsk, Full, "the key Harness's settings name, then its platform sign-in"),
-            Source::credentials("DeepSeek keys in Claude Code's, Codex's and Pi's configuration"),
-        ],
-    }),
-};
 
 // ---- Kimi Code -----------------------------------------------------------
 

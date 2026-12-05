@@ -201,7 +201,14 @@ impl SessionStarts {
                 )),
             },
             Provider::Antigravity => self.start_antigravity(&folder, &request),
-            Provider::DeepSeek => self.start_deepseek(&folder, &request),
+            Provider::DeepSeek => match start_way(request.provider, request.model.is_some()) {
+                Some(agent_hud_agents::brand::Means::Plugin) => {
+                    self.start_deepseek(&folder, &request)
+                }
+                _ => Err(Failure::Unsupported(
+                    "Agent HUD has no way to start a DeepSeek Harness session here".into(),
+                )),
+            },
             Provider::Pi => self.start_pi(&folder, &request),
             Provider::OpenCode => self.start_opencode(&folder, &request),
             provider if self.kap_drives(provider).is_some() => {

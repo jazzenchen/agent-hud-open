@@ -69,6 +69,19 @@ fn remove(channel: &DeepSeekChannel, folder: &Path, places: &Places) -> Result<(
     Ok(())
 }
 
+/// For the check at launch: the plugin in the Harness host, written where
+/// it is missing or of another version. Returns whether it went in now.
+pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
+    let state = app.state::<DeepSeekPlugin>();
+    let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
+    let places = Places::current(&agent_hud_runtime::home_directory()?);
+    let file = state.folder.join(plugin::file_name());
+    if plugin::installed_as(&places, &file, state.channel.directory()) && file.is_file() {
+        return Ok(false);
+    }
+    install(&state.channel, &state.folder, &places).map(|()| true)
+}
+
 /// At launch: when the user installed the plugin and this version of the
 /// app carries another module, or keeps it elsewhere, writes it again. Never
 /// installs a plugin the user has not, and only logs a failure.

@@ -39,6 +39,7 @@ pub static ALL: &[&Brand] = &[
     &crate::claude::brand::BRAND,
     &crate::codex::brand::BRAND,
     &crate::antigravity::brand::BRAND,
+    &crate::deepseek::brand::BRAND,
 ];
 
 /// The brand with this id.

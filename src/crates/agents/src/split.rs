@@ -60,7 +60,9 @@ static REST: &[&[Client]] = &[&[
 static ALL: std::sync::LazyLock<Vec<Vec<Client>>> = std::sync::LazyLock::new(|| {
     let branded = crate::brand::ALL
         .iter()
-        .filter(|brand| brand.engines.len() > 1)
+        // Split only where its engines have ids of their own: two that
+        // Settings lists under one id are one client.
+        .filter(|brand| brand.engines.iter().any(|engine| engine.id != brand.id))
         .map(|brand| {
             let mut clients: Vec<Client> = brand
                 .engines

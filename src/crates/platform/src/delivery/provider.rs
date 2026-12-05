@@ -92,10 +92,9 @@ impl Provider {
         };
         match (self, client) {
             //                               turn ends  steer  model  starts  idle
-            (Self::Claude | Self::Codex | Self::Antigravity, _) => {
+            (Self::Claude | Self::Codex | Self::Antigravity | Self::DeepSeek, _) => {
                 unreachable!("read from its brand")
             }
-            (Self::DeepSeek, _)          => row(Plugin,   true,  true,  Agents, Same),
             (Self::Cursor, _)            => row(StopHook, false, false, Nobody, Nothing),
             (Self::Trae, _)              => row(StopHook, false, false, Nobody, Nothing),
             (Self::WorkBuddy, _)         => row(StopHook, false, false, Nobody, Nothing),

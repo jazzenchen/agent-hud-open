@@ -130,6 +130,7 @@ fn hooks_outcome(status: Option<&Value>, brand: &str) -> Outcome {
 fn plugin(app: &tauri::AppHandle, brand: &str) -> Outcome {
     match brand {
         "claude" => Outcome::of(super::claude_plugin::ensure(app)),
+        "deepseek" => Outcome::of(super::deepseek_plugin::ensure(app)),
         _ => Outcome::Failed("Agent HUD has no plugin for this agent".into()),
     }
 }
