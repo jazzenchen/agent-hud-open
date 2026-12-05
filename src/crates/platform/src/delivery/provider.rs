@@ -357,7 +357,7 @@ mod tests {
         let hooks = [Cursor, Trae, WorkBuddy, ZCode, Qoder, Kimi, Pi, OpenCode];
         assert_eq!(with(Provider::uses_hook_channel), hooks);
         assert_eq!(with(Provider::uses_observer), [Pi, OpenCode]);
-        assert_eq!(with(Provider::takes_steer), [Codex, DeepSeek]);
+        assert_eq!(with(Provider::takes_steer), [Codex, Antigravity, DeepSeek]);
         assert_eq!(
             with(Provider::queues_in_channel),
             [&[Claude, DeepSeek][..], &hooks].concat()
@@ -385,7 +385,8 @@ mod tests {
         let was = |provider| match provider {
             Claude => (Takes::Plugin, false, false, Starts::Agents),
             Codex => (Takes::App, true, false, Starts::Agents),
-            Antigravity => (Takes::App, false, true, Starts::Agents),
+            // Its language server takes a message into a turn in progress.
+            Antigravity => (Takes::App, true, true, Starts::Agents),
             DeepSeek => (Takes::Plugin, true, true, Starts::Agents),
             Cursor | Trae | WorkBuddy | ZCode | Qoder | Kimi => {
                 (Takes::StopHook, false, false, Starts::Nobody)

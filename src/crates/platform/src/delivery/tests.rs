@@ -424,15 +424,8 @@ fn antigravity_targets_and_delivery_preserve_durable_identity() {
         .find(|value| value.provider == Provider::Antigravity)
         .unwrap();
     assert!(capability.supported);
-    // What its brand says of the language server: it stops a turn, and no
-    // message is steered into one.
-    let offered = [
-        Operation::Automatic,
-        Operation::Start,
-        Operation::Enqueue,
-        Operation::Interrupt,
-    ];
-    assert_eq!(capability.operations, offered);
+    // What its brand says of the language server, its switch on.
+    assert_eq!(capability.operations, antigravity::OPERATIONS);
     assert!(!capability
         .notice
         .to_ascii_lowercase()

@@ -55,10 +55,11 @@ static ACP: Way = Way::new(
 .from_version(super::acp::OLDEST)
 .own_sessions();
 /// The language server: every session its apps have, a new one, its model
-/// with each message, its requests, and stopping a turn.
+/// with each message, a message into a turn in progress, its requests, and
+/// stopping a turn.
 static SERVICE: Way = Way::new(
     Means::LanguageServer,
-    &[TurnEnd, Idle, Start, Answer, Stop, Model, StartModel],
+    &[TurnEnd, Idle, Start, Steer, Answer, Stop, Model, StartModel],
 )
 .behind(&LANGUAGE_SERVER);
 /// A run of `agy`, where its server cannot be used: a new session of one
