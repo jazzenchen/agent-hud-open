@@ -1865,5 +1865,7 @@
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 的條款限制對訂閱的自動化使用，而 Claude Code 的外掛文件寫了這種用法；是否允許尚不明確。",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "其他智慧體傳給 {{client}} 的訊息已關閉；使用者可以在「設定 → 智慧體 → 訊息」裡開啟。",
   "This source needs Quota reading set to {{level}}.": "此來源需要將「讀取額度」設為「{{level}}」。",
-  "In place: {{things}}.": "已裝好：{{things}}。"
+  "In place: {{things}}.": "已裝好：{{things}}。",
+  "Move {{name}}: drag it, or press the up or down arrow": "移動{{name}}：拖動，或按上下方向鍵",
+  "Drag to reorder": "拖動以調整順序"
 }

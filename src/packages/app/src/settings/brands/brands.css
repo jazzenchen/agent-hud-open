@@ -148,3 +148,18 @@
   font-size: 12px;
   color: var(--muted-foreground);
 }
+/* The handle a row is dragged by; its place is kept on a row that cannot
+   move, so names stay in a line. */
+.brand-row-grip {
+  flex-shrink: 0;
+  width: 16px;
+  margin: 0 -8px 0 6px;
+  display: flex;
+  justify-content: center;
+}
+.brand-row.is-target {
+  background: var(--muted);
+}
+.brand-row[draggable="true"] {
+  cursor: grab;
+}

@@ -1900,5 +1900,7 @@
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropics Bedingungen schränken die automatisierte Nutzung eines Abos ein, während die Plugin-Dokumentation von Claude Code dies beschreibt. Ob es erlaubt ist, ist nicht geklärt.",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "Nachrichten anderer Agenten an {{client}} sind aus; der Benutzer kann sie unter Einstellungen → Agenten → Nachrichten einschalten.",
   "This source needs Quota reading set to {{level}}.": "Für diese Quelle muss „Kontingent lesen“ auf „{{level}}“ stehen.",
-  "In place: {{things}}.": "Eingerichtet: {{things}}."
+  "In place: {{things}}.": "Eingerichtet: {{things}}.",
+  "Move {{name}}: drag it, or press the up or down arrow": "{{name}} verschieben: ziehen oder Pfeil nach oben/unten drücken",
+  "Drag to reorder": "Zum Sortieren ziehen"
 }

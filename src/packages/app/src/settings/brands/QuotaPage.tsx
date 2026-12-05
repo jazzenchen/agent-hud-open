@@ -34,10 +34,24 @@ export function QuotaPage({
   const read = quotaItems(snapshot, layout);
   // A brand's quota is its account readers' readings; the first reader
   // with something to show stands for the row.
-  const rows = (found.rows ?? []).flatMap((row) => {
+  const unordered = (found.rows ?? []).flatMap((row) => {
     const item = read.find((one) => row.quota.includes(one.id));
     return item ? [{ row, item }] : [];
   });
+  // The list is in the panel's order: the blocks the layout has placed,
+  // then those it has not, then the agents with nothing in the panel yet.
+  const placed = layout.order ?? [];
+  const place = (block: string | null) =>
+    block === null
+      ? Infinity
+      : placed.includes(block)
+        ? placed.indexOf(block)
+        : placed.length;
+  const rows = unordered
+    .map((one, index) => ({ ...one, index }))
+    .sort(
+      (a, b) => place(a.item.block) - place(b.item.block) || a.index - b.index,
+    );
   const items: BrandListItem[] = rows.map(({ row, item }) => {
     const failed = item.unread === "signedOut" || item.unread === "failed";
     return {
@@ -45,6 +59,7 @@ export function QuotaPage({
       name: row.name,
       absent: !row.here && Boolean(item.unread),
       on: item.block ? item.shown : undefined,
+      fixed: !item.block,
       dot: failed ? "orange" : item.unread ? "gray" : "green",
       dotLabel: failed
         ? t("Could not be read")
@@ -66,9 +81,25 @@ export function QuotaPage({
       }),
     );
   };
+  // The rows in their new order are the panel's blocks in theirs; blocks
+  // with no row here (a balance block beside a quota block) keep their
+  // places after them.
+  const reorder = (ids: string[]) => {
+    const blocks = ids.flatMap((id) => {
+      const block = rows.find(({ row }) => row.id === id)?.item.block;
+      return block ? [block] : [];
+    });
+    void perform(() =>
+      onLayout({
+        ...layout,
+        order: [...blocks, ...placed.filter((id) => !blocks.includes(id))],
+      }),
+    );
+  };
   return (
     <Page>
       <BrandSplit
+        reorder={reorder}
         items={items}
         first={open}
         pending={pending}

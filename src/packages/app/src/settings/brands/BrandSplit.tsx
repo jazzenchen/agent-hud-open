@@ -7,7 +7,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Switch } from "@agent-hud/ui/components/switch";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentLogo } from "../AgentLogo";
+import { dropAmong, Grip, moveAmong } from "../agents/Reorder";
 import "./brands.css";
+
+const dragType = "text/agent-hud-brand";
 
 export type Dot = "green" | "orange" | "gray";
 
@@ -21,6 +24,8 @@ export interface BrandListItem {
   on?: boolean;
   /** Under "Not installed", at the list's end. */
   absent?: boolean;
+  /** It has no place to move to (nothing of it is in the panel yet). */
+  fixed?: boolean;
 }
 
 /** Whether the window is wide enough for the list and a page side by side. */
@@ -43,8 +48,13 @@ export function BrandSplit({
   pending,
   toggle,
   switchLabel,
+  reorder,
   children,
 }: {
+  /** Where the list's order is the person's to set (the order of the
+   * panel's blocks): the rows' ids in their new order. Rows are then
+   * dragged by a handle, or moved with the arrow keys on it. */
+  reorder?: (ids: string[]) => void;
   items: BrandListItem[];
   /** The agent whose page a link opened. */
   first?: string | null;
@@ -67,37 +77,72 @@ export function BrandSplit({
     items.find((item) => item.id === chosen)?.id ??
     (wide ? (present[0] ?? absent[0])?.id : undefined) ??
     null;
-  const row = (item: BrandListItem) => (
-    <div
-      key={item.id}
-      className={`brand-row${shown === item.id ? " is-chosen" : ""}`}
-    >
-      <button
-        type="button"
-        className="brand-row-open"
-        aria-current={shown === item.id ? "true" : undefined}
-        onClick={() => setChosen(item.id)}
+  const [target, setTarget] = useState<string | null>(null);
+  const movable = present.filter((item) => !item.fixed).map((item) => item.id);
+  const all = present.map((item) => item.id);
+  const row = (item: BrandListItem) => {
+    const moves =
+      reorder && !item.absent && !item.fixed && movable.length > 1 && !pending;
+    return (
+      <div
+        key={item.id}
+        className={`brand-row${shown === item.id ? " is-chosen" : ""}${target === item.id ? " is-target" : ""}`}
+        draggable={Boolean(moves)}
+        onDragStart={(event) => event.dataTransfer.setData(dragType, item.id)}
+        onDragOver={(event) => {
+          if (!moves) return;
+          event.preventDefault();
+          setTarget(item.id);
+        }}
+        onDragLeave={() => setTarget(null)}
+        onDragEnd={() => setTarget(null)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setTarget(null);
+          const from = event.dataTransfer.getData(dragType);
+          if (moves && from) reorder?.(dropAmong(all, movable, from, item.id));
+        }}
       >
-        <span
-          className={`brand-dot is-${item.dot}`}
-          role="img"
-          aria-label={item.dotLabel}
-          title={item.dotLabel}
-        />
-        <AgentLogo source={item.id} size={18} />
-        <span className="brand-row-name">{item.name}</span>
-      </button>
-      {item.on !== undefined && (
-        <Switch
-          aria-label={switchLabel(item)}
-          checked={item.on}
-          disabled={pending}
-          onCheckedChange={(value) => toggle(item, value)}
-        />
-      )}
-      {!wide && <ChevronRight className="brand-row-chevron" size={14} />}
-    </div>
-  );
+        {reorder && !item.absent && (
+          <span className="brand-row-grip">
+            {moves && (
+              <Grip
+                t={t}
+                name={item.name}
+                move={(direction) =>
+                  reorder(moveAmong(all, movable, item.id, direction))
+                }
+              />
+            )}
+          </span>
+        )}
+        <button
+          type="button"
+          className="brand-row-open"
+          aria-current={shown === item.id ? "true" : undefined}
+          onClick={() => setChosen(item.id)}
+        >
+          <span
+            className={`brand-dot is-${item.dot}`}
+            role="img"
+            aria-label={item.dotLabel}
+            title={item.dotLabel}
+          />
+          <AgentLogo source={item.id} size={18} />
+          <span className="brand-row-name">{item.name}</span>
+        </button>
+        {item.on !== undefined && (
+          <Switch
+            aria-label={switchLabel(item)}
+            checked={item.on}
+            disabled={pending}
+            onCheckedChange={(value) => toggle(item, value)}
+          />
+        )}
+        {!wide && <ChevronRight className="brand-row-chevron" size={14} />}
+      </div>
+    );
+  };
   const list = (
     <div className="brand-list">
       {above}

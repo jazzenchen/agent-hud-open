@@ -24,7 +24,7 @@ import {
 import { LinkButton } from "../SettingsControls";
 import { Card, Row, Section } from "../SettingsPrimitives";
 import { AccountCard } from "./AccountCard";
-import { moveAmong, ReorderButtons } from "./Reorder";
+import { Grip, moveAmong, ReorderButtons } from "./Reorder";
 
 export function PanelBlocks({
   t,
@@ -155,9 +155,23 @@ export function PanelBlocks({
       item.currency,
       snapshotLanguage(snapshot),
     );
+    const moveBalance = (direction: -1 | 1) =>
+      void changeBalanceBlock({
+        rows: moveAmong(balanceOrder, visibleBalanceOrder, item.id, direction),
+      });
     return (
       <Row
         key={item.id}
+        icon={
+          !own && balances.length > 1 ? (
+            <Grip
+              t={t}
+              name={`${item.label} ${amount}`}
+              disabled={pending}
+              move={moveBalance}
+            />
+          ) : undefined
+        }
         title={item.label}
         subtitle={balanceAccount(item.accountId)}
         tag={amount}
@@ -169,16 +183,7 @@ export function PanelBlocks({
             first={index === 0}
             last={index === balances.length - 1}
             disabled={pending}
-            move={(direction) =>
-              void changeBalanceBlock({
-                rows: moveAmong(
-                  balanceOrder,
-                  visibleBalanceOrder,
-                  item.id,
-                  direction,
-                ),
-              })
-            }
+            move={moveBalance}
           />
         )}
         <Switch
@@ -244,7 +249,7 @@ export function PanelBlocks({
           block={block}
           changeBlock={changeBlock}
           pending={pending}
-          arrange={arrange}
+          arrange={own ? arrange : "grip"}
         />
       ))}
       {balanceKey && balanceKey !== key && (

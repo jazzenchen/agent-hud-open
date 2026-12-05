@@ -12,7 +12,7 @@ import {
 } from "@agent-hud/hud/model";
 import { quotaPercentLabel, type Translate } from "@agent-hud/ui/format";
 import { Card, Row } from "../SettingsPrimitives";
-import { moveAmong, ReorderButtons } from "./Reorder";
+import { Grip, moveAmong, ReorderButtons } from "./Reorder";
 import { accountLine } from "./ClientSections";
 import { mergedFrom } from "./steps";
 
@@ -33,8 +33,9 @@ export function AccountCard({
   pending,
   arrange,
 }: {
-  /** Whether the controls that move a window are out: its grip and arrows. */
-  arrange: boolean;
+  /** Whether the controls that move a window are out: its grip and arrows,
+   * or, with "grip", a handle alone that the arrow keys work too. */
+  arrange: boolean | "grip";
   t: Translate;
   snapshot: Snapshot;
   account: string;
@@ -107,7 +108,7 @@ export function AccountCard({
           <div
             key={id}
             className={`${arrange ? "agents-draggable" : ""}${target === id ? " is-target" : ""}`}
-            draggable={arrange && !pending}
+            draggable={Boolean(arrange) && !pending}
             onDragStart={(event) => event.dataTransfer.setData(dragType, id)}
             onDragOver={(event) => {
               event.preventDefault();
@@ -128,7 +129,20 @@ export function AccountCard({
           >
             <Row
               icon={
-                arrange ? (
+                arrange === "grip" ? (
+                  ordered.length > 1 ? (
+                    <Grip
+                      t={t}
+                      name={window.name}
+                      disabled={pending}
+                      move={(direction) =>
+                        void changeBlock({
+                          rows: moveAmong(windowOrder, ids, id, direction),
+                        })
+                      }
+                    />
+                  ) : undefined
+                ) : arrange ? (
                   <GripVertical size={13} className="agents-grip" />
                 ) : undefined
               }
@@ -138,7 +152,7 @@ export function AccountCard({
                 snapshot.settings.quotaDisplay,
               )}
             >
-              {arrange && (
+              {arrange === true && (
                 <ReorderButtons
                   t={t}
                   name={window.name}

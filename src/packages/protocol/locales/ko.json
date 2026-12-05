@@ -1865,5 +1865,7 @@
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 약관은 구독의 자동화된 사용을 제한하지만 Claude Code 플러그인 문서에는 이 사용법이 나와 있습니다. 허용 여부는 명확하지 않습니다.",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "다른 에이전트가 {{client}}에 보내는 메시지가 꺼져 있습니다. 사용자가 설정 → 에이전트 → 메시지에서 켤 수 있습니다.",
   "This source needs Quota reading set to {{level}}.": "이 소스를 쓰려면 ‘사용량 한도 읽기’를 ‘{{level}}’(으)로 설정해야 합니다.",
-  "In place: {{things}}.": "설치됨: {{things}}."
+  "In place: {{things}}.": "설치됨: {{things}}.",
+  "Move {{name}}: drag it, or press the up or down arrow": "{{name}} 이동: 드래그하거나 위/아래 화살표 키를 누르세요",
+  "Drag to reorder": "드래그하여 순서 변경"
 }
