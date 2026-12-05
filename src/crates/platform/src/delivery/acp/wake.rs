@@ -248,6 +248,12 @@ impl LocalClients {
                 .is_some_and(|acp| acp.is_own(provider, session))
     }
 
+    /// Whether a message to `session` goes to `provider`'s ACP server: on
+    /// its route alone, or as one that server started.
+    pub fn to_server(&self, provider: Provider, session: &str) -> bool {
+        self.to_started_alone(provider) || self.started_here(provider, session)
+    }
+
     /// Sends `request`'s words into a session Agent HUD started with the
     /// client's ACP server, opened in the folder it was started in; one it
     /// did not start takes nothing: `receipt` as started, once the server

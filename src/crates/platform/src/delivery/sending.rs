@@ -125,10 +125,7 @@ impl LocalClients {
             }
             // Its ACP server alone, or, with its local service open too,
             // for the sessions Agent HUD started with that server.
-            Provider::Antigravity
-                if self.to_started_alone(request.provider)
-                    || self.started_here(request.provider, &request.session_id) =>
-            {
+            Provider::Antigravity if self.to_server(request.provider, &request.session_id) => {
                 self.send_to_started(&request, &receipt)
             }
             Provider::Antigravity => self.antigravity.deliver(&target, &request, self.timeout),
@@ -166,6 +163,9 @@ impl LocalClients {
         };
         match sent {
             Ok(value) => {
+                // What went is asked of the provider table too; a
+                // difference is kept and changes nothing (`route_check`).
+                self.check_route(&request);
                 receipt = value;
             }
             Err(error) => {
@@ -288,51 +288,4 @@ fn validate(request: &SendRequest) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// What a message into one session may name besides its words.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MessageChoices {
-    pub model: bool,
-    pub reasoning_effort: bool,
-    pub permission: bool,
-}
-
-impl LocalClients {
-    /// What a message into `session` may name now: a model where its client
-    /// takes one with each message (`models::per_message`); a model,
-    /// thinking and permission level where it is a Codex thread a terminal
-    /// has loaded, whose next turn takes them. Nothing where Agent HUD has
-    /// closed messages to it, or sends words alone (`to_started_alone`).
-    pub fn message_choices(&self, provider: Provider, session: &str, by: By) -> MessageChoices {
-        let asked = Asked {
-            by,
-            agent: Some(provider.as_str()),
-        };
-        let closed = closed(self.access, provider, Use::Messages, asked).is_some();
-        if closed || self.to_started_alone(provider) || self.started_here(provider, session) {
-            return MessageChoices::default();
-        }
-        if provider == Provider::Codex {
-            let thread = self
-                .targets
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .iter()
-                .find(|target| target.provider == provider && target.session_id == session)
-                .and_then(|target| target.thread_id.clone());
-            let all = thread
-                .is_some_and(|thread| self.codex.takes_choices(&self.paths.codex_data, &thread));
-            return MessageChoices {
-                model: all,
-                reasoning_effort: all,
-                permission: all,
-            };
-        }
-        MessageChoices {
-            model: models::per_message(provider),
-            ..MessageChoices::default()
-        }
-    }
 }

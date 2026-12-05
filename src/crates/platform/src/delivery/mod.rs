@@ -5,6 +5,7 @@
 pub mod acp;
 mod antigravity;
 mod asked;
+mod choices;
 mod claude;
 mod codex;
 mod deepseek;
@@ -17,6 +18,7 @@ pub mod kap;
 pub mod models;
 pub mod process;
 mod provider;
+mod route_check;
 mod sending;
 mod service;
 mod setup;
@@ -44,6 +46,7 @@ pub use antigravity::{
     desktop_installed as antigravity_desktop_installed, AntigravityTransport,
     NativeAntigravityTransport,
 };
+pub use choices::MessageChoices;
 pub use claude::ClaudeChannel;
 pub use codex::{
     desktop_installed as codex_desktop_installed,
@@ -55,7 +58,7 @@ pub use deepseek::DeepSeekChannel;
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
-pub use sending::MessageChoices;
+pub use route_check::{disagreements, Disagreement};
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
