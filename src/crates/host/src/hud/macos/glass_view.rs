@@ -1,6 +1,6 @@
-//! The system's glass view behind the HUD page, in the panel's place: the
-//! page's points measured from the web view, which the window holds where its
-//! canvas is (canvas.rs).
+//! The system's glass views behind the HUD page, one per piece the page names
+//! (the panel, the dock, its ends), each in the page's points measured from
+//! the web view, which the window holds where its canvas is (canvas.rs).
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, NSObjectProtocol};
 use objc2::{msg_send, ClassType, MainThreadMarker};
@@ -20,8 +20,16 @@ pub(super) fn available() -> bool {
     class().is_some()
 }
 
+/// The glass view's name, kept as its identifier.
+fn named(view: &NSView, key: &str) -> bool {
+    // SAFETY: -[NSView identifier] returns an NSString or nil.
+    let identifier: Option<Retained<NSString>> = unsafe { msg_send![view, identifier] };
+    identifier.is_some_and(|identifier| identifier.to_string() == key)
+}
+
 pub(super) fn lay(
     native: &NSWindow,
+    key: &str,
     shape: Option<GlassShape>,
     dark: bool,
     _marker: MainThreadMarker,
@@ -30,7 +38,9 @@ pub(super) fn lay(
         return;
     };
     let views = content.subviews();
-    let laid = views.iter().find(|view| view.isKindOfClass(class));
+    let laid = views
+        .iter()
+        .find(|view| view.isKindOfClass(class) && named(view, key));
     let Some(shape) = shape else {
         if let Some(glass) = laid {
             glass.removeFromSuperview();
@@ -57,6 +67,10 @@ pub(super) fn lay(
         // SAFETY: NSGlassEffectView is an NSView; `new` returns one retained.
         let glass: Retained<NSView> = unsafe { msg_send![class, new] };
         glass.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
+        // SAFETY: -[NSView setIdentifier:] takes an NSString.
+        unsafe {
+            let _: () = msg_send![&*glass, setIdentifier: &*NSString::from_str(key)];
+        }
         content.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, Some(&page));
         glass
     });

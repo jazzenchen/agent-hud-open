@@ -114,6 +114,7 @@ export function HUDExpandedSurface({
     targetSize.height / 2,
   );
   const glassed = useHUDGlass({
+    name: "panel",
     lay,
     active: cardVisible && open && !peek && !simplePeek && !dragging,
     settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,

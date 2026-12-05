@@ -10,6 +10,7 @@ import type { DockEndsState } from "./useDockEnds";
 import type { EndFade } from "./useParkedEnds";
 import { HUDGroundProvider } from "../ground";
 import { dockGround, dockTransparency } from "../scene/hud-ground";
+import { usePanelServices } from "../PanelContext";
 
 const inside = (rect: HUDRect, point: { x: number; y: number }, pad = 0) =>
   point.x >= rect.x - pad &&
@@ -105,8 +106,12 @@ export function DockEnds({
   }, [collapsed, pointerInside]);
 
   const rowDark = notch && config.hasNotch;
-  // The ends stand on the dock's ground and read their greys from it.
+  // The ends stand on the dock's ground and read their greys from it; on a
+  // Simple dock each end has glass of its own behind it, once still.
   const { fill, outline } = dockGround(config, light);
+  const services = usePanelServices();
+  const see = dockTransparency(config);
+  const lay = config.mode === "simple" && see > 0 ? services?.glass : undefined;
   return (
     <HUDGroundProvider look={{ solidTransparency: dockTransparency(config) }}>
       <AnimatePresence>
@@ -121,6 +126,8 @@ export function DockEnds({
               light={rowDark ? false : light}
               fill={fill}
               outline={outline}
+              glass={lay}
+              transparency={see}
               fade={side === "clip" ? clip.fade : fade}
               reduceMotion={reduceMotion}
               onEnter={(altKey) => {

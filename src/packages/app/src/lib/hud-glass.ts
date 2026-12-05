@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { GlassShape } from "@agent-hud/hud/PanelContext";
 
-function lay(shape: GlassShape | null, dark: boolean) {
-  return invoke<boolean>("hud_glass", { shape, dark });
+function lay(name: string, shape: GlassShape | null, dark: boolean) {
+  return invoke<boolean>("hud_glass", { key: name, shape, dark });
 }
 
 /** The HUD's glass service, once the host has said it has glass (asking it
@@ -13,7 +13,7 @@ export function useHUDGlassService(surface: boolean) {
   useEffect(() => {
     if (!surface || !isTauri()) return;
     let stale = false;
-    void lay(null, false)
+    void lay("panel", null, false)
       .then((has) => {
         if (!stale) setThere(has);
       })

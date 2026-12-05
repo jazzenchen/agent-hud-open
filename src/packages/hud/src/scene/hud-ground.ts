@@ -30,3 +30,14 @@ export function dockGround(
 ) {
   return hudGround(light, 1 - dockTransparency(config));
 }
+
+/** A piece's fill where glass can go behind it: solid until it does, then
+ * the transparency's own; without glass, the transparency's own throughout. */
+export function glassFill(
+  light: boolean,
+  transparency: number,
+  glass: boolean,
+  glassed: boolean,
+) {
+  return hudGround(light, glass && !glassed ? 1 : 1 - transparency).fill;
+}

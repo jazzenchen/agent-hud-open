@@ -107,9 +107,14 @@ export interface PanelServices {
   inspect?: InspectServices;
   /** The messages between agents that wait for the person. */
   held?: HeldServices;
-  /** Lays the system's glass behind the open panel, or takes it away (null);
-   * resolves whether it is there. Absent where the system has no glass. */
-  glass?(shape: GlassShape | null, dark: boolean): Promise<boolean>;
+  /** Lays the system's glass named `name` (the panel, the dock, one of its
+   * ends) behind that piece, or takes it away (null); resolves whether it is
+   * there. Absent where the system has no glass. */
+  glass?(
+    name: string,
+    shape: GlassShape | null,
+    dark: boolean,
+  ): Promise<boolean>;
   draft?: {
     unsaved: boolean;
     /** What waits: this display's own layout or the shared one, a HUD style, the app's settings. */
