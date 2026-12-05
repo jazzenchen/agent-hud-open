@@ -64,9 +64,11 @@ fn each_kind_of_window_takes_the_tightest_account() {
         session["parts"],
         json!([
             {"accountId": "two", "account": "two@example.com", "id": "two:session", "usedPercent": 75.0,
-             "resetAt": "reset-two-session", "status": null, "readFrom": null},
+             "resetAt": "reset-two-session", "status": null, "readFrom": null,
+             "windowKey": "session", "legacyWindowId": null},
             {"accountId": "one", "account": "one@example.com", "id": "one:session", "usedPercent": 20.0,
-             "resetAt": "reset-one-session", "status": null, "readFrom": null},
+             "resetAt": "reset-one-session", "status": null, "readFrom": null,
+             "windowKey": "session", "legacyWindowId": null},
         ])
     );
     assert_eq!(windows[1]["tightest"], "one");

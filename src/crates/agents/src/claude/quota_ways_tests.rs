@@ -113,3 +113,51 @@ fn the_desktop_sign_in_alone_says_when_there_is_none() {
     assert_eq!(tried(&reading, "desktop")["state"], "notAllowed");
     assert!(host.asked.borrow().is_empty(), "the sign-in is not sent");
 }
+
+/// Two real accounts' windows shown as one keep the keys a panel layout
+/// names them by: the merged row's key is the accounts' own account-free
+/// one, in the order the reader gave the windows, and each account's own
+/// keys stay under it.
+#[test]
+fn accounts_shown_as_one_keep_their_window_keys_and_order() {
+    use crate::account::together::together;
+    let reading = ways_read(&desktop_signed_in(installed(limits()), "user-9"));
+    let accounts: Vec<Value> = reading
+        .account
+        .iter()
+        .chain(&reading.additional_accounts)
+        .cloned()
+        .collect();
+    let (account, windows) = together("claude", &accounts, &reading.quotas).unwrap();
+    assert_eq!(account["id"], "claude:merged");
+    let own = accounts[0]["id"].as_str().unwrap();
+    // Every window Claude Code's account has, in its order, then any only
+    // the desktop app's account has.
+    let apart: Vec<&str> = reading
+        .quotas
+        .iter()
+        .filter(|row| row["accountId"] == own)
+        .map(|row| {
+            let legacy = row["legacyWindowId"].as_str().unwrap();
+            legacy.strip_prefix(&format!("{own}/")).unwrap()
+        })
+        .collect();
+    let merged: Vec<&str> = windows
+        .iter()
+        .map(|row| row["windowKey"].as_str().unwrap())
+        .collect();
+    assert_eq!(merged[..apart.len()], apart[..]);
+    for row in &windows {
+        let key = row["windowKey"].as_str().unwrap();
+        assert_eq!(row["legacyWindowId"], format!("claude:merged/{key}"));
+        assert_eq!(row["accountId"], "claude:merged");
+        for part in row["parts"].as_array().unwrap() {
+            let account = part["accountId"].as_str().unwrap();
+            assert_eq!(part["legacyWindowId"], format!("{account}/{key}"));
+            assert!(reading.quotas.iter().any(|own| own["id"] == part["id"]));
+        }
+    }
+    let session = &windows[0];
+    assert_eq!(session["windowKey"], "claude-session");
+    assert_eq!(session["parts"].as_array().unwrap().len(), 2);
+}

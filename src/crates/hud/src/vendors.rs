@@ -185,13 +185,19 @@ pub fn configured<'a>(
         // The number and level follow the windows the panel shows: a row the
         // person hid there no longer sets them (Open #91). The rings already
         // draw only those (mark-windows.ts).
-        let shown: Vec<&Value> = vendor
+        let rows: Vec<_> = vendor
             .quotas
             .iter()
             .copied()
-            .filter(|q| row_shown(q, &layout["blocks"][q["vendor"].as_str().unwrap_or("")]))
+            .filter_map(|q| row_shown(q, &layout["blocks"][q["vendor"].as_str().unwrap_or("")]))
             .collect();
-        if shown.len() < vendor.quotas.len() || shortest_first {
+        // A merged row left with fewer accounts is a change too.
+        let changed = rows.len() < vendor.quotas.len()
+            || rows
+                .iter()
+                .any(|row| matches!(row, std::borrow::Cow::Owned(_)));
+        let shown: Vec<&Value> = rows.iter().map(|row| row.as_ref()).collect();
+        if changed || shortest_first {
             let tightest = tightest(&shown, now_ms);
             // The switch moves only the number: the level, and with it every
             // colour, stays the tightest window's (held-reading.ts `windowReading`).
@@ -202,9 +208,14 @@ pub fn configured<'a>(
             };
             vendor.used = number.map(|(used, _)| used);
             vendor.held = held(&shown, now_ms);
-            vendor.level = tightest
-                .and_then(|(_, q)| q["status"].as_str())
-                .unwrap_or("stale");
+            // By name, since a merged row left with fewer accounts is a row
+            // of its own that does not outlive this pass.
+            vendor.level = match tightest.and_then(|(_, q)| q["status"].as_str()) {
+                Some("normal") => "normal",
+                Some("warning") => "warning",
+                Some("critical") => "critical",
+                _ => "stale",
+            };
         }
         if vendor.key == "deepseek" && vendor.quotas.is_empty() && vendor.balance.is_some() {
             let block = list(snapshot, "billing")
@@ -287,5 +298,7 @@ fn vendor_name(source: &str) -> String {
     name.to_owned()
 }
 
+#[cfg(test)]
+pub(crate) mod merged_fixture;
 #[cfg(test)]
 mod tests;

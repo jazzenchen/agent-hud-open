@@ -3,6 +3,7 @@ import { GripVertical } from "lucide-react";
 import type { PanelBlockLayout, Quota, Snapshot } from "@agent-hud/protocol";
 import { Switch } from "@agent-hud/ui/components/switch";
 import {
+  accountRow,
   quotaAccountKey,
   quotaRowHidden,
   quotaRowKey,
@@ -56,10 +57,14 @@ export function AccountCard({
     profile?.label ??
     t("Unknown account");
   const merged = mergedFrom(snapshot, profile);
+  // By the panel's own rule where the account has windows: a merged row is
+  // among a block's named accounts when any of its accounts is.
   const checked =
     !block.hidden &&
-    !(block.hiddenAccounts ?? []).includes(account) &&
-    (!block.accounts?.length || block.accounts.includes(account));
+    (accountWindows.length
+      ? accountWindows.some((quota) => accountRow(quota, block) !== null)
+      : !(block.hiddenAccounts ?? []).includes(account) &&
+        (!block.accounts?.length || block.accounts.includes(account)));
 
   const showAccount = (show: boolean) => {
     let selected = block.hidden

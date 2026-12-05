@@ -104,8 +104,37 @@ pub(in crate::presentation) fn present_blocks(snapshot: &Value) -> Vec<Block> {
             .or_else(|| quota["account"].as_str())
             .unwrap_or("unassigned");
         if !block.accounts.iter().any(|(id, _)| id == account) {
-            let name = quota["account"].as_str().map(str::to_owned);
+            // A row for several accounts carries the name of none of them.
+            let name = quota["account"]
+                .as_str()
+                .filter(|_| quota["merged"] != true)
+                .map(str::to_owned);
             block.accounts.push((account.to_owned(), name));
+        }
+        // The accounts a merged row stands for stay the block's own, with
+        // the keys of their rows: a layout names and hides them as before.
+        for part in quota["parts"]
+            .as_array()
+            .filter(|_| quota["merged"] == true)
+            .into_iter()
+            .flatten()
+        {
+            let Some(account) = part["accountId"].as_str() else {
+                continue;
+            };
+            for key in ["id", "windowKey", "legacyWindowId"] {
+                push_unique(&mut block.aliases, part[key].as_str().unwrap_or(""));
+            }
+            if let Some(window) = part["legacyWindowId"]
+                .as_str()
+                .and_then(|legacy| legacy.strip_prefix(account)?.strip_prefix('/'))
+            {
+                push_unique(&mut block.aliases, window);
+            }
+            if !block.accounts.iter().any(|(id, _)| id == account) {
+                let name = part["account"].as_str().map(str::to_owned);
+                block.accounts.push((account.to_owned(), name));
+            }
         }
     }
     for provider in snapshot["providers"]
@@ -141,4 +170,33 @@ pub(in crate::presentation) fn present_blocks(snapshot: &Value) -> Vec<Block> {
         }
     }
     blocks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vendors::merged_fixture;
+
+    /// A block whose accounts show as one still has those accounts, and its
+    /// rows the keys their own rows had: a layout that names an account or
+    /// one of its windows is taken as before.
+    #[test]
+    fn a_merged_row_keeps_its_accounts_and_their_keys_in_the_block() {
+        let snapshot = serde_json::json!({"quotas": merged_fixture::merged()});
+        let blocks = present_blocks(&snapshot);
+        let block = &blocks[0];
+        assert_eq!(block.rows, ["claude-session", "claude-weekly"]);
+        let accounts: Vec<_> = block.accounts.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(accounts, ["claude:merged", "account:desk", "account:code"]);
+        assert_eq!(block.accounts[0].1, None, "the merged row has no one name");
+        assert_eq!(block.accounts[1].1.as_deref(), Some("desk@example.com"));
+        for key in [
+            "claude-session",
+            "account:code/claude-session",
+            "claude:code-hash:claude-weekly",
+            "claude:merged/claude-weekly",
+        ] {
+            assert!(block.aliases.iter().any(|alias| alias == key), "{key}");
+        }
+    }
 }

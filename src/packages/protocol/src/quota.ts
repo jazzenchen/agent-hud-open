@@ -40,8 +40,13 @@ export interface Quota {
     accountId: string;
     account: string | null;
     id: string;
+    /** The keys a layout named the account's own row by, which name the
+     * merged row too. */
+    windowKey?: string | null;
+    legacyWindowId?: string | null;
     usedPercent: number | null;
     resetAt: string | null;
+    status?: Quota["status"] | null;
     readFrom?: QuotaOrigin;
   }[];
 }

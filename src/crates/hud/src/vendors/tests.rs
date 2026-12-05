@@ -500,3 +500,6 @@ fn domestic_agent_variants_stay_separate_marks_and_vendors() {
         ]
     );
 }
+
+#[path = "merged_tests.rs"]
+mod merged_tests;

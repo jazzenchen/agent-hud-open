@@ -40,12 +40,23 @@ fn kind(row: &Value) -> (String, Option<u64>) {
         .as_f64()
         .filter(|seconds| *seconds > 0.0)
         .map(|seconds| seconds.round() as u64);
-    let key = ["windowKey", "name"]
-        .into_iter()
-        .find_map(|key| row[key].as_str())
+    let key = window_key(row)
+        .or_else(|| row["name"].as_str())
         .unwrap_or_default()
         .to_lowercase();
     (key, seconds)
+}
+
+/// The key a panel layout names a window by whichever account it is of: its
+/// `windowKey`, else its `legacyWindowId` without the account before the
+/// slash (`{accountId}/{window}`). None where the row has neither.
+fn window_key(row: &Value) -> Option<&str> {
+    row["windowKey"].as_str().or_else(|| {
+        row["legacyWindowId"]
+            .as_str()?
+            .strip_prefix(row["accountId"].as_str()?)?
+            .strip_prefix('/')
+    })
 }
 
 /// How much of a window is used, for telling the tightest; a window with no
@@ -63,7 +74,13 @@ fn used(row: &Value) -> f64 {
 /// account's row under an id of its own (`{provider}:merged:{key}:{seconds}`)
 /// with `accountId` the merged account's, `merged: true`, `tightest` (the
 /// account its figures are) and `parts`: every account's own `{accountId,
-/// account, id, usedPercent, resetAt, status, readFrom}`, tightest first.
+/// account, id, windowKey, legacyWindowId, usedPercent, resetAt, status,
+/// readFrom}`, tightest first.
+///
+/// A layout keeps naming the window as it did: the merged row's `windowKey`
+/// is the accounts' own account-free key, its `legacyWindowId` that key
+/// after the merged account's id, and each part keeps the keys of the row it
+/// was, which name the merged row too (the HUD's `row_matches`).
 pub fn together(
     provider: &str,
     accounts: &[Value],
@@ -97,6 +114,12 @@ pub fn together(
             // The tightest first; among equals, the one that was listed first.
             rows.sort_by(|a, b| used(b).total_cmp(&used(a)));
             let mut window = rows[0].clone();
+            if let Some(shared) = window_key(rows[0]).map(str::to_owned) {
+                if window["legacyWindowId"].is_string() {
+                    window["legacyWindowId"] = json!(format!("{id}/{shared}"));
+                }
+                window["windowKey"] = json!(shared);
+            }
             window["tightest"] = window["accountId"].clone();
             window["id"] = json!(format!(
                 "{id}:{key}:{}",
@@ -111,6 +134,8 @@ pub fn together(
                         "accountId": row["accountId"],
                         "account": label(&row["accountId"]),
                         "id": row["id"],
+                        "windowKey": row["windowKey"],
+                        "legacyWindowId": row["legacyWindowId"],
                         "usedPercent": row["usedPercent"],
                         "resetAt": row["resetAt"],
                         "status": row["status"],
