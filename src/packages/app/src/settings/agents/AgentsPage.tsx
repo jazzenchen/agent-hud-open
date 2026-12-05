@@ -1,9 +1,11 @@
-/* Settings → Agents: what needs the person first, then the settings most
- * people change, once for every agent, then the agents, one row each with
- * its switch; at the bottom, HUD tools for any other agent and the details
- * behind hooks and tools. An agent's row opens its own page, for looking
- * closer and for what few people change; nothing common is set only there.
- * A vendor with several agents has a page for the accounts they share. */
+/* Settings → Agents, in three tabs that each say one thing: the agents,
+ * one row each, which open in place for what the person decides for one;
+ * approvals and answers, for every agent; and agent tools, with HUD tools
+ * for any other agent and the details behind hooks and tools. A link names
+ * a tab ("agents/@tools"), or an agent or client, whose row opens. An
+ * agent's page of all its settings is for looking closer, reached from its
+ * row; a vendor with several agents has a page for the accounts they
+ * share. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Braces } from "lucide-react";
 import type {
@@ -14,8 +16,8 @@ import type {
   SourcePreferences,
 } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
-import { SmallButton } from "../SettingsControls";
-import { Column, Columns, Notice, Page } from "../SettingsPrimitives";
+import { Segments, SmallButton } from "../SettingsControls";
+import { Notice, Page } from "../SettingsPrimitives";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import { OtherAgentsCard } from "../agent-plugins/OtherAgentsCard";
 import { DetailsSection } from "../agent-plugins/DetailsSection";
@@ -24,8 +26,7 @@ import { ToolsSection } from "../agent-plugins/ToolsSection";
 import { useHudTools, useMcpClients } from "../agent-plugins/use-status";
 import { AgentList } from "./AgentList";
 import { AgentDetail } from "./AgentDetail";
-import { AgentIssues } from "./AgentIssues";
-import { agentIssues, agentItems, enableCalls, pageIssues } from "./agent-rows";
+import { agentIssues, agentItems, enableCalls } from "./agent-rows";
 import type { AgentClient } from "./agent-rows";
 import { GroupDetail } from "./GroupDetail";
 import { QuickSettings } from "./QuickSettings";
@@ -55,6 +56,9 @@ export interface AgentsPageProps {
 }
 
 type View = { kind: "list" } | { kind: "agent" | "group"; id: string };
+/** The page's tabs, as a link names them after "@". */
+const TABS = ["agents", "approvals", "tools"] as const;
+type Tab = (typeof TABS)[number];
 
 export default function AgentsPage({
   snapshot,
@@ -69,12 +73,14 @@ export default function AgentsPage({
   open,
 }: AgentsPageProps) {
   const t = useT();
-  // A link names a client or an agent; either opens the agent's page.
-  const [view, setView] = useState<View>(() => {
-    const agent =
-      snapshot.clients?.find((row) => row.id === open)?.agent ?? open;
-    return agent ? { kind: "agent", id: agent } : { kind: "list" };
-  });
+  // A link names a tab, or a client or an agent, whose row opens.
+  const linked = open?.startsWith("@") ? null : open;
+  const first =
+    snapshot.clients?.find((row) => row.id === linked)?.agent ?? linked;
+  const [tab, setTab] = useState<Tab>(
+    TABS.find((one) => `@${one}` === open) ?? "agents",
+  );
+  const [view, setView] = useState<View>({ kind: "list" });
   const page = useRef<HTMLDivElement>(null);
   const tools = useHudTools(snapshot, action);
   // Which clients have HUD tools: the list's tags and each agent's row.
@@ -145,8 +151,6 @@ export default function AgentsPage({
           t={t}
           snapshot={snapshot}
           item={agent}
-          issues={pageIssues(agent, issues)}
-          found={found}
           save={save}
           enable={enable}
           active={active}
@@ -180,6 +184,16 @@ export default function AgentsPage({
         />
       ) : (
         <Page>
+          <Segments
+            label={t("Agents")}
+            value={tab}
+            options={[
+              ["agents", t("Agents")],
+              ["approvals", t("Approvals and answers")],
+              ["tools", t("Agent tools")],
+            ]}
+            change={(value) => setTab(value as Tab)}
+          />
           {error && (
             <Notice
               tone="error"
@@ -192,66 +206,55 @@ export default function AgentsPage({
               {error}
             </Notice>
           )}
-          <AgentIssues
-            t={t}
-            issues={issues}
-            items={items}
-            action={action}
-            pending={pending}
-            checking={found.checking}
-            recheck={() => void found.recheck()}
-            save={save}
-          />
-          <QuickSettings
-            t={t}
-            snapshot={snapshot}
-            preferences={preferences}
-            action={action}
-          />
-          <AgentList
-            t={t}
-            snapshot={snapshot}
-            items={items}
-            pending={pending}
-            enable={enable}
-            select={(id) => go({ kind: "agent", id })}
-            save={save}
-            action={
-              <SmallButton
-                disabled={found.checking}
-                onClick={() => void found.recheck()}
-              >
-                {t("Check again")}
-              </SmallButton>
-            }
-          />
-          {/* Under the list, so the agents are on the first screen. */}
-          <ToolsSection
-            tools={tools}
-            groups={plugins.filter((item) => item.place === "tools")}
-            snapshot={snapshot}
-            action={action}
-            request={request}
-            active={active ?? true}
-            t={t}
-          />
-          <Columns>
-            <Column>
+          {tab === "agents" && (
+            <AgentList
+              t={t}
+              snapshot={snapshot}
+              items={items}
+              issues={issues}
+              found={found}
+              pending={pending}
+              enable={enable}
+              openAll={(id) => go({ kind: "agent", id })}
+              save={save}
+              action={action}
+              layout={layout}
+              onLayout={onLayout}
+              first={first}
+            />
+          )}
+          {tab === "approvals" && (
+            <QuickSettings
+              t={t}
+              snapshot={snapshot}
+              preferences={preferences}
+              action={action}
+            />
+          )}
+          {tab === "tools" && (
+            <>
+              <ToolsSection
+                tools={tools}
+                groups={plugins.filter((item) => item.place === "tools")}
+                snapshot={snapshot}
+                action={action}
+                request={request}
+                active={active ?? true}
+                t={t}
+              />
               <OtherAgentsCard
                 json={mcp.status?.json}
                 icon={<Braces size={16} strokeWidth={1.8} />}
                 t={t}
               />
-            </Column>
-            <Column>
               <DetailsSection
                 snapshot={snapshot}
                 clients={mcp.status}
                 tools={tools}
                 t={t}
               />
-            </Column>
-          </Columns>
+            </>
+          )}
         </Page>
       )}
     </div>

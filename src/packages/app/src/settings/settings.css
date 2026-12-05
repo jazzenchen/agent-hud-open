@@ -694,3 +694,9 @@
   align-items: center;
   gap: 8px;
 }
+.settings-expand svg {
+  transition: transform 160ms ease;
+}
+.settings-expand.is-open svg {
+  transform: rotate(180deg);
+}

@@ -310,3 +310,59 @@
   width: 28px;
   flex-shrink: 0;
 }
+
+/* An agent's name opens its row. */
+.agents-row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agents-row-open:focus-visible,
+.agents-row-apart:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.agents-row-apart {
+  border: 0;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+/* The one line a row says when it needs the person, behind a dot. */
+.agents-row-issue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffb340;
+}
+[data-theme="light"] .agents-row-issue {
+  color: #b25f00;
+}
+.agents-row-issue::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* What a row opens under itself. */
+.agents-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0 4px 28px;
+}
+.agents-expanded .settings-card {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.agents-expanded-quotas {
+  padding: 4px var(--settings-inset, 14px) 12px;
+}
+/* The agents with no app here, dimmed. */
+.agents-absent .settings-card > .settings-row > .settings-row-main {
+  opacity: 0.6;
+}

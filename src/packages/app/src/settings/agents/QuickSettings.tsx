@@ -1,7 +1,6 @@
-/* The settings most people change, once for every agent, at the top of the
- * Agents page: what happens when an agent needs approval and where its
- * requests are answered. How long a request waits and live status are
- * behind More. An agent set on its own page keeps that
+/* Approvals and answers, once for every agent, on their own tab of the
+ * Agents page: what happens when an agent needs approval, where its requests
+ * are answered and how long one waits, and live status. An agent set on its own page keeps that
  * setting. Live status and answers need Agent HUD's hooks in the agents:
  * turning either on puts them in, and they come out once no agent uses
  * either, so the hooks are never a switch of their own. */
@@ -18,7 +17,7 @@ import {
   ToggleRow,
   Unavailable,
 } from "../SettingsControls";
-import { MoreRows, Notice, Pill, Row, Section } from "../SettingsPrimitives";
+import { Notice, Pill, Row, Section } from "../SettingsPrimitives";
 import { uses } from "./features";
 import { usePerform } from "./use-perform";
 
@@ -77,8 +76,7 @@ export function QuickSettings({
   return (
     <Section
       anchor="agent-features"
-      title={t("Quick settings")}
-      subtitle={t("For every agent")}
+      title={t("For every agent")}
       footer={
         hooks?.notice ?? t("An agent set on its own page keeps that setting.")
       }
@@ -120,36 +118,34 @@ export function QuickSettings({
         disabled={pending}
         change={(value) => change("answerInHud", value)}
       />
-      <MoreRows label={t("More")}>
-        {answering && (
-          <Row
-            title={t("Wait for an answer")}
-            subtitle={t("Then the request goes back to the client.")}
-          >
-            <Menu
-              label={t("Wait for an answer")}
-              value={String(settings.approvalWaitMinutes ?? 10)}
-              options={[1, 3, 5, 10, 30, 60].map((minutes) => [
-                String(minutes),
-                t("{{count}} minutes", { count: minutes }),
-              ])}
-              disabled={pending}
-              change={(value) =>
-                void perform(() => set("approvalWaitMinutes", Number(value)))
-              }
-            />
-          </Row>
+      {answering && (
+        <Row
+          title={t("Wait for an answer")}
+          subtitle={t("Then the request goes back to the client.")}
+        >
+          <Menu
+            label={t("Wait for an answer")}
+            value={String(settings.approvalWaitMinutes ?? 10)}
+            options={[1, 3, 5, 10, 30, 60].map((minutes) => [
+              String(minutes),
+              t("{{count}} minutes", { count: minutes }),
+            ])}
+            disabled={pending}
+            change={(value) =>
+              void perform(() => set("approvalWaitMinutes", Number(value)))
+            }
+          />
+        </Row>
+      )}
+      <ToggleRow
+        title={t("Live status")}
+        subtitle={t(
+          "Who's working and who's waiting, and a note when they're done.",
         )}
-        <ToggleRow
-          title={t("Live status")}
-          subtitle={t(
-            "Who's working and who's waiting, and a note when they're done.",
-          )}
-          checked={live}
-          disabled={pending}
-          change={(value) => change("liveStatus", value)}
-        />
-      </MoreRows>
+        checked={live}
+        disabled={pending}
+        change={(value) => change("liveStatus", value)}
+      />
       {hooksMissing && (
         <Notice
           action={

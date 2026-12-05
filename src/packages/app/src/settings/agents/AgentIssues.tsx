@@ -130,51 +130,8 @@ function IssueCard({
       </Card>
     );
   const client = issue.client;
-  const install = client.install;
   const program = programName(client);
-  const values = { program, agent: name };
-  const [title, subtitle, state] =
-    issue.kind === "missing"
-      ? [
-          t("{{program}} was not found", values),
-          t(
-            "{{agent}}'s route runs it, so new sessions and messages cannot go.",
-            values,
-          ),
-          t("Not found"),
-        ]
-      : issue.kind === "absent"
-        ? [
-            t("{{program}} was not found", values),
-            t("Install it, or set its path if it is somewhere else."),
-            t("Not found"),
-          ]
-        : issue.kind === "signedOut"
-          ? [
-              t("{{program}} is not signed in", values),
-              t(
-                "Until it is, Agent HUD cannot read its quota or start it.",
-                values,
-              ),
-              t("Not signed in"),
-            ]
-          : issue.kind === "old"
-            ? [
-                t("{{program}} needs an update", values),
-                t(
-                  "{{version}} is installed. New sessions and messages need {{needs}} or later.",
-                  {
-                    version: install?.version ?? t("An unknown version"),
-                    needs: client.needsVersion ?? install?.needs ?? "",
-                  },
-                ),
-                t("Needs an update"),
-              ]
-            : [
-                t("Check the path you set for {{program}}", values),
-                (install && pathProblem(t, install, program)) ?? "",
-                t("Check the path"),
-              ];
+  const [title, subtitle, state] = issueWords(t, issue, name);
   const command = client.command;
   return (
     <Card>
@@ -253,4 +210,64 @@ function IssueCard({
       </Row>
     </Card>
   );
+}
+
+/** An issue in words: what is wrong, what follows from it, and the word or
+ * two its pill says. The first is what an agent's row shows of it. */
+export function issueWords(
+  t: Translate,
+  issue: Issue,
+  name: string,
+): [string, string, string] {
+  if (issue.kind === "hooks")
+    return [
+      t("{{agent}} has not allowed Agent HUD's hooks yet", { agent: name }),
+      t("Until then its requests do not show in the HUD or on your phone."),
+      t("Needs you"),
+    ];
+  const client = issue.client;
+  const install = client.install;
+  const program = programName(client);
+  const values = { program, agent: name };
+  return issue.kind === "missing"
+    ? [
+        t("{{program}} was not found", values),
+        t(
+          "{{agent}}'s route runs it, so new sessions and messages cannot go.",
+          values,
+        ),
+        t("Not found"),
+      ]
+    : issue.kind === "absent"
+      ? [
+          t("{{program}} was not found", values),
+          t("Install it, or set its path if it is somewhere else."),
+          t("Not found"),
+        ]
+      : issue.kind === "signedOut"
+        ? [
+            t("{{program}} is not signed in", values),
+            t(
+              "Until it is, Agent HUD cannot read its quota or start it.",
+              values,
+            ),
+            t("Not signed in"),
+          ]
+        : issue.kind === "old"
+          ? [
+              t("{{program}} needs an update", values),
+              t(
+                "{{version}} is installed. New sessions and messages need {{needs}} or later.",
+                {
+                  version: install?.version ?? t("An unknown version"),
+                  needs: client.needsVersion ?? install?.needs ?? "",
+                },
+              ),
+              t("Needs an update"),
+            ]
+          : [
+              t("Check the path you set for {{program}}", values),
+              (install && pathProblem(t, install, program)) ?? "",
+              t("Check the path"),
+            ];
 }

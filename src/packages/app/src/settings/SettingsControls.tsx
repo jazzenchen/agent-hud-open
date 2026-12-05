@@ -1,7 +1,7 @@
 /* The controls that sit at a Settings row's right: switches, segments, menus,
  * sliders and buttons, and the disabled state that says why. */
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@agent-hud/ui/components/button";
 import { Slider } from "@agent-hud/ui/components/slider";
 import { Switch } from "@agent-hud/ui/components/switch";
@@ -277,6 +277,31 @@ export function OpenButton({
       className="settings-open"
     >
       <ChevronRight size={14} />
+    </Button>
+  );
+}
+
+/** The arrow at a row's end that opens what the row holds under itself. */
+export function ExpandButton({
+  label,
+  open,
+  onClick,
+}: {
+  label: string;
+  open: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      aria-expanded={open}
+      title={label}
+      onClick={onClick}
+      className={`settings-open settings-expand${open ? " is-open" : ""}`}
+    >
+      <ChevronDown size={14} />
     </Button>
   );
 }
