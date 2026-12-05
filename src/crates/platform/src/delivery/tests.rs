@@ -307,10 +307,10 @@ fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its()
             .unwrap()
     };
     assert!(row(&agy).supported && !row(&alone).supported);
-    // Its server stops a turn it runs; a steer is not offered there yet.
+    // Its server takes a second prompt into a turn it runs, and stops it.
     assert_eq!(
         row(&agy).operations,
-        [Operation::Automatic, Operation::Interrupt]
+        [Operation::Automatic, Operation::Steer, Operation::Interrupt]
     );
     assert!(row(&server).supported && row(&server).operations.len() > 1);
     for by in [By::Here, By::Remote, By::Agent] {

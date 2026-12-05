@@ -46,15 +46,15 @@ pub static AGENTS: Switch = Switch {
 };
 
 /// `agy acp`: sessions Agent HUD starts with it, messages to them, their
-/// permission requests, and stopping their turn. A message into a turn in
-/// progress is not offered yet: `agy acp` takes a second prompt while a turn
-/// runs, but through Agent HUD's helper the first answer was cut and the
-/// second prompt never ran (macOS, agy 1.5.25, 2026-12-06). The order for
-/// it is built (`delivery::acp::steer`) and waits for that to be found. A server older than the
-/// oldest measured is refused.
+/// permission requests, stopping their turn, and a message into their turn
+/// in progress: a second prompt, which the server takes while a turn runs.
+/// It ends the first prompt at once and goes on to the second when the
+/// answer it is writing is done; it does not cut that answer short (macOS,
+/// agy 1.5.25, 2026-12-06, through Agent HUD's helper). A server older than
+/// the oldest measured is refused.
 static ACP: Way = Way::new(
     Means::Acp,
-    &[TurnEnd, Idle, Start, Answer, Stop, StartModel],
+    &[TurnEnd, Idle, Start, Steer, Answer, Stop, StartModel],
 )
 .from_version(super::acp::OLDEST)
 .own_sessions()

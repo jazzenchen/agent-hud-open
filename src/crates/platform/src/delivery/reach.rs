@@ -18,12 +18,14 @@ impl LocalClients {
             && antigravity::of_command_line(session_id)
     }
     /// Whether a message goes into a turn in progress of Antigravity session
-    /// `session_id`: its language server takes one, while the person has
-    /// its switch on, and not for a session of Agent HUD's own agy server,
-    /// which the language server does not have.
+    /// `session_id`: a session of Agent HUD's own agy server takes a second
+    /// prompt while a turn Agent HUD sent runs there; one of the apps' goes
+    /// through the language server, while the person has its switch on.
     pub fn antigravity_takes_steer(&self, session_id: &str) -> bool {
         let provider = Provider::Antigravity;
-        !self.to_server(provider, session_id)
-            && super::way::offered(self, provider, Operation::Steer) == Some(true)
+        if self.to_server(provider, session_id) {
+            return self.acp_running(provider, session_id);
+        }
+        super::way::offered(self, provider, Operation::Steer) == Some(true)
     }
 }

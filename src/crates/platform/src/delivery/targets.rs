@@ -52,7 +52,7 @@ impl LocalClients {
                 // Its ACP server takes words alone, into what it started.
                 capability.supported = self.sends_to_started(capability.provider);
                 capability.operations = vec![Operation::Automatic];
-                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a turn is not steered this way.".into();
+                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a second prompt goes into a turn it runs.".into();
             }
             // Stopping and steering a turn are offered as the agent's brand
             // says for this system and the switches that are on.

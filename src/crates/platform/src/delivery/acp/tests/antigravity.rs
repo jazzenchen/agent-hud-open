@@ -367,22 +367,28 @@ fn a_message_in_a_running_turn_waits_for_its_end() {
     clients.stop();
 }
 
-/// A steer into a session Agent HUD started is not offered yet: the brand
-/// has no such way for its agy server, so nothing reaches the server.
+/// A message steered into a session Agent HUD started goes to the server as
+/// a second prompt while a turn Agent HUD sent runs there, and nowhere when
+/// none does.
 #[test]
-fn a_steer_into_agent_huds_own_session_is_not_sent_yet() {
+fn a_steer_goes_into_the_running_turn_as_a_second_prompt() {
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers {
         ask: true,
         ..Offers::default()
     });
     let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let idle = clients.send(message("m-0", Operation::Steer)).unwrap();
+    assert_eq!(idle.state, DeliveryState::Failed);
     let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
     assert_eq!(first.state, DeliveryState::Started);
     let steered = clients.send(message("m-2", Operation::Steer)).unwrap();
-    assert_eq!(steered.state, DeliveryState::Failed);
+    assert_eq!(
+        (steered.state, steered.reason),
+        (DeliveryState::Steered, None)
+    );
     let steers = |log: Vec<String>| log.iter().filter(|l| l.starts_with("steer ")).count();
-    assert_eq!(steers(fake.log()), 0, "{:?}", fake.log());
+    assert_eq!(steers(fake.log()), 1, "{:?}", fake.log());
     clients.stop();
 }
 
