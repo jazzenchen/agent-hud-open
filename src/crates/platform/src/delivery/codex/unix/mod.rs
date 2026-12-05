@@ -135,8 +135,28 @@ fn enqueue(
     let applications = queue
         .map(|route| route.applications.as_slice())
         .unwrap_or(&[]);
+    // No app has the thread and there is no desktop app to open it: the
+    // shared daemon loads it again and runs what is queued.
+    let nobody = !super::thread_open(data, thread) && !super::desktop_installed(applications);
+    if nobody && load_in_daemon(data, thread, timeout) {
+        return Ok(receipt);
+    }
     receipt.reason = super::queued_reason(data, thread, applications);
     Ok(receipt)
+}
+
+/// Has the shared daemon load `thread` again (`thread/resume`), which runs
+/// its queue at once. The daemon lets a thread go a minute or two after its
+/// last turn, and a thread nothing has loaded keeps its queue for good:
+/// that is how a message to a session Agent HUD started itself, on a
+/// computer with no Codex window, was queued and never ran (Linux,
+/// Codex 0.174, 2026-12-06). Asked only of a thread no app holds, so no
+/// second writer opens it. False when no daemon answers or it refuses.
+fn load_in_daemon(data: &Path, thread: &str, timeout: Duration) -> bool {
+    let socket = data.join("app-server-control/app-server-control.sock");
+    Cli::connect(&socket, timeout)
+        .and_then(|mut daemon| daemon.request("thread/resume", json!({"threadId": thread}), true))
+        .is_ok_and(|value| value["thread"]["id"] == thread)
 }
 
 /// Starts a thread in the shared CLI daemon, for a computer without the Codex

@@ -1503,6 +1503,60 @@ echo '{"id":2,"result":{"queuedSubmission":{"id":"q1"}}}'
         assert_eq!(queued["method"], "thread/queue/add");
         assert_eq!(queued["params"]["threadId"], THREAD);
     }
+    /// A thread no app has loaded, on a computer with no desktop app: after
+    /// the message is queued the daemon is asked to load the thread, which
+    /// runs the queue, and the receipt has nothing left to explain.
+    #[test]
+    fn a_thread_nothing_has_loaded_is_loaded_by_the_daemon_after_queueing() {
+        let fixture = Fixture::new();
+        let path = fixture
+            .paths()
+            .codex_data
+            .join("app-server-control/app-server-control.sock");
+        fs::create_dir_all(path.parent().unwrap()).unwrap(); // plain directory
+        let listener = UnixListener::bind(path).unwrap();
+        let worker = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for _ in 0..2 {
+                let (socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let mut ws = tungstenite::accept(socket).unwrap();
+                let initialize = ws_read(&mut ws);
+                ws_reply(&mut ws, &initialize, json!({}));
+                assert_eq!(ws_read(&mut ws)["method"], "initialized");
+                let request = ws_read(&mut ws);
+                assert_eq!(request["params"]["threadId"], THREAD);
+                let method = request["method"].as_str().unwrap().to_owned();
+                let answer = match method.as_str() {
+                    "thread/queue/add" => json!({"queuedSubmission":{}}),
+                    _ => json!({"thread":{"id":THREAD}}),
+                };
+                ws_reply(&mut ws, &request, answer);
+                asked.push(method);
+            }
+            asked
+        });
+        let service = LocalClients::with_transport(
+            fixture.paths(),
+            vec![target(Provider::Codex)],
+            Arc::new(NativeCodexTransport { queue: None }),
+            Duration::from_secs(10),
+        )
+        .unwrap();
+        let mut send = request(Provider::Codex);
+        send.operation = Operation::Enqueue;
+        let receipt = service.send(send).unwrap();
+        assert_eq!(
+            worker.join().unwrap(),
+            ["thread/queue/add", "thread/resume"]
+        );
+        assert_eq!(
+            (receipt.state, receipt.reason),
+            (DeliveryState::Queued, None)
+        );
+    }
     #[test]
     fn cli_existing_tui_start_steer_interrupt_and_enqueue() {
         for operation in [
