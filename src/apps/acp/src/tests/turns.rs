@@ -689,3 +689,27 @@ fn the_app_is_told_how_a_turn_ended_and_what_the_agent_said_last() {
     assert!(end.error.unwrap().contains("quota is used up"));
     app.stop().unwrap();
 }
+
+/// An order to stop a turn goes to the agent as the protocol's cancel, and
+/// only for a session a turn of Agent HUD's runs in.
+#[test]
+fn a_running_turn_is_cancelled_and_no_other() {
+    let fake = Fake::new(Offers {
+        resume: true,
+        ask: true,
+        ..Offers::default()
+    });
+    let app = App::new(fake.connector(), LONG, Person::IsAway);
+    let cancel = |session: &str| {
+        let (client, session) = ("kimi".to_owned(), session.to_owned());
+        app.place(|_| Order::Cancel { client, session });
+    };
+    cancel("session_old");
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    until("the turn", || app.running("session_old"));
+    cancel("session_other");
+    cancel("session_old");
+    until("the cancel", || fake.count("cancel session_old") == 1);
+    assert_eq!(fake.count("cancel session_other"), 0);
+    app.stop().unwrap();
+}

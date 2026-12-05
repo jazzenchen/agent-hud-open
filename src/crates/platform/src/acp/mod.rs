@@ -126,6 +126,13 @@ impl Acp {
         sent.map(drop)
     }
 
+    /// Asks `client`'s agent to stop the turn Agent HUD sent that runs in
+    /// `session`. False where none runs, as the helper last said: nothing
+    /// is asked then. The turn's end says how it ended.
+    pub(crate) fn cancel(&self, client: &str, session: &str) -> bool {
+        self.client.cancel(client, session)
+    }
+
     /// Whether a turn Agent HUD sent still runs in `session`.
     pub fn running(&self, client: &str, session: &str) -> bool {
         self.client.turn_runs(client, session)

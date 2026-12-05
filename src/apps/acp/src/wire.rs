@@ -48,6 +48,10 @@ pub enum Order {
     /// once. `Failed` when its words had not left for the agent, or it had
     /// turned them down: they never leave again. `Uncertain` otherwise.
     GiveUp { id: u64 },
+    /// Stop the turn Agent HUD sent that runs in `client`'s `session`, as
+    /// the protocol's `session/cancel` does. Nothing is replied: the turn's
+    /// end says how it ended. Nothing happens where no such turn runs.
+    Cancel { client: String, session: String },
     /// The person's answer to `Event::Ask`: an option's id, or null to
     /// cancel the request.
     Answer { ask: u64, option: Option<String> },

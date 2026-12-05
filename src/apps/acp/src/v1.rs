@@ -286,6 +286,11 @@ impl turns::Peer for Peer {
         }
     }
 
+    async fn cancel(&self, session: &str) {
+        let cancel = schema::CancelNotification::new(session.to_owned());
+        let _ = self.cx.send_notification(cancel);
+    }
+
     async fn close(&self, session: &str) {
         if self.close {
             let close = schema::CloseSessionRequest::new(session.to_owned());

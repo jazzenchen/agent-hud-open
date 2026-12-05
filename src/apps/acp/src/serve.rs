@@ -65,6 +65,7 @@ pub fn serve(
                     agents.gave_up(&client);
                 }
             }
+            Ok(Order::Cancel { client, session }) => agents.cancel(&client, session),
             Ok(Order::Answer { ask, option }) => asks.answer(ask, option),
             Ok(Order::Stop) => break,
             // Never the line or the parser's words for it: they can hold a

@@ -365,6 +365,51 @@ fn a_message_in_a_running_turn_waits_for_its_end() {
     clients.stop();
 }
 
+/// Stopping a turn asks the server to cancel it, and what waited for its
+/// end does not go after it; with no turn of Agent HUD's there is nothing
+/// to stop.
+#[test]
+fn a_turn_is_stopped_and_what_waited_for_it_never_goes() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let session = format!("antigravity:{CONVERSATION}");
+    let nothing = clients.send(message("m-0", Operation::Interrupt)).unwrap();
+    assert_eq!(nothing.state, DeliveryState::Failed);
+    assert_eq!(fake.count(&format!("cancel {CONVERSATION}")), 0);
+    let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    let waiting = clients.send(message("m-2", Operation::Automatic)).unwrap();
+    assert_eq!(waiting.state, DeliveryState::Queued);
+    let stopped = clients.send(message("m-3", Operation::Interrupt)).unwrap();
+    assert_eq!(
+        (stopped.state, stopped.reason),
+        (DeliveryState::Interrupted, None)
+    );
+    waited(&fake, &format!("cancel {CONVERSATION}"));
+    let began = Instant::now();
+    let acp = clients.acp().unwrap();
+    while acp.running(Provider::Antigravity, &session) {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    thread::sleep(Duration::from_millis(100));
+    let prompts = fake
+        .log()
+        .iter()
+        .filter(|l| l.starts_with("prompt "))
+        .count();
+    assert_eq!(prompts, 1, "{:?}", fake.log());
+    let lost = clients.receipt(Provider::Antigravity, &session, "m-2");
+    let lost = lost.unwrap().unwrap();
+    assert_eq!(lost.state, DeliveryState::Failed);
+    assert!(lost.reason.unwrap().contains("was stopped"));
+    clients.stop();
+}
+
 fn ask(call: &str) -> PermissionAsk {
     let choice = |kind: ChoiceKind| PermissionChoice {
         id: serde_json::to_value(&kind)

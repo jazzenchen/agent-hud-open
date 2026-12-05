@@ -247,9 +247,23 @@ impl LocalClients {
         if !self.sends_to_started(request.provider) {
             return Err(absent());
         }
-        if matches!(request.operation, Operation::Interrupt | Operation::Steer) {
+        if request.operation == Operation::Interrupt {
+            // The server ends the turn at once, and with it the commands it
+            // runs, those in the background too (`acp-cancel`).
+            return match acp.cancel(request.provider, &request.session_id) {
+                true => Ok(Receipt {
+                    state: DeliveryState::Interrupted,
+                    reason: None,
+                    ..receipt.clone()
+                }),
+                false => Err(Failure::Unavailable(format!(
+                    "No turn Agent HUD sent runs in this {name} session"
+                ))),
+            };
+        }
+        if request.operation == Operation::Steer {
             return Err(Failure::Unsupported(format!(
-                "Agent HUD cannot stop or steer a turn of {name} yet"
+                "Agent HUD cannot steer a turn of {name} yet"
             )));
         }
         if request.model.is_some() {

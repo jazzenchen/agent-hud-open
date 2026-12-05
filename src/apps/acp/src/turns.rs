@@ -66,6 +66,9 @@ pub trait Peer: Clone + Send + Sync + 'static {
         text: &str,
     ) -> impl Future<Output = Result<BoxFuture<'static, TurnEnd>, Error>> + Send;
 
+    /// Asks the agent to stop the turn in `session`.
+    fn cancel(&self, session: &str) -> impl Future<Output = ()> + Send;
+
     /// Closes `session`, where the agent offers that.
     fn close(&self, session: &str) -> impl Future<Output = ()> + Send;
 }
@@ -86,6 +89,7 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
                 text,
                 reply,
             } => peer.spawn(send(peer.clone(), session, folder, text, reply))?,
+            Job::Cancel(session) => peer.cancel(&session).await,
             Job::Stop(sessions) => {
                 future::join_all(sessions.iter().map(|session| peer.close(session))).await;
                 break;
@@ -218,6 +222,7 @@ pub async fn refuse(link: &Link, jobs: &mut Jobs, error: AcpError) {
                 reply.send(Err(error.clone()));
                 link.over(&session);
             }
+            Job::Cancel(_) => {}
             Job::Stop(_) => break,
         }
         next = jobs.try_recv().ok();

@@ -120,7 +120,8 @@ impl LocalClients {
                 let receipt = &attempt.receipt;
                 !acp.waits(receipt.provider, &receipt.session_id, &receipt.request_id)
             });
-        let stopped = "Agent HUD stopped before this message could be sent";
+        let stopped =
+            "This message never went: the turn it waited for was stopped, or Agent HUD quit first";
         if let Some(reason) = failed.or_else(|| lost.then(|| stopped.to_owned())) {
             attempt.receipt.state = DeliveryState::Failed;
             attempt.receipt.reason = Some(reason);

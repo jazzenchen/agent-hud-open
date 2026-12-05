@@ -35,7 +35,8 @@ const ANYONE: &[By] = &[By::Here, By::Remote, By::Agent];
 /// One thing Agent HUD does with an agent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Use {
-    /// Words into its sessions, and stopping a turn.
+    /// Words into its sessions, and stopping a turn where the route that
+    /// carries them can (`Operation::Interrupt`).
     Messages,
     /// Words that start a turn in an idle session, where the client has
     /// another route for them when a turn ends: that one stays open. A client

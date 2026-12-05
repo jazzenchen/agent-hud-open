@@ -179,6 +179,26 @@ impl Fake {
                     tell(Event::Reply { id, outcome });
                     continue;
                 }
+                Order::Cancel { client, session } => {
+                    self.note(format!("cancel {session}"));
+                    let asked = asking
+                        .iter()
+                        .find(|(_, turn)| **turn == (client.clone(), session.clone()));
+                    if let Some(ask) = asked.map(|(ask, _)| *ask) {
+                        asking.remove(&ask);
+                        let end = TurnEnd {
+                            stop: Some("cancelled".into()),
+                            ..TurnEnd::default()
+                        };
+                        tell(Event::Ended {
+                            client: client.clone(),
+                            session: session.clone(),
+                            end,
+                        });
+                        tell(turn(&client, &session, false));
+                    }
+                    continue;
+                }
                 Order::Answer { ask, option } => {
                     self.note(option.map_or("cancelled".into(), |id| format!("chose {id}")));
                     if let Some((client, session)) = asking.remove(&ask) {

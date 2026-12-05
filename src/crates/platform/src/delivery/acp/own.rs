@@ -63,6 +63,18 @@ impl AcpDriver {
         Some(format!("{}: {why}", acp.name))
     }
 
+    /// Asks the client to stop the turn Agent HUD sent that runs in the
+    /// HUD's session `session` (`session/cancel`), and drops what waits for
+    /// that turn's end: the person who stops a turn does not mean the next
+    /// to begin. False where no such turn runs.
+    pub(crate) fn cancel(&self, provider: Provider, session: &str) -> bool {
+        let Some((agent, acp)) = self.driven(provider) else {
+            return false;
+        };
+        self.forget_waiting(provider, session);
+        self.acp.cancel(agent.id, (acp.server_session)(session))
+    }
+
     /// `text` into the HUD's session `session`, where Agent HUD started it
     /// with this server (`started`), and opened in the folder it was
     /// started in; nothing goes to a session it did not start. The server

@@ -234,6 +234,11 @@ impl turns::Peer for Peer {
         }
     }
 
+    async fn cancel(&self, session: &str) {
+        let cancel = schema::CancelSessionNotification::new(session.to_owned());
+        let _ = self.cx.send_notification(cancel);
+    }
+
     /// Closing is part of every v2 agent's sessions.
     async fn close(&self, session: &str) {
         let close = schema::CloseSessionRequest::new(session.to_owned());

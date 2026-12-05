@@ -48,6 +48,8 @@ pub enum Job {
         text: String,
         reply: Reply,
     },
+    /// Stop the turn that runs in this session.
+    Cancel(String),
     /// Close these sessions and end the connection: the helper exits.
     Stop(Vec<String>),
 }
@@ -179,6 +181,15 @@ impl Agents {
             reply,
         };
         let _ = process.jobs.unbounded_send(job);
+    }
+
+    /// Stops the turn Agent HUD sent that runs in `client`'s `session`.
+    pub fn cancel(&self, client: &str, session: String) {
+        let state = self.lock();
+        let process = state.agents.get(client);
+        if let Some(process) = process.filter(|p| p.turns.get(&session) == Some(&true)) {
+            let _ = process.jobs.unbounded_send(Job::Cancel(session));
+        }
     }
 
     /// The process of `command`'s agent, started when none runs.

@@ -142,6 +142,24 @@ impl Client {
         self.lock().turns.contains(&turn)
     }
 
+    /// Orders the turn in `session` stopped, where one runs.
+    pub fn cancel(&self, client: &str, session: &str) -> bool {
+        let state = self.lock();
+        let turn = (client.to_owned(), session.to_owned());
+        let Some(helper) = state
+            .helper
+            .as_ref()
+            .filter(|_| state.turns.contains(&turn))
+        else {
+            return false;
+        };
+        let (client, session) = turn;
+        if let Ok(line) = line(&Order::Cancel { client, session }) {
+            helper.orders.write(line);
+        }
+        true
+    }
+
     /// Has `told` told whenever a turn Agent HUD sent ends.
     pub fn on_idle(&self, told: Idle) {
         *self.idle.lock().unwrap_or_else(PoisonError::into_inner) = Some(told);

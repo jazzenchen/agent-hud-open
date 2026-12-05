@@ -221,8 +221,16 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
         fake.clone(),
         fake,
     );
+    let cancelled = g.clone();
     Agent
         .v1()
+        .on_receive_notification(
+            async move |cancel: s::CancelNotification, _cx| {
+                cancelled.note(format!("cancel {}", cancel.session_id));
+                Ok(())
+            },
+            agent_client_protocol::on_receive_notification!(),
+        )
         .on_receive_request(
             async move |request: s::SetSessionConfigOptionRequest,
                         responder: v1::Responder<s::SetSessionConfigOptionResponse>,
