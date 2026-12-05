@@ -20,7 +20,7 @@ pub(super) fn available() -> bool {
 
 /// Lays the glass behind the window's page, in the look's light or dark, or
 /// takes it away. Only on the main thread.
-pub(super) fn set(native: &NSWindow, on: bool, dark: bool, _marker: MainThreadMarker) {
+pub(super) fn set(native: &NSWindow, on: bool, dark: bool, clear: bool, _marker: MainThreadMarker) {
     let (Some(class), Some(content)) = (class(), native.contentView()) else {
         return;
     };
@@ -45,6 +45,12 @@ pub(super) fn set(native: &NSWindow, on: bool, dark: bool, _marker: MainThreadMa
         content.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, None);
         glass
     });
+    // Frosted, or clear where the screen's look asks for it (Clear glass).
+    // SAFETY: -setStyle: takes an NSGlassEffectViewStyle (NSInteger).
+    unsafe {
+        let style: isize = if clear { 1 } else { 0 };
+        let _: () = msg_send![&*glass, setStyle: style];
+    }
     // The app never changes its own appearance (windows follow their
     // screens), so the glass is told which one the page above it has.
     let name = NSString::from_str(if dark {

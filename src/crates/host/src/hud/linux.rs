@@ -93,6 +93,7 @@ pub(super) fn lay_glass(
     _key: String,
     _shape: Option<super::glass::GlassShape>,
     _dark: bool,
+    _clear: bool,
 ) -> bool {
     false
 }

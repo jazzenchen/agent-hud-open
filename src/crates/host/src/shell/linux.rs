@@ -37,7 +37,13 @@ pub(crate) fn window_ground(
     _window: &tauri::WebviewWindow,
     _see_through: bool,
     _dark: bool,
+    _clear: bool,
 ) -> bool {
+    false
+}
+
+/// No Liquid Glass here.
+pub(crate) fn glass_available() -> bool {
     false
 }
 

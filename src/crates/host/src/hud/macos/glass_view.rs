@@ -32,6 +32,7 @@ pub(super) fn lay(
     key: &str,
     shape: Option<GlassShape>,
     dark: bool,
+    clear: bool,
     _marker: MainThreadMarker,
 ) {
     let (Some(class), Some(content)) = (class(), native.contentView()) else {
@@ -77,12 +78,12 @@ pub(super) fn lay(
     glass.setFrame(frame);
     // SAFETY: -[NSGlassEffectView setCornerRadius:] takes a CGFloat, and
     // -setStyle: an NSGlassEffectViewStyle (NSInteger: 0 regular, 1 clear).
-    // The light look takes the clear glass: the regular one turns whatever
-    // is behind a milky white, so a light HUD hid the desktop even at full
-    // transparency while a dark one let it through.
+    // The screen's look says which (Clear glass in Settings): the regular one
+    // is frosted, a milky white in the light look; the clear one lets the
+    // desktop through in light and dark.
     unsafe {
         let _: () = msg_send![&*glass, setCornerRadius: shape.radius];
-        let style: isize = if dark { 0 } else { 1 };
+        let style: isize = if clear { 1 } else { 0 };
         let _: () = msg_send![&*glass, setStyle: style];
     }
     // The app never changes its own appearance (the HUD follows its screen's

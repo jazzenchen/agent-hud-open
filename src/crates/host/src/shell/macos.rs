@@ -99,7 +99,12 @@ pub(crate) fn see_through<'a>(
 /// the system has Liquid Glass (macOS 26 and later) the glass goes behind
 /// the page. Answers whether the glass is there, so the page lays its
 /// ground's colour over it; without it the native ground carries the colour.
-pub(crate) fn window_ground(window: &tauri::WebviewWindow, see_through: bool, dark: bool) -> bool {
+pub(crate) fn window_ground(
+    window: &tauri::WebviewWindow,
+    see_through: bool,
+    dark: bool,
+    clear: bool,
+) -> bool {
     let held = window.clone();
     let lay = move || {
         let (Some(marker), Ok(pointer)) = (objc2::MainThreadMarker::new(), held.ns_window()) else {
@@ -113,7 +118,7 @@ pub(crate) fn window_ground(window: &tauri::WebviewWindow, see_through: bool, da
         // subviews change.
         let native = unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() };
         native.setOpaque(!see_through);
-        glass::set(native, see_through, dark, marker);
+        glass::set(native, see_through, dark, clear, marker);
         native.invalidateShadow();
     };
     if objc2::MainThreadMarker::new().is_some() {
@@ -122,6 +127,12 @@ pub(crate) fn window_ground(window: &tauri::WebviewWindow, see_through: bool, da
         eprintln!("Agent HUD window ground: {error}");
     }
     see_through && glass::available()
+}
+
+/// Whether this Mac has Liquid Glass (macOS 26 and later), for Settings to
+/// offer the clear glass.
+pub(crate) fn glass_available() -> bool {
+    glass::available()
 }
 
 pub(crate) fn toolbar_chrome<'a>(

@@ -76,6 +76,7 @@ export function useWindowTheme(
     appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
   const transparency =
     groundFollowsScreen && screenLook ? screenLook.solidTransparency : 0;
+  const clear = Boolean(groundFollowsScreen && screenLook?.clearGlass);
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
@@ -85,6 +86,7 @@ export function useWindowTheme(
     void invoke<"solid" | "clear" | "glass">("window_appearance", {
       theme,
       transparency,
+      clear,
     })
       .then((ground) => {
         if (stale) return;
@@ -104,6 +106,6 @@ export function useWindowTheme(
     return () => {
       stale = true;
     };
-  }, [theme, transparency, surface]);
+  }, [theme, transparency, clear, surface]);
   return theme;
 }

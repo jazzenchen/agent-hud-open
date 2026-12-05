@@ -159,6 +159,7 @@ pub(crate) fn window_appearance(
     window: WebviewWindow,
     theme: String,
     transparency: Option<f64>,
+    clear: Option<bool>,
 ) -> Result<Ground, String> {
     if !matches!(
         window.label(),
@@ -173,7 +174,12 @@ pub(crate) fn window_appearance(
     }
     let transparency = window_transparency(window.label(), transparency);
     let glass = window.label() == "statistics"
-        && crate::shell::window_ground(&window, transparency > 0., theme == "dark");
+        && crate::shell::window_ground(
+            &window,
+            transparency > 0.,
+            theme == "dark",
+            clear.unwrap_or(false),
+        );
     // Under glass the native ground is clear: the page carries the colour.
     apply(
         &window,
@@ -182,6 +188,12 @@ pub(crate) fn window_appearance(
         if glass { 1. } else { transparency },
     )?;
     Ok(ground(transparency, glass))
+}
+
+/// Whether this computer has Liquid Glass, for Settings to offer Clear glass.
+#[tauri::command]
+pub(crate) fn glass_available() -> bool {
+    crate::shell::glass_available()
 }
 
 #[cfg(test)]

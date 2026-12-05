@@ -102,6 +102,7 @@ export function EndPill({
   outline,
   glass,
   transparency,
+  clearGlass,
   fade,
   reduceMotion,
   onEnter,
@@ -120,9 +121,12 @@ export function EndPill({
     name: string,
     shape: GlassShape | null,
     dark: boolean,
+    clear: boolean,
   ) => Promise<boolean>;
   /** The dock's transparency, which the circle's ground fades to over glass. */
   transparency: number;
+  /** The clear glass rather than the frosted one. */
+  clearGlass: boolean;
   fade: EndFade;
   reduceMotion: boolean;
   onEnter: (altKey: boolean) => void;
@@ -157,6 +161,7 @@ export function EndPill({
     active: present,
     settleKey: `${rect.x} ${rect.y} ${rect.width} ${rect.height}`,
     dark: !light,
+    clear: clearGlass,
     measure: () => {
       const box = circle.current?.getBoundingClientRect();
       return box && box.width >= 1

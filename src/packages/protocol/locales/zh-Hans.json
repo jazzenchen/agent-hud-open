@@ -1214,6 +1214,8 @@
   "Transcript no longer belongs to an enabled local provider directory": "这个会话日志已不在已启用客户端的目录中",
   "Transparency": "透明度",
   "Dock transparency": "Dock 透明度",
+  "Clear glass": "通透玻璃",
+  "More of the desktop through the glass, in light and dark. Text over a busy wallpaper can be harder to read.": "玻璃更透，浅色深色都适用。壁纸花哨时，字可能不太好读。",
   "Panel and window transparency": "面板和窗口透明度",
   "Turn": "这一轮",
   "Turn failed": "这轮出错了",

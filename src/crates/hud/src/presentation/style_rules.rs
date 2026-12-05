@@ -92,6 +92,12 @@ const FIELDS: &[Field] = &[
         range: Some((0., 1.)),
     },
     Field {
+        name: "clearGlass",
+        stored: "clearGlass",
+        modes: ALL,
+        range: None,
+    },
+    Field {
         name: "dockTransparency",
         stored: "dockTransparency",
         modes: &["simple"],

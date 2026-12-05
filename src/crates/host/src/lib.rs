@@ -114,6 +114,7 @@ pub fn run_with_options(
                 backend::cached_snapshot,
                 startup_mode,
                 appearance::window_appearance,
+                appearance::glass_available,
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
                 claude_plugin::native_claude_plugin,

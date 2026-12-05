@@ -1214,6 +1214,8 @@
   "Transcript no longer belongs to an enabled local provider directory": "トランスクリプトが、有効なローカルプロバイダのディレクトリにもうありません",
   "Transparency": "透明度",
   "Dock transparency": "Dock の透明度",
+  "Clear glass": "クリアなガラス",
+  "More of the desktop through the glass, in light and dark. Text over a busy wallpaper can be harder to read.": "ライトでもダークでも、ガラス越しにデスクトップがよく見えます。派手な壁紙では文字が読みにくくなることがあります。",
   "Panel and window transparency": "パネルとウインドウの透明度",
   "Turn": "ターン",
   "Turn failed": "ターンが失敗しました",

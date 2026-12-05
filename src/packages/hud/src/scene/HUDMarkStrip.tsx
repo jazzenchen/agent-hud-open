@@ -76,6 +76,7 @@ export function HUDMarkStrip({
     active: !dragVisual && !rest?.folded,
     settleKey: `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`,
     dark: !light,
+    clear: config.clearGlass,
     measure: () => {
       const box = dock.current?.getBoundingClientRect();
       return box && box.width >= 1 && box.height >= 1

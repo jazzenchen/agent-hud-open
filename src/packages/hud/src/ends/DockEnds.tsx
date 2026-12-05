@@ -128,6 +128,7 @@ export function DockEnds({
               outline={outline}
               glass={lay}
               transparency={see}
+              clearGlass={config.clearGlass}
               fade={side === "clip" ? clip.fade : fade}
               reduceMotion={reduceMotion}
               onEnter={(altKey) => {

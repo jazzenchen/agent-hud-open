@@ -17,6 +17,7 @@ export function useHUDGlass({
   settleKey,
   measure,
   dark,
+  clear,
 }: {
   /** Which glass this is, one per piece. */
   name: string;
@@ -24,6 +25,7 @@ export function useHUDGlass({
     name: string,
     shape: GlassShape | null,
     dark: boolean,
+    clear: boolean,
   ) => Promise<boolean>;
   /** The piece is shown and nothing (a drag, a peek, a fold) moves it. */
   active: boolean;
@@ -31,6 +33,8 @@ export function useHUDGlass({
   settleKey: string;
   measure: () => GlassShape | null;
   dark: boolean;
+  /** The clear glass rather than the frosted one (Clear glass). */
+  clear: boolean;
 }): boolean {
   const [glassed, setGlassed] = useState(false);
   const laid = useRef(false);
@@ -41,7 +45,7 @@ export function useHUDGlass({
     setGlassed(false);
     if (laid.current) {
       laid.current = false;
-      void lay(name, null, dark).catch(() => undefined);
+      void lay(name, null, dark, clear).catch(() => undefined);
     }
     if (!active) return;
     let stale = false;
@@ -49,7 +53,7 @@ export function useHUDGlass({
       const shape = measured.current();
       if (stale || !shape) return;
       laid.current = true;
-      void lay(name, shape, dark)
+      void lay(name, shape, dark, clear)
         .then((there) => {
           if (!stale && there) setGlassed(true);
         })
@@ -59,11 +63,11 @@ export function useHUDGlass({
       stale = true;
       clearTimeout(timer);
     };
-  }, [name, lay, active, settleKey, dark]);
+  }, [name, lay, active, settleKey, dark, clear]);
   useEffect(
     () => () => {
       if (laid.current && lay)
-        void lay(name, null, false).catch(() => undefined);
+        void lay(name, null, false, false).catch(() => undefined);
     },
     [name, lay],
   );

@@ -1214,6 +1214,8 @@
   "Transcript no longer belongs to an enabled local provider directory": "這個工作階段記錄已不在已啟用用戶端的目錄中",
   "Transparency": "透明度",
   "Dock transparency": "Dock 透明度",
+  "Clear glass": "通透玻璃",
+  "More of the desktop through the glass, in light and dark. Text over a busy wallpaper can be harder to read.": "玻璃更透，淺色深色都適用。桌布花俏時，文字可能不太好讀。",
   "Panel and window transparency": "面板和視窗透明度",
   "Turn": "輪次",
   "Turn failed": "這輪出錯了",

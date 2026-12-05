@@ -17,14 +17,15 @@ pub struct GlassShape {
 }
 
 /// Lays the glass named `key` (the panel, the dock, one of its ends) at
-/// `shape` behind the window's page, in the look's light or dark, or takes it
-/// away (None). Answers whether the system has glass.
+/// `shape` behind the window's page, in the look's light or dark, clear or
+/// frosted, or takes it away (None). Answers whether the system has glass.
 #[tauri::command]
 pub async fn hud_glass(
     window: tauri::WebviewWindow,
     key: String,
     shape: Option<GlassShape>,
     dark: bool,
+    clear: Option<bool>,
     windows: tauri::State<'_, HudWindows>,
 ) -> Result<bool, String> {
     owner_for_window(&windows.0, &window)?;
@@ -47,5 +48,11 @@ pub async fn hud_glass(
             );
         }
     }
-    Ok(host::lay_glass(&window, key, shape, dark))
+    Ok(host::lay_glass(
+        &window,
+        key,
+        shape,
+        dark,
+        clear.unwrap_or(false),
+    ))
 }

@@ -108,12 +108,13 @@ export interface PanelServices {
   /** The messages between agents that wait for the person. */
   held?: HeldServices;
   /** Lays the system's glass named `name` (the panel, the dock, one of its
-   * ends) behind that piece, or takes it away (null); resolves whether it is
-   * there. Absent where the system has no glass. */
+   * ends) behind that piece, clear or frosted, or takes it away (null);
+   * resolves whether it is there. Absent where the system has no glass. */
   glass?(
     name: string,
     shape: GlassShape | null,
     dark: boolean,
+    clear: boolean,
   ): Promise<boolean>;
   draft?: {
     unsaved: boolean;

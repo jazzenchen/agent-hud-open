@@ -119,6 +119,7 @@ export function HUDExpandedSurface({
     active: cardVisible && open && !peek && !simplePeek && !dragging,
     settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
     dark: !light,
+    clear: config.clearGlass,
     measure: () =>
       glassShape(surface.current, {
         mode: config.mode,

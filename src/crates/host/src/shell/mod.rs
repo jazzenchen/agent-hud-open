@@ -24,7 +24,7 @@ mod host;
 #[path = "linux.rs"]
 mod host;
 pub(crate) use host::{
-    alert, clip_shortcut, install, pointer_monitor, prepare, reopened, see_through,
-    system_languages, toolbar_chrome, window_ground, window_opened, windows_changed, CLIP_SHORTCUT,
-    SEE_THROUGH,
+    alert, clip_shortcut, glass_available, install, pointer_monitor, prepare, reopened,
+    see_through, system_languages, toolbar_chrome, window_ground, window_opened, windows_changed,
+    CLIP_SHORTCUT, SEE_THROUGH,
 };
