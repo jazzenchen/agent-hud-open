@@ -89,7 +89,8 @@ fn channels_say_what_the_descriptors_say() {
 }
 
 /// Each route the person turns on by hand is some channel's need, and no
-/// channel needs another.
+/// channel needs another. One route may open several channels: `agy`'s
+/// opens its server and a run of it.
 #[test]
 fn every_route_is_a_channels_need() {
     let mut needed = Vec::new();
@@ -103,14 +104,15 @@ fn every_route_is_a_channels_need() {
     }
     let mut routes: Vec<_> = ROUTES.iter().map(|route| (route.agent, route.id)).collect();
     needed.sort_unstable();
+    needed.dedup();
     routes.sort_unstable();
     assert_eq!(needed, routes);
 }
 
-/// What is described and not in use: `agy acp`, Codex's own server, and
-/// Kimi's ACP server, which KAP stands before.
+/// What is described and not in use: Codex's own server, and Kimi's ACP
+/// server, which KAP stands before.
 #[test]
-fn three_channels_are_defined_and_not_in_use() {
+fn two_channels_are_defined_and_not_in_use() {
     let mut defined = Vec::new();
     for provider in ALL {
         for (client, channel) in provider.channels() {
@@ -123,7 +125,6 @@ fn three_channels_are_defined_and_not_in_use() {
         defined,
         [
             ("codex", Kind::Cli, Means::OwnServer),
-            ("antigravity", Kind::Cli, Means::Acp),
             ("kimi", Kind::Cli, Means::Acp),
         ]
     );
@@ -242,11 +243,14 @@ fn a_session_follows_its_client() {
     assert_eq!((receipt.took, receipt.reason), (None, Reason::CannotDo));
     let receipt = route(qoder, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[]));
     assert_eq!(receipt.took, way(Kind::Cli, Hooks));
-    // `agy acp` is named as not in use, before the channel that takes it.
+    // `agy acp` is the command line's first channel, and the receipt names
+    // it when the next one takes the message.
     let antigravity = provider("antigravity");
     let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[]));
+    assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, Acp), Reason::First));
+    let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[(Acp, Now::Absent)]));
     assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, LanguageServer), Reason::FellBack));
-    assert_eq!(receipt.passed, [Passed { way: Way { client: Kind::Cli, channel: Acp }, why: Now::NotEnabled }]);
+    assert_eq!(receipt.passed, [Passed { way: Way { client: Kind::Cli, channel: Acp }, why: Now::Absent }]);
 }
 
 /// The language server is passed over until the person turns its route on,
@@ -254,12 +258,13 @@ fn a_session_follows_its_client() {
 #[test]
 fn antigravitys_language_server_waits_to_be_allowed() {
     let antigravity = provider("antigravity");
-    let allowed = |on: &'static [&'static str]| {
+    let with = |on: &'static [&'static str], version: Option<&'static str>| {
         move |_: &Client, channel: &Channel| {
-            route::unmet(channel, Os::MacOs, &|route| on.contains(&route.id), None)
+            route::unmet(channel, Os::MacOs, &|route| on.contains(&route.id), version)
                 .unwrap_or(Now::Ready)
         }
     };
+    let allowed = |on| with(on, None);
     use Means::*;
     // A session in the app: only the language server reaches it.
     let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Desktop), &allowed(&[]));
@@ -269,12 +274,16 @@ fn antigravitys_language_server_waits_to_be_allowed() {
     let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Ide), &allowed(&["languageServer"]));
     assert_eq!((receipt.took, receipt.reason), (way(Kind::Ide, LanguageServer), Reason::First));
     // A new session: desktop first, else the command line, where `agy` is
-    // the one allowed. The receipt names what was passed over, each once.
-    let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &allowed(&["agy"]));
+    // the one allowed: its server, where it is new enough.
+    let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &with(&["agy"], Some("1.5.24")));
+    assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, Acp), Reason::FellBack));
+    // An older one, or one whose version is not known, leaves a run of it.
+    // The receipt names what was passed over, each once.
+    let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &with(&["agy"], Some("1.5.10")));
     assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, Run), Reason::FellBack));
     assert!(receipt.degraded);
     let passed: Vec<_> = receipt.passed.iter().map(|p| (p.way.channel, p.why)).collect();
-    assert_eq!(passed, [(LanguageServer, Now::NotAllowed), (Acp, Now::NotEnabled)]);
+    assert_eq!(passed, [(LanguageServer, Now::NotAllowed), (Acp, Now::TooOld)]);
     // With neither route on, nothing starts one, and that is the reason.
     let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &allowed(&[]));
     assert_eq!((receipt.took, receipt.reason), (None, Reason::NotAllowed));

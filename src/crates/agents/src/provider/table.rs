@@ -215,10 +215,17 @@ mod antigravity {
         &[TurnEnd, Idle, Start, Answer, Model],
         &[Needs::Allowed(&LANGUAGE_SERVER)],
     );
-    /// `agy acp`, which is to be its main channel. Described, and driven
-    /// nowhere (`antigravity::acp`).
-    pub static ACP: Channel = defined(Means::Acp, &[TurnEnd, Idle, Start, Answer], &[]);
-    /// A run of `agy`, once the person turned its route on: a new session.
+    /// `agy acp`, its command line's first channel once the person turned
+    /// that route on: sessions Agent HUD starts with it, messages to them
+    /// and their permission requests (`antigravity::acp`). A server older
+    /// than the oldest measured is refused.
+    pub static ACP: Channel = live(
+        Means::Acp,
+        &[TurnEnd, Idle, Start, Answer],
+        &[Needs::Allowed(&AGY), Needs::Version(crate::antigravity::acp::OLDEST)],
+    );
+    /// A run of `agy` on the same route, where the server cannot be used: a
+    /// new session of one turn.
     pub static RUN: Channel = live(Means::Run, &[Start], &[Needs::Allowed(&AGY)]);
 }
 static ANTIGRAVITY: Provider = Provider {
