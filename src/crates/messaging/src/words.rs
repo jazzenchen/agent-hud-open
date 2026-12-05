@@ -91,27 +91,13 @@ pub fn compose(
     if form == PromptForm::Own {
         return text.to_owned();
     }
-    let title = from
-        .title
-        .as_deref()
-        .map(|title| {
-            title
-                .chars()
-                .map(|c| match c {
-                    '\n' | '\r' => ' ',
-                    ']' => ')',
-                    '[' => '(',
-                    c => c,
-                })
-                .take(60)
-                .collect::<String>()
-        })
-        .filter(|title| !title.trim().is_empty())
-        .map(|title| format!(" · {}", title.trim()))
-        .unwrap_or_default();
+    // The sender's agent alone names it. Its session's title is not carried:
+    // a title is often the opening of the sender's own prompt, and a
+    // recipient that read it in this line took it for an instruction to
+    // itself (Windows test, 2026-12-06; owner, 2026-12-06).
+    let title = "";
     let tool = reply_tool(language, to_client);
     let sender = client(&from.client);
-    // The title last: it is the sender's text, and may hold braces.
     let label = match reply_to {
         None => tr_in(language, "[Agent HUD · from {{client}}{{title}} · {{id}}]"),
         Some(_) => tr_in(
