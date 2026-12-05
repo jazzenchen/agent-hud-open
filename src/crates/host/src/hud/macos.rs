@@ -13,6 +13,8 @@ use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 mod canvas;
 #[path = "macos/displays.rs"]
 mod displays;
+#[path = "macos/glass_view.rs"]
+mod glass_view;
 #[path = "macos/text_focus.rs"]
 mod text_focus;
 use canvas::{clear_under_page, hold_page};
@@ -50,6 +52,38 @@ pub(super) fn watch_page(
     _on_event: std::sync::Arc<dyn Fn(super::recovery::PageEvent) + Send + Sync>,
 ) -> Result<(), String> {
     Ok(())
+}
+
+/// Liquid Glass behind the open panel (macOS 26 and later), or none. Answers
+/// whether the system has glass.
+pub(super) fn lay_glass(
+    window: &tauri::WebviewWindow,
+    shape: Option<super::glass::GlassShape>,
+    dark: bool,
+) -> bool {
+    if !glass_view::available() {
+        return false;
+    }
+    let held = window.clone();
+    let lay = move || {
+        let (Some(marker), Ok(pointer)) = (MainThreadMarker::new(), held.ns_window()) else {
+            return;
+        };
+        if pointer.is_null() {
+            return;
+        }
+        // SAFETY: the cloned Tauri window keeps its native window alive for
+        // this main-thread call; only its content view's subviews change.
+        let native = unsafe { &*pointer.cast::<NSWindow>() };
+        glass_view::lay(native, shape, dark, marker);
+    };
+    if MainThreadMarker::new().is_some() {
+        lay();
+    } else if let Err(error) = window.run_on_main_thread(lay) {
+        eprintln!("Agent HUD glass: {error}");
+        return false;
+    }
+    true
 }
 
 /// The HUD is a nonactivating NSPanel, chosen before allocation.

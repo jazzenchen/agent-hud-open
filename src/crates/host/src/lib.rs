@@ -129,6 +129,7 @@ pub fn run_with_options(
                 hud::hud_geometry,
                 hud::hud_report_regions,
                 hud::hud_set_depth,
+                hud::hud_glass,
                 hud::hud_drag_start,
                 hud::hud_text_focus,
                 inspect::inspect_request,

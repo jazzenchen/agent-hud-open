@@ -152,7 +152,12 @@ export function useHUDLayout({
     ? { top: end, right: side, bottom: end, left: side }
     : config.mode === "notch"
       ? {
-          top: 32 + (config.hasNotch && light ? 14 : 0),
+          // Below a hardware notch's row, whatever the look: the row is as
+          // tall as the notch, and a see-through ground shows the first cards
+          // reaching into it.
+          top: config.hasNotch
+            ? Math.max(32 + (light ? 14 : 0), Math.ceil(config.notchHeight) + 8)
+            : 32,
           right: side,
           bottom: end,
           left: side,

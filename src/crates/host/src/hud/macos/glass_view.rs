@@ -1,0 +1,84 @@
+//! The system's glass view behind the HUD page, in the panel's place: the
+//! page's points measured from the web view, which the window holds where its
+//! canvas is (canvas.rs).
+use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, AnyObject, NSObjectProtocol};
+use objc2::{msg_send, ClassType, MainThreadMarker};
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSWindow, NSWindowOrderingMode};
+use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use objc2_web_kit::WKWebView;
+
+use super::super::glass::GlassShape;
+
+/// Looked up by name: the class does not exist before macOS 26, and a build
+/// that linked it would not start there.
+fn class() -> Option<&'static AnyClass> {
+    AnyClass::get(c"NSGlassEffectView")
+}
+
+pub(super) fn available() -> bool {
+    class().is_some()
+}
+
+pub(super) fn lay(
+    native: &NSWindow,
+    shape: Option<GlassShape>,
+    dark: bool,
+    _marker: MainThreadMarker,
+) {
+    let (Some(class), Some(content)) = (class(), native.contentView()) else {
+        return;
+    };
+    let views = content.subviews();
+    let laid = views.iter().find(|view| view.isKindOfClass(class));
+    let Some(shape) = shape else {
+        if let Some(glass) = laid {
+            glass.removeFromSuperview();
+        }
+        return;
+    };
+    let Some(page) = views
+        .iter()
+        .find(|view| view.isKindOfClass(WKWebView::class()))
+    else {
+        return;
+    };
+    let held = page.frame();
+    let y = if content.isFlipped() {
+        held.origin.y + shape.y
+    } else {
+        held.origin.y + held.size.height - shape.y - shape.height
+    };
+    let frame = NSRect::new(
+        NSPoint::new(held.origin.x + shape.x, y),
+        NSSize::new(shape.width, shape.height),
+    );
+    let glass = laid.unwrap_or_else(|| {
+        // SAFETY: NSGlassEffectView is an NSView; `new` returns one retained.
+        let glass: Retained<NSView> = unsafe { msg_send![class, new] };
+        glass.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
+        content.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, Some(&page));
+        glass
+    });
+    glass.setFrame(frame);
+    // SAFETY: -[NSGlassEffectView setCornerRadius:] takes a CGFloat.
+    unsafe {
+        let _: () = msg_send![&*glass, setCornerRadius: shape.radius];
+    }
+    // The app never changes its own appearance (the HUD follows its screen's
+    // look), so the glass is told which one the panel above it has.
+    let name = NSString::from_str(if dark {
+        "NSAppearanceNameDarkAqua"
+    } else {
+        "NSAppearanceNameAqua"
+    });
+    if let Some(appearances) = AnyClass::get(c"NSAppearance") {
+        // SAFETY: +[NSAppearance appearanceNamed:] takes a name and returns an
+        // appearance or nil; -[NSView setAppearance:] takes either.
+        unsafe {
+            let appearance: Option<Retained<AnyObject>> =
+                msg_send![appearances, appearanceNamed: &*name];
+            let _: () = msg_send![&*glass, setAppearance: appearance.as_deref()];
+        }
+    }
+}

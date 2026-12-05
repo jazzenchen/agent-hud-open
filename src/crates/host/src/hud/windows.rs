@@ -39,6 +39,15 @@ pub(super) fn live_pointer_origin() -> bool {
     false
 }
 
+/// No glass behind the HUD here.
+pub(super) fn lay_glass(
+    _window: &tauri::WebviewWindow,
+    _shape: Option<super::glass::GlassShape>,
+    _dark: bool,
+) -> bool {
+    false
+}
+
 pub(super) fn edge_hud_unsupported() -> Option<&'static str> {
     None
 }

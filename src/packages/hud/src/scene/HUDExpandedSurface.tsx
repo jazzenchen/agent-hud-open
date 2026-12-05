@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { horizontal, type HUDRect } from "../geometry";
 import { HUD_METRICS } from "../model";
@@ -6,6 +6,10 @@ import type { useNotchGeometry } from "./NotchSurface";
 import { outsideSimplePanel } from "./simple-panel";
 import { surfaceBorder } from "./simple-panel";
 import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
+import { usePanelServices } from "../PanelContext";
+import { hudGround } from "./hud-ground";
+import { useHUDGlass } from "./useHUDGlass";
+import { glassShape } from "./glass-shape";
 
 export function HUDExpandedSurface({
   config,
@@ -98,6 +102,37 @@ export function HUDExpandedSurface({
       ? outsideSimplePanel(strip, edge, metricsRadius)
       : undefined;
 
+  // Where the system has glass and the look lets the desktop through, the
+  // panel opens solid and, once still, the glass goes behind it and its
+  // ground fades to the look's transparency; it is solid again the moment it
+  // moves or closes, as the glass cannot follow its tweens.
+  const services = usePanelServices();
+  const lay = config.solidTransparency > 0 ? services?.glass : undefined;
+  const surface = useRef<HTMLDivElement>(null);
+  const cardRadius = Math.min(
+    peek ? (simplePeek ? targetSize.height / 2 : 14) : 22,
+    targetSize.height / 2,
+  );
+  const glassed = useHUDGlass({
+    lay,
+    active: cardVisible && open && !peek && !simplePeek && !dragging,
+    settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
+    dark: !light,
+    measure: () =>
+      glassShape(surface.current, {
+        mode: config.mode,
+        detached,
+        edge,
+        strip,
+        flare: surfaceFlare,
+        radius: detached ? cardRadius : 26,
+      }),
+  });
+  const ground = lay
+    ? hudGround(light, glassed ? 1 - config.solidTransparency : 1).fill
+    : fill;
+  const fade = lay && glassed ? "280ms ease" : "0ms";
+
   return (
     <div
       style={{
@@ -111,6 +146,7 @@ export function HUDExpandedSurface({
       <AnimatePresence initial={false} custom={dragging}>
         {(config.mode === "notch" || cardVisible) && (
           <motion.div
+            ref={surface}
             key={config.mode === "notch" ? "notch-shell" : "hud-card"}
             className={`hud-expanded-surface ${detached ? "hud-detached-card" : ""} ${peek ? "hud-peek" : ""}`}
             initial={
@@ -179,15 +215,13 @@ export function HUDExpandedSurface({
                       : "right center",
               overflow: config.mode === "notch" ? "visible" : "hidden",
               borderRadius: detached
-                ? Math.min(
-                    peek ? (simplePeek ? targetSize.height / 2 : 14) : 22,
-                    targetSize.height / 2,
-                  )
+                ? cardRadius
                 : config.mode === "simple"
                   ? 26
                   : 0,
               background:
-                detached || config.mode === "simple" ? fill : "transparent",
+                detached || config.mode === "simple" ? ground : "transparent",
+              transition: `background-color ${fade}`,
               // The Simple line is the panel growing: no outline of its own.
               border: border ? `${border}px solid ${outline}` : "none",
               boxShadow: config.mode === "notch" ? undefined : shadow,
@@ -214,7 +248,8 @@ export function HUDExpandedSurface({
               >
                 <motion.path
                   d={notchGeometry.path}
-                  fill={inNotchRow ? "#000" : fill}
+                  fill={inNotchRow ? "#000" : ground}
+                  style={{ transition: `fill ${fade}` }}
                   stroke={outline}
                   strokeWidth={0.7}
                 />
