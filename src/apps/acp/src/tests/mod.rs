@@ -1,6 +1,7 @@
 //! The whole helper but its process: a fake agent on one side, and on the
 //! other the app, which writes its orders and reads the events as lines.
 mod fake;
+mod steer;
 mod turns;
 
 use crate::{

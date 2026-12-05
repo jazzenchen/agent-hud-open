@@ -147,12 +147,16 @@ impl Link {
 
     /// The turn Agent HUD sent into `session` ended so.
     pub fn ended(&self, session: &str, end: TurnEnd) {
-        self.with(|_| self.agents.tell_end(&self.client, session, end));
+        self.with(|process| {
+            process.closing.insert(session.to_owned());
+            self.agents.tell_end(&self.client, session, end);
+        });
     }
 
     /// The order for `session` is done with, and the session closed.
     pub fn over(&self, session: &str) {
         self.with(|process| {
+            process.closing.remove(session);
             if process.turns.remove(session) == Some(true) {
                 self.agents.tell(&self.client, session, false);
             }
