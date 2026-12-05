@@ -33,7 +33,12 @@ const QUIT_WAIT: Duration = Duration::from_secs(6);
 
 type Answer = Result<Option<String>, AcpError>;
 
+/// Told, on a thread of its own, that no turn Agent HUD sent runs in a
+/// client's session any more.
+pub(crate) type Idle = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
 pub(super) struct Client {
+    idle: Mutex<Option<Idle>>,
     permissions: Arc<dyn Permissions>,
     launch: Arc<dyn Launch>,
     grace: Duration,
@@ -119,6 +124,7 @@ impl Client {
         deadline: Duration,
     ) -> Self {
         Self {
+            idle: Mutex::default(),
             permissions,
             launch,
             grace,
@@ -134,6 +140,19 @@ impl Client {
     pub fn turn_runs(&self, client: &str, session: &str) -> bool {
         let turn = (client.to_owned(), session.to_owned());
         self.lock().turns.contains(&turn)
+    }
+
+    /// Has `told` told whenever a turn Agent HUD sent ends.
+    pub fn on_idle(&self, told: Idle) {
+        *self.idle.lock().unwrap_or_else(PoisonError::into_inner) = Some(told);
+    }
+
+    /// Tells that no turn runs in `session` any more, off this thread.
+    pub(super) fn went_idle(&self, client: String, session: String) {
+        let told = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(told) = told.clone() {
+            std::thread::spawn(move || told(&client, &session));
+        }
     }
 
     /// How the turns Agent HUD sent into `session` ended, the oldest first.

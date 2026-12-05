@@ -131,6 +131,12 @@ impl Acp {
         self.client.turn_runs(client, session)
     }
 
+    /// Has `told` told, on a thread of its own, whenever a turn Agent HUD
+    /// sent ends: the client and its session.
+    pub(crate) fn on_idle(&self, told: client::Idle) {
+        self.client.on_idle(told);
+    }
+
     /// How the last turns Agent HUD sent into `session` ended, the oldest
     /// first, each with when the app heard of it (milliseconds).
     pub fn ends(&self, client: &str, session: &str) -> Vec<(u64, TurnEnd)> {

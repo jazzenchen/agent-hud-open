@@ -257,6 +257,20 @@ impl LocalClients {
                 "A message to {name} cannot name a model"
             )));
         }
+        // One prompt at a time: while a turn Agent HUD sent runs there, this
+        // one waits for its end (`acp::queue`).
+        let (provider, session) = (request.provider, request.session_id.as_str());
+        let record = self.attempt_path(provider, session, &request.request_id);
+        let message = (session, request.request_id.as_str());
+        if acp.running(provider, session)
+            && acp.wait_for_idle(provider, message, &request.text, record)
+        {
+            return Ok(Receipt {
+                state: DeliveryState::Queued,
+                reason: None,
+                ..receipt.clone()
+            });
+        }
         match acp.send_to_own(request.provider, &request.session_id, &request.text) {
             Ok(()) => Ok(Receipt {
                 state: DeliveryState::Started,

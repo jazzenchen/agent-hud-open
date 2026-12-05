@@ -6,12 +6,13 @@ use super::{defined, name, AcpDriver};
 use crate::acp::AcpError;
 use crate::delivery::Provider;
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 
 impl AcpDriver {
     /// Keeps the folder of each session started from now on in `folder`,
     /// which lasts beyond this run of the app.
-    pub(crate) fn keeping(mut self, folder: PathBuf) -> Self {
-        self.kept = Some(folder);
+    pub(crate) fn keeping(self, folder: PathBuf) -> Self {
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(folder);
         self
     }
 
@@ -21,8 +22,8 @@ impl AcpDriver {
         let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
         let named = !session.is_empty() && session.len() <= 128 && session.chars().all(plain);
         let name = format!("{}-{session}.json", provider.as_str());
-        let kept = self.kept.as_ref().filter(|_| named);
-        kept.map(|kept| kept.join(name))
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.as_ref().filter(|_| named).map(|kept| kept.join(name))
     }
 
     /// Notes that Agent HUD started the server session `session` in

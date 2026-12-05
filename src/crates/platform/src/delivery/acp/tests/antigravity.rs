@@ -19,13 +19,13 @@ use std::{
 const CONVERSATION: &str = "2269bea1-0dfc-466b-a06b-8556241e0860";
 
 fn driver(fixture: &StartFixture, fake: &Arc<Fake>) -> AcpDriver {
+    driver_asking(fixture, fake, Requests::default())
+}
+
+/// The same, with its requests to the person in `requests`.
+fn driver_asking(fixture: &StartFixture, fake: &Arc<Fake>, requests: Requests) -> AcpDriver {
     let program = fixture.root.join("bin/agy");
-    AcpDriver::with_helper(
-        Requests::default(),
-        fake.launcher(),
-        fixture.config(),
-        program,
-    )
+    AcpDriver::with_helper(requests, fake.launcher(), fixture.config(), program)
 }
 
 fn starts(fixture: &StartFixture, acp: Option<AcpDriver>, access: Access) -> SessionStarts {
@@ -306,6 +306,62 @@ fn a_turn_that_failed_fails_its_message_with_the_servers_reason() {
         Some("Antigravity CLI: Error 403, Message: no quota left")
     );
     assert_eq!(read("m-1").state, DeliveryState::Started);
+    clients.stop();
+}
+
+/// A message that comes while a turn Agent HUD sent runs in the session
+/// waits for its end, and goes in then; its record says what became of it.
+#[test]
+fn a_message_in_a_running_turn_waits_for_its_end() {
+    let fixture = StartFixture::new();
+    // Every turn asks the person, and runs until they answer.
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let requests = Requests::default();
+    let on = Access::with_route(Some(&AGY));
+    let acp = driver_asking(&fixture, &fake, requests.clone());
+    let clients = clients(&fixture, &fake, on).with_acp(Some(acp));
+    let project = fixture.home().join("project");
+    let acp = clients.acp().unwrap();
+    acp.started(Provider::Antigravity, CONVERSATION, &project);
+    let session = format!("antigravity:{CONVERSATION}");
+    let read = |id: &str| {
+        let receipt = clients.receipt(Provider::Antigravity, &session, id);
+        receipt.unwrap().unwrap().state
+    };
+    let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    let mut second = message("m-2", Operation::Automatic);
+    second.text = "And then this".into();
+    let second = clients.send(second).unwrap();
+    assert_eq!((second.state, second.reason), (DeliveryState::Queued, None));
+    assert_eq!(read("m-2"), DeliveryState::Queued);
+    let prompts = |fake: &Fake| {
+        fake.log()
+            .iter()
+            .filter(|l| l.starts_with("prompt "))
+            .count()
+    };
+    assert_eq!(prompts(&fake), 1, "{:?}", fake.log());
+    // The person answers the first turn's request, which ends it.
+    let began = Instant::now();
+    let card = loop {
+        if let Some(card) = requests.views(0).into_iter().next() {
+            break card;
+        }
+        assert!(began.elapsed() < Duration::from_secs(10), "no card");
+        thread::sleep(Duration::from_millis(5));
+    };
+    let id = card["id"].as_str().unwrap();
+    requests.answer(id, &json!({ "kind": "allow" }), 0).unwrap();
+    waited(&fake, &format!("prompt {CONVERSATION} And then this"));
+    let began = Instant::now();
+    while read("m-2") != DeliveryState::Started {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
     clients.stop();
 }
 

@@ -112,7 +112,16 @@ impl LocalClients {
             let receipt = &attempt.receipt;
             acp.failed_since(receipt.provider, &receipt.session_id, receipt.at_ms)
         });
-        if let Some(reason) = failed {
+        // One that waited for a turn's end in a run of the app that is over
+        // never went: what waits is not kept beyond the run.
+        let lost = attempt.receipt.state == DeliveryState::Queued
+            && self.to_started_alone(attempt.receipt.provider)
+            && self.acp.as_ref().is_some_and(|acp| {
+                let receipt = &attempt.receipt;
+                !acp.waits(receipt.provider, &receipt.session_id, &receipt.request_id)
+            });
+        let stopped = "Agent HUD stopped before this message could be sent";
+        if let Some(reason) = failed.or_else(|| lost.then(|| stopped.to_owned())) {
             attempt.receipt.state = DeliveryState::Failed;
             attempt.receipt.reason = Some(reason);
             attempt.settled = true;

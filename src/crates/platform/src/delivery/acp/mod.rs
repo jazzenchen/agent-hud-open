@@ -8,6 +8,7 @@
 //! requests become the HUD's cards (`Cards`).
 mod cards;
 mod own;
+mod queue;
 #[cfg(test)]
 mod tests;
 mod wake;
@@ -20,7 +21,7 @@ use agent_hud_core::requests::Requests;
 pub use cards::Cards;
 use std::{
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -43,8 +44,11 @@ pub struct AcpDriver {
     /// app runs is used.
     executable: Option<PathBuf>,
     /// Where the folder of each session started here is kept (`started`),
-    /// for the messages that follow; none, and none is kept.
-    kept: Option<PathBuf>,
+    /// for the messages that follow; none, and none is kept. Every copy of
+    /// the driver has the same.
+    kept: Arc<Mutex<Option<PathBuf>>>,
+    /// The messages that wait for a turn of Agent HUD's to end (`queue`).
+    waiting: queue::Waiting,
 }
 
 /// An agent with its definition for ACP, and its id for `Provider`s.
@@ -82,12 +86,15 @@ impl AcpDriver {
         config: StartConfig,
         executable: Option<PathBuf>,
     ) -> Self {
-        Self {
+        let driver = Self {
             acp: acp::Acp::new(Arc::new(Cards::new(requests)), helper, GRACE),
             config,
             executable,
-            kept: None,
-        }
+            kept: Arc::default(),
+            waiting: queue::Waiting::default(),
+        };
+        driver.send_when_idle();
+        driver
     }
 
     /// `provider`'s definition, where it is driven. A test's executable
@@ -216,6 +223,16 @@ fn no_command(text: &str) -> Result<(), AcpError> {
         return Err(AcpError::Failed(words.into()));
     }
     Ok(())
+}
+
+/// An error's words, whichever it is.
+fn words(error: AcpError) -> String {
+    match error {
+        AcpError::InUse(words)
+        | AcpError::Unsupported(words)
+        | AcpError::Failed(words)
+        | AcpError::Uncertain(words) => words,
+    }
 }
 
 fn driven_anywhere(acp: &agent_hud_agents::acp::Acp) -> bool {
