@@ -119,12 +119,15 @@ export function GridPlaceholder({
 
 /** The day heatmap still loading: its weeks in grey, and its four facts. */
 export function CalendarPlaceholder({
+  gridRef,
   columns,
   width,
   label,
   gap,
   theme,
 }: {
+  /** Measures the heatmap's column, which sizes the cells. */
+  gridRef?: (node: HTMLDivElement | null) => void;
   columns: number;
   width: number;
   label: number;
@@ -136,8 +139,8 @@ export function CalendarPlaceholder({
     Math.min(24, Math.floor((width - label) / columns) - gap),
   );
   return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <div style={{ paddingLeft: label, paddingTop: 16 }}>
+    <div className="stats-days">
+      <div ref={gridRef} style={{ paddingLeft: label, paddingTop: 16 }}>
         <GridPlaceholder
           columns={columns}
           cell={cell}
@@ -146,13 +149,8 @@ export function CalendarPlaceholder({
         />
       </div>
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4,minmax(0,1fr))",
-          gap: 12,
-          paddingTop: 12,
-          borderTop: `1px solid ${theme.divider}`,
-        }}
+        className="stats-day-facts"
+        style={{ ["--stats-divider" as string]: theme.divider }}
       >
         {[0, 1, 2, 3].map((index) => (
           <div key={index} style={{ display: "grid", gap: 6 }}>
@@ -179,7 +177,11 @@ export function PagePlaceholder({ theme }: { theme: StatsTheme }) {
   return (
     <div
       className="statistics-native stats-dashboard"
-      style={{ display: "grid", gap: 14, background: theme.ground }}
+      style={{
+        display: "grid",
+        gap: 14,
+        background: `var(--statistics-ground, ${theme.ground})`,
+      }}
     >
       <div style={{ display: "flex", gap: 8, padding: "6px 0 12px" }}>
         <Bar width={84} height={28} radius={14} theme={theme} />

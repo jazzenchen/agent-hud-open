@@ -181,10 +181,10 @@ export function restZone(shape: HUDRect, edge: HUDEdge): HUDRect {
  * never in the bar itself. Its edge is the dock's ground, so it reads on any
  * wallpaper. */
 export function barPaint(
-  look: Pick<HUDConfig, "restBarColor" | "solidTransparency">,
+  look: Pick<HUDConfig, "restBarColor" | "dockTransparency">,
   light: boolean,
 ): { fill: string; edge: string } {
-  const alpha = Math.max(0.3, 1 - look.solidTransparency);
+  const alpha = Math.max(0.3, 1 - look.dockTransparency);
   const edge = hudGround(light, alpha).fill;
   if (/^#[0-9a-f]{3,8}$/i.test(look.restBarColor))
     return { fill: look.restBarColor, edge };

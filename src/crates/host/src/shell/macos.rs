@@ -3,6 +3,8 @@
 //! and Statistics draws under a transparent title bar.
 use tauri::Manager;
 
+#[path = "macos_glass.rs"]
+mod glass;
 #[path = "macos_hotkey.rs"]
 mod hotkey;
 
@@ -78,6 +80,59 @@ pub(crate) fn pointer_monitor(app: &tauri::AppHandle) -> Option<tauri::Monitor> 
     app.monitor_from_point(pointer.x / scale, pointer.y / scale)
         .ok()
         .flatten()
+}
+
+/// The native window lets what is behind it through wherever its background
+/// colour does; the page draws nothing of its own there.
+pub(crate) const SEE_THROUGH: bool = true;
+
+pub(crate) fn see_through<'a>(
+    builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
+    builder.transparent(true)
+}
+
+/// A window's ground lets the desktop through, or not. AppKit composes a
+/// window it is told is opaque without what lies behind it, whatever alpha
+/// its pixels carry (only a screenshot, composed again from the pixels,
+/// shows them see-through), so the window is told, as the HUD's is. Where
+/// the system has Liquid Glass (macOS 26 and later) the glass goes behind
+/// the page. Answers whether the glass is there, so the page lays its
+/// ground's colour over it; without it the native ground carries the colour.
+pub(crate) fn window_ground(
+    window: &tauri::WebviewWindow,
+    see_through: bool,
+    dark: bool,
+    clear: bool,
+) -> bool {
+    let held = window.clone();
+    let lay = move || {
+        let (Some(marker), Ok(pointer)) = (objc2::MainThreadMarker::new(), held.ns_window()) else {
+            return;
+        };
+        if pointer.is_null() {
+            return;
+        }
+        // SAFETY: the cloned Tauri window keeps its native window alive for
+        // this main-thread call; only its opacity and its content view's
+        // subviews change.
+        let native = unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() };
+        native.setOpaque(!see_through);
+        glass::set(native, see_through, dark, clear, marker);
+        native.invalidateShadow();
+    };
+    if objc2::MainThreadMarker::new().is_some() {
+        lay();
+    } else if let Err(error) = window.run_on_main_thread(lay) {
+        eprintln!("Agent HUD window ground: {error}");
+    }
+    see_through && glass::available()
+}
+
+/// Whether this Mac has Liquid Glass (macOS 26 and later), for Settings to
+/// offer the clear glass.
+pub(crate) fn glass_available() -> bool {
+    glass::available()
 }
 
 pub(crate) fn toolbar_chrome<'a>(

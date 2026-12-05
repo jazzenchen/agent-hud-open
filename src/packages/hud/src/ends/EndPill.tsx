@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { motion } from "motion/react";
+import { motion, useIsPresent } from "motion/react";
 import { ClipboardCopy, Hand, MessageSquareText, Send } from "lucide-react";
 import type { HUDRect } from "../geometry";
 import { HUD_METRICS, type HUDMode } from "../model";
@@ -8,6 +8,9 @@ import { alertInk, alertText } from "../tokens";
 import { endBadge, ringPath, type EndSide } from "./end-geometry";
 import type { EndFade } from "./useParkedEnds";
 import { useT } from "@agent-hud/ui/format-context";
+import type { GlassShape } from "../PanelContext";
+import { glassFill } from "../scene/hud-ground";
+import { useHUDGlass } from "../scene/useHUDGlass";
 
 const box = (rect: HUDRect) => ({
   left: rect.x,
@@ -97,6 +100,9 @@ export function EndPill({
   light,
   fill,
   outline,
+  glass,
+  transparency,
+  clearGlass,
   fade,
   reduceMotion,
   onEnter,
@@ -110,6 +116,17 @@ export function EndPill({
   light: boolean;
   fill: string;
   outline: string;
+  /** Glass behind the circle on a Simple dock, where the system has it. */
+  glass?: (
+    name: string,
+    shape: GlassShape | null,
+    dark: boolean,
+    clear: boolean,
+  ) => Promise<boolean>;
+  /** The dock's transparency, which the circle's ground fades to over glass. */
+  transparency: number;
+  /** The clear glass rather than the frosted one. */
+  clearGlass: boolean;
   fade: EndFade;
   reduceMotion: boolean;
   onEnter: (altKey: boolean) => void;
@@ -134,8 +151,34 @@ export function EndPill({
     ? alertInk(0.86, ground)
     : alertText(head ? "warning" : "turn", ground);
   const grounded = mode === "simple";
+  // Its own glass once it has popped in and while it stays; solid till then.
+  const present = useIsPresent();
+  const circle = useRef<HTMLDivElement>(null);
+  const lay = grounded ? glass : undefined;
+  const glassed = useHUDGlass({
+    name: `end-${side}`,
+    lay,
+    active: present,
+    settleKey: `${rect.x} ${rect.y} ${rect.width} ${rect.height}`,
+    dark: !light,
+    clear: clearGlass,
+    measure: () => {
+      const box = circle.current?.getBoundingClientRect();
+      return box && box.width >= 1
+        ? {
+            x: box.left,
+            y: box.top,
+            width: box.width,
+            height: box.height,
+            radius: box.width / 2,
+          }
+        : null;
+    },
+  });
+  const circleFill = lay ? glassFill(light, transparency, true, glassed) : fill;
   return (
     <motion.div
+      ref={circle}
       className="hud-dock-end"
       data-end={side}
       role="button"
@@ -165,7 +208,7 @@ export function EndPill({
         ...box(rect),
         zIndex: 3,
         borderRadius: "50%",
-        background: grounded ? fill : "transparent",
+        background: grounded ? circleFill : "transparent",
         boxShadow: grounded ? `inset 0 0 0 1px ${outline}` : undefined,
         cursor: "default",
         userSelect: "none",

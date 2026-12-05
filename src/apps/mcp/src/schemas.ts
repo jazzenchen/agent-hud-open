@@ -73,6 +73,8 @@ const hud = z
     separateAgents: z.boolean().optional(),
     appearance: z.enum(["dark", "light", "system"]).optional(),
     transparency: z.number().min(0).max(1).optional(),
+    dockTransparency: z.number().min(0).max(1).optional(),
+    clearGlass: z.boolean().optional(),
     glow: z
       .object({
         style: z

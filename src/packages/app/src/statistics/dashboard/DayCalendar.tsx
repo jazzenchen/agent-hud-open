@@ -11,8 +11,8 @@ import { DayTip } from "./DayTip";
 import { CalendarPlaceholder } from "./Placeholder";
 
 /** Every day as a cell, week by week, coloured by its tokens in quartiles of
- * the active days; under it the active days, the average, the busiest day
- * and the current run. Hovering a day splits it by agent and model; a click
+ * the active days; beside it (under it, where the card is narrow) the active
+ * days, the average, the busiest day and the current run. Hovering a day splits it by agent and model; a click
  * narrows the page to that day. */
 export function DayCalendar({
   data,
@@ -132,29 +132,22 @@ export function DayCalendar({
     });
   if (!data)
     return (
-      <div ref={ref} style={{ minWidth: 0 }}>
-        <CalendarPlaceholder
-          columns={count}
-          width={width}
-          label={label}
-          gap={gap}
-          theme={theme}
-        />
-      </div>
+      <CalendarPlaceholder
+        gridRef={ref}
+        columns={count}
+        width={width}
+        label={label}
+        gap={gap}
+        theme={theme}
+      />
     );
   return (
     <>
-      <div
-        ref={ref}
-        className="stats-reveal"
-        style={{
-          display: "grid",
-          gap: 14,
-          minWidth: 0,
-          position: "relative",
-        }}
-      >
-        <div style={{ minWidth: 0, display: "grid", gap: 6 }}>
+      <div className="stats-days stats-reveal">
+        <div
+          ref={ref}
+          style={{ minWidth: 0, display: "grid", gap: 6, position: "relative" }}
+        >
           <svg
             width={svgWidth}
             height={svgHeight}

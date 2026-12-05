@@ -39,6 +39,20 @@ pub(super) fn live_pointer_origin() -> bool {
     false
 }
 
+/// Nothing to rejoin: a HUD here is on every desktop as it is.
+pub(super) fn rejoin_desktops(_window: &tauri::WebviewWindow) {}
+
+/// No glass behind the HUD here.
+pub(super) fn lay_glass(
+    _window: &tauri::WebviewWindow,
+    _key: String,
+    _shape: Option<super::glass::GlassShape>,
+    _dark: bool,
+    _clear: bool,
+) -> bool {
+    false
+}
+
 pub(super) fn edge_hud_unsupported() -> Option<&'static str> {
     None
 }

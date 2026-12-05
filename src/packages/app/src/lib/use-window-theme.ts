@@ -7,12 +7,18 @@ import type { NativeHUDMonitor } from "./use-hud-geometry";
 
 /** The window's look: the Appearance setting, the system's while that says
  * System, or with Match screen on, the look of the screen the window is on.
- * The document is marked with it. */
+ * The document is marked with it. A window whose ground follows its screen
+ * (Statistics) also takes that screen's transparency: where the host can
+ * draw it, the native window becomes the ground and the document is marked
+ * see-through ("clear"), so the page draws none of its own. Where the system
+ * has Liquid Glass the mark is "glass": the glass is behind the page, and the
+ * page lays the ground's colour over it. */
 export function useWindowTheme(
   snapshot: Snapshot | null,
   store: HUDConfigStore,
   monitors: NativeHUDMonitor[],
   surface: boolean,
+  groundFollowsScreen = false,
 ) {
   const [initialAppearance] = useState(
     () => document.documentElement.dataset.initialAppearance,
@@ -27,9 +33,10 @@ export function useWindowTheme(
     return () => media.removeEventListener("change", change);
   }, []);
   const [windowScreen, setWindowScreen] = useState<string | null>(null);
+  const lookFollowsScreen = Boolean(snapshot?.settings.appearanceFollowsScreen);
+  const watchesScreen = lookFollowsScreen || groundFollowsScreen;
   useEffect(() => {
-    if (!isTauri() || surface || !snapshot?.settings.appearanceFollowsScreen)
-      return;
+    if (!isTauri() || surface || !watchesScreen) return;
     let disposed = false;
     const window = getCurrentWindow();
     const read = () =>
@@ -48,29 +55,57 @@ export function useWindowTheme(
       disposed = true;
       void moved.then((unlisten) => unlisten());
     };
-  }, [surface, monitors, snapshot?.settings.appearanceFollowsScreen]);
+  }, [surface, monitors, watchesScreen]);
   const savedAppearance = snapshot?.settings.appearance ?? initialAppearance;
   const fallbackAppearance =
     savedAppearance === "light" || savedAppearance === "dark"
       ? savedAppearance
       : "system";
+  const screenLook = windowScreen
+    ? getScreenHUDConfig(store, {
+        id: windowScreen,
+        monitorIndex: 0,
+        hasNotch: false,
+      })
+    : null;
   const appearance =
-    snapshot?.settings.appearanceFollowsScreen && windowScreen
-      ? getScreenHUDConfig(store, {
-          id: windowScreen,
-          monitorIndex: 0,
-          hasNotch: false,
-        }).appearance
+    lookFollowsScreen && screenLook
+      ? screenLook.appearance
       : fallbackAppearance;
   const theme =
     appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
+  const transparency =
+    groundFollowsScreen && screenLook ? screenLook.solidTransparency : 0;
+  const clear = Boolean(groundFollowsScreen && screenLook?.clearGlass);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    if (isTauri() && !surface)
-      void invoke("window_appearance", { theme }).catch((error) =>
-        console.error("Agent HUD window appearance:", error),
-      );
-  }, [theme, surface]);
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.classList.toggle("dark", theme === "dark");
+    if (!isTauri() || surface) return;
+    let stale = false;
+    void invoke<"solid" | "clear" | "glass">("window_appearance", {
+      theme,
+      transparency,
+      clear,
+    })
+      .then((ground) => {
+        if (stale) return;
+        if (ground === "solid") {
+          delete root.dataset.seeThrough;
+          root.style.removeProperty("--window-ground-solid");
+        } else {
+          // Over glass the page lays the ground's colour back on, this solid.
+          root.dataset.seeThrough = ground;
+          root.style.setProperty(
+            "--window-ground-solid",
+            String(1 - transparency),
+          );
+        }
+      })
+      .catch((error) => console.error("Agent HUD window appearance:", error));
+    return () => {
+      stale = true;
+    };
+  }, [theme, transparency, clear, surface]);
   return theme;
 }

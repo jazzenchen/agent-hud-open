@@ -46,6 +46,8 @@ const styleKeys = [
   "restBarColor",
   "appearance",
   "solidTransparency",
+  "dockTransparency",
+  "clearGlass",
 ] as const;
 
 /** What "Panel layout" resets to. */

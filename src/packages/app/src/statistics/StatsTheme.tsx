@@ -141,7 +141,8 @@ export function themeFor(light: boolean, lang: Language = "en"): StatsTheme {
         divider: "rgba(0,0,0,.08)",
         track: "rgba(0,0,0,.10)",
         segment: "rgba(0,0,0,.08)",
-        selected: "#fff",
+        // A see-through window lightens it (global.css).
+        selected: "var(--statistics-selected, #fff)",
       }
     : {
         light,

@@ -545,8 +545,6 @@ export function HUDScene({
               vendors={vendors}
               cardVisible={cardVisible}
               light={light}
-              fill={fill}
-              outline={outline}
               marginStyle={marginStyle}
               dragVisual={dragVisual}
               hovered={hovered}
@@ -578,8 +576,6 @@ export function HUDScene({
             showing={Boolean(endView)}
             dragging={dragging}
             light={light}
-            fill={fill}
-            outline={outline}
             reduceMotion={reduceMotion}
             nativePointer={nativePointer}
             scene={scene}

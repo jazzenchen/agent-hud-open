@@ -8,6 +8,7 @@ import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
 import { AgentSelection } from "./AgentSelection";
 import { displayControls, type DisplayProps } from "./controls";
+import { useGlassAvailable } from "../../lib/use-glass-available";
 
 /** What a Simple mark draws, in a sentence. */
 function usageSubtitle(
@@ -33,6 +34,7 @@ export function HUDSection({
   update,
   t,
 }: DisplayProps & { snapshot: Snapshot; active: boolean }) {
+  const glass = useGlassAvailable();
   const { slider, toggle, pt, percent } = displayControls({
     config,
     update,
@@ -169,7 +171,36 @@ export function HUDSection({
           }
         />
       </Row>
-      {slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)}
+      {config.mode === "simple" ? (
+        <>
+          {slider(
+            "dockTransparency",
+            t("Dock transparency"),
+            0,
+            1,
+            0.05,
+            percent,
+          )}
+          {slider(
+            "solidTransparency",
+            t("Panel and window transparency"),
+            0,
+            1,
+            0.05,
+            percent,
+          )}
+        </>
+      ) : (
+        slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)
+      )}
+      {glass &&
+        toggle(
+          "clearGlass",
+          t("Clear glass"),
+          t(
+            "More of the desktop through the glass, in light and dark. Text over a busy wallpaper can be harder to read.",
+          ),
+        )}
     </Section>
   );
 }

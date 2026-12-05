@@ -8,6 +8,9 @@ import { EndFlights } from "./EndFlights";
 import { EndPill } from "./EndPill";
 import type { DockEndsState } from "./useDockEnds";
 import type { EndFade } from "./useParkedEnds";
+import { HUDGroundProvider } from "../ground";
+import { dockGround, dockTransparency } from "../scene/hud-ground";
+import { usePanelServices } from "../PanelContext";
 
 const inside = (rect: HUDRect, point: { x: number; y: number }, pad = 0) =>
   point.x >= rect.x - pad &&
@@ -33,8 +36,6 @@ export function DockEnds({
   showing,
   dragging,
   light,
-  fill,
-  outline,
   reduceMotion,
   nativePointer,
   scene,
@@ -58,8 +59,6 @@ export function DockEnds({
   showing: boolean;
   dragging: boolean;
   light: boolean;
-  fill: string;
-  outline: string;
   reduceMotion: boolean;
   nativePointer?: HUDNativePointer;
   scene: RefObject<HTMLElement | null>;
@@ -107,8 +106,14 @@ export function DockEnds({
   }, [collapsed, pointerInside]);
 
   const rowDark = notch && config.hasNotch;
+  // The ends stand on the dock's ground and read their greys from it; on a
+  // Simple dock each end has glass of its own behind it, once still.
+  const { fill, outline } = dockGround(config, light);
+  const services = usePanelServices();
+  const see = dockTransparency(config);
+  const lay = config.mode === "simple" && see > 0 ? services?.glass : undefined;
   return (
-    <>
+    <HUDGroundProvider look={{ solidTransparency: dockTransparency(config) }}>
       <AnimatePresence>
         {!hidden &&
           END_SIDES.filter((side) => counts[side] > 0).map((side) => (
@@ -121,6 +126,9 @@ export function DockEnds({
               light={rowDark ? false : light}
               fill={fill}
               outline={outline}
+              glass={lay}
+              transparency={see}
+              clearGlass={config.clearGlass}
               fade={side === "clip" ? clip.fade : fade}
               reduceMotion={reduceMotion}
               onEnter={(altKey) => {
@@ -145,6 +153,6 @@ export function DockEnds({
         light={rowDark ? false : light}
         land={ends.land}
       />
-    </>
+    </HUDGroundProvider>
   );
 }

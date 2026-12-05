@@ -39,6 +39,8 @@
   "restBarColor": "auto",
   "appearance": "dark",
   "solidTransparency": 0,
+  "dockTransparency": 0,
+  "clearGlass": false,
   "hoverDelayMs": 400,
   "collapseDelayMs": 200,
   "messageFadeSeconds": 5,

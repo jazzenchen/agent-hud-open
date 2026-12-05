@@ -63,13 +63,8 @@ export function DayFactList({
   const t = useT();
   return (
     <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(4,minmax(0,1fr))",
-        gap: 12,
-        paddingTop: 12,
-        borderTop: `1px solid ${theme.divider}`,
-      }}
+      className="stats-day-facts"
+      style={{ ["--stats-divider" as string]: theme.divider }}
     >
       <Fact
         label={t("Active days")}
@@ -156,14 +151,8 @@ export function HourFactList({
   const hour = (value: number) => `${String(value).padStart(2, "0")}:00`;
   return (
     <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(4,minmax(0,1fr))",
-        gap: 12,
-        paddingTop: 12,
-        marginTop: 8,
-        borderTop: `1px solid ${theme.divider}`,
-      }}
+      className="stats-day-facts"
+      style={{ ["--stats-divider" as string]: theme.divider }}
     >
       <Fact
         label={t("Busiest hour")}

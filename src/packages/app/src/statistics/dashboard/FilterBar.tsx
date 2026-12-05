@@ -11,6 +11,7 @@ import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { StatisticsTokenKind } from "@agent-hud/protocol";
 import { locale } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { useClipUnderBar } from "../../lib/use-clip-under-bar";
 import {
   freshKinds,
   kindLabel,
@@ -69,6 +70,7 @@ export function FilterBar({
 }) {
   const t = useT();
   const { language } = useFormat();
+  const bar = useClipUnderBar<HTMLDivElement>();
   const ranges: { value: RangeId; label: string }[] = [
     { value: "today", label: t("Today") },
     { value: "7d", label: t("7 days") },
@@ -78,6 +80,7 @@ export function FilterBar({
   ];
   return (
     <div
+      ref={bar}
       className="stats-filter-bar"
       style={{
         ...row,
@@ -86,7 +89,7 @@ export function FilterBar({
         zIndex: 15,
         gap: 12,
         padding: "6px 0 12px",
-        background: `var(--statistics-ground, ${theme.ground})`,
+        background: `var(--statistics-bar, var(--statistics-ground, ${theme.ground}))`,
         borderBottom: `1px solid ${theme.divider}`,
         flexWrap: "wrap",
       }}

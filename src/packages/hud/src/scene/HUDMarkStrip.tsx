@@ -1,4 +1,4 @@
-import type { CSSProperties, MutableRefObject } from "react";
+import { useRef, type CSSProperties, type MutableRefObject } from "react";
 import type { DockMemory, Direction } from "../bots/mark-director";
 import { horizontal, type HUDRect, type stripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
@@ -8,6 +8,9 @@ import { restingDockStyle } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
+import { dockGround, dockTransparency, glassFill } from "./hud-ground";
+import { usePanelServices } from "../PanelContext";
+import { useHUDGlass } from "./useHUDGlass";
 
 export function HUDMarkStrip({
   id,
@@ -18,8 +21,6 @@ export function HUDMarkStrip({
   vendors,
   cardVisible,
   light,
-  fill,
-  outline,
   marginStyle,
   dragVisual,
   hovered,
@@ -44,8 +45,6 @@ export function HUDMarkStrip({
   vendors: HUDVendor[];
   cardVisible: boolean;
   light: boolean;
-  fill: string;
-  outline: string;
   marginStyle: CSSProperties;
   dragVisual: boolean;
   hovered: string | null;
@@ -64,6 +63,34 @@ export function HUDMarkStrip({
   rest?: Rest;
 }) {
   const t = useT();
+  // A Simple dock stands on its own transparency (hud-ground.ts), and, where
+  // the system has glass, on glass once it is still: solid till then.
+  const { outline } = dockGround(config, light);
+  const services = usePanelServices();
+  const see = dockTransparency(config);
+  const lay = config.mode === "simple" && see > 0 ? services?.glass : undefined;
+  const dock = useRef<HTMLDivElement>(null);
+  const glassed = useHUDGlass({
+    name: "dock",
+    lay,
+    active: !dragVisual && !rest?.folded,
+    settleKey: `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`,
+    dark: !light,
+    clear: config.clearGlass,
+    measure: () => {
+      const box = dock.current?.getBoundingClientRect();
+      return box && box.width >= 1 && box.height >= 1
+        ? {
+            x: box.left,
+            y: box.top,
+            width: box.width,
+            height: box.height,
+            radius: metrics.radius,
+          }
+        : null;
+    },
+  });
+  const fill = glassFill(light, see, Boolean(lay), glassed);
 
   return (
     <>
@@ -101,6 +128,7 @@ export function HUDMarkStrip({
         </div>
       ) : (
         <div
+          ref={dock}
           className="hud-mark-strip"
           style={{
             position: "relative",
