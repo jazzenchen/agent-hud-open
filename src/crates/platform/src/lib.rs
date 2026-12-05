@@ -29,6 +29,7 @@ mod os;
 mod packaged;
 #[cfg(test)]
 mod provider_pins;
+pub mod provider_rows;
 pub use packaged::packaged;
 pub mod repo;
 #[cfg(target_os = "windows")]

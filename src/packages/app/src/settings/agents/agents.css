@@ -290,3 +290,23 @@
   color: var(--foreground);
   font: inherit;
 }
+
+/* The agents by what Agent HUD can do with them, one card under another. */
+.agents-groups,
+.agents-issues {
+  display: flex;
+  flex-direction: column;
+  gap: calc(24px + var(--settings-room, 0px));
+}
+.agents-issues {
+  gap: 12px;
+}
+.agents-issues .settings-card {
+  border-color: color-mix(in srgb, #ff9f0a 45%, var(--border));
+}
+/* Keeps a second line's controls under the first's, where only the first
+   has the arrow. */
+.agents-open-gap {
+  width: 28px;
+  flex-shrink: 0;
+}

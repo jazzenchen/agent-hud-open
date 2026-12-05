@@ -160,6 +160,7 @@ export type NativeMethod =
   | "set_agent_route"
   | "set_program_path"
   | "client_installs"
+  | "agent_rows"
   | "set_provider"
   | "answer_request"
   | "session_detail"

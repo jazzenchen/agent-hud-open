@@ -622,3 +622,75 @@
   scrollbar-gutter: stable;
   padding: 4px var(--settings-side) 32px;
 }
+
+/* A short reading at a row's right, before its control. */
+.settings-row-value {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.settings-open {
+  color: var(--muted-foreground);
+}
+/* What to do about a problem, under the row that names it. */
+.settings-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--muted-foreground);
+}
+.settings-steps p {
+  margin: 0;
+}
+.settings-steps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-steps ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-steps li code,
+.settings-code code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.settings-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+.settings-steps input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+}
+.settings-steps form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

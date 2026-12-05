@@ -158,3 +158,20 @@ export function uses(
     }
   }
 }
+
+/** `switchFor` for every client of one agent: the lists to save so each of
+ * them is on, or off, for a switched feature. */
+export function switchForAll(
+  settings: Snapshot["settings"],
+  feature: Switched,
+  ids: string[],
+  value: boolean,
+): [string, string[]][] {
+  let next = settings;
+  let pairs: [string, string[]][] = [];
+  for (const id of ids) {
+    pairs = switchFor(next, feature, id, value);
+    next = { ...next, ...Object.fromEntries(pairs) };
+  }
+  return pairs;
+}

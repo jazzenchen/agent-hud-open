@@ -7,6 +7,7 @@ import type { AgentRouteProgram } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { SmallButton } from "../SettingsControls";
 import { Notice } from "../SettingsPrimitives";
+import { pathProblem } from "./install-words";
 
 export function RouteProgram({
   t,
@@ -28,37 +29,8 @@ export function RouteProgram({
     setWritten(null);
     savePath(client, path);
   };
-  const problem = (found: AgentRouteProgram) => {
-    const values = { path: found.written ?? "", program: found.name };
-    switch (found.problemKind) {
-      case "notFullPath":
-        return t(
-          "{{path}} is not a full path. Write the whole path to the program.",
-          values,
-        );
-      case "missing":
-        return t("Nothing is at {{path}}.", values);
-      case "folder":
-        return t(
-          "{{path}} is a folder. Write the path to the program inside it.",
-          values,
-        );
-      case "notProgram":
-        return t("{{path}} is not a program this computer can run.", values);
-      case "otherProgram":
-        return t(
-          "{{path}} opens the Antigravity IDE. It is not the {{program}} command line.",
-          values,
-        );
-      case "noVersion":
-        return t(
-          "{{path}} did not answer --version, so it may not be {{program}}.",
-          values,
-        );
-      default:
-        return null;
-    }
-  };
+  const problem = (found: AgentRouteProgram) =>
+    pathProblem(t, found, found.name);
   // With a path set, the copy found without it: said, and left to the
   // person to switch to.
   const elsewhere = (found: AgentRouteProgram) =>

@@ -45,7 +45,7 @@ pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
 pub use open::{open_cached_session, CachedOpen};
 pub use routes::{
-    install_record as client_installs, notice_detail as agent_route_notice_detail,
+    agent_rows, install_record as client_installs, notice_detail as agent_route_notice_detail,
     program_detail as agent_route_program_detail,
 };
 pub use startup::{

@@ -86,9 +86,12 @@ pub(crate) async fn native_request(
         if in_settings && method == "agent_route_notice" {
             return agent_hud_runtime::agent_route_notice_detail(&params);
         }
-        if matches!(method.as_str(), "client_installs" | "set_program_path") {
+        if matches!(method.as_str(), "client_installs" | "agent_rows" | "set_program_path") {
             if !in_settings {
                 return Err("Where a client is installed is shown and set in Settings".into());
+            }
+            if method == "agent_rows" {
+                return agent_hud_runtime::agent_rows(&params);
             }
             if method == "client_installs" {
                 return agent_hud_runtime::client_installs(&params);

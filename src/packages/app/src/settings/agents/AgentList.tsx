@@ -1,179 +1,194 @@
+/* The agents, one row each whatever their clients: which of its apps are
+ * on this computer, its quota in a line, its switch, and the way to its own
+ * page. They are grouped by what Agent HUD can do with them here: talk to
+ * them, only read them, or nothing, since none of their apps was found. The
+ * last group is folded, and each of its rows opens a place to set a path. */
 import type { ReactNode } from "react";
-import { ChevronRight, CircleAlert } from "lucide-react";
 import { vendorKey } from "@agent-hud/hud/model";
-import type {
-  ClientRow,
-  Snapshot,
-  SourcePreferences,
-} from "@agent-hud/protocol";
-import type { MCPClientsStatus } from "../agent-plugins/services";
-import { AgentLogo } from "../AgentLogo";
+import type { Snapshot } from "@agent-hud/protocol";
+import { Switch } from "@agent-hud/ui/components/switch";
 import type { Translate } from "@agent-hud/ui/format";
-import { Collapsible, Section } from "../SettingsPrimitives";
-import { autoApproves, featureName, features, uses } from "./features";
-import { hookStep, mergedFrom } from "./steps";
+import { AgentLogo } from "../AgentLogo";
+import { OpenButton } from "../SettingsControls";
+import {
+  Collapsible,
+  Pill,
+  Row,
+  RowValue,
+  Section,
+} from "../SettingsPrimitives";
+import { quotaLine, type AgentClient, type AgentItem } from "./agent-rows";
+import { ClientLine } from "./ClientLine";
+import type { SavePath } from "./ClientPath";
 
-/** The agents: the ones found here, each with the features it uses and a
- * mark while it waits for a step in it (only one it reports, such as Codex's
- * hooks to allow); then the rest, folded in a card of
- * their own. The clients of one vendor sit under its name, which opens the
- * vendor's page and names the account its clients share, marked merged. */
+/** A client's kind in a word, as an agent's row lists the ones here. */
+export function kindName(t: Translate, client: AgentClient) {
+  return client.kind === "desktop"
+    ? t("Desktop app")
+    : client.kind === "ide"
+      ? t("IDE")
+      : t("Command line");
+}
+
+/** The line under an agent's name: the clients found here, the desktop
+ * app's own copy of a command line marked as such. */
+function clientsLine(t: Translate, item: AgentItem, read: boolean) {
+  const here = item.clients.filter((client) => client.here);
+  if (!here.length)
+    return read ? t("No app found here. Its quota is still read") : undefined;
+  return here
+    .map((client) =>
+      client.install?.source === "app" && client.kind === "cli"
+        ? t("{{kind}} (from the desktop app)", { kind: kindName(t, client) })
+        : kindName(t, client),
+    )
+    .join(" · ");
+}
+
 export function AgentList({
   t,
   snapshot,
-  clients,
-  preferences,
+  items,
+  pending,
+  enable,
   select,
-  selectGroup,
-  added,
+  save,
+  action,
 }: {
   t: Translate;
   snapshot: Snapshot;
-  clients: ClientRow[];
-  preferences: Record<string, SourcePreferences>;
+  items: AgentItem[];
+  pending: boolean;
+  enable: (item: AgentItem, value: boolean) => void;
   select: (id: string) => void;
-  selectGroup: (group: string) => void;
-  /** Which clients have HUD tools, once read. */
-  added: MCPClientsStatus | null;
+  save: SavePath;
+  /** What sits at the first group's heading: Check again. */
+  action?: ReactNode;
 }) {
-  const found = clients.filter((client) => client.detected);
-  const missing = clients.filter((client) => !client.detected);
-  const item = (client: ClientRow) => {
-    const used = features.filter((feature) =>
-      uses(client, feature, snapshot, preferences, added),
+  const of = (standing: AgentItem["standing"]) =>
+    items.filter((item) => item.standing === standing);
+  const row = (item: AgentItem) => {
+    const quotas = snapshot.quotas.filter(
+      (quota) => vendorKey(quota.vendor) === vendorKey(item.id),
     );
-    // A step the agent waits for in it, such as Codex's hook review; its
-    // words show on hover.
-    const step = hookStep(snapshot, client.agent);
+    const all = t("All settings for {{agent}}", { agent: item.name });
     return (
-      <button
-        key={client.id}
-        type="button"
-        className={`agents-row${client.enabled ? "" : " is-off"}`}
-        onClick={() => select(client.id)}
+      <Row
+        key={item.id}
+        icon={<AgentLogo source={item.id} size={18} />}
+        title={item.name}
+        tag={item.turnEndOnly ? t("Delivered when a turn ends") : undefined}
+        muted={!item.enabled}
+        subtitle={clientsLine(t, item, item.standing === "readOnly")}
       >
-        <AgentLogo source={client.agent} size={18} />
-        <span className="agents-row-name">{client.name}</span>
-        <span className="agents-row-tags">
-          {!client.enabled ? (
-            <span className="agents-row-note">{t("Off")}</span>
-          ) : (
-            <>
-              {used.map((feature) => (
-                <span key={feature} className="agents-row-tag">
-                  {featureName(feature, t)}
-                </span>
-              ))}
-              {autoApproves(client, snapshot, preferences) && (
-                <span className="agents-row-tag is-caution">
-                  {t("Auto-approve")}
-                </span>
-              )}
-            </>
-          )}
-        </span>
-        {client.enabled && step?.waiting && (
-          <span
-            className="agents-row-waiting"
-            title={step.text}
-            aria-label={step.text}
-          >
-            <CircleAlert size={15} />
-          </span>
-        )}
-        <ChevronRight size={14} className="agents-row-chevron" />
-      </button>
+        {item.enabled && <RowValue>{quotaLine(quotas)}</RowValue>}
+        <Switch
+          aria-label={t("Enable {{agent}}", { agent: item.name })}
+          checked={item.enabled}
+          disabled={pending}
+          onCheckedChange={(value) => enable(item, value)}
+        />
+        <OpenButton label={all} onClick={() => select(item.id)} />
+      </Row>
     );
   };
-  const head = (group: string, name: string, rows: ClientRow[]) => (
-    <button
-      type="button"
-      className="agents-row-group"
-      onClick={() => selectGroup(group)}
-    >
-      {name}
-      <ChevronRight size={12} />
-      {shared(snapshot, rows).map(([account, from]) => (
-        <span
-          key={account}
-          className="agents-row-merged"
-          title={from.join(" + ")}
-        >
-          {account}
-          <span className="agents-row-tag">{t("Merged")}</span>
-        </span>
-      ))}
-    </button>
-  );
+  const groups: [AgentItem["standing"], string, string][] = [
+    ["talks", t("Can talk"), t("Messages, new sessions and approvals")],
+    ["readOnly", t("Read only"), t("Quota, sessions and usage. No messages")],
+  ];
+  const missing = of("missing");
+  const first = groups.find(([standing]) => of(standing).length)?.[0];
   return (
-    <Section title={t("Your agents")} plain>
-      <div className="agents-rows" data-guide="agents-list">
-        {grouped(found).map(([group, rows]) =>
-          groupOf(group, rows, item, head),
-        )}
-      </div>
-      {missing.length > 0 && (
-        <div className="agents-missing">
-          <Collapsible
-            title={t("Not on this computer")}
-            summary={missing.length}
+    <div className="agents-groups" data-guide="agents-list">
+      {groups.map(([standing, title, hint]) => {
+        const rows = of(standing);
+        if (!rows.length) return null;
+        return (
+          <Section
+            key={standing}
+            title={`${title} · ${rows.length}`}
+            subtitle={hint}
+            action={standing === first ? action : undefined}
           >
-            <div className="agents-rows">
-              {grouped(missing).map(([group, rows]) =>
-                groupOf(group, rows, item, head),
-              )}
-            </div>
-          </Collapsible>
-        </div>
+            {rows.map(row)}
+          </Section>
+        );
+      })}
+      {missing.length > 0 && (
+        <Collapsible
+          title={t("Not found on this computer")}
+          subtitle={missing
+            .slice(0, 6)
+            .map((item) => item.name)
+            .join(", ")}
+          summary={missing.length}
+        >
+          {missing.map((item) => (
+            <MissingAgent
+              key={item.id}
+              t={t}
+              item={item}
+              pending={pending}
+              save={save}
+              select={select}
+            />
+          ))}
+        </Collapsible>
       )}
-    </Section>
+    </div>
   );
 }
 
-/** The accounts the clients in `rows` share, each once by name with the
- * clients it was read through: one account signed in to in several of a
- * vendor's clients, merged. */
-function shared(snapshot: Snapshot, rows: ClientRow[]): [string, string[]][] {
-  const agents = new Set(rows.map((row) => vendorKey(row.agent)));
-  const found = new Map<string, string[]>();
-  for (const account of snapshot.accounts ?? []) {
-    if (!agents.has(vendorKey(account.provider))) continue;
-    const from = mergedFrom(snapshot, account);
-    if (!from) continue;
-    const name = account.name ?? account.label ?? account.id;
-    found.set(name, [...new Set([...(found.get(name) ?? []), ...from])]);
-  }
-  return [...found];
-}
-
-/** The rows by vendor, each vendor where its first client is. */
-function grouped(rows: ClientRow[]): [string, ClientRow[]][] {
-  const groups = new Map<string, ClientRow[]>();
-  for (const row of rows) {
-    const key = row.group || row.id;
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  return [...groups];
-}
-
-/** A vendor's clients, under its name when it has more than one client. */
-function groupOf(
-  group: string,
-  rows: ClientRow[],
-  item: (client: ClientRow) => ReactNode,
-  head: (group: string, name: string, rows: ClientRow[]) => ReactNode,
-) {
-  const name = rows[0]?.groupName;
-  if (!name) return rows.map(item);
+/** An agent none of whose apps was found: each app on a line of its own,
+ * with the place to set its path, so one installed somewhere unusual is
+ * found without leaving the list. */
+function MissingAgent({
+  t,
+  item,
+  pending,
+  save,
+  select,
+}: {
+  t: Translate;
+  item: AgentItem;
+  pending: boolean;
+  save: SavePath;
+  select: (id: string) => void;
+}) {
+  const open = (
+    <OpenButton
+      label={t("All settings for {{agent}}", { agent: item.name })}
+      onClick={() => select(item.id)}
+    />
+  );
+  const logo = <AgentLogo source={item.id} size={18} />;
+  const settable = item.clients.filter((client) => client.pathSettable);
+  if (!settable.length)
+    return (
+      <Row icon={logo} title={item.name} muted>
+        <Pill>{t("Not found")}</Pill>
+        {open}
+      </Row>
+    );
   return (
-    <div
-      key={group}
-      className="agents-row-vendor"
-      role="group"
-      aria-label={name}
-    >
-      {head(group, name, rows)}
-      {rows.map(item)}
-    </div>
+    <>
+      {settable.map((client, index) => (
+        <ClientLine
+          key={`${client.id}:${client.kind}`}
+          t={t}
+          client={client}
+          title={
+            settable.length > 1 || client.name !== item.name
+              ? `${item.name} · ${kindName(t, client)}`
+              : item.name
+          }
+          icon={logo}
+          pending={pending}
+          save={save}
+        >
+          {index === 0 ? open : <span className="agents-open-gap" />}
+        </ClientLine>
+      ))}
+    </>
   );
 }

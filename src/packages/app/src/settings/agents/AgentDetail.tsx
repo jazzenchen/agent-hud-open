@@ -1,39 +1,50 @@
-/* One agent's own page: whether Agent HUD follows it, the step it still
- * waits for, the features it uses (each can be turned off for it alone) with
- * what Agent HUD puts into it (its plugin, HUD tools), and its accounts: in full when it is its vendor's only client, else as a list
- * that leads to the vendor's page, where they are set. */
+/* One agent's own page, for looking closer and for what few people change:
+ * what of it is on this computer (each app with its path, version and a
+ * place to set the path), the route it is used through where one must be
+ * turned on, what Agent HUD can do with it now and through which channel,
+ * its approvals and the other features it uses, and its accounts: in full
+ * when it is its vendor's only agent, else as a list that leads to the
+ * vendor's page, where they are set. */
 import { ChevronLeft, RefreshCw } from "lucide-react";
 import type {
-  ClientRow,
   NativeMethod,
   PanelLayout,
-  Provider,
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
 import { Button } from "@agent-hud/ui/components/button";
+import { Switch } from "@agent-hud/ui/components/switch";
 import { AgentLogo } from "../AgentLogo";
-import { LinkButton, ToggleRow } from "../SettingsControls";
-import { Notice, Page, Section } from "../SettingsPrimitives";
+import { LinkButton, SmallButton, ToggleRow } from "../SettingsControls";
+import { Notice, Page, Pill, Section } from "../SettingsPrimitives";
 import type { Translate } from "@agent-hud/ui/format";
+import { AgentAbilities } from "./AgentAbilities";
 import { AgentAccounts } from "./AgentAccounts";
+import { AgentIssues } from "./AgentIssues";
 import { AgentRoute } from "./AgentRoute";
 import { AgentWebSignIn } from "./AgentWebSignIn";
+import type { AgentItem, Issue } from "./agent-rows";
 import { ClientAccounts } from "./ClientSections";
 import { ClientFeatures } from "./ClientFeatures";
 import { useClientInstalls } from "./ClientInstalls";
+import { ClientLine } from "./ClientLine";
+import type { SavePath } from "./ClientPath";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import type { HudTools, McpClients } from "../agent-plugins/use-status";
 import { hookStep } from "./steps";
+import type { useAgentRows } from "./use-agent-rows";
 import { usePerform } from "./use-perform";
 
 export interface AgentDetailProps {
   t: Translate;
   snapshot: Snapshot;
-  /** The client this page sets. */
-  client: ClientRow;
-  /** The agent whose data the client shares. */
-  source: Provider;
+  /** The agent this page sets, with its clients. */
+  item: AgentItem;
+  /** What it needs the person for. */
+  issues: Issue[];
+  found: ReturnType<typeof useAgentRows>;
+  save: SavePath;
+  enable: (item: AgentItem, value: boolean) => void;
   active?: boolean;
   action: (
     method: NativeMethod,
@@ -45,22 +56,36 @@ export interface AgentDetailProps {
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
   /** Back to the list of agents. */
   back: () => void;
-  /** Opens the vendor's page; none for a vendor of this one client, whose
+  /** Opens the vendor's page; none for a vendor of this one agent, whose
    * accounts this page shows itself. */
   openGroup?: () => void;
   /** Which clients have HUD tools, and the app-wide switch for them. */
   clients: McpClients;
   tools: HudTools;
-  /** A product build's own rows for this client. */
+  /** A product build's own rows for this agent. */
   items: AgentPluginItem[];
   request: (method: string, params?: unknown) => Promise<unknown>;
+}
+
+/** Where the agent stands, as the pill beside its name says it. */
+function standing(t: Translate, item: AgentItem) {
+  return item.standing === "talks" ? (
+    <Pill tone="green">{t("Can talk")}</Pill>
+  ) : item.standing === "readOnly" ? (
+    <Pill tone="blue">{t("Read only")}</Pill>
+  ) : (
+    <Pill>{t("Not found")}</Pill>
+  );
 }
 
 export function AgentDetail({
   t,
   snapshot,
-  client,
-  source,
+  item,
+  issues,
+  found,
+  save,
+  enable,
   active,
   action,
   layout,
@@ -75,8 +100,11 @@ export function AgentDetail({
   request,
 }: AgentDetailProps) {
   const { pending, error, setError, perform } = usePerform();
+  const source = item.source!;
+  // The client whose plugin and HUD tools the agent's clients share.
+  const first = item.rows[0];
   const installs = useClientInstalls({
-    client,
+    client: first,
     snapshot,
     clients,
     tools,
@@ -85,15 +113,17 @@ export function AgentDetail({
     active: active ?? true,
     t,
   });
-  // The step the agent wants before it runs Agent HUD's hooks, such as
-  // Codex's review, or that it gets none on this system yet: a warning while
-  // the agent says it waits for it, else a line under its switch.
+  // The step the agent wants before it runs Agent HUD's hooks, or that it
+  // gets none on this system: a card above while the agent says it waits
+  // for it, else a line under its switch.
   const step = hookStep(snapshot, source.id);
   const footer =
     [source.notice, step && !step.waiting ? step.text : null]
       .filter(Boolean)
       .join(" ") || undefined;
   const refreshLabel = t("Read all agents again");
+  // An agent's apps each keep a switch where the snapshot tells them apart.
+  const several = item.rows.length > 1;
 
   return (
     <Page>
@@ -104,11 +134,14 @@ export function AgentDetail({
         </LinkButton>
       </div>
       <header className="agents-detail-header">
-        <AgentLogo source={client.agent} size={24} />
+        <AgentLogo source={item.id} size={24} />
         <div className="agents-detail-title">
-          <h2>{client.name}</h2>
-          {!client.detected && <p>{t("Not on this computer")}</p>}
+          <h2>{item.name}</h2>
+          {item.turnEndOnly && (
+            <p>{t("A message reaches it when one of its turns ends.")}</p>
+          )}
         </div>
+        {standing(t, item)}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -132,25 +165,57 @@ export function AgentDetail({
           {error}
         </Notice>
       )}
-      {client.enabled && step?.waiting && (
-        <Notice>
-          {step.text}{" "}
-          {t("Waiting for review: {{hooks}}.", {
-            hooks: step.hooks.join(", "),
-          })}
-        </Notice>
-      )}
+      <AgentIssues
+        t={t}
+        issues={issues}
+        items={[item]}
+        action={action}
+        pending={pending}
+        checking={found.checking}
+        recheck={() => void found.recheck()}
+        save={save}
+      />
       <Section footer={footer}>
         <ToggleRow
           title={t("Enabled")}
-          checked={client.enabled}
+          checked={item.enabled}
           disabled={pending}
-          change={(value) =>
-            void perform(() =>
-              action("set_provider", { id: client.id, enabled: value }),
-            )
-          }
+          change={(value) => enable(item, value)}
         />
+      </Section>
+      <Section
+        title={t("On this computer")}
+        action={
+          <SmallButton
+            disabled={found.checking}
+            onClick={() => void found.recheck()}
+          >
+            {t("Check again")}
+          </SmallButton>
+        }
+      >
+        {item.clients.map((client) => (
+          <ClientLine
+            key={`${client.id}:${client.kind}`}
+            t={t}
+            client={client}
+            pending={pending}
+            save={save}
+          >
+            {several && client.row && (
+              <Switch
+                aria-label={t("Enable {{agent}}", { agent: client.name })}
+                checked={client.row.enabled}
+                disabled={pending}
+                onCheckedChange={(value) =>
+                  void perform(() =>
+                    action("set_provider", { id: client.id, enabled: value }),
+                  )
+                }
+              />
+            )}
+          </ClientLine>
+        ))}
       </Section>
       <AgentRoute
         t={t}
@@ -159,18 +224,21 @@ export function AgentDetail({
         perform={perform}
         pending={pending}
       />
-      <ClientFeatures
-        t={t}
-        snapshot={snapshot}
-        client={client}
-        action={action}
-        preferences={preferences}
-        onPreferences={onPreferences}
-        perform={perform}
-        pending={pending}
-        installs={installs}
-      />
-      {openGroup ? (
+      <AgentAbilities t={t} item={item} />
+      {first && (
+        <ClientFeatures
+          t={t}
+          snapshot={snapshot}
+          clients={item.rows}
+          action={action}
+          preferences={preferences}
+          onPreferences={onPreferences}
+          perform={perform}
+          pending={pending}
+          installs={installs}
+        />
+      )}
+      {openGroup && first ? (
         <>
           {/* A web sign-in for the quota stays here too, where the notice
            * asking for it shows, not only on the vendor's page. */}
@@ -184,7 +252,7 @@ export function AgentDetail({
           <ClientAccounts
             t={t}
             snapshot={snapshot}
-            client={client}
+            client={first}
             openGroup={openGroup}
           />
         </>

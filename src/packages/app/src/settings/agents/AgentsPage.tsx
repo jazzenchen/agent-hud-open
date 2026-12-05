@@ -1,9 +1,9 @@
-/* Settings → Agents: what Agent HUD does, one switch each for every agent,
- * then the agents, each with the features it uses; at the bottom, HUD tools
- * for any other agent and the details behind hooks and tools. An agent opens
- * its own page, where any feature can be turned off for it alone and its
- * plugin and HUD tools are added; a vendor's name opens the vendor's page,
- * where its agents' accounts are set. */
+/* Settings → Agents: what needs the person first, then the settings most
+ * people change, once for every agent, then the agents, one row each with
+ * its switch; at the bottom, HUD tools for any other agent and the details
+ * behind hooks and tools. An agent's row opens its own page, for looking
+ * closer and for what few people change; nothing common is set only there.
+ * A vendor with several agents has a page for the accounts they share. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Braces } from "lucide-react";
 import type {
@@ -14,7 +14,8 @@ import type {
   SourcePreferences,
 } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
-import { Column, Columns, Page } from "../SettingsPrimitives";
+import { SmallButton } from "../SettingsControls";
+import { Column, Columns, Notice, Page } from "../SettingsPrimitives";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import { OtherAgentsCard } from "../agent-plugins/OtherAgentsCard";
 import { DetailsSection } from "../agent-plugins/DetailsSection";
@@ -23,8 +24,14 @@ import { ToolsSection } from "../agent-plugins/ToolsSection";
 import { useHudTools, useMcpClients } from "../agent-plugins/use-status";
 import { AgentList } from "./AgentList";
 import { AgentDetail } from "./AgentDetail";
-import { FeaturesSection } from "./FeaturesSection";
+import { AgentIssues } from "./AgentIssues";
+import { agentIssues, agentItems, enableCalls } from "./agent-rows";
+import type { AgentClient } from "./agent-rows";
 import { GroupDetail } from "./GroupDetail";
+import { QuickSettings } from "./QuickSettings";
+import { hookStep } from "./steps";
+import { useAgentRows } from "./use-agent-rows";
+import { usePerform } from "./use-perform";
 import "./agents.css";
 
 export interface AgentsPageProps {
@@ -47,7 +54,7 @@ export interface AgentsPageProps {
   open?: string | null;
 }
 
-type View = { kind: "list" } | { kind: "client" | "group"; id: string };
+type View = { kind: "list" } | { kind: "agent" | "group"; id: string };
 
 export default function AgentsPage({
   snapshot,
@@ -57,14 +64,17 @@ export default function AgentsPage({
   onLayout,
   preferences,
   onPreferences,
-  items = [],
+  items: plugins = [],
   request,
   open,
 }: AgentsPageProps) {
   const t = useT();
-  const [view, setView] = useState<View>(
-    open ? { kind: "client", id: open } : { kind: "list" },
-  );
+  // A link names a client or an agent; either opens the agent's page.
+  const [view, setView] = useState<View>(() => {
+    const agent =
+      snapshot.clients?.find((row) => row.id === open)?.agent ?? open;
+    return agent ? { kind: "agent", id: agent } : { kind: "list" };
+  });
   const page = useRef<HTMLDivElement>(null);
   const tools = useHudTools(snapshot, action);
   // Which clients have HUD tools: the list's tags and each agent's row.
@@ -98,25 +108,47 @@ export default function AgentsPage({
     scroller()?.scrollTo({ top: view.kind === "list" ? listTop.current : 0 });
   }, [view]);
   const back = () => go({ kind: "list" });
-  const client =
-    view.kind === "client"
-      ? clients.find((row) => row.id === view.id)
-      : undefined;
-  const source = snapshot.providers.find(
-    (provider) => provider.id === client?.agent,
-  );
+  const found = useAgentRows(snapshot, action);
+  const items = agentItems(snapshot, found.rows);
+  const { pending, error, setError, perform } = usePerform();
+  const enable = (item: (typeof items)[number], value: boolean) =>
+    void perform(async () => {
+      for (const call of enableCalls(item, value))
+        await action("set_provider", call);
+    });
+  // Saves where a client's program or application is, as written (null
+  // forgets it), then looks again with it.
+  const save = (client: AgentClient, path: string | null) =>
+    void perform(async () => {
+      await action("set_program_path", {
+        client: client.id,
+        path,
+        surface: client.kind === "cli" ? "cli" : "app",
+      });
+      await found.reload();
+    });
+  const issues = agentIssues(items, (agent) => hookStep(snapshot, agent));
+  const agent =
+    view.kind === "agent" ? items.find((item) => item.id === view.id) : null;
   const group = view.kind === "group" ? members(view.id) : [];
+  // The agents of one vendor, where it has several: their accounts are set
+  // on the vendor's page.
+  const vendor = (id: string) =>
+    new Set(members(id).map((row) => row.agent)).size > 1;
 
   return (
     <div className="agents-page" ref={page}>
-      {client && source ? (
-        // Keyed by client, so a draft or an error never carries over.
+      {agent?.source ? (
+        // Keyed by agent, so a draft or an error never carries over.
         <AgentDetail
-          key={client.id}
+          key={agent.id}
           t={t}
           snapshot={snapshot}
-          client={client}
-          source={source}
+          item={agent}
+          issues={issues.filter((issue) => issue.agent === agent.id)}
+          found={found}
+          save={save}
+          enable={enable}
           active={active}
           action={action}
           layout={layout}
@@ -125,13 +157,13 @@ export default function AgentsPage({
           onPreferences={onPreferences}
           back={back}
           openGroup={
-            members(client.group).length > 1 && client.groupName
-              ? () => go({ kind: "group", id: client.group })
+            vendor(agent.group) && agent.groupName
+              ? () => go({ kind: "group", id: agent.group })
               : undefined
           }
           clients={mcp}
           tools={tools}
-          items={items.filter((item) => item.place !== "tools")}
+          items={plugins.filter((item) => item.place !== "tools")}
           request={request}
         />
       ) : group.length ? (
@@ -148,9 +180,31 @@ export default function AgentsPage({
         />
       ) : (
         <Page>
+          {error && (
+            <Notice
+              tone="error"
+              action={
+                <SmallButton onClick={() => setError(null)}>
+                  {t("Dismiss")}
+                </SmallButton>
+              }
+            >
+              {error}
+            </Notice>
+          )}
+          <AgentIssues
+            t={t}
+            issues={issues}
+            items={items}
+            action={action}
+            pending={pending}
+            checking={found.checking}
+            recheck={() => void found.recheck()}
+            save={save}
+          />
           <Columns>
             <Column>
-              <FeaturesSection
+              <QuickSettings
                 t={t}
                 snapshot={snapshot}
                 preferences={preferences}
@@ -160,7 +214,7 @@ export default function AgentsPage({
             <Column>
               <ToolsSection
                 tools={tools}
-                groups={items.filter((item) => item.place === "tools")}
+                groups={plugins.filter((item) => item.place === "tools")}
                 snapshot={snapshot}
                 action={action}
                 request={request}
@@ -172,11 +226,19 @@ export default function AgentsPage({
           <AgentList
             t={t}
             snapshot={snapshot}
-            clients={clients}
-            preferences={preferences}
-            select={(id) => go({ kind: "client", id })}
-            selectGroup={(id) => go({ kind: "group", id })}
-            added={mcp.status}
+            items={items}
+            pending={pending}
+            enable={enable}
+            select={(id) => go({ kind: "agent", id })}
+            save={save}
+            action={
+              <SmallButton
+                disabled={found.checking}
+                onClick={() => void found.recheck()}
+              >
+                {t("Check again")}
+              </SmallButton>
+            }
           />
           <Columns>
             <Column>

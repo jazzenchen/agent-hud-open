@@ -145,7 +145,7 @@ export function AgentRoute({
 
   return (
     <>
-      <Section>
+      <Section title={t("Which one to use")}>
         {single ? (
           <ToggleRow
             title={single.name}
