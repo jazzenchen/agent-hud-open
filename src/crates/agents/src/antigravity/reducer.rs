@@ -84,6 +84,17 @@ impl Log {
                     activity.close(&first, at, failed);
                 }
             }
+            // `agy acp` ends the turn when the person refuses a request: it
+            // answers `end_turn` and writes nothing after this line (macOS,
+            // 2026-12-06). Its other programs were not measured, and a
+            // model that goes on writes a line that reopens the turn.
+            let refused = failed && text(&v["error"]).is_some_and(|e| e.contains("user denied"));
+            let own = self.path.iter().any(|part| part == super::acp::OWN_FOLDER);
+            if let (true, true, Some(turn)) = (refused, own, self.source_state["turn"].as_str()) {
+                let turn = turn.to_owned();
+                self.live
+                    .observe_source(&turn, false, None, at, Some("interrupted"));
+            }
             return;
         }
 

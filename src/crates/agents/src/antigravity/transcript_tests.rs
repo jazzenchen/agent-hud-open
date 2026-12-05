@@ -75,3 +75,32 @@ fn reduces_transcript_lifecycle_tools_and_items() {
     assert_eq!(items1[0].kind, LineKind::Thinking);
     assert_eq!(items1[1].kind, LineKind::Tool);
 }
+
+/// `agy acp` writes nothing after the person refuses a request and ends the
+/// turn there, so the refusal's line ends it; in a folder of Antigravity's
+/// other programs, which were not measured, the turn runs on.
+#[test]
+fn a_refused_request_ends_the_turn_of_agent_huds_own_server() {
+    let lines = [
+        json!({"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE",
+               "created_at": "2026-12-05T16:20:46Z", "content": "Write a file"}),
+        json!({"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE",
+               "created_at": "2026-12-05T16:20:48Z", "input_tokens": 10, "output_tokens": 2,
+               "tool_calls": [{"name": "write_file", "args": {"Path": "/tmp/a"}}]}),
+        json!({"step_index": 2, "source": "MODEL", "type": "GENERIC", "status": "ERROR",
+               "created_at": "2026-12-05T16:20:52Z",
+               "error": "permission check failed for write_file \"/tmp/a\": user denied permission for write_file(/tmp/a)"}),
+    ];
+    let running = |folder: &str| {
+        let path = format!("/Users/test/.gemini/{folder}/brain/3e144c9b-bb25-4894-af49-508ecf3540c3/.system_generated/logs/transcript.jsonl");
+        let mut log = Log::new(PathBuf::from(path), "antigravity");
+        lines.iter().for_each(|line| log.parse(line));
+        let turn = log.live.turns.back().unwrap();
+        (turn.running, turn.outcome.clone())
+    };
+    assert_eq!(
+        running("antigravity-agent-hud"),
+        (false, Some("interrupted".into()))
+    );
+    assert_eq!(running("antigravity-cli"), (true, None));
+}
