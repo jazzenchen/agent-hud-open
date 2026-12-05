@@ -1,5 +1,5 @@
-//! An agent client's own command line: where its executable is, and a run of
-//! it that waits for a deadline. HUD tools setup and the Claude Code plugin
+//! An agent client's own command line: where its executable is (the install
+//! record's answer), and a run of it that waits for a deadline. HUD tools setup and the Claude Code plugin
 //! use it.
 use agent_hud_runtime::hud_tools::Client;
 use std::{
@@ -31,12 +31,15 @@ fn paths(home: &std::path::Path) -> Vec<PathBuf> {
     }
     dirs
 }
-pub(crate) fn executable(client: &str, home: &std::path::Path) -> Option<PathBuf> {
-    let command = Client::from_id(client)?.command()?;
-    super::system::cli_candidates(home, command, paths(home))
-        .into_iter()
-        .find(|path| path.is_file())
-        .or_else(|| super::system::bundled_cli(command))
+/// The client's command line, as the install record has it
+/// (`agent_hud_runtime::client_program`): the same copy a start runs, so one
+/// a desktop app carries counts when no other is installed.
+pub(crate) fn executable(client: &str) -> Option<PathBuf> {
+    program(client).map(|program| program.path)
+}
+/// The same, with where it came from.
+pub(crate) fn program(client: &str) -> Option<agent_hud_runtime::installs::Program> {
+    agent_hud_runtime::client_program(Client::from_id(client)?.command()?)
 }
 /// Runs a client's command line in `home` and waits up to `timeout`; Err with
 /// the first line it printed when it fails.

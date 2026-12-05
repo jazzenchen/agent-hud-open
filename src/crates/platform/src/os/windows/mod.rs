@@ -15,6 +15,7 @@ mod junction;
 pub(crate) mod pipe;
 mod process;
 mod secrets;
+mod shell_path;
 mod shims;
 mod shortcut;
 pub(crate) use crate::windows_session::spawn;
@@ -23,12 +24,13 @@ pub(crate) use apps::{
     is_main_window, launch_app, registered_bundle, start_program,
 };
 pub(crate) use engines::{
-    application_installed, claude_desktop_bases, discovered_executable, engine_candidates,
-    engine_executable, engine_path, executable_dirs,
+    application_installed, application_places, bundle_path, claude_desktop_bases,
+    discovered_executable, engine_candidates, engine_executable, engine_path, executable_dirs,
 };
 pub(crate) use process::{
     codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,
 };
+pub(crate) use shell_path::{same_path, shell_path};
 pub(crate) use shims::engine_command;
 /// No application bundles here: an MCP call is matched by its own parent.
 pub(crate) fn app_ancestors(_pid: u32) -> Vec<u32> {
@@ -40,12 +42,12 @@ pub(crate) const READS_PROCESS_ENVIRONMENT: bool = false;
 pub(crate) const MOVES_CLAUDE_JOBS: bool = false;
 /// Claude Desktop's Project thread links are unverified here.
 pub(crate) const OPENS_CLAUDE_PROJECTS: bool = false;
-#[cfg(any(test, feature = "fixtures"))]
-pub(crate) use files::stand_in_executable;
 pub(crate) use files::{
     hook_configuration, hook_text, owned_by_user, owner_only, private_append, private_directory,
     private_file, read_stdin, small_file, user_transcript,
 };
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) use files::{stand_in_executable, stand_in_launcher};
 pub(crate) use junction::{is_reparse_point, link_folder, other_volume};
 use std::{
     path::{Path, PathBuf},

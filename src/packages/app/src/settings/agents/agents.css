@@ -250,3 +250,43 @@
   color: inherit;
   text-decoration: underline;
 }
+/* The agy warning: the places looked at, and the path the person writes. */
+.agents-route-looked {
+  margin: 4px 0 0;
+  padding-inline-start: 16px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.agents-route-looked code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.settings-notice details {
+  margin-top: 6px;
+}
+.settings-notice summary {
+  cursor: pointer;
+}
+.agents-route-path {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.agents-route-path label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.agents-route-path input {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}

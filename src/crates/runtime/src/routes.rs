@@ -5,6 +5,7 @@ use agent_hud_core::AgentHudCore;
 use agent_hud_platform::{
     client_features, clients,
     delivery::{self, route},
+    installs,
 };
 use serde_json::{json, Value};
 use std::sync::PoisonError;
@@ -42,7 +43,9 @@ pub(crate) fn program(params: &Value) -> Result<Value, String> {
     asked(params).map(program_of)
 }
 
-/// Only whether it was found, never where: the path names the person.
+/// Only whether it was found, never where: the path names the person, and
+/// this answers every transport. Settings on this computer asks
+/// [`program_detail`] for the rest.
 fn program_of(route: &route::Route) -> Value {
     if (route.agent, route.id) != ("antigravity", "agy") {
         return Value::Null;
@@ -51,7 +54,51 @@ fn program_of(route: &route::Route) -> Value {
         .ok()
         .and_then(|home| delivery::installed_agy(&delivery::StartConfig::find(&home)))
         .is_some();
-    json!({"name": "agy", "found": found, "install": "https://antigravity.google/docs/cli/install"})
+    json!({"name": "agy", "found": found, "install": AGY_INSTALL})
+}
+
+const AGY_INSTALL: &str = "https://antigravity.google/docs/cli/install";
+/// The client whose command line the agy route runs.
+const AGY_CLIENT: &str = "antigravity-cli";
+
+/// What Settings on this computer shows of the command line a route runs:
+/// the install record's line for it, with the path found and where it came
+/// from, or every place looked at, and for a path set in Settings what a
+/// check of it found and what was found elsewhere. `recheck` reads the shell's `PATH` again first. The host
+/// calls this only for its Settings window; null for a route that runs no
+/// command line.
+pub fn program_detail(params: &Value) -> Result<Value, String> {
+    let route = asked(params)?;
+    if (route.agent, route.id) != ("antigravity", "agy") {
+        return Ok(Value::Null);
+    }
+    if params["recheck"] == true {
+        installs::refresh();
+    }
+    let install =
+        installs::client_command_line(AGY_CLIENT).ok_or("User home directory unavailable")?;
+    let mut answer = serde_json::to_value(&install).map_err(|error| error.to_string())?;
+    answer["name"] = json!("agy");
+    answer["install"] = json!(AGY_INSTALL);
+    Ok(answer)
+}
+
+/// The notice of [`notice`], with [`program_detail`] as its program.
+pub fn notice_detail(params: &Value) -> Result<Value, String> {
+    let mut answer = notice(params)?;
+    answer["program"] = program_detail(params)?;
+    Ok(answer)
+}
+
+/// The install record: every end of every client on this computer, found
+/// or not, with the places looked at. For Settings on this computer only.
+pub fn install_record(params: &Value) -> Result<Value, String> {
+    if params["recheck"] == true {
+        installs::refresh();
+    }
+    let home = crate::home_directory()?;
+    let env = std::env::vars().collect();
+    serde_json::to_value(installs::record(&home, &env, false)).map_err(|error| error.to_string())
 }
 
 impl Runtime {
@@ -75,6 +122,46 @@ impl Runtime {
         self.follow_routes()?;
         let result = self.core.request("request_snapshot", json!({}))?;
         Ok(self.decorate_snapshot(result, true))
+    }
+
+    /// Saves where a client's command line is, or its application
+    /// (`surface: "app"`), as the person wrote it in Settings (`client`,
+    /// and `path`, null to forget it), whatever a check says, and looks for
+    /// every client again with it. Like a route, it is no request: what it
+    /// names is run, so only the host's Settings window leads here. Answers
+    /// with the snapshot.
+    pub fn set_program_path(&mut self, params: &Value) -> Result<Value, String> {
+        if self.is_demo() {
+            return Err(crate::l10n::tr("The demo leaves this setting alone."));
+        }
+        let client = params["client"].as_str().ok_or("Client is required")?;
+        let path = match &params["path"] {
+            Value::Null => None,
+            Value::String(path) => Some(path.as_str()),
+            _ => return Err("Path must be text or null".into()),
+        };
+        // `surface: "app"` sets where the client's desktop app or IDE is.
+        match params["surface"].as_str() {
+            Some("app") => self.core.set_application_path(client, path)?,
+            None | Some("cli") => self.core.set_program_path(client, path)?,
+            _ => return Err("Surface must be cli or app".into()),
+        }
+        self.follow_program_paths();
+        let result = self.core.request("request_snapshot", json!({}))?;
+        Ok(self.decorate_snapshot(result, true))
+    }
+
+    /// Has every lookup take the saved program paths, and Settings' client
+    /// list say what is found with them.
+    pub(crate) fn follow_program_paths(&mut self) {
+        installs::set_program_paths(self.core.program_paths());
+        installs::set_application_paths(self.core.application_paths());
+        if self.discover_host {
+            self.core
+                .set_provider_discovery(self.platform.discover_providers());
+            self.core
+                .set_client_discovery(self.platform.discover_clients());
+        }
     }
 
     /// Follows the saved choices when they changed, here or in another copy

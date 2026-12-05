@@ -77,6 +77,25 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_route(&app, &params);
         }
+        // Where a client's program is names the person's folders, and the
+        // path they write for one is run: both belong to Settings on this
+        // computer. Any other window gets the plain answer below.
+        if in_settings && method == "agent_route_program" {
+            return agent_hud_runtime::agent_route_program_detail(&params);
+        }
+        if in_settings && method == "agent_route_notice" {
+            return agent_hud_runtime::agent_route_notice_detail(&params);
+        }
+        if matches!(method.as_str(), "client_installs" | "set_program_path") {
+            if !in_settings {
+                return Err("Where a client is installed is shown and set in Settings".into());
+            }
+            if method == "client_installs" {
+                return agent_hud_runtime::client_installs(&params);
+            }
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.set_program_path(&app, &params);
+        }
         let mut params=params;
         // The demo never reaches outside its own folder: no login item, no
         // client's hooks.

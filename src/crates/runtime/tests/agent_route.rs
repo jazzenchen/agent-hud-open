@@ -38,6 +38,44 @@ fn only_settings_turns_a_route_on_and_every_check_follows_it() {
     let program = runtime.request("agent_route_program", program).unwrap();
     assert_eq!(program["name"], "agy");
     assert!(program["install"].as_str().unwrap().starts_with("https://"));
+    // That answer goes to every transport and never says where. Settings on
+    // this computer gets the install record's line: where agy was found, or
+    // every place looked at.
+    assert!(program.get("path").is_none() && program.get("looked").is_none());
+    let asked = json!({"agent": "antigravity", "route": "agy"});
+    let detail = || agent_hud_runtime::agent_route_program_detail(&asked).unwrap();
+    assert_eq!(detail()["client"], "antigravity-cli");
+    assert_eq!(detail()["found"], program["found"]);
+    if detail()["found"] == true {
+        assert!(detail()["path"].is_string() && detail()["source"].is_string());
+    } else {
+        assert!(!detail()["looked"].as_array().unwrap().is_empty());
+    }
+    // A program path is written through Settings' own action alone. It is
+    // saved whatever a check says, and the check's answer is a reminder.
+    let nowhere = home.path().join("no-such-agy");
+    let nowhere = nowhere.to_string_lossy().into_owned();
+    let written = json!({"client": "antigravity-cli", "path": nowhere});
+    assert!(runtime
+        .request("set_program_path", written.clone())
+        .is_err());
+    let setting = json!({"key": "programPaths", "value": {"antigravity-cli": nowhere}});
+    assert!(runtime.request("set_setting", setting).is_err());
+    assert!(detail()["written"].is_null() && detail()["problemKind"].is_null());
+    let snapshot = runtime.set_program_path(&written).unwrap();
+    assert_eq!(
+        snapshot["settings"]["programPaths"]["antigravity-cli"],
+        nowhere
+    );
+    assert_eq!(detail()["written"], nowhere);
+    assert_eq!(detail()["problemKind"], "missing");
+    assert_eq!(detail()["looked"][0], nowhere);
+    // The set path is the only one used: nothing is there, so nothing is
+    // found, whatever is installed elsewhere.
+    assert_eq!(detail()["found"], false);
+    let forgotten = json!({"client": "antigravity-cli", "path": null});
+    runtime.set_program_path(&forgotten).unwrap();
+    assert!(detail()["written"].is_null() && detail()["problemKind"].is_null());
     assert!(notice(&mut runtime, "languageServer")["program"].is_null());
     assert!(runtime
         .request("agent_route_notice", json!({"agent": "claude"}))

@@ -27,10 +27,13 @@ pub use agent_hud_core::requests::Requests;
 pub use agent_hud_platform::app_ancestors;
 pub use agent_hud_platform::claude_plugin;
 pub use agent_hud_platform::client_executable;
+pub use agent_hud_platform::client_program;
 pub use agent_hud_platform::deepseek_plugin;
 pub use agent_hud_platform::delivery;
 pub use agent_hud_platform::hooks;
 pub use agent_hud_platform::hud_tools;
+pub use agent_hud_platform::installs;
+pub use agent_hud_platform::installs::refresh as refresh_installs;
 pub use agent_hud_platform::instance;
 pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
@@ -41,6 +44,10 @@ pub use agent_hud_platform::registered_applications;
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
 pub use open::{open_cached_session, CachedOpen};
+pub use routes::{
+    install_record as client_installs, notice_detail as agent_route_notice_detail,
+    program_detail as agent_route_program_detail,
+};
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,
 };
@@ -93,6 +100,9 @@ impl Runtime {
             .unwrap_or_else(PoisonError::into_inner)
             .observe_local_clients()?;
         core.set_platform(platform.name());
+        // Before anything looks for a client: the paths written in Settings.
+        agent_hud_platform::installs::set_program_paths(core.program_paths());
+        agent_hud_platform::installs::set_application_paths(core.application_paths());
         core.set_provider_discovery(platform.discover_providers());
         core.set_client_discovery(platform.discover_clients());
         routes::follow(&mut core);

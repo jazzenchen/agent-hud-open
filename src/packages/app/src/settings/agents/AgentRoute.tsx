@@ -21,7 +21,8 @@ import {
 } from "@agent-hud/ui/components/dialog";
 import type { Translate } from "@agent-hud/ui/format";
 import { Menu, SmallButton, ToggleRow } from "../SettingsControls";
-import { Notice, Row, Section } from "../SettingsPrimitives";
+import { Row, Section } from "../SettingsPrimitives";
+import { RouteProgram } from "./RouteProgram";
 import type { Perform } from "./use-perform";
 
 const OFF = "off";
@@ -53,9 +54,10 @@ export function AgentRoute({
   const [program, setProgram] = useState<AgentRouteProgram | null>(null);
   const latestAction = useRef(action);
   latestAction.current = action;
-  const look = (id: string) =>
+  // `recheck` has the shell's PATH read again first, as Check again asks.
+  const look = (id: string, recheck = false) =>
     latestAction
-      .current("agent_route_program", { agent: source.id, route: id })
+      .current("agent_route_program", { agent: source.id, route: id, recheck })
       .then((value) => value as AgentRouteProgram | null);
   useEffect(() => {
     let active = true;
@@ -101,35 +103,33 @@ export function AgentRoute({
         });
     });
   };
-  const checkAgain = () =>
+  const lookAgain = async () => {
+    if (asking) {
+      const found = await look(asking.route, true);
+      setAsking((now) =>
+        now && now.route === asking.route
+          ? { ...now, notice: { ...now.notice, program: found } }
+          : now,
+      );
+    } else if (on) setProgram(await look(on, true));
+  };
+  const checkAgain = () => void perform(lookAgain);
+  // Saves where the program is, as written (null forgets it), then looks
+  // again with it.
+  const savePath = (client: string, path: string | null) =>
     void perform(async () => {
-      if (asking) {
-        const found = await look(asking.route);
-        setAsking((now) =>
-          now && now.route === asking.route
-            ? { ...now, notice: { ...now.notice, program: found } }
-            : now,
-        );
-      } else if (on) setProgram(await look(on));
+      await action("set_program_path", { client, path });
+      await lookAgain();
     });
   const missing = (found: AgentRouteProgram | null | undefined) =>
-    found && !found.found ? (
-      <Notice
-        tone="warning"
-        action={
-          <SmallButton disabled={pending} onClick={checkAgain}>
-            {t("Check again")}
-          </SmallButton>
-        }
-      >
-        {t(
-          "{{program}} was not found on this computer. Install it, then choose Check again. Agent HUD finds it without a restart.",
-          { program: found.name },
-        )}{" "}
-        <a href={found.install} target="_blank" rel="noreferrer">
-          {t("How to install {{program}}", { program: found.name })}
-        </a>
-      </Notice>
+    found ? (
+      <RouteProgram
+        t={t}
+        found={found}
+        pending={pending}
+        checkAgain={checkAgain}
+        savePath={savePath}
+      />
     ) : null;
   const agree = () => {
     if (pending || !asking) return;

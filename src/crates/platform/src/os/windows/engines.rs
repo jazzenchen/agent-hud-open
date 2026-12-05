@@ -65,11 +65,24 @@ pub(crate) fn application_installed(home: &Path, env: &Environment, name: &str) 
     {
         return true;
     }
+    application_places(home, env, name)
+        .iter()
+        .any(|folder| folder.is_dir())
+}
+
+/// Where an app of this name is looked for: its install folder.
+pub(crate) fn application_places(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
     let mut roots = vec![local_app(home, env).join("Programs"), program_files(env)];
     if let Some(x86) = variable(env, "ProgramFiles(x86)") {
         roots.push(x86);
     }
-    roots.iter().any(|dir| dir.join(name).is_dir())
+    roots.into_iter().map(|dir| dir.join(name)).collect()
+}
+
+/// A program of the app registered under this identifier.
+pub(crate) fn bundle_path(id: &str) -> Option<PathBuf> {
+    let home = super::home_dir().ok()?;
+    super::apps::desktop_for(&home, id).into_iter().next()
 }
 
 fn antigravity_cli_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
@@ -80,6 +93,17 @@ fn antigravity_cli_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     // The CLI's own installer (antigravity.google/cli/install.ps1), then the
     // desktop apps.
     let mut dirs = vec![local_app(home, env).join("agy/bin")];
+    // The same installer run from inside a packaged app, as when the Codex
+    // or Claude app from the Store is asked to install agy: Windows sends
+    // what such an app writes under AppData to the package's own copy
+    // (`Packages\<package>\LocalCache\Local`), while the app itself reports
+    // the usual `AppData\Local\agy\bin`.
+    dirs.extend(
+        find_store_packages(&local_app(home, env), "")
+            .into_iter()
+            .map(|package| package.join("LocalCache/Local/agy/bin"))
+            .filter(|dir| dir.is_dir()),
+    );
     for root in roots {
         dirs.push(root.join("bin"));
         dirs.push(root.join("resources/app/bin"));
@@ -88,7 +112,7 @@ fn antigravity_cli_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     dirs
 }
 
-fn dedup_paths(paths: &mut Vec<PathBuf>) {
+pub(super) fn dedup_paths(paths: &mut Vec<PathBuf>) {
     let mut seen = HashSet::new();
     paths.retain(|path| {
         let key = path.to_string_lossy().to_ascii_lowercase();

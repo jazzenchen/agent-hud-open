@@ -1,11 +1,11 @@
 pub(crate) use super::unix::folders::{is_reparse_point, link_folder, other_volume};
-#[cfg(any(test, feature = "fixtures"))]
-pub(crate) use super::unix::stand_in_executable;
 pub(crate) use super::unix::{
     engine_command, environment_value, hook_configuration, hook_text, is_shell, owned_by_user,
     owner_only, private_append, private_directory, private_file, read_stdin, small_file,
     user_transcript,
 };
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) use super::unix::{stand_in_executable, stand_in_launcher};
 use super::{config_home, data_home, joined_path, path_entries, Environment, ProcessInfo};
 use std::{
     path::{Path, PathBuf},
@@ -96,14 +96,25 @@ pub(crate) fn claude_desktop_bases(home: &Path, env: &Environment) -> Vec<PathBu
     vec![app_support(home, env).join("Claude")]
 }
 pub(crate) fn application_installed(home: &Path, env: &Environment, name: &str) -> bool {
+    application_places(home, env, name)
+        .iter()
+        .any(|entry| entry.is_file())
+}
+/// Where an app of this name is looked for: its desktop entry.
+pub(crate) fn application_places(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
     let file = format!("{}.desktop", name.to_lowercase().replace(' ', "-"));
     [
         data_home(home, env).join("applications"),
         PathBuf::from("/usr/share/applications"),
     ]
-    .iter()
-    .any(|dir| dir.join(&file).is_file())
+    .map(|dir| dir.join(&file))
+    .to_vec()
 }
+/// No bundle identifiers here.
+pub(crate) fn bundle_path(_id: &str) -> Option<PathBuf> {
+    None
+}
+pub(crate) use super::unix::{same_path, shell_path};
 pub(crate) fn registered_bundle(_id: &str) -> bool {
     false
 }
