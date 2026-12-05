@@ -80,6 +80,29 @@ use worker::ensure_worker;
 #[derive(Default)]
 pub struct HudWindows(Arc<Mutex<HashMap<String, Arc<Shared>>>>);
 
+/// Every HUD window takes its place on all desktops again. When a full-screen
+/// app's own desktop goes away, macOS can leave a window that joins all
+/// desktops on the one desktop it lands on (its HUD then is missing from the
+/// others), and setting the same collection behaviour again does not undo it.
+pub(crate) fn rejoin_all_desktops(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let Some(windows) = app.try_state::<HudWindows>() else {
+        return;
+    };
+    let labels: Vec<String> = windows
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .values()
+        .map(|owner| owner.label.clone())
+        .collect();
+    for label in labels {
+        if let Some(window) = app.get_webview_window(&label) {
+            host::rejoin_desktops(&window);
+        }
+    }
+}
+
 struct Shared {
     screen_id: String,
     label: String,

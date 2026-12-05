@@ -84,6 +84,9 @@ pub(super) fn live_pointer_origin() -> bool {
     !layer_shell()
 }
 
+/// Nothing to rejoin: a HUD here is on every desktop as it is.
+pub(super) fn rejoin_desktops(_window: &tauri::WebviewWindow) {}
+
 /// No glass behind the HUD here.
 pub(super) fn lay_glass(
     _window: &tauri::WebviewWindow,

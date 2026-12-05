@@ -54,6 +54,33 @@ pub(super) fn watch_page(
     Ok(())
 }
 
+/// Takes the HUD's place on all desktops again: its collection behaviour is
+/// cleared and set back, which re-registers it where setting the same one
+/// would not. Later on the main thread; nothing waits for it.
+pub(super) fn rejoin_desktops(window: &tauri::WebviewWindow) {
+    let held = window.clone();
+    let rejoin = move || {
+        let Ok(pointer) = held.ns_window() else {
+            return;
+        };
+        if pointer.is_null() {
+            return;
+        }
+        // SAFETY: the cloned Tauri window keeps its native window alive for
+        // this main-thread call; only its collection behaviour changes.
+        let native = unsafe { &*pointer.cast::<NSWindow>() };
+        let wanted = native.collectionBehavior();
+        if !wanted.contains(NSWindowCollectionBehavior::CanJoinAllSpaces) {
+            return;
+        }
+        native.setCollectionBehavior(NSWindowCollectionBehavior::empty());
+        native.setCollectionBehavior(wanted);
+    };
+    if let Err(error) = window.run_on_main_thread(rejoin) {
+        eprintln!("Agent HUD desktops: {error}");
+    }
+}
+
 /// Liquid Glass behind the open panel (macOS 26 and later), or none. Answers
 /// whether the system has glass.
 pub(super) fn lay_glass(

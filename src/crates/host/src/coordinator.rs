@@ -110,6 +110,9 @@ pub(crate) fn snapshot(app: &tauri::AppHandle, snapshot: &Arc<Value>, changed: b
 #[allow(dead_code)]
 pub(crate) fn screens_changed(app: &tauri::AppHandle) {
     wake(app, SCREENS, |_| {});
+    // A desktop came or went (a full-screen app's own one, too): every HUD
+    // takes its place on all desktops again.
+    crate::hud::rejoin_all_desktops(app);
 }
 
 /// The system switched between light and dark.
