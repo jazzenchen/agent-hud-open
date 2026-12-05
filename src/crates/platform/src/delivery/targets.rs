@@ -294,10 +294,9 @@ mod tests {
     use super::*;
     use agent_hud_agents::Os;
 
-    const POSIX_HOOK_PROVIDERS: [Provider; 6] = [
+    const POSIX_HOOK_PROVIDERS: [Provider; 5] = [
         Provider::Cursor,
         Provider::Trae,
-        Provider::WorkBuddy,
         Provider::ZCode,
         Provider::Qoder,
         Provider::Kimi,
@@ -321,10 +320,10 @@ mod tests {
                     assert!(cap.notice.contains("Windows"), "{}", cap.notice);
                 }
             }
-            for observer in [Provider::Pi, Provider::OpenCode] {
-                let cap = hook_capability_on(observer, os);
-                assert!(cap.supported, "{observer:?} on {os:?}");
-                assert!(cap.automatic_installation, "{observer:?} on {os:?}");
+            for provider in [Provider::Pi, Provider::OpenCode, Provider::WorkBuddy] {
+                let cap = hook_capability_on(provider, os);
+                assert!(cap.supported, "{provider:?} on {os:?}");
+                assert!(cap.automatic_installation, "{provider:?} on {os:?}");
                 assert_eq!(cap.operations, [Operation::Automatic, Operation::Enqueue]);
             }
         }
@@ -340,7 +339,7 @@ mod tests {
         };
         let targets = POSIX_HOOK_PROVIDERS
             .into_iter()
-            .chain([Provider::Pi, Provider::OpenCode])
+            .chain([Provider::Pi, Provider::OpenCode, Provider::WorkBuddy])
             .map(|provider| SessionTarget {
                 provider,
                 session_id: format!("{}:s1", provider.as_str()),

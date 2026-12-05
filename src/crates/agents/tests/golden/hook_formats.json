@@ -95406,7 +95406,30 @@
     },
     "output": {
       "install": {
-        "error": "workbuddy has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "command": "'C:\\Program Files\\Agent HUD\\agent-hud.exe' --completion-hook workbuddy",
+                  "timeout": 5,
+                  "type": "command"
+                }
+              ]
+            }
+          ],
+          "UserPromptSubmit": [
+            {
+              "hooks": [
+                {
+                  "command": "'C:\\Program Files\\Agent HUD\\agent-hud.exe' --completion-hook workbuddy",
+                  "timeout": 5,
+                  "type": "command"
+                }
+              ]
+            }
+          ]
+        }
       },
       "remove": {}
     }
@@ -95420,7 +95443,20 @@
     },
     "output": {
       "install": {
-        "error": "workbuddy has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "PermissionRequest": [
+            {
+              "hooks": [
+                {
+                  "command": "'C:\\Program Files\\Agent HUD\\agent-hud.exe' --permission-hook workbuddy",
+                  "timeout": 86400,
+                  "type": "command"
+                }
+              ],
+              "matcher": ""
+            }
+          ]
+        }
       },
       "remove": {}
     }
@@ -95831,7 +95867,30 @@
     },
     "output": {
       "install": {
-        "error": "workbuddy has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "command": "'C:\\Program Files\\Agent HUD\\agent-hud.exe' --completion-hook workbuddy",
+                  "timeout": 5,
+                  "type": "command"
+                }
+              ]
+            }
+          ],
+          "UserPromptSubmit": [
+            {
+              "hooks": [
+                {
+                  "command": "'C:\\Program Files\\Agent HUD\\agent-hud.exe' --completion-hook workbuddy",
+                  "timeout": 5,
+                  "type": "command"
+                }
+              ]
+            }
+          ]
+        }
       },
       "remove": {}
     }
@@ -95848,7 +95907,20 @@
     },
     "output": {
       "install": {
-        "error": "workbuddy has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "PermissionRequest": [
+            {
+              "hooks": [
+                {
+                  "command": "'C:\\Program Files\\Agent HUD\\agent-hud.exe' --permission-hook workbuddy",
+                  "timeout": 86400,
+                  "type": "command"
+                }
+              ],
+              "matcher": ""
+            }
+          ]
+        }
       },
       "remove": {}
     }

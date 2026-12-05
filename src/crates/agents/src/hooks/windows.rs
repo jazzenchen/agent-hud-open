@@ -21,6 +21,10 @@ pub fn windows_hook_handler(source: &str, flag: &str, executable: &str) -> Resul
         return Err("The Windows hook flag is invalid".into());
     }
     match hooks.launch.windows.value() {
+        Some(Launch::Command) => Ok(json!({
+            "type": "command",
+            "command": format!("'{}' {flag} {source}", executable.replace('\'', "'\\''"))
+        })),
         Some(Launch::CommandArgs) => Ok(json!({
             "type": "command", "command": executable, "args": [flag, source]
         })),
@@ -181,5 +185,20 @@ mod tests {
         assert!(script.ends_with("& 'C:\\Users\\O''Brien\\Agent HUD.exe' --remote-hook codex"));
         assert!(windows_hook_handler("codex", "--remote-hook; exit", executable).is_err());
         assert!(windows_hook_handler("claude", "--remote-hook", "bad\npath").is_err());
+    }
+
+    /// WorkBuddy runs hooks through Git Bash on Windows, so its handler is the
+    /// same POSIX command line as on macOS, with no PowerShell or args form.
+    #[test]
+    fn a_posix_command_client_launches_through_git_bash_on_windows() {
+        let executable = r"C:\Users\O'Brien\Agent HUD.exe";
+        let workbuddy = windows_hook_handler("workbuddy", "--permission-hook", executable).unwrap();
+        assert_eq!(workbuddy["type"], "command");
+        assert_eq!(
+            workbuddy["command"],
+            r"'C:\Users\O'\''Brien\Agent HUD.exe' --permission-hook workbuddy"
+        );
+        assert!(workbuddy.get("commandWindows").is_none());
+        assert!(workbuddy.get("args").is_none());
     }
 }
