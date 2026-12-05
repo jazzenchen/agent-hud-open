@@ -78,7 +78,13 @@ fn a_start_runs_agy_headless_with_its_words_on_standard_input() {
     let receipt = starts.start(asked.clone()).unwrap();
     assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
     assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
-    assert!(receipt.reason.is_none() && !receipt.handoff_pending);
+    // It says that this is the lesser way: no ACP server is driven here.
+    let said = receipt.reason.as_deref().unwrap_or_default();
+    assert!(
+        said.starts_with("Started without Antigravity's ACP server"),
+        "{said}"
+    );
+    assert!(!receipt.handoff_pending);
 
     let launches = fixture.fake.launches();
     let (plan, input) = &launches[0];
@@ -212,7 +218,12 @@ fn a_run_that_may_have_taken_the_words_is_never_called_refused() {
     let done = init() + &result(CONVERSATION, "SUCCESS", "");
     runs(&fixture, &done, Some(0), "run_command was not allowed");
     let receipt = start(&fixture, request(&fixture));
-    assert_eq!((receipt.state.as_str(), receipt.reason), ("started", None));
+    let said = receipt.reason.unwrap_or_default();
+    assert_eq!(receipt.state, "started");
+    assert!(
+        said.starts_with("Started without Antigravity's ACP server"),
+        "{said}"
+    );
 }
 
 #[test]

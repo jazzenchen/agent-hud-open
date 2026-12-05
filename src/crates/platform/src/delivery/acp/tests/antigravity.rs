@@ -453,6 +453,13 @@ fn a_server_too_old_leaves_the_start_to_the_headless_run_and_is_not_tried_again(
         why.starts_with("Antigravity CLI 1.5.20 is older than 1.5.22"),
         "{why}"
     );
+    // The session started headless says that it is, and why.
+    let said = again.reason.unwrap();
+    assert!(
+        said.starts_with("Started without Antigravity's ACP server"),
+        "{said}"
+    );
+    assert!(said.contains("1.5.20 is older than 1.5.22"), "{said}");
     let clients = clients(&fixture, &fake, on).with_acp(Some(acp));
     let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
     assert_eq!(sent.state, DeliveryState::Failed);
@@ -600,6 +607,50 @@ fn quitting_stops_a_running_turn_and_says_so() {
     let stopped = stopped.unwrap().unwrap();
     assert_eq!(stopped.state, DeliveryState::Interrupted);
     assert!(stopped.reason.unwrap().contains("the turn was stopped"));
+}
+
+/// A copy of Agent HUD with no ACP helper says so wherever it is asked,
+/// and a session it starts headless instead says that, and why.
+#[test]
+fn a_missing_helper_is_said_by_the_start_and_to_settings() {
+    let fixture = StartFixture::new();
+    let init = json!({"event":"init","conversation_id":CONVERSATION,"init":{"cwd":"/p"}});
+    *fixture.fake.prints.lock().unwrap() = format!("{init}\n");
+    let fake = Fake::new(Offers {
+        missing: true,
+        ..Offers::default()
+    });
+    let on = Access::with_route(Some(&AGY));
+    let acp = driver(&fixture, &fake);
+    let status = acp.status(Provider::Antigravity).unwrap();
+    assert!(!status.ready && status.server.is_none() && status.about.is_none());
+    assert_eq!(
+        status.helper.as_deref(),
+        Some("The test's helper is missing")
+    );
+    let written = serde_json::to_value(&status).unwrap();
+    assert_eq!(written["ready"], false);
+    assert_eq!(written["helper"], "The test's helper is missing");
+    let starts = starts(&fixture, Some(acp.clone()), on);
+    let request = StartRequest {
+        provider: Provider::Antigravity,
+        ..fixture.request()
+    };
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "started");
+    assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
+    let said = receipt.reason.unwrap();
+    assert!(
+        said.starts_with("Started without Antigravity's ACP server"),
+        "{said}"
+    );
+    assert!(said.ends_with("The test's helper is missing"), "{said}");
+    // With the helper there and the server driven, nothing stands in the way.
+    let fake = Fake::new(Offers::default());
+    let clients = clients(&fixture, &fake, on);
+    let status = clients.acp_status(Provider::Antigravity).unwrap();
+    assert!(status.ready && status.helper.is_none() && status.server.is_none());
+    assert!(clients.acp_status(Provider::Cursor).is_none());
 }
 
 fn ask(call: &str) -> PermissionAsk {

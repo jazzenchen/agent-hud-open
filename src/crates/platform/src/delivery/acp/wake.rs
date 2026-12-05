@@ -103,6 +103,14 @@ impl LocalClients {
         }
     }
 
+    /// How things stand with `provider`'s ACP server: whether it can be
+    /// driven now, why not (Agent HUD's helper, or the client's own
+    /// server), and what the server said of itself. None for a client Agent
+    /// HUD drives through no ACP server here.
+    pub fn acp_status(&self, provider: Provider) -> Option<super::AcpStatus> {
+        self.acp.as_ref().and_then(|acp| acp.status(provider))
+    }
+
     /// Whether a turn Agent HUD sent over ACP still runs in `session`.
     pub fn acp_running(&self, provider: Provider, session: &str) -> bool {
         self.drives(provider)
