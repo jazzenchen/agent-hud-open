@@ -234,10 +234,7 @@ mod tests {
             Some("generating and executing: Error 403, Message: made-up failure, Status: FAILED_PRECONDITION, Details: []")
         );
         let after = "Let me look.\n⚠ agent executor error: generating and executing: Error 500\n";
-        assert_eq!(
-            failure(after),
-            Some("generating and executing: Error 500")
-        );
+        assert_eq!(failure(after), Some("generating and executing: Error 500"));
         assert_eq!(failure("answer 1 from the endpoint"), None);
         assert_eq!(failure("⚠ take care with this file"), None);
         assert_eq!(failure(""), None);

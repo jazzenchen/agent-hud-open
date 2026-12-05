@@ -161,7 +161,9 @@ fn note(said: &Said, session: &str, update: &schema::SessionUpdate) {
 
 /// How a turn ended, by the answer to its prompt and what the agent wrote.
 fn end(answer: Result<schema::PromptResponse, Error>, said: &Said, session: &str) -> TurnEnd {
-    let words = lock(said).remove(session).filter(|words| !words.trim().is_empty());
+    let words = lock(said)
+        .remove(session)
+        .filter(|words| !words.trim().is_empty());
     match answer {
         Ok(answer) => TurnEnd {
             stop: wire_name(&answer.stop_reason),
