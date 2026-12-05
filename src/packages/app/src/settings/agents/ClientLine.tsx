@@ -6,7 +6,7 @@ import { SmallButton } from "../SettingsControls";
 import { Pill, Row, type PillTone } from "../SettingsPrimitives";
 import type { AgentClient } from "./agent-rows";
 import { ClientPath, type SavePath } from "./ClientPath";
-import { installLine } from "./install-words";
+import { aboutPath, installLine } from "./install-words";
 
 /** What a client's line says at its right, in a word or two. */
 export function clientState(
@@ -14,10 +14,15 @@ export function clientState(
   client: AgentClient,
 ): [PillTone, string] {
   const install = client.install;
+  if (install?.problemKind === "signedOut")
+    return ["orange", t("Not signed in")];
+  if (
+    install?.found &&
+    (client.needsVersion || install.problemKind === "oldVersion")
+  )
+    return ["orange", t("Needs an update")];
   if (install?.written && install.problemKind)
     return ["orange", t("Check the path")];
-  if (install?.found && client.needsVersion)
-    return ["orange", t("Needs an update")];
   if (install?.found)
     return install.source === "app" && install.surface === "cli"
       ? ["gray", t("From the desktop app")]
@@ -47,7 +52,7 @@ export function ClientLine({
   const install = client.install;
   // Open at once where the person has something to read about their path.
   const [open, setOpen] = useState(
-    Boolean(install?.written && install.problemKind),
+    Boolean(install?.written && install && aboutPath(install)),
   );
   const [tone, state] = clientState(t, client);
   return (

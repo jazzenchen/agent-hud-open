@@ -48,7 +48,7 @@ export function installLine(t: Translate, client: AgentClient) {
  * nothing to say. */
 export function pathProblem(
   t: Translate,
-  install: Pick<ClientInstall, "problemKind" | "written">,
+  install: Pick<ClientInstall, "problemKind" | "written" | "version" | "needs">,
   program: string,
 ) {
   const values = { path: install.written ?? "", program };
@@ -77,7 +77,27 @@ export function pathProblem(
         "{{path}} did not answer --version, so it may not be {{program}}.",
         values,
       );
+    case "oldVersion":
+      return t(
+        "This is {{program}} {{version}}. Agent HUD needs {{needs}} or later. Update it, then choose Check again.",
+        { program, version: install.version ?? "", needs: install.needs ?? "" },
+      );
+    case "signedOut":
+      return t(
+        "{{program}} is not signed in. Sign in with it in a terminal, then choose Check again.",
+        values,
+      );
     default:
       return null;
   }
+}
+
+/** Whether a reminder is about the path the person set, not about the
+ * program found there. */
+export function aboutPath(install: Pick<ClientInstall, "problemKind">) {
+  return (
+    Boolean(install.problemKind) &&
+    install.problemKind !== "oldVersion" &&
+    install.problemKind !== "signedOut"
+  );
 }

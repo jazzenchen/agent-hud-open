@@ -191,8 +191,6 @@
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "Vous pouvez envoyer d’autres messages à une session démarrée de cette façon. Une étape qui nécessite votre approbation vous la demande dans Agent HUD, où vous l’autorisez une fois ou la refusez. Ce mode ne permet pas d’envoyer des messages aux sessions démarrées ailleurs, ni encore d’arrêter un tour.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Messages, nouvelles sessions, liste des modèles, demandes d’autorisation et quota, y compris dans l’app de bureau.",
   "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "Nouvelles sessions, messages vers ces sessions, leurs demandes d’autorisation, liste des modèles et quota lors de l’actualisation.",
-  "Not available through {{route}}. You can change the route under Route on this page.": "Non disponible via {{route}}. Vous pouvez changer de mode sous « Mode de connexion » sur cette page.",
-  "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "Désactivé. Pour l’utiliser, choisissez une option sous « Mode de connexion » sur cette page. Les risques sont indiqués avant l’activation.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "Le 30 novembre 2026, avant la dernière révision des conditions, l’assistance de Google a indiqué que l’envoi de prompts à Antigravity depuis un téléphone, via une synchronisation iCloud payante ou un relais payant, nécessite une clé API Gemini ou des identifiants Google Cloud, et non une connexion personnelle. Elle a indiqué que votre propre réseau ou un VPN privé convient si une seule personne l’utilise de façon interactive, si agy acp s’exécute uniquement sur son propre ordinateur et si rien n’est exposé publiquement.",
   "Only when needed": "Seulement si nécessaire",
   "Always ask": "Toujours demander",
@@ -1853,5 +1851,11 @@
   "Only in sessions Agent HUD started": "Uniquement dans les sessions lancées par Agent HUD",
   "{{what}}, in sessions Agent HUD started": "{{what}}, dans les sessions lancées par Agent HUD",
   "Recommended": "Recommandé",
-  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Sa ligne de commande est utilisée en premier. Avec le serveur de langage local activé, celui-ci gère les sessions déjà présentes dans l’app de bureau."
+  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Sa ligne de commande est utilisée en premier. Avec le serveur de langage local activé, celui-ci gère les sessions déjà présentes dans l’app de bureau.",
+  "Off. To use this, turn it on under Which one to use on this page. Agent HUD tells you its risks before you turn it on.": "Désactivé. Pour l’utiliser, activez-le sous « Lequel utiliser » sur cette page. Les risques sont indiqués avant l’activation.",
+  "Not available through {{route}}. You can turn on another way under Which one to use on this page.": "Non disponible via {{route}}. Vous pouvez activer un autre mode sous « Lequel utiliser » sur cette page.",
+  "{{program}} is not signed in": "{{program}} n’est pas connecté",
+  "Until it is, Agent HUD cannot read its quota or start it.": "D’ici là, Agent HUD ne peut ni lire son quota ni le lancer.",
+  "Not signed in": "Non connecté",
+  "Run it in a terminal and sign in there, then check again.": "Lancez-le dans un terminal, connectez-vous, puis vérifiez à nouveau."
 }

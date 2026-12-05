@@ -10,6 +10,7 @@ mod cards;
 mod left;
 mod own;
 mod queue;
+mod server;
 #[cfg(test)]
 mod tests;
 mod wake;

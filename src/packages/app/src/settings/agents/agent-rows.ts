@@ -168,7 +168,11 @@ export function quotaLine(quotas: Quota[]): string | null {
  * where it is about one, the client. */
 export type Issue =
   | { kind: "hooks"; agent: string; text: string; hooks: string[] }
-  | { kind: "missing" | "path" | "old"; agent: string; client: AgentClient };
+  | {
+      kind: "missing" | "path" | "old" | "signedOut";
+      agent: string;
+      client: AgentClient;
+    };
 
 /** The issues of the agents that are on. A program that is not found is one
  * only where the person turned on a route that runs it, or set a path where
@@ -191,16 +195,22 @@ export function agentIssues(
         text: step.text,
         hooks: step.hooks,
       });
-    const route = item.source?.route?.on;
+    const routes = item.source?.route;
+    const agy = (routes?.onAll ?? [routes?.on]).includes("agy");
     for (const client of item.clients) {
       const install = client.install;
       if (!install) continue;
-      if (install.written && install.problemKind)
+      const old = client.needsVersion || install.problemKind === "oldVersion";
+      // Its own account reading says the program is not signed in.
+      if (install.problemKind === "signedOut")
+        issues.push({ kind: "signedOut", agent: item.id, client });
+      else if (old && install.found) {
+        // Too old only matters for what the person turned on to use it.
+        if (agy) issues.push({ kind: "old", agent: item.id, client });
+      } else if (install.written && install.problemKind)
         issues.push({ kind: "path", agent: item.id, client });
-      else if (!install.found && client.kind === "cli" && route === "agy")
+      else if (!install.found && client.kind === "cli" && agy)
         issues.push({ kind: "missing", agent: item.id, client });
-      else if (client.needsVersion && route === "agy")
-        issues.push({ kind: "old", agent: item.id, client });
     }
   }
   return issues;

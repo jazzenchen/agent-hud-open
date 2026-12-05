@@ -191,8 +191,6 @@
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "Puedes enviar más mensajes a una sesión iniciada de este modo. Los pasos que necesitan tu aprobación te preguntan en Agent HUD, donde los permites una vez o los rechazas. No puede enviar mensajes a sesiones iniciadas en otro lugar y todavía no puede detener un turno.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Mensajes, sesiones nuevas, lista de modelos, solicitudes de permiso y cuota, también en la app de escritorio.",
   "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "Sesiones nuevas, mensajes a esas sesiones, sus solicitudes de permiso, lista de modelos y la cuota al actualizar.",
-  "Not available through {{route}}. You can change the route under Route on this page.": "No disponible a través de {{route}}. Puedes cambiarlo en «Vía de conexión» en esta página.",
-  "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "Desactivado. Para usarlo, elige una opción en «Vía de conexión» en esta página. Verás los riesgos antes de activarla.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "El 30 de noviembre de 2026, antes de la última revisión de las condiciones, el equipo de asistencia de Google dijo que enviar prompts a Antigravity desde un teléfono mediante una sincronización de iCloud de pago o un servicio de retransmisión de pago requiere una clave de API de Gemini o credenciales de Google Cloud, no un inicio de sesión personal. Dijo que tu propia red o una VPN privada es adecuada si una sola persona la usa de forma interactiva, agy acp se ejecuta solo en su propio ordenador y nada queda expuesto públicamente.",
   "Only when needed": "Solo cuando haga falta",
   "Always ask": "Pedir siempre",
@@ -1853,5 +1851,11 @@
   "Only in sessions Agent HUD started": "Solo en sesiones iniciadas por Agent HUD",
   "{{what}}, in sessions Agent HUD started": "{{what}}, en sesiones iniciadas por Agent HUD",
   "Recommended": "Recomendado",
-  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Primero se usa su línea de comandos. Con el servidor de lenguaje local activado, este atiende las sesiones que ya existen en la app de escritorio."
+  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Primero se usa su línea de comandos. Con el servidor de lenguaje local activado, este atiende las sesiones que ya existen en la app de escritorio.",
+  "Off. To use this, turn it on under Which one to use on this page. Agent HUD tells you its risks before you turn it on.": "Desactivado. Para usarlo, actívalo en «Cuál usar» en esta página. Verás los riesgos antes de activarlo.",
+  "Not available through {{route}}. You can turn on another way under Which one to use on this page.": "No disponible a través de {{route}}. Puedes activar otra vía en «Cuál usar» en esta página.",
+  "{{program}} is not signed in": "{{program}} no ha iniciado sesión",
+  "Until it is, Agent HUD cannot read its quota or start it.": "Hasta entonces, Agent HUD no puede leer su cuota ni iniciarlo.",
+  "Not signed in": "Sin sesión",
+  "Run it in a terminal and sign in there, then check again.": "Ejecútalo en un terminal, inicia sesión allí y vuelve a comprobar."
 }

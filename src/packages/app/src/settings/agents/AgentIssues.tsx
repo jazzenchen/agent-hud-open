@@ -142,23 +142,32 @@ function IssueCard({
           ),
           t("Not found"),
         ]
-      : issue.kind === "old"
+      : issue.kind === "signedOut"
         ? [
-            t("{{program}} needs an update", values),
+            t("{{program}} is not signed in", values),
             t(
-              "{{version}} is installed. New sessions and messages need {{needs}} or later.",
-              {
-                version: install?.version ?? t("An unknown version"),
-                needs: client.needsVersion ?? "",
-              },
+              "Until it is, Agent HUD cannot read its quota or start it.",
+              values,
             ),
-            t("Needs an update"),
+            t("Not signed in"),
           ]
-        : [
-            t("Check the path you set for {{program}}", values),
-            (install && pathProblem(t, install, program)) ?? "",
-            t("Check the path"),
-          ];
+        : issue.kind === "old"
+          ? [
+              t("{{program}} needs an update", values),
+              t(
+                "{{version}} is installed. New sessions and messages need {{needs}} or later.",
+                {
+                  version: install?.version ?? t("An unknown version"),
+                  needs: client.needsVersion ?? install?.needs ?? "",
+                },
+              ),
+              t("Needs an update"),
+            ]
+          : [
+              t("Check the path you set for {{program}}", values),
+              (install && pathProblem(t, install, program)) ?? "",
+              t("Check the path"),
+            ];
   const command = client.command;
   return (
     <Card>
@@ -190,32 +199,37 @@ function IssueCard({
                   </LinkButton>
                 </p>
               )}
-              {issue.kind === "old" && command && (
-                <>
-                  <p>
-                    {t(
-                      "Run it once in a terminal and let it update, then check again. Its quota and sessions stay readable meanwhile.",
-                    )}
-                  </p>
-                  <CodeLine
-                    action={
-                      <SmallButton
-                        onClick={() =>
-                          void navigator.clipboard
-                            .writeText(command)
-                            .then(() => setCopied(true))
-                        }
-                      >
-                        {copied ? t("Copied") : t("Copy")}
-                      </SmallButton>
-                    }
-                  >
-                    {command}
-                  </CodeLine>
-                </>
-              )}
+              {(issue.kind === "old" || issue.kind === "signedOut") &&
+                command && (
+                  <>
+                    <p>
+                      {issue.kind === "old"
+                        ? t(
+                            "Run it once in a terminal and let it update, then check again. Its quota and sessions stay readable meanwhile.",
+                          )
+                        : t(
+                            "Run it in a terminal and sign in there, then check again.",
+                          )}
+                    </p>
+                    <CodeLine
+                      action={
+                        <SmallButton
+                          onClick={() =>
+                            void navigator.clipboard
+                              .writeText(command)
+                              .then(() => setCopied(true))
+                          }
+                        >
+                          {copied ? t("Copied") : t("Copy")}
+                        </SmallButton>
+                      }
+                    >
+                      {command}
+                    </CodeLine>
+                  </>
+                )}
             </Steps>
-            {(path || issue.kind !== "old") && (
+            {(path || issue.kind === "missing" || issue.kind === "path") && (
               <ClientPath
                 t={t}
                 said={issue.kind === "path"}

@@ -190,8 +190,6 @@
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "Du kannst weitere Nachrichten an eine so gestartete Sitzung senden. Ein Schritt, der deine Genehmigung braucht, fragt dich in Agent HUD, wo du ihn einmal erlaubst oder ablehnst. Nachrichten an anderswo gestartete Sitzungen und das Stoppen einer Runde sind noch nicht möglich.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Nachrichten, neue Sitzungen, die Modellliste, Berechtigungsanfragen und das Kontingent, auch in der Desktop-App.",
   "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "Neue Sitzungen, Nachrichten an sie, ihre Berechtigungsanfragen, die Modellliste und das Kontingent beim Aktualisieren.",
-  "Not available through {{route}}. You can change the route under Route on this page.": "Über {{route}} nicht verfügbar. Du kannst den Verbindungsweg auf dieser Seite unter „Verbindungsweg“ ändern.",
-  "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "Aus. Wähle dafür auf dieser Seite unter „Verbindungsweg“ eine Option. Vor dem Aktivieren siehst du die Risiken.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "Am 30. November 2026, vor der letzten Überarbeitung der Bedingungen, hat Googles Support Folgendes mitgeteilt: Wer Prompts vom Smartphone über eine kostenpflichtige iCloud-Synchronisierung oder ein kostenpflichtiges Relay an Antigravity sendet, braucht einen Gemini-API-Schlüssel oder Google-Cloud-Anmeldedaten statt einer persönlichen Anmeldung. Das eigene Netzwerk oder ein privates VPN ist in Ordnung, wenn eine einzelne Person es interaktiv nutzt, agy acp nur auf ihrem eigenen Computer läuft und nichts öffentlich zugänglich ist.",
   "Only when needed": "Nur wenn nötig",
   "Always ask": "Immer anfordern",
@@ -1819,5 +1817,11 @@
   "Only in sessions Agent HUD started": "Nur in Sitzungen, die Agent HUD gestartet hat",
   "{{what}}, in sessions Agent HUD started": "{{what}}, in von Agent HUD gestarteten Sitzungen",
   "Recommended": "Empfohlen",
-  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Zuerst wird die Befehlszeile verwendet. Ist der lokale Sprachserver eingeschaltet, übernimmt er die Sitzungen, die es in der Desktop-App schon gibt."
+  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Zuerst wird die Befehlszeile verwendet. Ist der lokale Sprachserver eingeschaltet, übernimmt er die Sitzungen, die es in der Desktop-App schon gibt.",
+  "Off. To use this, turn it on under Which one to use on this page. Agent HUD tells you its risks before you turn it on.": "Aus. Schalte es dafür auf dieser Seite unter „Welches verwendet wird“ ein. Vor dem Aktivieren siehst du die Risiken.",
+  "Not available through {{route}}. You can turn on another way under Which one to use on this page.": "Über {{route}} nicht verfügbar. Du kannst auf dieser Seite unter „Welches verwendet wird“ einen anderen Weg einschalten.",
+  "{{program}} is not signed in": "{{program}} ist nicht angemeldet",
+  "Until it is, Agent HUD cannot read its quota or start it.": "Bis dahin kann Agent HUD weder das Kontingent lesen noch es starten.",
+  "Not signed in": "Nicht angemeldet",
+  "Run it in a terminal and sign in there, then check again.": "Führe es in einem Terminal aus, melde dich dort an und prüfe dann erneut."
 }

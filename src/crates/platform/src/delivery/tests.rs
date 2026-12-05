@@ -346,7 +346,8 @@ fn with_both_routes_on_each_session_goes_to_what_has_it() {
     let ours = Fixture::new();
     let service = both(&ours);
     let acp = service.acp().unwrap();
-    acp.started(Provider::Antigravity, SESSION, &ours.0);
+    acp.started(Provider::Antigravity, SESSION, &ours.0)
+        .unwrap();
     assert!(service.started_here(Provider::Antigravity, SESSION));
     let sent = service.send(request(Provider::Antigravity)).unwrap();
     assert_eq!(sent.state, DeliveryState::Started);

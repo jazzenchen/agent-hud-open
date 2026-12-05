@@ -189,8 +189,6 @@
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "你可以继续向以这种方式启动的会话发送消息。需要你批准的步骤会在 Agent HUD 中询问你，你可以允许一次或拒绝。它无法向在其他地方启动的会话发送消息，暂时也不能停止正在运行的一轮。",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "消息、新建会话、模型列表、权限请求和额度，桌面 App 也支持。",
   "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "新建会话、向这些会话发送消息、回答它们的权限请求、模型列表，以及刷新时读取额度。",
-  "Not available through {{route}}. You can change the route under Route on this page.": "通过 {{route}} 时不可用。可以在本页的“连接方式”中更改。",
-  "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "已关闭。如需使用，请在本页的“连接方式”中选择一种，开启前会先说明风险。",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "2026 年 11 月 30 日（Google 最近一次修订条款之前），Google 支持人员表示，通过付费的 iCloud 同步或付费中继服务从手机向 Antigravity 发送提示词，需要使用 Gemini API 密钥或 Google Cloud 凭据，不能使用个人登录。对于自己的网络或私有 VPN，Google 支持人员表示，如果仅供一人以交互方式使用，agy acp 只在其本人的电脑上运行，且不对外公开，则没有问题。",
   "Only when needed": "仅需要时要求",
   "Always ask": "确定要求",
@@ -1785,5 +1783,11 @@
   "Only in sessions Agent HUD started": "仅限 Agent HUD 开的会话",
   "{{what}}, in sessions Agent HUD started": "{{what}}（Agent HUD 开的会话）",
   "Recommended": "推荐",
-  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "优先使用它的命令行。允许本地语言服务器后，桌面版里已有的会话由它处理。"
+  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "优先使用它的命令行。允许本地语言服务器后，桌面版里已有的会话由它处理。",
+  "Off. To use this, turn it on under Which one to use on this page. Agent HUD tells you its risks before you turn it on.": "已关闭。如需使用，请在本页的“使用哪一个”中开启，开启前会先说明风险。",
+  "Not available through {{route}}. You can turn on another way under Which one to use on this page.": "通过 {{route}} 时不可用。可以在本页的“使用哪一个”中开启另一种方式。",
+  "{{program}} is not signed in": "{{program}} 尚未登录",
+  "Until it is, Agent HUD cannot read its quota or start it.": "登录之前，Agent HUD 无法读取它的额度，也无法用它新开会话。",
+  "Not signed in": "未登录",
+  "Run it in a terminal and sign in there, then check again.": "在终端运行它并登录，然后重新检查。"
 }

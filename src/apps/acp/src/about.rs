@@ -19,7 +19,8 @@ pub fn v1(hello: &schema::InitializeResponse) -> crate::wire::AgentAbout {
         version: hello.agent_info.as_ref().map(|info| info.version.clone()),
         offers: offers
             .into_iter()
-            .filter_map(|(name, offered)| offered.then(|| name.to_owned()))
+            .filter(|(_, offered)| *offered)
+            .map(|(name, _)| name.to_owned())
             .collect(),
         sign_ins: hello
             .auth_methods

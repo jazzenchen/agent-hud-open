@@ -190,8 +190,6 @@
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "Bu şekilde başlatılan bir oturuma başka mesajlar gönderebilirsiniz. Onayınızı gerektiren bir adım size Agent HUD'da sorar; orada bir kez izin verir veya reddedersiniz. Başka yerde başlatılan oturumlara mesaj gönderemez ve henüz bir turu durduramaz.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Mesajlar, yeni oturumlar, model listesi, izin istekleri ve kota; masaüstü uygulamasında da.",
   "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "Yeni oturumlar, bu oturumlara mesajlar, izin istekleri, model listesi ve yenilediğinizde kota.",
-  "Not available through {{route}}. You can change the route under Route on this page.": "{{route}} üzerinden kullanılamaz. Yolu bu sayfadaki Bağlantı yolu bölümünden değiştirebilirsiniz.",
-  "Off. To use this, choose a route under Route on this page. Agent HUD tells you its risks before you turn it on.": "Kapalı. Bunu kullanmak için bu sayfadaki Bağlantı yolu bölümünden bir yol seçin. Agent HUD, açmadan önce size risklerini anlatır.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "30 Kasım 2026'da, koşullarını son kez güncellemeden önce Google desteği şunu söyledi: Antigravity'ye telefondan ücretli iCloud eşzamanlaması ya da ücretli bir aktarma sunucusu üzerinden istem göndermek, kişisel oturum açma değil, bir Gemini API anahtarı ya da Google Cloud kimlik bilgileri gerektirir. Kendi ağınız ya da özel bir VPN ise, tek bir kişi etkileşimli olarak kullanıyorsa, agy acp yalnızca o kişinin bilgisayarında çalışıyorsa ve hiçbir şey herkese açık değilse sorun değildir.",
   "Only when needed": "Yalnızca gerektiğinde",
   "Always ask": "Her zaman iste",
@@ -1819,5 +1817,11 @@
   "Only in sessions Agent HUD started": "Yalnızca Agent HUD’ın başlattığı oturumlarda",
   "{{what}}, in sessions Agent HUD started": "{{what}}, Agent HUD’ın başlattığı oturumlarda",
   "Recommended": "Önerilen",
-  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Önce komut satırı kullanılır. Yerel dil sunucusu açıkken, masaüstü uygulamasında zaten bulunan oturumları o yürütür."
+  "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.": "Önce komut satırı kullanılır. Yerel dil sunucusu açıkken, masaüstü uygulamasında zaten bulunan oturumları o yürütür.",
+  "Off. To use this, turn it on under Which one to use on this page. Agent HUD tells you its risks before you turn it on.": "Kapalı. Bunu kullanmak için bu sayfadaki Hangisi kullanılsın bölümünden açın. Agent HUD, açmadan önce size risklerini anlatır.",
+  "Not available through {{route}}. You can turn on another way under Which one to use on this page.": "{{route}} üzerinden kullanılamaz. Bu sayfadaki Hangisi kullanılsın bölümünden başka bir yol açabilirsiniz.",
+  "{{program}} is not signed in": "{{program}} oturum açmamış",
+  "Until it is, Agent HUD cannot read its quota or start it.": "O zamana kadar Agent HUD kotasını okuyamaz ve onu başlatamaz.",
+  "Not signed in": "Oturum açılmamış",
+  "Run it in a terminal and sign in there, then check again.": "Terminalde çalıştırıp orada oturum açın, sonra yeniden denetleyin."
 }
