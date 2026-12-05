@@ -51,7 +51,7 @@ function SourceSelect({
           borderRadius: 6,
           borderColor: theme.border,
           color: theme.text,
-          background: theme.card,
+          background: `var(--statistics-control, ${theme.card})`,
           boxShadow: "none",
         }}
       >
@@ -182,7 +182,7 @@ export function SessionListControls({
             borderRadius: 6,
             padding: "0 8px",
             border: `1px solid ${theme.border}`,
-            background: theme.light ? "#fff" : "#1c1c1e",
+            background: `var(--statistics-control, ${theme.light ? "#fff" : "#1c1c1e"})`,
           }}
         >
           <Search size={12} color={theme.secondary} />

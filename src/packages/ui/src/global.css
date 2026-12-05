@@ -360,8 +360,18 @@ html[data-see-through] .statistics-window {
   --statistics-ground: transparent;
   --statistics-bar: transparent;
 }
+/* Controls and the selected segment are tinted the same way as the cards,
+   never a solid box on the glass. The active tab is drawn on --background. */
 html[data-see-through][data-theme="light"] .statistics-window {
   --statistics-card: rgba(255, 255, 255, 0.3);
+  --statistics-selected: rgba(255, 255, 255, 0.55);
+  --statistics-control: rgba(255, 255, 255, 0.3);
+  --statistics-surface: rgba(255, 255, 255, 0.45);
+  --background: rgba(255, 255, 255, 0.55);
+}
+html[data-see-through][data-theme="dark"] .statistics-window {
+  --statistics-control: rgba(255, 255, 255, 0.06);
+  --statistics-surface: rgba(255, 255, 255, 0.08);
 }
 .statistics-scroll:focus,
 .session-statistics-native:focus,
