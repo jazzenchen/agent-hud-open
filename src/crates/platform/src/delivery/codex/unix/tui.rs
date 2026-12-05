@@ -12,7 +12,7 @@ pub(crate) fn attached(data: &Path, thread: &str, timeout: Duration) -> bool {
         timeout,
     )
     .and_then(|mut connection| attach(&mut connection, thread))
-    .is_ok()
+    .is_ok_and(|terminal| terminal)
 }
 
 pub(super) fn cli(
@@ -28,7 +28,7 @@ pub(super) fn cli(
     )?;
     let input = super::turns::turn_input(request);
     let message_id = format!("agent-hud:{}", request.request_id);
-    attach(&mut connection, thread)?;
+    let terminal = attach(&mut connection, thread)?;
     let mut selected = request.operation;
     let mut expected = request.expected_turn_id.clone();
     if selected == Operation::Automatic
@@ -79,6 +79,12 @@ pub(super) fn cli(
             _ => return Err(Failure::Unavailable("No current CLI turn".into())),
         }
     }
+    // A thread the daemon runs with no terminal on it (one Agent HUD
+    // started there) takes a message into its turn in progress, and is
+    // stopped; everything else waits in Codex's queue, as before.
+    if !terminal && !matches!(selected, Operation::Steer | Operation::Interrupt) {
+        return Err(Failure::Unavailable(NO_TERMINAL.into()));
+    }
     let choices = request.model.is_some() || request.sets_session();
     if choices && selected != Operation::Start {
         return Err(Failure::Unsupported(
@@ -113,9 +119,14 @@ pub(super) fn cli(
     }?;
     Ok(base_receipt(target, request, state, turn, None))
 }
-/// The thread is loaded in the shared daemon and a terminal's Codex (its
-/// `codex_tui` server) is attached to it, its loopback listener alive.
-fn attach(connection: &mut Cli, thread: &str) -> Result<()> {
+const NO_TERMINAL: &str = "No attached native CLI TUI";
+
+/// The thread is loaded in the shared daemon. True where a terminal's Codex
+/// (its `codex_tui` server) is attached to it, its loopback listener alive;
+/// false where the daemon runs it with no terminal, as it does a thread
+/// Agent HUD started there: the daemon is its writer, and takes a steer for
+/// it from any connection (Linux, Codex 0.174, 2026-12-06).
+fn attach(connection: &mut Cli, thread: &str) -> Result<bool> {
     let mut cursor: Option<String> = None;
     let mut loaded = false;
     let mut seen = std::collections::HashSet::new();
@@ -155,13 +166,10 @@ fn attach(connection: &mut Cli, thread: &str) -> Result<()> {
         json!({"threadId":thread,"serverName":"codex_tui","detail":"toolsAndAuthOnly","limit":1}),
         false,
     )?;
-    let servers = inventory["data"]
-        .as_array()
-        .filter(|v| v.len() == 1)
-        .ok_or_else(|| Failure::Unavailable("No attached native CLI TUI".into()))?;
-    if servers[0]["name"] != "codex_tui" {
-        return Err(Failure::Unavailable("No attached native CLI TUI".into()));
-    }
+    let servers = inventory["data"].as_array().filter(|v| v.len() == 1);
+    let Some(servers) = servers.filter(|v| v[0]["name"] == "codex_tui") else {
+        return Ok(false);
+    };
     let origin = servers[0]["httpOrigin"]
         .as_str()
         .ok_or_else(|| Failure::Protocol("CLI TUI origin".into()))?;
@@ -172,7 +180,7 @@ fn attach(connection: &mut Cli, thread: &str) -> Result<()> {
     }
     TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], port)), remaining)
         .map_err(|_| Failure::Unavailable("CLI TUI listener is not alive".into()))?;
-    Ok(())
+    Ok(true)
 }
 fn nonempty(value: &Value) -> Result<String> {
     value
