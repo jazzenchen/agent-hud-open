@@ -361,7 +361,7 @@ html[data-see-through] .statistics-window {
   --statistics-bar: transparent;
 }
 html[data-see-through][data-theme="light"] .statistics-window {
-  --statistics-card: rgba(255, 255, 255, 0.62);
+  --statistics-card: rgba(255, 255, 255, 0.3);
 }
 .statistics-scroll:focus,
 .session-statistics-native:focus,
@@ -494,7 +494,15 @@ html[data-see-through][data-theme="light"] .statistics-window {
   gap: 18px;
   align-items: center;
 }
-@container panel (max-width: 339.98px) {
+/* Narrower, the donut shrinks and the legend keeps its place beside it; only
+   a card too narrow for both puts the legend under the donut. */
+@container panel (max-width: 419.98px) {
+  .stats-donut-layout {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+@container panel (max-width: 259.98px) {
   .stats-donut-layout {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;

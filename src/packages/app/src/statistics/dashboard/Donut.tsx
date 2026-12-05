@@ -37,9 +37,15 @@ export function Donut({
   let angle = 0;
   return (
     <svg
-      width={SIZE}
-      height={SIZE}
-      style={{ display: "block", flex: "none", overflow: "visible" }}
+      viewBox={`0 0 ${SIZE} ${SIZE}`}
+      style={{
+        display: "block",
+        flex: "none",
+        overflow: "visible",
+        width: "100%",
+        maxWidth: SIZE,
+        height: "auto",
+      }}
       onMouseLeave={() => setHovered(null)}
       aria-hidden
     >

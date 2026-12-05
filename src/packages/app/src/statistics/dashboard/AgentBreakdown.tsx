@@ -12,8 +12,9 @@ import { Panel } from "./Panel";
 import type { Pending } from "./pending";
 import { Tween } from "../motion";
 
-/** Agents the legend names; the rest fold into one line. */
-const SHOWN = 5;
+/** Lines the legend names, agents or an agent's models: as many as the
+ * donut shows slices one can tell apart. The rest fold into one line. */
+const SHOWN = 3;
 import { Bar } from "./Placeholder";
 
 /** Where the range's tokens went: a donut of the agents' shares beside a
@@ -48,17 +49,17 @@ export function AgentBreakdown({
     count === undefined ? "" : ` · ${t("{{count}} sessions", { count })}`;
   // An agent's models in its colour, a step lighter each, largest first.
   const ground = light ? "#fff" : "#2e2e2e";
+  const usedModels = opened
+    ? opened.models.filter((model) => model.selectedTokens > 0)
+    : [];
   const models = opened
-    ? opened.models
-        .filter((model) => model.selectedTokens > 0)
-        .slice(0, 6)
-        .map((model, index) => ({
-          id: model.id,
-          name: model.name,
-          value: model.selectedTokens,
-          color: `color-mix(in srgb, ${agentColor(opened.id)} ${100 - index * 15}%, ${ground})`,
-          detail: costShort(model.cost, language),
-        }))
+    ? usedModels.slice(0, 6).map((model, index) => ({
+        id: model.id,
+        name: model.name,
+        value: model.selectedTokens,
+        color: `color-mix(in srgb, ${agentColor(opened.id)} ${100 - index * 15}%, ${ground})`,
+        detail: costShort(model.cost, language),
+      }))
     : [];
   const parts = opened
     ? models
@@ -68,14 +69,16 @@ export function AgentBreakdown({
         color: agentColor(provider.id),
       }));
   const whole = opened ? Math.max(1, opened.selectedTokens) : total;
-  // What the agents past the legend's last line add up to, at least 1%.
+  // The agents or models past the legend's last line: how many, and what
+  // they add up to, at least 1%.
+  const listed = opened
+    ? usedModels.map((model) => model.selectedTokens)
+    : providers.map((provider) => provider.selectedTokens);
+  const hidden = listed.length - SHOWN;
   const rest = Math.max(
     1,
     Math.round(
-      (providers
-        .slice(SHOWN)
-        .reduce((sum, provider) => sum + provider.selectedTokens, 0) /
-        total) *
+      (listed.slice(SHOWN).reduce((sum, value) => sum + value, 0) / whole) *
         100,
     ),
   );
@@ -114,6 +117,9 @@ export function AgentBreakdown({
               background: "transparent",
               border: `18px solid ${theme.track}`,
               boxSizing: "border-box",
+              maxWidth: "100%",
+              height: "auto",
+              aspectRatio: "1",
             }}
           />
           <div style={{ display: "grid", gap: 14 }}>
@@ -161,27 +167,29 @@ export function AgentBreakdown({
             }}
           >
             {opened
-              ? models.map((model) => (
-                  <LegendRow
-                    key={model.id}
-                    id={model.id}
-                    name={model.name}
-                    color={model.color}
-                    share={model.value / whole}
-                    value={
-                      <Tween
-                        value={model.value}
-                        format={(value) => compact(Math.round(value))}
-                      />
-                    }
-                    detail={model.detail}
-                    logo={false}
-                    hovered={hovered}
-                    setHovered={setHovered}
-                    theme={theme}
-                    light={light}
-                  />
-                ))
+              ? models
+                  .slice(0, SHOWN)
+                  .map((model) => (
+                    <LegendRow
+                      key={model.id}
+                      id={model.id}
+                      name={model.name}
+                      color={model.color}
+                      share={model.value / whole}
+                      value={
+                        <Tween
+                          value={model.value}
+                          format={(value) => compact(Math.round(value))}
+                        />
+                      }
+                      detail={model.detail}
+                      logo={false}
+                      hovered={hovered}
+                      setHovered={setHovered}
+                      theme={theme}
+                      light={light}
+                    />
+                  ))
               : providers
                   .slice(0, SHOWN)
                   .map((provider) => (
@@ -206,7 +214,7 @@ export function AgentBreakdown({
                       light={light}
                     />
                   ))}
-            {!opened && providers.length > SHOWN && (
+            {hidden > 0 && (
               <span
                 style={{
                   fontSize: 11,
@@ -215,7 +223,7 @@ export function AgentBreakdown({
                 }}
               >
                 {t("{{agents}} more, {{share}}% together", {
-                  agents: providers.length - SHOWN,
+                  agents: hidden,
                   share: rest,
                 })}
               </span>
