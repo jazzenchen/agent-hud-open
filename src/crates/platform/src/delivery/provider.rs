@@ -75,35 +75,11 @@ impl Provider {
         self.abilities_of(Client::Cli)
     }
     /// What the client can do, for one of an agent's clients where they
-    /// differ. An agent that has a brand (`agents::brand`) is read from it,
-    /// and has no row here; the rows are the agents that have not moved
-    /// there yet.
+    /// differ: read from its brand (`agents::brand`), which every client a
+    /// message goes to has.
     pub fn abilities_of(self, client: Client) -> Abilities {
-        match agent_hud_agents::brand::by_id(self.as_str()) {
-            Some(brand) => of_brand(brand, client, crate::os::OS),
-            None => self.row(client),
-        }
-    }
-    #[rustfmt::skip]
-    fn row(self, client: Client) -> Abilities {
-        use {Idle::*, Starts::*, Takes::*};
-        let row = |takes, steer, model_per_message, starts, idle| Abilities {
-            takes, steer, model_per_message, starts, idle,
-        };
-        match (self, client) {
-            //                               turn ends  steer  model  starts  idle
-            (Self::Claude | Self::Codex | Self::Antigravity | Self::DeepSeek | Self::Kimi, _) => {
-                unreachable!("read from its brand")
-            }
-            (Self::Cursor, _)            => row(StopHook, false, false, Nobody, Nothing),
-            (Self::Trae, _)              => row(StopHook, false, false, Nobody, Nothing),
-            (Self::WorkBuddy, _)         => row(StopHook, false, false, Nobody, Nothing),
-            (Self::ZCode, _)             => row(StopHook, false, false, Nobody, Nothing),
-            (Self::Qoder, Client::Cli)   => row(StopHook, false, false, Nobody, Rewake),
-            (Self::Qoder, Client::Other) => row(StopHook, false, false, Nobody, Nothing),
-            (Self::Pi, _)                => row(Observer, false, false, Person, Same),
-            (Self::OpenCode, _)          => row(Observer, false, false, Person, Same),
-        }
+        let brand = agent_hud_agents::brand::by_id(self.as_str());
+        of_brand(brand.expect("a brand"), client, crate::os::OS)
     }
     /// Whether Agent HUD drives the client's command line over ACP
     /// (`agents::acp::Acp`), into its idle sessions and to start one.
