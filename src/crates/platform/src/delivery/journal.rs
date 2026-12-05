@@ -104,6 +104,20 @@ impl LocalClients {
                 write_attempt(file, &attempt, false)?;
             }
         }
+        // A message that went straight to a client's ACP server started a
+        // turn there, which may have failed since.
+        let over_acp = attempt.receipt.state == DeliveryState::Started
+            && self.to_started_alone(attempt.receipt.provider);
+        let failed = self.acp.as_ref().filter(|_| over_acp).and_then(|acp| {
+            let receipt = &attempt.receipt;
+            acp.failed_since(receipt.provider, &receipt.session_id, receipt.at_ms)
+        });
+        if let Some(reason) = failed {
+            attempt.receipt.state = DeliveryState::Failed;
+            attempt.receipt.reason = Some(reason);
+            attempt.settled = true;
+            write_attempt(file, &attempt, false)?;
+        }
         Ok(attempt.receipt)
     }
     pub(super) fn attempt_path(&self, provider: Provider, session: &str, request: &str) -> PathBuf {

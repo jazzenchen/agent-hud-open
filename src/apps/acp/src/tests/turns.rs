@@ -634,3 +634,58 @@ fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
     assert_eq!(app.send("session_old", "hi"), Ok(None));
     app.stop().unwrap();
 }
+
+/// What a failed turn shows of itself, as Antigravity's does.
+fn fails() -> SessionUpdate {
+    let words = "\n⚠ agent executor error: Error 403\n";
+    SessionUpdate::AgentMessageChunk(s::ContentChunk::new(words.into()))
+}
+
+/// The app is told how each turn ended before it is told that the turn runs
+/// no longer: why the agent stopped, its last words, and the error of one
+/// that ended with one after its prompt was taken.
+#[test]
+fn the_app_is_told_how_a_turn_ended_and_what_the_agent_said_last() {
+    let ended = |app: &App| {
+        let events = app.events();
+        let end = events.iter().position(|e| matches!(e, Event::Ended { .. }));
+        let stops = |e: &Event| matches!(e, Event::Running { running: false, .. });
+        let stopped = events.iter().position(stops);
+        assert!(end.unwrap() < stopped.unwrap(), "{events:?}");
+        match &events[end.unwrap()] {
+            Event::Ended { session, end, .. } => (session.clone(), end.clone()),
+            _ => unreachable!(),
+        }
+    };
+    let fake = Fake::new(Offers {
+        resume: true,
+        shows: Some(fails),
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    until("the turn's end", || !app.running("session_old"));
+    let (session, end) = ended(&app);
+    assert_eq!(session, "session_old");
+    assert_eq!(end.stop.as_deref(), Some("end_turn"));
+    assert_eq!(end.error, None);
+    assert_eq!(
+        end.words.as_deref(),
+        Some("\n⚠ agent executor error: Error 403\n")
+    );
+    app.stop().unwrap();
+    // One that ends with an error, having said nothing.
+    let fake = Fake::new(Offers {
+        resume: true,
+        ask: true,
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    fake.fail_turn(Error::new(-32603, "quota is used up"));
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    until("the turn's end", || !app.running("session_old"));
+    let (_, end) = ended(&app);
+    assert_eq!((end.stop, end.words), (None, None));
+    assert!(end.error.unwrap().contains("quota is used up"));
+    app.stop().unwrap();
+}

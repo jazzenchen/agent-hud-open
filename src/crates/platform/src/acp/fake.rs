@@ -5,7 +5,7 @@
 use super::{
     helper::{Helper, Launch},
     wire::{Event, Order, Outcome, PROTOCOL},
-    AcpError, ChoiceKind, PermissionAsk, PermissionChoice,
+    AcpError, ChoiceKind, PermissionAsk, PermissionChoice, TurnEnd,
 };
 use serde_json::json;
 use std::{
@@ -46,6 +46,7 @@ pub struct Fake {
     dies: AtomicBool,
     stalls: Mutex<HashMap<String, Stall>>,
     refusals: Mutex<HashMap<String, AcpError>>,
+    ends: Mutex<HashMap<String, TurnEnd>>,
 }
 
 /// How a fake helper leaves a send unanswered until it is given up.
@@ -126,6 +127,11 @@ impl Fake {
         self.refusals.lock().unwrap().insert(session.into(), error);
     }
 
+    /// The turns its agent takes in `session` from now on end so.
+    pub fn end(&self, session: &str, end: TurnEnd) {
+        self.ends.lock().unwrap().insert(session.into(), end);
+    }
+
     /// The helper ends at the next order, without a reply.
     pub fn die_at_the_next_order(&self) {
         self.dies.store(true, Ordering::SeqCst);
@@ -150,13 +156,13 @@ impl Fake {
         });
         let mut made = 0;
         // The sessions whose turn waits for an answer, by question.
-        let mut asking: HashMap<u64, String> = HashMap::new();
+        let mut asking: HashMap<u64, (String, String)> = HashMap::new();
         let mut asked = 0;
         // The sends that stall, by order.
         let mut stalled: HashMap<u64, Stall> = HashMap::new();
         for line in orders.lines().map_while(Result::ok) {
             let order = serde_json::from_str(&line).unwrap();
-            let (id, session, text) = match order {
+            let (id, client, session, text) = match order {
                 Order::Hello { grace_ms, .. } => {
                     self.note(format!("hello {grace_ms}"));
                     continue;
@@ -175,24 +181,32 @@ impl Fake {
                 }
                 Order::Answer { ask, option } => {
                     self.note(option.map_or("cancelled".into(), |id| format!("chose {id}")));
-                    if let Some(session) = asking.remove(&ask) {
-                        tell(turn(&session, false));
+                    if let Some((client, session)) = asking.remove(&ask) {
+                        tell(turn(&client, &session, false));
                     }
                     continue;
                 }
                 _ if self.dies.swap(false, Ordering::SeqCst) => return,
                 Order::Start {
-                    id, text, options, ..
+                    id,
+                    command,
+                    text,
+                    options,
+                    ..
                 } => {
                     made += 1;
                     for option in options {
                         self.note(format!("set {} {}", option.id, option.value));
                     }
-                    (id, None, text)
+                    (id, command.client, None, text)
                 }
                 Order::Send {
-                    id, session, text, ..
-                } => (id, Some(session), text),
+                    id,
+                    command,
+                    session,
+                    text,
+                    ..
+                } => (id, command.client, Some(session), text),
             };
             let stall = || {
                 let stalls = self.stalls.lock().unwrap();
@@ -218,11 +232,11 @@ impl Fake {
                 tell(Event::Reply { id, outcome });
                 continue;
             }
-            tell(turn(&session, true));
+            tell(turn(&client, &session, true));
             let refusal = self.refusals.lock().unwrap().get(&session).cloned();
             if let Some(error) = refusal {
                 self.note(format!("refused {session}"));
-                tell(turn(&session, false));
+                tell(turn(&client, &session, false));
                 let outcome = Outcome::Error(error);
                 tell(Event::Reply { id, outcome });
                 continue;
@@ -235,21 +249,29 @@ impl Fake {
             if self.offers.ask {
                 asked += 1;
                 let question = question(&session);
-                asking.insert(asked, session);
+                asking.insert(asked, (client, session));
                 tell(Event::Ask {
                     ask: asked,
                     question,
                 });
             } else {
-                tell(turn(&session, false));
+                let end = self.ends.lock().unwrap().get(&session).cloned();
+                if let Some(end) = end {
+                    tell(Event::Ended {
+                        client: client.clone(),
+                        session: session.clone(),
+                        end,
+                    });
+                }
+                tell(turn(&client, &session, false));
             }
         }
     }
 }
 
-fn turn(session: &str, running: bool) -> Event {
+fn turn(client: &str, session: &str, running: bool) -> Event {
     Event::Running {
-        client: "kimi".into(),
+        client: client.into(),
         session: session.into(),
         running,
     }

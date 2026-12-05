@@ -28,6 +28,7 @@ use std::{path::Path, sync::Arc, time::Duration};
 use wire::Order;
 pub use wire::{
     AcpError, AgentCommand, ChoiceKind, ErrorMark, PermissionAsk, PermissionChoice, SessionOption,
+    TurnEnd,
 };
 
 /// Agent HUD's sessions in agents it drives over the protocol. One per app,
@@ -128,6 +129,12 @@ impl Acp {
     /// Whether a turn Agent HUD sent still runs in `session`.
     pub fn running(&self, client: &str, session: &str) -> bool {
         self.client.turn_runs(client, session)
+    }
+
+    /// How the last turns Agent HUD sent into `session` ended, the oldest
+    /// first, each with when the app heard of it (milliseconds).
+    pub fn ends(&self, client: &str, session: &str) -> Vec<(u64, TurnEnd)> {
+        self.client.ends(client, session)
     }
 
     /// Why no agent can be driven now, for the person: this copy of Agent

@@ -179,6 +179,28 @@ impl AcpDriver {
             .is_some_and(|(agent, acp)| self.acp.running(agent.id, (acp.server_session)(session)))
     }
 
+    /// Why the first turn Agent HUD sent into the HUD's session `session`
+    /// that ended at `since` (milliseconds) or later failed, in the
+    /// client's words; none while it runs, went well, or was not this run
+    /// of the app's. A turn failed when it ended with an error after its
+    /// prompt was taken, when the model refused, or when its last words are
+    /// those its client's definition tells a failed turn by
+    /// (`agents::acp::Acp::failure`).
+    pub(crate) fn failed_since(
+        &self,
+        provider: Provider,
+        session: &str,
+        since: u64,
+    ) -> Option<String> {
+        let (agent, acp) = self.driven(provider)?;
+        let ends = self.acp.ends(agent.id, (acp.server_session)(session));
+        let (_, end) = ends.into_iter().find(|(at, _)| *at >= since)?;
+        let said = end.words.as_deref().and_then(acp.failure);
+        let refused = (end.stop.as_deref() == Some("refusal")).then_some("the model refused");
+        let why = end.error.as_deref().or(said).or(refused)?;
+        Some(format!("{}: {why}", acp.name))
+    }
+
     /// `text` into the HUD's session `session`, opened in `folder` for it.
     pub(crate) fn send(
         &self,

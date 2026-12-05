@@ -64,9 +64,8 @@ pub struct Acp {
     /// automatically.
     pub question: fn(&str) -> bool,
     /// Why a turn failed, from the last words the server wrote in it: a
-    /// server may end such a turn as it ends any other. Nothing asks this
-    /// yet: Agent HUD's helper follows a turn only as far as its end, and
-    /// does not pass its words on.
+    /// server may end such a turn as it ends any other. The message the
+    /// turn was for then fails with it.
     pub failure: fn(&str) -> Option<&str>,
 }
 

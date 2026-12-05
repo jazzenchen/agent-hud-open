@@ -155,13 +155,17 @@ fn question(call: &str) -> bool {
 
 /// The server ends a turn whose model call failed as it ends any other
 /// (`end_turn`), after these words in the chat (`acp-failure`); its
-/// transcript holds no step for it. The reason is what follows them.
+/// transcript holds no step for it. The reason is what follows them. Agent
+/// HUD's helper passes a turn's last words on, and the message the turn was
+/// for then fails with the reason (`platform::delivery::acp`).
 const FAILED: &str = "agent executor error:";
 
 fn failure(words: &str) -> Option<&str> {
-    let said = words.trim_start().strip_prefix('⚠')?.trim_start();
-    let why = said.strip_prefix(FAILED)?.trim();
-    Some(why.lines().next().unwrap_or_default().trim())
+    // The last such line: the model may have said something before it.
+    words.lines().rev().find_map(|line| {
+        let said = line.trim_start().strip_prefix('⚠')?.trim_start();
+        Some(said.strip_prefix(FAILED)?.trim())
+    })
 }
 
 #[cfg(test)]
@@ -228,6 +232,11 @@ mod tests {
         assert_eq!(
             failure(said),
             Some("generating and executing: Error 403, Message: made-up failure, Status: FAILED_PRECONDITION, Details: []")
+        );
+        let after = "Let me look.\n⚠ agent executor error: generating and executing: Error 500\n";
+        assert_eq!(
+            failure(after),
+            Some("generating and executing: Error 500")
         );
         assert_eq!(failure("answer 1 from the endpoint"), None);
         assert_eq!(failure("⚠ take care with this file"), None);

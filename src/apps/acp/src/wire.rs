@@ -92,6 +92,32 @@ pub enum Event {
         session: String,
         running: bool,
     },
+    /// How a turn the agent took ended, before `Running` says it runs no
+    /// longer. An agent may end a turn that failed as it ends any other,
+    /// with only its words to tell.
+    Ended {
+        client: String,
+        session: String,
+        #[serde(flatten)]
+        end: TurnEnd,
+    },
+}
+
+/// How a turn ended.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TurnEnd {
+    /// Why the agent stopped, as the protocol names it ("end_turn",
+    /// "refusal", "cancelled"); none where it gave no answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<String>,
+    /// The agent's error, where the turn ended with one after it took the
+    /// prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// The last words the agent wrote in the turn: what it said since its
+    /// last tool call, its end at most; none where it said nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

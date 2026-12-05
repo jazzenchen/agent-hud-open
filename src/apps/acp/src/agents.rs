@@ -125,6 +125,15 @@ impl Agents {
         });
     }
 
+    /// Tells the app how a turn Agent HUD sent ended.
+    pub fn tell_end(&self, client: &str, session: &str, end: crate::wire::TurnEnd) {
+        self.events.tell(&Event::Ended {
+            client: client.to_owned(),
+            session: session.to_owned(),
+            end,
+        });
+    }
+
     /// A new session in `folder` with `text` as its first prompt.
     pub fn start(
         self: &Arc<Self>,

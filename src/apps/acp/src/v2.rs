@@ -4,7 +4,7 @@ use crate::{
     agents::Jobs,
     link::{choice_kind, lock, wire_name, Link},
     turns::{self, open_error},
-    wire::{AcpError, PermissionAsk, PermissionChoice, SessionOption},
+    wire::{AcpError, PermissionAsk, PermissionChoice, SessionOption, TurnEnd},
 };
 use agent_client_protocol::{
     schema::ProtocolVersion,
@@ -211,7 +211,13 @@ impl turns::Peer for Peer {
 
     /// The response says the prompt is in the conversation, not merely
     /// received.
-    async fn prompt(&self, session: &str, text: &str) -> Result<BoxFuture<'static, ()>, Error> {
+    /// A v2 turn's end is its session going idle, which says nothing of how
+    /// it ended.
+    async fn prompt(
+        &self,
+        session: &str,
+        text: &str,
+    ) -> Result<BoxFuture<'static, TurnEnd>, Error> {
         let (idle, went_idle) = oneshot::channel();
         let turn = Turn {
             active: false,
@@ -220,7 +226,7 @@ impl turns::Peer for Peer {
         lock(&self.turns).insert(session.to_owned(), turn);
         let prompt = schema::PromptRequest::new(session.to_owned(), vec![text.into()]);
         match self.cx.send_request(prompt).block_task().await {
-            Ok(_) => Ok(went_idle.map(drop).boxed()),
+            Ok(_) => Ok(went_idle.map(|_| TurnEnd::default()).boxed()),
             Err(error) => {
                 lock(&self.turns).remove(session);
                 Err(error)

@@ -257,6 +257,54 @@ fn a_server_that_asks_for_a_sign_in_says_how_to_sign_in() {
     clients.stop();
 }
 
+/// A turn the server ended as any other, after the words it tells a failed
+/// one by, fails the message it was for; one that went well, or that
+/// ended before the message was sent, does not.
+#[test]
+fn a_turn_that_failed_fails_its_message_with_the_servers_reason() {
+    use crate::acp::TurnEnd;
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let ends = |words: &str| TurnEnd {
+        stop: Some("end_turn".into()),
+        error: None,
+        words: Some(words.into()),
+    };
+    let read = |id: &str| {
+        let session = format!("antigravity:{CONVERSATION}");
+        let receipt = clients.receipt(Provider::Antigravity, &session, id);
+        receipt.unwrap().unwrap()
+    };
+    fake.end(CONVERSATION, ends("AGAIN"));
+    let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    waited(&fake, &format!("prompt {CONVERSATION} And the other test"));
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(read("m-1").state, DeliveryState::Started);
+    // The next turn fails, which says nothing of the one before.
+    thread::sleep(Duration::from_millis(20));
+    fake.end(
+        CONVERSATION,
+        ends("\n⚠ agent executor error: Error 403, Message: no quota left\n"),
+    );
+    let sent = clients.send(message("m-2", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    let began = Instant::now();
+    while read("m-2").state == DeliveryState::Started {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    let failed = read("m-2");
+    assert_eq!(failed.state, DeliveryState::Failed);
+    assert_eq!(
+        failed.reason.as_deref(),
+        Some("Antigravity CLI: Error 403, Message: no quota left")
+    );
+    assert_eq!(read("m-1").state, DeliveryState::Started);
+    clients.stop();
+}
+
 fn ask(call: &str) -> PermissionAsk {
     let choice = |kind: ChoiceKind| PermissionChoice {
         id: serde_json::to_value(&kind)

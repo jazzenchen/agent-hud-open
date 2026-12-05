@@ -86,6 +86,19 @@ impl Client {
             } => {
                 state.turns.remove(&(client, session));
             }
+            Event::Ended {
+                client,
+                session,
+                end,
+            } => {
+                let at = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |since| since.as_millis() as u64);
+                let ends = state.ends.entry((client, session)).or_default();
+                ends.push((at, end));
+                let over = ends.len().saturating_sub(ENDS);
+                ends.drain(..over);
+            }
             Event::Hello { .. } | Event::Ask { .. } | Event::Withdrawn { .. } => {}
         }
     }

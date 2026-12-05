@@ -9,7 +9,7 @@ use crate::{
     agents::{Job, Jobs},
     events::Reply,
     link::Link,
-    wire::{AcpError, AgentCommand, ErrorMark, SessionOption},
+    wire::{AcpError, AgentCommand, ErrorMark, SessionOption, TurnEnd},
 };
 use agent_client_protocol::{Error, ErrorCode};
 use async_io::Timer;
@@ -58,13 +58,13 @@ pub trait Peer: Clone + Send + Sync + 'static {
     ) -> impl Future<Output = Result<(), AcpError>> + Send;
 
     /// Sends `text` into the open `session` and waits until the agent took
-    /// it; what it returns then ends with the turn, however that ends. An
-    /// error came before the agent was seen to take it.
+    /// it; what it returns then ends with the turn, and says how that
+    /// ended. An error came before the agent was seen to take it.
     fn prompt(
         &self,
         session: &str,
         text: &str,
-    ) -> impl Future<Output = Result<BoxFuture<'static, ()>, Error>> + Send;
+    ) -> impl Future<Output = Result<BoxFuture<'static, TurnEnd>, Error>> + Send;
 
     /// Closes `session`, where the agent offers that.
     fn close(&self, session: &str) -> impl Future<Output = ()> + Send;
@@ -158,7 +158,8 @@ async fn say(
         let error = match peer.prompt(session, text).await {
             Ok(turn) => {
                 reply.send(Ok(made.map(str::to_owned)));
-                return turn.await;
+                let end = turn.await;
+                return peer.link().ended(session, end);
             }
             Err(error) => error,
         };

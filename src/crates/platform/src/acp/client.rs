@@ -3,7 +3,7 @@
 //! helper says back is followed in `events`.
 use super::{
     wire::{Order, PROTOCOL},
-    AcpError, Launch, Permissions,
+    AcpError, Launch, Permissions, TurnEnd,
 };
 use agent_hud_core::l10n::tr;
 use std::{
@@ -25,6 +25,8 @@ pub(super) const DEADLINE: Duration = Duration::from_secs(60);
 /// How long the helper has to say what became of an order that was given
 /// up. It answers that at once, so one that does not hangs.
 const GIVE_UP_WAIT: Duration = Duration::from_secs(5);
+/// How many of a session's turn ends are kept.
+pub(super) const ENDS: usize = 8;
 /// How long quitting waits for the helper, which gives its agents up to five
 /// seconds (`src/apps/acp/src/agents.rs`), before it is killed.
 const QUIT_WAIT: Duration = Duration::from_secs(6);
@@ -51,6 +53,9 @@ struct State {
     /// The sessions a turn Agent HUD sent runs in, by client and session,
     /// as the helper last said.
     turns: HashSet<(String, String)>,
+    /// How the last turns Agent HUD sent ended in each session, the oldest
+    /// first, with when the app heard of it; they outlast the helper.
+    ends: HashMap<(String, String), Vec<(u64, TurnEnd)>>,
     /// Why no helper starts any more in this run.
     off: Option<String>,
     quitting: bool,
@@ -129,6 +134,12 @@ impl Client {
     pub fn turn_runs(&self, client: &str, session: &str) -> bool {
         let turn = (client.to_owned(), session.to_owned());
         self.lock().turns.contains(&turn)
+    }
+
+    /// How the turns Agent HUD sent into `session` ended, the oldest first.
+    pub fn ends(&self, client: &str, session: &str) -> Vec<(u64, TurnEnd)> {
+        let turn = (client.to_owned(), session.to_owned());
+        self.lock().ends.get(&turn).cloned().unwrap_or_default()
     }
 
     pub fn off(&self) -> Option<String> {
