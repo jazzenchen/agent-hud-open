@@ -32,6 +32,7 @@ mod request;
 mod runs;
 mod start;
 mod trust;
+pub(in crate::delivery) use trust::claude_key;
 mod workspaces;
 pub use antigravity_cli::installed_agy;
 pub(crate) use antigravity_cli::read_head;
