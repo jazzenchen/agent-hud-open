@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { horizontal, type HUDRect } from "../geometry";
+import type { HUDRect } from "../geometry";
 import { HUD_METRICS } from "../model";
-import { expandedOrigin } from "./expanded-origin";
+import {
+  closedSurfacePose,
+  expandedOrigin,
+  surfaceExitTarget,
+} from "./expanded-origin";
 import type { useNotchGeometry } from "./NotchSurface";
 import { outsideSimplePanel } from "./simple-panel";
 import { surfaceBorder } from "./simple-panel";
@@ -21,7 +25,6 @@ export function HUDExpandedSurface({
   dragging,
   frame,
   strip,
-  flared: _flared,
   surfaceFlare,
   metricsRadius,
   targetSize,
@@ -41,7 +44,6 @@ export function HUDExpandedSurface({
   simplePeek: boolean;
   dragging: boolean;
   strip: HUDRect;
-  flared: boolean;
   metricsRadius: number;
   targetSize: { width: number; height: number };
   notchGeometry: ReturnType<typeof useNotchGeometry>;
@@ -96,30 +98,21 @@ export function HUDExpandedSurface({
   const prewarming =
     !dragging && !cardVisible && hoverPhase === "opening" && !willSimplePeek;
   const renderContent = cardVisible || prewarming;
-  const prewarmPose = {
-    scaleX: horizontal(edge) ? 0.92 : 0,
-    scaleY: horizontal(edge) ? 0 : 0.92,
-    opacity: 0,
-  };
-  const closedPose = {
-    scaleX:
-      detached && simplePeek && !horizontal(edge)
-        ? 0.2
-        : detached
-          ? 0.86
-          : horizontal(edge)
-            ? 0.92
-            : 0.88,
-    scaleY:
-      detached && simplePeek && !horizontal(edge)
-        ? 1
-        : detached
-          ? 0.86
-          : horizontal(edge)
-            ? 0.88
-            : 0.92,
-    opacity: 0,
-  };
+  // Track whether this mounted card was ever revealed so a pre-warmed card that
+  // aborts during the hover delay unmounts at 0 ms without expanding into clicks.
+  const wasShownRef = useRef(false);
+  if (cardVisible) wasShownRef.current = true;
+  const wasShown = wasShownRef.current;
+  useEffect(() => {
+    if (!renderContent) wasShownRef.current = false;
+  }, [renderContent]);
+  const closedPose = closedSurfacePose(
+    edge,
+    frame,
+    strip,
+    detached,
+    simplePeek,
+  );
 
   // What opens beside a Simple dock is cut where the dock is: it grows from behind the dock, the dock keeps its own
   // ground whatever is open, and over a see-through look the two would darken each other (Open
@@ -139,32 +132,31 @@ export function HUDExpandedSurface({
         clipPath: cut,
       }}
     >
-      <AnimatePresence initial={false} custom={dragging}>
+      <AnimatePresence
+        initial={false}
+        custom={{ moving: dragging, shown: wasShown }}
+      >
         {(config.mode === "notch" || renderContent) && (
           <motion.div
             key={config.mode === "notch" ? "notch-shell" : "hud-card"}
             className={`hud-expanded-surface ${detached ? "hud-detached-card" : ""} ${peek ? "hud-peek" : ""}`}
             initial={
-              config.mode === "notch" || reduceMotion
-                ? false
-                : prewarming
-                  ? prewarmPose
-                  : closedPose
+              config.mode === "notch" || reduceMotion ? false : closedPose
             }
             animate={
               config.mode === "notch"
                 ? { opacity: 1 }
                 : cardVisible
                   ? { scaleX: 1, scaleY: 1, opacity: 1 }
-                  : { ...prewarmPose, transition: { duration: 0 } }
+                  : { ...closedPose, transition: { duration: 0 } }
             }
             variants={{
-              gone: (moving: boolean) =>
-                moving
-                  ? { opacity: 0, transition: { duration: 0 } }
-                  : reduceMotion
-                    ? { opacity: 0 }
-                    : closedPose,
+              gone: ({ moving, shown }: { moving: boolean; shown: boolean }) =>
+                surfaceExitTarget(closedPose, {
+                  moving,
+                  shown,
+                  reduceMotion,
+                }),
             }}
             exit="gone"
             transition={transition}

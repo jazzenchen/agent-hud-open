@@ -154,8 +154,9 @@ export function HUDScene({
     () => ({ ...sourceConfig, ...dragPreview }),
     [sourceConfig, dragPreview],
   );
+  const reduced = useReducedMotion();
   const reduceMotion = Boolean(
-    useReducedMotion() || !config.animations || !snapshot.settings.animations,
+    reduced || !config.animations || !snapshot.settings.animations,
   );
   const ends = useDockEnds(reduceMotion);
   const id = useId().replaceAll(":", "");
@@ -279,7 +280,6 @@ export function HUDScene({
     peekTuck,
     targetSize,
     surfaceFlare,
-    flared,
     frame,
     cardVisible,
     notchGeometry,
@@ -490,7 +490,6 @@ export function HUDScene({
             dragging={dragging}
             frame={frame}
             strip={strip}
-            flared={flared}
             surfaceFlare={surfaceFlare}
             metricsRadius={metrics.radius}
             targetSize={targetSize}

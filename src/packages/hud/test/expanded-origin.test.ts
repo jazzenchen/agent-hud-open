@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { expandedOrigin } from "../src/scene/expanded-origin.ts";
+import {
+  closedSurfacePose,
+  expandedOrigin,
+  surfaceExitTarget,
+} from "../src/scene/expanded-origin.ts";
 
 test("expandedOrigin anchors composited scale to the resting strip along each edge", () => {
   const strip = { x: 400, y: 0, width: 200, height: 32 };
@@ -23,5 +27,63 @@ test("expandedOrigin anchors composited scale to the resting strip along each ed
   assert.equal(
     expandedOrigin("top", { x: 0, y: 0, width: 0, height: 0 }, strip),
     "50.0% 0%",
+  );
+});
+
+test("closedSurfacePose collapses docked panels to zero on the docked axis and matches strip proportions", () => {
+  const topPose = closedSurfacePose(
+    "top",
+    { x: 250, y: 0, width: 500, height: 300 },
+    { x: 400, y: 0, width: 250, height: 32 },
+    false,
+    false,
+  );
+  assert.deepEqual(topPose, { scaleX: 0.5, scaleY: 0, opacity: 0 });
+
+  const rightPose = closedSurfacePose(
+    "right",
+    { x: 960, y: 200, width: 480, height: 400 },
+    { x: 1408, y: 300, width: 32, height: 200 },
+    false,
+    false,
+  );
+  assert.deepEqual(rightPose, { scaleX: 0, scaleY: 0.5, opacity: 0 });
+
+  const detachedPeek = closedSurfacePose(
+    "right",
+    { x: 1200, y: 300, width: 200, height: 26 },
+    { x: 1408, y: 300, width: 32, height: 200 },
+    true,
+    true,
+  );
+  assert.deepEqual(detachedPeek, { scaleX: 0.2, scaleY: 1, opacity: 0 });
+});
+
+test("surfaceExitTarget exits immediately without expanding when a pre-warmed card was never shown", () => {
+  const closed = { scaleX: 0, scaleY: 0.5, opacity: 0 };
+  assert.deepEqual(
+    surfaceExitTarget(closed, {
+      moving: false,
+      shown: false,
+      reduceMotion: false,
+    }),
+    { ...closed, transition: { duration: 0 } },
+  );
+  assert.deepEqual(
+    surfaceExitTarget(closed, {
+      moving: true,
+      shown: true,
+      reduceMotion: false,
+    }),
+    { ...closed, transition: { duration: 0 } },
+  );
+  // Shown cards mirror their opening pose on close.
+  assert.deepEqual(
+    surfaceExitTarget(closed, {
+      moving: false,
+      shown: true,
+      reduceMotion: false,
+    }),
+    closed,
   );
 });
