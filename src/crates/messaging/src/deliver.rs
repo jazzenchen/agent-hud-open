@@ -283,7 +283,9 @@ impl Messaging {
             },
         };
         message.state = state.into();
-        message.reason = reason.clone();
+        message.reason = reason
+            .clone()
+            .or_else(|| self.waits_for_its_hook(&message, language));
         message.code = outcome_code(&delivered, state);
         // Its record and the person's are kept together, then the journal's.
         if let (true, Some(draft)) = (again, &draft) {

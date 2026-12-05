@@ -24,4 +24,27 @@ impl Messaging {
     pub(crate) fn takes_steer(&self, client: &str, _id: &str) -> bool {
         Provider::parse(client).is_some_and(Provider::takes_steer)
     }
+
+    /// What a queued message says of itself where nothing but its session's
+    /// own stop hook takes it: that it waits for a turn of that session to
+    /// end. The sender is told so with every such message, and not only for
+    /// an idle session: a session can look as if a turn ran when its client
+    /// ended that turn with no hook (Qoder, a turn that failed before the
+    /// model, 2026-12-06), and the message then waits with nobody to take
+    /// it. None where a hook waits in the session, an observer has it, or
+    /// Agent HUD wakes the client's idle sessions itself.
+    pub(crate) fn waits_for_its_hook(
+        &self,
+        message: &Message,
+        language: Language,
+    ) -> Option<String> {
+        let provider = Provider::parse(&message.to.client)?;
+        // Not a client whose idle sessions Agent HUD wakes itself (Kimi).
+        let by_stop_hook = provider.uses_hook_channel()
+            && !provider.uses_observer()
+            && !self.clients.wakes_idle_now(provider);
+        let taken_now = self.clients.hook_waiting(provider, &message.to.session_id);
+        (message.state == "queued" && by_stop_hook && !taken_now)
+            .then(|| words::hook_running(language))
+    }
 }
