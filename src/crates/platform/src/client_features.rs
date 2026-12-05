@@ -152,7 +152,6 @@ mod tests {
             "cursor",
             "trae",
             "trae-cn",
-            "workbuddy",
             "codebuddy",
             "zcode",
             "qoder",
@@ -162,7 +161,7 @@ mod tests {
         ];
         // Antigravity too, on its language server's route
         // (`a_closed_feature_is_not_listed_and_says_why`).
-        let everywhere = ["claude", "codex", "deepseek", "pi", "opencode"];
+        let everywhere = ["claude", "codex", "deepseek", "pi", "opencode", "workbuddy"];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
             let features = client_features_on(os, Access::BUILT_IN);
             let posix_supported = os != Os::Windows;

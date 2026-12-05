@@ -367,8 +367,9 @@ mod tests {
                 .collect()
         };
         assert_eq!(on(Os::MacOs), clients);
-        // None is checked on Windows yet; each joins once it is (Open #89).
-        assert!(on(Os::Windows).is_empty());
+        // WorkBuddy's hooks launch through Git Bash on Windows; the rest join
+        // once they are checked (Open #89).
+        assert_eq!(on(Os::Windows), ["workbuddy"]);
     }
 
     /// Codex stops running hooks that changed until the user reviews them:

@@ -1,10 +1,10 @@
 //! CodeBuddy's and WorkBuddy's hooks. Both ask for permission; CodeBuddy also
 //! reports completed turns, whose final message comes from its transcript.
 use crate::hooks::{
-    stop, Began, Begin, Completed, Completion, Hooks, Layout, Permission, Reply, POSIX_ONLY,
+    stop, Began, Begin, Completed, Completion, Hooks, Launch, Layout, Permission, Reply, POSIX_ONLY,
 };
 use crate::HookEvent;
-use crate::{text, Location};
+use crate::{text, Location, PerOs, Support};
 use serde_json::{json, Value};
 
 pub static CODEBUDDY: Hooks = Hooks {
@@ -81,7 +81,11 @@ pub static WORKBUDDY: Hooks = Hooks {
     rewake: None,
     prefixed_sessions: true,
     session: None,
-    launch: POSIX_ONLY,
+    launch: PerOs {
+        macos: Support::Verified(Launch::Command),
+        windows: Support::Unverified(Launch::Command),
+        linux: Support::Unverified(Launch::Command),
+    },
 };
 
 /// A prompt starts a turn. WorkBuddy runs one engine per turn and its MCP

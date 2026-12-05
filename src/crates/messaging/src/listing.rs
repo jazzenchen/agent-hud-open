@@ -432,7 +432,12 @@ mod hook_tests {
                 .iter()
                 .find(|cap| cap.provider == provider)
                 .unwrap();
-            assert_eq!(cap.supported, launches, "{id} capability");
+            // A provider's capability speaks for its own client only: CodeBuddy
+            // shares WorkBuddy's provider but does not yet launch its hooks on
+            // Windows, and a provider's one answer cannot say both.
+            if id == provider.as_str() {
+                assert_eq!(cap.supported, launches, "{id} capability");
+            }
             assert_eq!(
                 features[id].contains(&"talk".to_owned()),
                 launches,
