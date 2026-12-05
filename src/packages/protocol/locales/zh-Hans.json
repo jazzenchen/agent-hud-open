@@ -1851,10 +1851,6 @@
   "Turn on its switch below first": "先打开下面的开关",
   "{{what}}: {{why}}": "{{what}}：{{why}}",
   "Engines": "智能体引擎",
-  "What Agent HUD added": "已装上的东西",
-  "Added just now": "刚装上",
-  "In place": "已装好",
-  "Not checked yet": "尚未检查",
   "Needs attention": "需要处理",
   "Checking what Agent HUD adds to your agents…": "正在检查各智能体里应装的东西…",
   "Launch check: something could not be added to {{agents}}.": "启动检查：{{agents}} 有东西没装上。",
@@ -1869,5 +1865,7 @@
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 的条款限制对订阅的自动化使用，而 Claude Code 的插件文档写了这种用法；是否允许尚不明确。",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "其他智能体发给 {{client}} 的消息已关闭；用户可以在“设置 → 智能体 → 消息”里打开。",
   "Let other agents message Codex": "允许其他智能体给 Codex 发消息",
-  "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI 允许本地应用用你的登录调用 Codex 的 app-server，同时说商业服务不可以；这是否管到这种用法尚不明确。"
+  "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI 允许本地应用用你的登录调用 Codex 的 app-server，同时说商业服务不可以；这是否管到这种用法尚不明确。",
+  "This source needs Quota reading set to {{level}}.": "此来源需要将“读取额度”设为“{{level}}”。",
+  "In place: {{things}}.": "已装好：{{things}}。"
 }

@@ -5,15 +5,14 @@
 import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import { quotaItems } from "../agents/quota-rows";
-import { QuotaExpanded } from "../agents/QuotaList";
 import { usePerform } from "../agents/use-perform";
 import { Page } from "../SettingsPrimitives";
+import { BrandQuota } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
 import { useBrandRows } from "./use-brand-rows";
 
 export function QuotaPage({
   snapshot,
-  active,
   action,
   layout,
   onLayout,
@@ -81,11 +80,10 @@ export function QuotaPage({
         {(id) => {
           const item = rows.find(({ row }) => row.id === id)?.item;
           return item ? (
-            <QuotaExpanded
+            <BrandQuota
               key={id}
               t={t}
               snapshot={snapshot}
-              active={active}
               action={action}
               layout={layout}
               onLayout={onLayout}

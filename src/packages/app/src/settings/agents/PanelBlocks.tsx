@@ -34,7 +34,11 @@ export function PanelBlocks({
   onLayout,
   perform,
   pending,
+  own = true,
 }: {
+  /** With the block's own switch and the controls that reorder: not on the
+   * agent's own page, where its row in the list has the switch. */
+  own?: boolean;
   t: Translate;
   snapshot: Snapshot;
   source: Provider;
@@ -202,24 +206,31 @@ export function PanelBlocks({
       footer={t("Applies to the screen chosen on the Display page.")}
       action={
         // The order is changed seldom: its controls come out when asked.
-        <LinkButton onClick={() => setArrange((value) => !value)}>
-          {arrange ? t("Done") : t("Change the order")}
-        </LinkButton>
+        own && (
+          <LinkButton onClick={() => setArrange((value) => !value)}>
+            {arrange ? t("Done") : t("Change the order")}
+          </LinkButton>
+        )
       }
     >
-      <Card>
-        {blockRow(
-          key,
-          t("Show in panel"),
-          source.name,
-          block.hidden,
-          changeBlock,
-        )}
-        {balanceKey === key && balanceRows}
-        {!windows.length && !billing.length && (
-          <Row muted title={t("No quota or balance read yet")} />
-        )}
-      </Card>
+      {(own ||
+        (balanceKey === key && balanceRows.length > 0) ||
+        (!windows.length && !billing.length)) && (
+        <Card>
+          {own &&
+            blockRow(
+              key,
+              t("Show in panel"),
+              source.name,
+              block.hidden,
+              changeBlock,
+            )}
+          {balanceKey === key && balanceRows}
+          {!windows.length && !billing.length && (
+            <Row muted title={t("No quota or balance read yet")} />
+          )}
+        </Card>
+      )}
       {accounts.map((account) => (
         <AccountCard
           key={account || "unknown"}

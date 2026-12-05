@@ -1920,10 +1920,6 @@
   "Turn on its switch below first": "Activa primero el interruptor de abajo",
   "{{what}}: {{why}}": "{{what}}: {{why}}",
   "Engines": "Motores",
-  "What Agent HUD added": "Lo que añadió Agent HUD",
-  "Added just now": "Recién añadido",
-  "In place": "En su sitio",
-  "Not checked yet": "Aún sin comprobar",
   "Needs attention": "Requiere atención",
   "Checking what Agent HUD adds to your agents…": "Comprobando lo que Agent HUD añade a tus agentes…",
   "Launch check: something could not be added to {{agents}}.": "Comprobación al iniciar: no se pudo añadir algo a {{agents}}.",
@@ -1938,5 +1934,7 @@
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Las condiciones de Anthropic limitan el uso automatizado de una suscripción, mientras que la documentación de plugins de Claude Code lo describe. No está claro si está permitido.",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "Los mensajes de otros agentes a {{client}} están desactivados; el usuario puede activarlos en Ajustes → Agentes → Mensajes.",
   "Let other agents message Codex": "Permitir que otros agentes envíen mensajes a Codex",
-  "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI permite que las apps locales usen el app-server de Codex con tu inicio de sesión y dice que los servicios comerciales no pueden. No está claro si eso abarca este uso."
+  "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI permite que las apps locales usen el app-server de Codex con tu inicio de sesión y dice que los servicios comerciales no pueden. No está claro si eso abarca este uso.",
+  "This source needs Quota reading set to {{level}}.": "Esta fuente necesita que «Lectura de la cuota» esté en «{{level}}».",
+  "In place: {{things}}.": "Instalado: {{things}}."
 }

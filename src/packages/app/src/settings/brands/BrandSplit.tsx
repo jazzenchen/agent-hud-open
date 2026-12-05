@@ -25,7 +25,7 @@ export interface BrandListItem {
 
 /** Whether the window is wide enough for the list and a page side by side. */
 function useWide() {
-  const query = "(min-width: 1080px)";
+  const query = "(min-width: 1180px)";
   const [wide, setWide] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
     const media = window.matchMedia(query);
