@@ -357,8 +357,14 @@ fn the_persons_window_takes_kimi_code_where_its_hooks_run() {
     for access in [Access::BUILT_IN, Access::OPEN] {
         assert!(access.closed("kimi", Use::Starts, By::Here).is_none());
     }
+    // Where its stop hook runs: every way its brand names must run here.
+    use agent_hud_agents::brand::{by_id, Can};
+    let brand = by_id("kimi").unwrap();
+    let here = [Can::TurnEnd, Can::Idle, Can::Start]
+        .iter()
+        .all(|can| brand.can_on(*can, agent_hud_platform::brand::OS));
     let takes = agent_hud_platform::brand::takes_the_persons_words("kimi");
-    assert_eq!(takes, Some(cfg!(unix)));
+    assert_eq!(takes, Some(here));
 }
 
 /// A look while a wake runs reads its message as taken; how often its

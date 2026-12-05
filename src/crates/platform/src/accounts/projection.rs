@@ -37,7 +37,7 @@ impl AccountService {
                 .cloned()
                 .map(|mut row| {
                     row["windowKind"] =
-                        json!(agents::provider::quota::WindowKind::of_row(&row).as_str());
+                        json!(agents::account::window_kind::WindowKind::of_row(&row).as_str());
                     if row["observedAt"].is_null() {
                         row["observedAt"] = json!(entry.checked_at);
                     }

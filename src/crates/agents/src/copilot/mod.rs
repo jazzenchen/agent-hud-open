@@ -1,5 +1,6 @@
 //! GitHub Copilot.
 pub mod account;
+pub mod brand;
 mod hooks;
 pub mod plans;
 pub mod process;

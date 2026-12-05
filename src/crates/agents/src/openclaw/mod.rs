@@ -1,4 +1,5 @@
 //! OpenClaw.
+pub mod brand;
 pub mod transcript;
 
 use crate::Agent;

@@ -1,4 +1,5 @@
 //! Qwen Code.
+pub mod brand;
 mod hooks;
 pub mod transcript;
 

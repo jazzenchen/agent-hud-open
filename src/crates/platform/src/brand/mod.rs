@@ -26,6 +26,25 @@ pub const OS: Os = crate::os::OS;
 /// as `agents::allowed` reads them.
 static SAVED: RwLock<Value> = RwLock::new(Value::Null);
 
+/// Tells the install record the oldest version each command line must be,
+/// by the ways that need one (`Way::oldest`): the number is written once,
+/// where the way is, and handed over here.
+pub fn declare_versions() {
+    for brand in model::ALL {
+        for engine in brand
+            .engines
+            .iter()
+            .filter(|engine| engine.kind == model::Kind::Cli)
+        {
+            let command = agent_hud_agents::split::commands(engine.id).first();
+            let oldest = engine.ways.iter().find_map(|way| way.oldest);
+            if let (Some(command), Some(oldest)) = (command, oldest) {
+                crate::installs::need_version(command, oldest);
+            }
+        }
+    }
+}
+
 /// Whether sessions Agent HUD starts ask before they act
 /// (`model::STARTS_ASK`), once the saved setting was read: nothing is told
 /// to a client before that.

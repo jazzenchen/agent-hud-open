@@ -30,3 +30,20 @@ pub static BRAND: Brand = Brand {
     agents: None,
     quota: &[],
 };
+
+/// Oh My Pi, built on Pi: the observer only records its turns.
+pub static OH_MY_PI: Brand = Brand {
+    id: "omp",
+    name: "Oh My Pi",
+    engines: &[Engine {
+        kind: Kind::Cli,
+        id: "omp",
+        name: "Oh My Pi",
+        found: &super::OH_MY_PI_DISCOVERY,
+        ways: &[&crate::brand::read::OBSERVER, &crate::brand::read::FILES],
+        fittings: crate::brand::read::OBSERVER_FIT,
+    }],
+    sessions: Sessions::Apart,
+    agents: None,
+    quota: &[],
+};

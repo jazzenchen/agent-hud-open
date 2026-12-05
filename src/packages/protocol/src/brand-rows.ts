@@ -77,6 +77,10 @@ export interface BrandRow {
   agents: BrandSwitch | null;
   /** Whether other agents may message it now. */
   takesAgents: boolean;
+  /** How its own ACP server stands, where Agent HUD drives one for it: why
+   * it cannot be driven now (Agent HUD's helper, or the server itself),
+   * each in the app's language. Absent where it drives none. */
+  acp?: { ready: boolean; helper: string | null; server: string | null };
   /** Whether a session Agent HUD starts for it now asks before it acts, by
    * the way a new session takes: "told" follows the setting `startsAsk`,
    * "always" asks whatever is set, "own" goes by the client's own settings;

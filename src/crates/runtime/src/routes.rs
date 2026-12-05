@@ -32,38 +32,12 @@ pub fn install_record(params: &Value) -> Result<Value, String> {
     serde_json::to_value(installs::record(&home, &env, false)).map_err(|error| error.to_string())
 }
 
-/// Settings → Agents' rows, one for each agent (`provider_rows`): its
-/// clients with the install record's line for each, and what Agent HUD
-/// does with it now. `versions` asks each found command line its version;
-/// `known` lists the clients the caller knows to be here by their sessions.
-/// For Settings on this computer only, as the install record is.
-pub fn agent_rows(params: &Value) -> Result<Value, String> {
-    if params["recheck"] == true {
-        installs::refresh();
-    }
-    let home = crate::home_directory()?;
-    let env = std::env::vars().collect();
-    let record = installs::record(&home, &env, params["versions"] == true);
-    let on = route::all_on();
-    let known: Vec<&str> = params["known"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect();
-    let rows = agent_hud_platform::provider_rows::rows(
-        &record,
-        agent_hud_platform::provider_rows::OS,
-        &|route| on.contains(&route),
-        &|id| known.contains(&id),
-    );
-    serde_json::to_value(rows).map_err(|error| error.to_string())
-}
-
 /// Settings → Agents' rows by the brands (`brand::rows`): each brand's
 /// engines with the install record's line for each, the way each thing
 /// goes now, its switches and what Agent HUD puts into it. `versions`,
-/// `known` and `recheck` as for [`agent_rows`]. For Settings on this
+/// `versions` asks each found command line its version; `known` lists the
+/// engines the caller knows to be here by their sessions; `recheck` looks
+/// again first. For Settings on this
 /// computer only.
 pub fn brand_rows(params: &Value) -> Result<Value, String> {
     use agent_hud_platform::brand;

@@ -13,6 +13,7 @@ pub mod quota_reading;
 pub mod together;
 mod unread;
 pub mod ways;
+pub mod window_kind;
 
 pub use host::{
     Answer, Engine, EngineStart, FileInfo, Host, HttpFailure, HttpRequest, Occasion, WebSession,

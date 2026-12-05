@@ -42,10 +42,10 @@ pub use versions::{older, version, version_numbers};
 use applications::{application_version, IDES};
 
 // The record's own types are the agents crate's, where a provider reads
-// them (`provider::install`): one structure for an installation, and one
+// them (`brand::install`): one structure for an installation, and one
 // enum for "desktop app, IDE or command line".
-pub use agent_hud_agents::provider::install::{Install, Problem, Source};
-pub use agent_hud_agents::provider::Kind as Surface;
+pub use agent_hud_agents::brand::install::{Install, Problem, Source};
+pub use agent_hud_agents::brand::Kind as Surface;
 
 /// One copy of a command line.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,6 +1,5 @@
 import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
 import type { NativeHUDMonitor } from "./lib/use-hud-geometry";
-import AgentsPage from "./settings/agents/AgentsPage";
 import { useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
@@ -24,10 +23,6 @@ export default function SettingsPane({
   selectScreen,
   layout,
   onLayout,
-  preferences,
-  onPreferences,
-  agentPlugins = [],
-  request,
   agent,
 }: {
   page: string;
@@ -42,6 +37,10 @@ export default function SettingsPane({
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
   agentPlugins?: AgentPluginItem[];
   request: (method: string, params?: unknown) => Promise<unknown>;
+  // What the earlier Agents page took, and no page reads now: an agent's
+  // own preferences, the sections another product adds to an agent, and
+  // its requests. Kept so that callers need no change until that page's
+  // parts are placed in the new ones.
   /** On Agents, the client whose page a link opened. */
   agent?: string | null;
 }) {
@@ -86,22 +85,6 @@ export default function SettingsPane({
       />
     ) : (
       <LoadingState label={t("Reading displays…")} />
-    );
-  if (page === "agents")
-    return (
-      <AgentsPage
-        key={agent ?? ""}
-        open={agent}
-        snapshot={settingsProps.snapshot}
-        action={settingsProps.action}
-        active={settingsProps.active}
-        layout={layout}
-        onLayout={onLayout}
-        preferences={preferences}
-        onPreferences={onPreferences}
-        items={agentPlugins}
-        request={request}
-      />
     );
   return null;
 }

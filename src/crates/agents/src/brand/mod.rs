@@ -29,6 +29,7 @@ pub mod agents;
 pub mod hooked;
 pub mod install;
 pub mod pick;
+pub mod read;
 mod way;
 
 pub use pick::{pick, Ask, Pick, Reason, State};
@@ -54,6 +55,25 @@ pub static ALL: &[&Brand] = &[
     &crate::trae::brand::BRAND_CN,
     &crate::pi::brand::BRAND,
     &crate::opencode::brand::BRAND,
+    &crate::pi::brand::OH_MY_PI,
+    &crate::opencode::brand::KILO,
+    &crate::opencode::brand::MIMO_CODE,
+    &crate::opencode::brand::TELEAGENT,
+    &crate::copilot::brand::BRAND,
+    &crate::qwen::brand::BRAND,
+    &crate::devin::brand::BRAND,
+    &crate::droid::brand::BRAND,
+    &crate::hermes::brand::BRAND,
+    &crate::goose::brand::BRAND,
+    &crate::grok::brand::CLI,
+    &crate::grok::brand::BOT,
+    &crate::openclaw::brand::BRAND,
+    &crate::cline::brand::CLINE,
+    &crate::cline::brand::ROO,
+    &crate::glm::brand::BRAND,
+    &crate::minimax::brand::BRAND,
+    &crate::minimax_code::brand::BRAND,
+    &crate::ark::brand::BRAND,
 ];
 
 /// The brand with this id.

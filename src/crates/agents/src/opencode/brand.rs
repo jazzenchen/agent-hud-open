@@ -29,3 +29,54 @@ pub static BRAND: Brand = Brand {
     agents: None,
     quota: &["opencode"],
 };
+
+/// Kilo Code, built on OpenCode: the observer only records its turns.
+pub static KILO: Brand = Brand {
+    id: "kilo",
+    name: "Kilo Code",
+    engines: &[Engine {
+        kind: Kind::Cli,
+        id: "kilo",
+        name: "Kilo Code",
+        found: &super::KILO_DISCOVERY,
+        ways: &[&crate::brand::read::OBSERVER, &crate::brand::read::FILES],
+        fittings: crate::brand::read::OBSERVER_FIT,
+    }],
+    sessions: Sessions::Apart,
+    agents: None,
+    quota: &[],
+};
+
+/// MiMo Code, built on OpenCode: the observer only records its turns.
+pub static MIMO_CODE: Brand = Brand {
+    id: "mimocode",
+    name: "MiMo Code",
+    engines: &[Engine {
+        kind: Kind::Cli,
+        id: "mimocode",
+        name: "MiMo Code",
+        found: &super::MIMO_CODE_DISCOVERY,
+        ways: &[&crate::brand::read::OBSERVER, &crate::brand::read::FILES],
+        fittings: crate::brand::read::OBSERVER_FIT,
+    }],
+    sessions: Sessions::Apart,
+    agents: None,
+    quota: &[],
+};
+
+/// TeleAgent, a desktop app Agent HUD only reads.
+pub static TELEAGENT: Brand = Brand {
+    id: "teleagent",
+    name: "TeleAgent",
+    engines: &[Engine {
+        kind: Kind::Desktop,
+        id: "teleagent",
+        name: "TeleAgent",
+        found: &super::TELEAGENT_DISCOVERY,
+        ways: &[&crate::brand::read::FILES],
+        fittings: &[],
+    }],
+    sessions: Sessions::Apart,
+    agents: None,
+    quota: &[],
+};

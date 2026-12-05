@@ -86,16 +86,6 @@ const builtInPages = (
     group: "agents",
   },
   {
-    // The Agents page as it was, to compare with while agents move to
-    // Messages and Quota one at a time; it goes when the last has moved.
-    id: "agents",
-    label: t("Earlier settings"),
-    icon: Puzzle,
-    color: "#8e8e93",
-    description: t("Which agents Agent HUD follows, and their accounts."),
-    group: "agents",
-  },
-  {
     // What paired phones read: quota and token usage, never sessions.
     id: "local-network",
     label: t("Local Network"),
