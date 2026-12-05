@@ -10,6 +10,7 @@
 mod agents;
 mod events;
 mod link;
+mod lock;
 mod serve;
 #[cfg(test)]
 mod tests;

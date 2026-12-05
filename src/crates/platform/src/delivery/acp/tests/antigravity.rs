@@ -119,7 +119,9 @@ fn its_server_is_run_with_a_data_folder_of_its_own() {
     assert_eq!(command.oldest.as_deref(), Some("1.5.22"));
     // It stays up half an hour after its last order; Kimi's, as before.
     assert_eq!(command.grace_ms, Some(30 * 60 * 1_000));
-    let lock = fixture.home().join(".gemini/antigravity-agent-hud/agent-hud.lock");
+    let lock = fixture
+        .home()
+        .join(".gemini/antigravity-agent-hud/agent-hud.lock");
     assert_eq!(command.lock, Some(lock));
     let kimi = AcpDriver::with_helper(
         Requests::default(),
