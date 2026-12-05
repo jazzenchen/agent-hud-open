@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 mod cascade_config;
+mod command_line;
 mod model_list;
 mod picker;
 pub(super) use model_list::models;
@@ -48,6 +49,9 @@ impl AntigravityTransport for NativeAntigravityTransport {
         let cascade_id = super::antigravity_cascade_id(&target.session_id);
         if !valid_uuid(cascade_id) {
             return Err(Failure::InvalidInput("Antigravity session identity".into()));
+        }
+        if command_line::only_its(cascade_id) {
+            return Err(Failure::Unsupported(command_line::WHY.into()));
         }
         let message_id = format!("agent-hud:{}", request.request_id);
         match request.operation {

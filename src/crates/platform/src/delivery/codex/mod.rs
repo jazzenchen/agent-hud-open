@@ -31,14 +31,17 @@ pub trait CodexTransport: Send + Sync {
         request: &SendRequest,
         timeout: Duration,
     ) -> Result<Receipt>;
-    /// Whether something that takes a steer answers in `data` now. A
-    /// fixture always does.
+    /// Whether something that takes a steer answers in `data` now.
     fn steer_owner(&self, _data: &Path) -> bool {
         true
     }
     /// Whether a message to `thread` may name a model, thinking and permission
     /// level now: a terminal's Codex has it loaded. A fixture never does.
     fn takes_choices(&self, _data: &Path, _thread: &str) -> bool {
+        false
+    }
+    /// Runs what Codex keeps queued after a stopped turn (`release.rs`).
+    fn release_queue(&self, _data: &Path, _thread: &str) -> bool {
         false
     }
 }
@@ -63,6 +66,9 @@ impl CodexTransport for NativeCodexTransport {
     }
     fn takes_choices(&self, data: &Path, thread: &str) -> bool {
         transport::takes_choices(data, thread)
+    }
+    fn release_queue(&self, data: &Path, thread: &str) -> bool {
+        transport::release_queue(data, thread)
     }
 }
 

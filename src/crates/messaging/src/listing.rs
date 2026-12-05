@@ -70,11 +70,18 @@ impl Messaging {
         json!({"sessions":rows,"startFolders":starts,"passLimit":self.preferences.limit,"sendsAs":if self.preferences.as_user {"user"} else {"labelled"}})
     }
 
+    /// Whether `client` takes a message into a turn in progress at all
+    /// (`Provider::takes_steer`).
+    pub(crate) fn takes_steer(&self, client: &str, _id: &str) -> bool {
+        Provider::parse(client).is_some_and(Provider::takes_steer)
+    }
+
     /// Whether a message sent with `delivery: steer` would go into a turn of
     /// `id` in progress now: only a client that takes one
     /// (`Provider::takes_steer`), while a turn runs and waits on nothing, in
     /// a Codex that has the thread open and whose desktop app (or CLI daemon)
-    /// answers, or a DeepSeek Harness session whose
+    /// answers, an Antigravity session while its language server's switch is
+    /// on, or a DeepSeek Harness session whose
     /// plugin checked in and is new enough to take one. Read from the
     /// snapshot, so a send still finds out for itself (a headless Harness,
     /// for one, refuses it then).
@@ -104,6 +111,7 @@ impl Messaging {
                     true
                 }
             }
+            Provider::Antigravity => self.clients.antigravity_takes_steer(id),
             _ => {
                 self.preferences.deepseek
                     && loaded.contains(id)

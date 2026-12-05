@@ -5,6 +5,7 @@
 //! prompt, with no tokens. Each build's credits are read from its own local
 //! `storage.json` sign-in (`iCubeAuthInfo`), or from trae.ai / trae.cn (`account.rs`).
 pub mod account;
+pub mod brand;
 mod hooks;
 pub mod process;
 

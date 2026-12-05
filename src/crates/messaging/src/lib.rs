@@ -29,6 +29,7 @@ mod outcome;
 mod pass;
 mod pick_up;
 mod preferences;
+mod release;
 mod send;
 mod sender_commit;
 mod sent;

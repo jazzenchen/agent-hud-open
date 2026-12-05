@@ -19,7 +19,29 @@ pub struct Way {
     pub switch: Option<&'static Switch>,
     /// It serves only the sessions Agent HUD started through it.
     pub own: bool,
+    /// Whether a session started this way asks before it acts.
+    pub asks: Asks,
 }
+
+/// Whether a session a way starts asks the person before it acts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Asks {
+    /// As the client's own settings say: the way carries no such choice.
+    Own,
+    /// As Agent HUD tells it at the start: it asks where the person has
+    /// "sessions Agent HUD starts ask first" on, and goes by the client's
+    /// own settings where they have it off (`STARTS_ASK`).
+    Told,
+    /// Always: the way has every request shown, whatever is set.
+    Always,
+}
+
+/// The setting for sessions Agent HUD starts: they ask before they act, on
+/// unless the person turned it off. It holds for every agent, where the
+/// way a session starts carries it (`Asks::Told`); a start that names a
+/// permission level of its own keeps that.
+pub const STARTS_ASK: &str = "startsAsk";
 
 /// What a way is made of. Its id names the way in a receipt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
@@ -140,7 +162,12 @@ impl Way {
             oldest: None,
             switch: None,
             own: false,
+            asks: Asks::Own,
         }
+    }
+    pub const fn asks(mut self, asks: Asks) -> Self {
+        self.asks = asks;
+        self
     }
     pub const fn on(mut self, os: &'static [Os]) -> Self {
         self.os = os;

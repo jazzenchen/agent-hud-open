@@ -139,7 +139,7 @@ impl Messaging {
         // sender's turn waits for it), and a session waiting on
         // an approval or a question would not read one until it is answered.
         if steer {
-            if !Provider::parse(client).is_some_and(Provider::takes_steer) {
+            if !self.takes_steer(client, to) {
                 return Ok(refused_as(
                     reason::UNSUPPORTED,
                     &words::steer_unsupported(language, client),

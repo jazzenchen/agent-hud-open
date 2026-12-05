@@ -77,6 +77,11 @@ export interface BrandRow {
   agents: BrandSwitch | null;
   /** Whether other agents may message it now. */
   takesAgents: boolean;
+  /** Whether a session Agent HUD starts for it now asks before it acts, by
+   * the way a new session takes: "told" follows the setting `startsAsk`,
+   * "always" asks whatever is set, "own" goes by the client's own settings;
+   * null where Agent HUD starts none here. */
+  startsAsk: "own" | "told" | "always" | null;
   fittings: BrandFitting[];
   /** The account readers whose readings are its quota. */
   quota: string[];

@@ -52,8 +52,21 @@ impl LocalClients {
                 // Its ACP server takes words alone, into what it started.
                 capability.supported = self.sends_to_started(capability.provider);
                 capability.operations = vec![Operation::Automatic];
-                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a turn is not stopped or steered this way.".into();
+                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a second prompt goes into a turn it runs.".into();
             }
+            // Stopping and steering a turn are offered as the agent's brand
+            // says for this system and the switches that are on.
+            let brand_says = |operation| super::way::offered(self, capability.provider, operation);
+            for operation in [Operation::Steer, Operation::Interrupt] {
+                let (Some(offered), true) = (brand_says(operation), capability.supported) else {
+                    continue;
+                };
+                capability.operations.retain(|one| *one != operation);
+                if offered {
+                    capability.operations.push(operation);
+                }
+            }
+            capability.operations.sort_by_key(|one| *one as u8);
         }
         capabilities
     }
@@ -107,6 +120,22 @@ impl LocalClients {
     /// listens on its owner socket (#178).
     pub fn codex_takes_steer(&self) -> bool {
         self.codex.steer_owner(&self.paths.codex_data)
+    }
+    /// Runs the next message Codex keeps queued for `thread`, whose last
+    /// turn was stopped; false where nothing was started.
+    pub fn codex_release_queue(&self, thread: &str) -> bool {
+        valid_uuid(thread) && self.codex.release_queue(&self.paths.codex_data, thread)
+    }
+    /// Whether a message goes into a turn in progress of Antigravity session
+    /// `session_id`: a session of Agent HUD's own agy server takes a second
+    /// prompt while a turn Agent HUD sent runs there; one of the apps' goes
+    /// through the language server, while the person has its switch on.
+    pub fn antigravity_takes_steer(&self, session_id: &str) -> bool {
+        let provider = Provider::Antigravity;
+        if self.to_server(provider, session_id) {
+            return self.acp_running(provider, session_id);
+        }
+        super::way::offered(self, provider, Operation::Steer) == Some(true)
     }
     /// Whether DeepSeek Harness session `session_id` runs a plugin that takes
     /// a steer; an older one refuses it until Harness restarts.

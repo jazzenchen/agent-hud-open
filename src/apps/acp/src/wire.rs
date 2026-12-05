@@ -44,6 +44,16 @@ pub enum Order {
         folder: PathBuf,
         text: String,
     },
+    /// `text` into the turn Agent HUD sent that runs in `session`, which is
+    /// open: a second prompt, which an agent that takes one goes on with in
+    /// place of the first (Antigravity). Replied to once the agent took it;
+    /// `Failed` where no such turn runs.
+    Steer {
+        id: u64,
+        command: AgentCommand,
+        session: String,
+        text: String,
+    },
     /// The app waits no longer for the order `id`, which gets its reply at
     /// once. `Failed` when its words had not left for the agent, or it had
     /// turned them down: they never leave again. `Uncertain` otherwise.

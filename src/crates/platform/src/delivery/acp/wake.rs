@@ -277,9 +277,7 @@ impl LocalClients {
             };
         }
         if request.operation == Operation::Steer {
-            return Err(Failure::Unsupported(format!(
-                "Agent HUD cannot steer a turn of {name} yet"
-            )));
+            return super::steer::second_prompt(acp, request, name, receipt);
         }
         if request.model.is_some() {
             return Err(Failure::Unsupported(format!(

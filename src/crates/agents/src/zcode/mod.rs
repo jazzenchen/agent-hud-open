@@ -3,6 +3,7 @@
 //! by `transcript` and `conversation`, and its plan balance in
 //! `~/.zcode/v2/credentials.json` (`account`).
 pub mod account;
+pub mod brand;
 pub mod conversation;
 #[cfg(test)]
 mod fixtures;

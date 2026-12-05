@@ -26,6 +26,25 @@ pub const OS: Os = crate::os::OS;
 /// as `agents::allowed` reads them.
 static SAVED: RwLock<Value> = RwLock::new(Value::Null);
 
+/// Whether sessions Agent HUD starts ask before they act
+/// (`model::STARTS_ASK`), once the saved setting was read: nothing is told
+/// to a client before that.
+static STARTS_ASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Takes the saved setting for sessions Agent HUD starts: on unless the
+/// person turned it off.
+pub fn follow_starts_ask(saved: &Value) {
+    STARTS_ASK.store(
+        saved != &Value::Bool(false),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+/// Whether a session Agent HUD starts is told to ask before it acts.
+pub fn starts_ask() -> bool {
+    STARTS_ASK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Takes the saved switches (`brand::SWITCHES`: a switch's id to on or
 /// off) and the earlier switch for messages between agents
 /// (`agents::EARLIER`).
@@ -63,11 +82,10 @@ pub fn agent_of(client: &str) -> &str {
 /// starts a session. None for an agent with no brand yet.
 pub fn takes_the_persons_words(agent: &str) -> Option<bool> {
     let brand = model::by_id(agent)?;
-    // Kimi Code's KAP server is left out: whether the person's own window
-    // wakes and starts Kimi Code through it is not decided (it never did).
+    // Kimi Code is among them, through its KAP server (owner, 2026-12-06).
     let does = |can: &Can| {
         let mut ways = brand.engines.iter().flat_map(|engine| engine.ways(*can));
-        ways.any(|way| way.runs_on(OS) && way.means != model::Means::Kap)
+        ways.any(|way| way.runs_on(OS))
     };
     Some([Can::TurnEnd, Can::Idle, Can::Start].iter().all(does))
 }
