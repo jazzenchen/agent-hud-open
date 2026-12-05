@@ -137,6 +137,7 @@
   "Antigravity CLI status-line callbacks are unavailable on this system; settings were not changed.": "此系统暂不支持 Antigravity CLI 状态栏回调，设置未作改动。",
   "Antigravity delivers the message through its running local service when sent.": "发送时会通过正在运行的 Antigravity 本地服务送达。",
   "Antigravity takes the message only if Agent HUD started this session through agy acp.": "只有 Agent HUD 通过 agy acp 启动的会话，Antigravity 才会接收这条消息。",
+  "See {{name}}": "见 {{name}}",
   "{{name}} did not say which version it is. Agent HUD drives {{oldest}} and later: update it, then try again.": "{{name}} 没有报告自己的版本。Agent HUD 支持 {{oldest}} 及更高版本：请更新后重试。",
   "{{name}} {{version}} is older than {{oldest}}, the oldest Agent HUD drives: update it, then try again.": "{{name}} {{version}} 低于 Agent HUD 支持的最低版本 {{oldest}}：请更新后重试。",
   "{{name}} was not found": "未找到 {{name}}",

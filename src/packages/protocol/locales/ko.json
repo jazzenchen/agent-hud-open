@@ -137,6 +137,7 @@
   "Antigravity CLI status-line callbacks are unavailable on this system; settings were not changed.": "이 시스템에서는 Antigravity CLI 상태 표시줄 콜백을 사용할 수 없어 설정을 변경하지 않았습니다.",
   "Antigravity delivers the message through its running local service when sent.": "보낼 때 Antigravity가 실행 중인 로컬 서비스를 통해 메시지를 전달합니다.",
   "Antigravity takes the message only if Agent HUD started this session through agy acp.": "Agent HUD가 agy acp로 이 세션을 시작한 경우에만 Antigravity가 메시지를 받습니다.",
+  "See {{name}}": "{{name}} 참조",
   "{{name}} did not say which version it is. Agent HUD drives {{oldest}} and later: update it, then try again.": "{{name}}이(가) 버전을 알려 주지 않았습니다. Agent HUD는 {{oldest}} 이상을 지원합니다. 업데이트한 후 다시 시도하세요.",
   "{{name}} {{version}} is older than {{oldest}}, the oldest Agent HUD drives: update it, then try again.": "{{name}} {{version}}은(는) Agent HUD가 지원하는 가장 오래된 버전인 {{oldest}}보다 오래되었습니다. 업데이트한 후 다시 시도하세요.",
   "{{name}} was not found": "{{name}}을(를) 찾을 수 없습니다",

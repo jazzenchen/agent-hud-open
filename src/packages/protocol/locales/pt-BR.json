@@ -138,6 +138,7 @@
   "Antigravity CLI status-line callbacks are unavailable on this system; settings were not changed.": "Os callbacks da linha de status do Antigravity CLI não estão disponíveis neste sistema; os ajustes não foram alterados.",
   "Antigravity delivers the message through its running local service when sent.": "O Antigravity entrega a mensagem pelo serviço local em execução no momento do envio.",
   "Antigravity takes the message only if Agent HUD started this session through agy acp.": "O Antigravity só aceita a mensagem se o Agent HUD tiver iniciado esta sessão pelo agy acp.",
+  "See {{name}}": "Ver {{name}}",
   "{{name}} did not say which version it is. Agent HUD drives {{oldest}} and later: update it, then try again.": "O {{name}} não informou sua versão. O Agent HUD funciona com a versão {{oldest}} e posteriores: atualize-o e tente novamente.",
   "{{name}} {{version}} is older than {{oldest}}, the oldest Agent HUD drives: update it, then try again.": "O {{name}} {{version}} é anterior à {{oldest}}, a versão mais antiga com a qual o Agent HUD funciona: atualize-o e tente novamente.",
   "{{name}} was not found": "{{name}} não foi encontrado",
