@@ -203,7 +203,12 @@ impl LocalClients {
                 (DeliveryState::Uncertain, Some(reason))
             }
             Err(AcpError::InUse(_)) => back(IN_USE.into()),
-            Err(AcpError::Unsupported(words) | AcpError::Failed(words)) => back(words),
+            Err(
+                AcpError::Unsupported(words)
+                | AcpError::Failed(words)
+                | AcpError::Old(words)
+                | AcpError::SignedOut(words),
+            ) => back(words),
         };
         attempt.receipt.state = state;
         attempt.receipt.reason = reason;
@@ -245,7 +250,10 @@ impl LocalClients {
         let absent = || Failure::Unavailable(format!("Agent HUD does not drive {name} here"));
         let acp = self.acp.as_ref().ok_or_else(absent)?;
         if !self.sends_to_started(request.provider) {
-            return Err(absent());
+            // Why not, where there is a reason the person can act on: the
+            // server is too old, or Agent HUD's helper is not there.
+            let why = acp.why_not(request.provider).map(Failure::Unavailable);
+            return Err(why.unwrap_or_else(absent));
         }
         if request.operation == Operation::Interrupt {
             // The server ends the turn at once, and with it the commands it
@@ -292,8 +300,10 @@ impl LocalClients {
                 ..receipt.clone()
             }),
             Err(AcpError::Uncertain(_)) => Err(Failure::AcceptanceUncertain),
-            Err(AcpError::Unsupported(words)) => Err(Failure::Unsupported(words)),
-            Err(AcpError::InUse(words) | AcpError::Failed(words)) => {
+            Err(AcpError::Unsupported(words) | AcpError::Old(words)) => {
+                Err(Failure::Unsupported(words))
+            }
+            Err(AcpError::InUse(words) | AcpError::Failed(words) | AcpError::SignedOut(words)) => {
                 Err(Failure::Unavailable(words))
             }
         }

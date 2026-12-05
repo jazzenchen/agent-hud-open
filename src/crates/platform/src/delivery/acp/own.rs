@@ -100,27 +100,91 @@ impl AcpDriver {
     }
 }
 
-/// What the protocol's own error for a server with no sign-in says
-/// (`auth_required`), in lower case.
-const SIGN_IN_ASKED: &str = "authentication required";
+/// A command line's file and when it was last changed, by which one that
+/// was refused is told from the one an update put in its place.
+pub(super) type Stamp = (PathBuf, Option<std::time::SystemTime>);
 
-/// `error`, or, where it is the server asking for a sign-in it keeps apart
-/// from its command line's (`agents::acp::Acp::sign_in`), how the person
-/// gives it one. Nothing was taken either way.
-pub(super) fn signed_out(provider: Provider, error: AcpError) -> AcpError {
-    let AcpError::Failed(words) = &error else {
-        return error;
-    };
-    let told = defined(provider.as_str()).and_then(|(agent, acp)| {
-        let program = agent.program?;
-        let arguments = acp.sign_in?.join(" ");
-        Some(format!(
-            "{} is not signed in for the sessions Agent HUD starts. Run `{program} {arguments}` in a terminal, sign in, then try again.",
+fn stamp(executable: &Path) -> Stamp {
+    let changed = std::fs::metadata(executable).and_then(|file| file.modified());
+    (executable.to_owned(), changed.ok())
+}
+
+impl AcpDriver {
+    /// `error` as the person is told it. A server that asks for a sign-in
+    /// it keeps apart from its command line's (`agents::acp::Acp::sign_in`)
+    /// is how the person gives it one; one older than is driven
+    /// (`Acp::oldest`) is that, and is remembered, so that it is not
+    /// started again until its file changes. Nothing was taken either way.
+    pub(super) fn told(&self, provider: Provider, error: AcpError) -> AcpError {
+        let Some((agent, acp)) = defined(provider.as_str()) else {
+            return error;
+        };
+        match error {
+            AcpError::SignedOut(words) => {
+                let run = agent.program.zip(acp.sign_in).map(|(program, arguments)| {
+                    format!(
+                        "{} is not signed in for the sessions Agent HUD starts. Run `{program} {}` in a terminal, sign in, then try again.",
+                        acp.name,
+                        arguments.join(" ")
+                    )
+                });
+                AcpError::Failed(run.unwrap_or(words))
+            }
+            AcpError::Old(version) => {
+                if let Some(command) = self.command(provider) {
+                    let refused = stamp(&command.executable);
+                    self.old().insert(provider, (refused, version.clone()));
+                }
+                AcpError::Unsupported(old(acp, &version))
+            }
+            error => error,
+        }
+    }
+
+    fn old(&self) -> std::sync::MutexGuard<'_, super::Old> {
+        self.old.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The version `provider`'s server named when it was refused as older
+    /// than is driven, while its command line is still that file.
+    pub(super) fn refused_as_old(&self, provider: Provider) -> Option<String> {
+        let command = self.command(provider)?;
+        let old = self.old();
+        let (refused, version) = old.get(&provider)?;
+        (*refused == stamp(&command.executable)).then(|| version.clone())
+    }
+
+    pub(crate) fn is_old(&self, provider: Provider) -> bool {
+        self.refused_as_old(provider).is_some()
+    }
+
+    /// Why `provider` cannot be driven now, for the person: its server is
+    /// older than is driven, its command line is not there, or Agent HUD's
+    /// helper is not. None while it can.
+    pub(crate) fn why_not(&self, provider: Provider) -> Option<String> {
+        let (_, acp) = self.driven(provider)?;
+        if let Some(version) = self.refused_as_old(provider) {
+            return Some(old(acp, &version));
+        }
+        match self.command(provider) {
+            None => Some(format!("{} was not found", acp.name)),
+            Some(_) => self.acp.off(),
+        }
+    }
+}
+
+/// That a server which named itself `version`, or not at all, is older
+/// than Agent HUD drives.
+fn old(acp: &agent_hud_agents::acp::Acp, version: &str) -> String {
+    let oldest = acp.oldest.unwrap_or_default();
+    match version.is_empty() {
+        true => format!(
+            "{} did not say which version it is. Agent HUD drives {oldest} and later: update it, then try again.",
             acp.name
-        ))
-    });
-    match told {
-        Some(told) if words.to_lowercase().contains(SIGN_IN_ASKED) => AcpError::Failed(told),
-        _ => error,
+        ),
+        false => format!(
+            "{} {version} is older than {oldest}, the oldest Agent HUD drives: update it, then try again.",
+            acp.name
+        ),
     }
 }

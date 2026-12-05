@@ -252,7 +252,7 @@ fn a_server_that_asks_for_a_sign_in_says_how_to_sign_in() {
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers::default());
     let words = "Authentication required".to_owned();
-    fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));
+    fake.refuse(CONVERSATION, crate::acp::AcpError::SignedOut(words));
     let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
     let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
     let reason = sent.reason.unwrap();
@@ -408,6 +408,53 @@ fn a_turn_is_stopped_and_what_waited_for_it_never_goes() {
     assert_eq!(lost.state, DeliveryState::Failed);
     assert!(lost.reason.unwrap().contains("was stopped"));
     clients.stop();
+}
+
+/// A server older than is driven was told nothing: the start goes on as a
+/// headless run, the server is not started again while its command line is
+/// that file, and a message says why it cannot go.
+#[test]
+fn a_server_too_old_leaves_the_start_to_the_headless_run_and_is_not_tried_again() {
+    let fixture = StartFixture::new();
+    let init = json!({"event":"init","conversation_id":CONVERSATION,"init":{"cwd":"/p"}});
+    *fixture.fake.prints.lock().unwrap() = format!("{init}\n");
+    let fake = Fake::new(Offers::default());
+    fake.refuse("session_1", crate::acp::AcpError::Old("1.5.20".into()));
+    let acp = driver(&fixture, &fake);
+    let on = Access::with_route(Some(&AGY));
+    let starts = starts(&fixture, Some(acp.clone()), on);
+    let request = |id: &str| StartRequest {
+        provider: Provider::Antigravity,
+        request_id: id.into(),
+        ..fixture.request()
+    };
+    let receipt = starts
+        .start(request("00000000-0000-4000-8000-0000000000a1"))
+        .unwrap();
+    assert_eq!(
+        receipt.session_id.as_deref(),
+        Some(CONVERSATION),
+        "{:?}",
+        receipt.reason
+    );
+    assert_eq!(fixture.fake.launches().len(), 1);
+    assert_eq!(fake.count("new session_1"), 1);
+    assert!(acp.is_old(Provider::Antigravity) && !acp.ready(Provider::Antigravity));
+    // The next start does not ask the server at all.
+    let again = starts
+        .start(request("00000000-0000-4000-8000-0000000000a2"))
+        .unwrap();
+    assert_eq!(again.session_id.as_deref(), Some(CONVERSATION));
+    assert_eq!(fake.count("new session_1") + fake.count("new session_2"), 1);
+    let why = acp.why_not(Provider::Antigravity).unwrap();
+    assert!(
+        why.starts_with("Antigravity CLI 1.5.20 is older than 1.5.22"),
+        "{why}"
+    );
+    let clients = clients(&fixture, &fake, on).with_acp(Some(acp));
+    let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Failed);
+    assert!(sent.reason.unwrap().contains("is older than 1.5.22"));
 }
 
 fn ask(call: &str) -> PermissionAsk {

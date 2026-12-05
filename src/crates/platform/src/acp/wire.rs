@@ -193,6 +193,14 @@ pub enum AcpError {
     /// Nobody can tell whether the agent took it: its words may have left,
     /// and no answer came. It must not be sent again.
     Uncertain(String),
+    /// The agent's server is older than its command asks for: the version
+    /// it named itself by, or nothing where it named none. It was told
+    /// nothing after `initialize`.
+    Old(String),
+    /// The agent asks for a sign-in, by the protocol's own error for that
+    /// (`auth_required`, -32000) or its words; the agent's words. It took
+    /// nothing.
+    SignedOut(String),
 }
 
 /// A tool call the agent wants the person to allow or refuse.

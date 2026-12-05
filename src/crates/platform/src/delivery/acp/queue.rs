@@ -43,6 +43,7 @@ impl AcpDriver {
         let acp = Arc::downgrade(&self.acp);
         let (config, executable) = (self.config.clone(), self.executable.clone());
         let (kept, waiting) = (self.kept.clone(), self.waiting.clone());
+        let old = self.old.clone();
         self.acp.on_idle(Arc::new(move |client, session| {
             let (Some(acp), Some(provider)) = (acp.upgrade(), Provider::parse(client)) else {
                 return;
@@ -53,6 +54,7 @@ impl AcpDriver {
                 executable: executable.clone(),
                 kept: kept.clone(),
                 waiting: waiting.clone(),
+                old: old.clone(),
             };
             driver.send_next(provider, session);
         }));

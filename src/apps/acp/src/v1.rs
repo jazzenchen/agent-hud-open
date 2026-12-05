@@ -230,7 +230,7 @@ impl turns::Peer for Peer {
         let make = schema::NewSessionRequest::new(folder);
         match self.cx.send_request(make).block_task().await {
             Ok(made) => Ok(made.session_id.to_string()),
-            Err(error) => Err(AcpError::Failed(error.to_string())),
+            Err(error) => Err(turns::refusal(error)),
         }
     }
 

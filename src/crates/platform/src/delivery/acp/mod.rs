@@ -49,7 +49,12 @@ pub struct AcpDriver {
     kept: Arc<Mutex<Option<PathBuf>>>,
     /// The messages that wait for a turn of Agent HUD's to end (`queue`).
     waiting: queue::Waiting,
+    /// The servers refused as older than is driven (`own`).
+    old: Arc<Mutex<Old>>,
 }
+
+/// Each refused server's command line, and the version it named.
+type Old = std::collections::HashMap<Provider, (own::Stamp, String)>;
 
 /// An agent with its definition for ACP, and its id for `Provider`s.
 type Driven = (&'static Agent, &'static agent_hud_agents::acp::Acp);
@@ -92,6 +97,7 @@ impl AcpDriver {
             executable,
             kept: Arc::default(),
             waiting: queue::Waiting::default(),
+            old: Arc::default(),
         };
         driver.send_when_idle();
         driver
@@ -141,7 +147,9 @@ impl AcpDriver {
     /// Whether `provider` can be driven now: its command line is there, and
     /// so is Agent HUD's ACP helper.
     pub(crate) fn ready(&self, provider: Provider) -> bool {
-        self.command(provider).is_some() && self.acp.off().is_none()
+        self.command(provider).is_some()
+            && self.acp.off().is_none()
+            && self.refused_as_old(provider).is_none()
     }
 
     /// Why `provider` cannot be driven though its command line is there, for
@@ -168,7 +176,7 @@ impl AcpDriver {
         no_command(text)?;
         let session = (acp.server_session)(session);
         let sent = self.acp.send(&command, session, folder, text);
-        sent.map_err(|error| own::signed_out(provider, error))
+        sent.map_err(|error| self.told(provider, error))
     }
 
     /// A new session in `folder` with `text` as its first prompt, what
@@ -190,7 +198,7 @@ impl AcpDriver {
         };
         let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
         let started = self.acp.start(&command, folder, text, &options);
-        let session = started.map_err(|error| own::signed_out(provider, error))?;
+        let session = started.map_err(|error| self.told(provider, error))?;
         self.started(provider, &session, folder);
         Ok((acp.session)(&session))
     }
@@ -229,6 +237,8 @@ fn no_command(text: &str) -> Result<(), AcpError> {
 fn words(error: AcpError) -> String {
     match error {
         AcpError::InUse(words)
+        | AcpError::Old(words)
+        | AcpError::SignedOut(words)
         | AcpError::Unsupported(words)
         | AcpError::Failed(words)
         | AcpError::Uncertain(words) => words,

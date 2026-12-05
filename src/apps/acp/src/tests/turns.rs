@@ -1,7 +1,7 @@
 //! One order from start to end: when its session is open, when it counts as
 //! taken, and what the agent's errors make of it.
 use super::*;
-use agent_client_protocol::{v1::schema as s, Error};
+use agent_client_protocol::{v1::schema as s, Error, ErrorCode};
 
 const STALE: &str =
     "Session was updated by another client. Close and reopen the session, then retry.";
@@ -325,7 +325,9 @@ fn a_session_in_use_says_so_in_the_agents_words() {
 #[test]
 fn an_error_before_the_prompt_was_taken_is_a_refusal_only_when_it_says_so() {
     let port = json!({ "details": "listen EADDRINUSE: address already in use :::3000" });
-    let refused = [-32600, -32601, -32602, -32000];
+    // The protocol's own error for a missing sign-in is told as that
+    // (`an_agent_that_asks_for_a_sign_in_is_told_from_one_that_failed`).
+    let refused = [-32600, -32601, -32602];
     let unclear = [-32603, -32700, -32800, -32002, -32050];
     let errors = (refused
         .map(|code| (Error::new(code, "No"), true))
@@ -619,12 +621,10 @@ fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
             assert_eq!(started, Ok(Some("session_1".into())), "{version:?}");
             assert_eq!(sent, Ok(None), "{version:?}");
         } else {
-            for refused in [started, sent] {
-                let Err(AcpError::Unsupported(words)) = &refused else {
-                    panic!("{version:?}: {refused:?}");
-                };
-                assert!(words.contains("1.5.22"), "{words}");
-            }
+            // It is told which version the server named, if any.
+            let old = Err(AcpError::Old(version.unwrap_or_default().to_owned()));
+            assert_eq!(started, old, "{version:?}");
+            assert_eq!(sent, old, "{version:?}");
             assert_eq!(asked(&fake), [] as [&str; 0], "{version:?}");
         }
         app.stop().unwrap();
@@ -712,4 +712,28 @@ fn a_running_turn_is_cancelled_and_no_other() {
     until("the cancel", || fake.count("cancel session_old") == 1);
     assert_eq!(fake.count("cancel session_other"), 0);
     app.stop().unwrap();
+}
+
+/// An agent that asks for a sign-in took nothing, and is told from one that
+/// failed: by the protocol's code for it, whatever it says, and by its
+/// words under another code.
+#[test]
+fn an_agent_that_asks_for_a_sign_in_is_told_from_one_that_failed() {
+    for (error, asked) in [
+        (Error::new(-32000, "Sign in first"), true),
+        (Error::new(-32603, "Authentication required"), true),
+        (Error::new(-32603, "No such session"), false),
+    ] {
+        for what in ["open", "prompt"] {
+            let fake = agent(false);
+            let app = drive(&fake, LONG);
+            fake.refuse(what, [error.clone()]);
+            let refused = app.send("session_old", "hi");
+            // A prompt turned down with another code may have been taken.
+            let signed_out = matches!(refused, Err(AcpError::SignedOut(_)));
+            let expected = asked && (what == "open" || error.code == ErrorCode::AUTH_REQUIRED);
+            assert_eq!(signed_out, expected, "{what}: {refused:?}");
+            app.stop().unwrap();
+        }
+    }
 }

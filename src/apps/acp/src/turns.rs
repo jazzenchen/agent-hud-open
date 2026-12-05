@@ -195,16 +195,10 @@ pub fn too_old(command: &AgentCommand, version: Option<&str>) -> Option<AcpError
             .collect()
     };
     let wanted = numbers(oldest)?;
-    match version.and_then(|version| Some((version, numbers(version)?))) {
-        Some((_, found)) if found >= wanted => None,
-        Some((version, _)) => Some(AcpError::Unsupported(format!(
-            "{} {version} is older than {oldest}, the oldest Agent HUD drives",
-            command.client
-        ))),
-        None => Some(AcpError::Unsupported(format!(
-            "{} did not say which version it is; Agent HUD drives {oldest} and later",
-            command.client
-        ))),
+    match version {
+        Some(version) if numbers(version).is_some_and(|found| found >= wanted) => None,
+        Some(version) => Some(AcpError::Old(version.to_owned())),
+        None => Some(AcpError::Old(String::new())),
     }
 }
 
@@ -252,12 +246,27 @@ fn says(error: &Error, mark: &ErrorMark) -> bool {
         || texts.into_iter().flatten().any(told)
 }
 
+/// What the protocol's own error for an agent with no sign-in says, in
+/// lower case: an agent may say it with another code.
+const SIGN_IN_ASKED: &str = "authentication required";
+
+/// An error of an agent that took nothing: that it asks for a sign-in, by
+/// the protocol's code for it or by its words, or that it failed.
+pub fn refusal(error: Error) -> AcpError {
+    let asked = error.code == ErrorCode::AUTH_REQUIRED
+        || error.message.to_lowercase().contains(SIGN_IN_ASKED);
+    match asked {
+        true => AcpError::SignedOut(error.to_string()),
+        false => AcpError::Failed(error.to_string()),
+    }
+}
+
 /// An error opening a session, before any words were sent.
 pub fn open_error(command: &AgentCommand, error: Error) -> AcpError {
     if says(&error, &command.in_use) {
         AcpError::InUse(error.to_string())
     } else {
-        AcpError::Failed(error.to_string())
+        refusal(error)
     }
 }
 
@@ -275,6 +284,8 @@ fn prompt_error(command: &AgentCommand, error: Error) -> AcpError {
     ];
     if says(&error, &command.in_use) {
         AcpError::InUse(words)
+    } else if error.code == ErrorCode::AUTH_REQUIRED {
+        refusal(error)
     } else if says(&error, &command.stale) || refused.contains(&error.code) {
         AcpError::Failed(words)
     } else {
