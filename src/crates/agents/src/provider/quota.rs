@@ -121,6 +121,25 @@ pub enum WindowKind {
 }
 
 impl WindowKind {
+    /// The kind of the window a reader's row describes; `Other` where it
+    /// states no length.
+    pub fn of_row(row: &Value) -> Self {
+        row["windowDurationSeconds"]
+            .as_f64()
+            .filter(|seconds| *seconds > 0.0)
+            .map_or(Self::Other, |seconds| {
+                Self::of_seconds(seconds.round() as u64)
+            })
+    }
+    /// The kind as rows name it (`windowKind`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::FiveHours => "fiveHours",
+            Self::Week => "week",
+            Self::Month => "month",
+            Self::Other => "other",
+        }
+    }
     pub fn of_seconds(seconds: u64) -> Self {
         const HOUR: u64 = 3600;
         const DAY: u64 = 24 * HOUR;

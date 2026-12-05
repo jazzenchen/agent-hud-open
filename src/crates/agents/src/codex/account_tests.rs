@@ -564,3 +564,6 @@ fn pi_and_codex_in_full_read_pis_sign_in() {
         .any(|path| path.starts_with("/u/.pi") && path.ends_with("auth.json")));
     assert_eq!(host.asked.borrow().len(), 1, "Pi's sign-in is asked");
 }
+
+#[path = "quota_ways_tests.rs"]
+mod one_way;

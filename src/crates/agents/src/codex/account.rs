@@ -7,16 +7,17 @@
 use super::hook_review;
 use super::limits::parse;
 use super::pi_usage::{read_pi, PI_ROUTE};
+use super::quota_ways::{CLI, PI, SESSIONS};
 use super::session_limits::with_sessions;
 use crate::account::{
-    append_notice, client_home_key, merge, read_by, variable, EngineStart, Host, Provider,
+    append_notice, client_home_key, merge, read_by, variable, ways, EngineStart, Host, Provider,
     QuotaReading, Reading, StatusPage, Unread,
 };
 use crate::l10n::tr;
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -24,6 +25,7 @@ use std::{
 /// sign-in.
 pub static PROVIDER: Provider = Provider {
     status: Some(&STATUS),
+    ways: &[&CLI, &SESSIONS, &PI],
     ..Provider::new("codex", read)
 };
 /// OpenAI's status page names Codex by its desktop home.
@@ -57,6 +59,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let pi = pi.map(|found| {
         found.map(|mut pi| {
             read_by(&mut pi, crate::pi::AGENT.id);
+            ways::mark(&mut pi, &PI);
             pi
         })
     });
@@ -77,6 +80,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         }
         (Ok(mut native), Err(error)) => {
             append_notice(&mut native, error.reason().to_owned());
+            ways::unread(&mut native, &PI, &error);
             Ok(native)
         }
         (Ok(native), _) => Ok(native),
@@ -86,6 +90,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             if executable.is_some() || !host.account_homes("codex").is_empty() {
                 append_notice(&mut pi, error.reason().to_owned());
             }
+            ways::unread(&mut pi, &CLI, &error);
             Ok(pi)
         }
         (Err(native), Err(pi)) => Err(Unread::combined(vec![native, pi]).expect("two failures")),
@@ -94,18 +99,34 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
 }
 
 /// `CODEX_HOME`, else `~/.codex`.
-fn default_home(host: &dyn Host) -> std::path::PathBuf {
+pub(super) fn default_home(host: &dyn Host) -> std::path::PathBuf {
     variable(host, "CODEX_HOME").unwrap_or_else(|| host.home().join(".codex"))
 }
 
-fn read_native(host: &dyn Host, executable: &Path) -> Result<Reading, Unread> {
-    let home = default_home(host);
+/// The default home, then each home added in Settings that is another one.
+pub(super) fn homes(host: &dyn Host) -> Vec<PathBuf> {
     let mut seen = HashSet::new();
-    let homes: Vec<_> = std::iter::once(home)
+    std::iter::once(default_home(host))
         .chain(host.account_homes("codex"))
         .map(|home| host.canonical(&home).unwrap_or(home))
         .filter(|home| seen.insert(home.clone()))
-        .collect();
+        .collect()
+}
+
+fn read_native(host: &dyn Host, executable: &Path) -> Result<Reading, Unread> {
+    over_homes(host, |home| {
+        with_sessions(host, home, read_home(host, executable, home))
+    })
+}
+
+/// Every home's reading as `read` makes it, merged: each notice and failure
+/// names its home where there is more than one, and the reading fails only
+/// when every home does.
+pub(super) fn over_homes(
+    host: &dyn Host,
+    read: impl Fn(&Path) -> Result<Reading, Unread>,
+) -> Result<Reading, Unread> {
+    let homes = homes(host);
     let mut reading = Reading::empty("codex");
     let mut succeeded = false;
     let mut failures = Vec::new();
@@ -118,7 +139,7 @@ fn read_native(host: &dyn Host, executable: &Path) -> Result<Reading, Unread> {
         } else {
             String::new()
         };
-        let notice = match with_sessions(host, home, read_home(host, executable, home)) {
+        let notice = match read(home) {
             Ok(mut account) => {
                 succeeded = true;
                 let notice = account.notice.take();
@@ -144,7 +165,11 @@ fn read_native(host: &dyn Host, executable: &Path) -> Result<Reading, Unread> {
     }
 }
 
-fn read_home(host: &dyn Host, executable: &Path, home: &Path) -> Result<Reading, Unread> {
+pub(super) fn read_home(
+    host: &dyn Host,
+    executable: &Path,
+    home: &Path,
+) -> Result<Reading, Unread> {
     let mut process = host.start_engine(&EngineStart {
         executable,
         args: &["app-server", "--listen", "stdio://"],

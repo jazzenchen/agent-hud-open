@@ -46,6 +46,7 @@ impl AccountService {
                 .insert("relay".into());
         }
         self.update_quota_levels(&snapshot["settings"][agents::account::quota_reading::SETTING]);
+        self.update_quota_sources(&snapshot["settings"]);
         self.update_routes(agents::access::route::all_on());
         let mut enabled: HashSet<String> = snapshot["providers"]
             .as_array()
@@ -190,6 +191,63 @@ impl AccountService {
             // A refresh asked for on the other route is not made on this one.
             state.asked.remove(&agent);
             state.force.insert(agent);
+        }
+        self.shared.wake.notify_all();
+    }
+
+    /// Takes the way chosen for each provider's quota (`ways::SETTING`) and
+    /// the providers whose accounts show as one (`together::SETTING`). A
+    /// provider whose way changed is read again at once, what the other way
+    /// read dropped: none of it is shown under the new choice.
+    fn update_quota_sources(&self, settings: &Value) {
+        use agents::account::{together, ways};
+        let named = |facts: &&&agents::account::Provider, key: &str, value: &str| {
+            settings[key][facts.id] == value
+        };
+        *self
+            .context
+            .accounts_together
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = agents::ACCOUNTS
+            .iter()
+            .filter(|facts| named(facts, together::SETTING, together::MERGED))
+            .map(|facts| facts.id.to_owned())
+            .collect();
+        let chosen: HashMap<String, String> = agents::ACCOUNTS
+            .iter()
+            .filter_map(|facts| {
+                let way = ways::chosen(&settings[ways::SETTING], facts)?;
+                Some((facts.id.to_owned(), way.id.to_owned()))
+            })
+            .collect();
+        let changed: Vec<String> = {
+            let mut held = self
+                .context
+                .quota_sources
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let changed = held
+                .keys()
+                .chain(chosen.keys())
+                .filter(|provider| held.get(*provider) != chosen.get(*provider))
+                .cloned()
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect();
+            *held = chosen;
+            changed
+        };
+        if changed.is_empty() {
+            return;
+        }
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for provider in changed {
+            state.entries.remove(provider.as_str());
+            state.force.insert(provider);
         }
         self.shared.wake.notify_all();
     }

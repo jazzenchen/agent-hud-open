@@ -3,6 +3,8 @@
 use super::account::{profile, Folder};
 use super::desktop_pace::paced;
 use super::desktop_token::{desktop_sign_in, from_token};
+use super::quota_ways::{CLI, DESKTOP as DESKTOP_WAY};
+use crate::account::ways;
 use crate::account::{add_readers, append_notice, legacy_account, merge, names_none, read_by};
 use crate::account::{read_json, Host, QuotaReading};
 use crate::account::{Reading, Unread};
@@ -53,6 +55,7 @@ pub(super) fn from_desktop(host: &dyn Host, folder: &Folder) -> Option<Result<Re
     paced(host, desktop.user.as_deref(), |last| {
         from_token(host, folder, &desktop, last)
     })
+    .map(|read| ways::marked(&DESKTOP_WAY, read))
 }
 
 /// Claude Code's reading with the Claude desktop app's beside it: the
@@ -73,6 +76,7 @@ pub(super) fn with_desktop(
     // stood in for one.
     let result = result.map(|mut code| {
         read_by(&mut code, super::AGENT.id);
+        ways::mark(&mut code, &CLI);
         code
     });
     if consulted {
@@ -118,18 +122,21 @@ pub(super) fn with_desktop(
                 for known in code.account.iter().chain(&code.additional_accounts) {
                     if known["id"] == account["id"] {
                         add_readers(account, known);
+                        ways::also_read_from(account, known);
                     }
                 }
             }
             Ok(desktop)
         }
         (Err(failure), Ok(mut desktop)) => {
+            ways::unread(&mut desktop, &CLI, &failure);
             if !covered {
                 append_notice(&mut desktop, failure.reason().to_owned());
             }
             Ok(desktop)
         }
         (Ok(mut code), Err(failure)) => {
+            ways::unread(&mut code, &DESKTOP_WAY, &failure);
             if !covered {
                 append_notice(&mut code, format!("Claude Desktop: {}", failure.reason()));
             }

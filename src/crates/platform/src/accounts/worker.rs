@@ -182,7 +182,8 @@ pub(super) fn run(
                 } else {
                     Occasion::Schedule
                 };
-                (selected.1.read)(&reading_context)
+                // In the provider's own order, or by the one way chosen.
+                agents::account::ways::read(selected.1, &reading_context)
             }
         };
         let (waker, copy) = {

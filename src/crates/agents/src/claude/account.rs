@@ -66,6 +66,7 @@ pub static PROVIDER: Provider = Provider {
     // Claude reports only the windows in use; one it leaves out keeps its last reading.
     keeps_unreported_windows: true,
     status: Some(&STATUS),
+    ways: &[&super::quota_ways::CLI, &super::quota_ways::DESKTOP],
     ..Provider::new("claude", read)
 };
 /// Claude's status page: Claude Code runs on the API.
@@ -80,10 +81,17 @@ static STATUS: StatusPage = StatusPage {
 /// folder's last record shows stale beside the folders that read; when every
 /// folder fails, the records come with the failures.
 pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
+    let folders = folders(host);
+    let (result, consulted) = read_folders(host, &folders, true);
+    with_desktop(host, &folders, result, consulted)
+}
+
+/// The default folder, then each folder added in Settings that is another.
+pub(super) fn folders(host: &dyn Host) -> Vec<Folder> {
     let default = config_dir(host);
     let canonical = |path: &Path| host.canonical(path).unwrap_or_else(|| path.to_path_buf());
     let mut seen = HashSet::from([canonical(&default)]);
-    let folders: Vec<_> = std::iter::once(Folder {
+    std::iter::once(Folder {
         path: default,
         added: false,
     })
@@ -94,22 +102,31 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             .filter(|path| seen.insert(path.clone()))
             .map(|path| Folder { path, added: true }),
     )
-    .collect();
+    .collect()
+}
+
+/// What Claude Code's `folders` read, and whether the desktop app's sign-in
+/// was asked for one of them, which it is only where it `stands_in` for a
+/// signed-out default folder.
+pub(super) fn read_folders(
+    host: &dyn Host,
+    folders: &[Folder],
+    stands_in: bool,
+) -> (Result<Reading, Unread>, bool) {
     if folders.len() == 1 {
-        let (read, consulted) = read_folder(host, &folders[0]);
-        return with_desktop(host, &folders, read, consulted);
+        return read_folder(host, &folders[0], stands_in);
     }
     let mut reading = Reading::empty("claude");
     let mut consulted = false;
     let mut succeeded = false;
     let mut failures = Vec::new();
     let mut records = Vec::new();
-    for folder in &folders {
+    for folder in folders {
         if host.cancelled() {
-            return Err(tr!("Account reading was stopped").into());
+            return (Err(tr!("Account reading was stopped").into()), consulted);
         }
         let prefix = format!("{}: ", folder.path.display());
-        let (read, desktop) = read_folder(host, folder);
+        let (read, desktop) = read_folder(host, folder, stands_in);
         consulted |= desktop;
         let error = match read {
             Ok(mut account) => match account.failure.take() {
@@ -151,7 +168,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         }
         Some(failure) => Err(failure),
     };
-    with_desktop(host, &folders, result, consulted)
+    (result, consulted)
 }
 
 /// A reading's windows and accounts marked stale.
@@ -169,8 +186,12 @@ fn stale(reading: &mut Reading) {
 }
 
 /// A folder's reading, and whether the desktop app's sign-in was asked for
-/// it (a signed-out default folder reads through it).
-fn read_folder(host: &dyn Host, folder: &Folder) -> (Result<Reading, Unread>, bool) {
+/// it (a signed-out default folder reads through it where it `stands_in`).
+fn read_folder(
+    host: &dyn Host,
+    folder: &Folder,
+    stands_in: bool,
+) -> (Result<Reading, Unread>, bool) {
     let config = global_config(host, folder);
     let now = chrono::Utc::now().timestamp_millis();
     if let Some(reading) = usage_record::read(&config, now)
@@ -185,10 +206,11 @@ fn read_folder(host: &dyn Host, folder: &Folder) -> (Result<Reading, Unread>, bo
         // A Claude Code that is installed and signed out is the agent's own
         // state; no Claude Code at all is not a sign-out.
         Err(EngineUnread::NoLogin { reason, installed }) => {
-            let desktop = if folder.added {
-                None
-            } else {
+            let asks = stands_in && !folder.added;
+            let desktop = if asks {
                 from_desktop(host, folder)
+            } else {
+                None
             };
             let read = match desktop {
                 // The desktop app's account is the one read: Claude Code's
@@ -228,7 +250,7 @@ fn read_folder(host: &dyn Host, folder: &Folder) -> (Result<Reading, Unread>, bo
                     },
                 ),
             };
-            (read, !folder.added)
+            (read, asks)
         }
     }
 }

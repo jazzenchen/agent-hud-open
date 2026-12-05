@@ -252,6 +252,11 @@ impl crate::AgentHudCore {
             // How far each agent's quota may be read, by agent id (agents
             // `quota_reading::SETTING`).
             "quotaReading" if agent_hud_agents::account::quota_reading::valid(value) => {}
+            // The one way a provider's quota is read through, by provider id
+            // (agents `ways::SETTING`), and whether its accounts show apart
+            // or as one (agents `together::SETTING`).
+            "quotaSource" if agent_hud_agents::account::ways::valid(value) => {}
+            "quotaAccounts" if agent_hud_agents::account::together::valid(value) => {}
             // The relay addresses whose balance may be read with the key the
             // client already sends them (agents `relays::CONSENT`).
             "relayReading"
@@ -392,6 +397,32 @@ mod tests {
             assert!(core.apply_setting("quotaReading", &invalid).is_err());
             assert_eq!(core.settings["quotaReading"], levels);
         }
+    }
+
+    /// The way a provider's quota is read through and whether its accounts
+    /// show as one are kept by provider, and nothing else is taken.
+    #[test]
+    fn a_quotas_way_and_its_accounts_as_one_persist_by_provider() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(core.settings["quotaSource"], json!({}));
+        assert_eq!(core.settings["quotaAccounts"], json!({}));
+        let ways = json!({"claude": "desktop", "codex": "auto"});
+        let accounts = json!({"claude": "merged", "codex": "apart"});
+        core.apply_setting("quotaSource", &ways).unwrap();
+        core.apply_setting("quotaAccounts", &accounts).unwrap();
+        let reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(reopened.settings["quotaSource"], ways);
+        assert_eq!(reopened.settings["quotaAccounts"], accounts);
+        for invalid in [json!({"claude": 1}), json!(["claude"]), json!(null)] {
+            assert!(core.apply_setting("quotaSource", &invalid).is_err());
+            assert!(core.apply_setting("quotaAccounts", &invalid).is_err());
+        }
+        assert!(core
+            .apply_setting("quotaAccounts", &json!({"claude": "both"}))
+            .is_err());
+        assert_eq!(core.settings["quotaSource"], ways);
+        assert_eq!(core.settings["quotaAccounts"], accounts);
     }
 
     #[test]
