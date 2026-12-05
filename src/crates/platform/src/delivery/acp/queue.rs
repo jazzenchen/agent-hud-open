@@ -104,12 +104,6 @@ impl AcpDriver {
         ours.and_then(|ours| waiting.remove(ours)).is_none()
     }
 
-    /// Drops what waits for the HUD's session `session`: their records then
-    /// say that they never went (`LocalClients::refresh_receipt`).
-    pub(super) fn forget_waiting(&self, provider: Provider, session: &str) {
-        self.lines().waiting.remove(&Self::line(provider, session));
-    }
-
     /// Whether the message `request` still waits, or is on its way in.
     pub(crate) fn waits(&self, provider: Provider, session: &str, request: &str) -> bool {
         let lines = self.lines();

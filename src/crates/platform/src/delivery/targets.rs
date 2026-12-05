@@ -121,6 +121,11 @@ impl LocalClients {
     pub fn codex_takes_steer(&self) -> bool {
         self.codex.steer_owner(&self.paths.codex_data)
     }
+    /// Runs the next message Codex keeps queued for `thread`, whose last
+    /// turn was stopped; false where nothing was started.
+    pub fn codex_release_queue(&self, thread: &str) -> bool {
+        valid_uuid(thread) && self.codex.release_queue(&self.paths.codex_data, thread)
+    }
     /// Whether a message goes into a turn in progress of Antigravity session
     /// `session_id`: its language server takes one, while the person has
     /// its switch on, and not for a session of Agent HUD's own agy server,

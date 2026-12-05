@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 mod daemon;
+mod release;
+pub(crate) use release::release_queue;
 mod tui;
 mod turns;
 

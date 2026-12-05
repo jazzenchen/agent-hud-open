@@ -56,6 +56,7 @@ impl Messaging {
         if changed {
             self.journal.save();
         }
+        self.release_after_a_stop(host);
         self.plan_told(host, now, &mut planned);
         self.plan_wakes(host, now, &mut planned);
         planned

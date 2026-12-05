@@ -368,10 +368,10 @@ fn a_message_in_a_running_turn_waits_for_its_end() {
 }
 
 /// Stopping a turn asks the server to cancel it, and what waited for its
-/// end does not go after it; with no turn of Agent HUD's there is nothing
-/// to stop.
+/// end goes in once it has ended, as after a turn that finished; with no
+/// turn of Agent HUD's there is nothing to stop.
 #[test]
-fn a_turn_is_stopped_and_what_waited_for_it_never_goes() {
+fn a_turn_is_stopped_and_what_waited_for_it_goes_after_it() {
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers {
         ask: true,
@@ -393,22 +393,27 @@ fn a_turn_is_stopped_and_what_waited_for_it_never_goes() {
     );
     waited(&fake, &format!("cancel {CONVERSATION}"));
     let began = Instant::now();
-    let acp = clients.acp().unwrap();
-    while acp.running(Provider::Antigravity, &session) {
-        assert!(began.elapsed() < Duration::from_secs(10));
+    let prompts = || {
+        let log = fake.log();
+        log.iter().filter(|l| l.starts_with("prompt ")).count()
+    };
+    while prompts() < 2 {
+        assert!(
+            began.elapsed() < Duration::from_secs(10),
+            "{:?}",
+            fake.log()
+        );
         thread::sleep(Duration::from_millis(5));
     }
-    thread::sleep(Duration::from_millis(100));
-    let prompts = fake
-        .log()
-        .iter()
-        .filter(|l| l.starts_with("prompt "))
-        .count();
-    assert_eq!(prompts, 1, "{:?}", fake.log());
-    let lost = clients.receipt(Provider::Antigravity, &session, "m-2");
-    let lost = lost.unwrap().unwrap();
-    assert_eq!(lost.state, DeliveryState::Failed);
-    assert!(lost.reason.unwrap().contains("was stopped"));
+    // Its record says so a moment after its prompt was taken.
+    let state = || {
+        let next = clients.receipt(Provider::Antigravity, &session, "m-2");
+        next.unwrap().unwrap().state
+    };
+    while state() != DeliveryState::Started {
+        assert!(began.elapsed() < Duration::from_secs(10), "{:?}", state());
+        thread::sleep(Duration::from_millis(5));
+    }
     clients.stop();
 }
 

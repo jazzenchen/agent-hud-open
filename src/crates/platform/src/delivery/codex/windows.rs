@@ -110,3 +110,9 @@ pub(crate) fn queue_created(
 ) -> Result<()> {
     enqueue_stdio(route, data, thread, text, message_id, timeout)
 }
+
+/// Codex keeps what is queued after a turn that was stopped; with no shared
+/// daemon here nothing releases it.
+pub(crate) fn release_queue(_data: &Path, _thread: &str) -> bool {
+    false
+}
