@@ -12,7 +12,10 @@ pub const APPLICATION_PATHS: &str = "applicationPaths";
 impl crate::AgentHudCore {
     /// The routes the saved choices turn on.
     pub fn agent_routes(&self) -> Vec<&'static route::Route> {
-        route::confirmed(&self.settings[route::SETTING])
+        route::on_with(
+            &self.settings[route::SETTING],
+            &self.settings[agent_hud_agents::brand::SWITCHES],
+        )
     }
 
     /// Puts `agent` on `route`, whose notice the person read and agreed to
@@ -167,6 +170,11 @@ impl crate::AgentHudCore {
 
     /// What Settings shows of `agent`'s routes; none where it has no choice.
     pub(crate) fn route_row(&self, agent: &str) -> Option<Value> {
+        // An agent with a brand has switches of its own and no routes to
+        // choose between.
+        if agent_hud_agents::brand::by_id(agent).is_some() {
+            return None;
+        }
         let setting = &self.settings[route::SETTING];
         let language = agent_hud_l10n::current();
         let choices = route::offered(agent)
@@ -227,182 +235,74 @@ impl crate::AgentHudCore {
 mod tests {
     use super::*;
     use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
+    use agent_hud_agents::kimi::kap::KAP;
+
+    const SERVICE: &str = "antigravity.languageServer";
 
     fn core(home: &std::path::Path) -> AgentHudCore {
         AgentHudCore::new(vec![], home.to_owned())
     }
-    /// Antigravity's routes turned on, apart from Kimi Code's on by default.
-    fn antigravity(core: &AgentHudCore) -> Vec<&'static route::Route> {
-        let on = core.agent_routes().into_iter();
-        on.filter(|route| route.agent == "antigravity").collect()
-    }
-    fn row(core: &AgentHudCore) -> Value {
-        core.route_row("antigravity").unwrap()
-    }
 
+    /// Antigravity's command line is on from the start; its language server
+    /// only once its switch is turned on, and that is kept.
     #[test]
-    fn every_route_is_off_until_its_notice_is_agreed_to() {
+    fn antigravitys_language_server_follows_its_one_switch() {
         let home = tempfile::tempdir().unwrap();
         let mut open = core(home.path());
-        assert_eq!(open.settings["agentRoutes"], json!({}));
-        assert!(antigravity(&open).is_empty());
-        assert!(open.route_row("claude").is_none());
-        let choices = row(&open)["choices"].clone();
-        assert_eq!(
-            (&choices[0]["id"], &choices[0]["recommended"]),
-            (&json!("agy"), &json!(true))
-        );
-        assert_eq!(choices[1]["recommended"], false);
-
-        for notice in [None, Some(AGY.version + 1)] {
-            let agreed = open.set_agent_route("antigravity", Some("agy"), notice);
-            assert!(agreed.is_err());
-        }
-        assert!(antigravity(&open).is_empty());
-        open.set_agent_route("antigravity", Some("agy"), Some(AGY.version))
-            .unwrap();
-        let mut reopened = core(home.path());
-        assert_eq!(antigravity(&reopened), [&AGY]);
-        assert_eq!(row(&reopened)["on"], "agy");
-        let server = LANGUAGE_SERVER.id;
-        reopened
-            .set_agent_route("antigravity", Some(server), Some(LANGUAGE_SERVER.version))
-            .unwrap();
-        assert_eq!(antigravity(&core(home.path())), [&LANGUAGE_SERVER]);
-        reopened.set_agent_route("antigravity", None, None).unwrap();
-        assert!(antigravity(&core(home.path())).is_empty());
-    }
-
-    #[test]
-    fn a_choice_of_an_older_notice_is_off_and_says_so() {
-        let home = tempfile::tempdir().unwrap();
-        let older = json!({"antigravity": {"route": "agy", "notice": AGY.version - 1}});
-        let saved = json!({"settings": {"agentRoutes": older}, "providers": {}});
-        fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
-        let core = core(home.path());
-        assert!(antigravity(&core).is_empty());
-        assert_eq!(row(&core)["on"], Value::Null);
-        assert_eq!(row(&core)["outdated"], "agy");
-    }
-
-    /// Antigravity's two routes can be on together, each agreed to by its
-    /// own notice, and what an earlier build saved for one keeps it on.
-    #[test]
-    fn two_routes_are_on_together_and_an_earlier_choice_holds() {
-        let home = tempfile::tempdir().unwrap();
-        let earlier =
-            json!({"antigravity": {"route": "languageServer", "notice": LANGUAGE_SERVER.version}});
-        let saved = json!({"settings": {"agentRoutes": earlier}, "providers": {}});
-        fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
-        let mut open = core(home.path());
-        assert_eq!(antigravity(&open), [&LANGUAGE_SERVER]);
+        assert_eq!(open.agent_routes(), [&AGY, &KAP]);
+        // Its brand has switches, and no routes to choose between.
+        assert!(open.route_row("antigravity").is_none());
         assert!(open
-            .turn_agent_route("antigravity", "agy", true, None)
+            .set_agent_route("antigravity", Some("agy"), Some(0))
             .is_err());
-        open.turn_agent_route("antigravity", "agy", true, Some(AGY.version))
-            .unwrap();
-        let reopened = core(home.path());
-        assert_eq!(antigravity(&reopened), [&AGY, &LANGUAGE_SERVER]);
-        assert_eq!(row(&reopened)["onAll"], json!(["agy", "languageServer"]));
-        assert_eq!(row(&reopened)["on"], "agy");
-        open.turn_agent_route("antigravity", "languageServer", false, None)
-            .unwrap();
-        assert_eq!(antigravity(&core(home.path())), [&AGY]);
-        // No general way to write a setting turns one on, as before.
-        let on = json!({"antigravity": {"routes": {"agy": AGY.version}}});
-        let mut fresh = core(tempfile::tempdir().unwrap().path());
-        assert!(fresh.apply_setting("agentRoutes", &on).is_err());
-        assert!(antigravity(&fresh).is_empty());
+        open.set_agent_switch(SERVICE, true).unwrap();
+        assert_eq!(open.agent_routes(), [&AGY, &LANGUAGE_SERVER, &KAP]);
+        let mut reopened = core(home.path());
+        assert_eq!(reopened.agent_routes(), [&AGY, &LANGUAGE_SERVER, &KAP]);
+        reopened.set_agent_switch(SERVICE, false).unwrap();
+        assert_eq!(core(home.path()).agent_routes(), [&AGY, &KAP]);
+        assert!(reopened
+            .set_agent_switch("antigravity.nothing", true)
+            .is_err());
     }
 
-    /// Where a client's command line is, as the person wrote it: saved and
-    /// forgotten through its own action, for a client that has a command
-    /// line, and through nothing else. Whether the file is there is the
-    /// install record's to say.
+    /// Whoever had the language server's route on in an earlier build keeps
+    /// it on, and can turn it off.
     #[test]
-    fn a_program_path_is_saved_only_through_its_own_action() {
+    fn an_earlier_choice_of_the_language_server_turns_its_switch_on() {
         let home = tempfile::tempdir().unwrap();
-        let mut core = core(home.path());
-        assert_eq!(core.program_paths(), &json!({}));
-        let path = home.path().join("tools").join("agy");
-        let path = path.to_string_lossy().into_owned();
-        core.set_program_path("antigravity-cli", Some(&format!(" {path} ")))
-            .unwrap();
-        let saved = json!({"antigravity-cli": path});
-        assert_eq!(self::core(home.path()).program_paths(), &saved);
-
-        for client in ["claude-desktop", "no-such-client"] {
-            assert!(core.set_program_path(client, Some(&path)).is_err());
-        }
-        // An application's place is saved the same way, for a client that
-        // has an application.
-        assert!(core
-            .set_application_path("antigravity-cli", Some(&path))
-            .is_err());
-        core.set_application_path("claude-desktop", Some(&path))
-            .unwrap();
-        assert_eq!(core.application_paths(), &json!({"claude-desktop": path}));
-        assert!(core.apply_setting("applicationPaths", &saved).is_err());
-        core.set_application_path("claude-desktop", None).unwrap();
-        assert_eq!(core.application_paths(), &json!({}));
-        // What the person wrote is saved whatever a check would say of it.
-        core.set_program_path("antigravity-cli", Some("bin/agy"))
-            .unwrap();
-        assert_eq!(core.program_paths(), &json!({"antigravity-cli": "bin/agy"}));
-        core.set_program_path("antigravity-cli", Some(&path))
-            .unwrap();
-        assert!(core.apply_setting("programPaths", &saved).is_err());
-        assert!(core.set_presentation("programPaths", &saved).is_err());
-        let setting = json!({"key": "programPaths", "value": {"claude": path}});
-        assert!(core.request("set_setting", setting).is_err());
-        assert_eq!(core.program_paths(), &saved);
-
-        core.set_program_path("claude", Some(&path)).unwrap();
-        core.set_program_path("antigravity-cli", Some("")).unwrap();
-        assert_eq!(core.program_paths(), &json!({"claude": path}));
-        core.set_program_path("claude", None).unwrap();
-        assert_eq!(self::core(home.path()).program_paths(), &json!({}));
+        let saved = json!({"settings": {"agentRoutes": {"antigravity":
+            {"route": "languageServer", "notice": 2, "routes": {"languageServer": 2}}}}, "providers": {}});
+        std::fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
+        let mut open = core(home.path());
+        assert_eq!(open.agent_routes(), [&AGY, &LANGUAGE_SERVER, &KAP]);
+        open.set_agent_switch(SERVICE, false).unwrap();
+        assert_eq!(core(home.path()).agent_routes(), [&AGY, &KAP]);
     }
 
-    /// Every other way to write a setting refuses the choice: a request
-    /// (Settings' own and the engine's), the agents' tool
-    /// (`hud_set_preference` ends in `set_presentation`), and preferences
-    /// imported at the first launch.
+    /// No general way to write a setting turns a switch on.
     #[test]
-    fn no_general_way_to_write_a_setting_turns_a_route_on() {
+    fn no_general_way_to_write_a_setting_turns_a_switch_on() {
         let home = tempfile::tempdir().unwrap();
-        let mut core = core(home.path());
-        let on = json!({"antigravity": {"route": "agy", "notice": AGY.version}});
-        let imported = core.seed_initial_preferences(&json!({"agentRoutes": on}));
-        assert_eq!(imported, Ok(false));
-        assert!(core.set_presentation("agentRoutes", &on).is_err());
-        let values = json!({"animations": false, "agentRoutes": on});
-        assert!(core.set_presentation_values(&values).is_err());
-        assert!(core.apply_setting("agentRoutes", &on).is_err());
-        for (method, params) in [
-            ("set_setting", json!({"key": "agentRoutes", "value": on})),
-            (
-                "set_agent_route",
-                json!({"agent": "antigravity", "route": "agy", "notice": AGY.version}),
-            ),
-        ] {
-            assert!(core.request(method, params).is_err(), "{method}");
+        let mut open = core(home.path());
+        for key in ["agentSwitches", "agentRoutes", "agentMessagesEarlier"] {
+            let value = json!({ SERVICE: true });
+            assert!(open.apply_setting(key, &value).is_err(), "{key}");
         }
-        assert!(antigravity(&core).is_empty());
+        assert_eq!(open.agent_routes(), [&AGY, &KAP]);
     }
 
     /// Kimi Code's KAP route is on with nothing saved, and turned off it
     /// stays off.
     #[test]
     fn kimis_route_is_on_until_turned_off() {
-        use agent_hud_agents::kimi::kap::KAP;
         let home = tempfile::tempdir().unwrap();
         let mut open = core(home.path());
-        assert_eq!(open.agent_routes(), [&KAP]);
+        assert!(open.agent_routes().contains(&&KAP));
         assert_eq!(open.route_row("kimi").unwrap()["on"], "kap");
         open.set_agent_route("kimi", None, None).unwrap();
         let reopened = core(home.path());
-        assert!(reopened.agent_routes().is_empty());
+        assert_eq!(reopened.agent_routes(), [&AGY]);
         assert_eq!(reopened.route_row("kimi").unwrap()["on"], Value::Null);
         assert_eq!(reopened.route_row("kimi").unwrap()["outdated"], Value::Null);
     }

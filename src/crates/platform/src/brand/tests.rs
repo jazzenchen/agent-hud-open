@@ -126,3 +126,30 @@ fn only_a_saved_true_turns_a_way_on_and_agents_go_by_their_own_rule() {
     assert!(!switched_on(&SWITCH) && !agents_allowed("claude") && agents_kept_closed());
     follow_switches(&none, &none);
 }
+
+/// Antigravity with its language server off: a session Agent HUD started
+/// with `agy acp` takes a message, one started elsewhere waits for the
+/// switch, and the row says both.
+#[test]
+fn a_row_tells_agent_huds_own_sessions_from_the_rest() {
+    let record = [found("antigravity-cli", Kind::Cli)];
+    let rows = rows::rows(&here(&record));
+    let row = rows.iter().find(|row| row.id == "antigravity").unwrap();
+    let message = |ours| {
+        let mut all = row.abilities.iter();
+        let one = all
+            .find(|one| one.can == Can::Idle && one.ours == ours)
+            .unwrap();
+        (one.receipt.means, one.receipt.reason)
+    };
+    assert_eq!(message(true), (Some(Means::Acp), Reason::First));
+    assert_eq!(message(false), (None, Reason::Off));
+    let start = row
+        .abilities
+        .iter()
+        .find(|one| one.can == Can::Start)
+        .unwrap();
+    assert_eq!(start.receipt.means, Some(Means::Acp));
+    assert_eq!(row.switches.len(), 1);
+    assert!(!row.switches[0].on && row.agents.is_some());
+}

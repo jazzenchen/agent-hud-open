@@ -223,10 +223,9 @@ impl Runtime {
         let id = params["id"].as_str().ok_or("Switch is required")?;
         let on = params["on"].as_bool().ok_or("on must be true or false")?;
         self.core.set_agent_switch(id, on)?;
-        agent_hud_platform::brand::follow_switches(
-            self.core.agent_switches(),
-            self.core.agents_earlier(),
-        );
+        // A switch may turn a way on or off: everything that follows the
+        // ways in use takes it at once.
+        self.follow_routes()?;
         let result = self.core.request("request_snapshot", json!({}))?;
         Ok(self.decorate_snapshot(result, true))
     }

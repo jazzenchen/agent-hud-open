@@ -115,24 +115,15 @@ mod tests {
             .collect()
     }
 
-    /// Antigravity's answers and messages come with either route, each by
-    /// its own means; with none on, each says why it is closed.
+    /// Antigravity's answers and messages are its brand's: there whatever
+    /// routes a rule names, on every one of its clients, with nothing closed.
     #[test]
-    fn a_closed_feature_is_not_listed_and_says_why() {
-        let closed = |why| vec![("answer", why), ("talk", why)];
-        for (route, can, shut) in [
-            (None, vec!["live", "tools"], closed(Why::Off)),
-            (Some(&AGY), vec!["live", "answer", "talk", "tools"], vec![]),
-            (
-                Some(&LANGUAGE_SERVER),
-                vec!["live", "answer", "talk", "tools"],
-                vec![],
-            ),
-        ] {
+    fn a_brands_features_are_what_its_ways_do() {
+        for route in [None, Some(&AGY), Some(&LANGUAGE_SERVER)] {
             let all: HashMap<_, _> = features_on(Os::MacOs, Access::with_route(route)).collect();
             for id in split::ids("antigravity") {
-                assert_eq!(all[id].can, can, "{id}");
-                assert_eq!(all[id].closed, shut, "{id}");
+                assert_eq!(all[id].can, ["live", "answer", "talk", "tools"], "{id}");
+                assert!(all[id].closed.is_empty(), "{id}");
             }
             // Closed to agents alone, so it is no switch of the person's.
             assert!(all["kimi"].closed.is_empty());

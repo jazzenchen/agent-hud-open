@@ -129,6 +129,27 @@ pub fn confirmed(setting: &Value) -> Vec<&'static Route> {
     ROUTES.into_iter().filter(on).collect()
 }
 
+/// The routes on: an agent with a brand goes by its brand (Antigravity's
+/// command line always, its language server while that switch is on in
+/// `switches`, the saved `brand::SWITCHES`); the rest by what `setting`
+/// saves for them (`confirmed`).
+pub fn on_with(setting: &Value, switches: &Value) -> Vec<&'static Route> {
+    let service = crate::antigravity::brand::LANGUAGE_SERVER.id;
+    let on = |route: &&'static Route| match (route.agent, route.id) {
+        ("antigravity", "agy") => true,
+        ("antigravity", _) => switches[service] == true,
+        _ => confirmed(setting).contains(route),
+    };
+    ROUTES.into_iter().filter(on).collect()
+}
+
+/// Whether what an earlier build saved in `setting` had Antigravity's
+/// language server on: its switch then starts on, as the person chose.
+pub fn had_language_server(setting: &Value) -> bool {
+    let choice = &setting["antigravity"];
+    choice["routes"]["languageServer"].is_u64() || choice["route"] == "languageServer"
+}
+
 /// What is saved for `agent` with these routes on, each at the notice the
 /// person agreed to: nothing where none is on and none is on by default.
 fn written(agent: &str, on: &[(&'static Route, u64)]) -> Option<Value> {
@@ -159,6 +180,9 @@ pub fn turn(
     on: bool,
     notice: Option<u64>,
 ) -> Result<Value, String> {
+    if crate::brand::by_id(agent).is_some() {
+        return Err("This agent's ways follow its own switches".into());
+    }
     let route = find(agent, id).ok_or("This agent has no such route")?;
     if on && notice != Some(route.version) {
         return Err("The route's current notice has to be agreed to first".into());
@@ -193,6 +217,9 @@ pub fn choose(
     route: Option<&str>,
     notice: Option<u64>,
 ) -> Result<Value, String> {
+    if crate::brand::by_id(agent).is_some() {
+        return Err("This agent's ways follow its own switches".into());
+    }
     if offered(agent).next().is_none() {
         return Err("This agent has no routes to choose from".into());
     }

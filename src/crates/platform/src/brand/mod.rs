@@ -168,10 +168,22 @@ pub fn for_session(
     ours: bool,
     live: &dyn Fn(&'static Engine, &'static Way) -> bool,
 ) -> Pick {
+    for_session_with(brand, what, engine, ours, &switched_on, live)
+}
+
+/// As [`for_session`], with the switches that are on said by `on`.
+pub fn for_session_with(
+    brand: &'static Brand,
+    what: &[Can],
+    engine: Option<&str>,
+    ours: bool,
+    on: &dyn Fn(&Switch) -> bool,
+    live: &dyn Fn(&'static Engine, &'static Way) -> bool,
+) -> Pick {
     let here = Here {
         os: OS,
         record: &[],
-        on: &switched_on,
+        on,
         known: &|_| true,
     };
     here.pick(brand, Ask { what, engine, ours }, live)

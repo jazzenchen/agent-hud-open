@@ -215,6 +215,15 @@ impl AgentHudCore {
                 settings["agentMessagesSteer"] = json!("onOwn");
             }
         }
+        // Antigravity's language server, where an earlier build had its
+        // route on: its switch starts on, as the person chose then.
+        let switches = agent_hud_agents::brand::SWITCHES;
+        let service = agent_hud_agents::antigravity::brand::LANGUAGE_SERVER.id;
+        if settings[switches].get(service).is_none()
+            && agent_hud_agents::access::route::had_language_server(&settings["agentRoutes"])
+        {
+            settings[switches][service] = json!(true);
+        }
         // Settings saved before that rule: what the earlier switch said.
         if let Some(saved) = stored["settings"].as_object() {
             if !saved.contains_key(earlier) {

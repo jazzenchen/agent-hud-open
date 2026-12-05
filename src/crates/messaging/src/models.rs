@@ -8,7 +8,7 @@ use agent_hud_platform::delivery::models;
 const ORDER: [&str; 4] = ["claude", "codex", "antigravity", "deepseek"];
 /// Those of them with no brand yet; one with a brand is listed where a way
 /// of it names the model a new session starts in.
-const REST: [&str; 2] = ["antigravity", "deepseek"];
+const REST: [&str; 1] = ["deepseek"];
 
 fn listed(client: &str) -> bool {
     agent_hud_platform::brand::lists_models(client).unwrap_or_else(|| REST.contains(&client))

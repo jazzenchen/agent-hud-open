@@ -9,7 +9,6 @@ use super::Can::*;
 use super::Kind::*;
 use super::{Built, Can, Channel, Client, Kind, Means, Needs, Provider, Sessions, Side, POSIX};
 use crate::account::QuotaReading::Full;
-use crate::antigravity::routes::{AGY, LANGUAGE_SERVER};
 use crate::kimi::kap::KAP;
 
 const fn live(means: Means, can: &'static [Can], needs: &'static [Needs]) -> Channel {
@@ -48,7 +47,6 @@ const fn client(
 /// `agents::ALL`'s order.
 pub static ALL: &[&Provider] = &[
     &DEEPSEEK,
-    &ANTIGRAVITY,
     &CURSOR,
     &GROK_CLI,
     &GROK_BOT,
@@ -127,56 +125,6 @@ static DEEPSEEK: Provider = Provider {
             Source::person("a DeepSeek key saved in Agent HUD"),
             Source::client(Cli, WeAsk, Full, "the key Harness's settings name, then its platform sign-in"),
             Source::credentials("DeepSeek keys in Claude Code's, Codex's and Pi's configuration"),
-        ],
-    }),
-};
-
-// ---- Antigravity ---------------------------------------------------------
-
-mod antigravity {
-    use super::*;
-    /// The language server its apps run, once the person turned its route on.
-    pub static LANGUAGE_SERVER_CHANNEL: Channel = live(
-        Means::LanguageServer,
-        &[TurnEnd, Idle, Start, Answer, Model, StartModel],
-        &[Needs::Allowed(&LANGUAGE_SERVER)],
-    );
-    /// `agy acp`, its command line's first channel once the person turned
-    /// that route on: sessions Agent HUD starts with it, messages to them
-    /// and their permission requests (`antigravity::acp`). A server older
-    /// than the oldest measured is refused.
-    pub static ACP: Channel = live(
-        Means::Acp,
-        &[TurnEnd, Idle, Start, Answer, StartModel],
-        &[Needs::Allowed(&AGY), Needs::Version(crate::antigravity::acp::OLDEST)],
-    )
-    .own_sessions();
-    /// A run of `agy` on the same route, where the server cannot be used: a
-    /// new session of one turn.
-    pub static RUN: Channel = live(Means::Run, &[Start, StartModel], &[Needs::Allowed(&AGY)]);
-}
-static ANTIGRAVITY: Provider = Provider {
-    id: "antigravity",
-    name: "Antigravity",
-    clients: &[
-        client(Desktop, "antigravity", "Antigravity Desktop", &[&antigravity::LANGUAGE_SERVER_CHANNEL, &HOOKS_REPORT, &FILES]),
-        client(Ide, "antigravity-ide", "Antigravity IDE", &[&antigravity::LANGUAGE_SERVER_CHANNEL, &HOOKS_REPORT, &FILES]),
-        client(Cli, "antigravity-cli", "Antigravity CLI", &[&antigravity::ACP, &antigravity::LANGUAGE_SERVER_CHANNEL, &antigravity::RUN, &HOOKS_REPORT, &FILES]),
-    ],
-    // Each keeps its conversations in its own folder. Today's delivery hands
-    // any of them to the language server all the same, so the command line
-    // lists it too; whether it serves `agy`'s conversations is not verified.
-    sessions: Sessions::Apart,
-    // `agy acp` first: Google's terms allow it. The language server, where
-    // the person turned it on, is for what the server cannot reach: the
-    // sessions the apps already have.
-    smart: Side::Cli,
-    quota: Some(&Quota {
-        readers: &["antigravity"],
-        sources: &[
-            Source::client(Cli, Record, Full, "what its status line reports"),
-            Source::clients(ClientAsks, Full, "the language servers its apps and command line run, on that route"),
-            Source::client(Cli, ClientAsks, Full, "agy /usage, on that route, when the person refreshes"),
         ],
     }),
 };

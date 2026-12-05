@@ -9,7 +9,7 @@
 //! from that switch until it is set itself.
 use crate::l10n::tr;
 use crate::naming::surfaces::Category;
-use crate::{Discovery, Location};
+use crate::Discovery;
 
 /// One client of an agent: its id, its name in Settings, the agent whose
 /// data it shares, and how Agent HUD tells it is on this computer.
@@ -27,27 +27,6 @@ pub const ANTIGRAVITY_IDE: &str = "antigravity-ide";
 pub const ANTIGRAVITY_CLI: &str = "antigravity-cli";
 pub const KIMI_DESKTOP: &str = "kimi-desktop";
 
-const fn gemini(path: &'static str) -> Location {
-    Location::home(&["GEMINI_CLI_HOME"], &[".gemini"], path)
-}
-
-static ANTIGRAVITY_DESKTOP_FOUND: Discovery = Discovery {
-    storage: &[gemini("antigravity")],
-    apps: &["Antigravity"],
-    bundles: &["com.google.antigravity"],
-    ..Discovery::NONE
-};
-static ANTIGRAVITY_IDE_FOUND: Discovery = Discovery {
-    storage: &[gemini("antigravity-ide")],
-    apps: &["Antigravity IDE"],
-    ..Discovery::NONE
-};
-static ANTIGRAVITY_CLI_FOUND: Discovery = Discovery {
-    storage: &[gemini("antigravity-cli")],
-    commands: &["agy"],
-    ..Discovery::NONE
-};
-
 // Both keep their sessions in `.kimi-code`, which says nothing of either.
 static KIMI_CLI_FOUND: Discovery = Discovery {
     commands: &["kimi"],
@@ -61,42 +40,20 @@ static KIMI_DESKTOP_FOUND: Discovery = Discovery {
 
 /// The agents split into clients that have no brand yet, each agent's own
 /// id first. One with a brand is split into its brand's engines (`all`).
-static REST: &[&[Client]] = &[
-    &[
-        Client {
-            id: "antigravity",
-            name: "Antigravity Desktop",
-            agent: "antigravity",
-            discovery: &ANTIGRAVITY_DESKTOP_FOUND,
-        },
-        Client {
-            id: ANTIGRAVITY_IDE,
-            name: "Antigravity IDE",
-            agent: "antigravity",
-            discovery: &ANTIGRAVITY_IDE_FOUND,
-        },
-        Client {
-            id: ANTIGRAVITY_CLI,
-            name: "Antigravity CLI",
-            agent: "antigravity",
-            discovery: &ANTIGRAVITY_CLI_FOUND,
-        },
-    ],
-    &[
-        Client {
-            id: "kimi",
-            name: "Kimi Code CLI",
-            agent: "kimi",
-            discovery: &KIMI_CLI_FOUND,
-        },
-        Client {
-            id: KIMI_DESKTOP,
-            name: "Kimi Code Desktop",
-            agent: "kimi",
-            discovery: &KIMI_DESKTOP_FOUND,
-        },
-    ],
-];
+static REST: &[&[Client]] = &[&[
+    Client {
+        id: "kimi",
+        name: "Kimi Code CLI",
+        agent: "kimi",
+        discovery: &KIMI_CLI_FOUND,
+    },
+    Client {
+        id: KIMI_DESKTOP,
+        name: "Kimi Code Desktop",
+        agent: "kimi",
+        discovery: &KIMI_DESKTOP_FOUND,
+    },
+]];
 
 /// Every agent that is split into clients, each agent's own id first: a
 /// brand's engines where it has several, then the rest.

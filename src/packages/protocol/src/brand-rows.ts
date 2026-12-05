@@ -64,6 +64,9 @@ export interface BrandRow {
     can: BrandCan;
     /** The engine whose session it is; null for a new session. */
     engine: string | null;
+    /** For a session Agent HUD started itself, where that goes another way
+     * than one started elsewhere (always true for a new session). */
+    ours: boolean;
     receipt: BrandReceipt;
   }[];
   /** The ways its vendor does not allow other programs: off until turned

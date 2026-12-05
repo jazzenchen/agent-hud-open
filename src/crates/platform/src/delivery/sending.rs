@@ -1,6 +1,7 @@
 //! Sending one message: checked, journaled before any client is asked, and
 //! read back or withdrawn by its request identity.
 use super::journal::{digest, read_attempt, write_attempt, Attempt};
+use super::way::way_of;
 use super::*;
 use agent_hud_agents::brand::Means;
 use std::{fs, sync::PoisonError};
@@ -114,7 +115,20 @@ impl LocalClients {
         write_attempt(&file, &attempt, true)?;
         // An agent with a brand goes the way its brand says, by what the
         // message asks for; the others by their own arm below.
-        let way = way_of(&request);
+        // A session Agent HUD started with the client's own server is
+        // that server's; a way behind a switch is on as the rules in use
+        // say (the saved switches, outside tests).
+        let ours = self.to_server(request.provider, &request.session_id);
+        let service_on =
+            closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none();
+        let on = |switch: &agent_hud_agents::brand::Switch| {
+            if switch.id == agent_hud_agents::antigravity::brand::LANGUAGE_SERVER.id {
+                service_on
+            } else {
+                crate::brand::switched_on(switch)
+            }
+        };
+        let way = way_of(&request, ours, &on);
         let sent = match request.provider {
             Provider::Claude => match way {
                 Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
@@ -135,12 +149,16 @@ impl LocalClients {
                     .codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout),
             },
-            // Its ACP server alone, or, with its local service open too,
-            // for the sessions Agent HUD started with that server.
-            Provider::Antigravity if self.to_server(request.provider, &request.session_id) => {
-                self.send_to_started(&request, &receipt)
-            }
-            Provider::Antigravity => self.antigravity.deliver(&target, &request, self.timeout),
+            // Its ACP server for the sessions Agent HUD started with it;
+            // its language server, while that switch is on, for the rest.
+            Provider::Antigravity => match way {
+                Some(Ok(Means::Acp)) => self.send_to_started(&request, &receipt),
+                Some(Ok(Means::LanguageServer)) => {
+                    self.antigravity.deliver(&target, &request, self.timeout)
+                }
+                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
+            },
             Provider::DeepSeek => self
                 .deepseek()
                 .and_then(|channel| channel.leave(&request, now))
@@ -295,22 +313,4 @@ fn validate(request: &SendRequest) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// The way `request` goes by its agent's brand, or why it does not go;
-/// none for an agent with no brand yet.
-fn way_of(request: &SendRequest) -> Option<std::result::Result<Means, &'static str>> {
-    use agent_hud_agents::brand::Can;
-    let brand = agent_hud_agents::brand::by_id(request.provider.as_str())?;
-    let mut what = vec![match request.operation {
-        Operation::Steer => Can::Steer,
-        Operation::Interrupt => Can::Stop,
-        Operation::Start => Can::Start,
-        Operation::Automatic | Operation::Enqueue => Can::TurnEnd,
-    }];
-    if request.model.is_some() {
-        what.push(Can::Model);
-    }
-    let pick = crate::brand::for_session(brand, &what, None, false, &|_, _| true);
-    Some(pick.means().ok_or(pick.reason.words()))
 }

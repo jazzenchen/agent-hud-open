@@ -51,6 +51,9 @@ pub struct Ability {
     pub can: Can,
     /// The engine whose session it is; none for a new session.
     pub engine: Option<&'static str>,
+    /// For a session Agent HUD started itself, where that goes another way
+    /// than one started elsewhere (a way for its own sessions alone).
+    pub ours: bool,
     pub receipt: Receipt,
 }
 
@@ -101,27 +104,32 @@ fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
             abilities.push(Ability {
                 can,
                 engine: None,
+                ours: true,
                 receipt,
             });
             continue;
         }
         for engine in brand.engines.iter().filter(|engine| here.has(engine)) {
-            let receipt = here
-                .pick(
-                    brand,
-                    Ask {
-                        what: &[can],
-                        engine: Some(engine.id),
-                        ours: false,
-                    },
-                    &|_, _| true,
-                )
-                .receipt();
-            abilities.push(Ability {
-                can,
-                engine: Some(engine.id),
-                receipt,
-            });
+            // A session started elsewhere, and, where the engine has a way
+            // for the sessions Agent HUD started alone, one of those.
+            let own = engine.ways(can).any(|way| way.own);
+            for ours in [false, true] {
+                if ours && !own {
+                    continue;
+                }
+                let ask = Ask {
+                    what: &[can],
+                    engine: Some(engine.id),
+                    ours,
+                };
+                let receipt = here.pick(brand, ask, &|_, _| true).receipt();
+                abilities.push(Ability {
+                    can,
+                    engine: Some(engine.id),
+                    ours,
+                    receipt,
+                });
+            }
         }
     }
     Row {

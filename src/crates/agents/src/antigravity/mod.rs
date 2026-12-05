@@ -1,6 +1,7 @@
 //! Antigravity.
 pub mod account;
 pub mod acp;
+pub mod brand;
 mod buckets;
 mod cli;
 mod hooks;

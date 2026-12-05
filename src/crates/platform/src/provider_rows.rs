@@ -259,9 +259,7 @@ fn row(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
     use agent_hud_agents::provider::install::Source;
-    use agent_hud_agents::provider::{Means, Reason};
 
     fn install(client: &str, surface: Kind, version: Option<&str>) -> installs::Install {
         installs::Install {
@@ -274,15 +272,6 @@ mod tests {
     fn of(rows: Vec<Row>, id: &str) -> Row {
         rows.into_iter().find(|row| row.id == id).unwrap()
     }
-    fn took(row: &Row, can: Can, owner: Option<Kind>) -> Option<Means> {
-        took_in(row, can, owner, false)
-    }
-    fn took_in(row: &Row, can: Can, owner: Option<Kind>, ours: bool) -> Option<Means> {
-        let mut all = row.abilities.iter();
-        let ability = all.find(|one| (one.can, one.owner, one.ours) == (can, owner, ours));
-        ability.and_then(|one| one.receipt.took.map(|way| way.channel))
-    }
-
     /// Every agent has one row, in the agents' order, whatever is here.
     #[test]
     fn every_agent_has_one_row() {
@@ -330,74 +319,16 @@ mod tests {
         assert!(cursor.clients[0].install.is_none());
     }
 
-    /// Antigravity's command line goes by what is allowed and how new it
-    /// is: its server on the agy route from 1.5.22, a run of it before, and
-    /// the app's sessions only through the language server.
-    #[test]
-    fn antigravity_follows_its_routes_and_its_version() {
-        let record = |version| {
-            [
-                install("antigravity", Kind::Desktop, None),
-                install("antigravity-cli", Kind::Cli, Some(version)),
-            ]
-        };
-        let with = |version, on: &[&'static Route]| {
-            let rows = rows(
-                &record(version),
-                Os::MacOs,
-                &|route| on.contains(&route),
-                &|_| false,
-            );
-            of(rows, "antigravity")
-        };
-        let off = with("1.5.24", &[]);
-        assert!(!off.talks);
-        assert_eq!(off.abilities[0].receipt.reason, Reason::NotAllowed);
-
-        let agy = with("1.5.24", &[&AGY]);
-        assert!(agy.talks && agy.wakes);
-        assert_eq!(took(&agy, Can::Start, None), Some(Means::Acp));
-        // Its server takes the sessions Agent HUD started, and no other.
-        assert_eq!(
-            took_in(&agy, Can::Idle, Some(Kind::Cli), true),
-            Some(Means::Acp)
-        );
-        assert_eq!(took(&agy, Can::Idle, Some(Kind::Cli)), None);
-        assert_eq!(took(&agy, Can::StartModel, None), Some(Means::Acp));
-        assert_eq!(took(&agy, Can::Idle, Some(Kind::Desktop)), None);
-        assert!(agy
-            .clients
-            .iter()
-            .all(|client| client.needs_version.is_none()));
-
-        let old = with("1.5.10", &[&AGY]);
-        assert_eq!(took(&old, Can::Start, None), Some(Means::Run));
-        assert_eq!(took(&old, Can::Idle, Some(Kind::Cli)), None);
-        assert_eq!(old.clients[2].needs_version, Some("1.5.22"));
-        assert!(!old.talks);
-
-        let server = with("1.5.24", &[&LANGUAGE_SERVER]);
-        assert_eq!(
-            took(&server, Can::Idle, Some(Kind::Desktop)),
-            Some(Means::LanguageServer)
-        );
-        assert_eq!(took(&server, Can::Start, None), Some(Means::LanguageServer));
-    }
-
     /// A line that was looked for and not found is no installation, and
     /// the copy a desktop app carries is the command line, marked as such.
     #[test]
     fn only_found_lines_are_installations() {
-        let mut missing = install("antigravity-cli", Kind::Cli, None);
+        let mut missing = install("qoder", Kind::Cli, None);
         missing.found = false;
         let mut carried = install("kimi", Kind::Cli, Some("2.1.0"));
         carried.source = Some(Source::App);
         let rows = rows(&[missing, carried], Os::MacOs, &|_| false, &|_| false);
-        let absent = &rows
-            .iter()
-            .find(|row| row.id == "antigravity")
-            .unwrap()
-            .clients;
+        let absent = &rows.iter().find(|row| row.id == "qoder").unwrap().clients;
         assert!(absent.iter().all(|client| !client.here));
         let kimi = &rows.iter().find(|row| row.id == "kimi").unwrap().clients[1];
         let source = kimi.install.as_ref().and_then(|install| install.source);
