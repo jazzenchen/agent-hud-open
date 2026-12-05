@@ -15,6 +15,10 @@ use std::{path::PathBuf, time::Duration};
 /// goes on with this one (`agy acp`, macOS, 2026-12-06), so the order that
 /// sent the first leaves the session to this one (`say`), which reports
 /// the turn's end and closes the session, unless yet another came after.
+/// `agy acp` 1.5.25 holds the words until the model's answer it is writing
+/// is done, then puts them in the conversation as the next step: a long
+/// answer keeps them a minute or more, and a turn stopped meanwhile, as
+/// when the app quits, drops them.
 pub async fn steer<P: Peer>(
     peer: P,
     session: String,
@@ -82,8 +86,11 @@ impl crate::agents::Agents {
     ) {
         let mut state = self.lock();
         let process = state.agents.get_mut(&command.client);
-        let Some(process) = process.filter(|process| process.turns.get(&session) == Some(&true))
-        else {
+        // Not into a turn that ended, while its session is closed.
+        let runs = |process: &&mut crate::agents::Process| {
+            process.turns.get(&session) == Some(&true) && !process.closing.contains(&session)
+        };
+        let Some(process) = process.filter(runs) else {
             return reply.send(Err(AcpError::Failed("no turn runs in this session".into())));
         };
         *process.steers.entry(session.clone()).or_default() += 1;

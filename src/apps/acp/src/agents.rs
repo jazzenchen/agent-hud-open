@@ -108,6 +108,9 @@ pub struct Process {
     /// have not ended: the order whose turn ends while one is under way
     /// leaves the session open for it.
     pub steers: HashMap<String, usize>,
+    /// The sessions whose turn ended and which are being closed: no second
+    /// prompt goes into them.
+    pub closing: HashSet<String>,
     /// `Start`s whose session the agent has not made yet.
     pub starting: usize,
     /// Counts the orders done with, so a grace period knows whether another
@@ -215,6 +218,7 @@ impl Agents {
                 kill,
                 turns: HashMap::new(),
                 steers: HashMap::new(),
+                closing: HashSet::new(),
                 starting: 0,
                 rests: 0,
             }
