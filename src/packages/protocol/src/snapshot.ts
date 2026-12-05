@@ -1,3 +1,4 @@
+import type { ApiProfile } from "./api-profiles.ts";
 // What Core broadcasts, and the methods it answers.
 import type {
   Account,
@@ -144,6 +145,9 @@ export interface Snapshot {
   billing: BillingAccount[];
   /** From Core: the relays the clients are configured with, for consent in Settings. */
   relays?: RelaySource[];
+  /** Every balance read with a key and every relay, as the profiles the
+   * person names and merges. */
+  apis?: ApiProfile[];
 }
 export type NativeMethod =
   | "snapshot"
@@ -163,6 +167,7 @@ export type NativeMethod =
   | "agent_rows"
   | "brand_rows"
   | "set_agent_switch"
+  | "set_api_profile"
   | "set_provider"
   | "answer_request"
   | "session_detail"

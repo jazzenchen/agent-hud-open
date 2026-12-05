@@ -240,6 +240,7 @@ impl crate::AgentHudCore {
             // The one way a provider's quota is read through, by provider id
             // (agents `ways::SETTING`), and whether its accounts show apart
             // or as one (agents `together::SETTING`).
+            "apiProfiles" if crate::snapshot::apis::valid(value) => {}
             "quotaSource" if agent_hud_agents::account::ways::valid(value) => {}
             "quotaAccounts" if agent_hud_agents::account::together::valid(value) => {}
             // The relay addresses whose balance may be read with the key the

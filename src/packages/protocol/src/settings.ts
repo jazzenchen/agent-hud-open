@@ -131,6 +131,12 @@ export interface AppSettings {
   /** The ways a vendor does not allow other programs, which the person
    * turned on: a switch's id to `true`. Saved by `set_agent_switch` alone. */
   agentSwitches?: Record<string, boolean>;
+  /** The names the person gave API profiles and what they merged
+   * (`set_api_profile`). */
+  apiProfiles?: {
+    names?: Record<string, string>;
+    merged?: Record<string, string>;
+  };
   /** The earlier switch for messages between agents, as it stood: "off"
    * keeps them off until the person opens them. */
   agentMessagesEarlier?: "on" | "off" | null;

@@ -44,6 +44,19 @@ impl AgentHudCore {
                 self.apply_setting(key, value)?;
                 self.render_snapshot()
             }
+            // An API profile renamed, merged into an account or another
+            // profile the person knows to be the same, or set apart again.
+            "set_api_profile" => {
+                let id = params["id"].as_str().ok_or("API profile is required")?;
+                let key = crate::snapshot::apis::SETTING;
+                let next = crate::snapshot::apis::changed(&self.settings[key], id, &params)?;
+                let previous = std::mem::replace(&mut self.settings[key], next);
+                if let Err(error) = self.save() {
+                    self.settings[key] = previous;
+                    return Err(error);
+                }
+                self.render_snapshot()
+            }
             "set_provider" => {
                 let id = params["id"].as_str().ok_or("Provider ID is required")?;
                 if agent_hud_agents::split::agent_of(id).is_none() {

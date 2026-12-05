@@ -192,6 +192,7 @@ impl AgentHudCore {
         settings[agent_hud_agents::brand::SWITCHES] = json!({});
         // The earlier switch for messages between agents, as it stood
         // when each brand got its own rule (agents `brand::agents`).
+        settings[snapshot::apis::SETTING] = json!({});
         let earlier = agent_hud_agents::brand::agents::EARLIER;
         settings[earlier] = Value::Null;
         if let Some(values) = stored["settings"].as_object() {
