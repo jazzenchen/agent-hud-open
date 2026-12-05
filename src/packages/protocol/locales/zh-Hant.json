@@ -1212,6 +1212,8 @@
   "Topped-up balance": "儲值餘額",
   "Transcript no longer belongs to an enabled local provider directory": "這個工作階段記錄已不在已啟用用戶端的目錄中",
   "Transparency": "透明度",
+  "Dock transparency": "Dock 透明度",
+  "Panel and window transparency": "面板和視窗透明度",
   "Turn": "輪次",
   "Turn failed": "這輪出錯了",
   "Turn it on and your agents talk to each other directly, with no copying and pasting between them.": "開啟後，你的 Agent 之間就能直接對話，不用你來回複製貼上轉述。",

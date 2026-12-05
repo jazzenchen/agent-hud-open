@@ -169,7 +169,28 @@ export function HUDSection({
           }
         />
       </Row>
-      {slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)}
+      {config.mode === "simple" ? (
+        <>
+          {slider(
+            "dockTransparency",
+            t("Dock transparency"),
+            0,
+            1,
+            0.05,
+            percent,
+          )}
+          {slider(
+            "solidTransparency",
+            t("Panel and window transparency"),
+            0,
+            1,
+            0.05,
+            percent,
+          )}
+        </>
+      ) : (
+        slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)
+      )}
     </Section>
   );
 }

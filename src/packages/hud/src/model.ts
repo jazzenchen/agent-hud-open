@@ -89,7 +89,13 @@ export interface HUDConfig {
    * appearance, else a hex colour. */
   restBarColor: string;
   appearance: "dark" | "light" | "system";
+  /** How much of the desktop shows through the HUD's panel and cards and the
+   * Statistics window, 0 to 1. */
   solidTransparency: number;
+  /** How much shows through a Simple dock's own ground (its row of marks,
+   * its ends, its rest bar), 0 to 1. A screen saved before it existed takes
+   * the panel's. */
+  dockTransparency: number;
   hoverDelayMs: number;
   collapseDelayMs: number;
   /** How often the dock's tail lets its oldest message go, in seconds;

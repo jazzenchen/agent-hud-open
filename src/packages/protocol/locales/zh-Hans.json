@@ -1212,6 +1212,8 @@
   "Topped-up balance": "充值余额",
   "Transcript no longer belongs to an enabled local provider directory": "这个会话日志已不在已启用客户端的目录中",
   "Transparency": "透明度",
+  "Dock transparency": "Dock 透明度",
+  "Panel and window transparency": "面板和窗口透明度",
   "Turn": "这一轮",
   "Turn failed": "这轮出错了",
   "Turn it on and your agents talk to each other directly, with no copying and pasting between them.": "开启后，你的智能体之间就能直接对话，不用你来回复制粘贴转述。",

@@ -1212,6 +1212,8 @@
   "Topped-up balance": "충전 잔액",
   "Transcript no longer belongs to an enabled local provider directory": "대화 기록이 더 이상 활성화된 로컬 제공자 디렉터리에 속하지 않습니다",
   "Transparency": "투명도",
+  "Dock transparency": "Dock 투명도",
+  "Panel and window transparency": "패널 및 창 투명도",
   "Turn": "이번 턴",
   "Turn failed": "턴 실패",
   "Turn it on and your agents talk to each other directly, with no copying and pasting between them.": "켜면 에이전트끼리 직접 대화하므로 중간에서 복사해 붙여 넣을 필요가 없습니다.",

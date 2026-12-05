@@ -8,6 +8,7 @@ import { restingDockStyle } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
+import { dockGround } from "./hud-ground";
 
 export function HUDMarkStrip({
   id,
@@ -18,8 +19,6 @@ export function HUDMarkStrip({
   vendors,
   cardVisible,
   light,
-  fill,
-  outline,
   marginStyle,
   dragVisual,
   hovered,
@@ -44,8 +43,6 @@ export function HUDMarkStrip({
   vendors: HUDVendor[];
   cardVisible: boolean;
   light: boolean;
-  fill: string;
-  outline: string;
   marginStyle: CSSProperties;
   dragVisual: boolean;
   hovered: string | null;
@@ -64,6 +61,8 @@ export function HUDMarkStrip({
   rest?: Rest;
 }) {
   const t = useT();
+  // A Simple dock stands on its own transparency (hud-ground.ts).
+  const { fill, outline } = dockGround(config, light);
 
   return (
     <>

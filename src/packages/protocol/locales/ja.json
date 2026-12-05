@@ -1212,6 +1212,8 @@
   "Topped-up balance": "チャージ残高",
   "Transcript no longer belongs to an enabled local provider directory": "トランスクリプトが、有効なローカルプロバイダのディレクトリにもうありません",
   "Transparency": "透明度",
+  "Dock transparency": "Dock の透明度",
+  "Panel and window transparency": "パネルとウインドウの透明度",
   "Turn": "ターン",
   "Turn failed": "ターンが失敗しました",
   "Turn it on and your agents talk to each other directly, with no copying and pasting between them.": "オンにすると、エージェント同士が直接やり取りします。コピー＆ペーストで仲介する必要はありません。",

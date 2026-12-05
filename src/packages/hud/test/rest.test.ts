@@ -242,15 +242,15 @@ test("the pointer's zone is at least a few points deep and still flush", () => {
 });
 
 test("the bar keeps the colour chosen, whatever the usage: the glow round it shows that", () => {
-  const look = { restBarColor: "#0a84ff", solidTransparency: 0 };
+  const look = { restBarColor: "#0a84ff", dockTransparency: 0 };
   assert.deepEqual(Object.keys(barPaint(look, false)).sort(), ["edge", "fill"]);
   assert.equal(barPaint(look, false).fill, "#0a84ff");
-  const auto = { restBarColor: "auto", solidTransparency: 0 };
+  const auto = { restBarColor: "auto", dockTransparency: 0 };
   assert.equal(barPaint(auto, false).fill, "rgba(242,242,247,0.80)");
   assert.equal(barPaint(auto, true).fill, "rgba(28,28,30,0.80)");
   // Anything that is not a colour is automatic; full transparency still leaves it seen.
   assert.equal(
-    barPaint({ restBarColor: "url(x)", solidTransparency: 1 }, false).fill,
+    barPaint({ restBarColor: "url(x)", dockTransparency: 1 }, false).fill,
     "rgba(242,242,247,0.24)",
   );
 });

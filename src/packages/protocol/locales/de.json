@@ -1224,6 +1224,8 @@
   "Topped-up balance": "Aufgeladenes Guthaben",
   "Transcript no longer belongs to an enabled local provider directory": "Der Verlauf gehört nicht mehr zu einem aktivierten lokalen Anbieterordner",
   "Transparency": "Transparenz",
+  "Dock transparency": "Transparenz des Docks",
+  "Panel and window transparency": "Transparenz von Panel und Fenstern",
   "Turn": "Runde",
   "Turn failed": "Durchlauf fehlgeschlagen",
   "Turn it on and your agents talk to each other directly, with no copying and pasting between them.": "Aktivieren Sie dies, und Ihre Agenten sprechen direkt miteinander – ohne dass Sie zwischen ihnen kopieren und einfügen müssen.",

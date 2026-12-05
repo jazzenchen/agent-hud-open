@@ -100,8 +100,8 @@ The same style name can mean the resting HUD or the panel. When the person talks
 - **Every mode:**
   - `mode`: `notch` (only on a display with a notch) or `simple`. Dynamic mode (动态) was retired; a screen saved in it shows as `simple`.
   - `appearance`: `dark`, `light` or `system`
-  - `transparency`: 0–1
-- **`simple` only:** `edge` (top, right, bottom or left), `position` (0–1), `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` and `showNumbers`. `simpleStyle` is how each logo shows its usage: `rings` (concentric rings round it), `segments` (one ring split per window, the default), `bars` (bars beside it) or `numbers` (the most used window's percentage alone). `ringWidth` is also the bars' thickness, and `showNumbers` adds the percentage beside rings, segments or bars.
+  - `transparency`: 0–1, how much of the desktop shows through the panel, its cards and the Statistics window
+- **`simple` only:** `dockTransparency` (0–1, the dock's own ground: its row of logos, its ends and its rest bar; a screen that never set it uses `transparency`), `edge` (top, right, bottom or left), `position` (0–1), `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` and `showNumbers`. `simpleStyle` is how each logo shows its usage: `rings` (concentric rings round it), `segments` (one ring split per window, the default), `bars` (bars beside it) or `numbers` (the most used window's percentage alone). `ringWidth` is also the bars' thickness, and `showNumbers` adds the percentage beside rings, segments or bars.
 - **`reset: true`:** restores the default look. Send it alone, with no other style field.
 - **`glow`:** round the notch in `notch`. In `simple`, only round the bar a Simple HUD leaves when it auto-hides (the person turns that on in Settings): there it is always the soft glow, so `style` and the `grid*` fields do not apply.
   - `enabled`: true or false; false leaves the notch and the bar without a glow
