@@ -145,7 +145,10 @@ pub fn apply(
             }
             if let Some(into) = accounts.iter_mut().find(|row| id_of(row) == *target) {
                 let mut all = strings(&into["usedBy"]);
-                for user in strings(&into["clients"]).into_iter().chain(users.clone()) {
+                // A signed-in account is its vendor's own client's first.
+                let own = (!by_key(into)).then(|| vendor.as_str().unwrap_or_default().to_owned());
+                let named = strings(&into["clients"]);
+                for user in own.into_iter().chain(named).chain(users.clone()) {
                     if !all.contains(&user) {
                         all.push(user);
                     }
@@ -269,7 +272,7 @@ mod tests {
         assert!(apis[0]["sameAs"].is_null());
         assert_eq!(billing.len(), 1);
         assert_eq!(billing[0]["accountId"], "account:login");
-        assert_eq!(accounts[0]["usedBy"], json!(["claude"]));
+        assert_eq!(accounts[0]["usedBy"], json!(["deepseek", "claude"]));
         assert_eq!(accounts[0]["apiParts"], json!(["deepseek:key"]));
         assert_eq!(accounts[1]["apiMergedInto"], "account:login");
         // The sign-in read nothing: the key's figure stays, marked.
