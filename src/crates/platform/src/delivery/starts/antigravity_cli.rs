@@ -141,7 +141,16 @@ impl SessionStarts {
 pub fn installed_agy(config: &StartConfig) -> Option<PathBuf> {
     let programs = match &config.antigravity_executable {
         Some(fixed) => vec![fixed.clone()],
-        None => crate::os::find_engines(&config.home, &client_environment(config), PROGRAM),
+        None => {
+            let look =
+                crate::installs::programs(&config.home, &client_environment(config), PROGRAM);
+            // The path the person set in Settings is theirs to decide, so
+            // it is not asked whether it is the IDE's launcher.
+            if look.written.is_some() {
+                return look.found.into_iter().next().map(|found| found.path);
+            }
+            look.paths()
+        }
     };
     first_command_line(programs, read_head)
 }

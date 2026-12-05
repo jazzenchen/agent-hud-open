@@ -156,6 +156,17 @@ pub fn family(agent: &str) -> &'static [Client] {
 /// own, else the agent's. None for a client without a command line, or an
 /// id that names no client.
 pub fn commands(client: &str) -> &'static [&'static str] {
+    discovery(client).map_or(&[], |discovery| discovery.commands)
+}
+
+/// Whether a client's descriptor names a desktop app or an IDE.
+pub fn has_application(client: &str) -> bool {
+    discovery(client)
+        .is_some_and(|discovery| !discovery.apps.is_empty() || !discovery.bundles.is_empty())
+}
+
+/// A client's descriptor: a split client's own, else the agent's.
+fn discovery(client: &str) -> Option<&'static crate::Discovery> {
     SPLIT
         .iter()
         .flat_map(|clients| clients.iter())
@@ -167,7 +178,6 @@ pub fn commands(client: &str) -> &'static [&'static str] {
                 .find(|agent| agent.id == client && family(agent.id).is_empty())
                 .map(|agent| agent.discovery)
         })
-        .map_or(&[], |discovery| discovery.commands)
 }
 
 /// Every client id of an agent: its own id first.

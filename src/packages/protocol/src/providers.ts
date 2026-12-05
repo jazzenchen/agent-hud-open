@@ -104,11 +104,23 @@ export interface AgentRouteProgram {
   version?: string | null;
   /** Every place looked at, in order. */
   looked?: string[];
-  /** The path the person wrote in Settings, taken or not. */
+  /** The path the person set in Settings. It is the only one used, whatever
+   * a check of it says, until they clear it. */
   written?: string | null;
-  /** Why the written path was not taken. */
+  /** What a check of the set path found: a reminder. With the first three
+   * nothing there can be run (`found` is false); with the rest it is run. */
   problemKind?:
-    "notFullPath" | "missing" | "folder" | "notProgram" | "otherProgram" | null;
+    | "notFullPath"
+    | "missing"
+    | "folder"
+    | "notProgram"
+    | "otherProgram"
+    | "noVersion"
+    | null;
+  /** With a path set: what Agent HUD finds without it, never used in its
+   * place. */
+  elsewhere?: string | null;
+  elsewhereSource?: AgentRouteProgram["source"];
 }
 /** One client as Settings lists it. A command line and a desktop app are
  * separate clients, so one agent's data (`agent`, a provider's id) can hold

@@ -51,8 +51,8 @@ fn only_settings_turns_a_route_on_and_every_check_follows_it() {
     } else {
         assert!(!detail()["looked"].as_array().unwrap().is_empty());
     }
-    // A program path is written through Settings' own action alone, and one
-    // that can't be the program is answered with why.
+    // A program path is written through Settings' own action alone. It is
+    // saved whatever a check says, and the check's answer is a reminder.
     let nowhere = home.path().join("no-such-agy");
     let nowhere = nowhere.to_string_lossy().into_owned();
     let written = json!({"client": "antigravity-cli", "path": nowhere});
@@ -70,7 +70,9 @@ fn only_settings_turns_a_route_on_and_every_check_follows_it() {
     assert_eq!(detail()["written"], nowhere);
     assert_eq!(detail()["problemKind"], "missing");
     assert_eq!(detail()["looked"][0], nowhere);
-    assert_eq!(detail()["found"], program["found"]);
+    // The set path is the only one used: nothing is there, so nothing is
+    // found, whatever is installed elsewhere.
+    assert_eq!(detail()["found"], false);
     let forgotten = json!({"client": "antigravity-cli", "path": null});
     runtime.set_program_path(&forgotten).unwrap();
     assert!(detail()["written"].is_null() && detail()["problemKind"].is_null());

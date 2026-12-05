@@ -1,11 +1,11 @@
 pub(crate) use super::unix::folders::{is_reparse_point, link_folder, other_volume};
-#[cfg(any(test, feature = "fixtures"))]
-pub(crate) use super::unix::stand_in_executable;
 pub(crate) use super::unix::{
     engine_command, environment_value, hook_configuration, hook_text, is_shell, owned_by_user,
     owner_only, private_append, private_directory, private_file, read_stdin, small_file,
     user_transcript,
 };
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) use super::unix::{stand_in_executable, stand_in_launcher};
 use super::{joined_path, path_entries, Environment, ProcessInfo};
 use std::{
     path::{Path, PathBuf},
@@ -100,7 +100,7 @@ pub(crate) fn application_places(home: &Path, _env: &Environment, name: &str) ->
 pub(crate) fn bundle_path(id: &str) -> Option<PathBuf> {
     registered_applications(id).into_iter().next()
 }
-pub(crate) use super::unix::shell_path;
+pub(crate) use super::unix::{same_path, shell_path};
 pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     let mut dirs = path_entries(env);
     dirs.extend([

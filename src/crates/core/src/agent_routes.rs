@@ -7,6 +7,7 @@ use agent_hud_agents::access::{route, Why};
 
 /// The setting that holds the program paths the person wrote.
 pub const PROGRAM_PATHS: &str = "programPaths";
+pub const APPLICATION_PATHS: &str = "applicationPaths";
 
 impl crate::AgentHudCore {
     /// The routes the saved choices turn on.
@@ -42,23 +43,43 @@ impl crate::AgentHudCore {
     /// forgets it (`path` None or empty). Like a route, it is saved through
     /// here alone, which the host calls only for its Settings window: what
     /// it names is run, so `set_setting`, the agents' tools, a phone and a
-    /// web page never write it. Whether the file is there is not asked
-    /// here: the install record says why a path was not taken.
+    /// web page never write it. What the person wrote is saved as it is:
+    /// no check of the file is made here, and none refuses it. The install
+    /// record says what a check found, as a reminder.
     pub fn set_program_path(&mut self, client: &str, path: Option<&str>) -> Result<(), String> {
         if agent_hud_agents::split::commands(client).is_empty() {
             return Err("This client has no command line".into());
         }
+        self.set_install_path(PROGRAM_PATHS, client, path)
+    }
+
+    /// The places the person set for clients' desktop apps and IDEs
+    /// (`applicationPaths`: client id to path).
+    pub fn application_paths(&self) -> &Value {
+        &self.settings[APPLICATION_PATHS]
+    }
+
+    /// Saves where `client`'s desktop app or IDE is, as the person wrote
+    /// it, or forgets it; saved as [`Self::set_program_path`] saves.
+    pub fn set_application_path(&mut self, client: &str, path: Option<&str>) -> Result<(), String> {
+        if !agent_hud_agents::split::has_application(client) {
+            return Err("This client has no application".into());
+        }
+        self.set_install_path(APPLICATION_PATHS, client, path)
+    }
+
+    fn set_install_path(
+        &mut self,
+        setting: &str,
+        client: &str,
+        path: Option<&str>,
+    ) -> Result<(), String> {
         let path = path.map(str::trim).filter(|path| !path.is_empty());
-        if let Some(path) = path {
-            if path.contains('\0') || path.len() > 4096 {
-                return Err("The program path is not valid".into());
-            }
-            if !std::path::Path::new(path).is_absolute() {
-                return Err(tr!("Write the full path to the program."));
-            }
+        if path.is_some_and(|path| path.contains('\0') || path.len() > 4096) {
+            return Err("The path is not valid".into());
         }
         self.reload_preferences()?;
-        let mut next = match &self.settings[PROGRAM_PATHS] {
+        let mut next = match &self.settings[setting] {
             Value::Object(saved) => saved.clone(),
             _ => serde_json::Map::new(),
         };
@@ -66,9 +87,9 @@ impl crate::AgentHudCore {
             Some(path) => next.insert(client.to_owned(), json!(path)),
             None => next.remove(client),
         };
-        let previous = std::mem::replace(&mut self.settings[PROGRAM_PATHS], Value::Object(next));
+        let previous = std::mem::replace(&mut self.settings[setting], Value::Object(next));
         if let Err(error) = self.save() {
-            self.settings[PROGRAM_PATHS] = previous;
+            self.settings[setting] = previous;
             return Err(error);
         }
         Ok(())
@@ -204,13 +225,26 @@ mod tests {
         let saved = json!({"antigravity-cli": path});
         assert_eq!(self::core(home.path()).program_paths(), &saved);
 
-        for (client, written) in [
-            ("antigravity-cli", "bin/agy"),
-            ("claude-desktop", path.as_str()),
-            ("no-such-client", path.as_str()),
-        ] {
-            assert!(core.set_program_path(client, Some(written)).is_err());
+        for client in ["claude-desktop", "no-such-client"] {
+            assert!(core.set_program_path(client, Some(&path)).is_err());
         }
+        // An application's place is saved the same way, for a client that
+        // has an application.
+        assert!(core
+            .set_application_path("antigravity-cli", Some(&path))
+            .is_err());
+        core.set_application_path("claude-desktop", Some(&path))
+            .unwrap();
+        assert_eq!(core.application_paths(), &json!({"claude-desktop": path}));
+        assert!(core.apply_setting("applicationPaths", &saved).is_err());
+        core.set_application_path("claude-desktop", None).unwrap();
+        assert_eq!(core.application_paths(), &json!({}));
+        // What the person wrote is saved whatever a check would say of it.
+        core.set_program_path("antigravity-cli", Some("bin/agy"))
+            .unwrap();
+        assert_eq!(core.program_paths(), &json!({"antigravity-cli": "bin/agy"}));
+        core.set_program_path("antigravity-cli", Some(&path))
+            .unwrap();
         assert!(core.apply_setting("programPaths", &saved).is_err());
         assert!(core.set_presentation("programPaths", &saved).is_err());
         let setting = json!({"key": "programPaths", "value": {"claude": path}});

@@ -4,12 +4,12 @@ use super::{Environment, ProcessInfo};
 mod files;
 pub(crate) mod folders;
 mod pids;
-#[cfg(any(test, feature = "fixtures"))]
-pub(crate) use files::stand_in_executable;
 pub(crate) use files::{
     hook_configuration, hook_text, owned_by_user, owner_only, private_append, private_directory,
     private_file, read_stdin, small_file, user_transcript,
 };
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) use files::{stand_in_executable, stand_in_launcher};
 pub(crate) use pids::pid_runs;
 use std::{
     collections::HashMap,
@@ -274,6 +274,11 @@ pub(super) fn numeric_order(a: &str, b: &str) -> std::cmp::Ordering {
     left.len().cmp(&right.len())
 }
 
+/// Whether two paths name the same place, as this host reads names.
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
+    a == b
+}
+
 #[cfg(test)]
 mod version_tests {
     use super::*;
@@ -289,5 +294,26 @@ mod version_tests {
             .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
             .collect::<Vec<_>>();
         assert_eq!(names, ["2.1.0", "2.0.10", "2.0.9", "1.9.99"]);
+    }
+
+    /// A program is asked its version once, and again only when the file
+    /// changed (`installs::version`).
+    #[test]
+    fn a_version_is_asked_of_the_program_and_kept() {
+        use crate::installs::version;
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let temp = tempfile::tempdir().unwrap();
+        let tool = temp.path().join("tool");
+        let count = temp.path().join("count");
+        let script = format!(
+            "#!/bin/sh\necho x >> '{}'\necho 'tool 1.2.3'\n",
+            count.display()
+        );
+        fs::write(&tool, script).unwrap();
+        fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(version(&tool).as_deref(), Some("1.2.3"));
+        assert_eq!(version(&tool).as_deref(), Some("1.2.3"));
+        assert_eq!(fs::read_to_string(&count).unwrap().lines().count(), 1);
+        assert_eq!(version(&temp.path().join("gone")), None);
     }
 }

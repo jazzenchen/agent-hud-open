@@ -102,6 +102,7 @@ impl Runtime {
         core.set_platform(platform.name());
         // Before anything looks for a client: the paths written in Settings.
         agent_hud_platform::installs::set_program_paths(core.program_paths());
+        agent_hud_platform::installs::set_application_paths(core.application_paths());
         core.set_provider_discovery(platform.discover_providers());
         core.set_client_discovery(platform.discover_clients());
         routes::follow(&mut core);

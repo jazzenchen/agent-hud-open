@@ -63,8 +63,8 @@ const AGY_CLIENT: &str = "antigravity-cli";
 
 /// What Settings on this computer shows of the command line a route runs:
 /// the install record's line for it, with the path found and where it came
-/// from, or every place looked at and why the path written in Settings was
-/// not taken. `recheck` reads the shell's `PATH` again first. The host
+/// from, or every place looked at, and for a path set in Settings what a
+/// check of it found and what was found elsewhere. `recheck` reads the shell's `PATH` again first. The host
 /// calls this only for its Settings window; null for a route that runs no
 /// command line.
 pub fn program_detail(params: &Value) -> Result<Value, String> {
@@ -124,8 +124,9 @@ impl Runtime {
         Ok(self.decorate_snapshot(result, true))
     }
 
-    /// Saves where a client's command line is, as the person wrote it in
-    /// Settings (`client`, and `path`, null to forget it), and looks for
+    /// Saves where a client's command line is, or its application
+    /// (`surface: "app"`), as the person wrote it in Settings (`client`,
+    /// and `path`, null to forget it), whatever a check says, and looks for
     /// every client again with it. Like a route, it is no request: what it
     /// names is run, so only the host's Settings window leads here. Answers
     /// with the snapshot.
@@ -139,7 +140,12 @@ impl Runtime {
             Value::String(path) => Some(path.as_str()),
             _ => return Err("Path must be text or null".into()),
         };
-        self.core.set_program_path(client, path)?;
+        // `surface: "app"` sets where the client's desktop app or IDE is.
+        match params["surface"].as_str() {
+            Some("app") => self.core.set_application_path(client, path)?,
+            None | Some("cli") => self.core.set_program_path(client, path)?,
+            _ => return Err("Surface must be cli or app".into()),
+        }
         self.follow_program_paths();
         let result = self.core.request("request_snapshot", json!({}))?;
         Ok(self.decorate_snapshot(result, true))
@@ -149,6 +155,7 @@ impl Runtime {
     /// list say what is found with them.
     pub(crate) fn follow_program_paths(&mut self) {
         installs::set_program_paths(self.core.program_paths());
+        installs::set_application_paths(self.core.application_paths());
         if self.discover_host {
             self.core
                 .set_provider_discovery(self.platform.discover_providers());

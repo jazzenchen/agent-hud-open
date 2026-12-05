@@ -1,13 +1,10 @@
 use super::*;
+use super::{applications::plist_version, programs::source_of, versions::version_in};
 use std::fs;
 
 /// A command-line file's name on this host.
 fn file(name: &str) -> String {
-    if cfg!(windows) {
-        format!("{name}.exe")
-    } else {
-        name.to_owned()
-    }
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
 /// A stand-in program at `dir/name`, never run.
@@ -95,10 +92,10 @@ fn the_path_written_in_settings_comes_first() {
         ..Given::default()
     };
     let look = programs_given(&home, &env, "zzprobe", &given);
-    assert_eq!(
-        sources(&look)[..2],
-        [(written, Source::Manual), (from_path, Source::Path)]
-    );
+    // It is the only copy given: the other is said, never taken.
+    assert_eq!(sources(&look), [(written, Source::Manual)]);
+    assert_eq!(look.elsewhere[0].path, from_path);
+    assert_eq!(look.elsewhere[0].source, Source::Path);
     assert!(look.problem.is_none());
 }
 
@@ -112,9 +109,19 @@ fn a_written_path_that_cannot_be_the_program_says_why() {
             ..Given::default()
         };
         let look = programs_given(&home, &env, "zzprobe", &given);
-        // The other copies are still found, and the written path is among
-        // the places looked at.
-        assert_eq!(sources(&look), [(from_path.clone(), Source::Path)]);
+        // Nothing is run in its place: the copy on PATH is only said, and
+        // the set path is among the places looked at.
+        // Where something is there, it is run all the same.
+        let nothing = matches!(
+            look.problem.as_ref().unwrap().0,
+            Problem::Missing | Problem::Folder | Problem::NotFullPath
+        );
+        if nothing {
+            assert!(look.found.is_empty(), "{:?}", look.found);
+        } else {
+            assert_eq!(sources(&look), [(manual.clone(), Source::Manual)]);
+        }
+        assert_eq!(look.elsewhere[0].path, from_path);
         assert_eq!(look.looked[0], manual);
         assert_eq!(look.written, Some(manual));
         look.problem.expect("a reason")
@@ -129,11 +136,7 @@ fn a_written_path_that_cannot_be_the_program_says_why() {
     fs::write(&text, "not a program").unwrap();
     let (kind, reason) = why(text);
     assert_eq!(kind, Problem::NotProgram);
-    if cfg!(windows) {
-        assert!(reason.contains(".exe, .cmd or .bat"), "{reason}");
-    } else {
-        assert!(reason.contains("not marked as a program"), "{reason}");
-    }
+    assert!(reason.contains("not a program"), "{reason}");
 }
 
 #[test]
@@ -194,25 +197,13 @@ fn an_editor_extensions_copy_is_a_source_of_its_own_and_comes_last() {
 #[test]
 fn the_ides_launcher_named_agy_is_never_the_command_line() {
     let (temp, home, env) = fixture();
-    let launcher = if cfg!(windows) {
-        let launcher = on_path(&temp).join("agy.cmd");
-        fs::write(
-            &launcher,
-            "@echo off\r\n\"%~dp0..\\Antigravity.exe\" %*\r\n",
-        )
-        .unwrap();
-        launcher
-    } else {
-        let launcher = program(&on_path(&temp), "agy");
-        fs::write(&launcher, "#!/usr/bin/env bash\nexec electron \"$@\"\n").unwrap();
-        launcher
-    };
+    let launcher = os::stand_in_launcher(&on_path(&temp), "agy").unwrap();
     let look = programs_given(&home, &env, "agy", &Given::default());
     assert!(look.others.contains(&launcher), "{:?}", look.others);
     assert!(!look.paths().contains(&launcher));
     assert!(!look.seen.contains(&launcher) && !look.seen.contains(&on_path(&temp).join("agy")));
 
-    // Written in Settings, it is refused with the reason.
+    // Set in Settings, it is the one used, with a reminder of what it is.
     let given = Given {
         manual: Some(launcher.clone()),
         ..Given::default()
@@ -221,7 +212,7 @@ fn the_ides_launcher_named_agy_is_never_the_command_line() {
     let (kind, reason) = look.problem.as_ref().unwrap();
     assert_eq!(*kind, Problem::OtherProgram);
     assert!(reason.contains("opens the Antigravity IDE"));
-    assert!(!look.paths().contains(&launcher));
+    assert_eq!(look.paths(), std::slice::from_ref(&launcher));
 
     // The command line installed since, in a folder only the shell's PATH
     // names, is taken.
@@ -234,35 +225,16 @@ fn the_ides_launcher_named_agy_is_never_the_command_line() {
     assert!(sources(&look).contains(&(cli, Source::Path)));
 }
 
-/// agent-hud feedback, 2026-12-04: agy "installed at
-/// `AppData\Local\agy\bin\agy.exe`" by an assistant running in a Store app
-/// was never found. Windows gives such an app its own copy of AppData.
-#[cfg(windows)]
-#[test]
-fn agy_installed_from_inside_a_packaged_app_is_found() {
-    let (_temp, home, env) = fixture();
-    let cli = program(
-        &home.join("AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/agy/bin"),
-        "agy",
-    );
-    let look = programs_given(&home, &env, "agy", &Given::default());
-    assert!(
-        sources(&look).contains(&(cli, Source::Folder)),
-        "{:?}",
-        look.found
-    );
-    // And the usual folder is among the places a miss names.
-    assert!(look
-        .looked
-        .contains(&home.join("AppData/Local/agy/bin/agy.exe")));
-}
-
 #[test]
 fn a_source_is_read_from_the_path() {
-    let dirs = [PathBuf::from("/Users/a/.local/bin")];
+    let temp = tempfile::tempdir().unwrap();
+    let dirs = [temp.path().join(".local/bin")];
     let source = |path: &str| source_of(Path::new(path), &dirs);
-    assert_eq!(source("/Users/a/.local/bin/claude"), Source::Path);
-    assert_eq!(source("/Users/a/.bun/bin/codex"), Source::Folder);
+    assert_eq!(source_of(&dirs[0].join("claude"), &dirs), Source::Path);
+    assert_eq!(
+        source_of(&temp.path().join(".bun/bin/codex"), &dirs),
+        Source::Folder
+    );
     assert_eq!(source("/opt/homebrew/bin/agy"), Source::Folder);
     assert_eq!(
         source("/Users/a/Library/Application Support/Claude/claude-code/2.1.335/b86f/claude.app/Contents/MacOS/claude"),
@@ -304,26 +276,6 @@ fn a_version_is_the_first_word_that_reads_as_one() {
     let plist = "<dict><key>CFBundleShortVersionString</key>\n\t<string>1.2.3</string></dict>";
     assert_eq!(plist_version(plist).as_deref(), Some("1.2.3"));
     assert_eq!(plist_version("bplist00"), None);
-}
-
-/// A program is asked its version once, and again only when the file changed.
-#[cfg(unix)]
-#[test]
-fn a_version_is_asked_of_the_program_and_kept() {
-    use std::os::unix::fs::PermissionsExt;
-    let temp = tempfile::tempdir().unwrap();
-    let tool = temp.path().join("tool");
-    let count = temp.path().join("count");
-    let script = format!(
-        "#!/bin/sh\necho x >> '{}'\necho 'tool 1.2.3'\n",
-        count.display()
-    );
-    fs::write(&tool, script).unwrap();
-    fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
-    assert_eq!(version(&tool).as_deref(), Some("1.2.3"));
-    assert_eq!(version(&tool).as_deref(), Some("1.2.3"));
-    assert_eq!(fs::read_to_string(&count).unwrap().lines().count(), 1);
-    assert_eq!(version(&temp.path().join("gone")), None);
 }
 
 #[test]
@@ -374,7 +326,7 @@ fn this_computers_record() {
     let home = os::home_dir().unwrap();
     let env: Environment = std::env::vars().collect();
     refresh();
-    println!("shell PATH: {:?}", given("").path);
+    println!("shell PATH: {:?}", programs::given("").path);
     for install in record(&home, &env, false) {
         println!("{}", serde_json::to_string(&install).unwrap());
     }
@@ -404,4 +356,24 @@ fn agy_without_its_path() {
     let look = programs_given(&home, &env, "agy", &Given::default());
     println!("found: {:?}", look.found);
     println!("others: {:?}", look.others);
+}
+
+/// An application's place set in Settings is the only one taken: found
+/// when something is there, and what the lookup finds itself is only said.
+#[test]
+fn an_applications_set_place_is_the_only_one_taken() {
+    let (temp, home, env) = fixture();
+    let here = temp.path().join("Tools").join("Probe.app");
+    fs::create_dir_all(&here).unwrap();
+    let look = application_given(&home, &env, &["No Such Probe"], &[], Some(&here));
+    assert!(look.found && look.problem.is_none());
+    assert_eq!(look.path.as_deref(), Some(here.as_path()));
+    assert_eq!(look.looked[0], here);
+
+    let gone = temp.path().join("Gone.app");
+    let look = application_given(&home, &env, &["No Such Probe"], &[], Some(&gone));
+    assert!(!look.found);
+    assert_eq!(look.problem.unwrap().0, Problem::Missing);
+    assert_eq!(look.written.as_deref(), Some(gone.as_path()));
+    assert!(look.elsewhere.is_none());
 }

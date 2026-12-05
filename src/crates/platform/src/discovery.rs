@@ -107,7 +107,8 @@ fn look_for(
         mark(found, "installed", "executable");
     }
     if !found.installed
-        && crate::installs::application(home, env, discovery.apps, discovery.bundles).found
+        && crate::installs::client_application(home, env, id, discovery.apps, discovery.bundles)
+            .found
     {
         mark(found, "installed", "desktop-application");
     }

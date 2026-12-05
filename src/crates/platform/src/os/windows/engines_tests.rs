@@ -1,6 +1,7 @@
 use super::super::Environment;
 use super::engine_command;
 use super::engines::*;
+use super::shell_path::{expanded, shell_path};
 use std::{ffi::OsStr, fs, path::Path};
 use tempfile::tempdir;
 
@@ -300,4 +301,39 @@ fn the_registry_path_reads_as_folders() {
     let folders = shell_path();
     assert!(!folders.is_empty());
     assert!(folders.iter().all(|folder| folder.is_absolute()));
+}
+
+/// agent-hud feedback, 2026-12-04: agy "installed at
+/// `AppData\Local\agy\bin\agy.exe`" by an assistant running in a Store app
+/// was never found. Windows gives such an app its own copy of AppData.
+#[test]
+fn agy_installed_from_inside_a_packaged_app_is_found() {
+    use crate::installs::{programs_given, Given, Source};
+    let temp = tempdir().unwrap();
+    let home = temp.path().join("home");
+    let on_path = temp.path().join("on-path");
+    fs::create_dir_all(&on_path).unwrap();
+    let text = |path: std::path::PathBuf| path.to_string_lossy().into_owned();
+    let env = Environment::from([
+        ("PATH".into(), text(on_path)),
+        ("LOCALAPPDATA".into(), text(home.join("AppData/Local"))),
+        ("APPDATA".into(), text(home.join("AppData/Roaming"))),
+    ]);
+    let bin =
+        home.join("AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/agy/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let cli = bin.join("agy.exe");
+    super::stand_in_executable(&cli).unwrap();
+    let look = programs_given(&home, &env, "agy", &Given::default());
+    assert!(
+        look.found
+            .iter()
+            .any(|found| found.path == cli && found.source == Source::Folder),
+        "{:?}",
+        look.found
+    );
+    // And the usual folder is among the places a miss names.
+    assert!(look
+        .looked
+        .contains(&home.join("AppData/Local/agy/bin/agy.exe")));
 }
