@@ -3,7 +3,7 @@
 //! helper says back is followed in `events`.
 use super::{
     wire::{Order, PROTOCOL},
-    AcpError, Launch, Permissions,
+    AcpError, AgentAbout, Launch, Permissions, TurnEnd,
 };
 use agent_hud_core::l10n::tr;
 use std::{
@@ -25,13 +25,20 @@ pub(super) const DEADLINE: Duration = Duration::from_secs(60);
 /// How long the helper has to say what became of an order that was given
 /// up. It answers that at once, so one that does not hangs.
 const GIVE_UP_WAIT: Duration = Duration::from_secs(5);
+/// How many of a session's turn ends are kept.
+pub(super) const ENDS: usize = 8;
 /// How long quitting waits for the helper, which gives its agents up to five
 /// seconds (`src/apps/acp/src/agents.rs`), before it is killed.
 const QUIT_WAIT: Duration = Duration::from_secs(6);
 
 type Answer = Result<Option<String>, AcpError>;
 
+/// Told, on a thread of its own, that no turn Agent HUD sent runs in a
+/// client's session any more.
+pub(crate) type Idle = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
 pub(super) struct Client {
+    idle: Mutex<Option<Idle>>,
     permissions: Arc<dyn Permissions>,
     launch: Arc<dyn Launch>,
     grace: Duration,
@@ -51,6 +58,11 @@ struct State {
     /// The sessions a turn Agent HUD sent runs in, by client and session,
     /// as the helper last said.
     turns: HashSet<(String, String)>,
+    /// How the last turns Agent HUD sent ended in each session, the oldest
+    /// first, with when the app heard of it; they outlast the helper.
+    ends: HashMap<(String, String), Vec<(u64, TurnEnd)>>,
+    /// What each client's server last said of itself.
+    about: HashMap<String, AgentAbout>,
     /// Why no helper starts any more in this run.
     off: Option<String>,
     quitting: bool,
@@ -114,6 +126,7 @@ impl Client {
         deadline: Duration,
     ) -> Self {
         Self {
+            idle: Mutex::default(),
             permissions,
             launch,
             grace,
@@ -129,6 +142,48 @@ impl Client {
     pub fn turn_runs(&self, client: &str, session: &str) -> bool {
         let turn = (client.to_owned(), session.to_owned());
         self.lock().turns.contains(&turn)
+    }
+
+    /// What `client`'s server last said of itself, in this run.
+    pub fn about(&self, client: &str) -> Option<AgentAbout> {
+        self.lock().about.get(client).cloned()
+    }
+
+    /// Orders the turn in `session` stopped, where one runs.
+    pub fn cancel(&self, client: &str, session: &str) -> bool {
+        let state = self.lock();
+        let turn = (client.to_owned(), session.to_owned());
+        let Some(helper) = state
+            .helper
+            .as_ref()
+            .filter(|_| state.turns.contains(&turn))
+        else {
+            return false;
+        };
+        let (client, session) = turn;
+        if let Ok(line) = line(&Order::Cancel { client, session }) {
+            helper.orders.write(line);
+        }
+        true
+    }
+
+    /// Has `told` told whenever a turn Agent HUD sent ends.
+    pub fn on_idle(&self, told: Idle) {
+        *self.idle.lock().unwrap_or_else(PoisonError::into_inner) = Some(told);
+    }
+
+    /// Tells that no turn runs in `session` any more, off this thread.
+    pub(super) fn went_idle(&self, client: String, session: String) {
+        let told = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(told) = told.clone() {
+            std::thread::spawn(move || told(&client, &session));
+        }
+    }
+
+    /// How the turns Agent HUD sent into `session` ended, the oldest first.
+    pub fn ends(&self, client: &str, session: &str) -> Vec<(u64, TurnEnd)> {
+        let turn = (client.to_owned(), session.to_owned());
+        self.lock().ends.get(&turn).cloned().unwrap_or_default()
     }
 
     pub fn off(&self) -> Option<String> {

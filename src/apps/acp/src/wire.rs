@@ -48,6 +48,20 @@ pub enum Order {
     /// once. `Failed` when its words had not left for the agent, or it had
     /// turned them down: they never leave again. `Uncertain` otherwise.
     GiveUp { id: u64 },
+    /// Stop a turn that a run of Agent HUD's which is over left in
+    /// `session`: an agent may go on with such a turn by itself when its
+    /// server starts again. The session is opened in `folder`, its turn
+    /// cancelled, and it is closed. Replied to once that is done.
+    Halt {
+        id: u64,
+        command: AgentCommand,
+        session: String,
+        folder: PathBuf,
+    },
+    /// Stop the turn Agent HUD sent that runs in `client`'s `session`, as
+    /// the protocol's `session/cancel` does. Nothing is replied: the turn's
+    /// end says how it ended. Nothing happens where no such turn runs.
+    Cancel { client: String, session: String },
     /// The person's answer to `Event::Ask`: an option's id, or null to
     /// cancel the request.
     Answer { ask: u64, option: Option<String> },
@@ -92,6 +106,54 @@ pub enum Event {
         session: String,
         running: bool,
     },
+    /// What an agent's server said of itself when it was started
+    /// (`initialize`): its version, and what it offers, as the protocol
+    /// names them.
+    Agent {
+        client: String,
+        #[serde(flatten)]
+        about: AgentAbout,
+    },
+    /// How a turn the agent took ended, before `Running` says it runs no
+    /// longer. An agent may end a turn that failed as it ends any other,
+    /// with only its words to tell.
+    Ended {
+        client: String,
+        session: String,
+        #[serde(flatten)]
+        end: TurnEnd,
+    },
+}
+
+/// What an agent's server says of itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentAbout {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// What it offers: "image", "audio" and "embeddedContext" in a prompt;
+    /// "load", "resume", "close" and "list" of its sessions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub offers: Vec<String>,
+    /// The ways it can be signed in to, by their ids.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sign_ins: Vec<String>,
+}
+
+/// How a turn ended.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TurnEnd {
+    /// Why the agent stopped, as the protocol names it ("end_turn",
+    /// "refusal", "cancelled"); none where it gave no answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<String>,
+    /// The agent's error, where the turn ended with one after it took the
+    /// prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// The last words the agent wrote in the turn: what it said since its
+    /// last tool call, its end at most; none where it said nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -129,6 +191,16 @@ pub struct AgentCommand {
     /// that is not the hello's `grace_ms`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grace_ms: Option<u64>,
+    /// A file the helper keeps locked while the agent's process runs, for
+    /// an agent whose data folder only one process may work in. While
+    /// another process holds it, nothing is started and the agent's orders
+    /// are `Unsupported`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lock: Option<PathBuf>,
+    /// The agent's server is known to speak protocol v1 alone: it is not
+    /// started once more just to be asked for v2.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub v1: bool,
 }
 
 /// How one of an agent's own errors is told, as the protocol has no code for
@@ -157,6 +229,14 @@ pub enum AcpError {
     /// Nobody can tell whether the agent took it: its words may have left,
     /// and no answer came. It must not be sent again.
     Uncertain(String),
+    /// The agent's server is older than its command asks for: the version
+    /// it named itself by, or nothing where it named none. It was told
+    /// nothing after `initialize`.
+    Old(String),
+    /// The agent asks for a sign-in, by the protocol's own error for that
+    /// (`auth_required`, -32000) or its words; the agent's words. It took
+    /// nothing.
+    SignedOut(String),
 }
 
 /// A tool call the agent wants the person to allow or refuse.

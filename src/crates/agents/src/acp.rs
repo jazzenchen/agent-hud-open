@@ -25,11 +25,15 @@ pub struct Acp {
     /// The id Agent HUD keeps the server's session by.
     pub session: fn(&str) -> String,
     /// The error, of its own, that says another of its processes changed the
-    /// session since it was opened, and that it took nothing.
-    pub stale: Mark,
+    /// session since it was opened, and that it took nothing; none where
+    /// it has no such error.
+    pub stale: Option<Mark>,
     /// The same, that says the session is busy: another of its processes has
     /// it, or a turn runs there.
-    pub in_use: Mark,
+    pub in_use: Option<Mark>,
+    /// Its server is known to speak the protocol's v1 alone, so it is not
+    /// started once just to be asked for v2.
+    pub v1: bool,
     /// Where Agent HUD drives it. Unlike what else is unverified, it is
     /// driven there too, as only the person's own sends and starts do it.
     pub driven: PerOs<()>,
@@ -44,6 +48,10 @@ pub struct Acp {
     /// not as long as the others stay (`platform::delivery::acp`). None of
     /// its sessions is open in it meanwhile, and it ends with Agent HUD.
     pub stays: Option<Duration>,
+    /// A file, by the person's home folder, that Agent HUD keeps locked
+    /// while it runs the server, for one whose data folder only one server
+    /// may work in: a second copy of Agent HUD then runs none, and says so.
+    pub lock: Option<fn(&Path) -> PathBuf>,
     /// Which of the programs found by the client's name, in the order they
     /// were found, is its command line; the bytes are a file's first, up to
     /// the limit asked for.
@@ -64,9 +72,8 @@ pub struct Acp {
     /// automatically.
     pub question: fn(&str) -> bool,
     /// Why a turn failed, from the last words the server wrote in it: a
-    /// server may end such a turn as it ends any other. Nothing asks this
-    /// yet: Agent HUD's helper follows a turn only as far as its end, and
-    /// does not pass its words on.
+    /// server may end such a turn as it ends any other. The message the
+    /// turn was for then fails with it.
     pub failure: fn(&str) -> Option<&str>,
 }
 

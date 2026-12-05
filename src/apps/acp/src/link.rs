@@ -2,7 +2,7 @@
 //! helper's record of their agent.
 use crate::{
     agents::{Agents, Process},
-    wire::{AgentCommand, ChoiceKind, PermissionAsk},
+    wire::{AgentCommand, ChoiceKind, PermissionAsk, TurnEnd},
 };
 use agent_client_protocol::{AcpAgent, AcpAgentConfig, Client, DynConnectTo, RequestCancellation};
 use futures::future::{self, Either};
@@ -114,6 +114,16 @@ impl Link {
                 self.agents.tell(&self.client, session, running);
             }
         });
+    }
+
+    /// The agent's server said this of itself.
+    pub fn about(&self, about: crate::wire::AgentAbout) {
+        self.with(|_| self.agents.tell_about(&self.client, about));
+    }
+
+    /// The turn Agent HUD sent into `session` ended so.
+    pub fn ended(&self, session: &str, end: TurnEnd) {
+        self.with(|_| self.agents.tell_end(&self.client, session, end));
     }
 
     /// The order for `session` is done with, and the session closed.

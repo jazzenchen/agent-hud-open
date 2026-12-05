@@ -61,6 +61,21 @@ impl Client {
     /// Notes an event of the helper started `launch`th, unless that one was
     /// ended meanwhile and these are the last lines it wrote.
     fn hear(&self, launch: u64, event: Event) {
+        if let Event::Running {
+            client,
+            session,
+            running: false,
+        } = &event
+        {
+            // After the state below says so: the listener may send at once.
+            let (client, session) = (client.clone(), session.clone());
+            self.note(launch, event);
+            return self.went_idle(client, session);
+        }
+        self.note(launch, event);
+    }
+
+    fn note(&self, launch: u64, event: Event) {
         let mut state = self.lock();
         if state.helper.as_ref().is_none_or(|h| h.launch != launch) {
             return;
@@ -85,6 +100,22 @@ impl Client {
                 client, session, ..
             } => {
                 state.turns.remove(&(client, session));
+            }
+            Event::Agent { client, about } => {
+                state.about.insert(client, about);
+            }
+            Event::Ended {
+                client,
+                session,
+                end,
+            } => {
+                let at = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |since| since.as_millis() as u64);
+                let ends = state.ends.entry((client, session)).or_default();
+                ends.push((at, end));
+                let over = ends.len().saturating_sub(ENDS);
+                ends.drain(..over);
             }
             Event::Hello { .. } | Event::Ask { .. } | Event::Withdrawn { .. } => {}
         }

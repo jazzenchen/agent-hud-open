@@ -50,6 +50,8 @@ fn kimi() -> AgentCommand {
         in_use: ErrorMark::default(),
         oldest: None,
         grace_ms: None,
+        lock: None,
+        v1: false,
     }
 }
 

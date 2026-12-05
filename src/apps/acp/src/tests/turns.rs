@@ -1,7 +1,7 @@
 //! One order from start to end: when its session is open, when it counts as
 //! taken, and what the agent's errors make of it.
 use super::*;
-use agent_client_protocol::{v1::schema as s, Error};
+use agent_client_protocol::{v1::schema as s, Error, ErrorCode};
 
 const STALE: &str =
     "Session was updated by another client. Close and reopen the session, then retry.";
@@ -325,7 +325,9 @@ fn a_session_in_use_says_so_in_the_agents_words() {
 #[test]
 fn an_error_before_the_prompt_was_taken_is_a_refusal_only_when_it_says_so() {
     let port = json!({ "details": "listen EADDRINUSE: address already in use :::3000" });
-    let refused = [-32600, -32601, -32602, -32000];
+    // The protocol's own error for a missing sign-in is told as that
+    // (`an_agent_that_asks_for_a_sign_in_is_told_from_one_that_failed`).
+    let refused = [-32600, -32601, -32602];
     let unclear = [-32603, -32700, -32800, -32002, -32050];
     let errors = (refused
         .map(|code| (Error::new(code, "No"), true))
@@ -619,12 +621,10 @@ fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
             assert_eq!(started, Ok(Some("session_1".into())), "{version:?}");
             assert_eq!(sent, Ok(None), "{version:?}");
         } else {
-            for refused in [started, sent] {
-                let Err(AcpError::Unsupported(words)) = &refused else {
-                    panic!("{version:?}: {refused:?}");
-                };
-                assert!(words.contains("1.5.22"), "{words}");
-            }
+            // It is told which version the server named, if any.
+            let old = Err(AcpError::Old(version.unwrap_or_default().to_owned()));
+            assert_eq!(started, old, "{version:?}");
+            assert_eq!(sent, old, "{version:?}");
             assert_eq!(asked(&fake), [] as [&str; 0], "{version:?}");
         }
         app.stop().unwrap();
@@ -632,5 +632,163 @@ fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
     // One whose command asks for none is driven whatever it says.
     let app = drive(&agent(false), LONG);
     assert_eq!(app.send("session_old", "hi"), Ok(None));
+    app.stop().unwrap();
+}
+
+/// What a failed turn shows of itself, as Antigravity's does.
+fn fails() -> SessionUpdate {
+    let words = "\n⚠ agent executor error: Error 403\n";
+    SessionUpdate::AgentMessageChunk(s::ContentChunk::new(words.into()))
+}
+
+/// The app is told how each turn ended before it is told that the turn runs
+/// no longer: why the agent stopped, its last words, and the error of one
+/// that ended with one after its prompt was taken.
+#[test]
+fn the_app_is_told_how_a_turn_ended_and_what_the_agent_said_last() {
+    let ended = |app: &App| {
+        let events = app.events();
+        let end = events.iter().position(|e| matches!(e, Event::Ended { .. }));
+        let stops = |e: &Event| matches!(e, Event::Running { running: false, .. });
+        let stopped = events.iter().position(stops);
+        assert!(end.unwrap() < stopped.unwrap(), "{events:?}");
+        match &events[end.unwrap()] {
+            Event::Ended { session, end, .. } => (session.clone(), end.clone()),
+            _ => unreachable!(),
+        }
+    };
+    let fake = Fake::new(Offers {
+        resume: true,
+        shows: Some(fails),
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    until("the turn's end", || !app.running("session_old"));
+    let (session, end) = ended(&app);
+    assert_eq!(session, "session_old");
+    assert_eq!(end.stop.as_deref(), Some("end_turn"));
+    assert_eq!(end.error, None);
+    assert_eq!(
+        end.words.as_deref(),
+        Some("\n⚠ agent executor error: Error 403\n")
+    );
+    app.stop().unwrap();
+    // One that ends with an error, having said nothing.
+    let fake = Fake::new(Offers {
+        resume: true,
+        ask: true,
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    fake.fail_turn(Error::new(-32603, "quota is used up"));
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    until("the turn's end", || !app.running("session_old"));
+    let (_, end) = ended(&app);
+    assert_eq!((end.stop, end.words), (None, None));
+    assert!(end.error.unwrap().contains("quota is used up"));
+    app.stop().unwrap();
+}
+
+/// An order to stop a turn goes to the agent as the protocol's cancel, and
+/// only for a session a turn of Agent HUD's runs in.
+#[test]
+fn a_running_turn_is_cancelled_and_no_other() {
+    let fake = Fake::new(Offers {
+        resume: true,
+        ask: true,
+        ..Offers::default()
+    });
+    let app = App::new(fake.connector(), LONG, Person::IsAway);
+    let cancel = |session: &str| {
+        let (client, session) = ("kimi".to_owned(), session.to_owned());
+        app.place(|_| Order::Cancel { client, session });
+    };
+    cancel("session_old");
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    until("the turn", || app.running("session_old"));
+    cancel("session_other");
+    cancel("session_old");
+    until("the cancel", || fake.count("cancel session_old") == 1);
+    assert_eq!(fake.count("cancel session_other"), 0);
+    app.stop().unwrap();
+}
+
+/// An agent that asks for a sign-in took nothing, and is told from one that
+/// failed: by the protocol's code for it, whatever it says, and by its
+/// words under another code.
+#[test]
+fn an_agent_that_asks_for_a_sign_in_is_told_from_one_that_failed() {
+    for (error, asked) in [
+        (Error::new(-32000, "Sign in first"), true),
+        (Error::new(-32603, "Authentication required"), true),
+        (Error::new(-32603, "No such session"), false),
+    ] {
+        for what in ["open", "prompt"] {
+            let fake = agent(false);
+            let app = drive(&fake, LONG);
+            fake.refuse(what, [error.clone()]);
+            let refused = app.send("session_old", "hi");
+            // A prompt turned down with another code may have been taken.
+            let signed_out = matches!(refused, Err(AcpError::SignedOut(_)));
+            let expected = asked && (what == "open" || error.code == ErrorCode::AUTH_REQUIRED);
+            assert_eq!(signed_out, expected, "{what}: {refused:?}");
+            app.stop().unwrap();
+        }
+    }
+}
+
+/// The app is told what a server said of itself, and a server its command
+/// knows to speak v1 alone is started once, not once more for v2.
+#[test]
+fn the_app_is_told_what_a_server_offers_and_a_v1_server_is_started_once() {
+    let fake = Fake::new(Offers {
+        resume: true,
+        close: true,
+        version: Some("1.5.24"),
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    let known = AgentCommand { v1: true, ..kimi() };
+    assert!(app.try_start(known, "hi").is_ok());
+    assert_eq!(fake.count("connect"), 1, "{:?}", fake.log());
+    let about = app.events().into_iter().find_map(|event| match event {
+        Event::Agent { client, about } => Some((client, about)),
+        _ => None,
+    });
+    let (client, about) = about.unwrap();
+    assert_eq!(client, "kimi");
+    assert_eq!(about.version.as_deref(), Some("1.5.24"));
+    assert_eq!(about.offers, ["resume", "close"]);
+    app.stop().unwrap();
+}
+
+/// A turn left by a run that is over is stopped by opening its session,
+/// cancelling it and closing it, and no words go to it.
+#[test]
+fn a_left_turn_is_opened_cancelled_and_closed() {
+    let fake = agent(false);
+    let app = drive(&fake, LONG);
+    let halt = |session: &str| {
+        let session = session.to_owned();
+        app.order(move |id| Order::Halt {
+            id,
+            command: kimi(),
+            session,
+            folder: std::env::temp_dir(),
+        })
+    };
+    assert_eq!(halt("session_left"), Ok(None));
+    let expected = [
+        "resume session_left",
+        "cancel session_left",
+        "cancel session_left",
+        "close session_left",
+    ];
+    assert_eq!(asked(&fake), expected);
+    // One that cannot be opened says so, and is not cancelled.
+    fake.refuse("open", [Error::new(-32002, "Session not found")]);
+    assert!(matches!(halt("session_gone"), Err(AcpError::Failed(_))));
+    assert_eq!(fake.count("cancel session_gone"), 0);
     app.stop().unwrap();
 }

@@ -9,19 +9,22 @@ pub static ACP: Acp = Acp {
     arguments: &["acp"],
     server_session,
     session,
-    stale: Mark {
+    stale: Some(Mark {
         codes: &["session.stale"],
         words: &["session was updated by another client"],
-    },
+    }),
     // A session whose own turn runs is busy just the same, and Kimi says so
     // before it begins another (`turn.agent_busy`, from a real one), with the
     // code of a request it could not read. Both words, since "address
     // already in use" is another matter, after which a prompt may have gone
     // in.
-    in_use: Mark {
+    in_use: Some(Mark {
         codes: &["session.occupied", "turn.agent_busy"],
         words: &["session", "in use"],
-    },
+    }),
+    // It answers a v2 `initialize` with v1 today; asked each run, as it may
+    // come to speak v2.
+    v1: false,
     driven: PerOs {
         macos: Support::Verified(()),
         // No real one was run there.
@@ -32,6 +35,7 @@ pub static ACP: Acp = Acp {
     environment: &[],
     oldest: None,
     stays: None,
+    lock: None,
     command_line: crate::acp::first_found,
     options,
     sign_in: None,

@@ -177,7 +177,15 @@ impl SessionStarts {
             // have gone through.
             self.agy()?;
             if self.starts_over_acp(Provider::Antigravity) {
-                return self.start_over_acp(folder, request);
+                let started = self.start_over_acp(folder, request);
+                // A server older than is driven was told nothing, and is
+                // not tried again while it is that file: the headless run
+                // starts the session, as before there was this way.
+                let old = matches!(started, Err(Failure::Unsupported(_)))
+                    && self.acp_server_is_old(Provider::Antigravity);
+                if !old {
+                    return started;
+                }
             }
             return self.start_antigravity_headless(folder, request);
         }

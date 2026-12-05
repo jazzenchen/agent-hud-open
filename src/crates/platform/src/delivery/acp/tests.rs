@@ -929,7 +929,7 @@ mod start {
             fixture.root.join("bin/kimi"),
         );
         let settings = fixture.home().join(".kimi-code");
-        std::fs::create_dir_all(&settings).unwrap();
+        std::fs::create_dir_all(&settings).unwrap(); // plain directory
         std::fs::write(
             settings.join("config.toml"),
             r#"default_model = "kimi-code/k3"

@@ -278,7 +278,8 @@ fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its()
     };
     let agy = service(&AGY);
     let acp = agy.acp().unwrap();
-    acp.started(Provider::Antigravity, SESSION, &fixture.0);
+    let noted = acp.started(Provider::Antigravity, SESSION, &fixture.0);
+    noted.unwrap();
     for (number, by) in [By::Here, By::Remote, By::Agent].into_iter().enumerate() {
         let asked = Asked { by, agent: None };
         let request = numbered(number, Operation::Automatic);

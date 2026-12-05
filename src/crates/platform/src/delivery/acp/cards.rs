@@ -56,11 +56,22 @@ impl Permissions for Cards {
             _ => ChoiceKind::RejectOnce,
         };
         let chosen = ask.options.iter().find(|option| option.kind == wanted);
-        if answered && chosen.is_some() {
-            let session = hud_session(&ask);
-            let now = crate::hooks::now_ms();
+        if answered {
+            // An answer the client offers no option for cancels its request,
+            // which the person is told: they did answer.
+            let (delivery, reason) = match chosen {
+                Some(_) => ("confirmed", None),
+                None => (
+                    "failed",
+                    Some(
+                        "The request offered no way to give this answer once, so it was cancelled"
+                            .to_owned(),
+                    ),
+                ),
+            };
+            let (session, now) = (hud_session(&ask), crate::hooks::now_ms());
             self.requests
-                .note_native_delivery(&id, &ask.client, &session, "confirmed", None, now);
+                .note_native_delivery(&id, &ask.client, &session, delivery, reason, now);
         }
         chosen.map(|option| option.id.clone())
     }

@@ -8,7 +8,7 @@
 //! `src/tooling/antigravity-takeover`, whose `acp-*` cases show each point.
 //! Nothing here was run with a real sign-in, nor on macOS or Windows.
 use super::process::first_command_line;
-use crate::acp::{Acp, Asked, Mark};
+use crate::acp::{Acp, Asked};
 use crate::{PerOs, Support};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -72,6 +72,20 @@ pub const OLDEST: &str = "1.5.22";
 /// end Agent HUD cannot see, and that still ends with the server.
 pub const STAYS: Duration = Duration::from_secs(30 * 60);
 
+/// Two servers on the folder take each other's turns: the second resumes,
+/// at its first `session/new` or `session/resume`, a turn the first runs,
+/// and calls the model for it (`acp-own`). So one copy of Agent HUD runs
+/// the server at a time, by a lock in the folder itself, which every copy
+/// of Agent HUD on this computer finds. The server's data is in the home's
+/// `.gemini`, whatever the environment says (`acp-environment`).
+///
+/// It does not help after Agent HUD was killed in a turn: the next server
+/// resumes that turn the same way, and calls the model once for it, as
+/// nothing of the server's turns that off.
+fn lock(home: &Path) -> PathBuf {
+    home.join(".gemini").join(OWN_FOLDER).join("agent-hud.lock")
+}
+
 pub static ACP: Acp = Acp {
     name: "Antigravity CLI",
     // Never `--dangerously-skip-permissions`. `yolo` and `auto_edit` are no
@@ -79,8 +93,11 @@ pub static ACP: Acp = Acp {
     arguments: &["acp", "--app-data-dir", OWN_FOLDER],
     server_session,
     session,
-    stale: UNKNOWN,
-    in_use: UNKNOWN,
+    // The server has no lock and no such errors (`acp-busy`, `acp-resume`).
+    stale: None,
+    in_use: None,
+    // `initialize` answers with protocol version 1 (`acp-handshake`).
+    v1: true,
     // Nowhere with a real sign-in yet, and on Windows not at all: only its
     // `--version` and `acp --help` were read there.
     driven: PerOs {
@@ -93,6 +110,7 @@ pub static ACP: Acp = Acp {
     environment: &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true")],
     oldest: Some(OLDEST),
     stays: Some(STAYS),
+    lock: Some(lock),
     command_line,
     options,
     // With no sign-in the server answers `session/new` with "Authentication
@@ -105,13 +123,6 @@ pub static ACP: Acp = Acp {
     always: false,
     question,
     failure,
-};
-
-/// No error of the server's is known for this, and a mark with neither codes
-/// nor words matches none.
-const UNKNOWN: Mark = Mark {
-    codes: &[],
-    words: &[],
 };
 
 fn session(server: &str) -> String {
@@ -132,17 +143,12 @@ fn command_line(
 }
 
 /// `model` takes a name as `agy models` lists it, thinking level included
-/// (`gemini-4-neon-xhigh`), then `thought_level` and `mode` take the
-/// server's own values; it turns down one it does not offer.
+/// (`gemini-4-neon-xhigh`); the server turns down one it does not offer. A
+/// start names nothing else for Antigravity: Agent HUD offers neither a
+/// thinking level nor a permission level of its (`thought_level`, `mode`).
 fn options(asked: &Asked) -> Vec<(&'static str, String)> {
-    [
-        ("model", asked.model),
-        ("thought_level", asked.effort),
-        ("mode", asked.permission),
-    ]
-    .into_iter()
-    .filter_map(|(id, value)| Some((id, value?.to_owned())))
-    .collect()
+    let model = asked.model.map(|model| ("model", model.to_owned()));
+    model.into_iter().collect()
 }
 
 /// Other clients' code says the server sends its questions as permission
@@ -155,13 +161,17 @@ fn question(call: &str) -> bool {
 
 /// The server ends a turn whose model call failed as it ends any other
 /// (`end_turn`), after these words in the chat (`acp-failure`); its
-/// transcript holds no step for it. The reason is what follows them.
+/// transcript holds no step for it. The reason is what follows them. Agent
+/// HUD's helper passes a turn's last words on, and the message the turn was
+/// for then fails with the reason (`platform::delivery::acp`).
 const FAILED: &str = "agent executor error:";
 
 fn failure(words: &str) -> Option<&str> {
-    let said = words.trim_start().strip_prefix('⚠')?.trim_start();
-    let why = said.strip_prefix(FAILED)?.trim();
-    Some(why.lines().next().unwrap_or_default().trim())
+    // The last such line: the model may have said something before it.
+    words.lines().rev().find_map(|line| {
+        let said = line.trim_start().strip_prefix('⚠')?.trim_start();
+        Some(said.strip_prefix(FAILED)?.trim())
+    })
 }
 
 #[cfg(test)]
@@ -181,6 +191,9 @@ mod tests {
         }
         assert_eq!(ACP.oldest, Some("1.5.22"));
         assert_eq!(ACP.stays, Some(Duration::from_secs(1_800)));
+        let home = std::env::temp_dir().join("a");
+        let lock = home.join(".gemini/antigravity-agent-hud/agent-hud.lock");
+        assert_eq!((ACP.lock.unwrap())(&home), lock);
         let sign_in = ACP.sign_in.unwrap();
         assert_eq!(sign_in[..3], ACP.arguments[..]);
         assert_eq!(sign_in[3], "--login");
@@ -206,10 +219,7 @@ mod tests {
         };
         assert_eq!(
             options(&asked),
-            [
-                ("model", "gemini-4-neon-xhigh".to_owned()),
-                ("mode", "plan".to_owned())
-            ]
+            [("model", "gemini-4-neon-xhigh".to_owned())]
         );
         assert!(options(&Asked::default()).is_empty());
     }
@@ -229,6 +239,8 @@ mod tests {
             failure(said),
             Some("generating and executing: Error 403, Message: made-up failure, Status: FAILED_PRECONDITION, Details: []")
         );
+        let after = "Let me look.\n⚠ agent executor error: generating and executing: Error 500\n";
+        assert_eq!(failure(after), Some("generating and executing: Error 500"));
         assert_eq!(failure("answer 1 from the endpoint"), None);
         assert_eq!(failure("⚠ take care with this file"), None);
         assert_eq!(failure(""), None);

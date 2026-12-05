@@ -51,6 +51,9 @@ requests for it that the server sent.
 | `acp-private` | With `--gemini-dir` and `--app-data-dir` of its own: nothing of the person's folder changes. |
 | `acp-beside` | With `--app-data-dir` alone, in the person's Gemini folder: nothing of the command line's folder changes, and nothing else outside its own. This is how Agent HUD runs it (`agents::antigravity::acp`). |
 | `acp-beside-desktop` | The same, with the conversation in a turn in the desktop app's folder (`antigravity`) of that Gemini folder, step by step: the server opens its database at `session/new`, and neither lists, resumes nor writes a notice to it; a later message in a server started anew (`session/resume` and `session/prompt` of its own session) opens nothing there; `session/resume` of the desktop's is `-32002`. |
+| `acp-own` | Two servers on one application folder of Agent HUD's own. The first killed in a turn: the next one resumes that turn at its first `session/new`, or `session/resume` of another session, and calls the model once for it. Both alive: the second does the same to the first's running turn. |
+| `acp-cancel` | `session/cancel` ends a turn at once (`cancelled`), and with it the command the turn waits for and one it sent to the background; `session/close` does the same. A turn a killed server left, resumed by the next one, goes no further once it is opened and cancelled, after the one model call. |
+| `acp-left` | Agent HUD's helper killed in a turn, and the next helper. Left to itself, the next server resumes the turn at its first session and calls the model once for it. Told first to open the left session, cancel it and close it, as Agent HUD does, no model call leaves for it and nothing is added to it. Needs the helper, as `acp-helper`. |
 | `acp-config` | At its first `session/new` in a new application folder the server adds `plugins.swarm = {"enabled": true}` to the Gemini folder's shared `config/config.json`, where there is no entry for it; one that is there, on or off, is left, and nothing is written at a later start. `--include-default-customizations=false` does not stop it. |
 | `acp-reopen` | A session opened again in the same server is told nothing. In a server started anew, `session/resume` and `session/load` add the restart notice to it each time, with the next prompt and not as a model call of its own. |
 | `acp-environment` | Neither `GEMINI_HOME` nor `GEMINI_CLI_HOME` moves its data. |
@@ -61,7 +64,7 @@ requests for it that the server sent.
 | `acp-busy` | A conversation in another `agy`'s turn is opened like any other; a second prompt in a turn of the server's own joins it. |
 | `acp-permission` | A command and a file are asked for with `session/request_permission` (allow or deny, once). `ask_question` comes as words in the chat and the turn's end. |
 | `acp-failure` | A model call that fails ends the turn with `end_turn`, after `⚠ agent executor error:` in the chat. |
-| `acp-helper` | Agent HUD's own helper (`src/apps/acp`) with the server: a start, its permission request, a later message, a session the server does not have, a server older than is asked for, and one with no sign-in. |
+| `acp-helper` | Agent HUD's own helper (`src/apps/acp`) with the server: a start, its permission request, a later message, how each turn ended and what a failed one said last, a second helper kept out by the folder's lock, a session the server does not have, a server older than is asked for, and one with no sign-in. |
 
 `acp-helper` needs a Linux build of the helper, given as `AGY_TAKEOVER_HELPER`. `AGY_TAKEOVER_ARCH=amd64` runs the x64 `agy`
 emulated, for a helper built for that.

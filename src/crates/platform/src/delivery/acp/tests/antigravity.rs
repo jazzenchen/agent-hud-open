@@ -19,13 +19,13 @@ use std::{
 const CONVERSATION: &str = "2269bea1-0dfc-466b-a06b-8556241e0860";
 
 fn driver(fixture: &StartFixture, fake: &Arc<Fake>) -> AcpDriver {
+    driver_asking(fixture, fake, Requests::default())
+}
+
+/// The same, with its requests to the person in `requests`.
+fn driver_asking(fixture: &StartFixture, fake: &Arc<Fake>, requests: Requests) -> AcpDriver {
     let program = fixture.root.join("bin/agy");
-    AcpDriver::with_helper(
-        Requests::default(),
-        fake.launcher(),
-        fixture.config(),
-        program,
-    )
+    AcpDriver::with_helper(requests, fake.launcher(), fixture.config(), program)
 }
 
 fn starts(fixture: &StartFixture, acp: Option<AcpDriver>, access: Access) -> SessionStarts {
@@ -67,7 +67,8 @@ fn started(fixture: &StartFixture, fake: &Arc<Fake>, access: Access) -> LocalCli
     let clients = clients(fixture, fake, access);
     let project = fixture.home().join("project");
     let acp = clients.acp().unwrap();
-    acp.started(Provider::Antigravity, CONVERSATION, &project);
+    let noted = acp.started(Provider::Antigravity, CONVERSATION, &project);
+    noted.unwrap();
     clients
 }
 
@@ -119,6 +120,10 @@ fn its_server_is_run_with_a_data_folder_of_its_own() {
     assert_eq!(command.oldest.as_deref(), Some("1.5.22"));
     // It stays up half an hour after its last order; Kimi's, as before.
     assert_eq!(command.grace_ms, Some(30 * 60 * 1_000));
+    let lock = fixture
+        .home()
+        .join(".gemini/antigravity-agent-hud/agent-hud.lock");
+    assert_eq!(command.lock, Some(lock));
     let kimi = AcpDriver::with_helper(
         Requests::default(),
         fake.launcher(),
@@ -248,13 +253,353 @@ fn a_server_that_asks_for_a_sign_in_says_how_to_sign_in() {
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers::default());
     let words = "Authentication required".to_owned();
-    fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));
+    fake.refuse(CONVERSATION, crate::acp::AcpError::SignedOut(words));
     let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
     let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
     let reason = sent.reason.unwrap();
     let run = "`agy acp --app-data-dir antigravity-agent-hud --login`";
     assert!(reason.contains(run), "{reason}");
     clients.stop();
+}
+
+/// A turn the server ended as any other, after the words it tells a failed
+/// one by, fails the message it was for; one that went well, or that
+/// ended before the message was sent, does not.
+#[test]
+fn a_turn_that_failed_fails_its_message_with_the_servers_reason() {
+    use crate::acp::TurnEnd;
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let ends = |words: &str| TurnEnd {
+        stop: Some("end_turn".into()),
+        error: None,
+        words: Some(words.into()),
+    };
+    let read = |id: &str| {
+        let session = format!("antigravity:{CONVERSATION}");
+        let receipt = clients.receipt(Provider::Antigravity, &session, id);
+        receipt.unwrap().unwrap()
+    };
+    fake.end(CONVERSATION, ends("AGAIN"));
+    let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    waited(&fake, &format!("prompt {CONVERSATION} And the other test"));
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(read("m-1").state, DeliveryState::Started);
+    // The next turn fails, which says nothing of the one before.
+    thread::sleep(Duration::from_millis(20));
+    fake.end(
+        CONVERSATION,
+        ends("\n⚠ agent executor error: Error 403, Message: no quota left\n"),
+    );
+    let sent = clients.send(message("m-2", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    let began = Instant::now();
+    while read("m-2").state == DeliveryState::Started {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    let failed = read("m-2");
+    assert_eq!(failed.state, DeliveryState::Failed);
+    assert_eq!(
+        failed.reason.as_deref(),
+        Some("Antigravity CLI: Error 403, Message: no quota left")
+    );
+    assert_eq!(read("m-1").state, DeliveryState::Started);
+    clients.stop();
+}
+
+/// A message that comes while a turn Agent HUD sent runs in the session
+/// waits for its end, and goes in then; its record says what became of it.
+#[test]
+fn a_message_in_a_running_turn_waits_for_its_end() {
+    let fixture = StartFixture::new();
+    // Every turn asks the person, and runs until they answer.
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let requests = Requests::default();
+    let on = Access::with_route(Some(&AGY));
+    let acp = driver_asking(&fixture, &fake, requests.clone());
+    let clients = clients(&fixture, &fake, on).with_acp(Some(acp));
+    let project = fixture.home().join("project");
+    let acp = clients.acp().unwrap();
+    let noted = acp.started(Provider::Antigravity, CONVERSATION, &project);
+    noted.unwrap();
+    let session = format!("antigravity:{CONVERSATION}");
+    let read = |id: &str| {
+        let receipt = clients.receipt(Provider::Antigravity, &session, id);
+        receipt.unwrap().unwrap().state
+    };
+    let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    let mut second = message("m-2", Operation::Automatic);
+    second.text = "And then this".into();
+    let second = clients.send(second).unwrap();
+    assert_eq!((second.state, second.reason), (DeliveryState::Queued, None));
+    assert_eq!(read("m-2"), DeliveryState::Queued);
+    let prompts = |fake: &Fake| {
+        fake.log()
+            .iter()
+            .filter(|l| l.starts_with("prompt "))
+            .count()
+    };
+    assert_eq!(prompts(&fake), 1, "{:?}", fake.log());
+    // The person answers the first turn's request, which ends it.
+    let began = Instant::now();
+    let card = loop {
+        if let Some(card) = requests.views(0).into_iter().next() {
+            break card;
+        }
+        assert!(began.elapsed() < Duration::from_secs(10), "no card");
+        thread::sleep(Duration::from_millis(5));
+    };
+    let id = card["id"].as_str().unwrap();
+    requests.answer(id, &json!({ "kind": "allow" }), 0).unwrap();
+    waited(&fake, &format!("prompt {CONVERSATION} And then this"));
+    let began = Instant::now();
+    while read("m-2") != DeliveryState::Started {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    clients.stop();
+}
+
+/// Stopping a turn asks the server to cancel it, and what waited for its
+/// end does not go after it; with no turn of Agent HUD's there is nothing
+/// to stop.
+#[test]
+fn a_turn_is_stopped_and_what_waited_for_it_never_goes() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let session = format!("antigravity:{CONVERSATION}");
+    let nothing = clients.send(message("m-0", Operation::Interrupt)).unwrap();
+    assert_eq!(nothing.state, DeliveryState::Failed);
+    assert_eq!(fake.count(&format!("cancel {CONVERSATION}")), 0);
+    let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    let waiting = clients.send(message("m-2", Operation::Automatic)).unwrap();
+    assert_eq!(waiting.state, DeliveryState::Queued);
+    let stopped = clients.send(message("m-3", Operation::Interrupt)).unwrap();
+    assert_eq!(
+        (stopped.state, stopped.reason),
+        (DeliveryState::Interrupted, None)
+    );
+    waited(&fake, &format!("cancel {CONVERSATION}"));
+    let began = Instant::now();
+    let acp = clients.acp().unwrap();
+    while acp.running(Provider::Antigravity, &session) {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    thread::sleep(Duration::from_millis(100));
+    let prompts = fake
+        .log()
+        .iter()
+        .filter(|l| l.starts_with("prompt "))
+        .count();
+    assert_eq!(prompts, 1, "{:?}", fake.log());
+    let lost = clients.receipt(Provider::Antigravity, &session, "m-2");
+    let lost = lost.unwrap().unwrap();
+    assert_eq!(lost.state, DeliveryState::Failed);
+    assert!(lost.reason.unwrap().contains("was stopped"));
+    clients.stop();
+}
+
+/// A server older than is driven was told nothing: the start goes on as a
+/// headless run, the server is not started again while its command line is
+/// that file, and a message says why it cannot go.
+#[test]
+fn a_server_too_old_leaves_the_start_to_the_headless_run_and_is_not_tried_again() {
+    let fixture = StartFixture::new();
+    let init = json!({"event":"init","conversation_id":CONVERSATION,"init":{"cwd":"/p"}});
+    *fixture.fake.prints.lock().unwrap() = format!("{init}\n");
+    let fake = Fake::new(Offers::default());
+    fake.refuse("session_1", crate::acp::AcpError::Old("1.5.20".into()));
+    let acp = driver(&fixture, &fake);
+    let on = Access::with_route(Some(&AGY));
+    let starts = starts(&fixture, Some(acp.clone()), on);
+    let request = |id: &str| StartRequest {
+        provider: Provider::Antigravity,
+        request_id: id.into(),
+        ..fixture.request()
+    };
+    let receipt = starts
+        .start(request("00000000-0000-4000-8000-0000000000a1"))
+        .unwrap();
+    assert_eq!(
+        receipt.session_id.as_deref(),
+        Some(CONVERSATION),
+        "{:?}",
+        receipt.reason
+    );
+    assert_eq!(fixture.fake.launches().len(), 1);
+    assert_eq!(fake.count("new session_1"), 1);
+    assert!(acp.is_old(Provider::Antigravity) && !acp.ready(Provider::Antigravity));
+    // The next start does not ask the server at all.
+    let again = starts
+        .start(request("00000000-0000-4000-8000-0000000000a2"))
+        .unwrap();
+    assert_eq!(again.session_id.as_deref(), Some(CONVERSATION));
+    assert_eq!(fake.count("new session_1") + fake.count("new session_2"), 1);
+    let why = acp.why_not(Provider::Antigravity).unwrap();
+    assert!(
+        why.starts_with("Antigravity CLI 1.5.20 is older than 1.5.22"),
+        "{why}"
+    );
+    let clients = clients(&fixture, &fake, on).with_acp(Some(acp));
+    let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Failed);
+    assert!(sent.reason.unwrap().contains("is older than 1.5.22"));
+}
+
+/// A command line the person named is run as it is, whatever it looks
+/// like: what tells the IDE's launcher from the command line is asked only
+/// of those Agent HUD finds by name.
+#[test]
+fn a_command_line_the_person_named_is_run_as_it_is() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let named = fixture.root.join("bin/my-agy");
+    crate::os::private_directory(named.parent().unwrap()).unwrap();
+    // As the IDE's launcher looks: a script, which is none of the CLI's.
+    std::fs::write(&named, "#!/bin/sh\nexec electron\n").unwrap();
+    let mut config = fixture.config();
+    config.antigravity_executable = Some(named.clone());
+    let driver = AcpDriver::with(Requests::default(), fake.launcher(), config, None);
+    let command = driver.command(Provider::Antigravity);
+    assert_eq!(command.map(|command| command.executable), Some(named));
+}
+
+/// A note of a session that cannot be read is not the same as none, and a
+/// session the note of which cannot be written says so when it starts.
+#[test]
+fn a_note_that_cannot_be_read_or_written_says_so() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let kept = fixture.receipts().join("acp-sessions");
+    let note = kept.join(format!("antigravity-{CONVERSATION}.json"));
+    std::fs::write(&note, "not json").unwrap();
+    let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Failed);
+    assert!(sent.reason.unwrap().contains("cannot be read"));
+    assert!(fake.log().is_empty(), "{:?}", fake.log());
+    // Where the notes are kept is a file: nothing can be written there.
+    let fixture = StartFixture::new();
+    let blocked = fixture.root.join("blocked");
+    std::fs::write(&blocked, "").unwrap();
+    let acp = driver(&fixture, &fake).keeping(blocked.join("acp-sessions"));
+    let on = Access::with_route(Some(&AGY));
+    let starts = starts(&fixture, Some(acp.clone()), on);
+    let request = StartRequest {
+        provider: Provider::Antigravity,
+        ..fixture.request()
+    };
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "started");
+    assert!(receipt.reason.unwrap().contains("could not note where"));
+    acp.stop();
+}
+
+/// The note of a turn that runs, by the fixture's notes.
+fn turn_note(fixture: &StartFixture) -> std::path::PathBuf {
+    let kept = fixture.receipts().join("acp-sessions");
+    kept.join(format!("turn-antigravity-{CONVERSATION}.json"))
+}
+
+/// A turn is noted on disk while it runs. One a run left behind is stopped
+/// before anything of the next run goes to the server, and its message
+/// says so; while it cannot be stopped nothing goes, and its note stays.
+#[test]
+fn a_turn_an_earlier_run_left_is_stopped_before_anything_else_goes() {
+    let fixture = StartFixture::new();
+    let on = Access::with_route(Some(&AGY));
+    // The earlier run: a turn that asks the person, and so runs on.
+    let earlier = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let before = started(&fixture, &earlier, on);
+    let first = before.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    assert!(turn_note(&fixture).exists());
+    // The next run, whose server cannot be reached at first.
+    let fake = Fake::new(Offers::default());
+    let words = "the server did not start".to_owned();
+    fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));
+    let clients = clients(&fixture, &fake, on);
+    let unsent = clients.send(message("m-2", Operation::Automatic)).unwrap();
+    assert_eq!(unsent.state, DeliveryState::Failed);
+    let reason = unsent.reason.unwrap();
+    assert!(
+        reason.contains("could not stop a turn its last run left"),
+        "{reason}"
+    );
+    assert!(reason.contains("the server did not start"), "{reason}");
+    assert_eq!(
+        fake.log(),
+        [
+            "launch",
+            "hello 120000",
+            format!("halt {CONVERSATION}").as_str()
+        ]
+    );
+    assert!(turn_note(&fixture).exists());
+    // Once it can, the turn is stopped first and the message then goes.
+    fake.go_on(CONVERSATION);
+    fake.refusals_end(CONVERSATION);
+    let sent = clients.send(message("m-3", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started, "{:?}", sent.reason);
+    let log = fake.log();
+    let at = |line: &str| log.iter().position(|seen| seen == line).unwrap();
+    assert!(at(&format!("halt {CONVERSATION}")) < at(&format!("open {CONVERSATION}")));
+    let session = format!("antigravity:{CONVERSATION}");
+    let left = clients.receipt(Provider::Antigravity, &session, "m-1");
+    let left = left.unwrap().unwrap();
+    assert_eq!(left.state, DeliveryState::Interrupted);
+    assert!(left.reason.unwrap().contains("Send the message again"));
+    // Its own turn is over by now, and noted no longer.
+    let began = Instant::now();
+    while turn_note(&fixture).exists() {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(fake.count(&format!("halt {CONVERSATION}")), 2);
+    clients.stop();
+    before.stop();
+}
+
+/// When the app quits, a turn that still runs is cancelled, and its message
+/// says that it was stopped.
+#[test]
+fn quitting_stops_a_running_turn_and_says_so() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    clients.stop();
+    assert_eq!(
+        fake.count(&format!("cancel {CONVERSATION}")),
+        1,
+        "{:?}",
+        fake.log()
+    );
+    let session = format!("antigravity:{CONVERSATION}");
+    let stopped = clients.receipt(Provider::Antigravity, &session, "m-1");
+    let stopped = stopped.unwrap().unwrap();
+    assert_eq!(stopped.state, DeliveryState::Interrupted);
+    assert!(stopped.reason.unwrap().contains("the turn was stopped"));
 }
 
 fn ask(call: &str) -> PermissionAsk {
