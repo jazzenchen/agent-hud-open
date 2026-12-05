@@ -26,8 +26,8 @@ function sessionStarts({
     // Claimed before the session is made, so a reload never makes it twice.
     write(file, { takenAt });
     const became = (what) => quietly(() => write(file, { takenAt, ...what }));
-    // Validate the requested choice before creating anything: the session
-    // controller's model selector writes the user's default and is not used.
+    // Validate the requested choice before creating anything, so a choice
+    // Harness does not offer leaves no empty session behind.
     const wanted =
       request.model === undefined || request.model === null
         ? undefined

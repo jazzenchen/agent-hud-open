@@ -1,10 +1,13 @@
-// The third part of Agent HUD's plugin for DeepSeek Harness: a steer, words
-// the app leaves for a session (prompts/<session>/<id>.json with mode steer)
-// to go into its turn in progress. Harness's steer reaches the turn's next
-// step. It is refused when no turn runs or the session waits on an approval
-// or a question, and is never queued instead; the file then names the turn
-// it went into (steeredInto). Like agent-hud-inbox.mjs it is not a module of
-// its own: everything it uses comes from its caller there.
+// The last part of Agent HUD's plugin for DeepSeek Harness: what the app
+// leaves for a session's turn in progress (prompts/<session>/<id>.json).
+// A steer (mode steer) puts words into the turn: Harness's steer reaches the
+// turn's next step. It is refused when no turn runs or the session waits on
+// an approval or a question, and is never queued instead; the file then
+// names the turn it went into (steeredInto). A stop (mode stop) ends the
+// turn through the session controller's `cancel`, as Harness's own stop
+// button does, and keeps the messages queued after it; the file then names
+// the turn it stopped (stopped). Like agent-hud-inbox.mjs it is not a module
+// of its own: everything it uses comes from its caller there.
 
 /** Steers the words a prompt file holds; `waiting` names a session's asks. */
 function steerer({ service, write, now, quietly, roots, waiting }) {
@@ -56,5 +59,35 @@ function steerer({ service, write, now, quietly, roots, waiting }) {
         (error) => became({ refused: String(error?.message ?? error) }),
       );
   };
-  return steer;
+  /**
+   * Stops the session's turn in progress, a waiting one included: Harness's
+   * `cancel` ends it as the user's own stop does, and keeps the messages
+   * queued after it. With no turn running nothing is asked of Harness.
+   */
+  const stop = (sessionId, file) => {
+    const controller = service("sessionController");
+    const takenAt = now();
+    write(file, { takenAt });
+    const became = (what) => quietly(() => write(file, { takenAt, ...what }));
+    if (typeof controller?.cancel !== "function")
+      return became({ refused: "This DeepSeek Harness host cannot stop a turn" });
+    const agent = roots().find((candidate) => candidate.id === sessionId);
+    const turn = runningTurn(agent);
+    if (turn === undefined && !waiting?.(sessionId))
+      return became({ refused: NO_TURN_TO_STOP });
+    return Promise.resolve()
+      .then(() => controller.cancel({ sessionId }))
+      .then(
+        (result) =>
+          became(
+            result?.accepted === false
+              ? { refused: String(result?.reason ?? "refused") }
+              : { stoppedAt: now(), ...(turn === undefined ? {} : { stopped: String(turn) }) },
+          ),
+        (error) => became({ refused: String(error?.message ?? error) }),
+      );
+  };
+  return { steer, stop };
 }
+/** The app's reason for a stop with no turn to end (NO_TURN_TO_STOP). */
+const NO_TURN_TO_STOP = "No turn is in progress to stop";

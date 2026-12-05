@@ -81,6 +81,26 @@ impl DeepSeekChannel {
         text: &str,
         now: SystemTime,
     ) -> Result<(), Refusal> {
+        self.leave_for_turn(session, id, text, "steer", now)
+    }
+
+    /// Leaves a stop for `session`'s turn in progress, under the caller's
+    /// identity `id`, with the same lifetime as a steer: the plugin ends the
+    /// turn through Harness's own `cancel` and writes back the turn it
+    /// stopped, or refuses when no turn runs (`outcome`). Only a plugin whose
+    /// `channel_version` says so takes one.
+    pub fn leave_stop(&self, session: &str, id: &str, now: SystemTime) -> Result<(), Refusal> {
+        self.leave_for_turn(session, id, "", "stop", now)
+    }
+
+    fn leave_for_turn(
+        &self,
+        session: &str,
+        id: &str,
+        text: &str,
+        mode: &str,
+        now: SystemTime,
+    ) -> Result<(), Refusal> {
         let file = self.prompts.prompt(session, id)?;
         if file.exists() {
             return Err(Refusal::IdentityConflict);
@@ -88,13 +108,14 @@ impl DeepSeekChannel {
         let at = millis(now);
         write_json(
             &file,
-            &json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(STEER_LIFETIME.as_millis() as u64),"asUser":false,"mode":"steer"}),
+            &json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(STEER_LIFETIME.as_millis() as u64),"asUser":false,"mode":mode}),
         )
     }
 
     /// What the plugin wrote back for the words `id` left for `session`:
     /// `takenAt`, then `steeredInto` (the turn a steer went into) with
-    /// `startedAt`, or `refused`, or `expiredAt`. None when there is no file.
+    /// `startedAt`, or `stopped` (the turn a stop ended) with `stoppedAt`,
+    /// or `refused`, or `expiredAt`. None when there is no file.
     pub fn outcome(&self, session: &str, id: &str) -> Result<Option<Value>, Refusal> {
         match fs::read(self.prompts.prompt(session, id)?) {
             Ok(data) => serde_json::from_slice(&data)

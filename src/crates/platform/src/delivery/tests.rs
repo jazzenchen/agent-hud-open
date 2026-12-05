@@ -1709,6 +1709,56 @@ fn a_deepseek_steer_waits_for_the_plugin_and_names_the_turn_it_went_into() {
 }
 
 #[test]
+fn a_deepseek_stop_waits_for_the_plugin_and_names_the_turn_it_stopped() {
+    let fixture = Fixture::new();
+    let service = fixture.harness();
+    let folder = fixture.harness_channel().join("sessions");
+    let check_in = |version: u64| {
+        atomic_json(
+            &folder.join(format!("{HARNESS_OWN}.json")),
+            &json!({"at":millis(SystemTime::now()),"host":1,"channelVersion":version}),
+        )
+        .unwrap()
+    };
+    let mut stop = harness_request();
+    stop.operation = Operation::Interrupt;
+    stop.text = String::new();
+    // A plugin older than channel version 5 takes no stop.
+    check_in(4);
+    assert!(matches!(
+        service.send(stop.clone()),
+        Err(Failure::Unsupported(reason)) if reason.contains("cannot stop a turn")
+    ));
+    check_in(5);
+    let file = fixture.harness_prompt();
+    let plugin = std::thread::spawn(move || {
+        for _ in 0..400 {
+            if let Some(left) = fs::read(&file)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            {
+                atomic_json(&file, &json!({"takenAt":1,"stoppedAt":2,"stopped":"7"})).unwrap();
+                return left;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("no stop was left");
+    });
+    let receipt = service.send(stop);
+    let left = plugin.join().unwrap();
+    let receipt = receipt.unwrap();
+    assert_eq!(left["mode"], "stop");
+    assert_eq!(left["text"], "");
+    assert_eq!(
+        receipt.state,
+        DeliveryState::Interrupted,
+        "{:?}",
+        receipt.reason
+    );
+    assert_eq!(receipt.turn_id.as_deref(), Some("7"));
+}
+
+#[test]
 fn codex_open_threads_and_active_checks_exclude_archived_deleted_and_subagents() {
     let temp = tempfile::tempdir().unwrap();
     let data = temp.path().join("codex");
