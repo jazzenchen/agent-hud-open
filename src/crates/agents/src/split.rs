@@ -31,15 +31,6 @@ const fn gemini(path: &'static str) -> Location {
     Location::home(&["GEMINI_CLI_HOME"], &[".gemini"], path)
 }
 
-static CODEX_CLI_FOUND: Discovery = Discovery {
-    commands: &["codex"],
-    ..Discovery::NONE
-};
-static CODEX_DESKTOP_FOUND: Discovery = Discovery {
-    apps: &["Codex", "ChatGPT"],
-    bundles: &["com.openai.codex"],
-    ..Discovery::NONE
-};
 static ANTIGRAVITY_DESKTOP_FOUND: Discovery = Discovery {
     storage: &[gemini("antigravity")],
     apps: &["Antigravity"],
@@ -71,20 +62,6 @@ static KIMI_DESKTOP_FOUND: Discovery = Discovery {
 /// The agents split into clients that have no brand yet, each agent's own
 /// id first. One with a brand is split into its brand's engines (`all`).
 static REST: &[&[Client]] = &[
-    &[
-        Client {
-            id: "codex",
-            name: "Codex CLI",
-            agent: "codex",
-            discovery: &CODEX_CLI_FOUND,
-        },
-        Client {
-            id: CODEX_DESKTOP,
-            name: "Codex Desktop",
-            agent: "codex",
-            discovery: &CODEX_DESKTOP_FOUND,
-        },
-    ],
     &[
         Client {
             id: "antigravity",

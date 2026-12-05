@@ -194,7 +194,12 @@ impl SessionStarts {
                     "Agent HUD has no way to start a Claude session here".into(),
                 )),
             },
-            Provider::Codex => self.start_codex(&folder, &request, codex_project.as_deref()),
+            Provider::Codex => match start_way(request.provider, false) {
+                Some(_) => self.start_codex(&folder, &request, codex_project.as_deref()),
+                None => Err(Failure::Unsupported(
+                    "Agent HUD has no way to start a Codex session here".into(),
+                )),
+            },
             Provider::Antigravity => self.start_antigravity(&folder, &request),
             Provider::DeepSeek => self.start_deepseek(&folder, &request),
             Provider::Pi => self.start_pi(&folder, &request),

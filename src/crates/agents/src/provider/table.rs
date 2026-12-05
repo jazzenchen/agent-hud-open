@@ -8,7 +8,7 @@ use super::quota::{Fetch::*, Quota, Source};
 use super::Can::*;
 use super::Kind::*;
 use super::{Built, Can, Channel, Client, Kind, Means, Needs, Provider, Sessions, Side, POSIX};
-use crate::account::QuotaReading::{Full, Official};
+use crate::account::QuotaReading::Full;
 use crate::antigravity::routes::{AGY, LANGUAGE_SERVER};
 use crate::kimi::kap::KAP;
 
@@ -47,7 +47,6 @@ const fn client(
 /// Every provider that has not moved to its brand (`crate::brand`), in
 /// `agents::ALL`'s order.
 pub static ALL: &[&Provider] = &[
-    &CODEX,
     &DEEPSEEK,
     &ANTIGRAVITY,
     &CURSOR,
@@ -103,57 +102,6 @@ static OBSERVER_RECORDS: Channel = live(Means::Observer, &[Read], &[]);
 static OBSERVER_MAILBOX: Channel = live(Means::Observer, &[TurnEnd, Idle, Read], &[]);
 /// A run of the command line that starts a session.
 static RUN_STARTS: Channel = live(Means::Run, &[Start], &[]);
-
-// ---- Codex -------------------------------------------------------------
-
-mod codex {
-    use super::*;
-    /// The desktop app's own channel, for a thread it has open: its owner
-    /// socket (a pipe on Windows) takes a message and a steer, and its IPC
-    /// the answers to its requests.
-    pub static DESKTOP_APP: Channel = live(Means::DesktopApp, &[TurnEnd, Idle, Start, Steer, Answer], &[]);
-    /// A Codex in a terminal that has the thread loaded: the only one that
-    /// takes a model with a message.
-    pub static TERMINAL: Channel =
-        live(Means::Terminal, &[TurnEnd, Idle, Steer, Model], &[Needs::Os(POSIX)]);
-    /// The shared CLI daemon: its queue, and a new thread in the model
-    /// named for it.
-    pub static DAEMON: Channel =
-        live(Means::Daemon, &[TurnEnd, Idle, Start, StartModel], &[Needs::Os(POSIX)]);
-    /// Codex's queue through a short-lived `codex app-server`, when nothing
-    /// else answers.
-    pub static QUEUE: Channel = live(Means::Queue, &[TurnEnd, Idle, Start], &[]);
-    /// A `codex app-server` Agent HUD starts and keeps, for the sessions it
-    /// opened itself. Proposed after the desktop app closed its channel on
-    /// Windows (5df19d0f); not confirmed, and nothing runs it.
-    pub static OWN_SERVER: Channel =
-        defined(Means::OwnServer, &[Start, Idle, Answer, Steer, Model, StartModel], &[]).own_sessions();
-    /// Its permission hook, on every system.
-    pub static HOOKS: Channel = live(Means::Hooks, &[Answer], &[]);
-}
-static CODEX: Provider = Provider {
-    id: "codex",
-    name: "Codex",
-    clients: &[
-        client(Desktop, "codex-desktop", "Codex Desktop", &[&codex::DESKTOP_APP, &codex::HOOKS, &FILES]),
-        client(
-            Cli,
-            "codex",
-            "Codex CLI",
-            &[&codex::TERMINAL, &codex::DAEMON, &codex::QUEUE, &codex::OWN_SERVER, &codex::HOOKS, &FILES],
-        ),
-    ],
-    sessions: Sessions::Shared,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["codex"],
-        sources: &[
-            Source::client(Cli, ClientAsks, Official, "codex app-server"),
-            Source::clients(Record, Official, "the rate limits its sessions recorded, the app's and the command line's"),
-            Source::credentials("Pi's ChatGPT sign-in"),
-        ],
-    }),
-};
 
 // ---- DeepSeek Harness ----------------------------------------------------
 

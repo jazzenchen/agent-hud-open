@@ -35,7 +35,7 @@ pub use way::{Can, Means, Switch, Way, POSIX, SWITCHES};
 
 /// Every brand that has moved here, in the order Settings lists them. An
 /// agent not listed yet still goes by the tables it had before.
-pub static ALL: &[&Brand] = &[&crate::claude::brand::BRAND];
+pub static ALL: &[&Brand] = &[&crate::claude::brand::BRAND, &crate::codex::brand::BRAND];
 
 /// The brand with this id.
 pub fn by_id(id: &str) -> Option<&'static Brand> {

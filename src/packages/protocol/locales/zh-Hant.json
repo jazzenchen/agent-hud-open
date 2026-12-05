@@ -1867,5 +1867,7 @@
   "Messages between agents were off before this update and are still off.": "更新前智慧體互傳訊息是關著的，現在仍保持關閉。",
   "Let other agents message Claude": "允許其他智慧體傳訊息給 Claude",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 的條款限制對訂閱的自動化使用，而 Claude Code 的外掛文件寫了這種用法；是否允許尚不明確。",
-  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "其他智慧體傳給 {{client}} 的訊息已關閉；使用者可以在「設定 → 智慧體 → 訊息」裡開啟。"
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "其他智慧體傳給 {{client}} 的訊息已關閉；使用者可以在「設定 → 智慧體 → 訊息」裡開啟。",
+  "Let other agents message Codex": "允許其他智慧體傳訊息給 Codex",
+  "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI 允許本機應用程式用你的登入呼叫 Codex 的 app-server，同時說商業服務不可以；這是否涵蓋這種用法尚不明確。"
 }

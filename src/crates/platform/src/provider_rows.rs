@@ -303,14 +303,14 @@ mod tests {
     #[test]
     fn a_line_of_the_record_is_its_clients() {
         let record = [
-            install("codex", Kind::Cli, Some("0.171.0")),
+            install("kimi", Kind::Cli, Some("1.0.0")),
             install("qoder", Kind::Ide, None),
         ];
         let rows = rows(&record, Os::MacOs, &|_| false, &|_| false);
-        let codex = of(rows, "codex");
-        let here: Vec<_> = codex.clients.iter().map(|c| (c.kind, c.here)).collect();
+        let kimi = of(rows, "kimi");
+        let here: Vec<_> = kimi.clients.iter().map(|c| (c.kind, c.here)).collect();
         assert_eq!(here, [(Kind::Desktop, false), (Kind::Cli, true)]);
-        assert!(codex.talks && codex.wakes);
+        assert!(kimi.talks);
         let qoder = of(
             super::rows(&record, Os::MacOs, &|_| false, &|_| false),
             "qoder",
@@ -388,13 +388,17 @@ mod tests {
     /// the copy a desktop app carries is the command line, marked as such.
     #[test]
     fn only_found_lines_are_installations() {
-        let mut missing = install("codex", Kind::Cli, None);
+        let mut missing = install("antigravity-cli", Kind::Cli, None);
         missing.found = false;
         let mut carried = install("kimi", Kind::Cli, Some("2.1.0"));
         carried.source = Some(Source::App);
         let rows = rows(&[missing, carried], Os::MacOs, &|_| false, &|_| false);
-        let codex = &rows.iter().find(|row| row.id == "codex").unwrap().clients;
-        assert!(codex.iter().all(|client| !client.here));
+        let absent = &rows
+            .iter()
+            .find(|row| row.id == "antigravity")
+            .unwrap()
+            .clients;
+        assert!(absent.iter().all(|client| !client.here));
         let kimi = &rows.iter().find(|row| row.id == "kimi").unwrap().clients[1];
         let source = kimi.install.as_ref().and_then(|install| install.source);
         assert_eq!((kimi.here, source), (true, Some(Source::App)));

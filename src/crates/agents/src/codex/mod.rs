@@ -1,5 +1,6 @@
 //! Codex.
 pub mod account;
+pub mod brand;
 mod hook_review;
 mod hooks;
 pub use hooks::SETUP;

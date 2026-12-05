@@ -127,10 +127,14 @@ impl LocalClients {
                 Some(Err(why)) => Err(Failure::Unsupported(why.into())),
                 _ => Err(Failure::Unsupported("Claude has no such way".into())),
             },
-            Provider::Codex => {
-                self.codex
-                    .deliver(&self.paths.codex_data, &target, &request, self.timeout)
-            }
+            // Codex's own transport proves which of the brand's ways has
+            // the thread; it is asked only where the brand has a way.
+            Provider::Codex => match way {
+                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                _ => self
+                    .codex
+                    .deliver(&self.paths.codex_data, &target, &request, self.timeout),
+            },
             // Its ACP server alone, or, with its local service open too,
             // for the sessions Agent HUD started with that server.
             Provider::Antigravity if self.to_server(request.provider, &request.session_id) => {

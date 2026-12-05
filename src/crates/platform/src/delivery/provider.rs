@@ -92,8 +92,7 @@ impl Provider {
         };
         match (self, client) {
             //                               turn ends  steer  model  starts  idle
-            (Self::Claude, _) => unreachable!("Claude is read from its brand"),
-            (Self::Codex, _)             => row(App,      true,  false, Agents, Same),
+            (Self::Claude | Self::Codex, _) => unreachable!("read from its brand"),
             (Self::Antigravity, _)       => row(App,      false, true,  Agents, Same),
             (Self::DeepSeek, _)          => row(Plugin,   true,  true,  Agents, Same),
             (Self::Cursor, _)            => row(StopHook, false, false, Nobody, Nothing),
@@ -181,8 +180,15 @@ fn of_brand(
     };
     Abilities {
         takes,
-        steer: way(Can::Steer).is_some(),
-        model_per_message: way(Can::Model).is_some(),
+        // A steer goes where any engine takes one. A model goes with a
+        // message only where every engine has a way that takes both:
+        // whichever of them has the session.
+        steer: brand.can_on(Can::Steer, os),
+        model_per_message: brand.engines.iter().all(|engine| {
+            engine
+                .ways(Can::Model)
+                .any(|way| way.runs_on(os) && way.can(Can::TurnEnd))
+        }),
         // A new session is the brand's, whichever engine starts it.
         starts: if brand.can_on(Can::Start, os) {
             Starts::Agents
