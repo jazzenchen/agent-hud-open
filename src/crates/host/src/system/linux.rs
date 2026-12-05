@@ -87,14 +87,6 @@ pub(super) fn register_if_never_registered() -> bool {
     false
 }
 
-/// Settings looks only where `cli_candidates` says.
-pub(crate) fn bundled_cli(_command: &str) -> Option<PathBuf> {
-    None
-}
-pub(crate) fn cli_candidates(_home: &Path, command: &str, dirs: Vec<PathBuf>) -> Vec<PathBuf> {
-    dirs.into_iter().map(|dir| dir.join(command)).collect()
-}
-
 pub(crate) fn private_output(options: &mut std::fs::OpenOptions) {
     use std::os::unix::fs::OpenOptionsExt;
     options.mode(0o600);

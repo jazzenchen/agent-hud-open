@@ -24,6 +24,8 @@ pub use target::registered_applications;
 pub(crate) use target::*;
 #[cfg(target_os = "windows")]
 pub(crate) use target::{bring_window_forward, is_main_window};
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+pub(crate) use unix::stand_in_launcher;
 
 /// A folder that only passes short-lived words between the app and a
 /// client's plugin or hooks. One another account made, as an elevated run or
@@ -99,11 +101,12 @@ pub(crate) fn follow_engine(
 /// Every copy of a client's command line [`find_engine`] could take, in the
 /// order it would: for a check that the first one may fail, as when the
 /// desktop IDE's launcher of the same name comes before the CLI.
+///
+/// The answer is the install record's (`installs::programs`): the path
+/// written in Settings first, then this host's places, then the copies
+/// editors' extensions carry.
 pub(crate) fn find_engines(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
-    engine_candidates(home, env, name)
-        .into_iter()
-        .filter(|path| engine_executable(path))
-        .collect()
+    crate::installs::programs(home, env, name).paths()
 }
 /// A base folder of the agents' locations on this host.
 pub(crate) fn folder(home: &Path, env: &Environment, base: agent_hud_agents::Base) -> PathBuf {
@@ -292,6 +295,8 @@ mod tests {
             ("deepseek", ".dsh/sessions"),
             ("antigravity", ".gemini/antigravity-cli"),
             ("antigravity", ".gemini/antigravity-cli/conversations"),
+            ("antigravity", ".gemini/antigravity-agent-hud"),
+            ("antigravity", ".gemini/antigravity-agent-hud/conversations"),
             ("antigravity", ".gemini/antigravity"),
             ("antigravity", ".gemini/antigravity/conversations"),
             ("antigravity", ".gemini/antigravity-ide"),

@@ -303,6 +303,7 @@ export function sourcesForMark(snapshot: Snapshot, mark: string): string[] {
 }
 
 export {
+  accountRow,
   blockRows,
   inRowOrder,
   quotaAccountKey,

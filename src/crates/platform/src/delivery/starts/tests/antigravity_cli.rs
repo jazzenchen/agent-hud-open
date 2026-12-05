@@ -78,7 +78,18 @@ fn a_start_runs_agy_headless_with_its_words_on_standard_input() {
     let receipt = starts.start(asked.clone()).unwrap();
     assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
     assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
-    assert!(receipt.reason.is_none() && !receipt.handoff_pending);
+    // It says that this is the lesser way: no ACP server is driven here.
+    let said = receipt.reason.as_deref().unwrap_or_default();
+    // And why: these starts were given no driver.
+    assert!(
+        said.ends_with("This app was not set up to drive ACP servers."),
+        "{said}"
+    );
+    assert!(
+        said.starts_with("Started without Antigravity's ACP server"),
+        "{said}"
+    );
+    assert!(!receipt.handoff_pending);
 
     let launches = fixture.fake.launches();
     let (plan, input) = &launches[0];
@@ -212,7 +223,12 @@ fn a_run_that_may_have_taken_the_words_is_never_called_refused() {
     let done = init() + &result(CONVERSATION, "SUCCESS", "");
     runs(&fixture, &done, Some(0), "run_command was not allowed");
     let receipt = start(&fixture, request(&fixture));
-    assert_eq!((receipt.state.as_str(), receipt.reason), ("started", None));
+    let said = receipt.reason.unwrap_or_default();
+    assert_eq!(receipt.state, "started");
+    assert!(
+        said.starts_with("Started without Antigravity's ACP server"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -356,4 +372,34 @@ fn starts_closed_for_agents_alone_still_go_for_the_person() {
     assert!(fixture.fake.launches().is_empty());
     let started = starts.start_as(request(&fixture), &offers, By::Here);
     assert_eq!(started.unwrap().state, "started");
+}
+
+/// Which of Antigravity's routes starts a new session: its command line
+/// alone on its route, the language server alone on its own, and, with
+/// both on, the command line first, by Antigravity's own order
+/// (`agents::provider`).
+#[test]
+fn a_new_session_starts_with_agy_first_where_both_routes_are_on() {
+    use agent_hud_agents::antigravity::routes;
+    static BOTH: Access = Access::with_routes(&routes::AGY, &routes::LANGUAGE_SERVER);
+    let fixture = StartFixture::new();
+    assert!(starts(&fixture, AGY).agy_starts());
+    assert!(!starts(&fixture, SERVER).agy_starts());
+    assert!(starts(&fixture, BOTH).agy_starts());
+    // Its models are then the ones `agy` lists, which a start is checked by.
+    let both = starts(&fixture, BOTH);
+    *fixture.fake.on_run.lock().unwrap() = Some(Box::new(move |_| ProcessOutput {
+        stdout: b"Available models:\ngemini-4-neon-high\tGemini 4 Neon (High)\n".to_vec(),
+        ..ended(0, "")
+    }));
+    let listed = both.models(Provider::Antigravity).unwrap();
+    assert_eq!(listed.models[0].id, "gemini-4-neon-high");
+    // With no `agy` here the language server starts it, as on its route.
+    let mut config = fixture.config();
+    config.antigravity_executable = None;
+    let mut without = SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone())
+        .unwrap()
+        .with_access(BOTH);
+    without.set_commands(Default::default());
+    assert!(!without.agy_starts());
 }

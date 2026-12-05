@@ -27,14 +27,17 @@ export {
   Page,
   Pill,
   Row,
+  RowValue,
   Section,
   useText,
   type PillTone,
   type Text,
 } from "./settings/SettingsPrimitives";
+export { CodeLine, Details, Steps } from "./settings/SettingsSteps";
 export {
   LinkButton,
   Menu,
+  OpenButton,
   Segments,
   Slide,
   SmallButton,

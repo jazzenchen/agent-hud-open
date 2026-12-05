@@ -21,7 +21,7 @@ impl SessionStarts {
     /// Code is not installed or set up, and settings that do not read as JSON
     /// are left alone.
     pub fn trust_task_folder(&self) -> Result<()> {
-        if self.config.claude_executable.is_none() {
+        if self.config.claude().is_none() {
             return Ok(());
         }
         let root = self.config.task_root.join("claude");
@@ -43,7 +43,7 @@ impl SessionStarts {
             .or_insert_with(|| json!({}))
             .as_object_mut()
             .ok_or_else(unreadable)?
-            .entry(root.to_string_lossy().into_owned())
+            .entry(claude_key(&root))
             // The entry Claude Code writes when its trust prompt is accepted.
             .or_insert_with(|| {
                 json!({
@@ -83,9 +83,21 @@ pub(super) fn trusts(settings: &Value, folder: &Path) -> bool {
     };
     folder.ancestors().any(|path| {
         projects
-            .get(path.to_string_lossy().as_ref())
+            .get(&claude_key(path))
             .is_some_and(|project| project["hasTrustDialogAccepted"] == true)
     })
+}
+
+/// A folder as Claude Code names it in its settings: on Windows with
+/// forward slashes (`C:/Users/me`), which is how it looks its own entries
+/// up; an entry written with backslashes is one it never finds.
+pub(in crate::delivery) fn claude_key(folder: &Path) -> String {
+    let written = folder.to_string_lossy();
+    if cfg!(windows) {
+        written.replace('\\', "/")
+    } else {
+        written.into_owned()
+    }
 }
 /// Replaces `file` through a private temporary file beside it. Unlike
 /// `atomic_json`, it leaves the folder's permissions as they are: Claude

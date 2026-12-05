@@ -6,6 +6,7 @@ use crate::transcript::{
 };
 use serde_json::{json, Value};
 
+pub use super::answer_box::ClaudeAnswerBox;
 pub use super::desktop_ask::{
     claude_desktop_ask, desktop_ask_view, desktop_ask_words, reworded_desktop_ask,
 };
@@ -191,9 +192,22 @@ pub fn queued_words(value: &Value, offset: u64) -> Option<LineItem> {
     if value["type"] != "attachment" || attachment["type"] != "queued_command" {
         return None;
     }
-    let words = attachment["prompt"]
-        .as_str()
-        .filter(|s| !s.trim().is_empty())?;
+    // Words alone are a string; with a picture they are blocks, the picture
+    // among them, and only the words show, as in a prompt.
+    let prompt = &attachment["prompt"];
+    let words = match prompt.as_array() {
+        Some(blocks) => blocks
+            .iter()
+            .filter(|block| block["type"] == "text")
+            .filter_map(|block| block["text"].as_str())
+            .filter(|text| !text.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        None => prompt.as_str().unwrap_or_default().to_owned(),
+    };
+    if words.trim().is_empty() {
+        return None;
+    }
     let id = value["uuid"]
         .as_str()
         .map(str::to_owned)

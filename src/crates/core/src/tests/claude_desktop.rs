@@ -396,7 +396,7 @@ fn a_claude_desktop_box_is_answered_into_its_session_where_the_host_reaches_it()
 }
 
 #[test]
-fn turning_answer_questions_off_makes_a_reached_box_display_only_at_once() {
+fn answering_claudes_questions_cannot_be_turned_off() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
     let root = home.join(".claude/projects/test");
@@ -423,39 +423,14 @@ fn turning_answer_questions_off_makes_a_reached_box_display_only_at_once() {
         true
     );
 
-    // Off on the plugin's row in Settings: the reached box is display only and says where to turn it on.
-    backend
+    // A saved or newly set "off" is kept nowhere: the box stays answerable.
+    let snapshot = backend
         .request(
             "set_setting",
             json!({"key": "claudeAnswers", "value": false}),
         )
         .unwrap();
-    let cards = desktop_cards(&mut backend);
-    assert_eq!(cards.len(), 1);
-    assert_eq!(cards[0]["answersQuestion"], false);
-    let note = cards[0]["answerNote"].as_str().unwrap();
-    assert!(
-        note.contains("Settings → Agents") || note.contains("设置 → 智能体"),
-        "{note}"
-    );
-    assert_eq!(cards[0]["answerFix"], "turnOnAnswers");
-    let answer =
-        json!({"kind": "answer", "answers": {"toolu_box": {"selected": ["Install on my iPhone"]}}});
-    assert!(backend
-        .request(
-            "answer_request",
-            json!({"id": cards[0]["id"], "decision": answer})
-        )
-        .is_err());
-    assert!(host.sent.lock().unwrap().is_empty());
-
-    // On again: answerable again.
-    backend
-        .request(
-            "set_setting",
-            json!({"key": "claudeAnswers", "value": true}),
-        )
-        .unwrap();
+    assert_eq!(snapshot["settings"]["claudeAnswers"], true);
     assert_eq!(desktop_cards(&mut backend)[0]["answersQuestion"], true);
 }
 
@@ -540,5 +515,164 @@ fn a_claude_desktop_box_sends_a_button_label_or_the_users_own_words_and_a_dismis
     assert!(
         desktop_cards(&mut backend).is_empty(),
         "nor comes back as an answerable card"
+    );
+}
+
+/// A Claude desktop session whose turn ended on the answer line `answer`,
+/// with `after` written to its log after that, and the app's own record of
+/// it holding `answer_box`.
+fn desktop_answered(
+    home: &Path,
+    session: &str,
+    tab: &str,
+    answer: &str,
+    after: Option<Value>,
+    answer_box: Value,
+) {
+    let root = home.join(".claude/projects/test");
+    fs::create_dir_all(&root).unwrap();
+    let now = Utc::now().to_rfc3339();
+    let mut lines = vec![
+        json!({"sessionId": session, "entrypoint": "claude-desktop", "timestamp": now, "type": "user",
+               "uuid": format!("u-{session}"), "message": {"role": "user", "content": "Check the clip"}}),
+        json!({"sessionId": session, "entrypoint": "claude-desktop", "timestamp": now, "type": "assistant",
+               "uuid": answer,
+               "message": {"id": format!("m-{session}"), "role": "assistant", "model": "claude-sonnet-4-6",
+                           "stop_reason": "end_turn",
+                           "usage": {"input_tokens": 10, "output_tokens": 5},
+                           "content": [{"type": "text", "text": "One moment needs your call.\n\nKeep that moment?"}]}}),
+    ];
+    lines.extend(after);
+    fs::write(
+        root.join(format!("{session}.jsonl")),
+        lines
+            .iter()
+            .map(|line| format!("{line}\n"))
+            .collect::<String>(),
+    )
+    .unwrap();
+    let account = home.join("Library/Application Support/Claude/claude-code-sessions/org1/acct1");
+    fs::create_dir_all(&account).unwrap();
+    fs::write(
+        account.join(format!("{tab}.json")),
+        json!({"sessionId": tab, "cliSessionId": session, "isArchived": false, "answerBox": answer_box})
+            .to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_box_the_claude_app_drew_itself_is_a_card_while_it_stands_under_the_latest_answer() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let boxed = "11111111-2222-3333-4444-555555555555";
+    let stale = "22222222-3333-4444-5555-666666666666";
+    let answered = "33333333-4444-5555-6666-777777777777";
+    let recapped = "44444444-5555-6666-7777-888888888888";
+    let answer = |n: u8| format!("8b0db660-0000-4000-8000-00000000000{n}");
+    let asks = |after: &str| {
+        json!({"afterUuid": after, "recap": "Checked the clip.", "ask": "Keep that moment?",
+               "actions": [{"label": "Cut it"}, {"label": "Keep it"}]})
+    };
+    // The box stands under the answer the session's turn ended with.
+    desktop_answered(
+        home,
+        boxed,
+        "local_11111111-1111-4111-8111-111111111111",
+        &answer(1),
+        None,
+        asks(&answer(1)),
+    );
+    // A box the app still keeps from an earlier answer is not this answer's.
+    desktop_answered(
+        home,
+        stale,
+        "local_22222222-2222-4222-8222-222222222222",
+        &answer(2),
+        None,
+        asks(&answer(9)),
+    );
+    // Answered in the app: the next prompt follows the answer in the log,
+    // whatever the app's record still holds.
+    desktop_answered(
+        home,
+        answered,
+        "local_33333333-3333-4333-8333-333333333333",
+        &answer(3),
+        Some(
+            json!({"sessionId": answered, "entrypoint": "claude-desktop", "timestamp": Utc::now().to_rfc3339(),
+                   "type": "user", "uuid": "u-next", "message": {"role": "user", "content": "Cut it"}}),
+        ),
+        asks(&answer(3)),
+    );
+    // A box that only recaps the turn asks nothing.
+    desktop_answered(
+        home,
+        recapped,
+        "local_44444444-4444-4444-8444-444444444444",
+        &answer(4),
+        None,
+        json!({"afterUuid": answer(4), "recap": "Explained it."}),
+    );
+
+    let mut backend = fixture(home);
+    let host = std::sync::Arc::new(FakeReplies::default());
+    backend.set_session_replies(Some(host.clone()));
+    let cards = desktop_cards(&mut backend);
+    assert_eq!(cards.len(), 1, "{cards:?}");
+    let card = &cards[0];
+    assert_eq!(card["sessionId"], boxed);
+    // The same card as a wrap-up call's box, for every reader of it.
+    assert_eq!(card["kind"], "question");
+    assert_eq!(card["toolName"], "mcp__ccd_turn__wrap_up");
+    assert_eq!(card["summary"], "Keep that moment?");
+    assert_eq!(card["detail"], "Checked the clip.");
+    assert_eq!(
+        card["questions"][0]["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|option| option["label"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["Cut it", "Keep it"]
+    );
+    // The host does not reach the session yet: display only.
+    assert_eq!(card["answersQuestion"], false);
+    // Its session waits on its owner, as one with a call's box does.
+    let snapshot = backend.request("snapshot", json!({})).unwrap();
+    let state = |snapshot: &Value, id: &str| {
+        snapshot["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|session| session["id"] == id)
+            .map(|session| session["state"].clone())
+    };
+    assert_eq!(state(&snapshot, boxed), Some(json!("waiting")));
+    assert_eq!(state(&snapshot, stale), Some(json!("idle")));
+
+    // Reached, a button's words go into the session as the app's own click sends them.
+    host.reached.lock().unwrap().insert(boxed.into());
+    let card = desktop_cards(&mut backend).remove(0);
+    assert_eq!(card["answersQuestion"], true);
+    let key = card["questions"][0]["answerKey"].as_str().unwrap();
+    assert_eq!(key, format!("answer-box:{}", answer(1)));
+    backend
+        .request(
+            "answer_request",
+            json!({"id": card["id"], "decision": {"kind": "answer", "answers": {key: {"selected": ["Cut it"]}}}}),
+        )
+        .unwrap();
+    assert_eq!(
+        *host.sent.lock().unwrap(),
+        vec![(
+            "claude".to_string(),
+            boxed.to_string(),
+            "Cut it".to_string()
+        )]
+    );
+    assert!(
+        desktop_cards(&mut backend).is_empty(),
+        "an answered box has no card while the app's record still holds it"
     );
 }

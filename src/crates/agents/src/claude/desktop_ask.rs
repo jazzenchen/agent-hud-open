@@ -5,7 +5,7 @@ use crate::transcript::live::{DesktopAsk, DesktopAskOption};
 use serde_json::{json, Value};
 use std::{fs, path::Path};
 
-fn trimmed_str(value: &Value) -> Option<String> {
+pub(super) fn trimmed_str(value: &Value) -> Option<String> {
     value
         .as_str()
         .map(str::trim)
@@ -50,6 +50,45 @@ fn claude_desktop_button(action: &Value) -> Option<DesktopAskOption> {
     Some(DesktopAskOption { label, message })
 }
 
+/// The question a next-step box asks and the buttons under it, from the
+/// fields its call and the app's own record of it share. None for a box the
+/// app draws no question for: one that asks nothing, or whose first button
+/// it would not draw while nothing waits on the user.
+pub(super) fn next_step(input: &Value) -> Option<(String, Vec<DesktopAskOption>)> {
+    let question = trimmed_str(&input["ask"])
+        .or_else(|| trimmed_str(&input["next_ask"]))
+        .or_else(|| trimmed_str(&input["next_brief"]))?;
+    let raw_actions = input
+        .get("actions")
+        .or_else(|| input.get("next_actions"))
+        .and_then(Value::as_array);
+    let needs_user = input["blocked"] == true
+        || input["blocked"] == "true"
+        || trimmed_str(&input["needs_user"]).is_some();
+    let first_valid = raw_actions
+        .and_then(|actions| actions.first())
+        .and_then(claude_desktop_button)
+        .is_some();
+    if !needs_user && !first_valid {
+        return None;
+    }
+    // The buttons the app keeps, the first two; a reply it would not
+    // send is left out after they are taken.
+    let options = raw_actions
+        .into_iter()
+        .flatten()
+        .filter(
+            |action| match action.get("action").and_then(Value::as_str) {
+                Some(name) => name == "new_session" || app_action(name).is_some(),
+                None => action.is_object() && trimmed_str(&action["label"]).is_some(),
+            },
+        )
+        .take(2)
+        .filter_map(claude_desktop_button)
+        .collect::<Vec<_>>();
+    Some((question, options))
+}
+
 pub fn claude_desktop_ask(
     name: &str,
     input: &Value,
@@ -60,37 +99,7 @@ pub fn claude_desktop_ask(
     match name {
         "mcp__ccd_turn__wrap_up" => {
             let recap = trimmed_str(&input["recap"]).or_else(|| trimmed_str(&input["outcome"]))?;
-            let question = trimmed_str(&input["ask"])
-                .or_else(|| trimmed_str(&input["next_ask"]))
-                .or_else(|| trimmed_str(&input["next_brief"]))?;
-            let raw_actions = input
-                .get("actions")
-                .or_else(|| input.get("next_actions"))
-                .and_then(Value::as_array);
-            let needs_user = input["blocked"] == true
-                || input["blocked"] == "true"
-                || trimmed_str(&input["needs_user"]).is_some();
-            let first_valid = raw_actions
-                .and_then(|actions| actions.first())
-                .and_then(claude_desktop_button)
-                .is_some();
-            if !needs_user && !first_valid {
-                return None;
-            }
-            // The buttons the app keeps, the first two; a reply it would not
-            // send is left out after they are taken.
-            let options = raw_actions
-                .into_iter()
-                .flatten()
-                .filter(
-                    |action| match action.get("action").and_then(Value::as_str) {
-                        Some(name) => name == "new_session" || app_action(name).is_some(),
-                        None => action.is_object() && trimmed_str(&action["label"]).is_some(),
-                    },
-                )
-                .take(2)
-                .filter_map(claude_desktop_button)
-                .collect::<Vec<_>>();
+            let (question, options) = next_step(input)?;
             Some(DesktopAsk {
                 id: id.into(),
                 response,

@@ -1,0 +1,167 @@
+/* One agent's page under Quota, everything in the open: where its reading
+ * comes from and how far Agent HUD may go to read it, the accounts read
+ * and through what, the APIs it goes through, and more accounts or
+ * credentials to read. This page is about the reading; what the panel
+ * shows of it and in what order is on the Display page, which is also what
+ * the HUD tools change. */
+import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
+import type { Translate } from "@agent-hud/ui/format";
+import AccountHomes from "../AccountHomes";
+import AntigravityAccounts from "../AntigravityAccounts";
+import { AgentQuotaReading } from "../agents/AgentQuotaReading";
+import { AgentRelays } from "../agents/AgentRelays";
+import { AgentWebSignIn } from "../agents/AgentWebSignIn";
+import { Connection } from "../agents/Connection";
+import { CopilotQuota } from "../agents/CopilotQuota";
+import type { QuotaItem } from "../agents/quota-rows";
+import { origin } from "../agents/QuotaList";
+import { QuotaSource, ThirdPartyApis } from "../agents/QuotaSources";
+import { usePerform } from "../agents/use-perform";
+import { LinkButton } from "../SettingsControls";
+import { useOpenSettingsPage } from "../SettingsNavigation";
+import { Notice, Row, Section } from "../SettingsPrimitives";
+
+export function BrandQuota({
+  t,
+  snapshot,
+  action,
+  item,
+}: {
+  t: Translate;
+  snapshot: Snapshot;
+  action: (
+    method: NativeMethod,
+    params?: Record<string, unknown>,
+  ) => Promise<unknown>;
+  item: QuotaItem;
+}) {
+  const { pending, perform } = usePerform();
+  const source = item.source;
+  const from = origin(t, snapshot, item);
+  // Each account once: one read through several clients is one row.
+  const accounts = item.accounts.filter((account) => !account.mergedInto);
+  const openPage = useOpenSettingsPage();
+  // The chosen source says why itself, under its menu.
+  const sources = source.accountStatus?.quotaSources;
+  const sourceSays = sources?.ways.some(
+    (way) => way.id === sources.choice && way.state === "unread" && way.reason,
+  );
+  const shared = { t, snapshot, item, action, perform, pending };
+  const settings = snapshot.settings;
+  return (
+    <>
+      {item.unread && item.notice && !sourceSays && (
+        <Notice tone={item.unread === "nothing" ? "info" : "warning"}>
+          {item.notice}
+        </Notice>
+      )}
+      <AgentWebSignIn
+        t={t}
+        source={source}
+        action={action}
+        perform={perform}
+        pending={pending}
+      />
+      {/* The agent's data is read while any of its clients is on. */}
+      <div
+        className={`agents-detail-rest${source.enabled ? "" : " is-off"}`}
+        inert={!source.enabled}
+      >
+        <div className="brand-group">
+          <QuotaSource {...shared} flat />
+          <AgentQuotaReading
+            t={t}
+            snapshot={snapshot}
+            source={source}
+            action={action}
+            perform={perform}
+            pending={pending}
+          />
+        </div>
+        {accounts.length > 0 && (
+          <Section
+            title={t("Accounts")}
+            action={
+              openPage &&
+              item.block && (
+                <LinkButton onClick={() => openPage("display")}>
+                  {t("What the panel shows, and its order")}
+                </LinkButton>
+              )
+            }
+          >
+            {accounts.map((account) => (
+              <Row
+                key={account.id}
+                title={account.name ?? account.label ?? account.id}
+                subtitle={[
+                  account.planLabel ?? account.plan,
+                  account.readFrom
+                    ? t("Read through {{source}}.", {
+                        source: account.readFrom.name,
+                      })
+                    : from
+                      ? t("Read through {{source}}.", { source: from })
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+            ))}
+          </Section>
+        )}
+        <ThirdPartyApis t={t} snapshot={snapshot} item={item} />
+        {!source.thirdPartyApis && (
+          <AgentRelays t={t} snapshot={snapshot} source={source} />
+        )}
+        {source.id === "codex" && (
+          <AccountHomes
+            t={t}
+            label={t("More Codex accounts")}
+            variable="CODEX_HOME"
+            placeholder="~/.codex-work"
+            homes={settings.codexHomes ?? []}
+            onSave={(homes) =>
+              action("set_setting", { key: "codexHomes", value: homes })
+            }
+          />
+        )}
+        {source.id === "claude" && (
+          <AccountHomes
+            t={t}
+            label={t("More Claude Code accounts")}
+            variable="CLAUDE_CONFIG_DIR"
+            placeholder="~/.claude-work"
+            homes={settings.claudeHomes ?? []}
+            onSave={(homes) =>
+              action("set_setting", { key: "claudeHomes", value: homes })
+            }
+          />
+        )}
+        {source.id === "antigravity" && (
+          <AntigravityAccounts
+            t={t}
+            settings={settings.antigravityCliSettings ?? []}
+            action={action}
+          />
+        )}
+        {source.id === "copilot" && (
+          <CopilotQuota
+            t={t}
+            snapshot={snapshot}
+            action={action}
+            perform={perform}
+            pending={pending}
+          />
+        )}
+        <Connection
+          t={t}
+          source={source}
+          action={action}
+          perform={perform}
+          pending={pending}
+        />
+      </div>
+    </>
+  );
+}

@@ -143,6 +143,7 @@ dependencies = [
 name = "agent-hud-messaging"
 version = "0.1.0"
 dependencies = [
+ "agent-hud-agents",
  "agent-hud-core",
  "agent-hud-platform",
  "chrono",

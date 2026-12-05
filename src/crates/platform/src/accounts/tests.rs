@@ -109,6 +109,59 @@ fn callback_samples_age_and_expire_even_when_the_provider_cannot_be_read() {
 }
 
 #[test]
+fn only_stale_status_line_reports_say_where_a_new_one_comes_from() {
+    let directory = tempfile::tempdir().unwrap();
+    let data = directory.path().join("data");
+    let service = AccountService::with_readers(
+        data.clone(),
+        data,
+        HashSet::new(),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    let now = chrono::Utc::now();
+    let at = |seconds| (now - chrono::Duration::seconds(seconds)).to_rfc3339();
+    let report = |id: &str, checked: &str| json!({"id":id,"source":"antigravity_cli","checkedAt":checked,"stale":false});
+    let notice = |accounts: Vec<Value>, failed: bool| {
+        let mut reading = AccountReading::empty("antigravity");
+        let mut accounts = accounts.into_iter();
+        reading.account = accounts.next();
+        reading.additional_accounts = accounts.collect();
+        reading.quotas =
+            vec![json!({"source":"antigravity_cli","observedAt":at(3600),"usedPercent":20})];
+        let mut state = service.shared.state.lock().unwrap();
+        state.enabled.insert("antigravity".into());
+        let mut read = entry(reading, Some(&now.to_rfc3339()), false);
+        read.failed = failed;
+        read.notice = failed.then(|| "It failed.".to_owned());
+        state.entries.insert("antigravity", read);
+        drop(state);
+        let projection = service.projection();
+        // Under each old report too, which is where the panel shows it.
+        for account in &projection.accounts {
+            let old = account["stale"] == true && account["source"] == "antigravity_cli";
+            assert_eq!(
+                account["notice"]
+                    .as_str()
+                    .is_some_and(|n| n.starts_with("Out of date")),
+                old && !failed
+            );
+        }
+        projection.providers["antigravity"]["notice"].clone()
+    };
+    let out_of_date = notice(vec![report("a", &at(3600)), report("b", &at(600))], false);
+    assert!(out_of_date.as_str().unwrap().starts_with("Out of date"));
+    // One current report, or one account read some other way: not all old.
+    assert!(notice(vec![report("a", &at(3600)), report("b", &at(10))], false).is_null());
+    let native = json!({"id":"native","checkedAt":at(3600)});
+    assert!(notice(vec![report("a", &at(3600)), native], false).is_null());
+    // Nothing shown, or a failed read: the reading's own notice stands.
+    assert!(notice(vec![], false).is_null());
+    assert_eq!(notice(vec![report("a", &at(3600))], true), "It failed.");
+}
+
+#[test]
 fn a_failed_read_keeps_its_windows_and_says_why_under_its_account() {
     let directory = tempfile::tempdir().unwrap();
     let service = AccountService::with_readers(
@@ -1242,3 +1295,6 @@ fn a_changed_route_drops_what_the_other_one_read() {
         kept = state.entries.remove("antigravity");
     }
 }
+
+#[path = "quota_sources_tests.rs"]
+mod quota_sources;

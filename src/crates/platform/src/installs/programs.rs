@@ -1,0 +1,258 @@
+//! Where a client's command line is: the path set in Settings, or the
+//! host's places, the shell's `PATH` and editors' extensions.
+use super::{
+    commands_of, extensions::extension_programs, Given, Problem, Program, Programs, Source,
+};
+use crate::os::{self, Environment};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{PoisonError, RwLock},
+};
+
+static MANUAL: RwLock<BTreeMap<String, PathBuf>> = RwLock::new(BTreeMap::new());
+static SHELL_PATH: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
+static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Takes the program paths saved in Settings (`programPaths`: client id to
+/// path). A client's path stands for each command line its descriptor names.
+pub fn set_program_paths(saved: &serde_json::Value) {
+    let mut manual = BTreeMap::new();
+    for (client, path) in saved.as_object().into_iter().flatten() {
+        let Some(path) = path.as_str().filter(|path| !path.is_empty()) else {
+            continue;
+        };
+        for command in commands_of(client) {
+            manual.insert((*command).to_owned(), PathBuf::from(path));
+        }
+    }
+    *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
+}
+
+/// Reads the shell's `PATH` again ([`super::refresh`]). A read that gives
+/// nothing (the shell did not answer) keeps the folders read before.
+pub(super) fn read_shell_path() {
+    let path = os::shell_path();
+    let mut kept = SHELL_PATH.write().unwrap_or_else(PoisonError::into_inner);
+    if !path.is_empty() && *kept != path {
+        *kept = path;
+        READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// How many times the shell's `PATH` was read and had changed: whoever
+/// keeps an answer that stands on it (Settings' client list) looks again
+/// when this moves.
+pub fn shell_path_reads() -> u64 {
+    READS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(super) fn given(name: &str) -> Given {
+    Given {
+        manual: MANUAL
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(name)
+            .cloned(),
+        path: SHELL_PATH
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone(),
+    }
+}
+
+/// Where a client's command line is, as everything here takes it.
+pub fn programs(home: &Path, env: &Environment, name: &str) -> Programs {
+    programs_given(home, env, name, &given(name))
+}
+
+/// [`programs`] with what the person adds stated, as tests do. A path set
+/// in Settings is the only copy given: the one to run, unless nothing is
+/// there to run, and then none is. What the lookup finds without it goes in
+/// `elsewhere`.
+pub fn programs_given(home: &Path, env: &Environment, name: &str, given: &Given) -> Programs {
+    let found = looked_for(home, env, name, &given.path);
+    let Some(manual) = &given.manual else {
+        return found;
+    };
+    let problem = manual_problem(name, manual);
+    let runs = !problem
+        .as_ref()
+        .is_some_and(|(kind, _)| kind.nothing_to_run());
+    let mut looked = vec![manual.clone()];
+    looked.extend(
+        found
+            .looked
+            .into_iter()
+            .filter(|place| !same_path(place, manual)),
+    );
+    Programs {
+        found: runs
+            .then(|| Program {
+                path: manual.clone(),
+                source: Source::Manual,
+            })
+            .into_iter()
+            .collect(),
+        seen: Vec::new(),
+        others: Vec::new(),
+        looked,
+        problem,
+        written: Some(manual.clone()),
+        elsewhere: found
+            .found
+            .into_iter()
+            .filter(|program| !same_path(&program.path, manual))
+            .collect(),
+    }
+}
+
+/// Where a command line is without a path set in Settings: `shell` is the
+/// folders on the shell's `PATH` now.
+fn looked_for(home: &Path, env: &Environment, name: &str, shell: &[PathBuf]) -> Programs {
+    let mut out = Programs::default();
+    // The shell's folders go after the app's own `PATH`, through the same
+    // host rules (on Windows `.exe`, then what a `.cmd` shim starts).
+    let mut path_dirs = os::path_entries(env);
+    path_dirs.extend(shell.iter().cloned());
+    let mut env = env.clone();
+    if !shell.is_empty() {
+        let key = env
+            .keys()
+            .find(|key| key.eq_ignore_ascii_case("PATH"))
+            .cloned()
+            .unwrap_or_else(|| "PATH".into());
+        env.insert(key, os::joined_path(path_dirs.clone()));
+    }
+    let env = &env;
+    // The host's own places, and which of them an app carries inside itself.
+    let (places, carried) = os::engine_places(home, env, name);
+    let mut take = |path: PathBuf, source: Option<Source>, seen: bool| {
+        let out = &mut out;
+        if out.looked.iter().any(|looked| same_path(looked, &path)) {
+            return;
+        }
+        out.looked.push(path.clone());
+        if os::engine_executable(&path) {
+            if is_client(name, &path) {
+                let source = source.unwrap_or_else(|| source_of(&path, &path_dirs, &carried));
+                out.found.push(Program { path, source });
+            } else {
+                out.others.push(path);
+            }
+        } else if seen && os::discovered_executable(&path) {
+            // On Windows this also says yes for `name.exe` or `name.cmd`
+            // beside it, which were looked at above under their own names.
+            let known = out.looked.iter().any(|looked| {
+                looked.parent() == path.parent()
+                    && looked.file_stem() == path.file_name()
+                    && os::engine_executable(looked)
+            });
+            if !known {
+                out.seen.push(path);
+            }
+        }
+    };
+    for path in places {
+        take(path, None, false);
+    }
+    // The folders Settings' discovery has always looked in.
+    for dir in os::executable_dirs(home, env) {
+        take(dir.join(name), None, true);
+    }
+    // Last: an editor's extension replaces its copy at every update.
+    for path in extension_programs(home, name) {
+        take(path, Some(Source::Extension), false);
+    }
+    out
+}
+
+/// Whether a program found under `name` is the client's own. Antigravity's
+/// IDE installs a launcher named `agy` that opens the IDE; it is seen, never
+/// taken.
+fn is_client(name: &str, path: &Path) -> bool {
+    use agent_hud_agents::antigravity::process::{is_command_line, PROGRAM, READ};
+    if name != PROGRAM {
+        return true;
+    }
+    // One that can't be read is taken, as before there was a choice.
+    let head = read_head(path, READ).unwrap_or_default();
+    is_command_line(path, &head, |target| read_head(target, 2))
+}
+
+/// A file's first `limit` bytes; None when it can't be read.
+fn read_head(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut contents = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take(limit).read_to_end(&mut contents))
+        .ok()
+        .map(|_| contents)
+}
+
+/// What a check of the path set in Settings found; None when nothing.
+fn manual_problem(name: &str, path: &Path) -> Option<(Problem, String)> {
+    let shown = path.display();
+    if !path.is_absolute() {
+        return Some((
+            Problem::NotFullPath,
+            format!("{shown} is not a full path. Write the whole path to the program."),
+        ));
+    }
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return Some((Problem::Missing, format!("{shown} does not exist.")));
+    };
+    if metadata.is_dir() {
+        return Some((
+            Problem::Folder,
+            format!("{shown} is a folder. Write the path to the program inside it."),
+        ));
+    }
+    if !os::engine_executable(path) {
+        return Some((
+            Problem::NotProgram,
+            format!("{shown} is not a program this computer can run."),
+        ));
+    }
+    // Only a script under the name is known to be another program: the
+    // Antigravity IDE's launcher. A program under another name is not
+    // known to be anything, so nothing is said of it here; whether it
+    // answers `--version` is asked where versions are.
+    if !is_client(name, path) && is_script(path) {
+        return Some((
+            Problem::OtherProgram,
+            format!("{shown} opens the Antigravity IDE. It is not the {name} command line."),
+        ));
+    }
+    None
+}
+
+/// Whether a program file is a script: `#!` at its start, or a Windows
+/// command file by its name.
+pub(super) fn is_script(path: &Path) -> bool {
+    let command_file = path.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
+    });
+    command_file || read_head(path, 2).is_some_and(|head| head == b"#!")
+}
+
+pub(super) fn same_path(a: &Path, b: &Path) -> bool {
+    os::same_path(a, b)
+}
+
+/// Where a found program came from, by the step that found it: a copy the
+/// host lists as carried inside an app, else a folder on `PATH`, else a
+/// folder installers are known to use. Nothing is read off the path's text.
+pub(super) fn source_of(path: &Path, path_dirs: &[PathBuf], carried: &[PathBuf]) -> Source {
+    if carried.iter().any(|copy| same_path(copy, path)) {
+        return Source::App;
+    }
+    let on_path = path
+        .parent()
+        .is_some_and(|parent| path_dirs.iter().any(|dir| same_path(dir, parent)));
+    if on_path {
+        Source::Path
+    } else {
+        Source::Folder
+    }
+}

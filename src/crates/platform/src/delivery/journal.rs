@@ -104,6 +104,39 @@ impl LocalClients {
                 write_attempt(file, &attempt, false)?;
             }
         }
+        // A message that went straight to a client's ACP server started a
+        // turn there, which may have failed since.
+        let over_acp = attempt.receipt.state == DeliveryState::Started
+            && self.to_server(attempt.receipt.provider, &attempt.receipt.session_id);
+        let failed = self.acp.as_ref().filter(|_| over_acp).and_then(|acp| {
+            let receipt = &attempt.receipt;
+            acp.failed_since(receipt.provider, &receipt.session_id, receipt.at_ms)
+        });
+        // One that waited for a turn's end in a run of the app that is over
+        // never went: what waits is not kept beyond the run.
+        let lost = attempt.receipt.state == DeliveryState::Queued
+            && self.to_server(attempt.receipt.provider, &attempt.receipt.session_id)
+            && self.acp.as_ref().is_some_and(|acp| {
+                let receipt = &attempt.receipt;
+                !acp.waits(receipt.provider, &receipt.session_id, &receipt.request_id)
+            });
+        // What was written on its record as it went in comes before it is
+        // taken off the queue: read again, it says what became of it.
+        if lost {
+            if let Some(now) = read_attempt(file)? {
+                if now.receipt.state != DeliveryState::Queued {
+                    return Ok(now.receipt);
+                }
+            }
+        }
+        let stopped =
+            "This message never went: the turn it waited for was stopped, or Agent HUD quit first";
+        if let Some(reason) = failed.or_else(|| lost.then(|| stopped.to_owned())) {
+            attempt.receipt.state = DeliveryState::Failed;
+            attempt.receipt.reason = Some(reason);
+            attempt.settled = true;
+            write_attempt(file, &attempt, false)?;
+        }
         Ok(attempt.receipt)
     }
     pub(super) fn attempt_path(&self, provider: Provider, session: &str, request: &str) -> PathBuf {

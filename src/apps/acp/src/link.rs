@@ -2,7 +2,7 @@
 //! helper's record of their agent.
 use crate::{
     agents::{Agents, Process},
-    wire::{AgentCommand, ChoiceKind, PermissionAsk},
+    wire::{AgentCommand, ChoiceKind, PermissionAsk, TurnEnd},
 };
 use agent_client_protocol::{AcpAgent, AcpAgentConfig, Client, DynConnectTo, RequestCancellation};
 use futures::future::{self, Either};
@@ -116,6 +116,16 @@ impl Link {
         });
     }
 
+    /// The agent's server said this of itself.
+    pub fn about(&self, about: crate::wire::AgentAbout) {
+        self.with(|_| self.agents.tell_about(&self.client, about));
+    }
+
+    /// The turn Agent HUD sent into `session` ended so.
+    pub fn ended(&self, session: &str, end: TurnEnd) {
+        self.with(|_| self.agents.tell_end(&self.client, session, end));
+    }
+
     /// The order for `session` is done with, and the session closed.
     pub fn over(&self, session: &str) {
         self.with(|process| {
@@ -125,8 +135,9 @@ impl Link {
         });
     }
 
-    /// Keeps the process for the grace period after an order, and ends it
-    /// when none is under way then and none was done with meanwhile.
+    /// Keeps the process for the grace period after an order, its command's
+    /// own where it names one, and ends it when none is under way then and
+    /// none was done with meanwhile.
     pub async fn rest(&self) {
         let rests = self.with(|process| {
             process.rests += 1;
@@ -135,7 +146,8 @@ impl Link {
         let Some(rests) = rests else {
             return;
         };
-        async_io::Timer::after(self.agents.grace).await;
+        let own = self.command.grace_ms.map(Duration::from_millis);
+        async_io::Timer::after(own.unwrap_or(self.agents.grace)).await;
         self.end(|process| {
             process.turns.is_empty() && process.starting == 0 && process.rests == rests
         });

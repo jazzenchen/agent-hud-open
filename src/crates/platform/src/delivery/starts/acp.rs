@@ -2,9 +2,11 @@
 //! through it: the receipt carries the new session's id once the client took
 //! its first prompt, and that turn runs on in the server.
 use super::*;
-use crate::acp::{AcpError, SessionOption};
+use crate::acp::AcpError;
 use crate::delivery::acp::{name, AcpDriver};
 use crate::delivery::models;
+use agent_hud_agents::acp::Asked;
+use agent_hud_core::l10n::tr;
 
 impl SessionStarts {
     /// The clients driven through their ACP servers, by the driver sends use
@@ -15,6 +17,35 @@ impl SessionStarts {
     }
     /// Whether a session of `provider` can start over ACP now: its command
     /// line and Agent HUD's ACP helper are there.
+    /// The receipt of a session started another way than through
+    /// `provider`'s ACP server, which says so, and always why: the session
+    /// it starts can do less, and nobody chose that.
+    pub(super) fn without_acp(
+        &self,
+        provider: Provider,
+        receipt: Result<StartReceipt>,
+    ) -> Result<StartReceipt> {
+        let mut receipt = receipt?;
+        if receipt.state == "started" && receipt.reason.is_none() {
+            let why = match &self.acp {
+                // Whoever put this app together gave its starts no driver.
+                None => tr!("This app was not set up to drive ACP servers."),
+                Some(acp) => acp.why_not(provider).unwrap_or_else(|| {
+                    tr!("Agent HUD does not drive Antigravity's ACP server on this system.")
+                }),
+            };
+            receipt.reason = Some(tr!(
+                "Started without Antigravity's ACP server, so this session can't ask you to approve anything and takes no later messages. {{why}}",
+                why = why
+            ));
+        }
+        Ok(receipt)
+    }
+    /// Whether `provider`'s server was refused as older than is driven, so
+    /// that nothing went to it and another way may start the session.
+    pub(super) fn acp_server_is_old(&self, provider: Provider) -> bool {
+        self.acp.as_ref().is_some_and(|acp| acp.is_old(provider))
+    }
     pub(super) fn starts_over_acp(&self, provider: Provider) -> bool {
         self.acp.as_ref().is_some_and(|acp| acp.ready(provider))
     }
@@ -27,46 +58,34 @@ impl SessionStarts {
         let acp = self.acp.as_ref().ok_or_else(|| {
             Failure::Unavailable(format!("Agent HUD does not drive {} here", name(provider)))
         })?;
-        let session = acp
-            .start(provider, folder, &request.text, &options(request))
-            .map_err(|error| match error {
-                AcpError::Unsupported(reason) => Failure::Unsupported(reason),
-                AcpError::InUse(reason) | AcpError::Failed(reason) => Failure::Unavailable(reason),
-                // A session may have started with the words.
-                AcpError::Uncertain(_) => Failure::AcceptanceUncertain,
-            })?;
+        let asked = Asked {
+            model: request.model.as_deref(),
+            effort: request.reasoning_effort.as_deref(),
+            permission: request.permission.as_deref(),
+        };
+        let (session, unnoted) =
+            acp.start(provider, folder, &request.text, &asked)
+                .map_err(|error| match error {
+                    AcpError::Unsupported(reason) | AcpError::Old(reason) => {
+                        Failure::Unsupported(reason)
+                    }
+                    AcpError::InUse(reason)
+                    | AcpError::Failed(reason)
+                    | AcpError::SignedOut(reason) => Failure::Unavailable(reason),
+                    // A session may have started with the words.
+                    AcpError::Uncertain(_) => Failure::AcceptanceUncertain,
+                })?;
         Ok(StartReceipt {
             provider,
             request_id: request.request_id.clone(),
             session_id: Some(session),
             thread_id: None,
             state: "started".into(),
-            reason: None,
+            reason: unnoted,
             job_id: None,
             handoff_pending: false,
         })
     }
-}
-
-/// What a start names, as Kimi Code's ACP server names its session options
-/// (`configOptions` of `session/new`): `model`, then `thinking`, whose values
-/// depend on the model, then `mode`. Each is one the start checked against
-/// what Kimi offers (`kimi_models`, `SessionStarts::permission_levels`).
-fn options(request: &StartRequest) -> Vec<SessionOption> {
-    let option = |id: &str, value: &Option<String>| {
-        value.as_ref().map(|value| SessionOption {
-            id: id.into(),
-            value: value.clone(),
-        })
-    };
-    [
-        option("model", &request.model),
-        option("thinking", &request.reasoning_effort),
-        option("mode", &request.permission),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 /// Kimi Code's models, as its settings list them (`~/.kimi-code/config.toml`):

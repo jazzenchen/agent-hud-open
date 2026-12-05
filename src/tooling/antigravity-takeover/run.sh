@@ -6,9 +6,14 @@ shift || true
 here=$(cd "$(dirname "$0")" && pwd)
 work=${AGY_TAKEOVER_DIR:-${TMPDIR:-/tmp}/antigravity-takeover}
 image=python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
-case "$(docker version --format '{{.Server.Arch}}')" in
+# AGY_TAKEOVER_ARCH (arm64 or amd64) runs another architecture's agy than
+# Docker's own, emulated.
+arch=${AGY_TAKEOVER_ARCH:-$(docker version --format '{{.Server.Arch}}')}
+case "$arch" in
   arm64) asset=agy_cli_linux_arm64.tar.gz ;;
-  *) asset=agy_cli_linux_x64.tar.gz ;;
+  # The same image's amd64 manifest: Docker keeps one platform of a digest.
+  *) arch=amd64 asset=agy_cli_linux_x64.tar.gz
+     image=python@sha256:e123d49d13f666b842ae2b925bf30703910481c67c89edc0a6b42e09d2b2168d ;;
 esac
 bin=$work/bin/$version-${asset%.tar.gz}
 if [ ! -x "$bin/agy" ]; then
@@ -29,8 +34,13 @@ for a in json.load(sys.stdin)["assets"]:
 fi
 out=$work/out/$version
 mkdir -p "$out"
-docker pull -q "$image" > /dev/null
-box=(docker run --rm --init --network none --cap-drop ALL --security-opt no-new-privileges
+docker pull -q --platform "linux/$arch" "$image" > /dev/null
+# AGY_TAKEOVER_HELPER is a Linux build of Agent HUD's ACP helper
+# (src/apps/acp) for that architecture, which the acp-helper case drives.
+helper=()
+[ -n "${AGY_TAKEOVER_HELPER:-}" ] && helper=(-v "$AGY_TAKEOVER_HELPER:/opt/agent-hud-acp:ro")
+box=(docker run --rm --init --platform "linux/$arch" --network none --cap-drop ALL
+  --security-opt no-new-privileges ${helper[@]+"${helper[@]}"}
   --pids-limit 512 --memory 6g --tmpfs /work:exec,mode=1777
   -e HOME=/work/nobody -e NEST_CAP=6 -e PYTHONDONTWRITEBYTECODE=1
   -v "$bin/agy:/opt/agy:ro" -v "$here:/harness:ro" -v "$out:/out")

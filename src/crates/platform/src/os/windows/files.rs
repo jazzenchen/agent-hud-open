@@ -141,6 +141,16 @@ pub(crate) fn stand_in_executable(path: &Path) -> io::Result<()> {
     fs::write(path, b"stand-in, never run")
 }
 
+/// Writes a stand-in for an editor's launcher under a command line's name
+/// in `dir`, as the Antigravity IDE installs one: a `.cmd` that starts the
+/// editor. Never run.
+#[cfg(test)]
+pub(crate) fn stand_in_launcher(dir: &Path, name: &str) -> io::Result<std::path::PathBuf> {
+    let path = dir.join(format!("{name}.cmd"));
+    fs::write(&path, "@echo off\r\n\"%~dp0..\\Antigravity.exe\" %*\r\n")?;
+    Ok(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{complete_json, user_transcript};

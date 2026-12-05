@@ -154,11 +154,18 @@ impl Runtime {
             if method == "refresh" {
                 accounts.refresh();
             }
-            self.core.set_account_projection(accounts.projection());
+            let projection = accounts.projection();
+            agent_hud_platform::installs::set_signed_out(crate::routes::signed_out(&projection));
+            self.core.set_account_projection(projection);
         }
-        // Discovery checks installation/configuration only at startup or an explicit
-        // refresh. Routine snapshot polls do not repeatedly inspect PATH or credentials.
-        if method == "refresh" && self.discover_host {
+        // Discovery checks installation/configuration only at startup, at an
+        // explicit refresh, and once more when the shell's PATH was read and
+        // had changed (it is read off the launch path, after the first
+        // discovery). Routine snapshot polls do not repeatedly inspect PATH
+        // or credentials.
+        let reads = agent_hud_platform::installs::shell_path_reads();
+        let path_read = std::mem::replace(&mut self.path_reads, reads) != reads;
+        if (method == "refresh" || path_read) && self.discover_host {
             self.core
                 .set_provider_discovery(self.platform.discover_providers());
             self.core

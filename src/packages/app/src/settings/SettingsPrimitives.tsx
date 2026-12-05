@@ -260,3 +260,8 @@ export function MoreRows({
     </>
   );
 }
+
+/** A short reading at a row's right, before its control: a quota, a count. */
+export function RowValue({ children }: { children: ReactNode }) {
+  return <span className="settings-row-value">{children}</span>;
+}

@@ -1,7 +1,9 @@
 {
   "src/crates/agents/src/claude/live.rs": 353,
+  "src/crates/agents/src/provider/table.rs": 542,
   "src/crates/core/src/ingestion/scan.rs": 520,
   "src/crates/core/src/sessions/list.rs": 521,
+  "src/crates/messaging/src/send.rs": 338,
   "src/crates/platform/src/deepseek_plugin/agent-hud.mjs": 389,
   "src/packages/app/src/sessions/SubagentTimeline.tsx": 454,
   "src/packages/hud/src/HUDScene.tsx": 620,

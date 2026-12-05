@@ -1,5 +1,9 @@
 //! Antigravity starts a session as a headless run of its command line while
-//! its language server is closed, and that server is then never looked for.
+//! its language server is closed and Agent HUD cannot drive its ACP server
+//! (`start_antigravity`), and the language server is then never looked for.
+//! Unlike the ACP server, the run keeps its conversation in the command
+//! line's own folder, where an `agy` older than 1.5.24 resumes what another
+//! one runs (`agents::antigravity::acp`).
 //! `agy` takes its prompts as lines on its standard input (`--input-format
 //! stream-json`), so the words are never an argument: none can be read as an
 //! option, such as the one that skips its permission checks, or show in the
@@ -23,6 +27,24 @@ impl SessionStarts {
     /// its command line does everything here.
     pub(super) fn antigravity_service(&self) -> bool {
         closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none()
+    }
+    /// Whether a new Antigravity session starts with its command line:
+    /// always while the language server is closed, and, with both routes
+    /// on, whenever `agy` is there, by Antigravity's own order
+    /// (its brand: its command line first). The language server
+    /// then keeps the sessions its apps already have. With the language
+    /// server's route alone nothing changes: it starts them.
+    pub fn agy_starts(&self) -> bool {
+        use agent_hud_agents::brand::{by_id, Kind};
+        if !self.antigravity_service() {
+            return true;
+        }
+        // Its brand lists its command line first.
+        let first = by_id(Provider::Antigravity.as_str())
+            .and_then(|brand| brand.engines.first())
+            .is_some_and(|engine| engine.kind == Kind::Cli);
+        let open = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine).is_none();
+        first && open && self.agy().is_ok()
     }
     pub(super) fn start_antigravity_headless(
         &self,
@@ -141,7 +163,16 @@ impl SessionStarts {
 pub fn installed_agy(config: &StartConfig) -> Option<PathBuf> {
     let programs = match &config.antigravity_executable {
         Some(fixed) => vec![fixed.clone()],
-        None => crate::os::find_engines(&config.home, &client_environment(config), PROGRAM),
+        None => {
+            let look =
+                crate::installs::programs(&config.home, &client_environment(config), PROGRAM);
+            // The path the person set in Settings is theirs to decide, so
+            // it is not asked whether it is the IDE's launcher.
+            if look.written.is_some() {
+                return look.found.into_iter().next().map(|found| found.path);
+            }
+            look.paths()
+        }
     };
     first_command_line(programs, read_head)
 }

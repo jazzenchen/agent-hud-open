@@ -74,19 +74,27 @@ impl Provider {
     pub fn abilities(self) -> Abilities {
         self.abilities_of(Client::Cli)
     }
-    /// The table: a row per client, and two where an agent's clients differ,
-    /// which every place that decides one of these reads.
-    #[rustfmt::skip]
+    /// What the client can do, for one of an agent's clients where they
+    /// differ. An agent that has a brand (`agents::brand`) is read from it,
+    /// and has no row here; the rows are the agents that have not moved
+    /// there yet.
     pub fn abilities_of(self, client: Client) -> Abilities {
+        match agent_hud_agents::brand::by_id(self.as_str()) {
+            Some(brand) => of_brand(brand, client, crate::os::OS),
+            None => self.row(client),
+        }
+    }
+    #[rustfmt::skip]
+    fn row(self, client: Client) -> Abilities {
         use {Idle::*, Starts::*, Takes::*};
         let row = |takes, steer, model_per_message, starts, idle| Abilities {
             takes, steer, model_per_message, starts, idle,
         };
         match (self, client) {
             //                               turn ends  steer  model  starts  idle
-            (Self::Claude, _)            => row(Plugin,   false, false, Agents, Same),
-            (Self::Codex, _)             => row(App,      true,  false, Agents, Same),
-            (Self::Antigravity, _)       => row(App,      false, true,  Agents, Same),
+            (Self::Claude | Self::Codex | Self::Antigravity, _) => {
+                unreachable!("read from its brand")
+            }
             (Self::DeepSeek, _)          => row(Plugin,   true,  true,  Agents, Same),
             (Self::Cursor, _)            => row(StopHook, false, false, Nobody, Nothing),
             (Self::Trae, _)              => row(StopHook, false, false, Nobody, Nothing),
@@ -133,6 +141,62 @@ impl Provider {
     /// takes it, rather than going to the client's own app.
     pub fn queues_in_channel(self) -> bool {
         self.abilities().takes != Takes::App
+    }
+}
+
+/// A brand's abilities as delivery asks for them: for its command line, or
+/// for its other engines (all of them where it has none of that kind).
+fn of_brand(
+    brand: &agent_hud_agents::brand::Brand,
+    client: Client,
+    os: agent_hud_agents::Os,
+) -> Abilities {
+    use agent_hud_agents::brand::{Can, Kind, Means};
+    let cli = |engine: &&agent_hud_agents::brand::Engine| {
+        (engine.kind == Kind::Cli) == (client == Client::Cli)
+    };
+    let mut engines: Vec<_> = brand.engines.iter().filter(cli).collect();
+    if engines.is_empty() {
+        engines = brand.engines.iter().collect();
+    }
+    let way = |can: Can| {
+        engines
+            .iter()
+            .flat_map(|engine| engine.ways(can))
+            .find(|way| way.runs_on(os))
+    };
+    let turn_end = way(Can::TurnEnd);
+    let takes = match turn_end.map(|way| way.means) {
+        Some(Means::Plugin) => Takes::Plugin,
+        Some(Means::Hooks) => Takes::StopHook,
+        Some(Means::Observer) => Takes::Observer,
+        _ => Takes::App,
+    };
+    let idle = match (way(Can::Idle), turn_end) {
+        (None, _) => Idle::Nothing,
+        (Some(idle), Some(end)) if std::ptr::eq(idle, end) => Idle::Same,
+        (Some(idle), _) if idle.means == Means::Hooks => Idle::Rewake,
+        (Some(idle), _) if idle.means == Means::Acp => Idle::Acp,
+        (Some(_), _) => Idle::Same,
+    };
+    Abilities {
+        takes,
+        // A steer goes where any engine takes one. A model goes with a
+        // message only where every engine has a way that takes both:
+        // whichever of them has the session.
+        steer: brand.can_on(Can::Steer, os),
+        model_per_message: brand.engines.iter().all(|engine| {
+            engine
+                .ways(Can::Model)
+                .any(|way| way.runs_on(os) && way.can(Can::TurnEnd))
+        }),
+        // A new session is the brand's, whichever engine starts it.
+        starts: if brand.can_on(Can::Start, os) {
+            Starts::Agents
+        } else {
+            Starts::Nobody
+        },
+        idle,
     }
 }
 
@@ -395,7 +459,7 @@ mod tests {
                 || agent_hud_agents::hooks::hooks_by_id(id).is_some_and(|h| h.rewake.is_some())
         };
         let agents = agent_hud_agents::ALL.iter().map(|agent| agent.id);
-        let split = agent_hud_agents::split::SPLIT.iter().copied().flatten();
+        let split = agent_hud_agents::split::all().flatten();
         let mut waking = Vec::new();
         for id in agents
             .chain(split.map(|client| client.id))

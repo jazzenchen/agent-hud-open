@@ -26,10 +26,6 @@ pub fn kept_folder(
             language,
             "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.",
         ),
-        KeptRefusal::NoCodexProject => tr_in(
-            language,
-            "{{folder}} is in the user's list of folders agents may start sessions in, but it isn't a project in the Codex app, so no session can start there. The user can add it as a project in the Codex app.",
-        ),
     };
     let choose = tr_in(
         language,

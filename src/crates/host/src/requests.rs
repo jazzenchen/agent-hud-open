@@ -77,6 +77,52 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_route(&app, &params);
         }
+        if method == "set_agent_switch" {
+            if !in_settings {
+                return Err("An agent's switch is turned in Settings".into());
+            }
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.set_agent_switch(&app, &params);
+        }
+        if method == "brand_rows" {
+            if !in_settings {
+                return Err("Where a client is installed is shown and set in Settings".into());
+            }
+            return agent_hud_runtime::brand_rows(&params);
+        }
+        // Where a client's program is names the person's folders, and the
+        // path they write for one is run: both belong to Settings on this
+        // computer. Any other window gets the plain answer below.
+        if in_settings && method == "agent_route_program" {
+            return agent_hud_runtime::agent_route_program_detail(&params);
+        }
+        if in_settings && method == "agent_route_notice" {
+            return agent_hud_runtime::agent_route_notice_detail(&params);
+        }
+        if matches!(method.as_str(), "client_installs" | "agent_rows" | "set_program_path") {
+            if !in_settings {
+                return Err("Where a client is installed is shown and set in Settings".into());
+            }
+            if method == "agent_rows" {
+                // With how each agent's ACP server stands, which only the
+                // senders in this app know.
+                let mut rows = agent_hud_runtime::agent_rows(&params)?;
+                if let Ok(messages) = crate::held::messages(&app) {
+                    for row in rows.as_array_mut().into_iter().flatten() {
+                        let id = row["id"].as_str().unwrap_or_default().to_owned();
+                        if row["overAcp"] == true {
+                            row["acp"] = serde_json::json!(messages.acp_status(&id));
+                        }
+                    }
+                }
+                return Ok(rows);
+            }
+            if method == "client_installs" {
+                return agent_hud_runtime::client_installs(&params);
+            }
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.set_program_path(&app, &params);
+        }
         let mut params=params;
         // The demo never reaches outside its own folder: no login item, no
         // client's hooks.

@@ -10,7 +10,9 @@ mod host;
 mod ids;
 mod places;
 pub mod quota_reading;
+pub mod together;
 mod unread;
+pub mod ways;
 
 pub use host::{
     Answer, Engine, EngineStart, FileInfo, Host, HttpFailure, HttpRequest, Occasion, WebSession,
@@ -48,6 +50,9 @@ pub struct Reading {
     /// whose command changed `modified`). Read fresh each time, never kept
     /// for a restart.
     pub unreviewed_hooks: Vec<String>,
+    /// What each of the provider's ways came to in this reading
+    /// (`ways::read`): `{id, state, failure, reason, accounts, windows}`.
+    pub tried: Vec<Value>,
 }
 impl Reading {
     pub fn empty(provider: &'static str) -> Self {
@@ -62,6 +67,7 @@ impl Reading {
             services: vec![],
             failure: None,
             unreviewed_hooks: vec![],
+            tried: vec![],
         }
     }
 }
@@ -85,7 +91,8 @@ pub fn names_none(reading: &Reading) -> bool {
 
 /// Another home's reading of the same provider added to `reading`: its
 /// windows and accounts that `reading` does not have yet, by id, and its
-/// notice; an account both have gains the other's readers.
+/// notice; an account both have gains the other's readers and the way the
+/// other was read by (`ways::also_read_from`).
 pub fn merge(reading: &mut Reading, other: Reading) {
     for quota in other.quotas {
         if !reading.quotas.iter().any(|row| row["id"] == quota["id"]) {
@@ -100,6 +107,7 @@ pub fn merge(reading: &mut Reading, other: Reading) {
             .find(|row| row["id"] == account["id"])
         {
             add_readers(known, &account);
+            ways::also_read_from(known, &account);
             continue;
         }
         if reading.account.is_none() {
@@ -114,6 +122,11 @@ pub fn merge(reading: &mut Reading, other: Reading) {
     for event in other.unreviewed_hooks {
         if !reading.unreviewed_hooks.contains(&event) {
             reading.unreviewed_hooks.push(event);
+        }
+    }
+    for row in other.tried {
+        if !reading.tried.iter().any(|known| known["id"] == row["id"]) {
+            reading.tried.push(row);
         }
     }
 }
@@ -174,6 +187,9 @@ pub struct Provider {
     /// Where the user may sign in on the vendor's site, inside Agent HUD's own
     /// window, for a quota no client keeps (`WebSignIn`).
     pub web: Option<&'static WebSignIn>,
+    /// The ways `read` reads, in its order, each callable by itself
+    /// (`ways`); empty where the reader is not split into them.
+    pub ways: &'static [&'static ways::Way],
 }
 impl Provider {
     pub const fn new(id: &'static str, read: Read) -> Self {
@@ -185,6 +201,7 @@ impl Provider {
             reported: None,
             status: None,
             web: None,
+            ways: &[],
         }
     }
     /// The session sources whose work is this provider's.
@@ -203,6 +220,9 @@ impl Provider {
 pub struct Reported {
     pub source: &'static str,
     pub stale_after_seconds: i64,
+    /// What the provider says while every account it shows is such a row
+    /// gone stale, and nothing else explains it: where a new one comes from.
+    pub stale_notice: fn() -> String,
 }
 
 /// A vendor's public status page (Atlassian Statuspage `summary.json`) and

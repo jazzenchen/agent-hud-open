@@ -29,34 +29,36 @@ impl AccountService {
                 );
                 continue;
             };
-            result.quotas.extend(
-                entry
-                    .reading
-                    .quotas
-                    .iter()
-                    .filter(|row| !expired_report(facts, row, "observedAt", now))
-                    .cloned()
-                    .map(|mut row| {
-                        if row["observedAt"].is_null() {
-                            row["observedAt"] = json!(entry.checked_at);
+            let mut quotas: Vec<Value> = entry
+                .reading
+                .quotas
+                .iter()
+                .filter(|row| !expired_report(facts, row, "observedAt", now))
+                .cloned()
+                .map(|mut row| {
+                    row["windowKind"] =
+                        json!(agents::provider::quota::WindowKind::of_row(&row).as_str());
+                    if row["observedAt"].is_null() {
+                        row["observedAt"] = json!(entry.checked_at);
+                    }
+                    if row["accountId"].is_null() {
+                        if let Some(account) = entry.reading.account.as_ref() {
+                            row["accountId"] = account["id"].clone();
                         }
-                        if row["accountId"].is_null() {
-                            if let Some(account) = entry.reading.account.as_ref() {
-                                row["accountId"] = account["id"].clone();
-                            }
-                        }
-                        if entry.failed
-                            || stale_report(facts, &row, "observedAt", now)
-                            || row["resetAt"]
-                                .as_str()
-                                .and_then(date_ms)
-                                .is_some_and(|at| at <= chrono::Utc::now().timestamp_millis())
-                        {
-                            row["status"] = json!("stale");
-                        }
-                        row
-                    }),
-            );
+                    }
+                    if entry.failed
+                        || stale_report(facts, &row, "observedAt", now)
+                        || row["resetAt"]
+                            .as_str()
+                            .and_then(date_ms)
+                            .is_some_and(|at| at <= chrono::Utc::now().timestamp_millis())
+                    {
+                        row["status"] = json!("stale");
+                    }
+                    row
+                })
+                .collect();
+            let mut accounts: Vec<Value> = Vec::new();
             result
                 .billing
                 .extend(entry.reading.billing.iter().cloned().map(|mut row| {
@@ -70,6 +72,9 @@ impl AccountService {
                     }
                     row
                 }));
+            // Whether every account shown is a client's own report gone
+            // stale (`Reported::stale_notice`); None while none is shown.
+            let mut all_stale_reports = None;
             for account in entry
                 .reading
                 .account
@@ -98,11 +103,26 @@ impl AccountService {
                         || account["stale"] == true
                         || stale_report(facts, &account, "checkedAt", now)
                 );
+                // An old report, not a failed read (that says why itself).
+                let stale_report = facts.reported.filter(|reported| {
+                    !entry.failed
+                        && account["stale"] == true
+                        && account["source"] == reported.source
+                });
                 if let Some(notice) = failure {
                     account["notice"] = json!(notice);
+                } else if let Some(reported) = stale_report.filter(|_| account["notice"].is_null())
+                {
+                    // Under the account, where the panel shows it.
+                    account["notice"] = json!((reported.stale_notice)());
                 }
-                result.accounts.push(account);
+                let stale_report = stale_report.is_some();
+                all_stale_reports = Some(all_stale_reports.unwrap_or(true) && stale_report);
+                accounts.push(account);
             }
+            self.together(facts, &mut accounts, &mut quotas);
+            result.quotas.append(&mut quotas);
+            result.accounts.append(&mut accounts);
             result
                 .session_records
                 .extend(entry.reading.session_records.iter().cloned());
@@ -110,6 +130,14 @@ impl AccountService {
                 .services
                 .extend(entry.reading.services.iter().cloned());
             let ready = !entry.reading.quotas.is_empty() || !entry.reading.billing.is_empty();
+            // Old numbers shown as if nothing were wrong say where new ones
+            // come from (Open #233).
+            let notice = entry.notice.clone().or_else(|| {
+                facts
+                    .reported
+                    .filter(|_| all_stale_reports == Some(true))
+                    .map(|reported| (reported.stale_notice)())
+            });
             // A failure shows with its kind, so what the agent's own state
             // is (signed out) stays apart from what only missed an answer.
             let failure = entry.failure.filter(|_| entry.failed);
@@ -136,7 +164,8 @@ impl AccountService {
             }
             // `unreviewedHooks`: Agent HUD's hooks the agent skips until the
             // user allows them in the agent itself, as its last good reading said.
-            result.providers.insert(entry.reading.provider.into(),json!({"status":if entry.failed {"error"}else if ready {"ready"}else{"unavailable"},"checkedAt":entry.checked_at,"notice":entry.notice,"failure":failure,"failingSince":failing_since,"service":service,"webSignIn":web_sign_in,"unreviewedHooks":entry.reading.unreviewed_hooks}));
+            let quota_sources = self.quota_sources(facts, &entry.reading.tried);
+            result.providers.insert(entry.reading.provider.into(),json!({"quotaSources":quota_sources,"quotaAccounts":self.accounts_mode(facts),"status":if entry.failed {"error"}else if ready {"ready"}else{"unavailable"},"checkedAt":entry.checked_at,"notice":notice,"failure":failure,"failingSince":failing_since,"service":service,"webSignIn":web_sign_in,"unreviewedHooks":entry.reading.unreviewed_hooks}));
         }
         for metadata in credentials::status(&self.context)["providers"]
             .as_array()
@@ -150,6 +179,58 @@ impl AccountService {
             }
         }
         result
+    }
+}
+
+impl AccountService {
+    /// The provider's ways as Settings shows them (`ways::status`).
+    fn quota_sources(&self, facts: &Provider, tried: &[Value]) -> Option<Value> {
+        use agents::account::Host;
+        let choice = self.context.quota_source(facts.id);
+        let level = self.context.quota_reading(facts.id);
+        agents::account::ways::status(facts, level, choice.as_deref(), tried)
+    }
+
+    /// Whether the person asked for the provider's accounts as one.
+    fn asked_together(&self, facts: &Provider) -> bool {
+        self.context
+            .accounts_together
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(facts.id)
+    }
+
+    /// `apart` or `merged`, as the setting names the provider.
+    fn accounts_mode(&self, facts: &Provider) -> &'static str {
+        use agents::account::together::{APART, MERGED};
+        if self.asked_together(facts) {
+            MERGED
+        } else {
+            APART
+        }
+    }
+
+    /// Where the person asked for it and there is more than one account
+    /// with a window: the windows become the merged ones, and a row for all
+    /// the accounts comes first, each account naming it (`mergedInto`).
+    fn together(&self, facts: &Provider, accounts: &mut Vec<Value>, quotas: &mut Vec<Value>) {
+        use agents::account::together::together;
+        if !self.asked_together(facts) {
+            return;
+        }
+        let Some((account, windows)) = together(facts.id, accounts, quotas) else {
+            return;
+        };
+        for row in accounts.iter_mut() {
+            if account["accounts"]
+                .as_array()
+                .is_some_and(|ids| ids.contains(&row["id"]))
+            {
+                row["mergedInto"] = account["id"].clone();
+            }
+        }
+        accounts.insert(0, account);
+        *quotas = windows;
     }
 }
 

@@ -1,10 +1,16 @@
-//! Clients driven through their own ACP servers (`kimi acp`), for what their
-//! hooks cannot do: a message into a session that sits idle (`wake`) and a
-//! new session (`SessionStarts`). What differs between them is each agent's
-//! definition (`agents::acp::Acp`). One driver per app, made where
+//! Clients driven through their own ACP servers (`kimi acp`, `agy acp`), for
+//! what their hooks cannot do: a message into a session that sits idle
+//! (`wake`) and a new session (`SessionStarts`). Antigravity's is driven for
+//! its starts and for messages into what it started (`send_to_started`): it
+//! keeps those apart from the sessions its other programs run. What differs
+//! between the clients is each agent's definition (`agents::acp::Acp`). One driver per app, made where
 //! `LocalClients` is (`LocalClients::with_acp`); the clients' permission
 //! requests become the HUD's cards (`Cards`).
 mod cards;
+mod left;
+mod own;
+mod queue;
+mod server;
 #[cfg(test)]
 mod tests;
 mod wake;
@@ -15,14 +21,16 @@ pub use agent_hud_agents::acp::standing;
 use agent_hud_agents::{acp::Mark, Agent, ALL};
 use agent_hud_core::requests::Requests;
 pub use cards::Cards;
+pub use own::AcpStatus;
 use std::{
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
 /// How long a server stays up after its last order, so that the next need
-/// not start it again. No session is open in it meanwhile.
+/// not start it again, where its client's definition names no time of its
+/// own (`agents::acp::Acp::stays`). No session is open in it meanwhile.
 const GRACE: Duration = Duration::from_secs(120);
 
 /// Why a message woke no idle session and waits after all: the client was
@@ -38,7 +46,23 @@ pub struct AcpDriver {
     /// and it is looked up on disk at every use, so one installed while the
     /// app runs is used.
     executable: Option<PathBuf>,
+    /// Where the folder of each session started here is kept (`started`),
+    /// for the messages that follow; none, and none is kept. Every copy of
+    /// the driver has the same.
+    kept: Arc<Mutex<Option<PathBuf>>>,
+    /// The messages that wait for a turn of Agent HUD's to end (`queue`).
+    waiting: queue::Waiting,
+    /// The servers refused as older than is driven (`own`).
+    old: Arc<Mutex<Old>>,
+    /// The sessions a turn of this run runs in (`left`).
+    live: Arc<Mutex<Live>>,
 }
+
+/// By client and the server's session.
+type Live = std::collections::HashSet<(Provider, String)>;
+
+/// Each refused server's command line, and the version it named.
+type Old = std::collections::HashMap<Provider, (own::Stamp, String)>;
 
 /// An agent with its definition for ACP, and its id for `Provider`s.
 type Driven = (&'static Agent, &'static agent_hud_agents::acp::Acp);
@@ -75,11 +99,17 @@ impl AcpDriver {
         config: StartConfig,
         executable: Option<PathBuf>,
     ) -> Self {
-        Self {
+        let driver = Self {
             acp: acp::Acp::new(Arc::new(Cards::new(requests)), helper, GRACE),
             config,
             executable,
-        }
+            kept: Arc::default(),
+            waiting: queue::Waiting::default(),
+            old: Arc::default(),
+            live: Arc::default(),
+        };
+        driver.send_when_idle();
+        driver
     }
 
     /// `provider`'s definition, where it is driven. A test's executable
@@ -92,35 +122,53 @@ impl AcpDriver {
         defined(provider.as_str()).filter(|(_, acp)| here(acp))
     }
 
+    /// What `provider`'s server said of itself when it was last started in
+    /// this run of the app: its version, what it offers, and the ways it is
+    /// signed in to. None before that.
+    pub fn about(&self, provider: Provider) -> Option<crate::acp::AgentAbout> {
+        let (agent, _) = self.driven(provider)?;
+        self.acp.about(agent.id)
+    }
+
     /// `provider`'s server in the environment a started client gets, while
     /// its command line is installed.
     fn command(&self, provider: Provider) -> Option<AgentCommand> {
         let (agent, acp) = self.driven(provider)?;
-        let environment = environment(&self.config);
-        let executable = match &self.executable {
-            Some(executable) => executable.clone(),
-            None => {
+        let mut environment = environment(&self.config);
+        let executable = match (&self.executable, self.named(provider)) {
+            (Some(executable), _) => executable.clone(),
+            (None, Some(named)) => named,
+            (None, None) => {
                 let lookup = std::env::vars()
                     .filter(|(key, _)| !super::host::is_path_key(key))
                     .chain(environment.clone())
                     .collect();
-                crate::os::find_engine(&self.config.home, &lookup, agent.program?)?
+                let found = crate::os::find_engines(&self.config.home, &lookup, agent.program?);
+                (acp.command_line)(found, &super::starts::read_head)?
             }
         };
+        let own = |&(key, value): &(&str, &str)| (key.to_owned(), value.to_owned());
+        environment.extend(acp.environment.iter().map(own));
         Some(AgentCommand {
             client: agent.id.into(),
             executable,
             arguments: acp.arguments.iter().map(|&a| a.into()).collect(),
             environment,
-            stale: mark(&acp.stale),
-            in_use: mark(&acp.in_use),
+            stale: acp.stale.as_ref().map(mark).unwrap_or_default(),
+            in_use: acp.in_use.as_ref().map(mark).unwrap_or_default(),
+            v1: acp.v1,
+            oldest: acp.oldest.map(str::to_owned),
+            grace_ms: acp.stays.map(|stays| stays.as_millis() as u64),
+            lock: acp.lock.map(|lock| lock(&self.config.home)),
         })
     }
 
     /// Whether `provider` can be driven now: its command line is there, and
     /// so is Agent HUD's ACP helper.
     pub(crate) fn ready(&self, provider: Provider) -> bool {
-        self.command(provider).is_some() && self.acp.off().is_none()
+        self.command(provider).is_some()
+            && self.acp.off().is_none()
+            && self.refused_as_old(provider).is_none()
     }
 
     /// Why `provider` cannot be driven though its command line is there, for
@@ -146,23 +194,47 @@ impl AcpDriver {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
         let session = (acp.server_session)(session);
-        self.acp.send(&command, session, folder, text)
+        let sent = self.acp.send(&command, session, folder, text);
+        sent.map_err(|error| self.told(provider, error))
     }
 
-    /// A new session in `folder` with `text` as its first prompt, `options`
-    /// set on it first (the client's own ids, `session/set_config_option`): its HUD
+    /// A new session in `folder` with `text` as its first prompt, what
+    /// `asked` names set on it first, as the client names its options
+    /// (`agents::acp::Acp::options`, `session/set_config_option`): its HUD
     /// id, once the client took the prompt; the turn runs on.
     pub(crate) fn start(
         &self,
         provider: Provider,
         folder: &Path,
         text: &str,
-        options: &[crate::acp::SessionOption],
-    ) -> Result<String, AcpError> {
+        asked: &agent_hud_agents::acp::Asked,
+    ) -> Result<(String, Option<String>), AcpError> {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
-        let session = self.acp.start(&command, folder, text, options)?;
-        Ok((acp.session)(&session))
+        // Only a client whose later messages go by Agent HUD's own notes
+        // has turns noted, and left ones to stop first.
+        let noted = !provider.over_acp();
+        if noted {
+            self.halt_left(provider)?;
+        }
+        let option = |(id, value): (&str, String)| crate::acp::SessionOption {
+            id: id.into(),
+            value,
+        };
+        let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
+        let started = self.acp.start(&command, folder, text, &options);
+        let session = started.map_err(|error| self.told(provider, error))?;
+        let noted = match noted {
+            true => {
+                self.turn_began(provider, &session, folder, None);
+                self.started(provider, &session, folder)
+            }
+            false => Ok(()),
+        };
+        let unnoted = noted.err().map(|error| {
+            format!("The session started, but Agent HUD could not note where ({error}): later messages to it will not go")
+        });
+        Ok(((acp.session)(&session), unnoted))
     }
 
     fn installed(
@@ -178,6 +250,7 @@ impl AcpDriver {
     /// Closes the sessions Agent HUD has open and ends the clients' servers:
     /// the app quits.
     pub fn stop(&self) {
+        self.stop_running();
         self.acp.stop();
     }
 }
@@ -193,6 +266,18 @@ fn no_command(text: &str) -> Result<(), AcpError> {
         return Err(AcpError::Failed(words.into()));
     }
     Ok(())
+}
+
+/// An error's words, whichever it is.
+fn words(error: AcpError) -> String {
+    match error {
+        AcpError::InUse(words)
+        | AcpError::Old(words)
+        | AcpError::SignedOut(words)
+        | AcpError::Unsupported(words)
+        | AcpError::Failed(words)
+        | AcpError::Uncertain(words) => words,
+    }
 }
 
 fn driven_anywhere(acp: &agent_hud_agents::acp::Acp) -> bool {

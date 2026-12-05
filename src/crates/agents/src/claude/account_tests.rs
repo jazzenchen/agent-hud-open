@@ -1187,3 +1187,6 @@ fn without_claude_code_the_token_is_asked_at_most_once_in_its_pace() {
     assert_eq!(asked.len(), 3);
     assert_eq!(asked[2].0, TOKEN_USAGE);
 }
+
+#[path = "quota_ways_tests.rs"]
+mod one_way;

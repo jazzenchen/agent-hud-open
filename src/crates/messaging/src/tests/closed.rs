@@ -59,6 +59,16 @@ impl World {
         world.antigravity();
         world
     }
+    /// With no route on.
+    fn off_every_route() -> Self {
+        let preferences = Preferences {
+            enabled: true,
+            ..every_message_asks()
+        };
+        let mut world = Self::build(preferences, false, &[], Access::with_route(None));
+        world.antigravity();
+        world
+    }
     fn antigravity_row(&mut self) -> Value {
         let listed = self.raw(Some(("claude", CLAUDE)), "list_sessions", json!({}));
         let rows = listed["sessions"].as_array().unwrap();
@@ -67,42 +77,37 @@ impl World {
     }
 }
 
-/// On the `agy` route neither an agent nor the person can send, and no reply
-/// can come back; each place says so. A model named beside a message is not
-/// looked up, which would start `agy`. New sessions and models are open.
+/// On the `agy` route a message goes to the command line's ACP server
+/// alone, which takes it for a session it started; the row says so. A
+/// message names no model there. Here no server is driven, so a message
+/// fails without the language server being asked.
 #[test]
-fn the_agy_route_takes_no_messages_and_says_so() {
+fn the_agy_route_takes_messages_for_what_its_server_started() {
     let mut world = World::on_route("agy");
-    let reason = "Agent HUD can't send messages to Antigravity's sessions through agy, the route the user chose in Settings → Agents.";
     let row = world.antigravity_row();
+    let how = words::antigravity_started(Language::En);
     assert_eq!(
         (&row["reachable"], &row["reason"]),
-        (&json!(false), &json!(reason))
+        (&Value::Null, &json!(how))
     );
-    // Its sender can put a model right, so that one goes back to it.
     let claude = Some(("claude", CLAUDE));
-    let named = json!({"to":ANTIGRAVITY,"text":"Plan it","model":"gemini-4-neon-high"});
-    let sent = world.raw(claude, "send_message", named);
-    assert_eq!(sent, json!({"delivered": false, "reason": reason}));
-    assert_eq!(world.messaging.journal.messages().count(), 0);
-    // The other waits for the person, and no client is asked.
     let plain = json!({"to":ANTIGRAVITY,"text":"Plan it"});
-    waits(&world.raw(claude, "send_message", plain), reason);
-    let id = world.messaging.held.rows()[0].message.id.clone();
-    let receipt = world
-        .clients
-        .receipt(Provider::Antigravity, ANTIGRAVITY, &id);
-    assert!(receipt.unwrap().is_none());
+    let absent = "Agent HUD does not drive Antigravity CLI here";
+    waits(&world.raw(claude, "send_message", plain), absent);
     let answer = world.user_send(
         json!({"kind":"session","client":"antigravity","sessionId":ANTIGRAVITY}),
         "Plan it",
     );
     assert_eq!(
         (&answer["state"], &answer["reason"]),
-        (&json!("refused"), &json!(reason))
+        (&json!("refused"), &json!(absent))
     );
-    assert_eq!(world.messaging.journal.messages().count(), 1);
-    assert!(!world.messaging.takes_replies("antigravity"));
+    // A model is named for no message there, and none is looked up, which
+    // would start `agy`.
+    let named = json!({"to":ANTIGRAVITY,"text":"Plan it","model":"gemini-4-neon-high"});
+    let sent = world.raw(claude, "send_message", named);
+    assert_eq!(sent["delivered"], false);
+    assert!(world.messaging.takes_replies("antigravity"));
     for by in [By::Here, By::Remote, By::Agent] {
         for what in [Use::Starts, Use::Models] {
             let closed = world
@@ -134,7 +139,7 @@ fn the_agy_route_takes_no_messages_and_says_so() {
 /// messages, and only be cancelled before.
 #[test]
 fn a_waiting_message_follows_the_route_the_person_turns_on() {
-    let mut world = World::on_route("agy");
+    let mut world = World::off_every_route();
     world.send(("claude", CLAUDE), ANTIGRAVITY, "Plan it");
     assert_eq!(world.shown()[0]["actions"], json!(["open", "cancel"]));
     let route = route::find("antigravity", "languageServer");

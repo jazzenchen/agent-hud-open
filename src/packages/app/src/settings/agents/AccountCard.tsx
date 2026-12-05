@@ -3,6 +3,7 @@ import { GripVertical } from "lucide-react";
 import type { PanelBlockLayout, Quota, Snapshot } from "@agent-hud/protocol";
 import { Switch } from "@agent-hud/ui/components/switch";
 import {
+  accountRow,
   quotaAccountKey,
   quotaRowHidden,
   quotaRowKey,
@@ -11,7 +12,7 @@ import {
 } from "@agent-hud/hud/model";
 import { quotaPercentLabel, type Translate } from "@agent-hud/ui/format";
 import { Card, Row } from "../SettingsPrimitives";
-import { moveAmong, ReorderButtons } from "./Reorder";
+import { Grip, moveAmong, ReorderButtons } from "./Reorder";
 import { accountLine } from "./ClientSections";
 import { mergedFrom } from "./steps";
 
@@ -30,7 +31,11 @@ export function AccountCard({
   block,
   changeBlock,
   pending,
+  arrange,
 }: {
+  /** Whether the controls that move a window are out: its grip and arrows,
+   * or, with "grip", a handle alone that the arrow keys work too. */
+  arrange: boolean | "grip";
   t: Translate;
   snapshot: Snapshot;
   account: string;
@@ -56,10 +61,14 @@ export function AccountCard({
     profile?.label ??
     t("Unknown account");
   const merged = mergedFrom(snapshot, profile);
+  // By the panel's own rule where the account has windows: a merged row is
+  // among a block's named accounts when any of its accounts is.
   const checked =
     !block.hidden &&
-    !(block.hiddenAccounts ?? []).includes(account) &&
-    (!block.accounts?.length || block.accounts.includes(account));
+    (accountWindows.length
+      ? accountWindows.some((quota) => accountRow(quota, block) !== null)
+      : !(block.hiddenAccounts ?? []).includes(account) &&
+        (!block.accounts?.length || block.accounts.includes(account)));
 
   const showAccount = (show: boolean) => {
     let selected = block.hidden
@@ -98,8 +107,8 @@ export function AccountCard({
         return (
           <div
             key={id}
-            className={`agents-draggable${target === id ? " is-target" : ""}`}
-            draggable={!pending}
+            className={`${arrange ? "agents-draggable" : ""}${target === id ? " is-target" : ""}`}
+            draggable={Boolean(arrange) && !pending}
             onDragStart={(event) => event.dataTransfer.setData(dragType, id)}
             onDragOver={(event) => {
               event.preventDefault();
@@ -119,25 +128,44 @@ export function AccountCard({
             }}
           >
             <Row
-              icon={<GripVertical size={13} className="agents-grip" />}
+              icon={
+                arrange === "grip" ? (
+                  ordered.length > 1 ? (
+                    <Grip
+                      t={t}
+                      name={window.name}
+                      disabled={pending}
+                      move={(direction) =>
+                        void changeBlock({
+                          rows: moveAmong(windowOrder, ids, id, direction),
+                        })
+                      }
+                    />
+                  ) : undefined
+                ) : arrange ? (
+                  <GripVertical size={13} className="agents-grip" />
+                ) : undefined
+              }
               title={window.name}
               tag={quotaPercentLabel(
                 window.usedPercent,
                 snapshot.settings.quotaDisplay,
               )}
             >
-              <ReorderButtons
-                t={t}
-                name={window.name}
-                first={index === 0}
-                last={index === ordered.length - 1}
-                disabled={pending}
-                move={(direction) =>
-                  void changeBlock({
-                    rows: moveAmong(windowOrder, ids, id, direction),
-                  })
-                }
-              />
+              {arrange === true && (
+                <ReorderButtons
+                  t={t}
+                  name={window.name}
+                  first={index === 0}
+                  last={index === ordered.length - 1}
+                  disabled={pending}
+                  move={(direction) =>
+                    void changeBlock({
+                      rows: moveAmong(windowOrder, ids, id, direction),
+                    })
+                  }
+                />
+              )}
               <Switch
                 checked={!quotaRowHidden(window, block.hiddenRows ?? [])}
                 disabled={pending}

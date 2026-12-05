@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/art/workbench.png" alt="Agent HUD's page in a browser window at this computer's own address. On the left, the computer's sessions grouped by project, each with its agent's logo, two of them marked 1 waiting. In the middle, a Claude Code conversation with a request to run the checkout tests and its Deny and Allow buttons above the reply box. On the right, the Tasks tab with four of seven steps done, beside Changes and Files. At the lower left, each agent's quota or balance." width="838"><br>
+  <img src="docs/art/workbench.png" alt="Agent HUD's page in a browser window at this computer's own address. On the left, the computer's sessions grouped by project, each with its agent's logo, a session started from another listed under it, and two marked 1 waiting. In the middle, a Claude Code conversation with a request to run the checkout tests and its Deny and Allow buttons, and under the reply box the model, thinking and permission choices. On the right, the Timeline tab: the session's turns on one line and its messages with other agents branching off it, with a +2 where more branches are folded together. At the lower left, each agent's quota or balance." width="838"><br>
   <sub>Every agent's sessions in one page, served by your own computer · Sample data</sub>
 </p>
 
@@ -57,7 +57,7 @@ Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to y
 **Keep moving when decisions are needed.** On iPhone, check progress, read replies and continue the conversation. When an agent reaches something only you can decide, you answer it there.
 
 <p align="center">
-  <img src="docs/art/phone.png" alt="Agent HUD on iPhone. Home: the agents with their quotas and a request waiting for approval. Sessions: today's tokens and the sessions. Stats on an unfolded iPhone Duo." width="838">
+  <img src="docs/art/phone.png" alt="Agent HUD on iPhone. Home: Claude's weekly limit and a request waiting for approval. Sessions: today's tokens and the sessions by project, with a session started from another listed under it. A session's page with its Conversation, Timeline, Tasks and Changes tabs and the request in the conversation." width="838">
 </p>
 
 ## On your wrist.

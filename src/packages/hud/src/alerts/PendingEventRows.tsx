@@ -1,3 +1,4 @@
+import { requestText } from "../permissions/request-text";
 import { useEffect, useState } from "react";
 import type { Approval } from "@agent-hud/protocol";
 import { HUDArtwork } from "../HUDArtwork";
@@ -43,7 +44,7 @@ export function PermissionRowHead({
     request.vendor ??
     clientDisplayName(request.source);
   const summary = request.summary ?? request.title;
-  const detail = request.detail ?? request.input;
+  const detail = requestText(request);
   const isQuestion = request.kind === "question";
   const isPlan = request.kind === "plan";
   const showsDetail = Boolean(

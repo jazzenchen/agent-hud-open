@@ -8,11 +8,7 @@ import { SourceHoverPanel } from "@agent-hud/hud/HoverPanel";
 import { HUDScene, HUDLogo } from "@agent-hud/hud/HUDScene";
 import { HUDGroundProvider } from "@agent-hud/hud/ground";
 import { stripMetrics } from "@agent-hud/hud/geometry";
-import {
-  vendorKey,
-  configuredVendors,
-  quotaAccountKey,
-} from "@agent-hud/hud/model";
+import { vendorKey, configuredVendors, accountRow } from "@agent-hud/hud/model";
 import { getScreenHUDConfig } from "./lib/hud-config-store";
 import {
   presentationStore,
@@ -57,14 +53,8 @@ export function pictureSnapshot(
     approvals: [],
     requestDeliveries: [],
     quotas: snapshot.quotas
-      .filter(
-        (q) =>
-          !(blocks[q.vendor]?.hiddenAccounts ?? []).includes(
-            quotaAccountKey(q),
-          ) &&
-          (!blocks[q.vendor]?.accounts?.length ||
-            blocks[q.vendor].accounts!.includes(quotaAccountKey(q))),
-      )
+      // By the panel's own rule, a merged row's accounts included.
+      .flatMap((q) => accountRow(q, blocks[q.vendor]) ?? [])
       .map((q) => ({ ...q, account: q.account ? mask(q.account) : q.account })),
     accounts: snapshot.accounts?.map((a) => ({
       ...a,

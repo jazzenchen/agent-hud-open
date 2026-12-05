@@ -35,7 +35,8 @@ const ANYONE: &[By] = &[By::Here, By::Remote, By::Agent];
 /// One thing Agent HUD does with an agent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Use {
-    /// Words into its sessions, and stopping a turn.
+    /// Words into its sessions, and stopping a turn where the route that
+    /// carries them can (`Operation::Interrupt`).
     Messages,
     /// Words that start a turn in an idle session, where the client has
     /// another route for them when a turn ends: that one stays open. A client
@@ -102,7 +103,7 @@ pub enum Why {
     NotOn(&'static Route),
 }
 
-static CLOSED: [Closed; 5] = [
+static CLOSED: [Closed; 6] = [
     // Google's terms, as revised on 2026-12-01, forbid using its credentials
     // outside its own programs, even for the account's name alone, and its
     // app's debugging port is no supported interface. No route opens these.
@@ -116,12 +117,10 @@ static CLOSED: [Closed; 5] = [
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
         checked: "2026-12-01",
     },
-    // Google's support says never to call its language server. Messages,
-    // stopping a turn and permission requests have no other route: the code
-    // for `agy acp` is not built (`antigravity::acp`).
+    // Google's support says never to call its language server.
     Closed {
         agent: crate::antigravity::AGENT.id,
-        uses: &[Use::LocalService, Use::Messages, Use::Requests],
+        uses: &[Use::LocalService],
         by: ANYONE,
         basis: Basis::Terms,
         opened_by: &[&crate::antigravity::routes::LANGUAGE_SERVER],
@@ -129,12 +128,31 @@ static CLOSED: [Closed; 5] = [
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
         checked: "2026-12-01",
     },
-    // The terms allow running `agy`, but any one that starts (1.5.17 to
-    // 1.5.21 at least) resumes conversations another live one is running,
-    // `/usage` and `models` included, and no hook can stop the live one from
-    // calling its model again (`src/tooling/antigravity-takeover` reproduces
-    // it without an account). So `agy` runs on its own route alone, whose
-    // notice says so: the language server's route never starts one.
+    // Messages and permission requests, on each route by its own means: the
+    // language server's for every session it has, and `agy acp` for those
+    // Agent HUD started with it, which it keeps in a data folder of its own
+    // (`antigravity::acp`). Stopping a turn is the language server's alone.
+    Closed {
+        agent: crate::antigravity::AGENT.id,
+        uses: &[Use::Messages, Use::Requests],
+        by: ANYONE,
+        basis: Basis::Terms,
+        opened_by: &[
+            &crate::antigravity::routes::AGY,
+            &crate::antigravity::routes::LANGUAGE_SERVER,
+        ],
+        policy: "https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602",
+        about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
+        checked: "2026-12-05",
+    },
+    // The terms allow running `agy`, but one that starts resumes
+    // conversations another live one is running in the same data folder:
+    // every `agy` from 1.5.17 to 1.5.22, `/usage` and `models` included,
+    // and from 1.5.24 on its servers alone, `agy acp` among them. No hook
+    // can stop the live one from calling its model again
+    // (`src/tooling/antigravity-takeover` reproduces it without an
+    // account). So `agy` runs on its own route alone, whose notice says so:
+    // the language server's route never starts one.
     Closed {
         agent: crate::antigravity::AGENT.id,
         uses: &[Use::CommandLine, Use::QuotaCommand],
@@ -143,7 +161,7 @@ static CLOSED: [Closed; 5] = [
         opened_by: &[&crate::antigravity::routes::AGY],
         policy: "https://github.com/google-antigravity/antigravity-cli/issues/1884",
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
-        checked: "2026-12-01",
+        checked: "2026-12-05",
     },
     // Built on both routes, each by its own means above.
     Closed {
@@ -189,8 +207,8 @@ pub struct Access {
 enum On {
     /// As the settings say at each check.
     Saved,
-    /// This one or none, for tests.
-    This(Option<&'static Route>),
+    /// These, for tests.
+    These([Option<&'static Route>; 2]),
 }
 
 impl Access {
@@ -207,7 +225,7 @@ impl Access {
     pub const fn of(rules: &'static [Closed]) -> Self {
         Self {
             rules,
-            on: On::This(None),
+            on: On::These([None, None]),
         }
     }
 
@@ -216,16 +234,32 @@ impl Access {
     pub const fn with_route(route: Option<&'static Route>) -> Self {
         Self {
             rules: &CLOSED,
-            on: On::This(route),
+            on: On::These([route, None]),
         }
     }
 
-    /// The route turned on for `agent`.
-    pub fn route(self, agent: &str) -> Option<&'static Route> {
+    /// Agent HUD's own rules with both of these routes on, for tests.
+    pub const fn with_routes(first: &'static Route, second: &'static Route) -> Self {
+        Self {
+            rules: &CLOSED,
+            on: On::These([Some(first), Some(second)]),
+        }
+    }
+
+    /// The routes turned on for `agent`, in the order Settings offers them.
+    pub fn routes(self, agent: &str) -> Vec<&'static Route> {
         match self.on {
             On::Saved => route::on(agent),
-            On::This(route) => route.filter(|route| route.agent == agent),
+            On::These(routes) => {
+                let of = routes.into_iter().flatten();
+                of.filter(|route| route.agent == agent).collect()
+            }
         }
+    }
+
+    /// The first route turned on for `agent`: the one a sentence names.
+    pub fn route(self, agent: &str) -> Option<&'static Route> {
+        self.routes(agent).into_iter().next()
     }
 
     /// Why `rule` closes what it does now.
@@ -233,6 +267,7 @@ impl Access {
         if rule.opened_by.is_empty() {
             return Why::Rule(rule.basis);
         }
+        // None of the routes that are on opens it: the first is named.
         self.route(rule.agent).map_or(Why::Off, Why::NotOn)
     }
 
@@ -263,8 +298,9 @@ impl Access {
     fn opened(self, rule: &Closed) -> bool {
         !rule.opened_by.is_empty()
             && self
-                .route(rule.agent)
-                .is_some_and(|on| rule.opened_by.contains(&on))
+                .routes(rule.agent)
+                .iter()
+                .any(|on| rule.opened_by.contains(on))
     }
 }
 
@@ -314,8 +350,11 @@ mod tests {
         assert_eq!(
             open(Access::with_route(Some(&AGY))),
             [
+                Use::Messages,
+                Use::Wake,
                 Use::Starts,
                 Use::Models,
+                Use::Requests,
                 Use::CommandLine,
                 Use::QuotaCommand
             ]

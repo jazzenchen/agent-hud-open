@@ -171,6 +171,17 @@ pub fn off(language: Language) -> String {
         "Agent messages are off; the user can turn them on in Settings → Agents.",
     )
 }
+/// Why another agent's message does not go to `client`: its own switch,
+/// or the earlier one for every agent, is off.
+pub fn agents_off(language: Language, client: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.",
+        ),
+        &[("client", &client_name(client))],
+    )
+}
 pub fn no_caller(language: Language) -> String {
     tr_in(
         language,

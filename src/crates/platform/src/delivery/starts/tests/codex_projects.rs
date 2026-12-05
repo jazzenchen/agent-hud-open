@@ -86,14 +86,15 @@ fn stale_project_offers_and_explicit_models_are_refused_before_recording_a_start
         starts.start_with(request.clone(), &offers),
         Err(Failure::Unsupported(_))
     ));
+    // The project is gone since the offer: the start reads the catalog again
+    // and goes ahead with no project rather than the old one.
     starts.codex_projects.set_fixture(Ok(Vec::new()));
-    assert!(matches!(
-        starts.start_with(
-            StartRequest { model: None, ..request.clone() },
-            &offers
-        ),
-        Err(Failure::Unavailable(reason)) if reason.contains("No Codex Desktop project")
-    ));
+    let unprojected = StartRequest {
+        model: None,
+        folder: starts.written(&folder),
+        ..request.clone()
+    };
+    assert_eq!(starts.codex_start_project(&folder, &unprojected), Ok(None));
     starts
         .codex_projects
         .set_fixture(Err(Failure::Unavailable("catalog unavailable".into())));
@@ -121,7 +122,7 @@ fn stale_project_offers_and_explicit_models_are_refused_before_recording_a_start
 }
 
 #[test]
-fn a_kept_folder_is_offered_to_codex_only_where_a_desktop_project_covers_it() {
+fn a_kept_folder_is_offered_to_codex_with_or_without_a_desktop_project() {
     let fixture = StartFixture::new();
     let mut starts = fixture.starts();
     fixture.install("ChatGPT.app", false, true);
@@ -138,7 +139,82 @@ fn a_kept_folder_is_offered_to_codex_only_where_a_desktop_project_covers_it() {
         .iter()
         .find(|offer| offer.provider == Provider::Codex)
         .unwrap();
-    // The project's own root, then the kept folder inside it; the one no
-    // project covers is left out.
-    assert_eq!(offer.folders, ["~/project", "~/project/inner"]);
+    // The project's own root, then the kept folders: the one inside it and
+    // the one no project covers, where Codex starts with no project (#237).
+    assert_eq!(offer.folders, ["~/project", "~/project/inner", "~/loose"]);
+    assert_eq!(starts.kept_refusal(Provider::Codex, &kept, "~/loose"), None);
+}
+
+#[test]
+fn a_folder_codex_ran_in_starts_with_no_project_where_none_covers_it() {
+    // #237: Codex Desktop lists only ChatGPT project mirrors, none of which
+    // covers the checkout its sessions ran in.
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    fixture.install("ChatGPT.app", false, true);
+    let home = fixture.home();
+    let checkout = fixture.root.join("repo");
+    let mirror = home.join(".codex/.chatgpt-projects/g-p-1");
+    crate::os::private_directory(&checkout).unwrap();
+    crate::os::private_directory(&mirror).unwrap();
+    let chatgpt = codex::Project::new("g-p-1".into(), vec![mirror.clone()]);
+    mock_codex_projects(&fixture, &mut starts, Ok(vec![chatgpt]));
+    let offers = starts.offers_for(&[json!({
+        "source": "codex",
+        "cwd": checkout,
+        "parentId": null
+    })]);
+    let offer = offers
+        .iter()
+        .find(|offer| offer.provider == Provider::Codex)
+        .unwrap();
+    let written = starts.written(&checkout);
+    assert_eq!(
+        offer.folders,
+        [
+            written.clone(),
+            "~/.codex/.chatgpt-projects/g-p-1".to_owned()
+        ]
+    );
+    let request = StartRequest {
+        provider: Provider::Codex,
+        folder: written,
+        ..fixture.request()
+    };
+    // No project: `thread/start` gets only the folder as `cwd`.
+    assert_eq!(starts.codex_start_project(&checkout, &request), Ok(None));
+    // The mirror itself still starts in its project.
+    let in_mirror = StartRequest {
+        folder: starts.written(&mirror),
+        ..request
+    };
+    assert_eq!(
+        starts
+            .codex_start_project(&mirror, &in_mirror)
+            .unwrap()
+            .as_deref(),
+        Some("g-p-1")
+    );
+}
+
+#[test]
+fn a_folder_two_projects_cover_alike_is_not_offered_to_codex() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    fixture.install("ChatGPT.app", false, true);
+    let shared = fixture.home().join("shared");
+    crate::os::private_directory(&shared).unwrap();
+    let a = codex::Project::new("a".into(), vec![shared.clone()]);
+    let b = codex::Project::new("b".into(), vec![shared.clone()]);
+    mock_codex_projects(&fixture, &mut starts, Ok(vec![a, b]));
+    let offers = starts.offers_for(&[json!({
+        "source": "codex",
+        "cwd": shared,
+        "parentId": null
+    })]);
+    let offer = offers
+        .iter()
+        .find(|offer| offer.provider == Provider::Codex)
+        .unwrap();
+    assert!(offer.folders.is_empty());
 }

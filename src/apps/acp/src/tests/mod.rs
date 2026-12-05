@@ -220,6 +220,10 @@ fn kimi() -> AgentCommand {
             &["session.occupied", "turn.agent_busy"],
             &["session", "in use"],
         ),
+        oldest: None,
+        grace_ms: None,
+        lock: None,
+        v1: false,
     }
 }
 
@@ -283,6 +287,7 @@ fn a_permission_request_goes_to_the_person_and_their_answer_to_the_agent() {
                 choice("allow_once", "Allow", ChoiceKind::AllowOnce),
                 choice("reject_once", "Reject", ChoiceKind::RejectOnce),
             ],
+            call: Some("call_1".into()),
         };
         let events = app.events();
         assert!(events.contains(&Event::Ask { ask: 1, question }));
@@ -336,6 +341,69 @@ fn a_process_stays_up_for_the_grace_after_its_last_turn() {
     until("the process's end", || fake.count("gone") == 2);
     assert!(ended.elapsed() >= grace, "{:?}", ended.elapsed());
     app.stop().unwrap();
+}
+
+/// An agent whose command names a grace of its own stays up that long, and
+/// not as long as the others.
+#[test]
+fn an_agent_stays_up_for_the_grace_its_command_names() {
+    let fake = Fake::new(Offers {
+        shows: Some(says),
+        ..Offers::default()
+    });
+    // The others stay a minute; this one, a tenth of a second.
+    let app = drive(&fake, Duration::from_secs(60));
+    let brief = AgentCommand {
+        grace_ms: Some(100),
+        ..kimi()
+    };
+    let one = app.try_start(brief, "one").unwrap().unwrap();
+    until("the turn's end", || !app.running(&one));
+    until("the process's end", || fake.count("gone") == 2);
+    // And one that names a longer grace outlasts the others' own.
+    let fake = Fake::new(Offers {
+        shows: Some(says),
+        ..Offers::default()
+    });
+    let app = drive(&fake, Duration::from_millis(100));
+    let lasting = AgentCommand {
+        grace_ms: Some(60_000),
+        ..kimi()
+    };
+    let one = app.try_start(lasting, "one").unwrap().unwrap();
+    until("the turn's end", || !app.running(&one));
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(fake.count("gone"), 1, "{:?}", fake.log());
+    app.stop().unwrap();
+}
+
+/// An agent whose command names a lock is run by one helper at a time: a
+/// second is told so before anything is started, and runs it once the
+/// first's process is gone.
+#[test]
+fn an_agent_with_a_lock_is_run_by_one_helper_at_a_time() {
+    let folder = std::env::temp_dir().join(format!("agent-hud-acp-lock-{}", std::process::id()));
+    let locked = || AgentCommand {
+        lock: Some(folder.join("own/agent-hud.lock")),
+        grace_ms: Some(60_000),
+        ..kimi()
+    };
+    let (first, second) = (Fake::new(Offers::default()), Fake::new(Offers::default()));
+    let one = drive(&first, LONG);
+    assert!(one.try_start(locked(), "one").is_ok());
+    let other = drive(&second, LONG);
+    let refused = other.try_start(locked(), "two");
+    let Err(AcpError::Unsupported(words)) = &refused else {
+        panic!("{refused:?}");
+    };
+    assert!(words.contains("another copy of Agent HUD"), "{words}");
+    assert_eq!(second.count("connect"), 0, "{:?}", second.log());
+    // Without the lock it is no business of the first's.
+    assert!(other.try_start(kimi(), "three").is_ok());
+    one.stop().unwrap();
+    assert!(other.try_start(locked(), "four").is_ok());
+    other.stop().unwrap();
+    let _ = std::fs::remove_dir_all(folder);
 }
 
 #[test]

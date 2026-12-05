@@ -118,5 +118,6 @@ pub(super) fn platform_balance(
         session_records: Vec::new(),
         services: Vec::new(),
         unreviewed_hooks: vec![],
+        tried: vec![],
     }))
 }

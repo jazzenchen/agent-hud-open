@@ -31,7 +31,18 @@ export function AgentAccounts({
   onLayout,
   perform,
   pending,
+  part,
+  panel = true,
+  relays = true,
 }: {
+  /** Only what the person decides about the account (what the panel shows
+   * of it, a sign-in it asks for, its credentials), or only how it is read;
+   * both where none is named. */
+  part?: "main" | "more";
+  /** Without what the panel shows of it, where that is drawn elsewhere. */
+  panel?: boolean;
+  /** Without its relays, where they are listed as third-party APIs. */
+  relays?: boolean;
   t: Translate;
   snapshot: Snapshot;
   source: Provider;
@@ -45,13 +56,16 @@ export function AgentAccounts({
   perform: Perform;
   pending: boolean;
 }) {
+  const main = part !== "more";
+  const blocks = main && panel;
+  const more = part !== "main";
   return (
     // The agent's data is read while any of its clients is on.
     <div
       className={`agents-detail-rest${source.enabled ? "" : " is-off"}`}
       inert={!source.enabled}
     >
-      {source.id === "codex" && (
+      {more && source.id === "codex" && (
         <AccountHomes
           t={t}
           label={t("More Codex accounts")}
@@ -63,7 +77,7 @@ export function AgentAccounts({
           }
         />
       )}
-      {source.id === "claude" && (
+      {more && source.id === "claude" && (
         <AccountHomes
           t={t}
           label={t("More Claude Code accounts")}
@@ -75,14 +89,14 @@ export function AgentAccounts({
           }
         />
       )}
-      {source.id === "antigravity" && (
+      {more && source.id === "antigravity" && (
         <AntigravityAccounts
           t={t}
           settings={snapshot.settings.antigravityCliSettings ?? []}
           action={action}
         />
       )}
-      {source.id === "copilot" && (
+      {main && source.id === "copilot" && (
         <CopilotQuota
           t={t}
           snapshot={snapshot}
@@ -91,24 +105,28 @@ export function AgentAccounts({
           pending={pending}
         />
       )}
-      <AgentQuotaReading
-        t={t}
-        snapshot={snapshot}
-        source={source}
-        action={action}
-        perform={perform}
-        pending={pending}
-      />
-      <PanelBlocks
-        t={t}
-        snapshot={snapshot}
-        source={source}
-        layout={layout}
-        onLayout={onLayout}
-        perform={perform}
-        pending={pending}
-      />
-      {source.id === "codex" && (
+      {more && (
+        <AgentQuotaReading
+          t={t}
+          snapshot={snapshot}
+          source={source}
+          action={action}
+          perform={perform}
+          pending={pending}
+        />
+      )}
+      {blocks && (
+        <PanelBlocks
+          t={t}
+          snapshot={snapshot}
+          source={source}
+          layout={layout}
+          onLayout={onLayout}
+          perform={perform}
+          pending={pending}
+        />
+      )}
+      {more && source.id === "codex" && (
         <CodexModelSettings
           snapshot={snapshot}
           action={action}
@@ -117,21 +135,27 @@ export function AgentAccounts({
           onLayout={onLayout}
         />
       )}
-      <AgentRelays t={t} snapshot={snapshot} source={source} />
-      <AgentWebSignIn
-        t={t}
-        source={source}
-        action={action}
-        perform={perform}
-        pending={pending}
-      />
-      <Connection
-        t={t}
-        source={source}
-        action={action}
-        perform={perform}
-        pending={pending}
-      />
+      {more && relays && (
+        <AgentRelays t={t} snapshot={snapshot} source={source} />
+      )}
+      {main && (
+        <AgentWebSignIn
+          t={t}
+          source={source}
+          action={action}
+          perform={perform}
+          pending={pending}
+        />
+      )}
+      {main && (
+        <Connection
+          t={t}
+          source={source}
+          action={action}
+          perform={perform}
+          pending={pending}
+        />
+      )}
     </div>
   );
 }

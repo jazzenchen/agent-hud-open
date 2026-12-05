@@ -9,7 +9,7 @@ use crate::{
     agents::{Job, Jobs},
     events::Reply,
     link::Link,
-    wire::{AcpError, AgentCommand, ErrorMark, SessionOption},
+    wire::{AcpError, AgentCommand, ErrorMark, SessionOption, TurnEnd},
 };
 use agent_client_protocol::{Error, ErrorCode};
 use async_io::Timer;
@@ -58,13 +58,16 @@ pub trait Peer: Clone + Send + Sync + 'static {
     ) -> impl Future<Output = Result<(), AcpError>> + Send;
 
     /// Sends `text` into the open `session` and waits until the agent took
-    /// it; what it returns then ends with the turn, however that ends. An
-    /// error came before the agent was seen to take it.
+    /// it; what it returns then ends with the turn, and says how that
+    /// ended. An error came before the agent was seen to take it.
     fn prompt(
         &self,
         session: &str,
         text: &str,
-    ) -> impl Future<Output = Result<BoxFuture<'static, ()>, Error>> + Send;
+    ) -> impl Future<Output = Result<BoxFuture<'static, TurnEnd>, Error>> + Send;
+
+    /// Asks the agent to stop the turn in `session`.
+    fn cancel(&self, session: &str) -> impl Future<Output = ()> + Send;
 
     /// Closes `session`, where the agent offers that.
     fn close(&self, session: &str) -> impl Future<Output = ()> + Send;
@@ -86,6 +89,12 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
                 text,
                 reply,
             } => peer.spawn(send(peer.clone(), session, folder, text, reply))?,
+            Job::Halt {
+                session,
+                folder,
+                reply,
+            } => peer.spawn(halt(peer.clone(), session, folder, reply))?,
+            Job::Cancel(session) => peer.cancel(&session).await,
             Job::Stop(sessions) => {
                 future::join_all(sessions.iter().map(|session| peer.close(session))).await;
                 break;
@@ -140,6 +149,34 @@ async fn send<P: Peer>(
     Ok(())
 }
 
+/// How long an agent has to begin a turn it goes on with by itself, once
+/// the session is open, before the turn is cancelled a second time.
+const RESUMED: Duration = Duration::from_millis(500);
+
+/// Opens `session`, cancels the turn in it and closes it. The agent is
+/// asked twice: one that goes on with the turn by itself may not have begun
+/// to when the session opened.
+async fn halt<P: Peer>(
+    peer: P,
+    session: String,
+    folder: PathBuf,
+    reply: Reply,
+) -> Result<(), Error> {
+    match peer.open(&session, &folder).await {
+        Ok(()) => {
+            peer.cancel(&session).await;
+            Timer::after(RESUMED).await;
+            peer.cancel(&session).await;
+            close(&peer, &session).await;
+            reply.send(Ok(None));
+        }
+        Err(error) => reply.send(Err(error)),
+    }
+    peer.link().over(&session);
+    peer.link().rest().await;
+    Ok(())
+}
+
 /// Sends `text` into the open `session`, unless the app gave the order up,
 /// replies `made` once the agent took it, and waits for the turn's end. One
 /// turned down as stale was not taken: the session is closed and opened
@@ -158,7 +195,8 @@ async fn say(
         let error = match peer.prompt(session, text).await {
             Ok(turn) => {
                 reply.send(Ok(made.map(str::to_owned)));
-                return turn.await;
+                let end = turn.await;
+                return peer.link().ended(session, end);
             }
             Err(error) => error,
         };
@@ -173,6 +211,48 @@ async fn say(
             return reply.send(Err(error));
         }
         reopened = true;
+    }
+}
+
+/// Why the agent's server is not driven, when it names itself `version` and
+/// its command asks for a newer one: nothing more is said to it.
+pub fn too_old(command: &AgentCommand, version: Option<&str>) -> Option<AcpError> {
+    let oldest = command.oldest.as_deref()?;
+    let numbers = |version: &str| -> Option<Vec<u64>> {
+        let parts = version.trim().trim_start_matches('v').split('.');
+        parts
+            .map(|part| {
+                let digits = part.bytes().take_while(u8::is_ascii_digit).count();
+                part[..digits].parse().ok()
+            })
+            .collect()
+    };
+    let wanted = numbers(oldest)?;
+    match version {
+        Some(version) if numbers(version).is_some_and(|found| found >= wanted) => None,
+        Some(version) => Some(AcpError::Old(version.to_owned())),
+        None => Some(AcpError::Old(String::new())),
+    }
+}
+
+/// Turns down every job there is with `error`, the one that started the
+/// agent first: no session is made or opened, and no words leave.
+pub async fn refuse(link: &Link, jobs: &mut Jobs, error: AcpError) {
+    let mut next = jobs.next().await;
+    while let Some(job) = next {
+        match job {
+            Job::Start { reply, .. } => {
+                link.made(None);
+                reply.send(Err(error.clone()));
+            }
+            Job::Send { session, reply, .. } | Job::Halt { session, reply, .. } => {
+                reply.send(Err(error.clone()));
+                link.over(&session);
+            }
+            Job::Cancel(_) => {}
+            Job::Stop(_) => break,
+        }
+        next = jobs.try_recv().ok();
     }
 }
 
@@ -199,12 +279,27 @@ fn says(error: &Error, mark: &ErrorMark) -> bool {
         || texts.into_iter().flatten().any(told)
 }
 
+/// What the protocol's own error for an agent with no sign-in says, in
+/// lower case: an agent may say it with another code.
+const SIGN_IN_ASKED: &str = "authentication required";
+
+/// An error of an agent that took nothing: that it asks for a sign-in, by
+/// the protocol's code for it or by its words, or that it failed.
+pub fn refusal(error: Error) -> AcpError {
+    let asked = error.code == ErrorCode::AUTH_REQUIRED
+        || error.message.to_lowercase().contains(SIGN_IN_ASKED);
+    match asked {
+        true => AcpError::SignedOut(error.to_string()),
+        false => AcpError::Failed(error.to_string()),
+    }
+}
+
 /// An error opening a session, before any words were sent.
 pub fn open_error(command: &AgentCommand, error: Error) -> AcpError {
     if says(&error, &command.in_use) {
         AcpError::InUse(error.to_string())
     } else {
-        AcpError::Failed(error.to_string())
+        refusal(error)
     }
 }
 
@@ -222,6 +317,8 @@ fn prompt_error(command: &AgentCommand, error: Error) -> AcpError {
     ];
     if says(&error, &command.in_use) {
         AcpError::InUse(words)
+    } else if error.code == ErrorCode::AUTH_REQUIRED {
+        refusal(error)
     } else if says(&error, &command.stale) || refused.contains(&error.code) {
         AcpError::Failed(words)
     } else {

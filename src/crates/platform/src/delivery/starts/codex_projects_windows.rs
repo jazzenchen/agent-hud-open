@@ -39,31 +39,22 @@ impl ProjectCatalog {
         result
     }
 
-    /// Whether a Codex Desktop project covers `folder`: a start there needs one.
-    pub(super) fn covers(&self, starts: &SessionStarts, folder: &Path) -> bool {
-        let projects = self.read(&starts.config, false).unwrap_or_default();
-        codex::project_for_folder(&projects, folder).is_ok_and(|id| id.is_some())
-    }
-
+    /// The client's recent folders, then each Codex Desktop project's root
+    /// that is not one of them. A recent folder no project covers is offered
+    /// too: Codex starts there with no project (#237). Only a folder two
+    /// projects cover at the same depth is left out, since a start there
+    /// would have to pick one of them.
     pub(super) fn offer_folders(
         &self,
         starts: &SessionStarts,
         recent: impl Iterator<Item = PathBuf>,
     ) -> Vec<String> {
         let projects = self.read(&starts.config, false).unwrap_or_default();
-        let covered = |folder: &Path| {
-            codex::project_for_folder(&projects, folder).is_ok_and(|id| id.is_some())
-        };
-        let mut folders = starts.recent_folders(recent.filter(|folder| covered(folder)));
+        let startable = |folder: &Path| codex::project_for_folder(&projects, folder).is_ok();
+        let mut folders = starts.recent_folders(recent.filter(|folder| startable(folder)));
         for root in projects.iter().flat_map(codex::Project::roots) {
             let written = starts.written(root);
-            if !root.is_dir() || folders.contains(&written) {
-                continue;
-            }
-            if starts
-                .project_folder(&written)
-                .is_some_and(|folder| covered(&folder))
-            {
+            if root.is_dir() && !folders.contains(&written) && startable(root) {
                 folders.push(written);
             }
         }
@@ -97,13 +88,10 @@ impl SessionStarts {
         if request.folder.is_empty() {
             return Ok(None);
         }
+        // The project that covers the folder, so the thread shows under it in
+        // Codex Desktop; where none does, `thread/start` with only `cwd`, as
+        // Codex Desktop itself starts a thread outside its projects (#237).
         let projects = self.codex_projects.read(&self.config, true)?;
-        let id = codex::project_for_folder(&projects, folder)?.ok_or_else(|| {
-            Failure::Unavailable(format!(
-                "No Codex Desktop project covers {}",
-                folder.display()
-            ))
-        })?;
-        Ok(Some(id.to_owned()))
+        Ok(codex::project_for_folder(&projects, folder)?.map(str::to_owned))
     }
 }

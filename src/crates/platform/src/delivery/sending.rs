@@ -1,7 +1,9 @@
 //! Sending one message: checked, journaled before any client is asked, and
 //! read back or withdrawn by its request identity.
 use super::journal::{digest, read_attempt, write_attempt, Attempt};
+use super::way::way_of;
 use super::*;
+use agent_hud_agents::brand::Means;
 use std::{fs, sync::PoisonError};
 
 impl LocalClients {
@@ -111,19 +113,52 @@ impl LocalClients {
             settled: false,
         };
         write_attempt(&file, &attempt, true)?;
-        let sent = match request.provider {
-            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
-                .leave(&request, now)
-                .map(|state| {
-                    receipt.state = state;
-                    receipt.reason = None;
-                    receipt.clone()
-                }),
-            Provider::Codex => {
-                self.codex
-                    .deliver(&self.paths.codex_data, &target, &request, self.timeout)
+        // An agent with a brand goes the way its brand says, by what the
+        // message asks for; the others by their own arm below.
+        // A session Agent HUD started with the client's own server is
+        // that server's; a way behind a switch is on as the rules in use
+        // say (the saved switches, outside tests).
+        let ours = self.to_server(request.provider, &request.session_id);
+        let service_on =
+            closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none();
+        let on = |switch: &agent_hud_agents::brand::Switch| {
+            if switch.id == agent_hud_agents::antigravity::brand::LANGUAGE_SERVER.id {
+                service_on
+            } else {
+                crate::brand::switched_on(switch)
             }
-            Provider::Antigravity => self.antigravity.deliver(&target, &request, self.timeout),
+        };
+        let way = way_of(&request, ours, &on);
+        let sent = match request.provider {
+            Provider::Claude => match way {
+                Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
+                    .leave(&request, now)
+                    .map(|state| {
+                        receipt.state = state;
+                        receipt.reason = None;
+                        receipt.clone()
+                    }),
+                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                _ => Err(Failure::Unsupported("Claude has no such way".into())),
+            },
+            // Codex's own transport proves which of the brand's ways has
+            // the thread; it is asked only where the brand has a way.
+            Provider::Codex => match way {
+                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                _ => self
+                    .codex
+                    .deliver(&self.paths.codex_data, &target, &request, self.timeout),
+            },
+            // Its ACP server for the sessions Agent HUD started with it;
+            // its language server, while that switch is on, for the rest.
+            Provider::Antigravity => match way {
+                Some(Ok(Means::Acp)) => self.send_to_started(&request, &receipt),
+                Some(Ok(Means::LanguageServer)) => {
+                    self.antigravity.deliver(&target, &request, self.timeout)
+                }
+                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
+            },
             Provider::DeepSeek => self
                 .deepseek()
                 .and_then(|channel| channel.leave(&request, now))
@@ -157,9 +192,7 @@ impl LocalClients {
             }
         };
         match sent {
-            Ok(value) => {
-                receipt = value;
-            }
+            Ok(value) => receipt = value,
             Err(error) => {
                 receipt.state = if error == Failure::AcceptanceUncertain {
                     DeliveryState::Uncertain
@@ -280,50 +313,4 @@ fn validate(request: &SendRequest) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// What a message into one session may name besides its words.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MessageChoices {
-    pub model: bool,
-    pub reasoning_effort: bool,
-    pub permission: bool,
-}
-
-impl LocalClients {
-    /// What a message into `session` may name now: a model where its client
-    /// takes one with each message (`models::per_message`); a model,
-    /// thinking and permission level where it is a Codex thread a terminal
-    /// has loaded, whose next turn takes them. Nothing where Agent HUD has
-    /// closed messages to it.
-    pub fn message_choices(&self, provider: Provider, session: &str, by: By) -> MessageChoices {
-        let asked = Asked {
-            by,
-            agent: Some(provider.as_str()),
-        };
-        if closed(self.access, provider, Use::Messages, asked).is_some() {
-            return MessageChoices::default();
-        }
-        if provider == Provider::Codex {
-            let thread = self
-                .targets
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .iter()
-                .find(|target| target.provider == provider && target.session_id == session)
-                .and_then(|target| target.thread_id.clone());
-            let all = thread
-                .is_some_and(|thread| self.codex.takes_choices(&self.paths.codex_data, &thread));
-            return MessageChoices {
-                model: all,
-                reasoning_effort: all,
-                permission: all,
-            };
-        }
-        MessageChoices {
-            model: models::per_message(provider),
-            ..MessageChoices::default()
-        }
-    }
 }

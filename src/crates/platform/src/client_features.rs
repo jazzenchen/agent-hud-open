@@ -60,6 +60,23 @@ fn agent_features(
             .map(|rule| access.why(rule))
     };
     let mut features = Features::default();
+    // An agent with a brand: what its ways do on this system, and whether
+    // the HUD tools are among what Agent HUD puts into it.
+    if let Some(brand) = agent_hud_agents::brand::by_id(agent.id) {
+        use agent_hud_agents::brand::{Can, Fitting};
+        let fitted = |what| crate::brand::fittings(brand, os).contains(&what);
+        for (feature, has) in [
+            ("live", brand.can_on(Can::Status, os)),
+            ("answer", brand.can_on(Can::Answer, os)),
+            ("talk", brand.can_on(Can::TurnEnd, os)),
+            ("tools", fitted(Fitting::Tools)),
+        ] {
+            if has {
+                features.add(feature, None);
+            }
+        }
+        return features;
+    }
     // Live status comes from its sessions, or from its hooks alone (TRAE,
     // whose conversations are sealed).
     if agent.sessions || agent.hooks.is_some() {
@@ -98,24 +115,15 @@ mod tests {
             .collect()
     }
 
-    /// Antigravity's answers and messages come with the language server's
-    /// route alone; elsewhere each says why it is closed.
+    /// Antigravity's answers and messages are its brand's: there whatever
+    /// routes a rule names, on every one of its clients, with nothing closed.
     #[test]
-    fn a_closed_feature_is_not_listed_and_says_why() {
-        let closed = |why| vec![("answer", why), ("talk", why)];
-        for (route, can, shut) in [
-            (None, vec!["live", "tools"], closed(Why::Off)),
-            (Some(&AGY), vec!["live", "tools"], closed(Why::NotOn(&AGY))),
-            (
-                Some(&LANGUAGE_SERVER),
-                vec!["live", "answer", "talk", "tools"],
-                vec![],
-            ),
-        ] {
+    fn a_brands_features_are_what_its_ways_do() {
+        for route in [None, Some(&AGY), Some(&LANGUAGE_SERVER)] {
             let all: HashMap<_, _> = features_on(Os::MacOs, Access::with_route(route)).collect();
             for id in split::ids("antigravity") {
-                assert_eq!(all[id].can, can, "{id}");
-                assert_eq!(all[id].closed, shut, "{id}");
+                assert_eq!(all[id].can, ["live", "answer", "talk", "tools"], "{id}");
+                assert!(all[id].closed.is_empty(), "{id}");
             }
             // Closed to agents alone, so it is no switch of the person's.
             assert!(all["kimi"].closed.is_empty());

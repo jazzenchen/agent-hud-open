@@ -213,6 +213,33 @@
 .agents-grip {
   color: var(--muted-foreground);
 }
+/* The handle as a control: dragged with the pointer, moved with the arrow
+   keys once it has the focus. */
+.agents-grip-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted-foreground);
+  opacity: 0.55;
+  cursor: grab;
+}
+.agents-grip-button:hover,
+.agents-grip-button:focus-visible {
+  opacity: 1;
+}
+.agents-grip-button:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.agents-grip-button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
 
 .agents-dialog[data-slot="dialog-content"] {
   max-width: 380px;
@@ -249,4 +276,122 @@
 .agents-route-notice a {
   color: inherit;
   text-decoration: underline;
+}
+/* The agy warning: the places looked at, and the path the person writes. */
+.agents-route-looked {
+  margin: 4px 0 0;
+  padding-inline-start: 16px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.agents-route-looked code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.settings-notice details {
+  margin-top: 6px;
+}
+.settings-notice summary {
+  cursor: pointer;
+}
+.agents-route-path {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.agents-route-path label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.agents-route-path input {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+
+/* The agents by what Agent HUD can do with them, one card under another. */
+.agents-groups,
+.agents-issues {
+  display: flex;
+  flex-direction: column;
+  gap: calc(24px + var(--settings-room, 0px));
+}
+.agents-issues {
+  gap: 12px;
+}
+.agents-issues .settings-card {
+  border-color: color-mix(in srgb, #ff9f0a 45%, var(--border));
+}
+/* Keeps a second line's controls under the first's, where only the first
+   has the arrow. */
+.agents-open-gap {
+  width: 28px;
+  flex-shrink: 0;
+}
+
+/* An agent's name opens its row. */
+.agents-row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agents-row-open:focus-visible,
+.agents-row-apart:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.agents-row-apart {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 0;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+/* The one line a row says when it needs the person, behind a dot. */
+.agents-row-issue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffb340;
+}
+[data-theme="light"] .agents-row-issue {
+  color: #b25f00;
+}
+.agents-row-issue::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* What a row opens under itself. */
+.agents-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0 4px 28px;
+}
+.agents-expanded .settings-card {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.agents-expanded-quotas {
+  padding: 4px var(--settings-inset, 14px) 12px;
+}
+/* The agents with no app here, dimmed. */
+.agents-absent .settings-card > .settings-row > .settings-row-main {
+  opacity: 0.6;
 }

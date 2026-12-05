@@ -5,6 +5,7 @@
 pub mod acp;
 mod antigravity;
 mod asked;
+mod choices;
 mod claude;
 mod codex;
 mod deepseek;
@@ -18,6 +19,9 @@ pub mod models;
 pub mod process;
 mod provider;
 mod sending;
+mod way;
+/// Whether a phone may continue an agent's sessions, by its brand.
+pub use crate::brand::phone_continues as brand_phone_continues;
 mod service;
 mod setup;
 mod starts;
@@ -44,6 +48,7 @@ pub use antigravity::{
     desktop_installed as antigravity_desktop_installed, AntigravityTransport,
     NativeAntigravityTransport,
 };
+pub use choices::MessageChoices;
 pub use claude::ClaudeChannel;
 pub use codex::{
     desktop_installed as codex_desktop_installed,
@@ -55,7 +60,6 @@ pub use deepseek::DeepSeekChannel;
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
-pub use sending::MessageChoices;
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;

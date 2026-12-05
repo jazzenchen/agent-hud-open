@@ -5,6 +5,7 @@ import { permissionColors } from "../tokens";
 import { useGround } from "../ground";
 import { cardColumn } from "../card-column";
 import { CardButton } from "./CardButton";
+import { requestText } from "./request-text";
 
 /** How tall a request's detail or edit grows before it scrolls inside: the
  * plan card's own limit. */
@@ -36,6 +37,7 @@ export function PermissionToolCard({
   const denyText = controls.denyText;
   const denyFill = controls.denyFill;
   const denyStroke = controls.denyEdge;
+  const shown = requestText(request);
 
   return (
     <div style={cardColumn(9)}>
@@ -105,7 +107,7 @@ export function PermissionToolCard({
             ))}
         </div>
       ) : (
-        (request.detail ?? request.input) && (
+        shown && (
           <div
             style={{
               padding: "8px 9px",
@@ -122,7 +124,7 @@ export function PermissionToolCard({
               overflowWrap: "anywhere",
             }}
           >
-            {request.detail ?? request.input}
+            {shown}
           </div>
         )
       )}

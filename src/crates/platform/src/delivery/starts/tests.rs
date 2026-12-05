@@ -304,9 +304,9 @@ fn claude_offers_a_task_with_no_project_like_codex() {
 #[test]
 fn the_first_claude_task_with_no_project_trusts_the_task_folder() {
     let fixture = StartFixture::new();
-    // This is a JSON object key, so use native separators in its spelling.
+    // The key as Claude Code spells a folder in its settings.
     let root = fixture.root.join("tasks").join("claude");
-    let key = root.to_string_lossy().into_owned();
+    let key = claude_key(&root);
     let mut starts = fixture.starts();
     starts.update_offers(&fixture.sessions());
 
@@ -321,7 +321,7 @@ fn the_first_claude_task_with_no_project_trusts_the_task_folder() {
     assert_eq!(after["projects"][&key]["hasTrustDialogAccepted"], true);
     assert_eq!(after["projects"][&key]["allowedTools"], json!([]));
     // The folders Claude Code trusted before stay trusted.
-    let home = fixture.home().to_string_lossy().into_owned();
+    let home = claude_key(&fixture.home());
     assert_eq!(after["projects"][&home]["hasTrustDialogAccepted"], true);
 
     // Later tasks find it trusted and leave the settings as they are.
@@ -340,13 +340,8 @@ fn the_first_claude_task_with_no_project_trusts_the_task_folder() {
 #[test]
 fn trusting_the_task_folder_keeps_what_claude_code_wrote() {
     let fixture = StartFixture::new();
-    let root = fixture
-        .root
-        .join("tasks")
-        .join("claude")
-        .to_string_lossy()
-        .into_owned();
-    let home = fixture.home().to_string_lossy().into_owned();
+    let root = claude_key(&fixture.root.join("tasks").join("claude"));
+    let home = claude_key(&fixture.home());
     fs::write(
         fixture.home().join(".claude.json"),
         serde_json::to_vec(&json!({
@@ -381,7 +376,7 @@ fn trusting_the_task_folder_keeps_what_claude_code_wrote() {
 fn trusting_the_task_folder_changes_only_its_entry() {
     let fixture = StartFixture::new();
     let root = fixture.root.join("tasks").join("claude");
-    let key = serde_json::to_string(&root.to_string_lossy()).unwrap();
+    let key = serde_json::to_string(&claude_key(&root)).unwrap();
     let file = fixture.home().join(".claude.json");
     // Claude Code's own order, not alphabetical.
     let before = format!(
@@ -435,7 +430,8 @@ fn launch_trusts_the_task_folder_only_where_claude_code_is_set_up() {
     let fixture = StartFixture::new();
     let before = fs::read(fixture.home().join(".claude.json")).unwrap();
     let mut config = fixture.config();
-    config.claude_executable = None;
+    // Fixed as none: None would look on this computer.
+    config.claude_executable = Some(PathBuf::new());
     SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone())
         .unwrap()
         .trust_task_folder()

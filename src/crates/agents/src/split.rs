@@ -9,10 +9,11 @@
 //! from that switch until it is set itself.
 use crate::l10n::tr;
 use crate::naming::surfaces::Category;
-use crate::{Discovery, Location};
+use crate::Discovery;
 
 /// One client of an agent: its id, its name in Settings, the agent whose
 /// data it shares, and how Agent HUD tells it is on this computer.
+#[derive(Clone, Copy)]
 pub struct Client {
     pub id: &'static str,
     pub name: &'static str,
@@ -26,46 +27,6 @@ pub const ANTIGRAVITY_IDE: &str = "antigravity-ide";
 pub const ANTIGRAVITY_CLI: &str = "antigravity-cli";
 pub const KIMI_DESKTOP: &str = "kimi-desktop";
 
-const fn gemini(path: &'static str) -> Location {
-    Location::home(&["GEMINI_CLI_HOME"], &[".gemini"], path)
-}
-
-static CLAUDE_CLI_FOUND: Discovery = Discovery {
-    storage: &[Location::home(&[], &[".local/share/claude"], "versions")],
-    commands: &["claude"],
-    ..Discovery::NONE
-};
-static CLAUDE_DESKTOP_FOUND: Discovery = Discovery {
-    storage: &[Location::app_data(&["Claude"], "claude-code")],
-    apps: &["Claude"],
-    ..Discovery::NONE
-};
-static CODEX_CLI_FOUND: Discovery = Discovery {
-    commands: &["codex"],
-    ..Discovery::NONE
-};
-static CODEX_DESKTOP_FOUND: Discovery = Discovery {
-    apps: &["Codex", "ChatGPT"],
-    bundles: &["com.openai.codex"],
-    ..Discovery::NONE
-};
-static ANTIGRAVITY_DESKTOP_FOUND: Discovery = Discovery {
-    storage: &[gemini("antigravity")],
-    apps: &["Antigravity"],
-    bundles: &["com.google.antigravity"],
-    ..Discovery::NONE
-};
-static ANTIGRAVITY_IDE_FOUND: Discovery = Discovery {
-    storage: &[gemini("antigravity-ide")],
-    apps: &["Antigravity IDE"],
-    ..Discovery::NONE
-};
-static ANTIGRAVITY_CLI_FOUND: Discovery = Discovery {
-    storage: &[gemini("antigravity-cli")],
-    commands: &["agy"],
-    ..Discovery::NONE
-};
-
 // Both keep their sessions in `.kimi-code`, which says nothing of either.
 static KIMI_CLI_FOUND: Discovery = Discovery {
     commands: &["kimi"],
@@ -77,79 +38,88 @@ static KIMI_DESKTOP_FOUND: Discovery = Discovery {
     ..Discovery::NONE
 };
 
-/// The agents split into clients, each agent's own id first.
-pub static SPLIT: &[&[Client]] = &[
-    &[
-        Client {
-            id: "claude",
-            name: "Claude Code CLI",
-            agent: "claude",
-            discovery: &CLAUDE_CLI_FOUND,
-        },
-        Client {
-            id: CLAUDE_DESKTOP,
-            name: "Claude Desktop",
-            agent: "claude",
-            discovery: &CLAUDE_DESKTOP_FOUND,
-        },
-    ],
-    &[
-        Client {
-            id: "codex",
-            name: "Codex CLI",
-            agent: "codex",
-            discovery: &CODEX_CLI_FOUND,
-        },
-        Client {
-            id: CODEX_DESKTOP,
-            name: "Codex Desktop",
-            agent: "codex",
-            discovery: &CODEX_DESKTOP_FOUND,
-        },
-    ],
-    &[
-        Client {
-            id: "antigravity",
-            name: "Antigravity Desktop",
-            agent: "antigravity",
-            discovery: &ANTIGRAVITY_DESKTOP_FOUND,
-        },
-        Client {
-            id: ANTIGRAVITY_IDE,
-            name: "Antigravity IDE",
-            agent: "antigravity",
-            discovery: &ANTIGRAVITY_IDE_FOUND,
-        },
-        Client {
-            id: ANTIGRAVITY_CLI,
-            name: "Antigravity CLI",
-            agent: "antigravity",
-            discovery: &ANTIGRAVITY_CLI_FOUND,
-        },
-    ],
-    &[
-        Client {
-            id: "kimi",
-            name: "Kimi Code CLI",
-            agent: "kimi",
-            discovery: &KIMI_CLI_FOUND,
-        },
-        Client {
-            id: KIMI_DESKTOP,
-            name: "Kimi Code Desktop",
-            agent: "kimi",
-            discovery: &KIMI_DESKTOP_FOUND,
-        },
-    ],
-];
+/// The agents split into clients that have no brand yet, each agent's own
+/// id first. One with a brand is split into its brand's engines (`all`).
+static REST: &[&[Client]] = &[&[
+    Client {
+        id: "kimi",
+        name: "Kimi Code CLI",
+        agent: "kimi",
+        discovery: &KIMI_CLI_FOUND,
+    },
+    Client {
+        id: KIMI_DESKTOP,
+        name: "Kimi Code Desktop",
+        agent: "kimi",
+        discovery: &KIMI_DESKTOP_FOUND,
+    },
+]];
+
+/// Every agent that is split into clients, each agent's own id first: a
+/// brand's engines where it has several, then the rest.
+static ALL: std::sync::LazyLock<Vec<Vec<Client>>> = std::sync::LazyLock::new(|| {
+    let branded = crate::brand::ALL
+        .iter()
+        .filter(|brand| brand.engines.len() > 1)
+        .map(|brand| {
+            let mut clients: Vec<Client> = brand
+                .engines
+                .iter()
+                .map(|engine| Client {
+                    id: engine.id,
+                    name: engine.name,
+                    agent: brand.id,
+                    discovery: engine.found,
+                })
+                .collect();
+            clients.sort_by_key(|client| client.id != brand.id);
+            clients.dedup_by_key(|client| client.id);
+            clients
+        });
+    let rest = REST
+        .iter()
+        .filter(|clients| crate::brand::by_id(clients[0].agent).is_none())
+        .map(|clients| clients.iter().map(|client| Client { ..*client }).collect());
+    branded.chain(rest).collect()
+});
+
+/// Every split agent's clients.
+pub fn all() -> impl Iterator<Item = &'static [Client]> {
+    ALL.iter().map(Vec::as_slice)
+}
 
 /// The clients an agent is split into; none for an agent that is one client.
 pub fn family(agent: &str) -> &'static [Client] {
-    SPLIT
-        .iter()
+    all()
         .find(|clients| clients[0].agent == agent)
-        .copied()
         .unwrap_or(&[])
+}
+
+/// The command-line programs a client's descriptor names: a split client's
+/// own, else the agent's. None for a client without a command line, or an
+/// id that names no client.
+pub fn commands(client: &str) -> &'static [&'static str] {
+    discovery(client).map_or(&[], |discovery| discovery.commands)
+}
+
+/// Whether a client's descriptor names a desktop app or an IDE.
+pub fn has_application(client: &str) -> bool {
+    discovery(client)
+        .is_some_and(|discovery| !discovery.apps.is_empty() || !discovery.bundles.is_empty())
+}
+
+/// A client's descriptor: a split client's own, else the agent's.
+fn discovery(client: &str) -> Option<&'static crate::Discovery> {
+    all()
+        .flat_map(|clients| clients.iter())
+        .find(|split| split.id == client)
+        .map(|split| split.discovery)
+        .or_else(|| {
+            crate::ALL
+                .iter()
+                .find(|agent| agent.id == client && family(agent.id).is_empty())
+                .map(|agent| agent.discovery)
+        })
 }
 
 /// Every client id of an agent: its own id first.
@@ -162,8 +132,7 @@ pub fn ids(agent: &str) -> Vec<&str> {
 
 /// A client split off an agent, by its id (not the agent's own).
 pub fn split_off(id: &str) -> Option<&'static Client> {
-    SPLIT
-        .iter()
+    all()
         .flat_map(|clients| clients.iter().skip(1))
         .find(|client| client.id == id)
 }

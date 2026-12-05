@@ -1,6 +1,7 @@
 //! Several readings of Antigravity's accounts as one: the newest of each
 //! quota window, each account once with every client it was read through,
 //! and a stale CLI report giving way to a current one.
+use crate::account::ways::{self, Way};
 use crate::account::{add_readers, Reading};
 use serde_json::{json, Value};
 
@@ -78,9 +79,11 @@ pub(super) fn merge(reading: &mut Reading, next: Reading) {
                 let mut readers = json!({ "readBy": existing["readBy"].take() });
                 add_readers(&mut readers, &account);
                 account["readBy"] = readers["readBy"].take();
+                ways::also_read_from(&mut account, existing);
                 *existing = account;
             } else {
                 add_readers(existing, &account);
+                ways::also_read_from(existing, &account);
             }
         } else {
             reading.additional_accounts.push(account);
@@ -88,9 +91,18 @@ pub(super) fn merge(reading: &mut Reading, next: Reading) {
     }
 }
 
-/// `client` among the readers of the accounts in `reading` that `which` picks.
-pub(super) fn add_reader(reading: &mut Reading, client: &str, which: impl Fn(&Value) -> bool) {
-    let reader = json!({ "readBy": [client] });
+/// `client` among the readers of the accounts in `reading` that `which`
+/// picks, and `way`, where it read them, among the ways they were read by.
+pub(super) fn add_reader(
+    reading: &mut Reading,
+    client: &str,
+    way: Option<&Way>,
+    which: impl Fn(&Value) -> bool,
+) {
+    let mut reader = json!({ "readBy": [client] });
+    if let Some(way) = way {
+        reader["readFrom"] = ways::origin(way);
+    }
     for row in reading
         .account
         .iter_mut()
@@ -98,6 +110,7 @@ pub(super) fn add_reader(reading: &mut Reading, client: &str, which: impl Fn(&Va
         .filter(|row| which(row))
     {
         add_readers(row, &reader);
+        ways::also_read_from(row, &reader);
     }
 }
 

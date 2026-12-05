@@ -16,8 +16,7 @@ impl SessionStarts {
     ) -> Result<StartReceipt> {
         let executable = self
             .config
-            .claude_executable
-            .as_ref()
+            .claude()
             .ok_or_else(|| Failure::Unavailable("Claude Code executable".into()))?;
         let mut arguments = Vec::new();
         if let Some(model) = &request.model {
@@ -29,7 +28,7 @@ impl SessionStarts {
         arguments.extend(["--bg".into(), "--".into(), request.text.clone()]);
         let output = self
             .runner
-            .run(&self.plan(executable, arguments, Some(folder), 30))?;
+            .run(&self.plan(&executable, arguments, Some(folder), 30))?;
         if output.timed_out {
             return Err(Failure::AcceptanceUncertain);
         }
@@ -169,8 +168,27 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<StartReceipt> {
-        if !self.antigravity_service() {
-            return self.start_antigravity_headless(folder, request);
+        if self.agy_starts() {
+            // Its command line's route: `agy acp`, which keeps the session
+            // apart from those the person's own `agy` runs, asks the person
+            // before a tool and takes a later message. The headless run
+            // only where Agent HUD cannot drive the server at all: it is
+            // chosen before anything is tried, never after a start that may
+            // have gone through.
+            self.agy()?;
+            if self.starts_over_acp(Provider::Antigravity) {
+                let started = self.start_over_acp(folder, request);
+                // A server older than is driven was told nothing, and is
+                // not tried again while it is that file: the headless run
+                // starts the session, as before there was this way.
+                let old = matches!(started, Err(Failure::Unsupported(_)))
+                    && self.acp_server_is_old(Provider::Antigravity);
+                if !old {
+                    return started;
+                }
+            }
+            let headless = self.start_antigravity_headless(folder, request);
+            return self.without_acp(Provider::Antigravity, headless);
         }
         match antigravity::start_cascade(folder, request) {
             Ok(receipt) => Ok(receipt),
@@ -282,7 +300,8 @@ impl SessionStarts {
         match provider {
             Provider::Claude => Ok(claude::models(&self.config.claude_config)),
             Provider::Codex => codex::models(&self.config),
-            Provider::Antigravity if self.antigravity_service() => antigravity::models(),
+            // The list of whichever starts a new session.
+            Provider::Antigravity if !self.agy_starts() => antigravity::models(),
             Provider::Antigravity => self.antigravity_cli_models(),
             Provider::Kimi => super::acp::kimi_models(&self.config.home),
             Provider::DeepSeek => self

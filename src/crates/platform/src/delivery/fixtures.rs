@@ -171,7 +171,7 @@ impl StartFixture {
         fs::write(
             home.join(".claude.json"),
             serde_json::to_vec(
-                &json!({"projects":{home.to_string_lossy():{"hasTrustDialogAccepted":true}}}),
+                &json!({"projects":{super::starts::claude_key(&home):{"hasTrustDialogAccepted":true}}}),
             )
             .unwrap(),
         )

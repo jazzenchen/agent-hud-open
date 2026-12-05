@@ -224,7 +224,7 @@ impl crate::AgentHudCore {
         let now = wall_clock_ms();
         let sessions = self.session_rows(presented_at, now, at);
         let approvals = self.answered_here(self.requests.views(now), &sessions);
-        let providers = self.provider_rows(at);
+        let mut providers = self.provider_rows(at);
         let clients = self.client_rows(&providers, at);
         let pending_meter = self.pending_meter_bounds();
         // Pausing a failed read stops the indexing timer, but does not make
@@ -254,6 +254,19 @@ impl crate::AgentHudCore {
         let billing = self.billing_rows(at, &pending_meter, &relay_users);
         let accounts = self.account_rows();
         let relays = self.relay_rows(&relay_users);
+        // A relay or another vendor's API an agent spends is one of the
+        // ways its quota is read (agents `relays::source`).
+        for provider in &mut providers {
+            let apis = agent_hud_agents::relays::source::of_agent(
+                provider["id"].as_str().unwrap_or_default(),
+                &relays,
+                &self.accounts.services,
+                &billing,
+            );
+            if !apis.is_empty() {
+                provider["thirdPartyApis"] = json!(apis);
+            }
+        }
         let island_events = self
             .island_events
             .update(&sessions, &quotas, &accounts, &providers, now);

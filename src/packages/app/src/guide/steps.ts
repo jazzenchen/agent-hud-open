@@ -18,7 +18,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "agents-page",
-    page: "agents",
+    page: "agents/@talk",
     anchor: "agents-list",
     title: t("Agents"),
     body: t(
@@ -27,7 +27,8 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "client-hooks",
-    page: "agents",
+    // The tab of the Agents page that holds it.
+    page: "agents/@general",
     anchor: "agent-features",
     title: t("Hooks and plugins"),
     body: t(
@@ -37,7 +38,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "hud-tools",
-    page: "agents",
+    page: "agents/@general",
     anchor: "hud-tools",
     title: t("Let an agent restyle the HUD"),
     body: t(
@@ -47,7 +48,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "agent-messages",
-    page: "agents",
+    page: "agents/@general",
     anchor: "agent-messages",
     title: t("Let agents message each other"),
     body: t(
@@ -57,11 +58,11 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "client-tools",
-    page: "agents",
+    page: "agents/@talk",
     anchor: "agents-list",
     title: t("Turn them on in each client too"),
     body: t(
-      "HUD tools and plugins are turned on in each client separately. A client without the HUD tools tag doesn't have them yet: open it and click Add.",
+      "HUD tools and plugins are turned on in each client separately: open an agent's row, choose All settings, and click Add.",
     ),
   },
 ];

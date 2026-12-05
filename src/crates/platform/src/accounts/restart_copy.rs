@@ -69,6 +69,7 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
                 services: rows(&saved["services"]),
                 failure: None,
                 unreviewed_hooks: vec![],
+                tried: rows(&saved["tried"]),
             };
             Some((reading, checked_at))
         })
@@ -100,6 +101,7 @@ pub(super) fn copy(
                 "notice": reading.notice,
                 "sessionRecords": reading.session_records,
                 "services": reading.services,
+                "tried": reading.tried,
             }))
         })
         .collect::<Vec<_>>();

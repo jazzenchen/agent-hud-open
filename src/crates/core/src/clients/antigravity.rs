@@ -118,10 +118,10 @@ fn read_page(
     let fallback = {
         format!(
             "{} · {}",
-            if path
-                .components()
-                .any(|c| c.as_os_str() == "antigravity-cli")
-            {
+            if path.components().any(|c| {
+                c.as_os_str() == "antigravity-cli"
+                    || c.as_os_str() == agent_hud_agents::antigravity::acp::OWN_FOLDER
+            }) {
                 "Antigravity CLI"
             } else if path
                 .components()

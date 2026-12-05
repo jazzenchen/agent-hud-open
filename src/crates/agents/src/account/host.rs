@@ -291,6 +291,11 @@ pub trait Host {
     fn quota_reading(&self, _agent: &str) -> super::QuotaReading {
         super::QuotaReading::Full
     }
+    /// The way the user chose to read `provider`'s quota through
+    /// (`ways::SETTING`), by its id; none for the provider's own order.
+    fn quota_source(&self, _provider: &str) -> Option<String> {
+        None
+    }
     /// A JSON document over HTTPS, at most `MAX_BODY` long.
     fn http_json(&self, request: &HttpRequest) -> Result<Value, HttpFailure>;
     /// Rows of a read-only query on a client's SQLite database, waiting at

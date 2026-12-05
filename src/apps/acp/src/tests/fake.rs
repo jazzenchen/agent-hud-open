@@ -31,6 +31,9 @@ pub struct Offers {
     pub hangs: bool,
     /// It stalls here.
     pub stalls: Option<Stall>,
+    /// The version it names itself by in `initialize` (v1); none, and it
+    /// names none.
+    pub version: Option<&'static str>,
 }
 
 /// Where a fake agent stalls.
@@ -218,8 +221,16 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
         fake.clone(),
         fake,
     );
+    let cancelled = g.clone();
     Agent
         .v1()
+        .on_receive_notification(
+            async move |cancel: s::CancelNotification, _cx| {
+                cancelled.note(format!("cancel {}", cancel.session_id));
+                Ok(())
+            },
+            agent_client_protocol::on_receive_notification!(),
+        )
         .on_receive_request(
             async move |request: s::SetSessionConfigOptionRequest,
                         responder: v1::Responder<s::SetSessionConfigOptionResponse>,
@@ -259,8 +270,11 @@ fn speak_v1(fake: Arc<Fake>) -> impl ConnectTo<Client> {
                 let can = s::AgentCapabilities::new()
                     .load_session(a.offers.load)
                     .session_capabilities(sessions);
+                let info = a.offers.version.map(|v| s::Implementation::new("fake", v));
                 responder.respond(
-                    s::InitializeResponse::new(request.protocol_version).agent_capabilities(can),
+                    s::InitializeResponse::new(request.protocol_version)
+                        .agent_capabilities(can)
+                        .agent_info(info),
                 )
             },
             on_receive_request!(),

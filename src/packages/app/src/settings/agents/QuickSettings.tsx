@@ -1,23 +1,27 @@
-/* What Agent HUD does with the agents, one switch each for all of them: live
- * status, answering in the HUD, approving automatically, and (in the Agent
- * tools section below it) HUD tools and messages. The first three are the
- * default for an agent not set on its own page; what is set there wins.
- * Live status and answers need Agent HUD's hooks in the agents; turning
- * either on puts them in, and they come out once no agent uses either, so
- * the hooks are never a switch of their own. */
+/* Approvals and answers, once for every agent, in the general settings of
+ * the Agents page: what happens when an agent needs approval, where its requests
+ * are answered and how long one waits, and live status. An agent set on its own page keeps that
+ * setting. Live status and answers need Agent HUD's hooks in the agents:
+ * turning either on puts them in, and they come out once no agent uses
+ * either, so the hooks are never a switch of their own. */
 import type {
   NativeMethod,
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
-import { Switch } from "@agent-hud/ui/components/switch";
 import type { Translate } from "@agent-hud/ui/format";
-import { Menu, SmallButton, ToggleRow, Unavailable } from "../SettingsControls";
+import {
+  Menu,
+  Segments,
+  SmallButton,
+  ToggleRow,
+  Unavailable,
+} from "../SettingsControls";
 import { Notice, Pill, Row, Section } from "../SettingsPrimitives";
 import { uses } from "./features";
 import { usePerform } from "./use-perform";
 
-export function FeaturesSection({
+export function QuickSettings({
   t,
   snapshot,
   preferences,
@@ -67,33 +71,47 @@ export function FeaturesSection({
         await set("clientHooks", wanted);
     });
   const hooksMissing = hooksUsed(settings) && !settings.clientHooks;
+  const approval = t("When an agent needs approval");
 
   return (
     <Section
       anchor="agent-features"
-      title={t("What Agent HUD does")}
-      footer={
-        hooks?.notice ?? t("An agent set on its own page keeps that setting.")
-      }
+      title={t("Approvals and answers")}
+      footer={hooks?.notice ?? undefined}
     >
       <Row
-        title={t("Sessions, tokens and costs")}
-        subtitle={t("Always on. Read from the agents' own records.")}
-      />
+        title={
+          settings.autoApprove === true ? (
+            <>
+              {approval} <Pill tone="orange">{t("Caution")}</Pill>
+            </>
+          ) : (
+            approval
+          )
+        }
+        subtitle={
+          settings.autoApprove === true
+            ? t(
+                "Permission requests are allowed without asking. Questions and plans still wait for you.",
+              )
+            : undefined
+        }
+      >
+        <Segments
+          label={approval}
+          value={answering && settings.autoApprove === true ? "auto" : "ask"}
+          options={[
+            ["ask", t("Ask every time")],
+            ["auto", t("Allow automatically")],
+          ]}
+          disabled={pending || !answering}
+          change={(value) =>
+            void perform(() => set("autoApprove", value === "auto"))
+          }
+        />
+      </Row>
       <ToggleRow
-        title={t("Live status")}
-        subtitle={t(
-          "Who's working and who's waiting, and a note when they're done.",
-        )}
-        checked={live}
-        disabled={pending}
-        change={(value) => change("liveStatus", value)}
-      />
-      <ToggleRow
-        title={t("Answer in the HUD")}
-        subtitle={t(
-          "Approve requests and answer questions without switching apps.",
-        )}
+        title={t("Answer approvals in the HUD and on your phone")}
         checked={answer}
         disabled={pending}
         change={(value) => change("answerInHud", value)}
@@ -117,29 +135,15 @@ export function FeaturesSection({
           />
         </Row>
       )}
-      {answering && (
-        // Off by default; each agent can be left out on its own page.
-        <Row
-          title={
-            <>
-              {t("Approve automatically")}{" "}
-              <Pill tone="orange">{t("Caution")}</Pill>
-            </>
-          }
-          subtitle={t(
-            "Permission requests are allowed without asking. Questions and plans still wait for you.",
-          )}
-        >
-          <Switch
-            aria-label={t("Approve automatically")}
-            checked={settings.autoApprove === true}
-            disabled={pending}
-            onCheckedChange={(value) =>
-              void perform(() => set("autoApprove", value))
-            }
-          />
-        </Row>
-      )}
+      <ToggleRow
+        title={t("Live status")}
+        subtitle={t(
+          "Who's working and who's waiting, and a note when they're done.",
+        )}
+        checked={live}
+        disabled={pending}
+        change={(value) => change("liveStatus", value)}
+      />
       {hooksMissing && (
         <Notice
           action={

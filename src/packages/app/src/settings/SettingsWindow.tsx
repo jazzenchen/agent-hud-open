@@ -30,7 +30,12 @@ import { LoadingState } from "../LoadingState";
 import { ViewErrorBoundary } from "../ViewErrorBoundary";
 import type { AgentPluginItem } from "./agent-plugins/types";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
-import { pageGroups, sidebarPages, type AppExtensionPage } from "./pages";
+import {
+  groupTitle,
+  pageGroups,
+  sidebarPages,
+  type AppExtensionPage,
+} from "./pages";
 import { SettingsNavigation } from "./SettingsNavigation";
 import { GuideLayer } from "../guide/GuideLayer";
 import type { ProductGuide } from "../guide/plan";
@@ -152,6 +157,11 @@ export function SettingsWindow({
                 if (!items.length) return null;
                 return (
                   <div className="sidebar-group" key={group}>
+                    {groupTitle(group, t) && (
+                      <div className="sidebar-group-title">
+                        {groupTitle(group, t)}
+                      </div>
+                    )}
                     {items.map((item) => {
                       const { id, label, icon: Icon, color } = item;
                       return (

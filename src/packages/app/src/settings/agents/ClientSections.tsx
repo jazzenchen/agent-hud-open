@@ -19,7 +19,10 @@ export function ClientAccounts({
   snapshot,
   client,
   openGroup,
+  link,
 }: {
+  /** What the link to where the accounts are set says. */
+  link: string;
   t: Translate;
   snapshot: Snapshot;
   client: ClientRow;
@@ -35,7 +38,7 @@ export function ClientAccounts({
   return (
     <Section
       title={t("Accounts")}
-      action={<LinkButton onClick={openGroup}>{client.groupName}</LinkButton>}
+      action={<LinkButton onClick={openGroup}>{link}</LinkButton>}
       footer={
         spends
           ? t("From this client's calls in the last 30 days.")

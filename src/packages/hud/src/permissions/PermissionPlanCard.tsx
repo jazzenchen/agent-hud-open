@@ -1,3 +1,4 @@
+import { requestText } from "./request-text";
 import { useT } from "@agent-hud/ui/format-context";
 import { Fragment, useState } from "react";
 import { ArrowUp, Check, CheckCheck, MessageSquare, X } from "lucide-react";
@@ -62,7 +63,7 @@ export function PermissionPlanCard({
 
   return (
     <div style={cardColumn(8)}>
-      {(request.plan || request.detail || request.input) && (
+      {(request.plan || requestText(request)) && (
         <div
           aria-label={t("Plan text")}
           style={{
@@ -79,42 +80,42 @@ export function PermissionPlanCard({
             userSelect: "text",
           }}
         >
-          {inlineMarkdown(
-            request.plan || request.detail || request.input || "",
-          ).map((line, index) => (
-            <Fragment key={index}>
-              {index > 0 && "\n"}
-              {line.map((segment, part) =>
-                segment.kind === "strong" ? (
-                  <strong key={part} style={{ fontWeight: 600 }}>
-                    {segment.text}
-                  </strong>
-                ) : segment.kind === "emphasis" ? (
-                  <em key={part}>{segment.text}</em>
-                ) : segment.kind === "code" ? (
-                  <code
-                    key={part}
-                    style={{
-                      fontFamily: "ui-monospace, monospace",
-                      fontSize: 10.5,
-                    }}
-                  >
-                    {segment.text}
-                  </code>
-                ) : segment.kind === "link" ? (
-                  <span
-                    key={part}
-                    title={segment.href}
-                    style={{ textDecoration: "underline" }}
-                  >
-                    {segment.text}
-                  </span>
-                ) : (
-                  <Fragment key={part}>{segment.text}</Fragment>
-                ),
-              )}
-            </Fragment>
-          ))}
+          {inlineMarkdown(request.plan || requestText(request) || "").map(
+            (line, index) => (
+              <Fragment key={index}>
+                {index > 0 && "\n"}
+                {line.map((segment, part) =>
+                  segment.kind === "strong" ? (
+                    <strong key={part} style={{ fontWeight: 600 }}>
+                      {segment.text}
+                    </strong>
+                  ) : segment.kind === "emphasis" ? (
+                    <em key={part}>{segment.text}</em>
+                  ) : segment.kind === "code" ? (
+                    <code
+                      key={part}
+                      style={{
+                        fontFamily: "ui-monospace, monospace",
+                        fontSize: 10.5,
+                      }}
+                    >
+                      {segment.text}
+                    </code>
+                  ) : segment.kind === "link" ? (
+                    <span
+                      key={part}
+                      title={segment.href}
+                      style={{ textDecoration: "underline" }}
+                    >
+                      {segment.text}
+                    </span>
+                  ) : (
+                    <Fragment key={part}>{segment.text}</Fragment>
+                  ),
+                )}
+              </Fragment>
+            ),
+          )}
         </div>
       )}
       {canAnswerPlan ? (

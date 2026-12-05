@@ -161,20 +161,32 @@ impl Client {
     /// Whether a client without a command line is on this machine: its
     /// folder, or its app.
     pub fn present(self, places: &Places) -> bool {
-        let app =
-            |name: &str| crate::os::application_installed(&places.home, &places.environment, name);
+        // As the install record has it: at the place set in Settings for
+        // the client when there is one.
+        let app = |client: &str, name: &str| {
+            crate::installs::client_application(
+                &places.home,
+                &places.environment,
+                client,
+                &[name],
+                &[],
+            )
+            .found
+        };
         match self {
-            Self::Cursor => places.home.join(".cursor").is_dir() || app("Cursor"),
-            Self::DeepSeek => places.deepseek.is_dir() || app("DeepSeek Harness"),
-            Self::Antigravity => antigravity(places).is_dir() || app("Antigravity"),
-            Self::ZCode => places.home.join(".zcode").is_dir() || app("ZCode"),
-            Self::WorkBuddy => places.home.join(".workbuddy").is_dir() || app("WorkBuddy"),
+            Self::Cursor => places.home.join(".cursor").is_dir() || app("cursor", "Cursor"),
+            Self::DeepSeek => places.deepseek.is_dir() || app("deepseek", "DeepSeek Harness"),
+            Self::Antigravity => antigravity(places).is_dir() || app("antigravity", "Antigravity"),
+            Self::ZCode => places.home.join(".zcode").is_dir() || app("zcode", "ZCode"),
+            Self::WorkBuddy => {
+                places.home.join(".workbuddy").is_dir() || app("workbuddy", "WorkBuddy")
+            }
             Self::Kimi => {
                 places.home.join(".kimi-code").is_dir() || places.home.join(".kimi").is_dir()
             }
-            Self::Qoder => qoder(places).is_dir() || app("Qoder"),
-            Self::Trae => places.home.join(".trae").is_dir() || app("Trae"),
-            Self::TraeCn => places.home.join(".trae-cn").is_dir() || app("Trae CN"),
+            Self::Qoder => qoder(places).is_dir() || app("qoder", "Qoder"),
+            Self::Trae => places.home.join(".trae").is_dir() || app("trae", "Trae"),
+            Self::TraeCn => places.home.join(".trae-cn").is_dir() || app("trae-cn", "Trae CN"),
             Self::Pi => pi(places).is_dir(),
             Self::OpenCode => opencode(places).is_dir(),
             Self::ClaudeCode | Self::Codex => false,

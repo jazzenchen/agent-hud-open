@@ -2,6 +2,7 @@
  * on the Display page: its block and the block's place, its accounts, quota
  * windows and balances. Everything here is written to that screen's panel
  * layout. */
+import { useState } from "react";
 import type {
   PanelBlockLayout,
   PanelLayout,
@@ -20,9 +21,10 @@ import {
   snapshotLanguage,
   type Translate,
 } from "@agent-hud/ui/format";
+import { LinkButton } from "../SettingsControls";
 import { Card, Row, Section } from "../SettingsPrimitives";
 import { AccountCard } from "./AccountCard";
-import { moveAmong, ReorderButtons } from "./Reorder";
+import { Grip, moveAmong, ReorderButtons } from "./Reorder";
 
 export function PanelBlocks({
   t,
@@ -32,7 +34,13 @@ export function PanelBlocks({
   onLayout,
   perform,
   pending,
+  own = true,
 }: {
+  /** With its heading, the block's own switch and the controls that
+   * reorder. Without: its cards alone, each window and balance with a
+   * handle to move it by, for the Display page, whose row for the agent
+   * has the switch. */
+  own?: boolean;
   t: Translate;
   snapshot: Snapshot;
   source: Provider;
@@ -41,6 +49,7 @@ export function PanelBlocks({
   perform: (job: () => Promise<unknown>) => Promise<boolean>;
   pending: boolean;
 }) {
+  const [arrange, setArrange] = useState(false);
   const same = (vendor: string) => vendorKey(vendor) === vendorKey(source.id);
   const windows = snapshot.quotas.filter((quota) => same(quota.vendor));
   const billing = snapshot.billing.filter((account) => same(account.vendor));
@@ -110,21 +119,23 @@ export function PanelBlocks({
     const at = order.indexOf(id);
     return (
       <Row title={title}>
-        <ReorderButtons
-          t={t}
-          name={name}
-          first={at <= 0}
-          last={at < 0 || at === order.length - 1}
-          disabled={pending}
-          move={(direction) =>
-            void perform(() =>
-              onLayout({
-                ...layout,
-                order: moveAmong(order, order, id, direction),
-              }),
-            )
-          }
-        />
+        {arrange && (
+          <ReorderButtons
+            t={t}
+            name={name}
+            first={at <= 0}
+            last={at < 0 || at === order.length - 1}
+            disabled={pending}
+            move={(direction) =>
+              void perform(() =>
+                onLayout({
+                  ...layout,
+                  order: moveAmong(order, order, id, direction),
+                }),
+              )
+            }
+          />
+        )}
         <Switch
           aria-label={title}
           checked={!hidden}
@@ -146,30 +157,37 @@ export function PanelBlocks({
       item.currency,
       snapshotLanguage(snapshot),
     );
+    const moveBalance = (direction: -1 | 1) =>
+      void changeBalanceBlock({
+        rows: moveAmong(balanceOrder, visibleBalanceOrder, item.id, direction),
+      });
     return (
       <Row
         key={item.id}
+        icon={
+          !own && balances.length > 1 ? (
+            <Grip
+              t={t}
+              name={`${item.label} ${amount}`}
+              disabled={pending}
+              move={moveBalance}
+            />
+          ) : undefined
+        }
         title={item.label}
         subtitle={balanceAccount(item.accountId)}
         tag={amount}
       >
-        <ReorderButtons
-          t={t}
-          name={`${item.label} ${amount}`}
-          first={index === 0}
-          last={index === balances.length - 1}
-          disabled={pending}
-          move={(direction) =>
-            void changeBalanceBlock({
-              rows: moveAmong(
-                balanceOrder,
-                visibleBalanceOrder,
-                item.id,
-                direction,
-              ),
-            })
-          }
-        />
+        {arrange && (
+          <ReorderButtons
+            t={t}
+            name={`${item.label} ${amount}`}
+            first={index === 0}
+            last={index === balances.length - 1}
+            disabled={pending}
+            move={moveBalance}
+          />
+        )}
         <Switch
           checked={!(balanceBlock.hiddenRows ?? []).includes(item.id)}
           disabled={pending}
@@ -188,25 +206,26 @@ export function PanelBlocks({
     );
   });
 
-  return (
-    <Section
-      plain
-      title={t("In the panel")}
-      footer={t("Applies to the screen chosen on the Display page.")}
-    >
-      <Card>
-        {blockRow(
-          key,
-          t("Show in panel"),
-          source.name,
-          block.hidden,
-          changeBlock,
-        )}
-        {balanceKey === key && balanceRows}
-        {!windows.length && !billing.length && (
-          <Row muted title={t("No quota or balance read yet")} />
-        )}
-      </Card>
+  const cards = (
+    <>
+      {(own ||
+        (balanceKey === key && balanceRows.length > 0) ||
+        (!windows.length && !billing.length)) && (
+        <Card>
+          {own &&
+            blockRow(
+              key,
+              t("Show in panel"),
+              source.name,
+              block.hidden,
+              changeBlock,
+            )}
+          {balanceKey === key && balanceRows}
+          {!windows.length && !billing.length && (
+            <Row muted title={t("No quota or balance read yet")} />
+          )}
+        </Card>
+      )}
       {accounts.map((account) => (
         <AccountCard
           key={account || "unknown"}
@@ -220,6 +239,7 @@ export function PanelBlocks({
           block={block}
           changeBlock={changeBlock}
           pending={pending}
+          arrange={own ? arrange : "grip"}
         />
       ))}
       {balanceKey && balanceKey !== key && (
@@ -234,6 +254,22 @@ export function PanelBlocks({
           {balanceRows}
         </Card>
       )}
+    </>
+  );
+  if (!own) return cards;
+  return (
+    <Section
+      plain
+      title={t("In the panel")}
+      footer={t("Applies to the screen chosen on the Display page.")}
+      action={
+        // The order is changed seldom: its controls come out when asked.
+        <LinkButton onClick={() => setArrange((value) => !value)}>
+          {arrange ? t("Done") : t("Change the order")}
+        </LinkButton>
+      }
+    >
+      {cards}
     </Section>
   );
 }

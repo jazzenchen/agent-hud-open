@@ -25,12 +25,16 @@ pub use agent_hud_core::replies;
 /// put their own requests to the person (the clients driven over ACP).
 pub use agent_hud_core::requests::Requests;
 pub use agent_hud_platform::app_ancestors;
+pub use agent_hud_platform::brand;
 pub use agent_hud_platform::claude_plugin;
 pub use agent_hud_platform::client_executable;
+pub use agent_hud_platform::client_program;
 pub use agent_hud_platform::deepseek_plugin;
 pub use agent_hud_platform::delivery;
 pub use agent_hud_platform::hooks;
 pub use agent_hud_platform::hud_tools;
+pub use agent_hud_platform::installs;
+pub use agent_hud_platform::installs::refresh as refresh_installs;
 pub use agent_hud_platform::instance;
 pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
@@ -41,6 +45,10 @@ pub use agent_hud_platform::registered_applications;
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
 pub use open::{open_cached_session, CachedOpen};
+pub use routes::{
+    agent_rows, brand_fittings, brand_rows, install_record as client_installs,
+    notice_detail as agent_route_notice_detail, program_detail as agent_route_program_detail,
+};
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,
 };
@@ -49,6 +57,9 @@ pub struct Runtime {
     core: AgentHudCore,
     platform: NativePlatform,
     discover_host: bool,
+    /// The count of shell `PATH` reads the client list was last made with
+    /// (`installs::shell_path_reads`).
+    path_reads: u64,
     changes: FileChanges,
     accounts: Option<AccountService>,
     legacy_database: Option<PathBuf>,
@@ -93,6 +104,10 @@ impl Runtime {
             .unwrap_or_else(PoisonError::into_inner)
             .observe_local_clients()?;
         core.set_platform(platform.name());
+        // Before anything looks for a client: the paths written in Settings.
+        agent_hud_platform::provider_rows::declare_versions();
+        agent_hud_platform::installs::set_program_paths(core.program_paths());
+        agent_hud_platform::installs::set_application_paths(core.application_paths());
         core.set_provider_discovery(platform.discover_providers());
         core.set_client_discovery(platform.discover_clients());
         routes::follow(&mut core);
@@ -123,6 +138,7 @@ impl Runtime {
             core,
             platform,
             discover_host: true,
+            path_reads: installs::shell_path_reads(),
             changes,
             accounts,
             legacy_database,
@@ -147,6 +163,7 @@ impl Runtime {
             core,
             platform,
             discover_host: false,
+            path_reads: 0,
             changes,
             accounts: None,
             legacy_database: None,
@@ -209,6 +226,10 @@ impl Runtime {
             hooks.set_enabled(true)?;
         }
         Ok(())
+    }
+    /// Whether the agent `id` is on: any of its clients' switches.
+    pub fn agent_on(&self, id: &str) -> bool {
+        self.core.agent_on(id)
     }
     /// The desktop's Condvar worker waits for this deadline too.
     /// Whether local logs are still being indexed (`AgentHudCore::indexing`).

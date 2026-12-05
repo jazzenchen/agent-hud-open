@@ -8,23 +8,6 @@ impl crate::AgentHudCore {
         self.settings["launchAtLogin"] == true
     }
 
-    pub fn client_hooks_enabled(&self) -> bool {
-        self.settings["clientHooks"] == true
-    }
-
-    /// The clients whose opt-in approval hook the user turned on
-    /// (`optInApprovals`); it goes in while client hooks are on.
-    pub fn opt_in_approvals(&self) -> Vec<String> {
-        self.settings["optInApprovals"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .filter(|id| opts_in(id))
-            .map(str::to_owned)
-            .collect()
-    }
-
     pub fn antigravity_cli_settings(&self) -> Vec<PathBuf> {
         self.settings["antigravityCliSettings"]
             .as_array()
@@ -92,6 +75,7 @@ impl crate::AgentHudCore {
         if !copied {
             return Ok(false);
         }
+        crate::client_switches::always_on(&mut next);
         let previous = std::mem::replace(&mut self.settings, next);
         if let Err(error) = self.save() {
             self.settings = previous;
@@ -105,6 +89,7 @@ impl crate::AgentHudCore {
         Self::validate_setting(key, value)?;
         let previous = self.settings.clone();
         self.settings[key] = value.clone();
+        crate::client_switches::always_on(&mut self.settings);
         if let Err(error) = self.save() {
             self.settings = previous;
             return Err(error);
@@ -252,6 +237,11 @@ impl crate::AgentHudCore {
             // How far each agent's quota may be read, by agent id (agents
             // `quota_reading::SETTING`).
             "quotaReading" if agent_hud_agents::account::quota_reading::valid(value) => {}
+            // The one way a provider's quota is read through, by provider id
+            // (agents `ways::SETTING`), and whether its accounts show apart
+            // or as one (agents `together::SETTING`).
+            "quotaSource" if agent_hud_agents::account::ways::valid(value) => {}
+            "quotaAccounts" if agent_hud_agents::account::together::valid(value) => {}
             // The relay addresses whose balance may be read with the key the
             // client already sends them (agents `relays::CONSENT`).
             "relayReading"
@@ -284,6 +274,7 @@ impl crate::AgentHudCore {
                 }
             }
         }
+        crate::client_switches::always_on(&mut self.settings);
         self.requests.apply_settings(&self.settings);
         self.apply_user_prices();
         let enabled = serde_json::from_value(stored["providers"].clone())
@@ -314,7 +305,7 @@ impl crate::AgentHudCore {
 
 /// Whether the client with this id has a hook that goes in only once the
 /// user turns it on.
-fn opts_in(id: &str) -> bool {
+pub(crate) fn opts_in(id: &str) -> bool {
     agent_hud_agents::hooks::hooks_by_id(id).is_some_and(agent_hud_agents::hooks::Hooks::opt_in)
 }
 
@@ -392,6 +383,32 @@ mod tests {
             assert!(core.apply_setting("quotaReading", &invalid).is_err());
             assert_eq!(core.settings["quotaReading"], levels);
         }
+    }
+
+    /// The way a provider's quota is read through and whether its accounts
+    /// show as one are kept by provider, and nothing else is taken.
+    #[test]
+    fn a_quotas_way_and_its_accounts_as_one_persist_by_provider() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(core.settings["quotaSource"], json!({}));
+        assert_eq!(core.settings["quotaAccounts"], json!({}));
+        let ways = json!({"claude": "desktop", "codex": "auto"});
+        let accounts = json!({"claude": "merged", "codex": "apart"});
+        core.apply_setting("quotaSource", &ways).unwrap();
+        core.apply_setting("quotaAccounts", &accounts).unwrap();
+        let reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(reopened.settings["quotaSource"], ways);
+        assert_eq!(reopened.settings["quotaAccounts"], accounts);
+        for invalid in [json!({"claude": 1}), json!(["claude"]), json!(null)] {
+            assert!(core.apply_setting("quotaSource", &invalid).is_err());
+            assert!(core.apply_setting("quotaAccounts", &invalid).is_err());
+        }
+        assert!(core
+            .apply_setting("quotaAccounts", &json!({"claude": "both"}))
+            .is_err());
+        assert_eq!(core.settings["quotaSource"], ways);
+        assert_eq!(core.settings["quotaAccounts"], accounts);
     }
 
     #[test]

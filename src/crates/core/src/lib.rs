@@ -182,7 +182,18 @@ impl AgentHudCore {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
-        let mut settings = json!({"quotaDisplay":"consumed","codexHomes":[],"claudeHomes":[],"antigravityCliSettings":[],"appearance":"system","appearanceFollowsScreen":false,"language":"system","clientHooks":false,"optInApprovals":[],"readCopilotQuota":false,"quotaReading":{},"agentRoutes":{},"approvalWaitMinutes":10,"launchAtLogin":true,"animations":true,"hudVisible":true,"showMenuBarIcon":true,"hudTools":false,"claudeAnswers":true,"agentMessages":false,"agentMessagesAsUser":false,"agentMessagesReplies":"whenNeeded","agentMessagesSteer":"whenAsked","agentMessagesLimit":10,"agentStartFolders":[],"claudeMessages":true,"deepseekMessages":true,"liveStatus":true,"answerInHud":true,"answerOn":[],"answerOff":[],"autoApprove":false,"autoApproveOn":[],"autoApproveOff":[],"relayReading":[],"customPrices":{},"relayMultipliers":{},"localKinds":{},"guide":null});
+        let mut settings = json!({"quotaDisplay":"consumed","codexHomes":[],"claudeHomes":[],"antigravityCliSettings":[],"appearance":"system","appearanceFollowsScreen":false,"language":"system","clientHooks":false,"optInApprovals":[],"readCopilotQuota":false,"quotaReading":{},"agentRoutes":{},"programPaths":{},"applicationPaths":{},"approvalWaitMinutes":10,"launchAtLogin":true,"animations":true,"hudVisible":true,"showMenuBarIcon":true,"hudTools":false,"claudeAnswers":true,"agentMessages":false,"agentMessagesAsUser":false,"agentMessagesReplies":"whenNeeded","agentMessagesSteer":"whenAsked","agentMessagesLimit":10,"agentStartFolders":[],"claudeMessages":true,"deepseekMessages":true,"liveStatus":true,"answerInHud":true,"answerOn":[],"answerOff":[],"autoApprove":false,"autoApproveOn":[],"autoApproveOff":[],"relayReading":[],"customPrices":{},"relayMultipliers":{},"localKinds":{},"guide":null});
+        // The way each provider's quota is read through, and whether its
+        // accounts show apart or as one (agents `ways`, `together`).
+        settings["quotaSource"] = json!({});
+        settings["quotaAccounts"] = json!({});
+        // The ways a vendor does not allow other programs, which the
+        // person turned on (agents `brand::SWITCHES`).
+        settings[agent_hud_agents::brand::SWITCHES] = json!({});
+        // The earlier switch for messages between agents, as it stood
+        // when each brand got its own rule (agents `brand::agents`).
+        let earlier = agent_hud_agents::brand::agents::EARLIER;
+        settings[earlier] = Value::Null;
         if let Some(values) = stored["settings"].as_object() {
             for (key, value) in values {
                 if settings.get(key).is_some() {
@@ -204,9 +215,26 @@ impl AgentHudCore {
                 settings["agentMessagesSteer"] = json!("onOwn");
             }
         }
+        // Antigravity's language server, where an earlier build had its
+        // route on: its switch starts on, as the person chose then.
+        let switches = agent_hud_agents::brand::SWITCHES;
+        let service = agent_hud_agents::antigravity::brand::LANGUAGE_SERVER.id;
+        if settings[switches].get(service).is_none()
+            && agent_hud_agents::access::route::had_language_server(&settings["agentRoutes"])
+        {
+            settings[switches][service] = json!(true);
+        }
+        // Settings saved before that rule: what the earlier switch said.
+        if let Some(saved) = stored["settings"].as_object() {
+            if !saved.contains_key(earlier) {
+                let was = agent_hud_agents::brand::agents::earlier_of(&stored["settings"]);
+                settings[earlier] = json!(was);
+            }
+        }
         if !guide::valid(&settings["guide"]) {
             settings["guide"] = guide::unseen(stored.is_null());
         }
+        client_switches::always_on(&mut settings);
         let enabled = serde_json::from_value(stored["providers"].clone()).unwrap_or_default();
         let opened = database::open(&app_data);
         let (database, mut logs, session_map, last_synced_at_ms, storage_issue) = match opened {

@@ -144,7 +144,7 @@ pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
         let state = app.state::<ClaudePlugin>();
         let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
         let result = agent_hud_runtime::home_directory().and_then(|home| {
-            let executable = super::client_cli::executable("claudeCode", &home);
+            let executable = super::client_cli::executable("claudeCode");
             let config = plugin::claude_config_directory(&home);
             repair(
                 &state.channel,
@@ -180,6 +180,29 @@ fn repair(
         return Ok(false);
     }
     install(channel, folder, executable, claude_config, home).map(|()| true)
+}
+
+/// For the check at launch: has Claude Code run the plugin from this app's
+/// folder, installing it where it is missing. Returns whether it went in
+/// now.
+pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
+    let state = app.state::<ClaudePlugin>();
+    let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
+    let home = agent_hud_runtime::home_directory()?;
+    let executable = super::client_cli::executable("claudeCode");
+    let config = plugin::claude_config_directory(&home);
+    if plugin::installed_from(&config, &state.folder) {
+        state.channel.prepare_plugin(&state.folder)?;
+        return Ok(false);
+    }
+    install(
+        &state.channel,
+        &state.folder,
+        executable.as_deref(),
+        &config,
+        &home,
+    )
+    .map(|()| true)
 }
 
 /// Forgets every check-in and word left, then has Claude Code remove the
@@ -221,7 +244,8 @@ pub async fn native_claude_plugin(
         let state = app.state::<ClaudePlugin>();
         let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
         let home = agent_hud_runtime::home_directory()?;
-        let executable = super::client_cli::executable("claudeCode", &home);
+        let program = super::client_cli::program("claudeCode");
+        let executable = program.as_ref().map(|program| program.path.clone());
         let config = plugin::claude_config_directory(&home);
         match action.as_str() {
             "status" => {}
@@ -235,12 +259,16 @@ pub async fn native_claude_plugin(
             "remove" => remove(&state.channel, executable.as_deref(), &config, &home)?,
             _ => return Err("Unknown plugin action".into()),
         }
-        Ok(status(
+        let mut answer = status(
             &state.channel,
             &state.folder,
             executable.as_deref(),
             &config,
-        ))
+        );
+        // Where the Claude Code it runs came from: "app" for the copy the
+        // Claude desktop app carries, when no other is installed.
+        answer["source"] = json!(program.map(|program| program.source));
+        Ok(answer)
     })
     .await
     .map_err(|e| e.to_string())?

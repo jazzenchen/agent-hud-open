@@ -1,6 +1,7 @@
 use super::super::Environment;
 use super::engine_command;
 use super::engines::*;
+use super::shell_path::{expanded, shell_path};
 use std::{ffi::OsStr, fs, path::Path};
 use tempfile::tempdir;
 
@@ -274,4 +275,65 @@ fn the_codex_apps_own_codex_comes_first_and_batch_files_last() {
         candidates[first_batch..].iter().all(|path| batch(path)),
         "{candidates:?}"
     );
+}
+
+/// The registry keeps `PATH` with its `%NAME%` parts; each is the variable's
+/// value, whatever its case, and one that is not set stays as written.
+#[test]
+fn a_registry_path_has_its_variables_filled_in() {
+    let env = Environment::from([
+        ("LOCALAPPDATA".into(), r"C:\Users\a\AppData\Local".into()),
+        ("UserProfile".into(), r"C:\Users\a".into()),
+    ]);
+    assert_eq!(
+        expanded(
+            r"%LocalAppData%\agy\bin;%USERPROFILE%\.local\bin;C:\tools;%NOPE%\x;50%",
+            &env
+        ),
+        r"C:\Users\a\AppData\Local\agy\bin;C:\Users\a\.local\bin;C:\tools;%NOPE%\x;50%"
+    );
+}
+
+/// The folders a program started now would get on its `PATH`: read from the
+/// registry, each a full path.
+#[test]
+fn the_registry_path_reads_as_folders() {
+    let folders = shell_path();
+    assert!(!folders.is_empty());
+    assert!(folders.iter().all(|folder| folder.is_absolute()));
+}
+
+/// agent-hud feedback, 2026-12-04: agy "installed at
+/// `AppData\Local\agy\bin\agy.exe`" by an assistant running in a Store app
+/// was never found. Windows gives such an app its own copy of AppData.
+#[test]
+fn agy_installed_from_inside_a_packaged_app_is_found() {
+    use crate::installs::{programs_given, Given, Source};
+    let temp = tempdir().unwrap();
+    let home = temp.path().join("home");
+    let on_path = temp.path().join("on-path");
+    fs::create_dir_all(&on_path).unwrap();
+    let text = |path: std::path::PathBuf| path.to_string_lossy().into_owned();
+    let env = Environment::from([
+        ("PATH".into(), text(on_path)),
+        ("LOCALAPPDATA".into(), text(home.join("AppData/Local"))),
+        ("APPDATA".into(), text(home.join("AppData/Roaming"))),
+    ]);
+    let bin =
+        home.join("AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/agy/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let cli = bin.join("agy.exe");
+    super::stand_in_executable(&cli).unwrap();
+    let look = programs_given(&home, &env, "agy", &Given::default());
+    assert!(
+        look.found
+            .iter()
+            .any(|found| found.path == cli && found.source == Source::Folder),
+        "{:?}",
+        look.found
+    );
+    // And the usual folder is among the places a miss names.
+    assert!(look
+        .looked
+        .contains(&home.join("AppData/Local/agy/bin/agy.exe")));
 }

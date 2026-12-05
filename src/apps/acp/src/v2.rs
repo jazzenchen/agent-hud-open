@@ -4,7 +4,7 @@ use crate::{
     agents::Jobs,
     link::{choice_kind, lock, wire_name, Link},
     turns::{self, open_error},
-    wire::{AcpError, PermissionAsk, PermissionChoice, SessionOption},
+    wire::{AcpError, PermissionAsk, PermissionChoice, SessionOption, TurnEnd},
 };
 use agent_client_protocol::{
     schema::ProtocolVersion,
@@ -77,16 +77,17 @@ pub async fn serve(
             async move |request: schema::RequestPermissionRequest,
                         responder: Responder<schema::RequestPermissionResponse>,
                         cx: ConnectionTo<Agent>| {
-                let (kind, input) = match request.subject {
+                let (kind, input, call) = match request.subject {
                     Some(schema::RequestPermissionSubject::ToolCall(subject)) => {
                         let call = subject.tool_call;
                         (
                             call.kind.value().and_then(wire_name),
                             call.raw_input.take().unwrap_or_default(),
+                            Some(call.tool_call_id.to_string()),
                         )
                     }
-                    Some(other) => (None, serde_json::to_value(other).unwrap_or_default()),
-                    None => (None, serde_json::Value::Null),
+                    Some(other) => (None, serde_json::to_value(other).unwrap_or_default(), None),
+                    None => (None, serde_json::Value::Null, None),
                 };
                 let options = request.options.iter().map(|option| PermissionChoice {
                     id: option.option_id.to_string(),
@@ -100,6 +101,7 @@ pub async fn serve(
                     kind,
                     input,
                     options: options.collect(),
+                    call,
                 };
                 // The person can take minutes, and the connection must keep
                 // reading meanwhile.
@@ -121,7 +123,14 @@ pub async fn serve(
             let info = schema::Implementation::new("agent-hud", env!("CARGO_PKG_VERSION"));
             let initialize = schema::InitializeRequest::new(ProtocolVersion::V2, info);
             let agent = match cx.send_initialize(initialize).block_task().await? {
-                InitializeOutcome::Initialized(response) => response.capabilities,
+                InitializeOutcome::Initialized(response) => {
+                    let version = response.info.version.as_str();
+                    if let Some(error) = turns::too_old(link.command(), Some(version)) {
+                        turns::refuse(link, jobs, error).await;
+                        return Ok(true);
+                    }
+                    response.capabilities
+                }
                 _ => return Ok(false),
             };
             let peer = Peer {
@@ -185,7 +194,7 @@ impl turns::Peer for Peer {
         let make = schema::NewSessionRequest::new(folder);
         match self.cx.send_request(make).block_task().await {
             Ok(made) => Ok(made.session_id.to_string()),
-            Err(error) => Err(AcpError::Failed(error.to_string())),
+            Err(error) => Err(turns::refusal(error)),
         }
     }
 
@@ -202,7 +211,13 @@ impl turns::Peer for Peer {
 
     /// The response says the prompt is in the conversation, not merely
     /// received.
-    async fn prompt(&self, session: &str, text: &str) -> Result<BoxFuture<'static, ()>, Error> {
+    /// A v2 turn's end is its session going idle, which says nothing of how
+    /// it ended.
+    async fn prompt(
+        &self,
+        session: &str,
+        text: &str,
+    ) -> Result<BoxFuture<'static, TurnEnd>, Error> {
         let (idle, went_idle) = oneshot::channel();
         let turn = Turn {
             active: false,
@@ -211,12 +226,17 @@ impl turns::Peer for Peer {
         lock(&self.turns).insert(session.to_owned(), turn);
         let prompt = schema::PromptRequest::new(session.to_owned(), vec![text.into()]);
         match self.cx.send_request(prompt).block_task().await {
-            Ok(_) => Ok(went_idle.map(drop).boxed()),
+            Ok(_) => Ok(went_idle.map(|_| TurnEnd::default()).boxed()),
             Err(error) => {
                 lock(&self.turns).remove(session);
                 Err(error)
             }
         }
+    }
+
+    async fn cancel(&self, session: &str) {
+        let cancel = schema::CancelSessionNotification::new(session.to_owned());
+        let _ = self.cx.send_notification(cancel);
     }
 
     /// Closing is part of every v2 agent's sessions.

@@ -1,20 +1,25 @@
-/* Settings → Agents: what Agent HUD does, one switch each for every agent,
- * then the agents, each with the features it uses; at the bottom, HUD tools
- * for any other agent and the details behind hooks and tools. An agent opens
- * its own page, where any feature can be turned off for it alone and its
- * plugin and HUD tools are added; a vendor's name opens the vendor's page,
- * where its agents' accounts are set. */
+/* Settings → Agents, in three tabs, by what a thing is about. General
+ * settings, first: everything that holds for every agent, changed once.
+ * Talk: the agents Agent HUD talks to, one row each, which open in place
+ * for what the person decides about talking to one, then HUD tools for any
+ * other agent and the details behind hooks and tools. Quota: every quota
+ * and balance Agent HUD reads, whether or not a client is installed, and
+ * what the HUD shows of each. A tab's name carries the number of agents
+ * that need the person there, so it shows from the other tabs too. A link
+ * names a tab ("agents/@quota"), or an agent or client, whose row opens on
+ * Talk. An agent's page of all its settings is for looking closer, reached
+ * from its row. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Braces } from "lucide-react";
 import type {
-  ClientRow,
   NativeMethod,
   PanelLayout,
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
-import { Column, Columns, Page } from "../SettingsPrimitives";
+import { Segments, SmallButton } from "../SettingsControls";
+import { Footnote, Notice, Page } from "../SettingsPrimitives";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import { OtherAgentsCard } from "../agent-plugins/OtherAgentsCard";
 import { DetailsSection } from "../agent-plugins/DetailsSection";
@@ -23,8 +28,14 @@ import { ToolsSection } from "../agent-plugins/ToolsSection";
 import { useHudTools, useMcpClients } from "../agent-plugins/use-status";
 import { AgentList } from "./AgentList";
 import { AgentDetail } from "./AgentDetail";
-import { FeaturesSection } from "./FeaturesSection";
-import { GroupDetail } from "./GroupDetail";
+import { agentIssues, agentItems, enableCalls } from "./agent-rows";
+import type { AgentClient } from "./agent-rows";
+import { QuickSettings } from "./QuickSettings";
+import { QuotaList } from "./QuotaList";
+import { quotaItems, quotaProblems } from "./quota-rows";
+import { hookStep } from "./steps";
+import { useAgentRows } from "./use-agent-rows";
+import { usePerform } from "./use-perform";
 import "./agents.css";
 
 export interface AgentsPageProps {
@@ -47,7 +58,10 @@ export interface AgentsPageProps {
   open?: string | null;
 }
 
-type View = { kind: "list" } | { kind: "client" | "group"; id: string };
+type View = { kind: "list" } | { kind: "agent"; id: string };
+/** The page's tabs, as a link names them after "@". */
+const TABS = ["general", "talk", "quota"] as const;
+type Tab = (typeof TABS)[number];
 
 export default function AgentsPage({
   snapshot,
@@ -57,32 +71,24 @@ export default function AgentsPage({
   onLayout,
   preferences,
   onPreferences,
-  items = [],
+  items: plugins = [],
   request,
   open,
 }: AgentsPageProps) {
   const t = useT();
-  const [view, setView] = useState<View>(
-    open ? { kind: "client", id: open } : { kind: "list" },
+  // A link names a tab, or a client or an agent, whose row opens.
+  const linked = open?.startsWith("@") ? null : open;
+  const first =
+    snapshot.clients?.find((row) => row.id === linked)?.agent ?? linked;
+  // A link to an agent opens the list; any other, the general settings.
+  const [tab, setTab] = useState<Tab>(
+    TABS.find((one) => `@${one}` === open) ?? (first ? "talk" : "general"),
   );
+  const [view, setView] = useState<View>({ kind: "list" });
   const page = useRef<HTMLDivElement>(null);
   const tools = useHudTools(snapshot, action);
   // Which clients have HUD tools: the list's tags and each agent's row.
   const mcp = useMcpClients(nativeClients, active ?? true, t);
-  // The order the runtime lists them in, so the list never jumps.
-  const clients: ClientRow[] = snapshot.clients?.length
-    ? snapshot.clients
-    : snapshot.providers.map((provider) => ({
-        id: provider.id,
-        agent: provider.id,
-        name: provider.name,
-        group: provider.id,
-        groupName: "",
-        detected: provider.detected,
-        enabled: provider.enabled,
-      }));
-  const members = (group: string) =>
-    clients.filter((row) => group && row.group === group);
   // Where the list was scrolled to when an agent or vendor was opened, so
   // coming back lands there; null until a page is opened from it.
   const listTop = useRef<number | null>(null);
@@ -98,103 +104,150 @@ export default function AgentsPage({
     scroller()?.scrollTo({ top: view.kind === "list" ? listTop.current : 0 });
   }, [view]);
   const back = () => go({ kind: "list" });
-  const client =
-    view.kind === "client"
-      ? clients.find((row) => row.id === view.id)
-      : undefined;
-  const source = snapshot.providers.find(
-    (provider) => provider.id === client?.agent,
-  );
-  const group = view.kind === "group" ? members(view.id) : [];
-
+  const found = useAgentRows(snapshot, action);
+  const items = agentItems(snapshot, found.rows);
+  const { pending, error, setError, perform } = usePerform();
+  const enable = (item: (typeof items)[number], value: boolean) =>
+    void perform(async () => {
+      for (const call of enableCalls(item, value))
+        await action("set_provider", call);
+    });
+  // Saves where a client's program or application is, as written (null
+  // forgets it), then looks again with it.
+  const save = (client: AgentClient, path: string | null) =>
+    void perform(async () => {
+      await action("set_program_path", {
+        client: client.id,
+        path,
+        surface: client.kind === "cli" ? "cli" : "app",
+      });
+      await found.reload();
+    });
+  const issues = agentIssues(items, (agent) => hookStep(snapshot, agent));
+  // How many agents need the person on each tab: beside its name, so it
+  // shows from the other tabs too.
+  const needing = new Set(issues.map((issue) => issue.agent)).size;
+  const quotas = quotaItems(snapshot, layout);
+  const counted = (name: string, count: number) =>
+    count ? `${name} · ${count}` : name;
+  // The agent whose quota row opens: where its page of settings led here.
+  const [quotaFirst, setQuotaFirst] = useState<string | null>(null);
+  const agent =
+    view.kind === "agent" ? items.find((item) => item.id === view.id) : null;
   return (
     <div className="agents-page" ref={page}>
-      {client && source ? (
-        // Keyed by client, so a draft or an error never carries over.
+      {agent?.source && agent.rows.length ? (
+        // Keyed by agent, so a draft or an error never carries over.
         <AgentDetail
-          key={client.id}
+          key={agent.id}
           t={t}
           snapshot={snapshot}
-          client={client}
-          source={source}
+          item={agent}
+          save={save}
+          enable={enable}
           active={active}
           action={action}
-          layout={layout}
-          onLayout={onLayout}
           preferences={preferences}
           onPreferences={onPreferences}
           back={back}
-          openGroup={
-            members(client.group).length > 1 && client.groupName
-              ? () => go({ kind: "group", id: client.group })
-              : undefined
-          }
+          openQuota={() => {
+            setQuotaFirst(agent.id);
+            setTab("quota");
+            back();
+          }}
           clients={mcp}
           tools={tools}
-          items={items.filter((item) => item.place !== "tools")}
+          items={plugins.filter((item) => item.place !== "tools")}
           request={request}
-        />
-      ) : group.length ? (
-        <GroupDetail
-          key={`group:${group[0].group}`}
-          t={t}
-          snapshot={snapshot}
-          clients={group}
-          active={active}
-          action={action}
-          layout={layout}
-          onLayout={onLayout}
-          back={back}
         />
       ) : (
         <Page>
-          <Columns>
-            <Column>
-              <FeaturesSection
+          <Segments
+            label={t("Agents")}
+            value={tab}
+            options={[
+              ["general", t("General settings")],
+              ["talk", counted(t("Talk"), needing)],
+              ["quota", counted(t("Quota"), quotaProblems(quotas))],
+            ]}
+            change={(value) => setTab(value as Tab)}
+          />
+          {error && (
+            <Notice
+              tone="error"
+              action={
+                <SmallButton onClick={() => setError(null)}>
+                  {t("Dismiss")}
+                </SmallButton>
+              }
+            >
+              {error}
+            </Notice>
+          )}
+          {tab === "general" && (
+            <>
+              <Footnote>
+                {t(
+                  "For every agent. Each agent can be set differently on its own row.",
+                )}
+              </Footnote>
+              <QuickSettings
                 t={t}
                 snapshot={snapshot}
                 preferences={preferences}
                 action={action}
               />
-            </Column>
-            <Column>
               <ToolsSection
                 tools={tools}
-                groups={items.filter((item) => item.place === "tools")}
+                groups={plugins.filter((item) => item.place === "tools")}
                 snapshot={snapshot}
                 action={action}
                 request={request}
                 active={active ?? true}
                 t={t}
               />
-            </Column>
-          </Columns>
-          <AgentList
-            t={t}
-            snapshot={snapshot}
-            clients={clients}
-            preferences={preferences}
-            select={(id) => go({ kind: "client", id })}
-            selectGroup={(id) => go({ kind: "group", id })}
-            added={mcp.status}
-          />
-          <Columns>
-            <Column>
+            </>
+          )}
+          {tab === "talk" && (
+            <>
+              <AgentList
+                t={t}
+                snapshot={snapshot}
+                items={items}
+                issues={issues}
+                found={found}
+                pending={pending}
+                enable={enable}
+                openAll={(id) => go({ kind: "agent", id })}
+                save={save}
+                action={action}
+                first={first}
+              />
               <OtherAgentsCard
                 json={mcp.status?.json}
                 icon={<Braces size={16} strokeWidth={1.8} />}
                 t={t}
               />
-            </Column>
-            <Column>
               <DetailsSection
                 snapshot={snapshot}
                 clients={mcp.status}
                 tools={tools}
                 t={t}
               />
-            </Column>
-          </Columns>
+            </>
+          )}
+          {tab === "quota" && (
+            <QuotaList
+              t={t}
+              snapshot={snapshot}
+              active={active}
+              action={action}
+              layout={layout}
+              onLayout={onLayout}
+              items={quotas}
+              first={quotaFirst}
+            />
+          )}
         </Page>
       )}
     </div>

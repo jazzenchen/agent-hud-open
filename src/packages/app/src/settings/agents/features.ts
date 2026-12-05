@@ -158,3 +158,65 @@ export function uses(
     }
   }
 }
+
+/** `switchFor` for every client of one agent: the lists to save so each of
+ * them is on, or off, for a switched feature. */
+export function switchForAll(
+  settings: Snapshot["settings"],
+  feature: Switched,
+  ids: string[],
+  value: boolean,
+): [string, string[]][] {
+  let next = settings;
+  let pairs: [string, string[]][] = [];
+  for (const id of ids) {
+    pairs = switchFor(next, feature, id, value);
+    next = { ...next, ...Object.fromEntries(pairs) };
+  }
+  return pairs;
+}
+
+/** Whether answering or approving was set for some of these clients on
+ * their agent's own page: otherwise they follow the setting for every
+ * agent. */
+export function setHere(settings: Snapshot["settings"], ids: string[]) {
+  return (
+    ["answerOn", "answerOff", "autoApproveOn", "autoApproveOff"] as const
+  ).some((key) => (settings[key] ?? []).some((id) => ids.includes(id)));
+}
+
+/** What a switched feature was set to for these clients on their agent's
+ * own row: on, off, or null where they follow the setting for every agent. */
+export function ownSwitch(
+  settings: Snapshot["settings"],
+  feature: Switched,
+  ids: string[],
+): boolean | null {
+  const keys = switches[feature];
+  if (ids.some((id) => (settings[keys.on] ?? []).includes(id))) return true;
+  if (ids.some((id) => (settings[keys.off] ?? []).includes(id))) return false;
+  return null;
+}
+
+/** The lists to save so these clients follow the setting for every agent
+ * again for a switched feature. */
+export function followAll(
+  settings: Snapshot["settings"],
+  feature: Switched,
+  ids: string[],
+): [string, string[]][] {
+  const keys = switches[feature];
+  const without = (
+    key: "answerOn" | "answerOff" | "autoApproveOn" | "autoApproveOff",
+  ) => (settings[key] ?? []).filter((id) => !ids.includes(id));
+  return [
+    [keys.on, without(keys.on)],
+    [keys.off, without(keys.off)],
+  ];
+}
+
+/** The setting for every agent, for a switched feature. */
+export function forAll(settings: Snapshot["settings"], feature: Switched) {
+  const keys = switches[feature];
+  return settings[keys.main] ?? keys.fallback;
+}

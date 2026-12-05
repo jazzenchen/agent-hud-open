@@ -204,6 +204,7 @@ pub(super) fn parse(scope: &str, body: &Value, summary: &Value) -> Result<Readin
             "checkedAt":Utc::now().to_rfc3339()}),
         ),
         unreviewed_hooks: vec![],
+        tried: vec![],
     })
 }
 /// Whether `value` is the time a window resets. The CLI gives a window that

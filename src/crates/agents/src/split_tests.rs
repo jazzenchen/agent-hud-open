@@ -11,7 +11,7 @@ fn switches(saved: &[(&str, bool)]) -> impl Fn(&str) -> Option<bool> {
 #[test]
 fn families_keep_the_agent_id_first() {
     let mut seen = std::collections::HashSet::new();
-    for clients in SPLIT {
+    for clients in all() {
         assert!(crate::by_id(clients[0].id).is_some());
         assert_eq!(clients[0].id, clients[0].agent);
         for client in clients.iter() {

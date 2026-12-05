@@ -87,6 +87,11 @@ pub struct LiveLog {
     /// the app runs, as the turn's message is.
     #[serde(skip)]
     pub final_answer: Option<String>,
+    /// The id (`uuid`) of the log line that ended the latest turn with the
+    /// agent's answer, while nothing follows it: the Claude desktop app
+    /// names the answer its own next-step box stands under by it.
+    #[serde(default)]
+    pub answer_uuid: Option<String>,
 }
 
 impl LiveLog {
@@ -149,7 +154,10 @@ impl LiveLog {
     pub fn ingest(&mut self, source: &str, value: &Value) {
         match source {
             "codex" => self.codex(value),
-            source if crate::transcript::claude_lines(source) => self.claude(value),
+            source if crate::transcript::claude_lines(source) => {
+                self.claude(value);
+                self.name_answer(value);
+            }
             _ => {}
         }
     }

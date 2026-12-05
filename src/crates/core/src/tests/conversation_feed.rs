@@ -403,7 +403,7 @@ fn a_command_and_an_edit_carry_their_actions_and_a_later_read_their_results() {
             ),
             said(
                 t + 1_500,
-                json!([{"type":"tool_use","id":"tu2","name":"Read","input":{"file_path":"/p/a.rs"}}]),
+                json!([{"type":"tool_use","id":"tu2","name":"Grep","input":{"pattern":"fn main"}}]),
                 Some("tool_use"),
             ),
             result(t + 1_600, "tu2"),
@@ -436,7 +436,7 @@ fn a_command_and_an_edit_carry_their_actions_and_a_later_read_their_results() {
                 Some(json!({"call":"tu1","actions":[{"command":"cargo build"}]}))
             ),
             // A tool of no kind keeps its name alone, and its result nothing.
-            ("Read".to_owned(), None),
+            ("Grep".to_owned(), None),
         ]
     );
 

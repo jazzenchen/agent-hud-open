@@ -1,15 +1,10 @@
-// "Let agents message each other" in Agent tools: agents message, start and
-// read other Claude Code, Codex, Antigravity and DeepSeek Harness sessions on
-// this computer through Agent HUD's MCP server. Off unless turned on. While
-// on: "Send as me", "Ask for replies" (never, when the sending agent says a
-// message needs one, or always), "Steer into a running turn" (only when the
-// user asks an agent to, when agents decide, or always), how many passes in
-// a row before the user takes a look, and the folders agents may start
-// sessions in beside each client's own (only the user adds them). A message
-// waits until its session is idle, unless it is steered into a Codex or
-// DeepSeek Harness session's turn in progress: when the user asks an agent
-// to, when the agent corrects that turn's work on its own (agents decide),
-// or every message (always).
+// What agents' messages to each other follow, whichever agents take them
+// (each agent's own page says whether it does): "Send as me", "Ask for
+// replies" (never, when the sending agent says a message needs one, or
+// always), "Steer into a running turn" (only when the user asks an agent
+// to, when agents decide, or always), how many passes in a row before the
+// user takes a look, and the folders agents may start sessions in beside
+// each client's own (only the user adds them).
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Snapshot } from "@agent-hud/protocol";
@@ -19,7 +14,6 @@ import { useFormat } from "@agent-hud/ui/format-context";
 import { FolderLines } from "../FolderLines";
 import { LinkButton, Menu } from "../SettingsControls";
 import { Pill, Row, type SettingsPaneProps } from "../SettingsPrimitives";
-import { ToolSwitchRow } from "./rows";
 
 const LIMITS = [3, 5, 10, 20, 50];
 
@@ -40,7 +34,6 @@ export function AgentMessagesRow({
   const { language } = useFormat();
   const [pending, setPending] = useState(false);
   const settings = snapshot.settings;
-  const enabled = settings.agentMessages === true;
   const asUser = settings.agentMessagesAsUser === true;
   const limit =
     settings.agentMessagesLimit === undefined
@@ -87,117 +80,105 @@ export function AgentMessagesRow({
   const startFolders = t("Folders agents may start sessions in");
   return (
     <>
-      <ToolSwitchRow
-        anchor="agent-messages"
-        title={t("Let agents message each other")}
-        description={t("Agents message, start and read other sessions here.")}
-        checked={enabled}
-        pending={pending}
-        onChange={(value) => set("agentMessages", value)}
+      {/* "Send as me" carries a caution tag, which PluginControl has no
+       * place for, so it is a Settings row of its own. */}
+      <Row
+        title={
+          <>
+            {asMe} <Pill tone="orange">{t("Caution")}</Pill>
+          </>
+        }
+        subtitle={t("No agent label: others act on it as yours.")}
       >
-        {/* "Send as me" carries a caution tag, which PluginControl has no
-         * place for, so it is a Settings row of its own. */}
-        <Row
-          title={
-            <>
-              {asMe} <Pill tone="orange">{t("Caution")}</Pill>
-            </>
-          }
-          subtitle={t("No agent label: others act on it as yours.")}
-        >
-          <Switch
-            aria-label={asMe}
-            checked={asUser}
-            disabled={pending}
-            onCheckedChange={(value) => set("agentMessagesAsUser", value)}
-          />
-        </Row>
-        <Row title={askForReplies} subtitle={repliesSubtitle}>
-          <Menu
-            label={askForReplies}
-            value={replies}
-            disabled={pending}
-            change={(value) => set("agentMessagesReplies", value)}
-            options={[
-              ["never", t("Don't ask")],
-              ["whenNeeded", t("Only when needed")],
-              ["always", t("Always ask")],
-            ]}
-          />
-        </Row>
-        {/* Only when asked unless chosen otherwise: the other two let an
-         * agent's message interrupt another session's turn with no one
-         * asked, so the row carries the caution tag too. */}
-        <Row
-          title={
-            <>
-              {steerTitle} <Pill tone="orange">{t("Caution")}</Pill>
-            </>
-          }
-          subtitle={steeringSubtitle}
-        >
-          <Menu
-            label={steerTitle}
-            value={steering}
-            disabled={pending}
-            change={(value) => set("agentMessagesSteer", value)}
-            options={[
-              ["whenAsked", t("Only when I ask")],
-              ["onOwn", t("Let agents decide")],
-              ["always", t("Always")],
-            ]}
-          />
-        </Row>
-        <Row
-          title={t("Passes in a row")}
-          subtitle={t("Then they wait for you. Your next message resets it.")}
-        >
-          <Menu
-            label={t("Passes in a row")}
-            value={limit === null ? "none" : String(limit)}
-            disabled={pending}
-            width={88}
-            change={(value) =>
-              set("agentMessagesLimit", value === "none" ? null : Number(value))
-            }
-            options={[
-              ...[...limits]
-                .sort((a, b) => a - b)
-                .map((each): [string, string] => [String(each), String(each)]),
-              ["none", t("No limit")],
-            ]}
-          />
-        </Row>
-        <Row
-          title={startFolders}
-          subtitle={t(
-            "Besides the folders each agent already works in. One full path per line, or one starting with ~/.",
-          )}
-          below={
-            <FolderLines
-              t={t}
-              label={startFolders}
-              placeholder="~/projects/site"
-              folders={settings.agentStartFolders ?? []}
-              onSave={async (folders) => {
-                // Agent HUD keeps only a full path or one under ~ (the app
-                // checks again); say so here rather than in its general words.
-                if (!folders.every(fullPath))
-                  throw new Error(
-                    t(
-                      "Each folder needs a full path, or one starting with ~/.",
-                    ),
-                  );
-                return action("set_setting", {
-                  key: "agentStartFolders",
-                  value: folders,
-                });
-              }}
-            />
-          }
+        <Switch
+          aria-label={asMe}
+          checked={asUser}
+          disabled={pending}
+          onCheckedChange={(value) => set("agentMessagesAsUser", value)}
         />
-      </ToolSwitchRow>
-      {/* Shown with the switch off too: the guide says how to turn it on. */}
+      </Row>
+      <Row title={askForReplies} subtitle={repliesSubtitle}>
+        <Menu
+          label={askForReplies}
+          value={replies}
+          disabled={pending}
+          change={(value) => set("agentMessagesReplies", value)}
+          options={[
+            ["never", t("Don't ask")],
+            ["whenNeeded", t("Only when needed")],
+            ["always", t("Always ask")],
+          ]}
+        />
+      </Row>
+      {/* Only when asked unless chosen otherwise: the other two let an
+       * agent's message interrupt another session's turn with no one
+       * asked, so the row carries the caution tag too. */}
+      <Row
+        title={
+          <>
+            {steerTitle} <Pill tone="orange">{t("Caution")}</Pill>
+          </>
+        }
+        subtitle={steeringSubtitle}
+      >
+        <Menu
+          label={steerTitle}
+          value={steering}
+          disabled={pending}
+          change={(value) => set("agentMessagesSteer", value)}
+          options={[
+            ["whenAsked", t("Only when I ask")],
+            ["onOwn", t("Let agents decide")],
+            ["always", t("Always")],
+          ]}
+        />
+      </Row>
+      <Row
+        title={t("Passes in a row")}
+        subtitle={t("Then they wait for you. Your next message resets it.")}
+      >
+        <Menu
+          label={t("Passes in a row")}
+          value={limit === null ? "none" : String(limit)}
+          disabled={pending}
+          width={88}
+          change={(value) =>
+            set("agentMessagesLimit", value === "none" ? null : Number(value))
+          }
+          options={[
+            ...[...limits]
+              .sort((a, b) => a - b)
+              .map((each): [string, string] => [String(each), String(each)]),
+            ["none", t("No limit")],
+          ]}
+        />
+      </Row>
+      <Row
+        title={startFolders}
+        subtitle={t(
+          "Besides the folders each agent already works in. One full path per line, or one starting with ~/.",
+        )}
+        below={
+          <FolderLines
+            t={t}
+            label={startFolders}
+            placeholder="~/projects/site"
+            folders={settings.agentStartFolders ?? []}
+            onSave={async (folders) => {
+              // Agent HUD keeps only a full path or one under ~ (the app
+              // checks again); say so here rather than in its general words.
+              if (!folders.every(fullPath))
+                throw new Error(
+                  t("Each folder needs a full path, or one starting with ~/."),
+                );
+              return action("set_setting", {
+                key: "agentStartFolders",
+                value: folders,
+              });
+            }}
+          />
+        }
+      />
       <Row title={t("How agent messages work")}>
         <LinkButton
           href={
