@@ -307,7 +307,11 @@ fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its()
             .unwrap()
     };
     assert!(row(&agy).supported && !row(&alone).supported);
-    assert_eq!(row(&agy).operations, [Operation::Automatic]);
+    // Its server stops a turn it runs, and steers none.
+    assert_eq!(
+        row(&agy).operations,
+        [Operation::Automatic, Operation::Interrupt]
+    );
     assert!(row(&server).supported && row(&server).operations.len() > 1);
     for by in [By::Here, By::Remote, By::Agent] {
         let mut request = request(Provider::Antigravity);
@@ -420,16 +424,15 @@ fn antigravity_targets_and_delivery_preserve_durable_identity() {
         .find(|value| value.provider == Provider::Antigravity)
         .unwrap();
     assert!(capability.supported);
-    for operation in [
+    // What its brand says of the language server: it stops a turn, and no
+    // message is steered into one.
+    let offered = [
         Operation::Automatic,
         Operation::Start,
-        Operation::Steer,
         Operation::Enqueue,
         Operation::Interrupt,
-    ] {
-        assert!(capability.operations.contains(&operation));
-    }
-    assert_eq!(capability.operations, antigravity::OPERATIONS);
+    ];
+    assert_eq!(capability.operations, offered);
     assert!(!capability
         .notice
         .to_ascii_lowercase()
