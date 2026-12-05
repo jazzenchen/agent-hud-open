@@ -24,6 +24,7 @@
 //! credits the builds spend are read with a sign-in the user makes in Agent
 //! HUD, else the CLI's own (`account`).
 pub mod account;
+pub mod brand;
 pub mod events;
 mod hooks;
 pub mod legacy;

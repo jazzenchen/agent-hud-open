@@ -26,6 +26,7 @@ use crate::{Discovery, Os};
 use serde::{Deserialize, Serialize};
 
 pub mod agents;
+pub mod hooked;
 pub mod install;
 pub mod pick;
 mod way;
@@ -41,6 +42,16 @@ pub static ALL: &[&Brand] = &[
     &crate::antigravity::brand::BRAND,
     &crate::deepseek::brand::BRAND,
     &crate::kimi::brand::BRAND,
+    &crate::cursor::brand::BRAND,
+    &crate::zcode::brand::BRAND,
+    &crate::buddy::brand::CODEBUDDY,
+    &crate::buddy::brand::CODEBUDDY_CN,
+    &crate::buddy::brand::WORKBUDDY,
+    &crate::qoder::brand::BRAND,
+    &crate::qoder::brand::BRAND_CN,
+    &crate::qoder::brand::BRAND_WORK,
+    &crate::trae::brand::BRAND,
+    &crate::trae::brand::BRAND_CN,
 ];
 
 /// The brand with this id.

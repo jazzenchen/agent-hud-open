@@ -36,24 +36,14 @@ const fn client(
 /// Every provider that has not moved to its brand (`crate::brand`), in
 /// `agents::ALL`'s order.
 pub static ALL: &[&Provider] = &[
-    &CURSOR,
     &GROK_CLI,
     &GROK_BOT,
     &COPILOT,
     &OPENCLAW,
     &HERMES,
-    &ZCODE,
-    &CODEBUDDY,
-    &CODEBUDDY_CN,
-    &WORKBUDDY,
     &QWEN,
     &OPENCODE,
     &PI,
-    &QODER,
-    &QODER_CN,
-    &QODER_WORK,
-    &TRAE,
-    &TRAE_CN,
     &DEVIN,
     &GLM,
     &MINIMAX,
@@ -77,10 +67,6 @@ static FILES: Channel = live(Means::Files, &[Read], &[]);
 static HOOKS_REPORT: Channel = live(Means::Hooks, &[], &[Needs::Os(POSIX)]);
 /// A permission hook.
 static HOOKS_ASK: Channel = live(Means::Hooks, &[Answer], &[Needs::Os(POSIX)]);
-/// A stop hook that hands a waiting message over when a turn ends.
-static HOOKS_STOP: Channel = live(Means::Hooks, &[TurnEnd], &[Needs::Os(POSIX)]);
-/// That stop hook and a permission hook.
-static HOOKS_STOP_ASK: Channel = live(Means::Hooks, &[TurnEnd, Answer], &[Needs::Os(POSIX)]);
 /// Agent HUD's observer, which only records each turn.
 static OBSERVER_RECORDS: Channel = live(Means::Observer, &[Read], &[]);
 /// Agent HUD's observer and its mailbox: a message goes to the open session
@@ -88,52 +74,6 @@ static OBSERVER_RECORDS: Channel = live(Means::Observer, &[Read], &[]);
 static OBSERVER_MAILBOX: Channel = live(Means::Observer, &[TurnEnd, Idle, Read], &[]);
 /// A run of the command line that starts a session.
 static RUN_STARTS: Channel = live(Means::Run, &[Start], &[]);
-
-// ---- Qoder, in three editions ---------------------------------------------
-
-mod qoder {
-    use super::*;
-    /// The command line's hooks: beside the stop hook, one that waits in the
-    /// session and hands a message over while it is idle.
-    pub static CLI_HOOKS: Channel = live(Means::Hooks, &[TurnEnd, Idle, Answer], &[Needs::Os(POSIX)]);
-    pub static SOURCES: [Source; 2] = [
-        Source::client(Ide, WeAsk, Full, "the IDE's sign-in, else the usage it last kept"),
-        Source::person("a sign-in on Qoder's site, in Agent HUD's window"),
-    ];
-}
-static QODER: Provider = Provider {
-    id: "qoder",
-    name: "Qoder",
-    clients: &[
-        client(Ide, "qoder", "Qoder", &[&HOOKS_STOP_ASK, &FILES]),
-        client(Cli, "qoder", "Qoder CLI", &[&qoder::CLI_HOOKS, &FILES]),
-    ],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota { readers: &["qoder"], sources: &qoder::SOURCES }),
-};
-static QODER_CN: Provider = Provider {
-    id: "qoder-cn",
-    name: "Qoder CN",
-    clients: &[
-        client(Ide, "qoder-cn", "Qoder CN", &[&HOOKS_STOP_ASK, &FILES]),
-        client(Cli, "qoder-cn", "Qoder CN CLI", &[&qoder::CLI_HOOKS, &FILES]),
-    ],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota { readers: &["qoder-cn"], sources: &qoder::SOURCES }),
-};
-static QODER_WORK: Provider = Provider {
-    id: "qoder-work",
-    name: "QoderWork",
-    clients: &[client(Desktop, "qoder-work", "QoderWork", &[&HOOKS_STOP_ASK, &FILES])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["qoder-work"],
-        sources: &[Source::client(Desktop, WeAsk, Full, "the app's sign-in, else the usage it last kept")],
-    }),
-};
 
 // ---- Pi and OpenCode, and those built on them -----------------------------
 
@@ -192,92 +132,6 @@ static TELEAGENT: Provider = Provider {
     sessions: Sessions::Apart,
     smart: Side::Desktop,
     quota: None,
-};
-
-// ---- Those reached through their hooks alone ------------------------------
-
-static CURSOR: Provider = Provider {
-    id: "cursor",
-    name: "Cursor",
-    clients: &[client(Ide, "cursor", "Cursor", &[&HOOKS_STOP, &FILES])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["cursor"],
-        sources: &[Source::client(Ide, WeAsk, Full, "the IDE's sign-in")],
-    }),
-};
-static ZCODE: Provider = Provider {
-    id: "zcode",
-    name: "ZCode",
-    clients: &[client(Desktop, "zcode", "ZCode", &[&HOOKS_STOP_ASK, &FILES])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["zcode"],
-        sources: &[Source::client(Desktop, WeAsk, Full, "ZCode's saved credentials")],
-    }),
-};
-static CODEBUDDY: Provider = Provider {
-    id: "codebuddy",
-    name: "CodeBuddy",
-    clients: &[client(Ide, "codebuddy", "CodeBuddy", &[&HOOKS_STOP_ASK, &FILES])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["codebuddy"],
-        sources: &[Source::client(Ide, WeAsk, Full, "the IDE's sign-in")],
-    }),
-};
-static CODEBUDDY_CN: Provider = Provider {
-    id: "codebuddy-cn",
-    name: "CodeBuddy CN",
-    // Known by its installation and its account alone.
-    clients: &[client(Ide, "codebuddy-cn", "CodeBuddy CN", &[])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["codebuddy-cn"],
-        sources: &[Source::client(Ide, WeAsk, Full, "the IDE's sign-in")],
-    }),
-};
-static WORKBUDDY: Provider = Provider {
-    id: "workbuddy",
-    name: "WorkBuddy",
-    clients: &[client(Desktop, "workbuddy", "WorkBuddy", &[&HOOKS_STOP_ASK, &FILES])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["workbuddy"],
-        sources: &[
-            Source::client(Desktop, WeAsk, Full, "the app's sign-in"),
-            Source::person("a sign-in on its site, in Agent HUD's window"),
-        ],
-    }),
-};
-mod trae {
-    use super::*;
-    pub static SOURCES: [Source; 2] = [
-        Source::client(Ide, WeAsk, Full, "the IDE's sign-in"),
-        Source::person("a sign-in on TRAE's site, in Agent HUD's window"),
-    ];
-}
-/// TRAE's conversations are sealed: its hooks are all Agent HUD has.
-static TRAE: Provider = Provider {
-    id: "trae",
-    name: "TRAE",
-    clients: &[client(Ide, "trae", "TRAE", &[&HOOKS_STOP])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota { readers: &["trae"], sources: &trae::SOURCES }),
-};
-static TRAE_CN: Provider = Provider {
-    id: "trae-cn",
-    name: "TRAE CN",
-    clients: &[client(Ide, "trae-cn", "TRAE CN", &[&HOOKS_STOP])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota { readers: &["trae-cn"], sources: &trae::SOURCES }),
 };
 
 // ---- Those Agent HUD reads, and answers where they ask through a hook -----

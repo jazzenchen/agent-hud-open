@@ -1857,5 +1857,8 @@
   "Checked just now": "刚刚查过",
   "Sessions Agent HUD starts ask before they act": "Agent HUD 启动的会话先问再做",
   "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD 为 {{agent}} 启动的会话是否先问再做，按 {{agent}} 自己的设置。",
-  "Not on this computer, so there is nothing of it to read yet.": "这台电脑上没有安装，暂时没有可读的内容。"
+  "Not on this computer, so there is nothing of it to read yet.": "这台电脑上没有安装，暂时没有可读的内容。",
+  "Let other agents message {{name}}": "允许其他智能体给 {{name}} 发消息",
+  "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}} 的条款没有说其他智能体能不能这样给它发消息。",
+  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} 的条款限制自动化或第三方使用，这样做可能算在其中。"
 }

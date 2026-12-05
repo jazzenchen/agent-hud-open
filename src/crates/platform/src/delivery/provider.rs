@@ -175,8 +175,10 @@ fn of_brand(
     };
     let idle = match (way(Can::Idle), turn_end) {
         (None, _) => Idle::Nothing,
-        (Some(idle), Some(end)) if std::ptr::eq(idle, end) => Idle::Same,
+        // A hook that waits in the session hands a message over while it is
+        // idle (Qoder's command line), though it is the stop hook's way too.
         (Some(idle), _) if idle.means == Means::Hooks => Idle::Rewake,
+        (Some(idle), Some(end)) if std::ptr::eq(idle, end) => Idle::Same,
         // A server of the client's own that opens an idle session: its ACP
         // server, or Kimi Code's KAP server, which stands before it. Where
         // the KAP server is not there, only a session proven to be the

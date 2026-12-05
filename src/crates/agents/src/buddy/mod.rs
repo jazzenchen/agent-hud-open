@@ -1,5 +1,6 @@
 //! CodeBuddy, CodeBuddy CN and WorkBuddy, Tencent's AI coding clients.
 pub mod account;
+pub mod brand;
 mod hooks;
 mod items;
 mod limits;

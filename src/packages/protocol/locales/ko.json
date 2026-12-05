@@ -1857,5 +1857,8 @@
   "Checked just now": "방금 확인함",
   "Sessions Agent HUD starts ask before they act": "Agent HUD가 시작한 세션은 실행 전에 묻기",
   "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD가 {{agent}}에서 시작한 세션이 실행 전에 묻는지는 {{agent}} 자체 설정에 따릅니다.",
-  "Not on this computer, so there is nothing of it to read yet.": "이 컴퓨터에 없어 아직 읽을 것이 없습니다."
+  "Not on this computer, so there is nothing of it to read yet.": "이 컴퓨터에 없어 아직 읽을 것이 없습니다.",
+  "Let other agents message {{name}}": "다른 에이전트가 {{name}}에 메시지를 보내도록 허용",
+  "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}}의 약관에는 다른 에이전트가 이 방식으로 메시지를 보내도 되는지 나와 있지 않습니다.",
+  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}}의 약관은 자동화된 사용이나 제3자를 통한 사용을 제한하며, 이것이 그에 해당할 수 있습니다."
 }
