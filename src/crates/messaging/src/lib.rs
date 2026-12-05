@@ -29,6 +29,8 @@ mod outcome;
 mod pass;
 mod pick_up;
 mod preferences;
+#[cfg(test)]
+mod provider_pins;
 mod send;
 mod sender_commit;
 mod sent;
