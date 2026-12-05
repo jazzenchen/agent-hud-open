@@ -252,7 +252,7 @@ export function ThirdPartyApis({
   if (!apis.length) return null;
   const relays = openPage && (
     <LinkButton onClick={() => openPage("relays")}>
-      {t("Relay settings")}
+      {t("API settings")}
     </LinkButton>
   );
   return (
@@ -272,7 +272,7 @@ export function ThirdPartyApis({
                 ),
               })
             : api.state === "needsConsent"
-              ? t("Not read. Allow reading it under Relay settings.")
+              ? t("Not read. Allow reading it on the API page.")
               : (api.reason ??
                 (api.state === "noBalance"
                   ? t("This API offers no balance that Agent HUD can read.")
