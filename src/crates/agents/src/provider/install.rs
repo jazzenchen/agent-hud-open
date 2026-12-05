@@ -26,8 +26,10 @@ pub enum Source {
     Extension,
 }
 
-/// What a check of a path set in Settings found. `NotFullPath`, `Missing`
-/// and `Folder` leave nothing to run; with the rest the path is still run.
+/// What a check found, as a reminder. The first six are about a path set in
+/// Settings: `NotFullPath`, `Missing` and `Folder` leave nothing to run, and
+/// with the rest the path is still run. `OldVersion` and `SignedOut` are
+/// about the program found, however it was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Problem {
@@ -44,6 +46,12 @@ pub enum Problem {
     /// It did not answer `--version` with a version, so it may not be the
     /// program.
     NoVersion,
+    /// Its version is older than what uses it needs (platform
+    /// `installs::need_version`).
+    OldVersion,
+    /// The client's own account reading says it is not signed in (platform
+    /// `installs::set_signed_out`).
+    SignedOut,
 }
 
 impl Problem {
@@ -67,11 +75,13 @@ pub struct Install {
     pub version: Option<String>,
     /// Every place looked at, in order: what "not found" stands on.
     pub looked: Vec<PathBuf>,
-    /// What to remind the person of about the path they set in Settings, in
+    /// What to remind the person of about this end ([`Problem`]), in
     /// English, and which reminder it is, for a window to say in its own
-    /// language. The path stays the one used.
+    /// language. A path set in Settings stays the one used.
     pub problem: Option<String>,
     pub problem_kind: Option<Problem>,
+    /// With `OldVersion`: the oldest version that works.
+    pub needs: Option<String>,
     /// The path set in Settings for this end.
     pub written: Option<PathBuf>,
     /// With a path set: what the lookup finds without it, and where that
@@ -94,6 +104,7 @@ impl Install {
             looked: Vec::new(),
             problem: None,
             problem_kind: None,
+            needs: None,
             written: None,
             elsewhere: None,
             elsewhere_source: None,

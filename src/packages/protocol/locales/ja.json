@@ -1469,6 +1469,8 @@
   "Installed somewhere else? Write the full path to {{program}}:": "別の場所に入れましたか？ {{program}} の完全なパスを書いてください:",
   "Use this path": "このパスを使う",
   "{{path}} did not answer --version, so it may not be {{program}}.": "{{path}} は --version に応答しませんでした。{{program}} ではない可能性があります。",
+  "This is {{program}} {{version}}. Agent HUD needs {{needs}} or later. Update it, then choose Check again.": "これは {{program}} {{version}} です。Agent HUD には {{needs}} 以降が必要です。更新してから「再確認」を選んでください。",
+  "{{program}} is not signed in. Sign in with it in a terminal, then choose Check again.": "{{program}} はサインインしていません。ターミナルでサインインしてから「再確認」を選んでください。",
   "Agent HUD uses only the path you set for {{program}}, and nothing there can be run.": "Agent HUD は {{program}} に指定されたパスだけを使いますが、そこには実行できるものがありません。",
   "Agent HUD also found {{program}} at {{path}}. To use that one, choose Forget this path.": "Agent HUD は {{path}} にも {{program}} を見つけました。そちらを使うには「このパスを使わない」を選んでください。",
   "{{provider}} · {{model}}\n{{tokens}} selected tokens\n{{cost}} at API prices": "{{provider}} · {{model}}\n選択したトークン {{tokens}}\nAPI 価格で {{cost}}",

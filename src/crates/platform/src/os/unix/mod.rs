@@ -298,10 +298,11 @@ mod version_tests {
         assert_eq!(names, ["2.1.0", "2.0.10", "2.0.9", "1.9.99"]);
     }
 
-    /// A program is asked its version once, and again only when the file
-    /// changed (`installs::version`).
+    /// A script is asked its version at each use: its own file says
+    /// nothing of the program it runs, so its answer is not kept
+    /// (`installs::version`).
     #[test]
-    fn a_version_is_asked_of_the_program_and_kept() {
+    fn a_scripts_version_is_asked_at_each_use() {
         use crate::installs::version;
         use std::{fs, os::unix::fs::PermissionsExt};
         let temp = tempfile::tempdir().unwrap();
@@ -315,7 +316,7 @@ mod version_tests {
         fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
         assert_eq!(version(&tool).as_deref(), Some("1.2.3"));
         assert_eq!(version(&tool).as_deref(), Some("1.2.3"));
-        assert_eq!(fs::read_to_string(&count).unwrap().lines().count(), 1);
+        assert_eq!(fs::read_to_string(&count).unwrap().lines().count(), 2);
         assert_eq!(version(&temp.path().join("gone")), None);
     }
 }

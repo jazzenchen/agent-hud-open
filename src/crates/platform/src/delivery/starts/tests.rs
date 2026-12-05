@@ -435,7 +435,8 @@ fn launch_trusts_the_task_folder_only_where_claude_code_is_set_up() {
     let fixture = StartFixture::new();
     let before = fs::read(fixture.home().join(".claude.json")).unwrap();
     let mut config = fixture.config();
-    config.claude_executable = None;
+    // Fixed as none: None would look on this computer.
+    config.claude_executable = Some(PathBuf::new());
     SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone())
         .unwrap()
         .trust_task_folder()

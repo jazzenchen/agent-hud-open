@@ -54,7 +54,7 @@ impl SessionStarts {
     /// to the desktop app's queue. Empty where there is only one way.
     pub fn start_apps(&self, provider: Provider) -> Vec<StartApp> {
         let both = match provider {
-            Provider::Claude => self.desktop(provider) && self.config.claude_executable.is_some(),
+            Provider::Claude => self.desktop(provider) && self.config.claude().is_some(),
             Provider::Codex => {
                 codex::MODEL_AT_START
                     && self.desktop(provider)

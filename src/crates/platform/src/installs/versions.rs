@@ -24,6 +24,11 @@ const VERSION_TIME: Duration = Duration::from_secs(4);
 /// What `program --version` prints, kept while the file stays the same.
 /// None when it does not answer in time or prints no version: that never
 /// says the program is not installed.
+///
+/// Only an answer is kept, and only a program's own: a run that did not
+/// start or did not end in time is asked again next time, and so is a
+/// script (a wrapper, a `.cmd` shim), whose file says nothing of the
+/// program it runs.
 pub fn version(program: &Path) -> Option<String> {
     let metadata = std::fs::metadata(program).ok()?;
     let stamp = (metadata.len(), metadata.modified().ok());
@@ -36,12 +41,34 @@ pub fn version(program: &Path) -> Option<String> {
             return version.clone();
         }
     }
-    let version = run_version(program).and_then(|printed| version_in(&printed));
-    VERSIONS
-        .write()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(program.to_path_buf(), (stamp, version.clone()));
+    let printed = run_version(program)?;
+    let version = version_in(&printed);
+    if !super::programs::is_script(program) {
+        VERSIONS
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(program.to_path_buf(), (stamp, version.clone()));
+    }
     version
+}
+
+/// The numbers of a version, to compare versions by: `1.5.22` is
+/// `[1, 5, 22]`, and what follows a `-` or `+` (a pre-release, a build) is
+/// left out.
+pub fn version_numbers(version: &str) -> Vec<u64> {
+    let version = version.trim().trim_start_matches('v');
+    let end = version.find(['-', '+']).unwrap_or(version.len());
+    version[..end]
+        .split('.')
+        .map_while(|part| part.parse().ok())
+        .collect()
+}
+
+/// Whether `version` is older than `oldest`. False when either does not
+/// read as numbers: what can't be compared is not called old.
+pub fn older(version: &str, oldest: &str) -> bool {
+    let (version, oldest) = (version_numbers(version), version_numbers(oldest));
+    !version.is_empty() && !oldest.is_empty() && version < oldest
 }
 
 fn run_version(program: &Path) -> Option<String> {

@@ -146,16 +146,24 @@ pub(crate) fn configure_command(_command: &mut Command) {}
 pub(crate) fn spawn(command: &mut Command) -> std::io::Result<std::process::Child> {
     command.spawn()
 }
-pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
+/// Where a client's command line may be, in the order taken, and which of
+/// those are copies an app carries inside itself: known here, where each is
+/// listed, not read off the path.
+pub(crate) fn engine_places(
+    home: &Path,
+    env: &Environment,
+    name: &str,
+) -> (Vec<PathBuf>, Vec<PathBuf>) {
     if name == "workbuddy-app" {
         // Only WorkBuddy's own install, never whatever else carries the name.
-        return [
+        let app = [
             "/usr/bin/workbuddy",
             "/opt/workbuddy/workbuddy",
             "/opt/WorkBuddy/workbuddy",
         ]
         .map(PathBuf::from)
         .to_vec();
+        return (app.clone(), app);
     }
     let mut paths = Vec::new();
     if name == "kimi" {
@@ -177,7 +185,7 @@ pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> V
         // OpenCode's install script's folder.
         paths.push(home.join(".opencode/bin/opencode"));
     }
-    paths
+    (paths, Vec::new())
 }
 pub(crate) fn engine_path(home: &Path, env: &Environment) -> String {
     let mut dirs = vec![

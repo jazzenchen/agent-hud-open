@@ -7,7 +7,7 @@
 //! the program a start, a quota read or a route runs (`os::find_engines`),
 //! and the host's Claude Code plugin and HUD tools setup
 //! (`client_program`). Each host's own list of places stays in `os`
-//! (`engine_candidates`, `executable_dirs`, `application_installed`); this
+//! (`engine_places`, `executable_dirs`, `application_installed`); this
 //! module adds the path the person wrote in Settings, the copies editors'
 //! extensions carry, and the `PATH` the person's shell has now.
 //!
@@ -28,13 +28,16 @@ use std::path::{Path, PathBuf};
 mod applications;
 mod extensions;
 mod programs;
+mod reminders;
 mod versions;
 
 pub use applications::{
     application, application_given, client_application, set_application_paths, Application,
 };
+pub use programs::shell_path_reads;
 pub use programs::{programs, programs_given, set_program_paths};
-pub use versions::version;
+pub use reminders::{need_version, set_signed_out};
+pub use versions::{older, version, version_numbers};
 
 use applications::{application_version, IDES};
 
@@ -145,6 +148,7 @@ pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
                 looked: app.looked,
                 problem_kind: app.problem.as_ref().map(|(kind, _)| *kind),
                 problem: app.problem.map(|(_, text)| text),
+                needs: None,
                 written: app.written,
                 elsewhere_source: app.elsewhere.as_ref().map(|_| Source::App),
                 elsewhere: app.elsewhere,
@@ -172,6 +176,7 @@ pub fn command_line(
         looked: Vec::new(),
         problem: None,
         problem_kind: None,
+        needs: None,
         written: None,
         elsewhere: None,
         elsewhere_source: None,
@@ -191,21 +196,9 @@ pub fn command_line(
         if let Some(found) = look.found.into_iter().next() {
             install.found = true;
             install.version = with_version.then(|| version(&found.path)).flatten();
-            // A set path that prints no version may be another program:
-            // said, and still the one used.
-            if with_version
-                && found.source == Source::Manual
-                && install.version.is_none()
-                && install.problem.is_none()
-            {
-                install.problem_kind = Some(Problem::NoVersion);
-                install.problem = Some(format!(
-                    "{} did not answer --version, so it may not be {name}.",
-                    found.path.display()
-                ));
-            }
             install.path = Some(found.path);
             install.source = Some(found.source);
+            reminders::remind(&mut install, name, with_version);
             break;
         }
     }

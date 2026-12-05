@@ -31,9 +31,16 @@ pub(super) fn open(home: &Path, session: &str, job: &str) -> Result<bool, String
         return Ok(false);
     }
     let env = std::env::vars().collect::<Environment>();
-    if !crate::os::registered_bundle("com.anthropic.claudefordesktop")
-        && !crate::os::application_installed(home, &env, "Claude")
-    {
+    // Both as the install record has them: the desktop app, and below the
+    // command line, at the places set in Settings when there are any.
+    let desktop = crate::installs::client_application(
+        home,
+        &env,
+        "claude-desktop",
+        &["Claude"],
+        &["com.anthropic.claudefordesktop"],
+    );
+    if !desktop.found {
         return Ok(false);
     }
     let Some(claude) = crate::os::find_engine(home, &env, "claude") else {

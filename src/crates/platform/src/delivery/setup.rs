@@ -16,9 +16,12 @@ impl StartConfig {
                 .map(PathBuf::from)
                 .filter(|path| path.is_absolute())
                 .unwrap_or_else(|| home.join(".codex")),
-            claude_executable: crate::client_executable("claude"),
-            codex_executable: crate::client_executable("codex"),
-            // Looked for at each use instead (`SessionStarts::agy`).
+            // Each is looked for at each use (`StartConfig::claude`,
+            // `StartConfig::codex`, `SessionStarts::agy`): a path set or
+            // cleared in Settings, and a program installed since launch,
+            // count at once.
+            claude_executable: None,
+            codex_executable: None,
             antigravity_executable: None,
             claude_desktop: false,
             codex_desktop: false,

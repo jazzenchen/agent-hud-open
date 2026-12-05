@@ -129,6 +129,22 @@ pub fn agent_rows(params: &Value) -> Result<Value, String> {
     serde_json::to_value(rows).map_err(|error| error.to_string())
 }
 
+/// The clients whose own account reading says they are not signed in, for
+/// the install record's reminder. Only where the reading is the command
+/// line's own state (Claude Code's and Codex's `signedOut`); a reading that
+/// failed some other way, and an agent with several ends, name no one.
+pub(crate) fn signed_out(accounts: &agent_hud_core::AccountProjection) -> Vec<String> {
+    ["claude", "codex"]
+        .into_iter()
+        .filter(|id| {
+            accounts.providers.get(*id).is_some_and(|reading| {
+                reading["status"] == "error" && reading["failure"] == "signedOut"
+            })
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
 impl Runtime {
     /// Puts an agent on a route (`agent`, `route`, and `notice`, the version
     /// of the notice the person agreed to), or turns its routes off (`route`

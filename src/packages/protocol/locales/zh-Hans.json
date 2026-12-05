@@ -1469,6 +1469,8 @@
   "Installed somewhere else? Write the full path to {{program}}:": "装在别的地方？在这里填 {{program}} 的完整路径：",
   "Use this path": "用这个路径",
   "{{path}} did not answer --version, so it may not be {{program}}.": "{{path}} 没有回应 --version，可能不是 {{program}}。",
+  "This is {{program}} {{version}}. Agent HUD needs {{needs}} or later. Update it, then choose Check again.": "这是 {{program}} {{version}}，Agent HUD 需要 {{needs}} 或更新的版本。请先更新，再点“重新检查”。",
+  "{{program}} is not signed in. Sign in with it in a terminal, then choose Check again.": "{{program}} 还没有登录。请在终端里用它登录，再点“重新检查”。",
   "Agent HUD uses only the path you set for {{program}}, and nothing there can be run.": "Agent HUD 只用你为 {{program}} 填的路径，而那里没有能运行的程序。",
   "Agent HUD also found {{program}} at {{path}}. To use that one, choose Forget this path.": "Agent HUD 在 {{path}} 也找到了 {{program}}。想用那一份，请选“不再用这个路径”。",
   "{{provider}} · {{model}}\n{{tokens}} selected tokens\n{{cost}} at API prices": "{{provider}} · {{model}}\n{{tokens}} 已选 Token\n按 API 价格估算 {{cost}}",

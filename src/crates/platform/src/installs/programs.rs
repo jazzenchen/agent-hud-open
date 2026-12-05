@@ -12,6 +12,7 @@ use std::{
 
 static MANUAL: RwLock<BTreeMap<String, PathBuf>> = RwLock::new(BTreeMap::new());
 static SHELL_PATH: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
+static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Takes the program paths saved in Settings (`programPaths`: client id to
 /// path). A client's path stands for each command line its descriptor names.
@@ -28,10 +29,22 @@ pub fn set_program_paths(saved: &serde_json::Value) {
     *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
 }
 
-/// Reads the shell's `PATH` again ([`super::refresh`]).
+/// Reads the shell's `PATH` again ([`super::refresh`]). A read that gives
+/// nothing (the shell did not answer) keeps the folders read before.
 pub(super) fn read_shell_path() {
     let path = os::shell_path();
-    *SHELL_PATH.write().unwrap_or_else(PoisonError::into_inner) = path;
+    let mut kept = SHELL_PATH.write().unwrap_or_else(PoisonError::into_inner);
+    if !path.is_empty() && *kept != path {
+        *kept = path;
+        READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// How many times the shell's `PATH` was read and had changed: whoever
+/// keeps an answer that stands on it (Settings' client list) looks again
+/// when this moves.
+pub fn shell_path_reads() -> u64 {
+    READS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub(super) fn given(name: &str) -> Given {
@@ -112,6 +125,8 @@ fn looked_for(home: &Path, env: &Environment, name: &str, shell: &[PathBuf]) -> 
         env.insert(key, os::joined_path(path_dirs.clone()));
     }
     let env = &env;
+    // The host's own places, and which of them an app carries inside itself.
+    let (places, carried) = os::engine_places(home, env, name);
     let mut take = |path: PathBuf, source: Option<Source>, seen: bool| {
         let out = &mut out;
         if out.looked.iter().any(|looked| same_path(looked, &path)) {
@@ -120,7 +135,7 @@ fn looked_for(home: &Path, env: &Environment, name: &str, shell: &[PathBuf]) -> 
         out.looked.push(path.clone());
         if os::engine_executable(&path) {
             if is_client(name, &path) {
-                let source = source.unwrap_or_else(|| source_of(&path, &path_dirs));
+                let source = source.unwrap_or_else(|| source_of(&path, &path_dirs, &carried));
                 out.found.push(Program { path, source });
             } else {
                 out.others.push(path);
@@ -138,7 +153,7 @@ fn looked_for(home: &Path, env: &Environment, name: &str, shell: &[PathBuf]) -> 
             }
         }
     };
-    for path in os::engine_candidates(home, env, name) {
+    for path in places {
         take(path, None, false);
     }
     // The folders Settings' discovery has always looked in.
@@ -199,7 +214,11 @@ fn manual_problem(name: &str, path: &Path) -> Option<(Problem, String)> {
             format!("{shown} is not a program this computer can run."),
         ));
     }
-    if !is_client(name, path) {
+    // Only a script under the name is known to be another program: the
+    // Antigravity IDE's launcher. A program under another name is not
+    // known to be anything, so nothing is said of it here; whether it
+    // answers `--version` is asked where versions are.
+    if !is_client(name, path) && is_script(path) {
         return Some((
             Problem::OtherProgram,
             format!("{shown} opens the Antigravity IDE. It is not the {name} command line."),
@@ -208,33 +227,24 @@ fn manual_problem(name: &str, path: &Path) -> Option<(Problem, String)> {
     None
 }
 
+/// Whether a program file is a script: `#!` at its start, or a Windows
+/// command file by its name.
+pub(super) fn is_script(path: &Path) -> bool {
+    let command_file = path.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
+    });
+    command_file || read_head(path, 2).is_some_and(|head| head == b"#!")
+}
+
 pub(super) fn same_path(a: &Path, b: &Path) -> bool {
     os::same_path(a, b)
 }
 
-/// Where a found program came from, by its path.
-pub(super) fn source_of(path: &Path, path_dirs: &[PathBuf]) -> Source {
-    let text = path.to_string_lossy().replace('\\', "/").to_lowercase();
-    // What a packaged app's own installer run left in the package's copy of
-    // AppData is a plain install, not part of that app.
-    let redirected = text.contains("/localcache/local/");
-    let in_app = [
-        ".app/",
-        "/appdata/local/programs/",
-        "/packages/",
-        "/windowsapps/",
-        "/program files",
-        "/claude/claude-code/",
-        "/claude-data/",
-        "/usr/share/",
-        "/usr/lib/",
-    ]
-    .iter()
-    .any(|part| text.contains(part))
-        || (text.starts_with("/opt/")
-            && !text.starts_with("/opt/homebrew/")
-            && !text.starts_with("/opt/local/"));
-    if in_app && !redirected {
+/// Where a found program came from, by the step that found it: a copy the
+/// host lists as carried inside an app, else a folder on `PATH`, else a
+/// folder installers are known to use. Nothing is read off the path's text.
+pub(super) fn source_of(path: &Path, path_dirs: &[PathBuf], carried: &[PathBuf]) -> Source {
+    if carried.iter().any(|copy| same_path(copy, path)) {
         return Source::App;
     }
     let on_path = path

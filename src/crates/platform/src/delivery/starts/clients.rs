@@ -16,8 +16,7 @@ impl SessionStarts {
     ) -> Result<StartReceipt> {
         let executable = self
             .config
-            .claude_executable
-            .as_ref()
+            .claude()
             .ok_or_else(|| Failure::Unavailable("Claude Code executable".into()))?;
         let mut arguments = Vec::new();
         if let Some(model) = &request.model {
@@ -29,7 +28,7 @@ impl SessionStarts {
         arguments.extend(["--bg".into(), "--".into(), request.text.clone()]);
         let output = self
             .runner
-            .run(&self.plan(executable, arguments, Some(folder), 30))?;
+            .run(&self.plan(&executable, arguments, Some(folder), 30))?;
         if output.timed_out {
             return Err(Failure::AcceptanceUncertain);
         }
