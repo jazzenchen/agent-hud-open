@@ -20,6 +20,7 @@ pub use agent_hud_agents::acp::standing;
 use agent_hud_agents::{acp::Mark, Agent, ALL};
 use agent_hud_core::requests::Requests;
 pub use cards::Cards;
+pub use own::AcpStatus;
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},

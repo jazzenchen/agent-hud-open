@@ -6,6 +6,7 @@ use crate::acp::AcpError;
 use crate::delivery::acp::{name, AcpDriver};
 use crate::delivery::models;
 use agent_hud_agents::acp::Asked;
+use agent_hud_core::l10n::tr;
 
 impl SessionStarts {
     /// The clients driven through their ACP servers, by the driver sends use
@@ -16,6 +17,27 @@ impl SessionStarts {
     }
     /// Whether a session of `provider` can start over ACP now: its command
     /// line and Agent HUD's ACP helper are there.
+    /// The receipt of a session started another way than through
+    /// `provider`'s ACP server, which says so, and why where that is known:
+    /// the session it starts can do less, and nobody chose that.
+    pub(super) fn without_acp(
+        &self,
+        provider: Provider,
+        receipt: Result<StartReceipt>,
+    ) -> Result<StartReceipt> {
+        let mut receipt = receipt?;
+        if receipt.state == "started" && receipt.reason.is_none() {
+            let why = self.acp.as_ref().and_then(|acp| acp.why_not(provider));
+            receipt.reason = Some(match why {
+                Some(why) => tr!(
+                    "Started without Antigravity's ACP server, so this session can't ask you to approve anything and takes no later messages. {{why}}",
+                    why = why
+                ),
+                None => tr!("Started without Antigravity's ACP server, so this session can't ask you to approve anything and takes no later messages."),
+            });
+        }
+        Ok(receipt)
+    }
     /// Whether `provider`'s server was refused as older than is driven, so
     /// that nothing went to it and another way may start the session.
     pub(super) fn acp_server_is_old(&self, provider: Provider) -> bool {

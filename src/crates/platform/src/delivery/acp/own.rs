@@ -5,6 +5,7 @@
 use super::{defined, name, AcpDriver};
 use crate::acp::AcpError;
 use crate::delivery::Provider;
+use agent_hud_core::l10n::tr;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
@@ -222,29 +223,64 @@ impl AcpDriver {
     /// older than is driven, its command line is not there, or Agent HUD's
     /// helper is not. None while it can.
     pub(crate) fn why_not(&self, provider: Provider) -> Option<String> {
-        let (_, acp) = self.driven(provider)?;
-        if let Some(version) = self.refused_as_old(provider) {
-            return Some(old(acp, &version));
-        }
-        match self.command(provider) {
-            None => Some(format!("{} was not found", acp.name)),
-            Some(_) => self.acp.off(),
-        }
+        let status = self.status(provider)?;
+        status.server.or(status.helper)
     }
 }
 
 /// That a server which named itself `version`, or not at all, is older
 /// than Agent HUD drives.
 fn old(acp: &agent_hud_agents::acp::Acp, version: &str) -> String {
-    let oldest = acp.oldest.unwrap_or_default();
+    let (name, oldest) = (acp.name, acp.oldest.unwrap_or_default());
     match version.is_empty() {
-        true => format!(
-            "{} did not say which version it is. Agent HUD drives {oldest} and later: update it, then try again.",
-            acp.name
+        true => tr!(
+            "{{name}} did not say which version it is. Agent HUD drives {{oldest}} and later: update it, then try again.",
+            name = name,
+            oldest = oldest
         ),
-        false => format!(
-            "{} {version} is older than {oldest}, the oldest Agent HUD drives: update it, then try again.",
-            acp.name
+        false => tr!(
+            "{{name}} {{version}} is older than {{oldest}}, the oldest Agent HUD drives: update it, then try again.",
+            name = name,
+            version = version,
+            oldest = oldest
         ),
+    }
+}
+
+/// Whether a client's ACP server can be driven now, and what it said of
+/// itself: for Settings, and for whoever must say why another way was
+/// taken.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AcpStatus {
+    /// Nothing stands in the way.
+    pub ready: bool,
+    /// Why Agent HUD's ACP helper cannot be used, where that is the
+    /// reason: this copy has none, has another version's, or it stopped.
+    pub helper: Option<String>,
+    /// Why the client's own server cannot be driven, where that is: its
+    /// command line was not found, or is older than is driven.
+    pub server: Option<String>,
+    /// What the server said of itself when it last started in this run.
+    pub about: Option<crate::acp::AgentAbout>,
+}
+
+impl AcpDriver {
+    /// How things stand with `provider`'s ACP server; none for a client
+    /// with no such server here.
+    pub fn status(&self, provider: Provider) -> Option<AcpStatus> {
+        let (agent, acp) = self.driven(provider)?;
+        let helper = self.acp.off();
+        let server = match (self.refused_as_old(provider), self.command(provider)) {
+            (Some(version), _) => Some(old(acp, &version)),
+            (None, None) => Some(tr!("{{name}} was not found", name = acp.name)),
+            (None, Some(_)) => None,
+        };
+        Some(AcpStatus {
+            ready: helper.is_none() && server.is_none(),
+            helper,
+            server,
+            about: self.acp.about(agent.id),
+        })
     }
 }

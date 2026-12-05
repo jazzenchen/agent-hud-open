@@ -188,7 +188,8 @@ impl SessionStarts {
                     return started;
                 }
             }
-            return self.start_antigravity_headless(folder, request);
+            let headless = self.start_antigravity_headless(folder, request);
+            return self.without_acp(Provider::Antigravity, headless);
         }
         match antigravity::start_cascade(folder, request) {
             Ok(receipt) => Ok(receipt),
