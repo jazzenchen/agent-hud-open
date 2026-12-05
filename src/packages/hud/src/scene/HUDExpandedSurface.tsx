@@ -257,7 +257,12 @@ export function HUDExpandedSurface({
                     frame={frame}
                     peek={peek}
                     open={open}
-                    active={cardVisible}
+                    // Simple mode mounts the outer card and content together on
+                    // reveal in `main` (skipping SurfaceContent's 120 ms inner
+                    // fade); keep Simple pre-warmed content ready at opacity 1
+                    // so reveal never adds a blank delay, while Notch still
+                    // defers its inner slide-in until `cardVisible`.
+                    active={config.mode === "notch" ? cardVisible : true}
                     reduceMotion={reduceMotion}
                     surfaceFlare={surfaceFlare}
                     light={light}
