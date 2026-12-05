@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Switch } from "@agent-hud/ui/components/switch";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentLogo } from "../AgentLogo";
+import { Collapsible } from "../SettingsPrimitives";
 import "./brands.css";
 
 export type Dot = "green" | "orange" | "gray";
@@ -105,22 +106,21 @@ export function BrandSplit({
   const list = (
     <div className="brand-list">
       {above}
-      <div className="settings-card brand-rows">{present.map(row)}</div>
-      {absent.length > 0 && (
-        <section className="settings-section">
-          <header className="settings-section-header">
-            <div>
-              <h2>{t("Not installed")}</h2>
-            </div>
-          </header>
-          <div className="settings-card brand-rows is-absent">
-            {absent.map(row)}
-          </div>
-        </section>
-      )}
-      <div className="settings-footnote">
-        {t("Agents not listed here yet are under Earlier settings.")}
+      <div className="settings-card brand-rows" data-guide="agents-list">
+        {present.map(row)}
       </div>
+      {absent.length > 0 && (
+        // Most agents are not on any one computer: folded, unless the page
+        // shown is one of theirs.
+        <Collapsible
+          key={absent.some((item) => item.id === shown) ? "open" : "closed"}
+          title={t("Not installed")}
+          summary={String(absent.length)}
+          defaultOpen={absent.some((item) => item.id === shown)}
+        >
+          <div className="brand-rows is-absent">{absent.map(row)}</div>
+        </Collapsible>
+      )}
     </div>
   );
   if (wide)

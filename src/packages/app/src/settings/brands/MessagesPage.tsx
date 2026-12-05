@@ -66,7 +66,9 @@ export function MessagesPage({
   const settings = snapshot.settings;
   const set = (key: string, value: unknown) =>
     action("set_setting", { key, value });
-  const rows = found.rows ?? [];
+  // An agent with no engine has nothing here: only its quota is read, and
+  // that is on the Quota page.
+  const rows = (found.rows ?? []).filter((row) => row.engines.length > 0);
   const items: BrandListItem[] = rows.map((row) => {
     const on = brandOn(snapshot, row);
     const failed = failedFittings(launch.check, row.id).length > 0;

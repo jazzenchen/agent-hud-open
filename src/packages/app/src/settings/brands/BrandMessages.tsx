@@ -135,6 +135,9 @@ export function BrandMessages({
         [...stuck].map(([what, why]) => (
           <Notice key={what}>{t("{{what}}: {{why}}", { what, why })}</Notice>
         ))}
+      {row.here && row.acp && !row.acp.ready && (
+        <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
+      )}
       <Section title={t("Engines")}>
         {row.engines.map((engine) => (
           <ClientLine
