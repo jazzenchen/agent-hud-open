@@ -109,7 +109,6 @@
   "Agent HUD's rewake hook waits in this session: it hands the message over at once as the next input, and an idle session starts a turn for it.": "Agent HUD 的喚醒回呼正在這個工作階段裡等候：它會立即把訊息交給工作階段，作為下一則輸入；工作階段空閒時會為它開始新的一輪。",
   "Agent messages are off; the user can turn them on in Settings → Agents.": "Agent 互發訊息已關閉，可在 設定 → Agent 裡開啟。",
   "Agent messages in flight": "Agent 互發訊息",
-  "Agent order": "Agent 順序",
   "Agent tools": "Agent 工具",
   "Agents": "Agent",
   "Agents can start DeepSeek Harness sessions": "Agent 可以新開 DeepSeek Harness 工作階段",
@@ -1867,5 +1866,8 @@
   "This source needs Quota reading set to {{level}}.": "此來源需要將「讀取額度」設為「{{level}}」。",
   "In place: {{things}}.": "已裝好：{{things}}。",
   "Move {{name}}: drag it, or press the up or down arrow": "移動{{name}}：拖動，或按上下方向鍵",
-  "Drag to reorder": "拖動以調整順序"
+  "Drag to reorder": "拖動以調整順序",
+  "Quota in the panel": "面板中的額度",
+  "Where each is read from": "各自從哪裡讀取",
+  "What the panel shows, and its order": "在「顯示」裡選擇顯示哪些額度和順序"
 }

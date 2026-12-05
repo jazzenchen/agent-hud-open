@@ -110,7 +110,6 @@
   "Agent HUD's rewake hook waits in this session: it hands the message over at once as the next input, and an idle session starts a turn for it.": "Agent HUD'un uyandırma hook'u bu oturumda bekliyor: mesajı hemen sonraki girdi olarak iletir, boştaki bir oturum da onun için bir tur başlatır.",
   "Agent messages are off; the user can turn them on in Settings → Agents.": "Ajan mesajları kapalı; kullanıcı bunları Ayarlar → Ajanlar'da açabilir.",
   "Agent messages in flight": "Yoldaki ajan mesajları",
-  "Agent order": "Ajan sırası",
   "Agent tools": "Ajan araçları",
   "Agents": "Ajanlar",
   "Agents can start DeepSeek Harness sessions": "Ajanlar DeepSeek Harness oturumları başlatabilir",
@@ -1902,5 +1901,8 @@
   "This source needs Quota reading set to {{level}}.": "Bu kaynak için “Kota okuma” ayarının “{{level}}” olması gerekir.",
   "In place: {{things}}.": "Kurulu: {{things}}.",
   "Move {{name}}: drag it, or press the up or down arrow": "{{name}} öğesini taşı: sürükleyin veya yukarı ya da aşağı ok tuşuna basın",
-  "Drag to reorder": "Sıralamak için sürükleyin"
+  "Drag to reorder": "Sıralamak için sürükleyin",
+  "Quota in the panel": "Paneldeki kotalar",
+  "Where each is read from": "Her birinin nereden okunduğu",
+  "What the panel shows, and its order": "Panelin ne gösterdiği ve sırası"
 }

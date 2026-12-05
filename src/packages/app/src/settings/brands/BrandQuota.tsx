@@ -1,11 +1,10 @@
 /* One agent's page under Quota, everything in the open: where its reading
- * comes from and how far Agent HUD may go to read it, its accounts apart or
- * as one, what the panel shows of each account and window, the APIs it
- * goes through, and more accounts or credentials to read. Nothing here
- * opens to show more; what the person need not decide is not on the page
- * (the block's place among the others, the order of its windows, the
- * models of the token chart). */
-import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
+ * comes from and how far Agent HUD may go to read it, the accounts read
+ * and through what, the APIs it goes through, and more accounts or
+ * credentials to read. This page is about the reading; what the panel
+ * shows of it and in what order is on the Display page, which is also what
+ * the HUD tools change. */
+import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import AccountHomes from "../AccountHomes";
 import AntigravityAccounts from "../AntigravityAccounts";
@@ -14,25 +13,18 @@ import { AgentRelays } from "../agents/AgentRelays";
 import { AgentWebSignIn } from "../agents/AgentWebSignIn";
 import { Connection } from "../agents/Connection";
 import { CopilotQuota } from "../agents/CopilotQuota";
-import { PanelBlocks } from "../agents/PanelBlocks";
 import type { QuotaItem } from "../agents/quota-rows";
 import { origin } from "../agents/QuotaList";
-import {
-  AccountOrigins,
-  QuotaAccounts,
-  QuotaSource,
-  ThirdPartyApis,
-} from "../agents/QuotaSources";
-import { mergedFrom } from "../agents/steps";
+import { QuotaSource, ThirdPartyApis } from "../agents/QuotaSources";
 import { usePerform } from "../agents/use-perform";
-import { Footnote, Notice } from "../SettingsPrimitives";
+import { LinkButton } from "../SettingsControls";
+import { useOpenSettingsPage } from "../SettingsNavigation";
+import { Notice, Row, Section } from "../SettingsPrimitives";
 
 export function BrandQuota({
   t,
   snapshot,
   action,
-  layout,
-  onLayout,
   item,
 }: {
   t: Translate;
@@ -41,17 +33,14 @@ export function BrandQuota({
     method: NativeMethod,
     params?: Record<string, unknown>,
   ) => Promise<unknown>;
-  layout: PanelLayout;
-  onLayout: (layout: PanelLayout) => Promise<unknown>;
   item: QuotaItem;
 }) {
   const { pending, perform } = usePerform();
   const source = item.source;
   const from = origin(t, snapshot, item);
-  const merged = item.accounts.some((account) => mergedFrom(snapshot, account));
-  // The agent's own reader says which way read each account; where it does
-  // not, what the accounts say of the clients that read them.
-  const told = item.accounts.some((account) => account.readFrom);
+  // Each account once: one read through several clients is one row.
+  const accounts = item.accounts.filter((account) => !account.mergedInto);
+  const openPage = useOpenSettingsPage();
   // The chosen source says why itself, under its menu.
   const sources = source.accountStatus?.quotaSources;
   const sourceSays = sources?.ways.some(
@@ -88,29 +77,38 @@ export function BrandQuota({
             perform={perform}
             pending={pending}
           />
-          <AccountOrigins t={t} item={item} />
-          {!told && from && (
-            <Footnote>
-              {merged
-                ? t("Read through {{source}}, as one account.", {
-                    source: from,
-                  })
-                : t("Read through {{source}}.", { source: from })}
-            </Footnote>
-          )}
         </div>
-        <QuotaAccounts {...shared} flat />
-        {item.block && (
-          <PanelBlocks
-            t={t}
-            snapshot={snapshot}
-            source={source}
-            layout={layout}
-            onLayout={onLayout}
-            perform={perform}
-            pending={pending}
-            own={false}
-          />
+        {accounts.length > 0 && (
+          <Section
+            title={t("Accounts")}
+            action={
+              openPage &&
+              item.block && (
+                <LinkButton onClick={() => openPage("display")}>
+                  {t("What the panel shows, and its order")}
+                </LinkButton>
+              )
+            }
+          >
+            {accounts.map((account) => (
+              <Row
+                key={account.id}
+                title={account.name ?? account.label ?? account.id}
+                subtitle={[
+                  account.planLabel ?? account.plan,
+                  account.readFrom
+                    ? t("Read through {{source}}.", {
+                        source: account.readFrom.name,
+                      })
+                    : from
+                      ? t("Read through {{source}}.", { source: from })
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+            ))}
+          </Section>
         )}
         <ThirdPartyApis t={t} snapshot={snapshot} item={item} />
         {!source.thirdPartyApis && (

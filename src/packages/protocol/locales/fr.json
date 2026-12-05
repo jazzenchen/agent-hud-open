@@ -111,7 +111,6 @@
   "Agent HUD's rewake hook waits in this session: it hands the message over at once as the next input, and an idle session starts a turn for it.": "Le hook de réveil d’Agent HUD attend dans cette session : il transmet immédiatement le message comme prochaine entrée, et une session inactive démarre un tour pour lui.",
   "Agent messages are off; the user can turn them on in Settings → Agents.": "Les messages entre agents sont désactivés ; l’utilisateur peut les activer dans Réglages → Agents.",
   "Agent messages in flight": "Messages entre agents en transit",
-  "Agent order": "Ordre des agents",
   "Agent tools": "Outils des agents",
   "Agents": "Agents",
   "Agents can start DeepSeek Harness sessions": "Les agents peuvent démarrer des sessions DeepSeek Harness",
@@ -1936,5 +1935,8 @@
   "This source needs Quota reading set to {{level}}.": "Cette source demande que « Lecture du quota » soit réglé sur « {{level}} ».",
   "In place: {{things}}.": "En place : {{things}}.",
   "Move {{name}}: drag it, or press the up or down arrow": "Déplacer {{name}} : faites glisser, ou appuyez sur la flèche haut ou bas",
-  "Drag to reorder": "Faites glisser pour réordonner"
+  "Drag to reorder": "Faites glisser pour réordonner",
+  "Quota in the panel": "Quotas dans le panneau",
+  "Where each is read from": "D’où chacun est lu",
+  "What the panel shows, and its order": "Ce que le panneau affiche, et dans quel ordre"
 }

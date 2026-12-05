@@ -109,7 +109,6 @@
   "Agent HUD's rewake hook waits in this session: it hands the message over at once as the next input, and an idle session starts a turn for it.": "このセッションでは Agent HUD の再ウェイクフックが待機しています。メッセージをすぐに次の入力として渡し、アイドル状態のセッションではそのためにターンを開始します。",
   "Agent messages are off; the user can turn them on in Settings → Agents.": "エージェント間のメッセージはオフです。ユーザーは「設定 → エージェント」でオンにできます。",
   "Agent messages in flight": "エージェント間のメッセージ",
-  "Agent order": "エージェントの順序",
   "Agent tools": "エージェントツール",
   "Agents": "エージェント",
   "Agents can start DeepSeek Harness sessions": "エージェントが DeepSeek Harness のセッションを開始できます",
@@ -1867,5 +1866,8 @@
   "This source needs Quota reading set to {{level}}.": "この読み取り元を使うには、「使用上限の読み取り」を「{{level}}」に設定する必要があります。",
   "In place: {{things}}.": "導入済み：{{things}}。",
   "Move {{name}}: drag it, or press the up or down arrow": "{{name}}を移動：ドラッグするか、上下の矢印キーを押します",
-  "Drag to reorder": "ドラッグして並べ替え"
+  "Drag to reorder": "ドラッグして並べ替え",
+  "Quota in the panel": "パネルに表示する使用上限",
+  "Where each is read from": "それぞれの読み取り元",
+  "What the panel shows, and its order": "パネルに表示する項目と順序"
 }
