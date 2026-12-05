@@ -135,8 +135,14 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
    * `resolveAgent` and `agents.get` are the two known DSH entry points, and
    * neither requires an existing same-model session.
    */
+  // A Harness whose sessions turned out to have no selector (Windows,
+  // 2026-12-06: `resolveAgent` is there, the agent's `model.select` is not):
+  // known only once a session was made for it, and remembered while this
+  // Harness runs, so that no second empty session is made.
+  let selectorMissing = false;
   const hasSessionSelector = () => {
     const controller = service("sessionController");
+    if (selectorMissing) return false;
     return (
       typeof controller?.resolveAgent === "function" ||
       typeof service("agents")?.get === "function"
@@ -155,8 +161,10 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
   };
   const selectSession = async (sessionId, chosen) => {
     const agent = await resolveAgent(sessionId);
-    if (typeof agent?.model?.select !== "function")
+    if (typeof agent?.model?.select !== "function") {
+      selectorMissing = true;
       throw new Error("This DeepSeek Harness exposes no session-only model selector");
+    }
     agent.model.select(chosen);
   };
   /**
