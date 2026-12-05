@@ -63,11 +63,13 @@ pub fn agent_of(client: &str) -> &str {
 /// starts a session. None for an agent with no brand yet.
 pub fn takes_the_persons_words(agent: &str) -> Option<bool> {
     let brand = model::by_id(agent)?;
-    Some(
-        [Can::TurnEnd, Can::Idle, Can::Start]
-            .iter()
-            .all(|can| brand.can_on(*can, OS)),
-    )
+    // Kimi Code's KAP server is left out: whether the person's own window
+    // wakes and starts Kimi Code through it is not decided (it never did).
+    let does = |can: &Can| {
+        let mut ways = brand.engines.iter().flat_map(|engine| engine.ways(*can));
+        ways.any(|way| way.runs_on(OS) && way.means != model::Means::Kap)
+    };
+    Some([Can::TurnEnd, Can::Idle, Can::Start].iter().all(does))
 }
 
 /// Whether a phone may continue `agent`'s sessions, by its brand: one whose

@@ -1,7 +1,8 @@
-//! The route the person turned on for an agent (agents `access::route`), and
-//! what Settings shows of it. The choice is saved through `set_agent_route`
-//! alone, which the host calls only for its Settings window: `set_setting`
-//! refuses its key, and so do the agents' tools and imported preferences.
+//! The switches the person turned on for an agent's ways (agents `brand`),
+//! the routes the rules name that follow from them, and the paths the
+//! person wrote for a client. Each is saved through its own action alone,
+//! which the host calls only for its Settings window: `set_setting` refuses
+//! their keys, and so do the agents' tools and imported preferences.
 use super::*;
 use agent_hud_agents::access::{route, Why};
 
@@ -10,49 +11,9 @@ pub const PROGRAM_PATHS: &str = "programPaths";
 pub const APPLICATION_PATHS: &str = "applicationPaths";
 
 impl crate::AgentHudCore {
-    /// The routes the saved choices turn on.
+    /// The routes on, by the saved switches (agents `access::route`).
     pub fn agent_routes(&self) -> Vec<&'static route::Route> {
-        route::on_with(
-            &self.settings[route::SETTING],
-            &self.settings[agent_hud_agents::brand::SWITCHES],
-        )
-    }
-
-    /// Puts `agent` on `route`, whose notice the person read and agreed to
-    /// at version `notice`, or turns its route off without one.
-    pub fn set_agent_route(
-        &mut self,
-        agent: &str,
-        route: Option<&str>,
-        notice: Option<u64>,
-    ) -> Result<(), String> {
-        self.reload_preferences()?;
-        let next = route::choose(&self.settings[route::SETTING], agent, route, notice)?;
-        let previous = std::mem::replace(&mut self.settings[route::SETTING], next);
-        if let Err(error) = self.save() {
-            self.settings[route::SETTING] = previous;
-            return Err(error);
-        }
-        Ok(())
-    }
-
-    /// Turns one of `agent`'s routes on, at the notice the person read and
-    /// agreed to (`notice`), or off, its other routes staying as they are.
-    pub fn turn_agent_route(
-        &mut self,
-        agent: &str,
-        route: &str,
-        on: bool,
-        notice: Option<u64>,
-    ) -> Result<(), String> {
-        self.reload_preferences()?;
-        let next = route::turn(&self.settings[route::SETTING], agent, route, on, notice)?;
-        let previous = std::mem::replace(&mut self.settings[route::SETTING], next);
-        if let Err(error) = self.save() {
-            self.settings[route::SETTING] = previous;
-            return Err(error);
-        }
-        Ok(())
+        route::on_with(&self.settings[agent_hud_agents::brand::SWITCHES])
     }
 
     /// The switches the person turned on (agents `brand::SWITCHES`): an
@@ -168,43 +129,6 @@ impl crate::AgentHudCore {
         Ok(())
     }
 
-    /// What Settings shows of `agent`'s routes; none where it has no choice.
-    pub(crate) fn route_row(&self, agent: &str) -> Option<Value> {
-        // An agent with a brand has switches of its own and no routes to
-        // choose between.
-        if agent_hud_agents::brand::by_id(agent).is_some() {
-            return None;
-        }
-        let setting = &self.settings[route::SETTING];
-        let language = agent_hud_l10n::current();
-        let choices = route::offered(agent)
-            .map(|route| {
-                json!({
-                    "id": route.id,
-                    "name": (route.name)(language),
-                    "recommended": route.recommended,
-                    "summary": (route.summary)(),
-                })
-            })
-            .collect::<Vec<_>>();
-        let on = self.agent_routes();
-        let on = on.iter().filter(|route| route.agent == agent);
-        let on: Vec<_> = on.map(|route| route.id).collect();
-        let outdated = route::outdated(setting, agent);
-        let outdated: Vec<_> = outdated.iter().map(|route| route.id).collect();
-        (!choices.is_empty()).then(|| {
-            json!({
-                "choices": choices,
-                // The first one on, and every one: several can be.
-                "on": on.first(),
-                "onAll": on,
-                // Off since its notice changed, until the new one is agreed to.
-                "outdated": outdated.first(),
-                "outdatedAll": outdated,
-            })
-        })
-    }
-
     /// Why each feature `client` could have is closed, as its switch says
     /// when it is clicked.
     pub(crate) fn closed_feature_reasons(&self, client: &str) -> Value {
@@ -243,18 +167,14 @@ mod tests {
         AgentHudCore::new(vec![], home.to_owned())
     }
 
-    /// Antigravity's command line is on from the start; its language server
-    /// only once its switch is turned on, and that is kept.
+    /// Antigravity's command line and Kimi Code's KAP server are on from
+    /// the start; the language server only once its switch is turned on,
+    /// and that is kept.
     #[test]
     fn antigravitys_language_server_follows_its_one_switch() {
         let home = tempfile::tempdir().unwrap();
         let mut open = core(home.path());
         assert_eq!(open.agent_routes(), [&AGY, &KAP]);
-        // Its brand has switches, and no routes to choose between.
-        assert!(open.route_row("antigravity").is_none());
-        assert!(open
-            .set_agent_route("antigravity", Some("agy"), Some(0))
-            .is_err());
         open.set_agent_switch(SERVICE, true).unwrap();
         assert_eq!(open.agent_routes(), [&AGY, &LANGUAGE_SERVER, &KAP]);
         let mut reopened = core(home.path());
@@ -290,20 +210,5 @@ mod tests {
             assert!(open.apply_setting(key, &value).is_err(), "{key}");
         }
         assert_eq!(open.agent_routes(), [&AGY, &KAP]);
-    }
-
-    /// Kimi Code's KAP route is on with nothing saved, and turned off it
-    /// stays off.
-    #[test]
-    fn kimis_route_is_on_until_turned_off() {
-        let home = tempfile::tempdir().unwrap();
-        let mut open = core(home.path());
-        assert!(open.agent_routes().contains(&&KAP));
-        assert_eq!(open.route_row("kimi").unwrap()["on"], "kap");
-        open.set_agent_route("kimi", None, None).unwrap();
-        let reopened = core(home.path());
-        assert_eq!(reopened.agent_routes(), [&AGY]);
-        assert_eq!(reopened.route_row("kimi").unwrap()["on"], Value::Null);
-        assert_eq!(reopened.route_row("kimi").unwrap()["outdated"], Value::Null);
     }
 }

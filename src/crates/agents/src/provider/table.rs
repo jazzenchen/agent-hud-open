@@ -9,7 +9,6 @@ use super::Can::*;
 use super::Kind::*;
 use super::{Built, Can, Channel, Client, Kind, Means, Needs, Provider, Sessions, Side, POSIX};
 use crate::account::QuotaReading::Full;
-use crate::kimi::kap::KAP;
 
 const fn live(means: Means, can: &'static [Can], needs: &'static [Needs]) -> Channel {
     Channel {
@@ -17,15 +16,6 @@ const fn live(means: Means, can: &'static [Can], needs: &'static [Needs]) -> Cha
         can,
         needs,
         built: Built::Live,
-        own: false,
-    }
-}
-const fn defined(means: Means, can: &'static [Can], needs: &'static [Needs]) -> Channel {
-    Channel {
-        means,
-        can,
-        needs,
-        built: Built::Defined,
         own: false,
     }
 }
@@ -58,7 +48,6 @@ pub static ALL: &[&Provider] = &[
     &WORKBUDDY,
     &QWEN,
     &OPENCODE,
-    &KIMI,
     &PI,
     &QODER,
     &QODER_CN,
@@ -99,36 +88,6 @@ static OBSERVER_RECORDS: Channel = live(Means::Observer, &[Read], &[]);
 static OBSERVER_MAILBOX: Channel = live(Means::Observer, &[TurnEnd, Idle, Read], &[]);
 /// A run of the command line that starts a session.
 static RUN_STARTS: Channel = live(Means::Run, &[Start], &[]);
-
-// ---- Kimi Code -----------------------------------------------------------
-
-mod kimi {
-    use super::*;
-    /// Its KAP server, which the desktop app or `kimi web` runs and which
-    /// serves every session of either: into an idle one, and a new one.
-    pub static KAP_SERVER: Channel = live(Means::Kap, &[Idle, Start], &[Needs::Allowed(&KAP)]);
-    /// Its ACP server. Built, and passed over wherever KAP is wired in,
-    /// which is everywhere the app runs (`Provider::over_kap`).
-    pub static ACP: Channel = defined(Means::Acp, &[Idle, Start, StartModel], &[Needs::Os(POSIX)]);
-}
-static KIMI: Provider = Provider {
-    id: "kimi",
-    name: "Kimi",
-    clients: &[
-        client(Desktop, "kimi-desktop", "Kimi Code Desktop", &[&kimi::KAP_SERVER, &HOOKS_STOP, &FILES]),
-        client(Cli, "kimi", "Kimi Code CLI", &[&kimi::KAP_SERVER, &kimi::ACP, &HOOKS_STOP, &FILES]),
-    ],
-    sessions: Sessions::Shared,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["kimi"],
-        sources: &[
-            Source::client(Cli, WeAsk, Full, "Kimi Code's saved credentials"),
-            Source::credentials("Kimi keys in the environment and in Claude Code's, OpenCode's and Pi's configuration"),
-            Source::person("a Kimi key saved in Agent HUD"),
-        ],
-    }),
-};
 
 // ---- Qoder, in three editions ---------------------------------------------
 

@@ -27,33 +27,9 @@ pub const ANTIGRAVITY_IDE: &str = "antigravity-ide";
 pub const ANTIGRAVITY_CLI: &str = "antigravity-cli";
 pub const KIMI_DESKTOP: &str = "kimi-desktop";
 
-// Both keep their sessions in `.kimi-code`, which says nothing of either.
-static KIMI_CLI_FOUND: Discovery = Discovery {
-    commands: &["kimi"],
-    ..Discovery::NONE
-};
-/// Known on macOS only: no app's name to look for elsewhere.
-static KIMI_DESKTOP_FOUND: Discovery = Discovery {
-    bundles: &[crate::kimi::process::DESKTOP_BUNDLE],
-    ..Discovery::NONE
-};
-
-/// The agents split into clients that have no brand yet, each agent's own
-/// id first. One with a brand is split into its brand's engines (`all`).
-static REST: &[&[Client]] = &[&[
-    Client {
-        id: "kimi",
-        name: "Kimi Code CLI",
-        agent: "kimi",
-        discovery: &KIMI_CLI_FOUND,
-    },
-    Client {
-        id: KIMI_DESKTOP,
-        name: "Kimi Code Desktop",
-        agent: "kimi",
-        discovery: &KIMI_DESKTOP_FOUND,
-    },
-]];
+/// The agents split into clients that have no brand yet: none is left.
+/// One with a brand is split into its brand's engines (`all`).
+static REST: &[&[Client]] = &[];
 
 /// Every agent that is split into clients, each agent's own id first: a
 /// brand's engines where it has several, then the rest.

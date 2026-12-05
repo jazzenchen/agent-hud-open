@@ -291,15 +291,7 @@ mod tests {
     /// agent whose IDE and command line share an id gets each its own.
     #[test]
     fn a_line_of_the_record_is_its_clients() {
-        let record = [
-            install("kimi", Kind::Cli, Some("1.0.0")),
-            install("qoder", Kind::Ide, None),
-        ];
-        let rows = rows(&record, Os::MacOs, &|_| false, &|_| false);
-        let kimi = of(rows, "kimi");
-        let here: Vec<_> = kimi.clients.iter().map(|c| (c.kind, c.here)).collect();
-        assert_eq!(here, [(Kind::Desktop, false), (Kind::Cli, true)]);
-        assert!(kimi.talks);
+        let record = [install("qoder", Kind::Ide, None)];
         let qoder = of(
             super::rows(&record, Os::MacOs, &|_| false, &|_| false),
             "qoder",
@@ -325,13 +317,17 @@ mod tests {
     fn only_found_lines_are_installations() {
         let mut missing = install("qoder", Kind::Cli, None);
         missing.found = false;
-        let mut carried = install("kimi", Kind::Cli, Some("2.1.0"));
+        let mut carried = install("qoder-cn", Kind::Cli, Some("2.1.0"));
         carried.source = Some(Source::App);
         let rows = rows(&[missing, carried], Os::MacOs, &|_| false, &|_| false);
         let absent = &rows.iter().find(|row| row.id == "qoder").unwrap().clients;
         assert!(absent.iter().all(|client| !client.here));
-        let kimi = &rows.iter().find(|row| row.id == "kimi").unwrap().clients[1];
-        let source = kimi.install.as_ref().and_then(|install| install.source);
-        assert_eq!((kimi.here, source), (true, Some(Source::App)));
+        let other = &rows
+            .iter()
+            .find(|row| row.id == "qoder-cn")
+            .unwrap()
+            .clients[1];
+        let source = other.install.as_ref().and_then(|install| install.source);
+        assert_eq!((other.here, source), (true, Some(Source::App)));
     }
 }

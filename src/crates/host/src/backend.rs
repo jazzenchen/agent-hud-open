@@ -101,17 +101,6 @@ impl Backend {
         }
     }
 
-    /// The route the person chose in Settings (`Runtime::set_agent_route`).
-    pub(crate) fn set_agent_route(
-        &mut self,
-        app: &tauri::AppHandle,
-        params: &Value,
-    ) -> Result<Value, String> {
-        let result = self.runtime.set_agent_route(params)?;
-        self.install_snapshot(app, result);
-        Ok(serde_json::json!({"accepted":true}))
-    }
-
     /// A brand's switch the person turned in Settings
     /// (`Runtime::set_agent_switch`).
     pub(crate) fn set_agent_switch(

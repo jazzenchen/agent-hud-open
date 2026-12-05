@@ -24,18 +24,20 @@ fn only_settings_turns_a_switch_on_and_every_check_follows_it() {
     let home = tempfile::tempdir().unwrap();
     let data = home.path().join("app-data");
     let mut runtime = Runtime::with_sources(Vec::new(), data.clone()).unwrap();
-    let program = json!({"agent": "antigravity", "route": "agy"});
-    let program = runtime.request("agent_route_program", program).unwrap();
-    assert_eq!(program["name"], "agy");
-    assert!(program["install"].as_str().unwrap().starts_with("https://"));
-    // That answer goes to every transport and never says where. Settings on
-    // this computer gets the install record's line: where agy was found, or
-    // every place looked at.
-    assert!(program.get("path").is_none() && program.get("looked").is_none());
+    // Where agy is names the person's folders: no request says it, and
+    // Settings on this computer gets the install record's line, with where
+    // it was found or every place looked at.
     let asked = json!({"agent": "antigravity", "route": "agy"});
-    let detail = || agent_hud_runtime::agent_route_program_detail(&asked).unwrap();
-    assert_eq!(detail()["client"], "antigravity-cli");
-    assert_eq!(detail()["found"], program["found"]);
+    assert!(runtime
+        .request("agent_route_program", asked.clone())
+        .is_err());
+    assert!(runtime.request("agent_route_notice", asked).is_err());
+    let detail = || {
+        let record = agent_hud_runtime::client_installs(&json!({})).unwrap();
+        let mut lines = record.as_array().unwrap().iter();
+        let agy = |line: &&Value| line["client"] == "antigravity-cli" && line["surface"] == "cli";
+        lines.find(agy).unwrap().clone()
+    };
     if detail()["found"] == true {
         assert!(detail()["path"].is_string() && detail()["source"].is_string());
     } else {
@@ -84,10 +86,6 @@ fn only_settings_turns_a_switch_on_and_every_check_follows_it() {
     let setting = json!({"key": "agentSwitches", "value": saved});
     assert!(runtime.request("set_setting", setting).is_err());
     assert!(!open(Use::LocalService));
-    // Nor is there a route left to choose for it.
-    let route = json!({"agent": "antigravity", "route": "languageServer", "notice": 0});
-    assert!(runtime.set_agent_route(&route).is_err());
-
     // Settings' own action does, at once.
     let snapshot = runtime.set_agent_switch(&on).unwrap();
     assert_eq!(snapshot["settings"]["agentSwitches"][SERVICE], true);

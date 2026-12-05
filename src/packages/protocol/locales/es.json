@@ -447,7 +447,6 @@
   "To see its quota, connect the Antigravity CLI or turn on a route to Antigravity in Settings → Agents.": "Para ver la cuota, conecta la CLI de Antigravity o activa una vía de conexión con Antigravity en Ajustes → Agentes.",
   "To see its quota, turn on a route to Antigravity in Settings → Agents.": "Para ver la cuota, activa una vía de conexión con Antigravity en Ajustes → Agentes.",
   "Use {{agent}} through {{route}}?": "¿Usar {{agent}} a través de {{route}}?",
-  "What this route does": "Qué hace esta vía",
   "{{client}} is off until the user turns on a route to it in Agent HUD (Settings → Agents → {{client}} → Route), which explains its risks first.": "{{client}} está desactivado hasta que el usuario active una vía de conexión en Agent HUD (Ajustes → Agentes → {{client}} → Vía de conexión). Antes se explican los riesgos.",
   "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "Las condiciones de {{client}} limitan el uso automatizado y su documentación no indica si otros agentes pueden iniciar sesiones de esta forma. Agent HUD lo ha desactivado por ahora.",
   "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "Las condiciones de {{client}} limitan el uso automatizado y su documentación no indica si otros agentes pueden reactivar una sesión de esta forma. Agent HUD lo ha desactivado por ahora. Los mensajes se siguen entregando cuando termina un turno.",
@@ -1682,14 +1681,6 @@
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "Los agentes interrumpen el turno en curso de otras sesiones sin preguntarte, para corregir el trabajo.",
   "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "Cada mensaje entra directamente en un turno en curso de Codex o DeepSeek Harness.",
   "Off. The notice for {{route}} has changed. Turn it on again to read the new one.": "Desactivado. El aviso de {{route}} ha cambiado. Actívalo de nuevo para leer el nuevo.",
-  "Agents can message idle Kimi Code sessions and start new ones, through the Kimi Code app or kimi web you have open.": "Los agentes pueden enviar mensajes a sesiones inactivas de Kimi Code e iniciar otras nuevas, a través de la app de Kimi Code o de kimi web que tengas abiertas.",
-  "What Kimi says": "Lo que dice Kimi",
-  "Kimi documents KAP as the way for other agents, such as Claude Code and Codex, to work with your local Kimi Code.": "Kimi documenta KAP como la forma en que otros agentes, como Claude Code y Codex, trabajan con tu Kimi Code local.",
-  "Kimi Code: working with other agents": "Kimi Code: trabajar con otros agentes",
-  "Kimi Code subscriptions are for personal interactive use. Kimi does not say whether turns another of your agents starts count as that.": "Las suscripciones de Kimi Code son para uso personal e interactivo. Kimi no dice si cuentan como tal los turnos que inicia otro de tus agentes.",
-  "Kimi Code community guidelines": "Normas de la comunidad de Kimi Code",
-  "When an agent sends a message to an idle Kimi Code session, or asks for a new one, Agent HUD hands it to the Kimi Code desktop app or kimi web you have open, using the key Kimi keeps on this computer. The turn shows in your Kimi Code window, and Kimi asks you there for any approval.": "Cuando un agente envía un mensaje a una sesión inactiva de Kimi Code, o pide una nueva, Agent HUD se lo entrega a la app de escritorio de Kimi Code o a kimi web que tengas abiertas, con la clave que Kimi guarda en este equipo. El turno aparece en tu ventana de Kimi Code, y Kimi te pide allí cualquier aprobación.",
-  "Agent HUD never starts Kimi Code for this. With neither open, a message waits for the session's next turn to end, as it does with this route off.": "Agent HUD nunca inicia Kimi Code para esto. Si ninguno está abierto, el mensaje espera a que termine el siguiente turno de la sesión, como con esta ruta desactivada.",
   "Kimi Code's KAP server": "Servidor KAP de Kimi Code",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "Agent HUD solo despierta una sesión inactiva de {{client}} cuando el usuario activa {{route}} en Agent HUD (Ajustes → Agentes → {{client}}), que antes explica sus riesgos. Los mensajes siguen entrando al terminar un turno.",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.": "Agent HUD solo inicia sesiones de {{client}} cuando el usuario activa {{route}} en Agent HUD (Ajustes → Agentes → {{client}}), que antes explica sus riesgos.",
@@ -1884,5 +1875,7 @@
   "Not read. Allow reading it on the API page.": "No se ha leído. Permite leerla en la página API.",
   "The APIs and relays your agents go through, and their balances.": "Las API y relés por los que pasan tus agentes, y sus saldos.",
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "Activa una API para leer su saldo con su propia clave. La clave se queda en este ordenador y solo se envía a esa API.",
-  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "Los saldos se leen con la clave de cada API. La clave se queda en este ordenador y solo se envía a esa API."
+  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "Los saldos se leen con la clave de cada API. La clave se queda en este ordenador y solo se envía a esa API.",
+  "Let other agents message Kimi Code": "Permitir que otros agentes envíen mensajes a Kimi Code",
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi documenta KAP para que otros agentes trabajen con tu Kimi Code y reserva las suscripciones al uso personal interactivo. No dice si esto cuenta como tal."
 }

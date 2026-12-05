@@ -446,7 +446,6 @@
   "To see its quota, connect the Antigravity CLI or turn on a route to Antigravity in Settings → Agents.": "如需查看额度，请在设置 → 智能体中连接 Antigravity CLI，或开启 Antigravity 的一种连接方式。",
   "To see its quota, turn on a route to Antigravity in Settings → Agents.": "如需查看额度，请在设置 → 智能体中开启 Antigravity 的一种连接方式。",
   "Use {{agent}} through {{route}}?": "通过 {{route}} 使用 {{agent}}？",
-  "What this route does": "此方式的功能",
   "{{client}} is off until the user turns on a route to it in Agent HUD (Settings → Agents → {{client}} → Route), which explains its risks first.": "{{client}} 已关闭，需由用户在 Agent HUD 的设置 → 智能体 → {{client}} → 连接方式中开启，开启前会先说明风险。",
   "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "{{client}} 的条款限制自动化使用，文档也没说明其他智能体能否这样新开会话，因此 Agent HUD 暂时关闭此功能。",
   "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "{{client}} 的条款限制自动化使用，文档也没说明其他智能体能否这样唤醒会话，因此 Agent HUD 暂时关闭此功能。每轮结束时仍可接收消息。",
@@ -1648,14 +1647,6 @@
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "智能体会不经询问打断其他会话正在进行的这一轮，用来纠正手上的工作。",
   "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "每条消息都直接插进 Codex 或 DeepSeek Harness 正在进行的这一轮。",
   "Off. The notice for {{route}} has changed. Turn it on again to read the new one.": "已关闭。{{route}} 的说明已更新，请重新打开以阅读新说明。",
-  "Agents can message idle Kimi Code sessions and start new ones, through the Kimi Code app or kimi web you have open.": "其他 agent 可以通过你已打开的 Kimi Code 应用或 kimi web，给空闲的 Kimi Code 会话发消息，也可以新开会话。",
-  "What Kimi says": "Kimi 的说法",
-  "Kimi documents KAP as the way for other agents, such as Claude Code and Codex, to work with your local Kimi Code.": "Kimi 在文档中把 KAP 列为其他 agent（如 Claude Code 和 Codex）与你本机 Kimi Code 协作的方式。",
-  "Kimi Code: working with other agents": "Kimi Code：与其他 agent 协作",
-  "Kimi Code subscriptions are for personal interactive use. Kimi does not say whether turns another of your agents starts count as that.": "Kimi Code 订阅仅供个人交互使用。Kimi 没有说明由你的其他 agent 发起的对话轮次是否算在内。",
-  "Kimi Code community guidelines": "Kimi Code 社区准则",
-  "When an agent sends a message to an idle Kimi Code session, or asks for a new one, Agent HUD hands it to the Kimi Code desktop app or kimi web you have open, using the key Kimi keeps on this computer. The turn shows in your Kimi Code window, and Kimi asks you there for any approval.": "当 agent 给空闲的 Kimi Code 会话发消息，或请求新开会话时，Agent HUD 会用 Kimi 保存在这台电脑上的密钥，把它交给你已打开的 Kimi Code 桌面版或 kimi web。这一轮会显示在你的 Kimi Code 窗口里，需要审批时 Kimi 会在那里问你。",
-  "Agent HUD never starts Kimi Code for this. With neither open, a message waits for the session's next turn to end, as it does with this route off.": "Agent HUD 不会为此启动 Kimi Code。两者都没打开时，消息会等到该会话下一轮结束，和关闭此路线时一样。",
   "Kimi Code's KAP server": "Kimi Code 的 KAP 服务",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "只有在用户于 Agent HUD 中打开 {{route}}（设置 → Agent → {{client}}）后，Agent HUD 才会唤醒空闲的 {{client}} 会话；打开前会先说明风险。消息仍会在一轮结束时送达。",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.": "只有在用户于 Agent HUD 中打开 {{route}}（设置 → Agent → {{client}}）后，Agent HUD 才会新开 {{client}} 会话；打开前会先说明风险。",
@@ -1849,5 +1840,7 @@
   "Not read. Allow reading it on the API page.": "未读取。可在“API”页面允许读取。",
   "The APIs and relays your agents go through, and their balances.": "智能体经过的 API 和中转站，以及它们的余额。",
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "打开开关即用这个 API 自己的 Key 读取余额。Key 只留在本机，只发给这个 API。",
-  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "余额用各个 API 自己的 Key 读取。Key 只留在本机，只发给这个 API。"
+  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "余额用各个 API 自己的 Key 读取。Key 只留在本机，只发给这个 API。",
+  "Let other agents message Kimi Code": "允许其他智能体给 Kimi Code 发消息",
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi 的文档写明其他智能体可以通过 KAP 与本机的 Kimi Code 协作，同时规定订阅只限本人交互使用；没有说这种用法算不算。"
 }

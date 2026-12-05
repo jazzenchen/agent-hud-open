@@ -12,11 +12,6 @@ pub static AGY: Route = Route {
     agent: super::AGENT.id,
     id: "agy",
     name: |_| "agy".to_owned(),
-    recommended: true,
-    on_by_default: true,
-    version: 0,
-    summary: String::new,
-    notice: Vec::new,
 };
 
 /// The language server its apps run on this computer.
@@ -24,9 +19,4 @@ pub static LANGUAGE_SERVER: Route = Route {
     agent: super::AGENT.id,
     id: "languageServer",
     name: |language| tr_in(language, "Antigravity's local language server"),
-    recommended: false,
-    on_by_default: false,
-    version: 0,
-    summary: String::new,
-    notice: Vec::new,
 };

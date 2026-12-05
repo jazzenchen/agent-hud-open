@@ -92,7 +92,7 @@ impl Provider {
         };
         match (self, client) {
             //                               turn ends  steer  model  starts  idle
-            (Self::Claude | Self::Codex | Self::Antigravity | Self::DeepSeek, _) => {
+            (Self::Claude | Self::Codex | Self::Antigravity | Self::DeepSeek | Self::Kimi, _) => {
                 unreachable!("read from its brand")
             }
             (Self::Cursor, _)            => row(StopHook, false, false, Nobody, Nothing),
@@ -101,8 +101,6 @@ impl Provider {
             (Self::ZCode, _)             => row(StopHook, false, false, Nobody, Nothing),
             (Self::Qoder, Client::Cli)   => row(StopHook, false, false, Nobody, Rewake),
             (Self::Qoder, Client::Other) => row(StopHook, false, false, Nobody, Nothing),
-            (Self::Kimi, Client::Cli)    => row(StopHook, false, false, Agents, Acp),
-            (Self::Kimi, Client::Other)  => row(StopHook, false, false, Nobody, Nothing),
             (Self::Pi, _)                => row(Observer, false, false, Person, Same),
             (Self::OpenCode, _)          => row(Observer, false, false, Person, Same),
         }
@@ -118,7 +116,11 @@ impl Provider {
     /// serve the command line's sessions too. Kimi is then never driven over
     /// ACP.
     pub fn over_kap(self) -> bool {
-        self == Self::Kimi
+        use agent_hud_agents::brand::{by_id, Means};
+        by_id(self.as_str()).is_some_and(|brand| {
+            let mut ways = brand.engines.iter().flat_map(|engine| engine.ways.iter());
+            ways.any(|way| way.means == Means::Kap)
+        })
     }
     /// Whether the session takes a message through Agent HUD's hook channel:
     /// its own stop hook, or Agent HUD's observer in the client.
@@ -175,7 +177,15 @@ fn of_brand(
         (None, _) => Idle::Nothing,
         (Some(idle), Some(end)) if std::ptr::eq(idle, end) => Idle::Same,
         (Some(idle), _) if idle.means == Means::Hooks => Idle::Rewake,
+        // A server of the client's own that opens an idle session: its ACP
+        // server, or Kimi Code's KAP server, which stands before it. Where
+        // the KAP server is not there, only a session proven to be the
+        // command line's is opened, so the other clients' row has none.
         (Some(idle), _) if idle.means == Means::Acp => Idle::Acp,
+        (Some(idle), _) if idle.means == Means::Kap => match client {
+            Client::Cli => Idle::Acp,
+            Client::Other => Idle::Nothing,
+        },
         (Some(_), _) => Idle::Same,
     };
     Abilities {
@@ -189,14 +199,28 @@ fn of_brand(
                 .ways(Can::Model)
                 .any(|way| way.runs_on(os) && way.can(Can::TurnEnd))
         }),
-        // A new session is the brand's, whichever engine starts it.
-        starts: if brand.can_on(Can::Start, os) {
+        // A new session is the brand's, whichever engine starts it; one
+        // that only Kimi Code's KAP server starts is the command line's row.
+        starts: if starts(brand, client, os) {
             Starts::Agents
         } else {
             Starts::Nobody
         },
         idle,
     }
+}
+
+fn starts(
+    brand: &agent_hud_agents::brand::Brand,
+    client: Client,
+    os: agent_hud_agents::Os,
+) -> bool {
+    use agent_hud_agents::brand::{Can, Means};
+    let mut ways = brand
+        .engines
+        .iter()
+        .flat_map(|engine| engine.ways(Can::Start));
+    ways.any(|way| way.runs_on(os) && (way.means != Means::Kap || client == Client::Cli))
 }
 
 /// Which of an agent's clients a row is for, where they differ. This is

@@ -13,7 +13,7 @@
 use serde::{Deserialize, Serialize};
 
 pub mod route;
-pub use route::{Part, Point, Route};
+pub use route::Route;
 
 /// Who asks for a use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

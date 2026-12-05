@@ -1,5 +1,6 @@
 //! Kimi.
 pub mod acp;
+pub mod brand;
 pub mod hooks;
 pub mod kap;
 pub mod process;

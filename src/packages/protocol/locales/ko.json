@@ -446,7 +446,6 @@
   "To see its quota, connect the Antigravity CLI or turn on a route to Antigravity in Settings → Agents.": "사용량 한도를 보려면 설정 → 에이전트에서 Antigravity CLI를 연결하거나 Antigravity 연결 방식을 켜세요.",
   "To see its quota, turn on a route to Antigravity in Settings → Agents.": "사용량 한도를 보려면 설정 → 에이전트에서 Antigravity 연결 방식을 켜세요.",
   "Use {{agent}} through {{route}}?": "{{route}}을(를) 통해 {{agent}}을(를) 사용할까요?",
-  "What this route does": "이 방식이 하는 일",
   "{{client}} is off until the user turns on a route to it in Agent HUD (Settings → Agents → {{client}} → Route), which explains its risks first.": "{{client}}은(는) 사용자가 Agent HUD의 설정 → 에이전트 → {{client}} → 연결 방식에서 켤 때까지 꺼져 있습니다. 켜기 전에 위험을 안내합니다.",
   "{{client}}'s terms limit automated use, and its docs don't say whether other agents may start sessions this way. Agent HUD has turned this off for now.": "{{client}} 약관은 자동화된 사용을 제한하며, 다른 에이전트가 이 방식으로 새 세션을 시작할 수 있는지는 문서에 나와 있지 않습니다. 그래서 Agent HUD는 현재 이 기능을 꺼 두었습니다.",
   "{{client}}'s terms limit automated use, and its docs don't say whether other agents may wake a session this way. Agent HUD has turned this off for now. Messages still go in when a turn ends.": "{{client}} 약관은 자동화된 사용을 제한하며, 다른 에이전트가 이 방식으로 세션을 깨울 수 있는지는 문서에 나와 있지 않습니다. 그래서 Agent HUD는 현재 이 기능을 꺼 두었습니다. 메시지는 턴이 끝날 때 계속 전달됩니다.",
@@ -1648,14 +1647,6 @@
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "에이전트가 묻지 않고 다른 세션의 진행 중인 턴에 끼어들어 작업을 바로잡습니다.",
   "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "모든 메시지가 Codex나 DeepSeek Harness의 진행 중인 턴에 바로 들어갑니다.",
   "Off. The notice for {{route}} has changed. Turn it on again to read the new one.": "꺼짐. {{route}} 안내가 바뀌었습니다. 다시 켜서 새 안내를 읽어 주세요.",
-  "Agents can message idle Kimi Code sessions and start new ones, through the Kimi Code app or kimi web you have open.": "열어 둔 Kimi Code 앱이나 kimi web을 통해 에이전트가 유휴 상태의 Kimi Code 세션에 메시지를 보내고 새 세션을 시작할 수 있습니다.",
-  "What Kimi says": "Kimi의 설명",
-  "Kimi documents KAP as the way for other agents, such as Claude Code and Codex, to work with your local Kimi Code.": "Kimi는 KAP를 Claude Code, Codex 같은 다른 에이전트가 로컬 Kimi Code와 함께 작업하는 방법으로 문서화하고 있습니다.",
-  "Kimi Code: working with other agents": "Kimi Code: 다른 에이전트와 함께 작업하기",
-  "Kimi Code subscriptions are for personal interactive use. Kimi does not say whether turns another of your agents starts count as that.": "Kimi Code 구독은 개인의 대화형 사용을 위한 것입니다. 다른 에이전트가 시작한 턴이 여기에 해당하는지는 Kimi가 밝히지 않았습니다.",
-  "Kimi Code community guidelines": "Kimi Code 커뮤니티 가이드라인",
-  "When an agent sends a message to an idle Kimi Code session, or asks for a new one, Agent HUD hands it to the Kimi Code desktop app or kimi web you have open, using the key Kimi keeps on this computer. The turn shows in your Kimi Code window, and Kimi asks you there for any approval.": "에이전트가 유휴 상태의 Kimi Code 세션에 메시지를 보내거나 새 세션을 요청하면, Agent HUD는 Kimi가 이 컴퓨터에 보관한 키로 열어 둔 Kimi Code 데스크톱 앱이나 kimi web에 넘깁니다. 그 턴은 Kimi Code 창에 표시되며, 승인이 필요하면 Kimi가 그곳에서 묻습니다.",
-  "Agent HUD never starts Kimi Code for this. With neither open, a message waits for the session's next turn to end, as it does with this route off.": "Agent HUD는 이를 위해 Kimi Code를 실행하지 않습니다. 둘 다 열려 있지 않으면 이 경로를 끈 때와 마찬가지로 메시지는 세션의 다음 턴이 끝날 때까지 기다립니다.",
   "Kimi Code's KAP server": "Kimi Code의 KAP 서버",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "사용자가 Agent HUD에서 {{route}}을(를) 켜야(설정 → 에이전트 → {{client}}) Agent HUD가 유휴 상태의 {{client}} 세션을 깨웁니다. 켜기 전에 위험을 먼저 설명합니다. 메시지는 턴이 끝날 때 계속 전달됩니다.",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.": "사용자가 Agent HUD에서 {{route}}을(를) 켜야(설정 → 에이전트 → {{client}}) Agent HUD가 {{client}} 세션을 시작합니다. 켜기 전에 위험을 먼저 설명합니다.",
@@ -1849,5 +1840,7 @@
   "Not read. Allow reading it on the API page.": "읽지 않았습니다. API 페이지에서 읽기를 허용하세요.",
   "The APIs and relays your agents go through, and their balances.": "에이전트가 거치는 API와 릴레이, 그리고 잔액.",
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "API를 켜면 해당 API의 키로 잔액을 읽습니다. 키는 이 컴퓨터에만 남고 그 API로만 전송됩니다.",
-  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "잔액은 각 API의 키로 읽습니다. 키는 이 컴퓨터에만 남고 그 API로만 전송됩니다."
+  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "잔액은 각 API의 키로 읽습니다. 키는 이 컴퓨터에만 남고 그 API로만 전송됩니다.",
+  "Let other agents message Kimi Code": "다른 에이전트가 Kimi Code에 메시지를 보내도록 허용",
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi는 다른 에이전트가 KAP로 내 Kimi Code와 협업할 수 있다고 문서에 밝히면서, 구독은 본인의 대화형 사용으로 한정합니다. 이 사용이 해당하는지는 말하지 않습니다."
 }
