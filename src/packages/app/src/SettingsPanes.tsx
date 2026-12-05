@@ -78,6 +78,8 @@ export default function SettingsPane({
       <DisplayPane
         key={selectedId}
         {...settingsProps}
+        layout={layout}
+        onLayout={onLayout}
         monitors={monitors}
         selectedScreenId={selectedId}
         onSelectScreen={selectScreen}

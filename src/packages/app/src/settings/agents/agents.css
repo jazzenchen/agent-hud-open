@@ -213,6 +213,33 @@
 .agents-grip {
   color: var(--muted-foreground);
 }
+/* The handle as a control: dragged with the pointer, moved with the arrow
+   keys once it has the focus. */
+.agents-grip-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted-foreground);
+  opacity: 0.55;
+  cursor: grab;
+}
+.agents-grip-button:hover,
+.agents-grip-button:focus-visible {
+  opacity: 1;
+}
+.agents-grip-button:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.agents-grip-button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
 
 .agents-dialog[data-slot="dialog-content"] {
   max-width: 380px;

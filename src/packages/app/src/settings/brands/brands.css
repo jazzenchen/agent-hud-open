@@ -148,3 +148,36 @@
   font-size: 12px;
   color: var(--muted-foreground);
 }
+/* What was read of an agent, at its row's end. */
+.brand-row-value {
+  flex-shrink: 0;
+  padding-right: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+/* Display → Quota in the panel: an agent's block, then what it holds,
+   set in from it. */
+.display-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.display-block > .settings-card.is-target {
+  background: var(--muted);
+}
+.display-block-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 22px;
+}
+.display-block-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.display-block .settings-row-icon:has(.display-block-icon) {
+  flex: 0 0 auto;
+  width: auto;
+}

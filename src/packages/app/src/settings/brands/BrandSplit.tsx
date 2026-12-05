@@ -21,6 +21,8 @@ export interface BrandListItem {
   on?: boolean;
   /** Under "Not installed", at the list's end. */
   absent?: boolean;
+  /** A short reading at the row's end, where it has no switch. */
+  value?: string | null;
 }
 
 /** Whether the window is wide enough for the list and a page side by side. */
@@ -51,8 +53,9 @@ export function BrandSplit({
   /** What stands above the list: the settings for every agent. */
   above?: ReactNode;
   pending?: boolean;
-  toggle: (item: BrandListItem, on: boolean) => void;
-  switchLabel: (item: BrandListItem) => string;
+  /** What a row's switch does; none on a list whose rows have none. */
+  toggle?: (item: BrandListItem, on: boolean) => void;
+  switchLabel?: (item: BrandListItem) => string;
   /** The page of the agent with this id. */
   children: (id: string) => ReactNode;
 }) {
@@ -87,9 +90,10 @@ export function BrandSplit({
         <AgentLogo source={item.id} size={18} />
         <span className="brand-row-name">{item.name}</span>
       </button>
-      {item.on !== undefined && (
+      {item.value && <span className="brand-row-value">{item.value}</span>}
+      {item.on !== undefined && toggle && (
         <Switch
-          aria-label={switchLabel(item)}
+          aria-label={switchLabel?.(item)}
           checked={item.on}
           disabled={pending}
           onCheckedChange={(value) => toggle(item, value)}

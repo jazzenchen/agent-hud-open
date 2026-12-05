@@ -1,6 +1,8 @@
-/* Settings → Display: the screen picked at the top and what its HUD shows at
- * all, the HUD and its panel there, then what every screen shares, then the
- * resets. Each section lives in ./display. */
+/* Settings → Display: the screen picked at the top, then, for that screen,
+ * what its HUD shows at all, the resting HUD, its panel and what the panel
+ * shows of each agent's quota, in what order; then what every screen
+ * shares, and the resets. Each section lives in ./display. */
+import type { PanelLayout } from "@agent-hud/protocol";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
@@ -19,6 +21,7 @@ import { GlowSection } from "./display/GlowSection";
 import { AutoHideSection } from "./display/RestRows";
 import { HUDSection } from "./display/HUDSection";
 import { PanelSection } from "./display/PanelSection";
+import { QuotaBlocks } from "./display/QuotaBlocks";
 import { ResetSection } from "./display/ResetSection";
 
 export function DisplayPane({
@@ -26,10 +29,16 @@ export function DisplayPane({
   active = true,
   config: supplied,
   update,
+  action,
+  layout,
+  onLayout,
   monitors = [],
   selectedScreenId,
   onSelectScreen,
 }: SettingsPaneProps & {
+  /** The selected screen's panel layout, and the way to save it. */
+  layout: PanelLayout;
+  onLayout: (layout: PanelLayout) => Promise<unknown>;
   monitors?: NativeHUDMonitor[];
   selectedScreenId: string;
   onSelectScreen: (id: string) => void;
@@ -46,6 +55,27 @@ export function DisplayPane({
   const shared = { config, update, t };
   return (
     <Page>
+      {/* First, so it is plain which screen everything under it is for. */}
+      {several && (
+        <Section>
+          <Row
+            anchor="screen-picker"
+            title={t("Screen")}
+            subtitle={t("The screen whose HUD you're setting up.")}
+          >
+            <Menu
+              label={t("Screen")}
+              value={selectedScreenId}
+              options={monitors.map((monitor) => [
+                monitor.screenId,
+                screenName(monitor),
+              ])}
+              change={onSelectScreen}
+              width={200}
+            />
+          </Row>
+        </Section>
+      )}
       <Columns>
         <Column>
           <Section
@@ -58,24 +88,6 @@ export function DisplayPane({
                 : undefined
             }
           >
-            {several && (
-              <Row
-                anchor="screen-picker"
-                title={t("Screen")}
-                subtitle={t("The screen whose HUD you're setting up.")}
-              >
-                <Menu
-                  label={t("Screen")}
-                  value={selectedScreenId}
-                  options={monitors.map((monitor) => [
-                    monitor.screenId,
-                    screenName(monitor),
-                  ])}
-                  change={onSelectScreen}
-                  width={200}
-                />
-              </Row>
-            )}
             <ToggleRow
               title={t("Show the HUD on this screen")}
               checked={!config.hidden}
@@ -121,11 +133,18 @@ export function DisplayPane({
             )}
           </Section>
           <HUDSection snapshot={snapshot} active={active} {...shared} />
-        </Column>
-        <Column>
           <AutoHideSection {...shared} />
           <GlowSection {...shared} />
-          <PanelSection snapshot={snapshot} {...shared} />
+        </Column>
+        <Column>
+          <PanelSection {...shared} />
+          <QuotaBlocks
+            t={t}
+            snapshot={snapshot}
+            action={action}
+            layout={layout}
+            onLayout={onLayout}
+          />
           <AllScreensSection mac={usesMacWords(snapshot)} {...shared} />
           <ResetSection
             {...shared}

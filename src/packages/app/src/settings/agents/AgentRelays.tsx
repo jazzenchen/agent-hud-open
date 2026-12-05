@@ -25,11 +25,11 @@ export function AgentRelays({
   if (!relays.length) return null;
   return (
     <Section
-      title={t("Relays")}
+      title={t("Third-party APIs")}
       action={
         openPage && (
           <LinkButton onClick={() => openPage("relays")}>
-            {t("Relay settings")}
+            {t("API settings")}
           </LinkButton>
         )
       }

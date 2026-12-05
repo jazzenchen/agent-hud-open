@@ -13,6 +13,7 @@ import {
   Notice,
   Page,
   Row,
+  RowValue,
   Section,
   type SettingsPaneProps,
 } from "./SettingsPrimitives";
@@ -20,7 +21,7 @@ import { RelayForm, RelayKindForm } from "./RelayForms";
 import { usePending } from "./use-pending";
 
 /**
- * The relay page: every relay once, by its address, whether a client's
+ * The API page: every API or relay an agent goes through once, by its address, whether a client's
  * configuration names it or the owner added it by hand. Each row says where
  * it was found, which agents use it, what kind of relay it is and what it has
  * left; its switch lets Agent HUD read the balance (a relay added by hand is
@@ -94,13 +95,8 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
       );
     return t("Balance not read yet");
   };
-  const facts = (relay: RelaySource, agreed: boolean) =>
-    [
-      relay.name ? relay.provider : undefined,
-      users(relay),
-      kind(relay),
-      balance(relay, agreed),
-    ]
+  const facts = (relay: RelaySource) =>
+    [relay.name ? relay.provider : undefined, users(relay), kind(relay)]
       .filter(Boolean)
       .map((part, index) => (
         <Fragment key={index}>
@@ -120,17 +116,17 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
               disabled={pending || adding}
               onClick={() => setAdding(true)}
             >
-              {t("Add a relay")}
+              {t("Add an API")}
             </SmallButton>
           </span>
         }
         footer={
           relays.some((relay) => !relay.manual)
             ? t(
-                "Turn a relay on to read its balance with its own key. The key stays on this computer and goes only to that relay.",
+                "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.",
               )
             : t(
-                "Balances are read with each relay's own key. The key stays on this computer and goes only to that relay.",
+                "Balances are read with each API's own key. The key stays on this computer and goes only to that API.",
               )
         }
       >
@@ -158,8 +154,9 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
               <Row
                 title={relay.name ?? relay.provider}
                 tag={origin(relay)}
-                detail={facts(relay, agreed)}
+                detail={facts(relay)}
               >
+                <RowValue>{balance(relay, agreed)}</RowValue>
                 {choosable && choosing !== relay.provider && (
                   <LinkButton
                     disabled={pending}
@@ -224,7 +221,7 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
           );
         })}
         {relays.length === 0 && !adding && (
-          <Row muted title={t("No relays yet")} />
+          <Row muted title={t("No APIs yet")} />
         )}
       </Section>
     </Page>

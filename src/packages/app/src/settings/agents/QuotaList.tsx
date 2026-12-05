@@ -51,7 +51,7 @@ interface Shared {
 
 /** What was read of an agent, in a line: its first account's windows, else
  * its first balance. */
-function summary(snapshot: Snapshot, item: QuotaItem) {
+export function summary(snapshot: Snapshot, item: QuotaItem) {
   if (item.windows) return item.windows;
   const balance = item.billing[0];
   return balance

@@ -24,7 +24,7 @@ import {
 import { LinkButton } from "../SettingsControls";
 import { Card, Row, Section } from "../SettingsPrimitives";
 import { AccountCard } from "./AccountCard";
-import { moveAmong, ReorderButtons } from "./Reorder";
+import { Grip, moveAmong, ReorderButtons } from "./Reorder";
 
 export function PanelBlocks({
   t,
@@ -36,8 +36,10 @@ export function PanelBlocks({
   pending,
   own = true,
 }: {
-  /** With the block's own switch and the controls that reorder: not on the
-   * agent's own page, where its row in the list has the switch. */
+  /** With its heading, the block's own switch and the controls that
+   * reorder. Without: its cards alone, each window and balance with a
+   * handle to move it by, for the Display page, whose row for the agent
+   * has the switch. */
   own?: boolean;
   t: Translate;
   snapshot: Snapshot;
@@ -155,9 +157,23 @@ export function PanelBlocks({
       item.currency,
       snapshotLanguage(snapshot),
     );
+    const moveBalance = (direction: -1 | 1) =>
+      void changeBalanceBlock({
+        rows: moveAmong(balanceOrder, visibleBalanceOrder, item.id, direction),
+      });
     return (
       <Row
         key={item.id}
+        icon={
+          !own && balances.length > 1 ? (
+            <Grip
+              t={t}
+              name={`${item.label} ${amount}`}
+              disabled={pending}
+              move={moveBalance}
+            />
+          ) : undefined
+        }
         title={item.label}
         subtitle={balanceAccount(item.accountId)}
         tag={amount}
@@ -169,16 +185,7 @@ export function PanelBlocks({
             first={index === 0}
             last={index === balances.length - 1}
             disabled={pending}
-            move={(direction) =>
-              void changeBalanceBlock({
-                rows: moveAmong(
-                  balanceOrder,
-                  visibleBalanceOrder,
-                  item.id,
-                  direction,
-                ),
-              })
-            }
+            move={moveBalance}
           />
         )}
         <Switch
@@ -199,20 +206,8 @@ export function PanelBlocks({
     );
   });
 
-  return (
-    <Section
-      plain
-      title={t("In the panel")}
-      footer={t("Applies to the screen chosen on the Display page.")}
-      action={
-        // The order is changed seldom: its controls come out when asked.
-        own && (
-          <LinkButton onClick={() => setArrange((value) => !value)}>
-            {arrange ? t("Done") : t("Change the order")}
-          </LinkButton>
-        )
-      }
-    >
+  const cards = (
+    <>
       {(own ||
         (balanceKey === key && balanceRows.length > 0) ||
         (!windows.length && !billing.length)) && (
@@ -244,7 +239,7 @@ export function PanelBlocks({
           block={block}
           changeBlock={changeBlock}
           pending={pending}
-          arrange={arrange}
+          arrange={own ? arrange : "grip"}
         />
       ))}
       {balanceKey && balanceKey !== key && (
@@ -259,6 +254,22 @@ export function PanelBlocks({
           {balanceRows}
         </Card>
       )}
+    </>
+  );
+  if (!own) return cards;
+  return (
+    <Section
+      plain
+      title={t("In the panel")}
+      footer={t("Applies to the screen chosen on the Display page.")}
+      action={
+        // The order is changed seldom: its controls come out when asked.
+        <LinkButton onClick={() => setArrange((value) => !value)}>
+          {arrange ? t("Done") : t("Change the order")}
+        </LinkButton>
+      }
+    >
+      {cards}
     </Section>
   );
 }
