@@ -13,6 +13,8 @@ use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 mod canvas;
 #[path = "macos/displays.rs"]
 mod displays;
+#[path = "macos/fade.rs"]
+mod fade;
 #[path = "macos/glass_view.rs"]
 mod glass_view;
 #[path = "macos/text_focus.rs"]
@@ -221,6 +223,7 @@ fn configure(
                 | NSWindowCollectionBehavior::IgnoresCycle,
         );
         native.setHidesOnDeactivate(false);
+        fade::watch(native, marker);
         native.setOpaque(false);
         native.setExcludedFromWindowsMenu(true);
         native.setAnimationBehavior(NSWindowAnimationBehavior::None);
