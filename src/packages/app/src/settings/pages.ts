@@ -50,14 +50,6 @@ const builtInPages = (
     group: "app",
   },
   {
-    id: "prices",
-    label: t("Prices"),
-    icon: Coins,
-    color: "#8e8e93",
-    description: t("What each model costs. Set your own when it is wrong."),
-    group: "app",
-  },
-  {
     id: "messages",
     label: t("Messages"),
     icon: MessagesSquare,
@@ -82,6 +74,15 @@ const builtInPages = (
     description: t(
       "The APIs and relays your agents go through, and their balances.",
     ),
+    group: "agents",
+  },
+  {
+    // A sub-menu of Agents (owner, 2026-12-05).
+    id: "prices",
+    label: t("Prices"),
+    icon: Coins,
+    color: "#8e8e93",
+    description: t("What each model costs. Set your own when it is wrong."),
     group: "agents",
   },
   {
