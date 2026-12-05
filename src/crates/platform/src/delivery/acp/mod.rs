@@ -121,6 +121,13 @@ impl AcpDriver {
         kept["folder"].as_str().map(PathBuf::from)
     }
 
+    /// Whether Agent HUD started `session`, as the HUD names it, through
+    /// `provider`'s server.
+    pub(crate) fn is_own(&self, provider: Provider, session: &str) -> bool {
+        let server = defined(provider.as_str()).map(|(_, acp)| (acp.server_session)(session));
+        server.is_some_and(|server| self.started_in(provider, server).is_some())
+    }
+
     /// `provider`'s definition, where it is driven. A test's executable
     /// stands in for a system's, and not for a client driven on none.
     fn driven(&self, provider: Provider) -> Option<Driven> {

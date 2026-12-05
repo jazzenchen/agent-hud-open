@@ -123,7 +123,12 @@ impl LocalClients {
                 self.codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout)
             }
-            Provider::Antigravity if self.to_started_alone(request.provider) => {
+            // Its ACP server alone, or, with its local service open too,
+            // for the sessions Agent HUD started with that server.
+            Provider::Antigravity
+                if self.to_started_alone(request.provider)
+                    || self.started_here(request.provider, &request.session_id) =>
+            {
                 self.send_to_started(&request, &receipt)
             }
             Provider::Antigravity => self.antigravity.deliver(&target, &request, self.timeout),
@@ -306,7 +311,7 @@ impl LocalClients {
             agent: Some(provider.as_str()),
         };
         let closed = closed(self.access, provider, Use::Messages, asked).is_some();
-        if closed || self.to_started_alone(provider) {
+        if closed || self.to_started_alone(provider) || self.started_here(provider, session) {
             return MessageChoices::default();
         }
         if provider == Provider::Codex {

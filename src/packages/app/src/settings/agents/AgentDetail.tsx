@@ -224,8 +224,11 @@ export function AgentDetail({
         perform={perform}
         pending={pending}
         footer={
-          item.cliFirst
-            ? t("New sessions use its command line first.")
+          item.cliFirst &&
+          source.route?.choices.some((one) => one.id === "languageServer")
+            ? t(
+                "Its command line is used first. With the local language server on, it handles the sessions already in the desktop app.",
+              )
             : undefined
         }
       />

@@ -58,9 +58,14 @@ impl Messaging {
 
     /// Whether a message to `provider`'s sessions can name a model here:
     /// its client takes one with each message, and the message does not go
-    /// to its ACP server, which takes words alone.
+    /// to its ACP server, which takes words alone. With both of
+    /// Antigravity's routes on the list is its command line's, for new
+    /// sessions, whose names its language server may not know: none then.
     fn model_per_message(&self, provider: Provider) -> bool {
-        models::per_message(provider) && !self.clients.to_started_alone(provider)
+        let by_command_line = provider == Provider::Antigravity && self.starts.agy_starts();
+        models::per_message(provider)
+            && !self.clients.to_started_alone(provider)
+            && !by_command_line
     }
 
     /// The model `arguments` names for `client`, as the client names it:

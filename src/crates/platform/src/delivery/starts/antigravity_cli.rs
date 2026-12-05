@@ -28,6 +28,21 @@ impl SessionStarts {
     pub(super) fn antigravity_service(&self) -> bool {
         closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none()
     }
+    /// Whether a new Antigravity session starts with its command line:
+    /// always while the language server is closed, and, with both routes
+    /// on, whenever `agy` is there, by Antigravity's own order
+    /// (`agents::provider`: its command line first). The language server
+    /// then keeps the sessions its apps already have. With the language
+    /// server's route alone nothing changes: it starts them.
+    pub fn agy_starts(&self) -> bool {
+        use agent_hud_agents::provider::{by_id, Side};
+        if !self.antigravity_service() {
+            return true;
+        }
+        let first = by_id(Provider::Antigravity.as_str()).is_some_and(|p| p.smart == Side::Cli);
+        let open = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine).is_none();
+        first && open && self.agy().is_ok()
+    }
     pub(super) fn start_antigravity_headless(
         &self,
         folder: &Path,

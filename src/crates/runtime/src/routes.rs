@@ -131,8 +131,9 @@ pub fn agent_rows(params: &Value) -> Result<Value, String> {
 
 impl Runtime {
     /// Puts an agent on a route (`agent`, `route`, and `notice`, the version
-    /// of the notice the person agreed to), or turns its route off (`route`
-    /// null). It is no request: only the host's Settings window leads here,
+    /// of the notice the person agreed to), or turns its routes off (`route`
+    /// null). With `on`, turns that one route on or off and leaves the
+    /// agent's other routes as they are. It is no request: only the host's Settings window leads here,
     /// so neither an agent's tool, the engine's own transport, a phone nor a
     /// web page does. Answers with the snapshot.
     pub fn set_agent_route(&mut self, params: &Value) -> Result<Value, String> {
@@ -145,8 +146,15 @@ impl Runtime {
             Value::String(id) => Some(id.as_str()),
             _ => return Err("Route must be a name or null".into()),
         };
-        self.core
-            .set_agent_route(agent, route, params["notice"].as_u64())?;
+        let notice = params["notice"].as_u64();
+        match (&params["on"], route) {
+            // One route on or off, the agent's others staying as they are.
+            (Value::Bool(on), Some(route)) => {
+                self.core.turn_agent_route(agent, route, *on, notice)?
+            }
+            (Value::Null, _) => self.core.set_agent_route(agent, route, notice)?,
+            _ => return Err("on must be true or false, with a route".into()),
+        }
         self.follow_routes()?;
         let result = self.core.request("request_snapshot", json!({}))?;
         Ok(self.decorate_snapshot(result, true))

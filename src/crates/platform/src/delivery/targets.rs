@@ -181,7 +181,10 @@ impl LocalClients {
                     Provider::Codex => Cow::Borrowed(
                         "Known thread; native owner availability is verified at submission",
                     ),
-                    Provider::Antigravity if self.to_started_alone(target.provider) => {
+                    Provider::Antigravity
+                        if self.to_started_alone(target.provider)
+                            || self.started_here(target.provider, &target.session_id) =>
+                    {
                         Cow::Borrowed(
                             "Its ACP server says at submission whether it started this session",
                         )

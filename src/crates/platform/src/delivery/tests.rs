@@ -318,6 +318,59 @@ fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its()
     assert_eq!(calls.load(Ordering::SeqCst), 3);
 }
 
+/// With both of Antigravity's routes on, a session Agent HUD started with
+/// `agy acp` goes to that server, and every other session to the language
+/// server, as with its route alone.
+#[test]
+fn with_both_routes_on_each_session_goes_to_what_has_it() {
+    use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
+    let calls = Arc::new(AtomicUsize::new(0));
+    let fake = crate::acp::fake::Fake::new(Default::default());
+    let both = |fixture: &Fixture| {
+        let acp = acp::AcpDriver::with_helper(
+            agent_hud_core::requests::Requests::default(),
+            fake.launcher(),
+            StartConfig::find(&fixture.0),
+            fixture.0.join("agy"),
+        );
+        fixture
+            .service(Provider::Antigravity)
+            .with_access(Access::with_routes(&AGY, &LANGUAGE_SERVER))
+            .with_acp(Some(acp))
+            .with_antigravity_transport(Arc::new(FakeAntigravity {
+                calls: calls.clone(),
+            }))
+    };
+    // One the server started: the server takes it, the language server none.
+    let ours = Fixture::new();
+    let service = both(&ours);
+    let acp = service.acp().unwrap();
+    acp.started(Provider::Antigravity, SESSION, &ours.0);
+    assert!(service.started_here(Provider::Antigravity, SESSION));
+    let sent = service.send(request(Provider::Antigravity)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    assert_eq!(fake.count(&format!("open {SESSION}")), 1);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    // It takes words alone, so a message to it names nothing.
+    let choices = service.message_choices(Provider::Antigravity, SESSION, By::Here);
+    assert_eq!(choices, MessageChoices::default());
+    service.stop();
+    // One the apps have: the language server, and the server is not asked.
+    let theirs = Fixture::new();
+    let service = both(&theirs);
+    assert!(!service.started_here(Provider::Antigravity, SESSION));
+    let sent = service.send(request(Provider::Antigravity)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(fake.count(&format!("open {SESSION}")), 1);
+    // The language server's route alone never asks the server for its own.
+    let alone = theirs
+        .service(Provider::Antigravity)
+        .with_access(Access::with_route(Some(&LANGUAGE_SERVER)));
+    assert!(!alone.started_here(Provider::Antigravity, SESSION));
+    service.stop();
+}
+
 struct FakeAntigravity {
     calls: Arc<AtomicUsize>,
 }

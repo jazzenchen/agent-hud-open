@@ -206,8 +206,8 @@ pub struct Access {
 enum On {
     /// As the settings say at each check.
     Saved,
-    /// This one or none, for tests.
-    This(Option<&'static Route>),
+    /// These, for tests.
+    These([Option<&'static Route>; 2]),
 }
 
 impl Access {
@@ -224,7 +224,7 @@ impl Access {
     pub const fn of(rules: &'static [Closed]) -> Self {
         Self {
             rules,
-            on: On::This(None),
+            on: On::These([None, None]),
         }
     }
 
@@ -233,16 +233,32 @@ impl Access {
     pub const fn with_route(route: Option<&'static Route>) -> Self {
         Self {
             rules: &CLOSED,
-            on: On::This(route),
+            on: On::These([route, None]),
         }
     }
 
-    /// The route turned on for `agent`.
-    pub fn route(self, agent: &str) -> Option<&'static Route> {
+    /// Agent HUD's own rules with both of these routes on, for tests.
+    pub const fn with_routes(first: &'static Route, second: &'static Route) -> Self {
+        Self {
+            rules: &CLOSED,
+            on: On::These([Some(first), Some(second)]),
+        }
+    }
+
+    /// The routes turned on for `agent`, in the order Settings offers them.
+    pub fn routes(self, agent: &str) -> Vec<&'static Route> {
         match self.on {
             On::Saved => route::on(agent),
-            On::This(route) => route.filter(|route| route.agent == agent),
+            On::These(routes) => {
+                let of = routes.into_iter().flatten();
+                of.filter(|route| route.agent == agent).collect()
+            }
         }
+    }
+
+    /// The first route turned on for `agent`: the one a sentence names.
+    pub fn route(self, agent: &str) -> Option<&'static Route> {
+        self.routes(agent).into_iter().next()
     }
 
     /// Why `rule` closes what it does now.
@@ -250,6 +266,7 @@ impl Access {
         if rule.opened_by.is_empty() {
             return Why::Rule(rule.basis);
         }
+        // None of the routes that are on opens it: the first is named.
         self.route(rule.agent).map_or(Why::Off, Why::NotOn)
     }
 
@@ -280,8 +297,9 @@ impl Access {
     fn opened(self, rule: &Closed) -> bool {
         !rule.opened_by.is_empty()
             && self
-                .route(rule.agent)
-                .is_some_and(|on| rule.opened_by.contains(&on))
+                .routes(rule.agent)
+                .iter()
+                .any(|on| rule.opened_by.contains(on))
     }
 }
 

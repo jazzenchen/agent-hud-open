@@ -33,6 +33,25 @@ impl crate::AgentHudCore {
         Ok(())
     }
 
+    /// Turns one of `agent`'s routes on, at the notice the person read and
+    /// agreed to (`notice`), or off, its other routes staying as they are.
+    pub fn turn_agent_route(
+        &mut self,
+        agent: &str,
+        route: &str,
+        on: bool,
+        notice: Option<u64>,
+    ) -> Result<(), String> {
+        self.reload_preferences()?;
+        let next = route::turn(&self.settings[route::SETTING], agent, route, on, notice)?;
+        let previous = std::mem::replace(&mut self.settings[route::SETTING], next);
+        if let Err(error) = self.save() {
+            self.settings[route::SETTING] = previous;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// The program paths the person wrote (`programPaths`: client id to
     /// path), which a lookup of that client's command line takes first.
     pub fn program_paths(&self) -> &Value {
@@ -110,13 +129,19 @@ impl crate::AgentHudCore {
             })
             .collect::<Vec<_>>();
         let on = self.agent_routes();
-        let on = on.iter().find(|route| route.agent == agent);
+        let on = on.iter().filter(|route| route.agent == agent);
+        let on: Vec<_> = on.map(|route| route.id).collect();
+        let outdated = route::outdated(setting, agent);
+        let outdated: Vec<_> = outdated.iter().map(|route| route.id).collect();
         (!choices.is_empty()).then(|| {
             json!({
                 "choices": choices,
-                "on": on.map(|route| route.id),
+                // The first one on, and every one: several can be.
+                "on": on.first(),
+                "onAll": on,
                 // Off since its notice changed, until the new one is agreed to.
-                "outdated": route::outdated(setting, agent).map(|route| route.id),
+                "outdated": outdated.first(),
+                "outdatedAll": outdated,
             })
         })
     }
@@ -207,6 +232,36 @@ mod tests {
         assert!(antigravity(&core).is_empty());
         assert_eq!(row(&core)["on"], Value::Null);
         assert_eq!(row(&core)["outdated"], "agy");
+    }
+
+    /// Antigravity's two routes can be on together, each agreed to by its
+    /// own notice, and what an earlier build saved for one keeps it on.
+    #[test]
+    fn two_routes_are_on_together_and_an_earlier_choice_holds() {
+        let home = tempfile::tempdir().unwrap();
+        let earlier =
+            json!({"antigravity": {"route": "languageServer", "notice": LANGUAGE_SERVER.version}});
+        let saved = json!({"settings": {"agentRoutes": earlier}, "providers": {}});
+        fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
+        let mut open = core(home.path());
+        assert_eq!(antigravity(&open), [&LANGUAGE_SERVER]);
+        assert!(open
+            .turn_agent_route("antigravity", "agy", true, None)
+            .is_err());
+        open.turn_agent_route("antigravity", "agy", true, Some(AGY.version))
+            .unwrap();
+        let reopened = core(home.path());
+        assert_eq!(antigravity(&reopened), [&AGY, &LANGUAGE_SERVER]);
+        assert_eq!(row(&reopened)["onAll"], json!(["agy", "languageServer"]));
+        assert_eq!(row(&reopened)["on"], "agy");
+        open.turn_agent_route("antigravity", "languageServer", false, None)
+            .unwrap();
+        assert_eq!(antigravity(&core(home.path())), [&AGY]);
+        // No general way to write a setting turns one on, as before.
+        let on = json!({"antigravity": {"routes": {"agy": AGY.version}}});
+        let mut fresh = core(tempfile::tempdir().unwrap().path());
+        assert!(fresh.apply_setting("agentRoutes", &on).is_err());
+        assert!(antigravity(&fresh).is_empty());
     }
 
     /// Where a client's command line is, as the person wrote it: saved and

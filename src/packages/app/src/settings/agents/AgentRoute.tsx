@@ -1,9 +1,9 @@
 /* How Agent HUD works with one agent beyond its own files, where that is off
  * until the person turns a route on (`Provider.route`; agents
- * `access::route`). Turning one on shows its notice first and saves the
- * version that was read; turning it off takes effect at once. An agent with
- * one route (Kimi Code's KAP server) has a switch for it, whose subtitle is
- * the route's one-line summary; one with several has a menu. */
+ * `access::route`). Each route is a switch of its own, whose subtitle is the
+ * route's one-line summary, and several can be on at once: turning one on
+ * shows its own notice first and saves the version that was read; turning
+ * it off takes effect at once and leaves the others as they are. */
 import { useEffect, useRef, useState } from "react";
 import type {
   AgentRouteNotice,
@@ -20,12 +20,10 @@ import {
   DialogTitle,
 } from "@agent-hud/ui/components/dialog";
 import type { Translate } from "@agent-hud/ui/format";
-import { Menu, SmallButton, ToggleRow } from "../SettingsControls";
-import { Row, Section } from "../SettingsPrimitives";
+import { SmallButton, ToggleRow } from "../SettingsControls";
+import { Section } from "../SettingsPrimitives";
 import { RouteProgram } from "./RouteProgram";
 import type { Perform } from "./use-perform";
-
-const OFF = "off";
 
 export function AgentRoute({
   t,
@@ -51,7 +49,9 @@ export function AgentRoute({
     notice: AgentRouteNotice;
   } | null>(null);
   const route = source.route;
-  const on = route?.on ?? null;
+  // Every route that is on; an older runtime names only the one.
+  const all = route?.onAll ?? (route?.on ? [route.on] : []);
+  const on = all[0] ?? null;
   // Whether the route that is on finds its command line, looked for again
   // when asked: one installed after Agent HUD started counts at once.
   const [program, setProgram] = useState<AgentRouteProgram | null>(null);
@@ -78,24 +78,12 @@ export function AgentRoute({
   if (!route) return null;
   const named = (id: string | null) =>
     route.choices.find((choice) => choice.id === id);
-  const outdated = named(route.outdated);
-  const single = route.choices.length === 1 ? route.choices[0] : null;
-  const subtitle =
-    named(route.on)?.summary ??
-    (outdated
-      ? t(
-          "Off. The notice for {{route}} has changed. Choose it again to read the new one.",
-          { route: outdated.name },
-        )
-      : t(
-          "Off. Choose how Agent HUD works with this agent. You will see the risks before you turn it on.",
-        ));
-
-  const choose = (id: string) => {
-    if (id === (route.on ?? OFF)) return;
+  const outdated =
+    route.outdatedAll ?? (route.outdated ? [route.outdated] : []);
+  const turn = (id: string, value: boolean) =>
     void perform(async () => {
-      const params = { agent: source.id, route: id === OFF ? null : id };
-      if (id === OFF) await action("set_agent_route", params);
+      const params = { agent: source.id, route: id };
+      if (!value) await action("set_agent_route", { ...params, on: false });
       else
         setAsking({
           route: id,
@@ -105,7 +93,6 @@ export function AgentRoute({
           )) as AgentRouteNotice,
         });
     });
-  };
   const lookAgain = async () => {
     if (asking) {
       const found = await look(asking.route, true);
@@ -141,6 +128,7 @@ export function AgentRoute({
       action("set_agent_route", {
         agent: source.id,
         route: asking.route,
+        on: true,
         notice: asking.notice.version,
       }),
     );
@@ -149,41 +137,28 @@ export function AgentRoute({
   return (
     <>
       <Section title={t("Which one to use")} footer={footer}>
-        {single ? (
+        {route.choices.map((choice) => (
           <ToggleRow
-            title={single.name}
+            key={choice.id}
+            title={choice.name}
+            tag={
+              choice.recommended && route.choices.length > 1
+                ? t("Recommended")
+                : undefined
+            }
             subtitle={
-              outdated
+              outdated.includes(choice.id)
                 ? t(
                     "Off. The notice for {{route}} has changed. Turn it on again to read the new one.",
-                    { route: outdated.name },
+                    { route: choice.name },
                   )
-                : single.summary
+                : choice.summary
             }
-            checked={on === single.id}
+            checked={all.includes(choice.id)}
             disabled={pending}
-            change={(value) => choose(value ? single.id : OFF)}
+            change={(value) => turn(choice.id, value)}
           />
-        ) : (
-          <Row title={t("Route")} subtitle={subtitle}>
-            <Menu
-              label={t("Route")}
-              value={route.on ?? OFF}
-              options={[
-                [OFF, t("Off")],
-                ...route.choices.map((choice): [string, string] => [
-                  choice.id,
-                  choice.recommended
-                    ? t("{{route}} (recommended)", { route: choice.name })
-                    : choice.name,
-                ]),
-              ]}
-              disabled={pending}
-              width="auto"
-              change={choose}
-            />
-          </Row>
-        )}
+        ))}
         {missing(program)}
       </Section>
       <Dialog

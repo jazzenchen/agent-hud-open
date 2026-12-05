@@ -72,9 +72,12 @@ export interface AgentRouteChoice {
     recommended: boolean;
     summary: string;
   }[];
+  /** The first route that is on, and every one: several can be. */
   on: string | null;
-  /** One agreed to before its notice changed, so off. */
+  onAll?: string[];
+  /** Agreed to before their notice changed, so off: the first, and all. */
   outdated: string | null;
+  outdatedAll?: string[];
 }
 /** What turning a route on says first (`agent_route_notice`). `version` is
  * what agreeing to it saves. A point's source is where it is from, where it

@@ -357,3 +357,33 @@ fn starts_closed_for_agents_alone_still_go_for_the_person() {
     let started = starts.start_as(request(&fixture), &offers, By::Here);
     assert_eq!(started.unwrap().state, "started");
 }
+
+/// Which of Antigravity's routes starts a new session: its command line
+/// alone on its route, the language server alone on its own, and, with
+/// both on, the command line first, by Antigravity's own order
+/// (`agents::provider`).
+#[test]
+fn a_new_session_starts_with_agy_first_where_both_routes_are_on() {
+    use agent_hud_agents::antigravity::routes;
+    static BOTH: Access = Access::with_routes(&routes::AGY, &routes::LANGUAGE_SERVER);
+    let fixture = StartFixture::new();
+    assert!(starts(&fixture, AGY).agy_starts());
+    assert!(!starts(&fixture, SERVER).agy_starts());
+    assert!(starts(&fixture, BOTH).agy_starts());
+    // Its models are then the ones `agy` lists, which a start is checked by.
+    let both = starts(&fixture, BOTH);
+    *fixture.fake.on_run.lock().unwrap() = Some(Box::new(move |_| ProcessOutput {
+        stdout: b"Available models:\ngemini-4-neon-high\tGemini 4 Neon (High)\n".to_vec(),
+        ..ended(0, "")
+    }));
+    let listed = both.models(Provider::Antigravity).unwrap();
+    assert_eq!(listed.models[0].id, "gemini-4-neon-high");
+    // With no `agy` here the language server starts it, as on its route.
+    let mut config = fixture.config();
+    config.antigravity_executable = None;
+    let mut without = SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone())
+        .unwrap()
+        .with_access(BOTH);
+    without.set_commands(Default::default());
+    assert!(!without.agy_starts());
+}

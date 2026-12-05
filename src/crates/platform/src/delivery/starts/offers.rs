@@ -151,7 +151,7 @@ impl SessionStarts {
             offers.push(StartOffer {
                 provider,
                 app: if self.desktop(provider)
-                    && (provider != Provider::Antigravity || self.antigravity_service())
+                    && (provider != Provider::Antigravity || !self.agy_starts())
                 {
                     "desktop"
                 } else {

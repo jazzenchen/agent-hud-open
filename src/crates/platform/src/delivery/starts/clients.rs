@@ -169,7 +169,7 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<StartReceipt> {
-        if !self.antigravity_service() {
+        if self.agy_starts() {
             // Its command line's route: `agy acp`, which keeps the session
             // apart from those the person's own `agy` runs, asks the person
             // before a tool and takes a later message. The headless run
@@ -292,7 +292,8 @@ impl SessionStarts {
         match provider {
             Provider::Claude => Ok(claude::models(&self.config.claude_config)),
             Provider::Codex => codex::models(&self.config),
-            Provider::Antigravity if self.antigravity_service() => antigravity::models(),
+            // The list of whichever starts a new session.
+            Provider::Antigravity if !self.agy_starts() => antigravity::models(),
             Provider::Antigravity => self.antigravity_cli_models(),
             Provider::Kimi => super::acp::kimi_models(&self.config.home),
             Provider::DeepSeek => self

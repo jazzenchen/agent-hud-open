@@ -225,9 +225,27 @@ impl LocalClients {
     /// Whether such a message can go now: the client's command line may be
     /// run, and its server and Agent HUD's ACP helper are there.
     pub(in crate::delivery) fn sends_to_started(&self, provider: Provider) -> bool {
-        self.to_started_alone(provider)
-            && closed_entirely(self.access, provider, Use::CommandLine).is_none()
+        self.to_started_alone(provider) && self.server_ready(provider)
+    }
+
+    fn server_ready(&self, provider: Provider) -> bool {
+        closed_entirely(self.access, provider, Use::CommandLine).is_none()
             && self.acp.as_ref().is_some_and(|acp| acp.ready(provider))
+    }
+
+    /// Whether `session` is one Agent HUD started with `provider`'s ACP
+    /// server, which can take a message now, while the client's local
+    /// service is open too (both of Antigravity's routes on). Such a session
+    /// goes to the server it was started with, which is the only program
+    /// that has it; every other session stays with the local service.
+    pub fn started_here(&self, provider: Provider, session: &str) -> bool {
+        !provider.over_acp()
+            && !self.to_started_alone(provider)
+            && self.server_ready(provider)
+            && self
+                .acp
+                .as_ref()
+                .is_some_and(|acp| acp.is_own(provider, session))
     }
 
     /// Sends `request`'s words into a session Agent HUD started with the
@@ -244,7 +262,8 @@ impl LocalClients {
         let name = super::name(request.provider);
         let absent = || Failure::Unavailable(format!("Agent HUD does not drive {name} here"));
         let acp = self.acp.as_ref().ok_or_else(absent)?;
-        if !self.sends_to_started(request.provider) {
+        let here = self.started_here(request.provider, &request.session_id);
+        if !self.sends_to_started(request.provider) && !here {
             return Err(absent());
         }
         if matches!(request.operation, Operation::Interrupt | Operation::Steer) {
