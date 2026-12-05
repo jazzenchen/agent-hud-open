@@ -1884,5 +1884,6 @@
   "Not read. Allow reading it on the API page.": "Nicht gelesen. Erlaube das Lesen auf der Seite „API“.",
   "The APIs and relays your agents go through, and their balances.": "Die APIs und Relays, über die deine Agenten laufen, und ihre Guthaben.",
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "Schalte eine API ein, um ihr Guthaben mit ihrem eigenen Schlüssel zu lesen. Der Schlüssel bleibt auf diesem Computer und geht nur an diese API.",
-  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "Guthaben werden mit dem eigenen Schlüssel jeder API gelesen. Der Schlüssel bleibt auf diesem Computer und geht nur an diese API."
+  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "Guthaben werden mit dem eigenen Schlüssel jeder API gelesen. Der Schlüssel bleibt auf diesem Computer und geht nur an diese API.",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "Bei diesem Tempo entspricht ein volles Kontingent etwa {{value}}. Von {{from}} bis {{to}} hat das Konto {{percent}} seines Kontingents verbraucht. Nutzung und Kosten werden nur anhand der Daten dieses Computers geschätzt. Auch andere Geräte zählen zum Kontingent."
 }

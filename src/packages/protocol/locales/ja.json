@@ -1849,5 +1849,6 @@
   "Not read. Allow reading it on the API page.": "未読み取り。「API」ページで読み取りを許可できます。",
   "The APIs and relays your agents go through, and their balances.": "エージェントが経由する API と中継サービス、およびその残高。",
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "オンにすると、その API 自身のキーで残高を読み取ります。キーはこのコンピュータに残り、その API にだけ送られます。",
-  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "残高は各 API 自身のキーで読み取ります。キーはこのコンピュータに残り、その API にだけ送られます。"
+  "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "残高は各 API 自身のキーで読み取ります。キーはこのコンピュータに残り、その API にだけ送られます。",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "このペースでは、割り当ての全量は約 {{value}} です。{{from}} から {{to}} までに、アカウントは割り当ての {{percent}} を使用しました。使用量と費用はこのコンピューターのデータのみから推定しています。他の端末での使用も割り当てに含まれます。"
 }
