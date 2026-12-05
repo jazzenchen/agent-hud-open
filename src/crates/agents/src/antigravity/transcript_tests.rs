@@ -104,3 +104,27 @@ fn a_refused_request_ends_the_turn_of_agent_huds_own_server() {
     );
     assert_eq!(running("antigravity-cli"), (true, None));
 }
+
+/// Stopped through its server, a turn ends at the line that says its tool
+/// was canceled, which is the last one the server writes.
+#[test]
+fn a_stopped_turn_of_agent_huds_own_server_ends_at_the_canceled_tool() {
+    let path = "/Users/test/.gemini/antigravity-agent-hud/brain/3cf2b221-f0d4-479a-a3ea-0fded6c3cb92/.system_generated/logs/transcript.jsonl";
+    let mut log = Log::new(PathBuf::from(path), "antigravity");
+    for line in [
+        json!({"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE",
+               "created_at": "2026-12-05T16:49:42Z", "content": "Run sleep 120"}),
+        json!({"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE",
+               "created_at": "2026-12-05T16:49:43Z", "input_tokens": 10, "output_tokens": 2,
+               "tool_calls": [{"name": "run_command", "args": {"CommandLine": "sleep 120"}}]}),
+        json!({"step_index": 2, "source": "MODEL", "type": "GENERIC", "status": "CANCELED",
+               "created_at": "2026-12-05T16:49:49Z", "content": "Created At: 2026-12-06T00:49:49+08:00"}),
+    ] {
+        log.parse(&line);
+    }
+    let turn = log.live.turns.back().unwrap();
+    assert_eq!(
+        (turn.running, turn.outcome.as_deref()),
+        (false, Some("interrupted"))
+    );
+}
