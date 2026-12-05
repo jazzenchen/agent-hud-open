@@ -1843,5 +1843,19 @@
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "API를 켜면 해당 API의 키로 잔액을 읽습니다. 키는 이 컴퓨터에만 남고 그 API로만 전송됩니다.",
   "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "잔액은 각 API의 키로 읽습니다. 키는 이 컴퓨터에만 남고 그 API로만 전송됩니다.",
   "Let other agents message Kimi Code": "다른 에이전트가 Kimi Code에 메시지를 보내도록 허용",
-  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi는 다른 에이전트가 KAP로 내 Kimi Code와 협업할 수 있다고 문서에 밝히면서, 구독은 본인의 대화형 사용으로 한정합니다. 이 사용이 해당하는지는 말하지 않습니다."
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi는 다른 에이전트가 KAP로 내 Kimi Code와 협업할 수 있다고 문서에 밝히면서, 구독은 본인의 대화형 사용으로 한정합니다. 이 사용이 해당하는지는 말하지 않습니다.",
+  "Found in an agent's settings": "에이전트 설정에서 찾음",
+  "Merged into {{name}}: its figures are the ones shown.": "{{name}}에 합쳐짐: 그쪽 수치가 표시됩니다.",
+  "Same balance as {{name}}: perhaps the same account.": "{{name}}와 잔액이 같음: 같은 계정일 수 있습니다.",
+  "Rename": "이름 변경",
+  "Set apart": "분리",
+  "Merge…": "합치기…",
+  "Merge": "합치기",
+  "The same account as": "같은 계정",
+  "Its balance is then shown once, with every agent that uses it.": "잔액은 한 번만 표시되고, 사용하는 에이전트가 모두 함께 나옵니다.",
+  "Read again": "다시 읽기",
+  "Checked just now": "방금 확인함",
+  "Sessions Agent HUD starts ask before they act": "Agent HUD가 시작한 세션은 실행 전에 묻기",
+  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD가 {{agent}}에서 시작한 세션이 실행 전에 묻는지는 {{agent}} 자체 설정에 따릅니다.",
+  "Not on this computer, so there is nothing of it to read yet.": "이 컴퓨터에 없어 아직 읽을 것이 없습니다."
 }

@@ -7,7 +7,7 @@ import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import { quotaItems } from "../agents/quota-rows";
 import { summary } from "../agents/QuotaList";
-import { Page } from "../SettingsPrimitives";
+import { Notice, Page } from "../SettingsPrimitives";
 import { BrandQuota } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
 import { useBrandRows } from "./use-brand-rows";
@@ -37,7 +37,15 @@ export function QuotaPage({
     const item = read.find((one) => row.quota.includes(one.id));
     return item ? [{ row, item }] : [];
   });
-  const items: BrandListItem[] = rows.map(({ row, item }) => {
+  // An agent that is not on this computer and was never read is listed all
+  // the same, under "Not installed", as on the Messages page.
+  const away = (found.rows ?? []).filter(
+    (row) =>
+      !row.here &&
+      row.quota.length > 0 &&
+      !rows.some((one) => one.row.id === row.id),
+  );
+  const present: BrandListItem[] = rows.map(({ row, item }) => {
     const failed = item.unread === "signedOut" || item.unread === "failed";
     return {
       id: row.id,
@@ -52,6 +60,16 @@ export function QuotaPage({
           : t("Ready"),
     };
   });
+  const items: BrandListItem[] = [
+    ...present,
+    ...away.map((row) => ({
+      id: row.id,
+      name: row.name,
+      absent: true,
+      dot: "gray" as const,
+      dotLabel: t("Not installed"),
+    })),
+  ];
   return (
     <Page>
       <BrandSplit items={items} first={open}>
@@ -65,7 +83,13 @@ export function QuotaPage({
               action={action}
               item={item}
             />
-          ) : null;
+          ) : (
+            <Notice>
+              {t(
+                "Not on this computer, so there is nothing of it to read yet.",
+              )}
+            </Notice>
+          );
         }}
       </BrandSplit>
     </Page>

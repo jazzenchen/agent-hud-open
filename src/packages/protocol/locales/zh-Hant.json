@@ -1843,5 +1843,19 @@
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "打開開關即用這個 API 自己的 Key 讀取餘額。Key 只留在本機，只傳給這個 API。",
   "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "餘額用各個 API 自己的 Key 讀取。Key 只留在本機，只傳給這個 API。",
   "Let other agents message Kimi Code": "允許其他智慧體傳訊息給 Kimi Code",
-  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi 的文件寫明其他智慧體可以透過 KAP 與本機的 Kimi Code 協作，同時規定訂閱只限本人互動使用；沒有說這種用法算不算。"
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi 的文件寫明其他智慧體可以透過 KAP 與本機的 Kimi Code 協作，同時規定訂閱只限本人互動使用；沒有說這種用法算不算。",
+  "Found in an agent's settings": "來自智慧體的設定",
+  "Merged into {{name}}: its figures are the ones shown.": "已合併到 {{name}}：顯示的是它的數字。",
+  "Same balance as {{name}}: perhaps the same account.": "餘額和 {{name}} 相同：可能是同一個帳戶。",
+  "Rename": "改名",
+  "Set apart": "拆開",
+  "Merge…": "合併…",
+  "Merge": "合併",
+  "The same account as": "和它是同一個帳戶",
+  "Its balance is then shown once, with every agent that uses it.": "合併後餘額只顯示一次，並列出所有用它的智慧體。",
+  "Read again": "重新讀取",
+  "Checked just now": "剛剛查過",
+  "Sessions Agent HUD starts ask before they act": "Agent HUD 啟動的工作階段先問再做",
+  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD 為 {{agent}} 啟動的工作階段是否先問再做，依 {{agent}} 自己的設定。",
+  "Not on this computer, so there is nothing of it to read yet.": "這台電腦上沒有安裝，暫時沒有可讀的內容。"
 }

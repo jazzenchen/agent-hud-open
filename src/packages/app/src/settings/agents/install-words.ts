@@ -28,6 +28,11 @@ export function sourceWords(t: Translate, install: ClientInstall) {
   }
 }
 
+/** A Windows path with one kind of slash, as Explorer writes it. */
+export function shownPath(path: string | null | undefined) {
+  return path && /^[A-Za-z]:\\/.test(path) ? path.replaceAll("/", "\\") : path;
+}
+
 /** A client's line under its name: its path, version and where it came
  * from, or that nothing of it was found. */
 export function installLine(t: Translate, client: AgentClient) {
@@ -39,7 +44,7 @@ export function installLine(t: Translate, client: AgentClient) {
       : client.here
         ? t("Program not found. Seen by its sessions")
         : t("Not found");
-  return [install.path, install.version, sourceWords(t, install)]
+  return [shownPath(install.path), install.version, sourceWords(t, install)]
     .filter(Boolean)
     .join(" · ");
 }

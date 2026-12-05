@@ -1878,5 +1878,19 @@
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "Schalte eine API ein, um ihr Guthaben mit ihrem eigenen Schlüssel zu lesen. Der Schlüssel bleibt auf diesem Computer und geht nur an diese API.",
   "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "Guthaben werden mit dem eigenen Schlüssel jeder API gelesen. Der Schlüssel bleibt auf diesem Computer und geht nur an diese API.",
   "Let other agents message Kimi Code": "Andere Agenten dürfen Kimi Code Nachrichten senden",
-  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi dokumentiert KAP, damit andere Agenten mit deinem Kimi Code arbeiten können, und sieht Abos nur für die persönliche interaktive Nutzung vor. Ob dies dazu zählt, sagt es nicht."
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi dokumentiert KAP, damit andere Agenten mit deinem Kimi Code arbeiten können, und sieht Abos nur für die persönliche interaktive Nutzung vor. Ob dies dazu zählt, sagt es nicht.",
+  "Found in an agent's settings": "In den Einstellungen eines Agenten gefunden",
+  "Merged into {{name}}: its figures are the ones shown.": "Mit {{name}} zusammengeführt: Angezeigt werden dessen Zahlen.",
+  "Same balance as {{name}}: perhaps the same account.": "Gleiches Guthaben wie {{name}}: vielleicht dasselbe Konto.",
+  "Rename": "Umbenennen",
+  "Set apart": "Trennen",
+  "Merge…": "Zusammenführen…",
+  "Merge": "Zusammenführen",
+  "The same account as": "Dasselbe Konto wie",
+  "Its balance is then shown once, with every agent that uses it.": "Das Guthaben wird dann einmal angezeigt, mit allen Agenten, die es nutzen.",
+  "Read again": "Erneut lesen",
+  "Checked just now": "Gerade geprüft",
+  "Sessions Agent HUD starts ask before they act": "Von Agent HUD gestartete Sitzungen fragen, bevor sie handeln",
+  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Eine von Agent HUD für {{agent}} gestartete Sitzung fragt nur dann vorher, wenn die eigenen Einstellungen von {{agent}} das vorsehen.",
+  "Not on this computer, so there is nothing of it to read yet.": "Nicht auf diesem Computer, daher gibt es noch nichts zu lesen."
 }

@@ -1878,5 +1878,19 @@
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "Bakiyesini kendi anahtarıyla okumak için bir API’yi açın. Anahtar bu bilgisayarda kalır ve yalnızca o API’ye gönderilir.",
   "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "Bakiyeler her API’nin kendi anahtarıyla okunur. Anahtar bu bilgisayarda kalır ve yalnızca o API’ye gönderilir.",
   "Let other agents message Kimi Code": "Diğer ajanların Kimi Code’a mesaj göndermesine izin ver",
-  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi, diğer ajanların Kimi Code’unuzla çalışması için KAP’ı belgeler ve abonelikleri kişisel etkileşimli kullanımla sınırlar. Bunun buna dahil olup olmadığını söylemez."
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi, diğer ajanların Kimi Code’unuzla çalışması için KAP’ı belgeler ve abonelikleri kişisel etkileşimli kullanımla sınırlar. Bunun buna dahil olup olmadığını söylemez.",
+  "Found in an agent's settings": "Bir ajanın ayarlarında bulundu",
+  "Merged into {{name}}: its figures are the ones shown.": "{{name}} ile birleştirildi: onun rakamları gösterilir.",
+  "Same balance as {{name}}: perhaps the same account.": "{{name}} ile aynı bakiye: belki aynı hesaptır.",
+  "Rename": "Yeniden adlandır",
+  "Set apart": "Ayır",
+  "Merge…": "Birleştir…",
+  "Merge": "Birleştir",
+  "The same account as": "Şununla aynı hesap",
+  "Its balance is then shown once, with every agent that uses it.": "Bakiye o zaman bir kez, onu kullanan tüm ajanlarla birlikte gösterilir.",
+  "Read again": "Yeniden oku",
+  "Checked just now": "Az önce denetlendi",
+  "Sessions Agent HUD starts ask before they act": "Agent HUD'un başlattığı oturumlar işlem yapmadan önce sorar",
+  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD'un {{agent}} için başlattığı oturum, yalnızca {{agent}} kendi ayarları öyle diyorsa işlemden önce sorar.",
+  "Not on this computer, so there is nothing of it to read yet.": "Bu bilgisayarda yok, bu yüzden henüz okunacak bir şey yok."
 }

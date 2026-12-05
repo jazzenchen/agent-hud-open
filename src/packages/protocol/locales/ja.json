@@ -1843,5 +1843,19 @@
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "オンにすると、その API 自身のキーで残高を読み取ります。キーはこのコンピュータに残り、その API にだけ送られます。",
   "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "残高は各 API 自身のキーで読み取ります。キーはこのコンピュータに残り、その API にだけ送られます。",
   "Let other agents message Kimi Code": "ほかのエージェントから Kimi Code へのメッセージを許可",
-  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi は、ほかのエージェントが KAP でローカルの Kimi Code と連携できると文書に記し、サブスクリプションは本人の対話的な利用に限るとしています。この使い方が該当するかは述べていません。"
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi は、ほかのエージェントが KAP でローカルの Kimi Code と連携できると文書に記し、サブスクリプションは本人の対話的な利用に限るとしています。この使い方が該当するかは述べていません。",
+  "Found in an agent's settings": "エージェントの設定から検出",
+  "Merged into {{name}}: its figures are the ones shown.": "{{name}} に統合済み：表示されるのはそちらの数値です。",
+  "Same balance as {{name}}: perhaps the same account.": "{{name}} と残高が同じ：同じアカウントかもしれません。",
+  "Rename": "名前を変更",
+  "Set apart": "分ける",
+  "Merge…": "統合…",
+  "Merge": "統合",
+  "The same account as": "同じアカウント",
+  "Its balance is then shown once, with every agent that uses it.": "残高は 1 回だけ表示され、使っているエージェントがすべて並びます。",
+  "Read again": "再読み込み",
+  "Checked just now": "確認しました",
+  "Sessions Agent HUD starts ask before they act": "Agent HUD が開始したセッションは実行前に確認する",
+  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD が {{agent}} で開始したセッションが実行前に確認するかどうかは、{{agent}} 自身の設定で決まります。",
+  "Not on this computer, so there is nothing of it to read yet.": "このコンピュータにないため、まだ読み取るものがありません。"
 }

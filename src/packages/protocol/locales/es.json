@@ -1878,5 +1878,19 @@
   "Turn an API on to read its balance with its own key. The key stays on this computer and goes only to that API.": "Activa una API para leer su saldo con su propia clave. La clave se queda en este ordenador y solo se envía a esa API.",
   "Balances are read with each API's own key. The key stays on this computer and goes only to that API.": "Los saldos se leen con la clave de cada API. La clave se queda en este ordenador y solo se envía a esa API.",
   "Let other agents message Kimi Code": "Permitir que otros agentes envíen mensajes a Kimi Code",
-  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi documenta KAP para que otros agentes trabajen con tu Kimi Code y reserva las suscripciones al uso personal interactivo. No dice si esto cuenta como tal."
+  "Kimi documents KAP for other agents to work with your Kimi Code, and keeps subscriptions for personal interactive use. It does not say whether this counts.": "Kimi documenta KAP para que otros agentes trabajen con tu Kimi Code y reserva las suscripciones al uso personal interactivo. No dice si esto cuenta como tal.",
+  "Found in an agent's settings": "Encontrada en los ajustes de un agente",
+  "Merged into {{name}}: its figures are the ones shown.": "Combinada con {{name}}: se muestran sus cifras.",
+  "Same balance as {{name}}: perhaps the same account.": "Mismo saldo que {{name}}: quizá sea la misma cuenta.",
+  "Rename": "Renombrar",
+  "Set apart": "Separar",
+  "Merge…": "Combinar…",
+  "Merge": "Combinar",
+  "The same account as": "La misma cuenta que",
+  "Its balance is then shown once, with every agent that uses it.": "El saldo se muestra entonces una sola vez, con todos los agentes que la usan.",
+  "Read again": "Leer de nuevo",
+  "Checked just now": "Comprobado ahora",
+  "Sessions Agent HUD starts ask before they act": "Las sesiones que inicia Agent HUD preguntan antes de actuar",
+  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Una sesión que Agent HUD inicia para {{agent}} solo pregunta antes de actuar si así lo indican los ajustes propios de {{agent}}.",
+  "Not on this computer, so there is nothing of it to read yet.": "No está en este ordenador, así que aún no hay nada que leer."
 }
