@@ -11,12 +11,13 @@ use crate::brand::{Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, W
 use crate::Discovery;
 
 /// Agent HUD's plugin in the Harness host: the session's own queue, a steer
-/// into the turn in progress, a new session, its model, its questions and
-/// approvals, and what it is doing.
+/// into the turn in progress, a stop of that turn (the session controller's
+/// `cancel`, in every Harness 0.2), a new session, its model, its questions
+/// and approvals, and what it is doing.
 static PLUGIN: Way = Way::new(
     Means::Plugin,
     &[
-        TurnEnd, Idle, Start, Answer, Steer, Model, StartModel, Status,
+        TurnEnd, Idle, Start, Answer, Steer, Stop, Model, StartModel, Status,
     ],
 );
 /// The sessions the host writes.
