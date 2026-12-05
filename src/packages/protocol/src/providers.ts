@@ -121,6 +121,13 @@ export interface ThirdPartyApi {
   /** The agent whose own block shows its numbers, where it is another
    * agent's API. */
   shownUnder?: string | null;
+  /** For another agent's API (`shownUnder`): the account whose figures
+   * `balance` holds, which is the signed-in account the key's profile was
+   * merged into (`merged`) or the key's own; and the name the person knows
+   * it by. */
+  accountId?: string;
+  profile?: string | null;
+  merged?: boolean;
 }
 export interface AgentRouteChoice {
   choices: {
