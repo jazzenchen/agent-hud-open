@@ -188,6 +188,23 @@ fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String>
     }
     status(app)
 }
+/// For the check at launch: the HUD tools in the brand `agent`'s client,
+/// added where they are missing. Returns whether they went in now.
+pub(crate) fn ensure(app: &tauri::AppHandle, agent: &str) -> Result<bool, String> {
+    let client = match agent {
+        "claude" => Client::ClaudeCode,
+        "trae-cn" => Client::TraeCn,
+        id => Client::from_id(id).ok_or("Agent HUD has no HUD tools for this agent")?,
+    };
+    let owner = app.state::<Clients>();
+    let _guard = owner.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let home = agent_hud_runtime::home_directory()?;
+    if installed(client, &Places::current(&home)) {
+        return Ok(false);
+    }
+    run(app, client.id(), true).map(|_| true)
+}
+
 /// At launch, in every client that lists Agent HUD's server: points the
 /// server at this copy when it names another (a copy that moved, Open #100)
 /// or, in Codex, starts it without naming its client, and brings the skill up to date,

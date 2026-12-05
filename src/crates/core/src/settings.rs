@@ -8,23 +8,6 @@ impl crate::AgentHudCore {
         self.settings["launchAtLogin"] == true
     }
 
-    pub fn client_hooks_enabled(&self) -> bool {
-        self.settings["clientHooks"] == true
-    }
-
-    /// The clients whose opt-in approval hook the user turned on
-    /// (`optInApprovals`); it goes in while client hooks are on.
-    pub fn opt_in_approvals(&self) -> Vec<String> {
-        self.settings["optInApprovals"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .filter(|id| opts_in(id))
-            .map(str::to_owned)
-            .collect()
-    }
-
     pub fn antigravity_cli_settings(&self) -> Vec<PathBuf> {
         self.settings["antigravityCliSettings"]
             .as_array()
@@ -92,6 +75,7 @@ impl crate::AgentHudCore {
         if !copied {
             return Ok(false);
         }
+        crate::client_switches::always_on(&mut next);
         let previous = std::mem::replace(&mut self.settings, next);
         if let Err(error) = self.save() {
             self.settings = previous;
@@ -105,6 +89,7 @@ impl crate::AgentHudCore {
         Self::validate_setting(key, value)?;
         let previous = self.settings.clone();
         self.settings[key] = value.clone();
+        crate::client_switches::always_on(&mut self.settings);
         if let Err(error) = self.save() {
             self.settings = previous;
             return Err(error);
@@ -289,6 +274,7 @@ impl crate::AgentHudCore {
                 }
             }
         }
+        crate::client_switches::always_on(&mut self.settings);
         self.requests.apply_settings(&self.settings);
         self.apply_user_prices();
         let enabled = serde_json::from_value(stored["providers"].clone())
@@ -319,7 +305,7 @@ impl crate::AgentHudCore {
 
 /// Whether the client with this id has a hook that goes in only once the
 /// user turns it on.
-fn opts_in(id: &str) -> bool {
+pub(crate) fn opts_in(id: &str) -> bool {
     agent_hud_agents::hooks::hooks_by_id(id).is_some_and(agent_hud_agents::hooks::Hooks::opt_in)
 }
 

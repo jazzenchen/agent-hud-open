@@ -165,10 +165,10 @@ fn switches_saved_for_each_client_hold_under_one_row_for_the_agent() {
     assert_eq!(client(&reopened, "antigravity-ide")["enabled"], false);
 }
 
-/// Turning off answering in the HUD hides a client's requests, but not one
-/// only the HUD can answer (`hudOnly`).
+/// Answering in the HUD is always on: a saved or newly set "off", for
+/// every client or for one, hides no request.
 #[test]
-fn a_request_only_the_hud_can_answer_is_shown_while_answering_is_off() {
+fn answering_in_the_hud_cannot_be_turned_off() {
     let temp = tempfile::tempdir().unwrap();
     let mut backend = fixture(temp.path());
     let requests = backend.requests();
@@ -184,18 +184,16 @@ fn a_request_only_the_hud_can_answer_is_shown_while_answering_is_off() {
     };
     let snapshot = backend.request("snapshot", json!({})).unwrap();
     assert_eq!(shown(&snapshot), ["hook", "acp"]);
-    for (key, off, on) in [
-        ("answerInHud", json!(false), json!(true)),
-        // Off for each of the agent's clients: no session says whose it is.
-        ("answerOff", json!(["kimi", "kimi-desktop"]), json!([])),
+    for (key, off) in [
+        ("answerInHud", json!(false)),
+        ("answerOff", json!(["kimi", "kimi-desktop"])),
     ] {
-        backend
+        let snapshot = backend
             .request("set_setting", json!({"key":key,"value":off}))
             .unwrap();
+        assert_eq!(snapshot["settings"]["answerInHud"], true);
+        assert_eq!(snapshot["settings"]["answerOff"], json!([]));
         let snapshot = backend.request("snapshot", json!({})).unwrap();
-        assert_eq!(shown(&snapshot), ["acp"], "{key}");
-        backend
-            .request("set_setting", json!({"key":key,"value":on}))
-            .unwrap();
+        assert_eq!(shown(&snapshot), ["hook", "acp"], "{key}");
     }
 }

@@ -30,16 +30,6 @@ const fn gemini(path: &'static str) -> Location {
     Location::home(&["GEMINI_CLI_HOME"], &[".gemini"], path)
 }
 
-static CLAUDE_CLI_FOUND: Discovery = Discovery {
-    storage: &[Location::home(&[], &[".local/share/claude"], "versions")],
-    commands: &["claude"],
-    ..Discovery::NONE
-};
-static CLAUDE_DESKTOP_FOUND: Discovery = Discovery {
-    storage: &[Location::app_data(&["Claude"], "claude-code")],
-    apps: &["Claude"],
-    ..Discovery::NONE
-};
 static CODEX_CLI_FOUND: Discovery = Discovery {
     commands: &["codex"],
     ..Discovery::NONE
@@ -84,13 +74,13 @@ pub static SPLIT: &[&[Client]] = &[
             id: "claude",
             name: "Claude Code CLI",
             agent: "claude",
-            discovery: &CLAUDE_CLI_FOUND,
+            discovery: &crate::claude::brand::CLI_FOUND,
         },
         Client {
             id: CLAUDE_DESKTOP,
             name: "Claude Desktop",
             agent: "claude",
-            discovery: &CLAUDE_DESKTOP_FOUND,
+            discovery: &crate::claude::brand::DESKTOP_FOUND,
         },
     ],
     &[

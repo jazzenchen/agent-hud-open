@@ -47,15 +47,4 @@ impl LocalClients {
             ..MessageChoices::default()
         }
     }
-
-    /// Asks the provider table how `request`, which delivery just sent,
-    /// would have gone, and keeps the answer where it differs.
-    pub(super) fn check_route(&self, request: &SendRequest) {
-        let own = self.to_server(request.provider, &request.session_id);
-        let access = self.access;
-        let allowed =
-            |route: &agent_hud_agents::access::Route| access.routes(route.agent).contains(&route);
-        let found = super::route_check::compare(request, own, &allowed, crate::os::OS);
-        super::route_check::note(found);
-    }
 }

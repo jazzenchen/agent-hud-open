@@ -5,7 +5,36 @@
 use super::*;
 use agent_hud_agents::{split, switches};
 
+/// What used to be switches and is now always on (owner, 2026-12-05):
+/// Agent HUD's hooks in every client, the HUD tools, and answering requests
+/// in the HUD and on a phone, for every client. Messages between agents
+/// keep their switch until each agent's own rule for them is in its brand. A saved or newly set `false` is kept nowhere: whatever reads the
+/// settings reads these as on.
+pub(crate) fn always_on(settings: &mut Value) {
+    for key in ["clientHooks", "hudTools", "answerInHud"] {
+        settings[key] = Value::Bool(true);
+    }
+    settings["answerOff"] = json!([]);
+}
+
 impl AgentHudCore {
+    pub fn client_hooks_enabled(&self) -> bool {
+        self.settings["clientHooks"] == true
+    }
+
+    /// The clients whose opt-in approval hook the user turned on
+    /// (`optInApprovals`); it goes in while client hooks are on.
+    pub fn opt_in_approvals(&self) -> Vec<String> {
+        self.settings["optInApprovals"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter(|id| crate::settings::opts_in(id))
+            .map(str::to_owned)
+            .collect()
+    }
+
     /// Whether the client with this id is on (`split::is_on`).
     pub(crate) fn client_on(&self, id: &str) -> bool {
         split::is_on(id, &|key| self.enabled.get(key).copied())
@@ -18,7 +47,7 @@ impl AgentHudCore {
     }
 
     /// Whether any client of an agent is on, so its data is read.
-    pub(crate) fn agent_on(&self, agent: &str) -> bool {
+    pub fn agent_on(&self, agent: &str) -> bool {
         split::agent_on(agent, &|key| self.enabled.get(key).copied())
     }
 

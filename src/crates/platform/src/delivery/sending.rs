@@ -162,12 +162,7 @@ impl LocalClients {
             }
         };
         match sent {
-            Ok(value) => {
-                // What went is asked of the provider table too; a
-                // difference is kept and changes nothing (`route_check`).
-                self.check_route(&request);
-                receipt = value;
-            }
+            Ok(value) => receipt = value,
             Err(error) => {
                 receipt.state = if error == Failure::AcceptanceUncertain {
                     DeliveryState::Uncertain

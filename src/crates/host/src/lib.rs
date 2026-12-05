@@ -20,6 +20,7 @@ mod held;
 mod hud;
 mod inspect;
 mod instance;
+mod launch_check;
 mod mcp_clients;
 mod messages;
 mod phones;
@@ -116,6 +117,7 @@ pub fn run_with_options(
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
                 claude_plugin::native_claude_plugin,
+                launch_check::native_launch_check,
                 deepseek_plugin::native_deepseek_plugin,
                 picture::picture_payload,
                 picture::picture_complete,
@@ -164,6 +166,7 @@ pub fn run_with_options(
             }
             app.manage(system::System::new(app.config().identifier.clone()));
             app.manage(mcp_clients::Clients::default());
+            app.manage(launch_check::LaunchCheck::default());
             app.manage(claude_plugin::ClaudePlugin::new(
                 extension
                     .as_ref()
@@ -239,6 +242,9 @@ pub fn run_with_options(
                 }
                 app.manage(service);
             }
+            // Once the hooks are in and the service answers: what is in each
+            // agent, adding what is missing.
+            launch_check::run(app.handle());
             inspect::install(app.handle(), app.state::<AppState>().demo)?;
             app.manage(hud::HudWindows::default());
             app.manage(auxiliary::AuxiliaryWindows::default());

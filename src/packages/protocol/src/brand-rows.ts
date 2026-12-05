@@ -1,0 +1,86 @@
+// One agent as Settings → Agents lists it on this computer (agents `brand`,
+// platform `brand::rows`): its engines with the install record's line for
+// each, the way each thing goes now, its switches, and what Agent HUD puts
+// into it.
+import type { ClientInstall } from "./agent-rows.ts";
+
+export type BrandCan =
+  | "status"
+  | "turnEnd"
+  | "idle"
+  | "start"
+  | "answer"
+  | "steer"
+  | "stop"
+  | "model"
+  | "startModel";
+export type BrandFitting = "hooks" | "plugin" | "observer" | "tools";
+export type BrandWayState =
+  "ready" | "absent" | "off" | "tooOld" | "otherOs" | "notOurs";
+/** Which way one thing goes now, or why it does not go. */
+export interface BrandReceipt {
+  engine: string | null;
+  /** The way's id: "hooks", "plugin", "acp", … */
+  means: string | null;
+  reason:
+    | "first"
+    | "fellBack"
+    | "stoodIn"
+    | "off"
+    | "nothingReady"
+    | "notOurs"
+    | "ownerUnknown"
+    | "cannotDo";
+  /** The reason as a sentence, in English: its key in the catalogs. */
+  words: string;
+  degraded: boolean;
+  passed: { engine: string; means: string; why: BrandWayState }[];
+}
+export interface BrandEngine {
+  /** Its id in `Snapshot.clients`: its switch and its path go under it. */
+  id: string;
+  kind: "desktop" | "ide" | "cli";
+  name: string;
+  here: boolean;
+  install: ClientInstall | null;
+  /** The command a command line is run by ("claude"). */
+  command: string | null;
+}
+export interface BrandRow {
+  id: string;
+  name: string;
+  /** An engine of it is on this computer. */
+  here: boolean;
+  engines: BrandEngine[];
+  abilities: {
+    can: BrandCan;
+    /** The engine whose session it is; null for a new session. */
+    engine: string | null;
+    receipt: BrandReceipt;
+  }[];
+  /** The ways its vendor does not allow other programs: off until turned
+   * on here. */
+  switches: {
+    id: string;
+    name: string;
+    line: string;
+    source: string | null;
+    on: boolean;
+  }[];
+  fittings: BrandFitting[];
+  /** The account readers whose readings are its quota. */
+  quota: string[];
+}
+/** What the check at launch found of each brand's fittings
+ * (`native_launch_check`). */
+export interface LaunchCheck {
+  at: string;
+  rows: {
+    brand: string;
+    name: string;
+    fitting: BrandFitting;
+    /** It was there, it went in now, or it is not there (`note` says why). */
+    state: "there" | "added" | "failed";
+    note: string | null;
+  }[];
+}

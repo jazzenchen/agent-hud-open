@@ -162,7 +162,7 @@ export function QuotaList({
   );
 }
 
-function QuotaExpanded({
+export function QuotaExpanded({
   t,
   snapshot,
   active,

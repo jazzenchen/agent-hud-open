@@ -187,6 +187,9 @@ impl AgentHudCore {
         // accounts show apart or as one (agents `ways`, `together`).
         settings["quotaSource"] = json!({});
         settings["quotaAccounts"] = json!({});
+        // The ways a vendor does not allow other programs, which the
+        // person turned on (agents `brand::SWITCHES`).
+        settings[agent_hud_agents::brand::SWITCHES] = json!({});
         if let Some(values) = stored["settings"].as_object() {
             for (key, value) in values {
                 if settings.get(key).is_some() {
@@ -211,6 +214,7 @@ impl AgentHudCore {
         if !guide::valid(&settings["guide"]) {
             settings["guide"] = guide::unseen(stored.is_null());
         }
+        client_switches::always_on(&mut settings);
         let enabled = serde_json::from_value(stored["providers"].clone()).unwrap_or_default();
         let opened = database::open(&app_data);
         let (database, mut logs, session_map, last_synced_at_ms, storage_issue) = match opened {

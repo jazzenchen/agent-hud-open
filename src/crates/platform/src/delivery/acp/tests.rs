@@ -93,17 +93,14 @@ fn a_card_shows_the_call_and_the_persons_answer_picks_the_agents_option() {
     }
 }
 
-/// Nothing else can answer the request, so its card is in what the HUD is
-/// shown (the core's snapshot) while answering Kimi there is off. Automatic
-/// approval is off with answering, as for any client.
+/// Its card is in what the HUD is shown (the core's snapshot), marked as one
+/// only the HUD can answer; answering in the HUD cannot be turned off.
 #[test]
-fn the_card_is_shown_while_answering_in_the_hud_is_off() {
+fn the_card_is_shown_in_the_hud_whatever_was_saved() {
     let data = tempfile::tempdir().unwrap();
     let mut core = agent_hud_core::AgentHudCore::new(Vec::new(), data.path().join("app"));
-    for (key, value) in [("answerInHud", false), ("autoApprove", true)] {
-        let setting = json!({ "key": key, "value": value });
-        core.request("set_setting", setting).unwrap();
-    }
+    let setting = json!({ "key": "answerInHud", "value": false });
+    core.request("set_setting", setting).unwrap();
     let requests = core.requests();
     let chosen = asked(&requests, ask(all()), Withdrawn::new(|| false), |card| {
         let snapshot = core.request("snapshot", json!({})).unwrap();

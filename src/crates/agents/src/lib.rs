@@ -10,6 +10,7 @@ pub mod access;
 pub mod account;
 pub mod acp;
 mod agent;
+pub mod brand;
 mod change;
 pub mod channel;
 pub mod discovery;

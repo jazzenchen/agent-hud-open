@@ -77,6 +77,19 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_route(&app, &params);
         }
+        if method == "set_agent_switch" {
+            if !in_settings {
+                return Err("An agent's switch is turned in Settings".into());
+            }
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.set_agent_switch(&app, &params);
+        }
+        if method == "brand_rows" {
+            if !in_settings {
+                return Err("Where a client is installed is shown and set in Settings".into());
+            }
+            return agent_hud_runtime::brand_rows(&params);
+        }
         // Where a client's program is names the person's folders, and the
         // path they write for one is run: both belong to Settings on this
         // computer. Any other window gets the plain answer below.

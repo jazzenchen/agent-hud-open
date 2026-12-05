@@ -1,0 +1,143 @@
+//! Settings → Agents, one row for each brand: its engines with the install
+//! record's line for each, what Agent HUD does with it now and through
+//! which way, its switches, and what it puts into it. For Settings on this
+//! computer alone: a path names the person's folders.
+use super::Here;
+use crate::installs::Install;
+use agent_hud_agents::brand::install::line;
+use agent_hud_agents::brand::pick::Receipt;
+use agent_hud_agents::brand::{self, Ask, Brand, Can, Fitting, Kind};
+use serde::Serialize;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Row {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// An engine of it is on this computer.
+    pub here: bool,
+    pub engines: Vec<EngineRow>,
+    /// What Agent HUD does with it, each with the way it goes now.
+    pub abilities: Vec<Ability>,
+    pub switches: Vec<SwitchRow>,
+    /// What Agent HUD puts into it on this system.
+    pub fittings: Vec<Fitting>,
+    /// The account readers whose readings are its quota.
+    pub quota: &'static [&'static str],
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineRow {
+    pub id: &'static str,
+    pub kind: Kind,
+    pub name: &'static str,
+    pub here: bool,
+    /// The install record's line; none where the record has none for it.
+    pub install: Option<Install>,
+    /// The command a command line is run by, as the person types it.
+    pub command: Option<&'static str>,
+}
+
+/// One thing Agent HUD does with a brand: for a new session where `can` is
+/// a start, else for a session of each engine that is here.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ability {
+    pub can: Can,
+    /// The engine whose session it is; none for a new session.
+    pub engine: Option<&'static str>,
+    pub receipt: Receipt,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SwitchRow {
+    pub id: &'static str,
+    pub name: String,
+    pub line: String,
+    pub source: Option<&'static str>,
+    pub on: bool,
+}
+
+/// Every brand's row.
+pub fn rows(here: &Here<'_>) -> Vec<Row> {
+    brand::ALL.iter().map(|brand| row(brand, here)).collect()
+}
+
+fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
+    let engines: Vec<EngineRow> = brand
+        .engines
+        .iter()
+        .map(|engine| EngineRow {
+            id: engine.id,
+            kind: engine.kind,
+            name: engine.name,
+            here: here.has(engine),
+            install: line(here.record, engine).cloned(),
+            command: engine.found.commands.first().copied(),
+        })
+        .collect();
+    let mut abilities = Vec::new();
+    for can in Can::ALL {
+        if !brand.can_on(can, here.os) {
+            continue;
+        }
+        if matches!(can, Can::Start | Can::StartModel) {
+            let ask = Ask {
+                what: if can == Can::Start {
+                    &[Can::Start]
+                } else {
+                    &[Can::Start, Can::StartModel]
+                },
+                engine: None,
+                ours: true,
+            };
+            let receipt = here.pick(brand, ask, &|_, _| true).receipt();
+            abilities.push(Ability {
+                can,
+                engine: None,
+                receipt,
+            });
+            continue;
+        }
+        for engine in brand.engines.iter().filter(|engine| here.has(engine)) {
+            let receipt = here
+                .pick(
+                    brand,
+                    Ask {
+                        what: &[can],
+                        engine: Some(engine.id),
+                        ours: false,
+                    },
+                    &|_, _| true,
+                )
+                .receipt();
+            abilities.push(Ability {
+                can,
+                engine: Some(engine.id),
+                receipt,
+            });
+        }
+    }
+    Row {
+        id: brand.id,
+        name: brand.name,
+        here: engines.iter().any(|engine| engine.here),
+        engines,
+        abilities,
+        switches: brand
+            .switches()
+            .into_iter()
+            .map(|switch| SwitchRow {
+                id: switch.id,
+                name: (switch.name)(),
+                line: (switch.line)(),
+                source: switch.source,
+                on: (here.on)(switch),
+            })
+            .collect(),
+        fittings: super::fittings(brand, here.os),
+        quota: brand.quota,
+    }
+}

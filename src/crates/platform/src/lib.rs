@@ -11,6 +11,7 @@ pub mod instance;
 pub use file_changes::FileChanges;
 mod accounts;
 pub mod acp;
+pub mod brand;
 pub mod claude_plugin;
 pub mod client_features;
 pub mod clients;
@@ -27,8 +28,6 @@ pub mod local_tools;
 mod navigation;
 mod os;
 mod packaged;
-#[cfg(test)]
-mod provider_pins;
 pub mod provider_rows;
 pub use packaged::packaged;
 pub mod repo;

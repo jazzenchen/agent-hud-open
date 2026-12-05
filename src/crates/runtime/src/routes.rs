@@ -13,6 +13,7 @@ use std::sync::PoisonError;
 /// Has every check read the saved choices, stops what another route kept,
 /// and lists what each client can do now.
 pub(crate) fn follow(core: &mut AgentHudCore) {
+    agent_hud_platform::brand::follow_switches(core.agent_switches());
     // First, so that nothing more starts on the other route.
     route::follow(core.agent_routes());
     clients::antigravity::service::follow_routes();
@@ -129,6 +130,41 @@ pub fn agent_rows(params: &Value) -> Result<Value, String> {
     serde_json::to_value(rows).map_err(|error| error.to_string())
 }
 
+/// Settings → Agents' rows by the brands (`brand::rows`): each brand's
+/// engines with the install record's line for each, the way each thing
+/// goes now, its switches and what Agent HUD puts into it. `versions`,
+/// `known` and `recheck` as for [`agent_rows`]. For Settings on this
+/// computer only.
+pub fn brand_rows(params: &Value) -> Result<Value, String> {
+    use agent_hud_platform::brand;
+    if params["recheck"] == true {
+        installs::refresh();
+    }
+    let home = crate::home_directory()?;
+    let env = std::env::vars().collect();
+    let record = installs::record(&home, &env, params["versions"] == true);
+    let known: Vec<&str> = params["known"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let here = brand::Here {
+        os: brand::OS,
+        record: &record,
+        on: &brand::switched_on,
+        known: &|id| known.contains(&id),
+    };
+    serde_json::to_value(brand::rows::rows(&here)).map_err(|error| error.to_string())
+}
+
+/// What Agent HUD puts into `brand`'s engines on this system.
+pub fn brand_fittings(
+    brand: &agent_hud_platform::brand::model::Brand,
+) -> Vec<agent_hud_platform::brand::model::Fitting> {
+    agent_hud_platform::brand::fittings(brand, agent_hud_platform::brand::OS)
+}
+
 /// The clients whose own account reading says they are not signed in, for
 /// the install record's reminder. Only where the reading is the command
 /// line's own state (Claude Code's and Codex's `signedOut`); a reading that
@@ -176,6 +212,22 @@ impl Runtime {
         Ok(self.decorate_snapshot(result, true))
     }
 
+    /// Turns one of a brand's switches on or off (`id`, `on`): a way its
+    /// vendor does not allow other programs. Like a route, it is no
+    /// request: only the host's Settings window leads here. It takes effect
+    /// at once. Answers with the snapshot.
+    pub fn set_agent_switch(&mut self, params: &Value) -> Result<Value, String> {
+        if self.is_demo() {
+            return Err(crate::l10n::tr("The demo leaves this setting alone."));
+        }
+        let id = params["id"].as_str().ok_or("Switch is required")?;
+        let on = params["on"].as_bool().ok_or("on must be true or false")?;
+        self.core.set_agent_switch(id, on)?;
+        agent_hud_platform::brand::follow_switches(self.core.agent_switches());
+        let result = self.core.request("request_snapshot", json!({}))?;
+        Ok(self.decorate_snapshot(result, true))
+    }
+
     /// Saves where a client's command line is, or its application
     /// (`surface: "app"`), as the person wrote it in Settings (`client`,
     /// and `path`, null to forget it), whatever a check says, and looks for
@@ -219,6 +271,7 @@ impl Runtime {
     /// Follows the saved choices when they changed, here or in another copy
     /// of the app.
     pub(crate) fn follow_routes(&mut self) -> Result<(), String> {
+        agent_hud_platform::brand::follow_switches(self.core.agent_switches());
         if route::all_on() == self.core.agent_routes() {
             return Ok(());
         }

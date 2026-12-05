@@ -182,6 +182,29 @@ fn repair(
     install(channel, folder, executable, claude_config, home).map(|()| true)
 }
 
+/// For the check at launch: has Claude Code run the plugin from this app's
+/// folder, installing it where it is missing. Returns whether it went in
+/// now.
+pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
+    let state = app.state::<ClaudePlugin>();
+    let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
+    let home = agent_hud_runtime::home_directory()?;
+    let executable = super::client_cli::executable("claudeCode");
+    let config = plugin::claude_config_directory(&home);
+    if plugin::installed_from(&config, &state.folder) {
+        state.channel.prepare_plugin(&state.folder)?;
+        return Ok(false);
+    }
+    install(
+        &state.channel,
+        &state.folder,
+        executable.as_deref(),
+        &config,
+        &home,
+    )
+    .map(|()| true)
+}
+
 /// Forgets every check-in and word left, then has Claude Code remove the
 /// plugin and its marketplace.
 fn remove(

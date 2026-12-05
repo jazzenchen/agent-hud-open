@@ -5,6 +5,8 @@ import {
   Coins,
   Download,
   FlaskConical,
+  Gauge,
+  MessagesSquare,
   Monitor,
   Network,
   Puzzle,
@@ -17,6 +19,10 @@ import { isChinese, type Language, type Translate } from "@agent-hud/ui/format";
 /** Sidebar groups, top to bottom; a gap separates them. */
 export const pageGroups = ["app", "agents", "devices", "about"] as const;
 export type PageGroup = (typeof pageGroups)[number];
+/** The heading over a sidebar group that has one. */
+export function groupTitle(group: PageGroup, t: Translate): string | null {
+  return group === "agents" ? t("Agents") : null;
+}
 const builtInPages = (
   t: Translate,
 ): {
@@ -44,17 +50,25 @@ const builtInPages = (
     group: "app",
   },
   {
-    id: "agents",
-    label: t("Agents"),
-    icon: Puzzle,
+    id: "messages",
+    label: t("Messages"),
+    icon: MessagesSquare,
     color: "#30b0c7",
-    description: t("Which agents Agent HUD follows, and their accounts."),
+    description: t("Approvals, messages and each agent's engines."),
     group: "agents",
   },
   {
-    // Relays, one per address, whichever agents use them.
+    id: "quota",
+    label: t("Quota"),
+    icon: Gauge,
+    color: "#34c759",
+    description: t("Where each agent's quota is read, and what the HUD shows."),
+    group: "agents",
+  },
+  {
+    // The APIs and relays the person added, one per address.
     id: "relays",
-    label: t("Relays"),
+    label: "API",
     icon: Waypoints,
     color: "#ff9500",
     description: t("The relays your agents go through."),
@@ -64,8 +78,18 @@ const builtInPages = (
     id: "prices",
     label: t("Prices"),
     icon: Coins,
-    color: "#34c759",
+    color: "#8e8e93",
     description: t("What each model costs. Set your own when it is wrong."),
+    group: "agents",
+  },
+  {
+    // The Agents page as it was, to compare with while agents move to
+    // Messages and Quota one at a time; it goes when the last has moved.
+    id: "agents",
+    label: t("Earlier settings"),
+    icon: Puzzle,
+    color: "#8e8e93",
+    description: t("Which agents Agent HUD follows, and their accounts."),
     group: "agents",
   },
   {

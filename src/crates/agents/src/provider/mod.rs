@@ -8,11 +8,10 @@
 //!   choice, with what it needs before it may be used;
 //! - a `Can` is one thing a channel does.
 //!
-//! This is a description beside the tables that run today (`Agent`,
-//! `split::SPLIT`, platform's `delivery::Provider`, `access`): nothing reads
-//! it yet. Tests hold it to what those tables answer (`tests`, and platform's
-//! and messaging's `provider_pins`), so the tables can later be replaced by
-//! it one at a time.
+//! This is the earlier description, which only the earlier Settings page
+//! reads (platform's `provider_rows`). The model everything goes by is
+//! `brand`; an agent that has moved there is taken out of this table, and
+//! the table goes with the page once the last has moved.
 //!
 //! It lives in this crate because every other one already depends on it:
 //! core, platform (the delivery table) and messaging all read the registry
@@ -71,15 +70,7 @@ pub struct Client {
     pub channels: &'static [&'static Channel],
 }
 
-/// What a client is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Kind {
-    Desktop,
-    /// An IDE that is the agent's own window (Antigravity IDE, Qoder, Cursor).
-    Ide,
-    Cli,
-}
+pub use crate::brand::Kind;
 
 /// The two sides a route preference chooses between: an IDE counts with the
 /// desktop apps.

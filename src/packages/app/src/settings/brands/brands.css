@@ -1,0 +1,131 @@
+/* Settings → Agents: the list of agents and the chosen one's page. */
+.brand-split {
+  display: flex;
+  flex-direction: column;
+  gap: calc(24px + var(--settings-room, 0px));
+  width: 100%;
+  min-width: 0;
+}
+.brand-split.is-wide {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+/* Side by side the page takes the window's width, as `Columns` does. */
+@media (min-width: 1080px) {
+  .apple-content:has(.brand-split.is-wide) {
+    --settings-column: 1400px;
+  }
+}
+.brand-list,
+.brand-page {
+  display: flex;
+  flex-direction: column;
+  gap: calc(24px + var(--settings-room, 0px));
+  min-width: 0;
+}
+.brand-rows {
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 0;
+  border-radius: 8px;
+  min-height: 40px;
+}
+.brand-row:hover {
+  background: var(--muted);
+}
+.brand-split.is-wide .brand-row.is-chosen {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.brand-row-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 0 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  border-radius: 8px;
+}
+.brand-row-open:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.brand-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+.brand-rows.is-absent .brand-row-name {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.brand-row-chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.brand-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  opacity: 0.45;
+}
+.brand-dot.is-green {
+  background: #34c759;
+  opacity: 1;
+}
+.brand-dot.is-orange {
+  background: #ff9500;
+  opacity: 1;
+}
+.brand-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+}
+.brand-page-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-page-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+/* The check at launch, in a line. */
+.brand-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.brand-check .settings-link {
+  margin-left: auto;
+}
+/* A block that does nothing on this computer: greyed, with why beside its
+   heading. */
+.brand-greyed .settings-card {
+  opacity: 0.5;
+  pointer-events: none;
+}

@@ -5,6 +5,7 @@ export type * from "./session-detail.ts";
 export type * from "./statistics.ts";
 export type * from "./providers.ts";
 export type * from "./agent-rows.ts";
+export type * from "./brand-rows.ts";
 export type * from "./prices-relays.ts";
 export type * from "./requests.ts";
 export type * from "./settings.ts";

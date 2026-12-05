@@ -25,6 +25,7 @@ pub use agent_hud_core::replies;
 /// put their own requests to the person (the clients driven over ACP).
 pub use agent_hud_core::requests::Requests;
 pub use agent_hud_platform::app_ancestors;
+pub use agent_hud_platform::brand;
 pub use agent_hud_platform::claude_plugin;
 pub use agent_hud_platform::client_executable;
 pub use agent_hud_platform::client_program;
@@ -45,8 +46,8 @@ pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
 pub use open::{open_cached_session, CachedOpen};
 pub use routes::{
-    agent_rows, install_record as client_installs, notice_detail as agent_route_notice_detail,
-    program_detail as agent_route_program_detail,
+    agent_rows, brand_fittings, brand_rows, install_record as client_installs,
+    notice_detail as agent_route_notice_detail, program_detail as agent_route_program_detail,
 };
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,
@@ -225,6 +226,10 @@ impl Runtime {
             hooks.set_enabled(true)?;
         }
         Ok(())
+    }
+    /// Whether the agent `id` is on: any of its clients' switches.
+    pub fn agent_on(&self, id: &str) -> bool {
+        self.core.agent_on(id)
     }
     /// The desktop's Condvar worker waits for this deadline too.
     /// Whether local logs are still being indexed (`AgentHudCore::indexing`).

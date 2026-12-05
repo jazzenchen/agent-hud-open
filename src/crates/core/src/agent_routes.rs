@@ -52,6 +52,41 @@ impl crate::AgentHudCore {
         Ok(())
     }
 
+    /// The switches the person turned on (agents `brand::SWITCHES`): an
+    /// object from a switch's id to `true`.
+    pub fn agent_switches(&self) -> &Value {
+        &self.settings[agent_hud_agents::brand::SWITCHES]
+    }
+
+    /// Turns the switch `id` on or off. Like a route, it is saved through
+    /// this alone, which the host calls only for its Settings window.
+    pub fn set_agent_switch(&mut self, id: &str, on: bool) -> Result<(), String> {
+        if agent_hud_agents::brand::switch(id).is_none() {
+            return Err("No agent has such a switch".into());
+        }
+        self.reload_preferences()?;
+        let key = agent_hud_agents::brand::SWITCHES;
+        let mut next = match &self.settings[key] {
+            Value::Object(saved) => saved.clone(),
+            _ => serde_json::Map::new(),
+        };
+        // Only the switches there are, and only those that are on.
+        next.retain(|id, value| {
+            *value == Value::Bool(true) && agent_hud_agents::brand::switch(id).is_some()
+        });
+        if on {
+            next.insert(id.to_owned(), Value::Bool(true));
+        } else {
+            next.remove(id);
+        }
+        let previous = std::mem::replace(&mut self.settings[key], Value::Object(next));
+        if let Err(error) = self.save() {
+            self.settings[key] = previous;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// The program paths the person wrote (`programPaths`: client id to
     /// path), which a lookup of that client's command line takes first.
     pub fn program_paths(&self) -> &Value {
