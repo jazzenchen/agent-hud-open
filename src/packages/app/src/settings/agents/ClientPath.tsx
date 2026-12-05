@@ -17,9 +17,12 @@ export function ClientPath({
   client,
   pending,
   save,
+  said = false,
 }: {
   t: Translate;
   client: AgentClient;
+  /** The reminder about the set path is already said above. */
+  said?: boolean;
   pending: boolean;
   save: SavePath;
 }) {
@@ -35,7 +38,7 @@ export function ClientPath({
   };
   return (
     <Steps>
-      {problem && <p>{problem}</p>}
+      {problem && !said && <p>{problem}</p>}
       {install.written && install.elsewhere && (
         <p>
           {t(

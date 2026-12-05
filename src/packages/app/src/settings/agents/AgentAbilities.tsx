@@ -16,7 +16,7 @@ type Ability = AgentItem["abilities"][number];
 function canName(t: Translate, can: AgentCan) {
   return {
     start: t("Start a session"),
-    idle: t("Message an idle session"),
+    idle: t("Message a session"),
     turnEnd: t("Message a session when its turn ends"),
     answer: t("Answer approvals"),
     steer: t("Message a turn in progress"),
@@ -85,13 +85,29 @@ function note(t: Translate, receipt: AgentReceipt) {
 
 /** One line for each thing where every client's sessions go the same way,
  * else a line for each client. */
-function lines(abilities: Ability[]): Ability[] {
+function lines(all: Ability[]): Ability[] {
+  // A message is one line for each client: into its idle session where
+  // that goes, else when its turn ends.
+  const goes = (can: Ability["can"], owner: Ability["owner"]) =>
+    all.some(
+      (one) => one.can === can && one.owner === owner && one.receipt.took,
+    );
+  const abilities = all.filter((ability) =>
+    ability.can === "turnEnd"
+      ? !goes("idle", ability.owner)
+      : ability.can === "idle"
+        ? goes("idle", ability.owner)
+        : true,
+  );
   const order = [...new Set(abilities.map((ability) => ability.can))];
+  const owners = new Set(all.map((ability) => ability.owner).filter(Boolean))
+    .size;
   return order.flatMap((can) => {
     const of = abilities.filter((ability) => ability.can === can);
     const key = (ability: Ability) =>
       `${ability.receipt.took?.channel}:${ability.receipt.reason}`;
-    return of.every((ability) => key(ability) === key(of[0]))
+    // One line where every client's sessions go the same way.
+    return of.length >= owners && of.every((one) => key(one) === key(of[0]))
       ? [{ ...of[0], owner: null }]
       : of;
   });

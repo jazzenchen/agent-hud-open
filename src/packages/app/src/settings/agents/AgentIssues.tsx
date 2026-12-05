@@ -216,7 +216,13 @@ function IssueCard({
               )}
             </Steps>
             {(path || issue.kind !== "old") && (
-              <ClientPath t={t} client={client} pending={pending} save={save} />
+              <ClientPath
+                t={t}
+                said={issue.kind === "path"}
+                client={client}
+                pending={pending}
+                save={save}
+              />
             )}
           </>
         }

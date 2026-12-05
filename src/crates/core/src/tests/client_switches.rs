@@ -109,6 +109,62 @@ fn a_client_split_off_starts_from_its_agents_switch() {
     assert_eq!(client(&snapshot, "codex-desktop")["enabled"], false);
 }
 
+/// Settings lists one row for each agent now, and the switches stay saved
+/// under each client's id: what was on before is on, what was off is off,
+/// the agent's data is read while any client is on, and the row's own
+/// switch, which writes each client in turn, leaves none behind.
+#[test]
+fn switches_saved_for_each_client_hold_under_one_row_for_the_agent() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = temp.path().join("app");
+    fs::create_dir_all(&app).unwrap();
+    let saved = json!({
+        "claude": false, "claude-desktop": true,
+        "codex": false, "codex-desktop": false,
+        "antigravity": true, "antigravity-ide": false,
+    });
+    fs::write(
+        app.join("settings.json"),
+        json!({"settings":{},"providers":saved}).to_string(),
+    )
+    .unwrap();
+    let mut backend = fixture(temp.path());
+    let snapshot = backend.request("snapshot", json!({})).unwrap();
+    for (id, on) in saved.as_object().unwrap() {
+        assert_eq!(&client(&snapshot, id)["enabled"], on, "{id}");
+    }
+    let agent = |snapshot: &Value, id: &str| {
+        let providers = snapshot["providers"].as_array().unwrap().iter();
+        providers.clone().find(|row| row["id"] == id).unwrap()["enabled"].clone()
+    };
+    assert_eq!(agent(&snapshot, "claude"), true);
+    assert_eq!(agent(&snapshot, "codex"), false);
+    assert_eq!(agent(&snapshot, "antigravity"), true);
+    // A client never set keeps the agent's own switch.
+    assert_eq!(client(&snapshot, "antigravity-cli")["enabled"], true);
+    // The row's switch: every client of the agent, one after another.
+    let mut snapshot = snapshot;
+    for id in ["claude", "claude-desktop"] {
+        snapshot = backend
+            .request("set_provider", json!({"id":id,"enabled":false}))
+            .unwrap();
+    }
+    assert_eq!(agent(&snapshot, "claude"), false);
+    for id in ["codex", "codex-desktop"] {
+        snapshot = backend
+            .request("set_provider", json!({"id":id,"enabled":true}))
+            .unwrap();
+    }
+    assert_eq!(client(&snapshot, "codex")["enabled"], true);
+    assert_eq!(client(&snapshot, "codex-desktop")["enabled"], true);
+    assert_eq!(agent(&snapshot, "codex"), true);
+    // And it is what the next launch reads.
+    let reopened = fixture(temp.path()).request("snapshot", json!({})).unwrap();
+    assert_eq!(client(&reopened, "claude-desktop")["enabled"], false);
+    assert_eq!(client(&reopened, "codex-desktop")["enabled"], true);
+    assert_eq!(client(&reopened, "antigravity-ide")["enabled"], false);
+}
+
 /// Turning off answering in the HUD hides a client's requests, but not one
 /// only the HUD can answer (`hudOnly`).
 #[test]

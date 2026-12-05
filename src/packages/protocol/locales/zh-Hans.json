@@ -1701,7 +1701,6 @@
   "No Kimi Code desktop app or kimi web is running on this computer. Open Kimi Code first.": "这台电脑上没有运行 Kimi Code 桌面版或 kimi web。请先打开 Kimi Code。",
   "Agent HUD could not hand the message to this Kimi Code session through Kimi Code's KAP server ({{reason}}): its stop hook hands the message over when its next turn ends, and the message expires if no turn ends within an hour.": "Agent HUD 无法通过 Kimi Code 的 KAP 服务把消息交给这个 Kimi Code 会话（{{reason}}）：它的 stop hook 会在下一轮结束时送达消息；若一小时内没有任何一轮结束，消息将过期。",
   "Start a session": "新开会话",
-  "Message an idle session": "向空闲的会话发消息",
   "Message a session when its turn ends": "在一轮结束时向会话发消息",
   "Answer approvals": "应答批准请求",
   "Message a turn in progress": "向进行中的一轮发消息",
@@ -1782,5 +1781,6 @@
   "Comes with an editor extension": "编辑器扩展自带",
   "Seen by its sessions": "未找到程序 · 有会话记录",
   "Nothing to run at the path you set": "指定的路径下没有可运行的程序",
-  "Program not found. Seen by its sessions": "未找到程序 · 有会话记录"
+  "Program not found. Seen by its sessions": "未找到程序 · 有会话记录",
+  "Message a session": "向会话发消息"
 }

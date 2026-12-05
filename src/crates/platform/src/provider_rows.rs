@@ -261,14 +261,13 @@ mod tests {
     use super::*;
     use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
     use agent_hud_agents::provider::{Means, Reason};
-    use std::path::PathBuf;
 
     fn install(client: &str, surface: Surface, version: Option<&str>) -> installs::Install {
         installs::Install {
             client: client.into(),
             surface,
             found: true,
-            path: Some(PathBuf::from("/somewhere").join(client)),
+            path: Some(std::env::temp_dir().join(client)),
             source: Some(Source::Path),
             version: version.map(str::to_owned),
             looked: vec![],

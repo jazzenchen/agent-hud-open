@@ -4,12 +4,14 @@ use super::{Environment, ProcessInfo};
 mod files;
 pub(crate) mod folders;
 mod pids;
+#[cfg(any(test, feature = "fixtures"))]
+pub(crate) use files::stand_in_executable;
+#[cfg(test)]
+pub(crate) use files::stand_in_launcher;
 pub(crate) use files::{
     hook_configuration, hook_text, owned_by_user, owner_only, private_append, private_directory,
     private_file, read_stdin, small_file, user_transcript,
 };
-#[cfg(any(test, feature = "fixtures"))]
-pub(crate) use files::{stand_in_executable, stand_in_launcher};
 pub(crate) use pids::pid_runs;
 use std::{
     collections::HashMap,

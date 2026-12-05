@@ -138,7 +138,7 @@ export default function AgentsPage({
 
   return (
     <div className="agents-page" ref={page}>
-      {agent?.source ? (
+      {agent?.source && agent.rows.length ? (
         // Keyed by agent, so a draft or an error never carries over.
         <AgentDetail
           key={agent.id}

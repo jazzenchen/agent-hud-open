@@ -212,11 +212,10 @@ fn a_command_is_what_the_clients_definition_says() {
     assert_eq!(command.in_use.words, ["session", "in use"]);
     assert!(driver.ready(Provider::Kimi));
     // One without a definition never is, whatever is installed.
-    for provider in [Provider::Cursor] {
-        assert!(driver.command(provider).is_none() && !driver.ready(provider));
-        let refused = driver.start(provider, &fixture.root, "hi", &Default::default());
-        assert!(matches!(refused, Err(AcpError::Unsupported(_))));
-    }
+    let provider = Provider::Cursor;
+    assert!(driver.command(provider).is_none() && !driver.ready(provider));
+    let refused = driver.start(provider, &fixture.root, "hi", &Default::default());
+    assert!(matches!(refused, Err(AcpError::Unsupported(_))));
 }
 
 /// Who may use it (`agents::access`), apart from how it works.

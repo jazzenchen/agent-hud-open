@@ -173,7 +173,7 @@ pub(crate) fn stand_in_executable(path: &Path) -> io::Result<()> {
 /// Writes a stand-in for an editor's launcher under a command line's name
 /// in `dir`, as the Antigravity IDE installs one: a script that starts
 /// Electron. Never run.
-#[cfg(any(test, feature = "fixtures"))]
+#[cfg(test)]
 pub(crate) fn stand_in_launcher(dir: &Path, name: &str) -> io::Result<std::path::PathBuf> {
     let path = dir.join(name);
     fs::write(&path, "#!/usr/bin/env bash\nexec electron \"$@\"\n")?;
