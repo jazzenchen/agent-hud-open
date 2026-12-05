@@ -1085,6 +1085,55 @@ def helper():
     return case
 
 
+def left(halts):
+    """Agent HUD's helper killed in a turn, and the next one: with `halts`
+    it first has the left turn stopped, as Agent HUD does; without, it only
+    starts a session, as before. How far the left turn then goes."""
+    case = Case("acp-left-" + ("halted" if halts else "not-halted"))
+    box, facts = case.box, case.facts
+    if not os.path.exists(Helper.PROGRAM):
+        facts["not run"] = "no helper was given (AGY_TAKEOVER_HELPER)"
+        return case
+    own = f"{box.home}/.gemini/antigravity-agent-hud"
+    os.makedirs(own)
+    with open(f"{own}/settings.json", "w") as out:
+        json.dump({"modelProvider": "gemini", "toolPermission": "always-proceed",
+                   "trustedWorkspaces": [box.project]}, out)
+    first = Helper(box)
+    started = first.reply(first.ordered("start", folder=box.project,
+                                        text="long job [hold] [mark-a]"))
+    session = started.get("ok") if isinstance(started, dict) else None
+    facts["the first helper's start"] = "started" if session else started
+    wait("its turn", lambda: box.requests("a"))
+    time.sleep(6)
+    os.killpg(first.p.pid, signal.SIGKILL)
+    first.p.wait()
+    time.sleep(2)
+    facts["agy acp left running after the kill"] = len(
+        [p for p in os.listdir("/proc") if p.isdigit() and b"agy\0acp" in _command(p)])
+    asked = len(box.requests("a"))
+    second = Helper(box)
+    if halts:
+        halted = second.sent + 1
+        second.sent = halted
+        second.order({"type": "halt", "id": halted, "command": second.command,
+                      "session": session, "folder": box.project})
+        facts["the halt"] = second.reply(halted)
+    facts["the next start"] = "started" if isinstance(second.reply(second.ordered(
+        "start", folder=box.project, text="next [mark-b]")), dict) else "refused"
+    time.sleep(3)
+    facts["model requests for the left turn, before its held answer"] = len(
+        box.requests("a")) - asked
+    open(f"{box.root}/release", "w").close()
+    time.sleep(10)
+    facts["model requests for the left turn, in all"] = len(box.requests("a")) - asked
+    steps = [kind for _, kind, _ in box_steps(own, session)]
+    facts["the left session's steps"] = steps
+    second.order({"type": "stop"})
+    time.sleep(3)
+    return case
+
+
 def _command(pid):
     try:
         return open(f"/proc/{pid}/cmdline", "rb").read()
@@ -1111,4 +1160,5 @@ CASES = {
     "acp-permission": [permission, lambda: permission("accept-edits")],
     "acp-failure": [failure],
     "acp-helper": [helper],
+    "acp-left": [lambda: left(True), lambda: left(False)],
 }

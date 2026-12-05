@@ -48,6 +48,16 @@ pub enum Order {
     /// once. `Failed` when its words had not left for the agent, or it had
     /// turned them down: they never leave again. `Uncertain` otherwise.
     GiveUp { id: u64 },
+    /// Stop a turn that a run of Agent HUD's which is over left in
+    /// `session`: an agent may go on with such a turn by itself when its
+    /// server starts again. The session is opened in `folder`, its turn
+    /// cancelled, and it is closed. Replied to once that is done.
+    Halt {
+        id: u64,
+        command: AgentCommand,
+        session: String,
+        folder: PathBuf,
+    },
     /// Stop the turn Agent HUD sent that runs in `client`'s `session`, as
     /// the protocol's `session/cancel` does. Nothing is replied: the turn's
     /// end says how it ended. Nothing happens where no such turn runs.

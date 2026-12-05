@@ -508,6 +508,100 @@ fn a_note_that_cannot_be_read_or_written_says_so() {
     acp.stop();
 }
 
+/// The note of a turn that runs, by the fixture's notes.
+fn turn_note(fixture: &StartFixture) -> std::path::PathBuf {
+    let kept = fixture.receipts().join("acp-sessions");
+    kept.join(format!("turn-antigravity-{CONVERSATION}.json"))
+}
+
+/// A turn is noted on disk while it runs. One a run left behind is stopped
+/// before anything of the next run goes to the server, and its message
+/// says so; while it cannot be stopped nothing goes, and its note stays.
+#[test]
+fn a_turn_an_earlier_run_left_is_stopped_before_anything_else_goes() {
+    let fixture = StartFixture::new();
+    let on = Access::with_route(Some(&AGY));
+    // The earlier run: a turn that asks the person, and so runs on.
+    let earlier = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let before = started(&fixture, &earlier, on);
+    let first = before.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    assert!(turn_note(&fixture).exists());
+    // The next run, whose server cannot be reached at first.
+    let fake = Fake::new(Offers::default());
+    let words = "the server did not start".to_owned();
+    fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));
+    let clients = clients(&fixture, &fake, on);
+    let unsent = clients.send(message("m-2", Operation::Automatic)).unwrap();
+    assert_eq!(unsent.state, DeliveryState::Failed);
+    let reason = unsent.reason.unwrap();
+    assert!(
+        reason.contains("could not stop a turn its last run left"),
+        "{reason}"
+    );
+    assert!(reason.contains("the server did not start"), "{reason}");
+    assert_eq!(
+        fake.log(),
+        [
+            "launch",
+            "hello 120000",
+            format!("halt {CONVERSATION}").as_str()
+        ]
+    );
+    assert!(turn_note(&fixture).exists());
+    // Once it can, the turn is stopped first and the message then goes.
+    fake.go_on(CONVERSATION);
+    fake.refusals_end(CONVERSATION);
+    let sent = clients.send(message("m-3", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started, "{:?}", sent.reason);
+    let log = fake.log();
+    let at = |line: &str| log.iter().position(|seen| seen == line).unwrap();
+    assert!(at(&format!("halt {CONVERSATION}")) < at(&format!("open {CONVERSATION}")));
+    let session = format!("antigravity:{CONVERSATION}");
+    let left = clients.receipt(Provider::Antigravity, &session, "m-1");
+    let left = left.unwrap().unwrap();
+    assert_eq!(left.state, DeliveryState::Interrupted);
+    assert!(left.reason.unwrap().contains("Send the message again"));
+    // Its own turn is over by now, and noted no longer.
+    let began = Instant::now();
+    while turn_note(&fixture).exists() {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(fake.count(&format!("halt {CONVERSATION}")), 2);
+    clients.stop();
+    before.stop();
+}
+
+/// When the app quits, a turn that still runs is cancelled, and its message
+/// says that it was stopped.
+#[test]
+fn quitting_stops_a_running_turn_and_says_so() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(first.state, DeliveryState::Started);
+    clients.stop();
+    assert_eq!(
+        fake.count(&format!("cancel {CONVERSATION}")),
+        1,
+        "{:?}",
+        fake.log()
+    );
+    let session = format!("antigravity:{CONVERSATION}");
+    let stopped = clients.receipt(Provider::Antigravity, &session, "m-1");
+    let stopped = stopped.unwrap().unwrap();
+    assert_eq!(stopped.state, DeliveryState::Interrupted);
+    assert!(stopped.reason.unwrap().contains("the turn was stopped"));
+}
+
 fn ask(call: &str) -> PermissionAsk {
     let choice = |kind: ChoiceKind| PermissionChoice {
         id: serde_json::to_value(&kind)

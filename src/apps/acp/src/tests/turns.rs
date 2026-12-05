@@ -762,3 +762,33 @@ fn the_app_is_told_what_a_server_offers_and_a_v1_server_is_started_once() {
     assert_eq!(about.offers, ["resume", "close"]);
     app.stop().unwrap();
 }
+
+/// A turn left by a run that is over is stopped by opening its session,
+/// cancelling it and closing it, and no words go to it.
+#[test]
+fn a_left_turn_is_opened_cancelled_and_closed() {
+    let fake = agent(false);
+    let app = drive(&fake, LONG);
+    let halt = |session: &str| {
+        let session = session.to_owned();
+        app.order(move |id| Order::Halt {
+            id,
+            command: kimi(),
+            session,
+            folder: std::env::temp_dir(),
+        })
+    };
+    assert_eq!(halt("session_left"), Ok(None));
+    let expected = [
+        "resume session_left",
+        "cancel session_left",
+        "cancel session_left",
+        "close session_left",
+    ];
+    assert_eq!(asked(&fake), expected);
+    // One that cannot be opened says so, and is not cancelled.
+    fake.refuse("open", [Error::new(-32002, "Session not found")]);
+    assert!(matches!(halt("session_gone"), Err(AcpError::Failed(_))));
+    assert_eq!(fake.count("cancel session_gone"), 0);
+    app.stop().unwrap();
+}

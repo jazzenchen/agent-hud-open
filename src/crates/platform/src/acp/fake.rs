@@ -132,6 +132,11 @@ impl Fake {
         self.ends.lock().unwrap().insert(session.into(), end);
     }
 
+    /// Its agent takes what is sent into `session` again.
+    pub fn refusals_end(&self, session: &str) {
+        self.refusals.lock().unwrap().remove(session);
+    }
+
     /// The helper ends at the next order, without a reply.
     pub fn die_at_the_next_order(&self) {
         self.dies.store(true, Ordering::SeqCst);
@@ -176,6 +181,13 @@ impl Fake {
                         Some(Stall::Hanging | Stall::Paused) | None => continue,
                     };
                     let outcome = Outcome::Error(error);
+                    tell(Event::Reply { id, outcome });
+                    continue;
+                }
+                Order::Halt { id, session, .. } => {
+                    self.note(format!("halt {session}"));
+                    let refusal = self.refusals.lock().unwrap().get(&session).cloned();
+                    let outcome = refusal.map_or(Outcome::Ok(None), Outcome::Error);
                     tell(Event::Reply { id, outcome });
                     continue;
                 }

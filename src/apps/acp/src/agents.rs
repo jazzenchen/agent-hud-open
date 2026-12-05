@@ -6,6 +6,8 @@
 //! The agent picks the protocol version. Each process is first spoken to in
 //! v2; an agent that answers with v1 is started again and spoken to in v1,
 //! and from then on, for the rest of this run, straight away.
+mod stops;
+
 use crate::{
     events::{Asks, Events, Reply},
     link::{Connector, Link},
@@ -46,6 +48,13 @@ pub enum Job {
         session: String,
         folder: PathBuf,
         text: String,
+        reply: Reply,
+    },
+    /// Open this session, cancel the turn another run left in it, and
+    /// close it; replied to once that is done.
+    Halt {
+        session: String,
+        folder: PathBuf,
         reply: Reply,
     },
     /// Stop the turn that runs in this session.
@@ -127,23 +136,6 @@ impl Agents {
         });
     }
 
-    /// Tells the app what an agent's server said of itself.
-    pub fn tell_about(&self, client: &str, about: crate::wire::AgentAbout) {
-        self.events.tell(&Event::Agent {
-            client: client.to_owned(),
-            about,
-        });
-    }
-
-    /// Tells the app how a turn Agent HUD sent ended.
-    pub fn tell_end(&self, client: &str, session: &str, end: crate::wire::TurnEnd) {
-        self.events.tell(&Event::Ended {
-            client: client.to_owned(),
-            session: session.to_owned(),
-            end,
-        });
-    }
-
     /// A new session in `folder` with `text` as its first prompt.
     pub fn start(
         self: &Arc<Self>,
@@ -189,15 +181,6 @@ impl Agents {
             reply,
         };
         let _ = process.jobs.unbounded_send(job);
-    }
-
-    /// Stops the turn Agent HUD sent that runs in `client`'s `session`.
-    pub fn cancel(&self, client: &str, session: String) {
-        let state = self.lock();
-        let process = state.agents.get(client);
-        if let Some(process) = process.filter(|p| p.turns.get(&session) == Some(&true)) {
-            let _ = process.jobs.unbounded_send(Job::Cancel(session));
-        }
     }
 
     /// The process of `command`'s agent, started when none runs.
@@ -316,7 +299,7 @@ fn run(
     };
     let reason = AcpError::Failed(format!("{}: {error}", command.client));
     while let Ok(job) = jobs.try_recv() {
-        if let Job::Start { reply, .. } | Job::Send { reply, .. } = job {
+        if let Job::Start { reply, .. } | Job::Send { reply, .. } | Job::Halt { reply, .. } = job {
             reply.send(Err(reason.clone()));
         }
     }

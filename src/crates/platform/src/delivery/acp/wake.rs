@@ -285,7 +285,7 @@ impl LocalClients {
         let record = self.attempt_path(provider, session, &request.request_id);
         let message = (session, request.request_id.as_str());
         if acp.running(provider, session)
-            && acp.wait_for_idle(provider, message, &request.text, record)
+            && acp.wait_for_idle(provider, message, &request.text, record.clone())
         {
             return Ok(Receipt {
                 state: DeliveryState::Queued,
@@ -293,7 +293,7 @@ impl LocalClients {
                 ..receipt.clone()
             });
         }
-        match acp.send_to_own(request.provider, &request.session_id, &request.text) {
+        match acp.send_to_own(provider, session, &request.text, Some(&record)) {
             Ok(()) => Ok(Receipt {
                 state: DeliveryState::Started,
                 reason: None,

@@ -126,6 +126,23 @@ impl Acp {
         sent.map(drop)
     }
 
+    /// Has `command`'s agent stop the turn an earlier run left in `session`:
+    /// it is opened in `folder`, cancelled and closed.
+    pub(crate) fn halt(
+        &self,
+        command: &AgentCommand,
+        session: &str,
+        folder: &Path,
+    ) -> Result<(), AcpError> {
+        let halted = self.client.order(|id| Order::Halt {
+            id,
+            command: command.clone(),
+            session: session.into(),
+            folder: folder.into(),
+        });
+        halted.map(drop)
+    }
+
     /// Asks `client`'s agent to stop the turn Agent HUD sent that runs in
     /// `session`. False where none runs, as the helper last said: nothing
     /// is asked then. The turn's end says how it ended.

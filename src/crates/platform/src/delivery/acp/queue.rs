@@ -43,7 +43,7 @@ impl AcpDriver {
         let acp = Arc::downgrade(&self.acp);
         let (config, executable) = (self.config.clone(), self.executable.clone());
         let (kept, waiting) = (self.kept.clone(), self.waiting.clone());
-        let old = self.old.clone();
+        let (old, live) = (self.old.clone(), self.live.clone());
         self.acp.on_idle(Arc::new(move |client, session| {
             let (Some(acp), Some(provider)) = (acp.upgrade(), Provider::parse(client)) else {
                 return;
@@ -55,7 +55,9 @@ impl AcpDriver {
                 kept: kept.clone(),
                 waiting: waiting.clone(),
                 old: old.clone(),
+                live: live.clone(),
             };
+            driver.turn_over(provider, session);
             driver.send_next(provider, session);
         }));
     }
@@ -143,7 +145,7 @@ impl AcpDriver {
         while !waits() && began.elapsed() < WRITTEN {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        let sent = self.send_to_own(provider, &next.session, &next.text);
+        let sent = self.send_to_own(provider, &next.session, &next.text, Some(&next.record));
         if let Ok(Some(mut attempt)) = read_attempt(&next.record) {
             if attempt.receipt.state == DeliveryState::Queued {
                 attempt.receipt.at_ms = millis(SystemTime::now());

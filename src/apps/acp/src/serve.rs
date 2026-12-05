@@ -65,6 +65,15 @@ pub fn serve(
                     agents.gave_up(&client);
                 }
             }
+            Ok(Order::Halt {
+                id,
+                command,
+                session,
+                folder,
+            }) => {
+                let reply = replies.expect(id, &command.client);
+                agents.halt(command, session, folder, reply);
+            }
             Ok(Order::Cancel { client, session }) => agents.cancel(&client, session),
             Ok(Order::Answer { ask, option }) => asks.answer(ask, option),
             Ok(Order::Stop) => break,

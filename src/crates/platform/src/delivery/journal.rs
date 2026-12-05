@@ -120,6 +120,15 @@ impl LocalClients {
                 let receipt = &attempt.receipt;
                 !acp.waits(receipt.provider, &receipt.session_id, &receipt.request_id)
             });
+        // What was written on its record as it went in comes before it is
+        // taken off the queue: read again, it says what became of it.
+        if lost {
+            if let Some(now) = read_attempt(file)? {
+                if now.receipt.state != DeliveryState::Queued {
+                    return Ok(now.receipt);
+                }
+            }
+        }
         let stopped =
             "This message never went: the turn it waited for was stopped, or Agent HUD quit first";
         if let Some(reason) = failed.or_else(|| lost.then(|| stopped.to_owned())) {

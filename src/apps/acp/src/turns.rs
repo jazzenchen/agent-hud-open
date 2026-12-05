@@ -89,6 +89,11 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
                 text,
                 reply,
             } => peer.spawn(send(peer.clone(), session, folder, text, reply))?,
+            Job::Halt {
+                session,
+                folder,
+                reply,
+            } => peer.spawn(halt(peer.clone(), session, folder, reply))?,
             Job::Cancel(session) => peer.cancel(&session).await,
             Job::Stop(sessions) => {
                 future::join_all(sessions.iter().map(|session| peer.close(session))).await;
@@ -136,6 +141,34 @@ async fn send<P: Peer>(
         Ok(()) => {
             say(&peer, &session, &folder, &text, reply, None).await;
             close(&peer, &session).await;
+        }
+        Err(error) => reply.send(Err(error)),
+    }
+    peer.link().over(&session);
+    peer.link().rest().await;
+    Ok(())
+}
+
+/// How long an agent has to begin a turn it goes on with by itself, once
+/// the session is open, before the turn is cancelled a second time.
+const RESUMED: Duration = Duration::from_millis(500);
+
+/// Opens `session`, cancels the turn in it and closes it. The agent is
+/// asked twice: one that goes on with the turn by itself may not have begun
+/// to when the session opened.
+async fn halt<P: Peer>(
+    peer: P,
+    session: String,
+    folder: PathBuf,
+    reply: Reply,
+) -> Result<(), Error> {
+    match peer.open(&session, &folder).await {
+        Ok(()) => {
+            peer.cancel(&session).await;
+            Timer::after(RESUMED).await;
+            peer.cancel(&session).await;
+            close(&peer, &session).await;
+            reply.send(Ok(None));
         }
         Err(error) => reply.send(Err(error)),
     }
@@ -212,7 +245,7 @@ pub async fn refuse(link: &Link, jobs: &mut Jobs, error: AcpError) {
                 link.made(None);
                 reply.send(Err(error.clone()));
             }
-            Job::Send { session, reply, .. } => {
+            Job::Send { session, reply, .. } | Job::Halt { session, reply, .. } => {
                 reply.send(Err(error.clone()));
                 link.over(&session);
             }

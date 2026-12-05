@@ -7,6 +7,7 @@
 //! `LocalClients` is (`LocalClients::with_acp`); the clients' permission
 //! requests become the HUD's cards (`Cards`).
 mod cards;
+mod left;
 mod own;
 mod queue;
 #[cfg(test)]
@@ -51,7 +52,12 @@ pub struct AcpDriver {
     waiting: queue::Waiting,
     /// The servers refused as older than is driven (`own`).
     old: Arc<Mutex<Old>>,
+    /// The sessions a turn of this run runs in (`left`).
+    live: Arc<Mutex<Live>>,
 }
+
+/// By client and the server's session.
+type Live = std::collections::HashSet<(Provider, String)>;
 
 /// Each refused server's command line, and the version it named.
 type Old = std::collections::HashMap<Provider, (own::Stamp, String)>;
@@ -98,6 +104,7 @@ impl AcpDriver {
             kept: Arc::default(),
             waiting: queue::Waiting::default(),
             old: Arc::default(),
+            live: Arc::default(),
         };
         driver.send_when_idle();
         driver
@@ -215,6 +222,12 @@ impl AcpDriver {
     ) -> Result<(String, Option<String>), AcpError> {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
+        // Only a client whose later messages go by Agent HUD's own notes
+        // has turns noted, and left ones to stop first.
+        let noted = !provider.over_acp();
+        if noted {
+            self.halt_left(provider)?;
+        }
         let option = |(id, value): (&str, String)| crate::acp::SessionOption {
             id: id.into(),
             value,
@@ -222,10 +235,12 @@ impl AcpDriver {
         let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
         let started = self.acp.start(&command, folder, text, &options);
         let session = started.map_err(|error| self.told(provider, error))?;
-        // Only a client whose later messages go by this note has one.
-        let noted = match provider.over_acp() {
-            true => Ok(()),
-            false => self.started(provider, &session, folder),
+        let noted = match noted {
+            true => {
+                self.turn_began(provider, &session, folder, None);
+                self.started(provider, &session, folder)
+            }
+            false => Ok(()),
         };
         let unnoted = noted.err().map(|error| {
             format!("The session started, but Agent HUD could not note where ({error}): later messages to it will not go")
@@ -246,6 +261,7 @@ impl AcpDriver {
     /// Closes the sessions Agent HUD has open and ends the clients' servers:
     /// the app quits.
     pub fn stop(&self) {
+        self.stop_running();
         self.acp.stop();
     }
 }

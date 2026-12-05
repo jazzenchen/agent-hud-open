@@ -131,7 +131,9 @@ impl AcpDriver {
         provider: Provider,
         session: &str,
         text: &str,
+        record: Option<&Path>,
     ) -> Result<(), AcpError> {
+        self.halt_left(provider)?;
         let server = defined(provider.as_str()).map(|(_, acp)| (acp.server_session)(session));
         let noted = server.map_or(Noted::Nowhere, |server| self.started_in(provider, server));
         let folder = match noted {
@@ -150,7 +152,10 @@ impl AcpDriver {
         };
         self.send(provider, session, &folder, text)?;
         // Written again, so that a session in use is not forgotten.
-        let _ = server.map(|server| self.started(provider, server, &folder));
+        if let Some(server) = server {
+            self.turn_began(provider, server, &folder, record);
+            let _ = self.started(provider, server, &folder);
+        }
         Ok(())
     }
 }
