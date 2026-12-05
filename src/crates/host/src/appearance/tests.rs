@@ -1,4 +1,4 @@
-use super::defer_main;
+use super::{defer_main, ground_alpha, window_transparency};
 use tauri::utils::config::WindowConfig;
 
 #[test]
@@ -40,4 +40,24 @@ fn an_intentionally_hidden_initial_window_stays_hidden() {
         ..Default::default()
     }];
     assert!(!defer_main(&mut configs).unwrap().visible);
+}
+
+#[test]
+fn a_ground_is_as_solid_as_its_transparency_leaves_it() {
+    assert_eq!(ground_alpha(0.), 255);
+    assert_eq!(ground_alpha(0.15), 217);
+    assert_eq!(ground_alpha(1.), 0);
+    // Out of range or unreadable: the nearest end, never a wrapped byte.
+    assert_eq!(ground_alpha(-2.), 255);
+    assert_eq!(ground_alpha(7.), 0);
+    assert_eq!(ground_alpha(f64::NAN), 255);
+}
+
+#[test]
+fn only_statistics_takes_its_screens_transparency() {
+    let seen = if crate::shell::SEE_THROUGH { 0.3 } else { 0. };
+    assert_eq!(window_transparency("statistics", Some(0.3)), seen);
+    assert_eq!(window_transparency("statistics", None), 0.);
+    assert_eq!(window_transparency("statistics", Some(f64::NAN)), 0.);
+    assert_eq!(window_transparency("main", Some(0.3)), 0.);
 }

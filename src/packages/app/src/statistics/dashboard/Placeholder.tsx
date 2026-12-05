@@ -179,7 +179,11 @@ export function PagePlaceholder({ theme }: { theme: StatsTheme }) {
   return (
     <div
       className="statistics-native stats-dashboard"
-      style={{ display: "grid", gap: 14, background: theme.ground }}
+      style={{
+        display: "grid",
+        gap: 14,
+        background: `var(--statistics-ground, ${theme.ground})`,
+      }}
     >
       <div style={{ display: "flex", gap: 8, padding: "6px 0 12px" }}>
         <Bar width={84} height={28} radius={14} theme={theme} />

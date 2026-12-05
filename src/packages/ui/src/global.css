@@ -309,7 +309,7 @@ a:focus-visible {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 6px 22px;
+  padding: 6px 14px;
   background: var(--background);
   z-index: 20;
 }
@@ -336,6 +336,24 @@ a:focus-visible {
   overflow-y: auto;
   overflow-x: hidden;
 }
+/* Statistics on a screen whose look has a transparency: the native window
+ * is the ground and lets the desktop through, so the page draws none of its
+ * own. Ink and cards keep their strength. A bar that stays put has no ground
+ * to cover what scrolls under it; what follows it is cut off at its lower
+ * edge instead (use-clip-under-bar.ts). */
+html[data-see-through],
+html[data-see-through] body,
+html[data-see-through] .statistics-window,
+html[data-see-through] .statistics-toolbar {
+  background: transparent;
+}
+html[data-see-through] .statistics-window {
+  --statistics-ground: transparent;
+  --statistics-bar: transparent;
+}
+html[data-see-through][data-theme="light"] .statistics-window {
+  --statistics-card: rgba(255, 255, 255, 0.62);
+}
 .statistics-scroll:focus,
 .session-statistics-native:focus,
 .session-statistics-native [tabindex="-1"]:focus {
@@ -343,21 +361,22 @@ a:focus-visible {
 }
 .statistics-page {
   max-width: none;
-  padding: 8px 22px 24px;
+  padding: 8px 14px 14px;
 }
 .statistics-page .usage-summary {
   margin-bottom: 18px;
 }
+/* The page's sides and foot are as wide as the gap between its cards. */
 .statistics-native,
 .session-statistics-native {
-  padding: 4px 22px 24px;
+  padding: 4px 14px 14px;
 }
 /* The Usage page: a twelve-column grid that re-flows with the window. Wide,
    the token chart sits beside the agents' shares; narrower, each takes the
    full width. A card frames each section alike. */
 .stats-dashboard {
   container: stats / inline-size;
-  padding-bottom: 28px;
+  padding-bottom: 14px;
 }
 .stats-grid {
   display: grid;

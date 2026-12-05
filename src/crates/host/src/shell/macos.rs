@@ -80,6 +80,16 @@ pub(crate) fn pointer_monitor(app: &tauri::AppHandle) -> Option<tauri::Monitor> 
         .flatten()
 }
 
+/// The native window lets what is behind it through wherever its background
+/// colour does; the page draws nothing of its own there.
+pub(crate) const SEE_THROUGH: bool = true;
+
+pub(crate) fn see_through<'a>(
+    builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
+    builder.transparent(true)
+}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {

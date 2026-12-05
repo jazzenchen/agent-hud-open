@@ -145,7 +145,7 @@ function AppContent({
   };
   const glowHidden = presentation?.glowHidden ?? false;
   const hudVisible = snapshot?.settings.hudVisible !== false;
-  const theme = useWindowTheme(snapshot, store, monitors, surface);
+  const theme = useWindowTheme(snapshot, store, monitors, surface, statistics);
   // SettingsWindow still takes Chinese or not.
   const sourceMenu = (
     <SourceMenu statistics={statistics} hudVisible={hudVisible} act={act} />

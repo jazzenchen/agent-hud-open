@@ -10,6 +10,7 @@ import {
 import { Input } from "@agent-hud/ui/components/input";
 import type { SessionsResponse } from "@agent-hud/protocol";
 import { Segments } from "../statistics/Segments";
+import { useClipUnderBar } from "../lib/use-clip-under-bar";
 import {
   ALL,
   numeric,
@@ -91,18 +92,20 @@ export function SessionListControls({
 }) {
   const t = useT();
   const { language } = useFormat();
+  const bar = useClipUnderBar<HTMLDivElement>();
   const sources = page?.sources ?? [];
   const projects = (page?.projects ?? []).filter(
     (path): path is string => path !== null,
   );
   return (
     <div
+      ref={bar}
       className="session-statistics-controls"
       style={{
         position: "sticky",
         top: stickyTop,
         zIndex: 15,
-        background: `var(--statistics-ground, ${theme.ground})`,
+        background: `var(--statistics-bar, var(--statistics-ground, ${theme.ground}))`,
         display: "flex",
         flexDirection: "column",
         gap: 10,
