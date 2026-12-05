@@ -13,6 +13,7 @@ use crate::{Discovery, Location};
 
 /// One client of an agent: its id, its name in Settings, the agent whose
 /// data it shares, and how Agent HUD tells it is on this computer.
+#[derive(Clone, Copy)]
 pub struct Client {
     pub id: &'static str,
     pub name: &'static str,
@@ -67,22 +68,9 @@ static KIMI_DESKTOP_FOUND: Discovery = Discovery {
     ..Discovery::NONE
 };
 
-/// The agents split into clients, each agent's own id first.
-pub static SPLIT: &[&[Client]] = &[
-    &[
-        Client {
-            id: "claude",
-            name: "Claude Code CLI",
-            agent: "claude",
-            discovery: &crate::claude::brand::CLI_FOUND,
-        },
-        Client {
-            id: CLAUDE_DESKTOP,
-            name: "Claude Desktop",
-            agent: "claude",
-            discovery: &crate::claude::brand::DESKTOP_FOUND,
-        },
-    ],
+/// The agents split into clients that have no brand yet, each agent's own
+/// id first. One with a brand is split into its brand's engines (`all`).
+static REST: &[&[Client]] = &[
     &[
         Client {
             id: "codex",
@@ -133,12 +121,43 @@ pub static SPLIT: &[&[Client]] = &[
     ],
 ];
 
+/// Every agent that is split into clients, each agent's own id first: a
+/// brand's engines where it has several, then the rest.
+static ALL: std::sync::LazyLock<Vec<Vec<Client>>> = std::sync::LazyLock::new(|| {
+    let branded = crate::brand::ALL
+        .iter()
+        .filter(|brand| brand.engines.len() > 1)
+        .map(|brand| {
+            let mut clients: Vec<Client> = brand
+                .engines
+                .iter()
+                .map(|engine| Client {
+                    id: engine.id,
+                    name: engine.name,
+                    agent: brand.id,
+                    discovery: engine.found,
+                })
+                .collect();
+            clients.sort_by_key(|client| client.id != brand.id);
+            clients.dedup_by_key(|client| client.id);
+            clients
+        });
+    let rest = REST
+        .iter()
+        .filter(|clients| crate::brand::by_id(clients[0].agent).is_none())
+        .map(|clients| clients.iter().map(|client| Client { ..*client }).collect());
+    branded.chain(rest).collect()
+});
+
+/// Every split agent's clients.
+pub fn all() -> impl Iterator<Item = &'static [Client]> {
+    ALL.iter().map(Vec::as_slice)
+}
+
 /// The clients an agent is split into; none for an agent that is one client.
 pub fn family(agent: &str) -> &'static [Client] {
-    SPLIT
-        .iter()
+    all()
         .find(|clients| clients[0].agent == agent)
-        .copied()
         .unwrap_or(&[])
 }
 
@@ -157,8 +176,7 @@ pub fn has_application(client: &str) -> bool {
 
 /// A client's descriptor: a split client's own, else the agent's.
 fn discovery(client: &str) -> Option<&'static crate::Discovery> {
-    SPLIT
-        .iter()
+    all()
         .flat_map(|clients| clients.iter())
         .find(|split| split.id == client)
         .map(|split| split.discovery)
@@ -180,8 +198,7 @@ pub fn ids(agent: &str) -> Vec<&str> {
 
 /// A client split off an agent, by its id (not the agent's own).
 pub fn split_off(id: &str) -> Option<&'static Client> {
-    SPLIT
-        .iter()
+    all()
         .flat_map(|clients| clients.iter().skip(1))
         .find(|client| client.id == id)
 }

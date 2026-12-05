@@ -51,7 +51,7 @@ pub use pick_up::{replies_settled, replies_wait, MOST_WAIT_S};
 pub use preferences::{Preferences, Replies, Steering, DEFAULT_LIMIT};
 pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
-pub use user::{UserTarget, USER_CLIENTS};
+pub use user::UserTarget;
 pub use wake::hand_over;
 
 use agent_hud_core::l10n::Language;

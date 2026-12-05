@@ -136,9 +136,9 @@ export function BrandMessages({
           />
         ))}
       </Section>
-      {row.switches.length > 0 && (
+      {(row.switches.length > 0 || row.agents) && (
         <Section>
-          {row.switches.map((one) => (
+          {[...row.switches, ...(row.agents ? [row.agents] : [])].map((one) => (
             <ToggleRow
               key={one.id}
               title={one.name}

@@ -58,27 +58,43 @@ impl crate::AgentHudCore {
         &self.settings[agent_hud_agents::brand::SWITCHES]
     }
 
-    /// Turns the switch `id` on or off. Like a route, it is saved through
-    /// this alone, which the host calls only for its Settings window.
+    /// The earlier switch for messages between agents, as it stood
+    /// (agents `brand::agents::EARLIER`).
+    pub fn agents_earlier(&self) -> &Value {
+        &self.settings[agent_hud_agents::brand::agents::EARLIER]
+    }
+
+    /// Turns the switch `id` on or off, and keeps which. Like a route, it
+    /// is saved through this alone, which the host calls only for its
+    /// Settings window. `agents::OPEN` turned on opens the brands with no
+    /// switch of their own, where the earlier switch for every agent had
+    /// kept them closed.
     pub fn set_agent_switch(&mut self, id: &str, on: bool) -> Result<(), String> {
-        if agent_hud_agents::brand::switch(id).is_none() {
+        use agent_hud_agents::brand::{self, agents};
+        if id == agents::OPEN {
+            if !on {
+                return Err("This only opens what the earlier switch kept closed".into());
+            }
+            self.reload_preferences()?;
+            let previous = std::mem::replace(&mut self.settings[agents::EARLIER], Value::Null);
+            if let Err(error) = self.save() {
+                self.settings[agents::EARLIER] = previous;
+                return Err(error);
+            }
+            return Ok(());
+        }
+        if brand::switch(id).is_none() {
             return Err("No agent has such a switch".into());
         }
         self.reload_preferences()?;
-        let key = agent_hud_agents::brand::SWITCHES;
+        let key = brand::SWITCHES;
         let mut next = match &self.settings[key] {
             Value::Object(saved) => saved.clone(),
             _ => serde_json::Map::new(),
         };
-        // Only the switches there are, and only those that are on.
-        next.retain(|id, value| {
-            *value == Value::Bool(true) && agent_hud_agents::brand::switch(id).is_some()
-        });
-        if on {
-            next.insert(id.to_owned(), Value::Bool(true));
-        } else {
-            next.remove(id);
-        }
+        // Only the switches there are, each on or off.
+        next.retain(|id, value| value.is_boolean() && brand::switch(id).is_some());
+        next.insert(id.to_owned(), Value::Bool(on));
         let previous = std::mem::replace(&mut self.settings[key], Value::Object(next));
         if let Err(error) = self.save() {
             self.settings[key] = previous;

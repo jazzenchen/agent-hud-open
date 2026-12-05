@@ -396,7 +396,7 @@ fn a_claude_desktop_box_is_answered_into_its_session_where_the_host_reaches_it()
 }
 
 #[test]
-fn turning_answer_questions_off_makes_a_reached_box_display_only_at_once() {
+fn answering_claudes_questions_cannot_be_turned_off() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
     let root = home.join(".claude/projects/test");
@@ -423,39 +423,14 @@ fn turning_answer_questions_off_makes_a_reached_box_display_only_at_once() {
         true
     );
 
-    // Off on the plugin's row in Settings: the reached box is display only and says where to turn it on.
-    backend
+    // A saved or newly set "off" is kept nowhere: the box stays answerable.
+    let snapshot = backend
         .request(
             "set_setting",
             json!({"key": "claudeAnswers", "value": false}),
         )
         .unwrap();
-    let cards = desktop_cards(&mut backend);
-    assert_eq!(cards.len(), 1);
-    assert_eq!(cards[0]["answersQuestion"], false);
-    let note = cards[0]["answerNote"].as_str().unwrap();
-    assert!(
-        note.contains("Settings → Agents") || note.contains("设置 → 智能体"),
-        "{note}"
-    );
-    assert_eq!(cards[0]["answerFix"], "turnOnAnswers");
-    let answer =
-        json!({"kind": "answer", "answers": {"toolu_box": {"selected": ["Install on my iPhone"]}}});
-    assert!(backend
-        .request(
-            "answer_request",
-            json!({"id": cards[0]["id"], "decision": answer})
-        )
-        .is_err());
-    assert!(host.sent.lock().unwrap().is_empty());
-
-    // On again: answerable again.
-    backend
-        .request(
-            "set_setting",
-            json!({"key": "claudeAnswers", "value": true}),
-        )
-        .unwrap();
+    assert_eq!(snapshot["settings"]["claudeAnswers"], true);
     assert_eq!(desktop_cards(&mut backend)[0]["answersQuestion"], true);
 }
 

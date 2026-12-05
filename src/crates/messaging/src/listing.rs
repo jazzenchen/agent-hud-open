@@ -127,6 +127,13 @@ impl Messaging {
         by: By,
         language: Language,
     ) -> Option<String> {
+        // Another agent's message, wake or start: by the brand's own rule
+        // and what the person chose for it.
+        let between = matches!(what, Use::Messages | Use::Wake | Use::Starts);
+        let agent = agent_hud_platform::brand::agent_of(client);
+        if by == By::Agent && between && !self.preferences.takes_agents(agent) {
+            return Some(words::agents_off(language, client));
+        }
         let asked = Asked {
             by,
             agent: Some(client),

@@ -1,5 +1,7 @@
 //! The user's choices for agent messages, as the app's settings hold them.
-use serde_json::Value;
+use agent_hud_platform::brand::model::agents::{self, EARLIER};
+use agent_hud_platform::brand::model::SWITCHES;
+use serde_json::{json, Value};
 
 /// Passes in a row before the user is asked to look, unless they chose another.
 pub const DEFAULT_LIMIT: u32 = 10;
@@ -15,7 +17,11 @@ pub const DEFAULT_LIMIT: u32 = 10;
 /// rows: "Send messages" (`claudeMessages`, `deepseekMessages`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {
+    /// Some agent takes another's messages: the tools are there.
     pub enabled: bool,
+    /// The saved choices `takes_agents` reads; none for preferences that
+    /// were not read from settings, where every agent goes by `enabled`.
+    pub between: Option<Value>,
     /// The words go in as the user's own, with no label and no reply line.
     pub as_user: bool,
     /// Which messages ask for a reply (`Replies`).
@@ -96,6 +102,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             enabled: false,
+            between: None,
             as_user: false,
             replies: Replies::WhenNeeded,
             steering: Steering::WhenAsked,
@@ -119,7 +126,13 @@ impl Preferences {
                 .or(Some(DEFAULT_LIMIT)),
         };
         Self {
-            enabled: settings["agentMessages"] == true,
+            // Some agent takes another's messages, by each brand's own
+            // rule and what the person chose (agents `brand::agents`).
+            enabled: agents::any_allowed(settings),
+            between: Some(json!({
+                SWITCHES: settings[SWITCHES],
+                EARLIER: settings[EARLIER],
+            })),
             as_user: settings["agentMessagesAsUser"] == true,
             replies: Replies::read(settings),
             steering: Steering::read(settings),
@@ -133,6 +146,17 @@ impl Preferences {
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect(),
+        }
+    }
+}
+
+impl Preferences {
+    /// Whether other agents may message `agent`'s sessions, wake them or
+    /// start one (agents `brand::agents`).
+    pub fn takes_agents(&self, agent: &str) -> bool {
+        match &self.between {
+            Some(saved) => agents::allowed(agent, saved),
+            None => self.enabled,
         }
     }
 }

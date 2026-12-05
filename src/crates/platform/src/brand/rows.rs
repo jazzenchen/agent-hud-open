@@ -20,6 +20,10 @@ pub struct Row {
     /// What Agent HUD does with it, each with the way it goes now.
     pub abilities: Vec<Ability>,
     pub switches: Vec<SwitchRow>,
+    /// Its switch for messages from other agents, where it has one.
+    pub agents: Option<SwitchRow>,
+    /// Whether other agents may message it now.
+    pub takes_agents: bool,
     /// What Agent HUD puts into it on this system.
     pub fittings: Vec<Fitting>,
     /// The account readers whose readings are its quota.
@@ -129,15 +133,24 @@ fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
         switches: brand
             .switches()
             .into_iter()
-            .map(|switch| SwitchRow {
-                id: switch.id,
-                name: (switch.name)(),
-                line: (switch.line)(),
-                source: switch.source,
-                on: (here.on)(switch),
-            })
+            .filter(|switch| brand.agents.is_none_or(|own| own.id != switch.id))
+            .map(|switch| switch_row(switch, (here.on)(switch)))
             .collect(),
+        agents: brand
+            .agents
+            .map(|switch| switch_row(switch, super::agents_allowed(brand.id))),
+        takes_agents: super::agents_allowed(brand.id),
         fittings: super::fittings(brand, here.os),
         quota: brand.quota,
+    }
+}
+
+fn switch_row(switch: &agent_hud_agents::brand::Switch, on: bool) -> SwitchRow {
+    SwitchRow {
+        id: switch.id,
+        name: (switch.name)(),
+        line: (switch.line)(),
+        source: switch.source,
+        on,
     }
 }

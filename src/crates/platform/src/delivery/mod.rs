@@ -19,6 +19,8 @@ pub mod models;
 pub mod process;
 mod provider;
 mod sending;
+/// Whether a phone may continue an agent's sessions, by its brand.
+pub use crate::brand::phone_continues as brand_phone_continues;
 mod service;
 mod setup;
 mod starts;

@@ -22,28 +22,75 @@ pub use agent_hud_agents::brand as model;
 /// The system this build runs on.
 pub const OS: Os = crate::os::OS;
 
-/// The ids of the switches that are on.
-static ON: RwLock<Vec<String>> = RwLock::new(Vec::new());
+/// The saved switches and the earlier switch for messages between agents,
+/// as `agents::allowed` reads them.
+static SAVED: RwLock<Value> = RwLock::new(Value::Null);
 
-/// Takes the saved switches (`brand::SWITCHES`): an object from a switch's
-/// id to `true`. Anything else in it is off.
-pub fn follow_switches(saved: &Value) {
-    let on = saved
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter(|(_, value)| **value == Value::Bool(true))
-        .map(|(id, _)| id.clone())
-        .collect();
-    *ON.write().unwrap_or_else(PoisonError::into_inner) = on;
+/// Takes the saved switches (`brand::SWITCHES`: a switch's id to on or
+/// off) and the earlier switch for messages between agents
+/// (`agents::EARLIER`).
+pub fn follow_switches(saved: &Value, earlier: &Value) {
+    let mut kept = serde_json::Map::new();
+    kept.insert(model::SWITCHES.into(), saved.clone());
+    kept.insert(model::agents::EARLIER.into(), earlier.clone());
+    *SAVED.write().unwrap_or_else(PoisonError::into_inner) = Value::Object(kept);
 }
 
-/// Whether the person turned `switch` on.
+/// Whether the person turned `switch` on: a way its vendor does not allow
+/// other programs is on only then.
 pub fn switched_on(switch: &Switch) -> bool {
-    ON.read()
-        .unwrap_or_else(PoisonError::into_inner)
+    SAVED.read().unwrap_or_else(PoisonError::into_inner)[model::SWITCHES][switch.id] == true
+}
+
+/// Whether other agents may message `agent`'s sessions (`agents::allowed`).
+pub fn agents_allowed(agent: &str) -> bool {
+    model::agents::allowed(agent, &SAVED.read().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// Whether the earlier switch keeps messages between agents closed.
+pub fn agents_kept_closed() -> bool {
+    model::agents::kept_closed(&SAVED.read().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// The agent a client's id belongs to: itself for an agent's own id, and
+/// for one nobody knows.
+pub fn agent_of(client: &str) -> &str {
+    agent_hud_agents::split::agent_of(client).unwrap_or(client)
+}
+
+/// Whether the HUD's own window sends the person's words to `agent`, by
+/// its brand: one that takes words at a turn's end and while idle, and
+/// starts a session. None for an agent with no brand yet.
+pub fn takes_the_persons_words(agent: &str) -> Option<bool> {
+    let brand = model::by_id(agent)?;
+    Some(
+        [Can::TurnEnd, Can::Idle, Can::Start]
+            .iter()
+            .all(|can| brand.can_on(*can, OS)),
+    )
+}
+
+/// Whether a phone may continue `agent`'s sessions, by its brand: one whose
+/// messages go in through its app, its plugin or its server. A message that
+/// waits for the session's own hook is not offered to phones. None for an
+/// agent with no brand yet.
+pub fn phone_continues(agent: &str) -> Option<bool> {
+    use model::Means;
+    let brand = model::by_id(agent)?;
+    let ways = brand
+        .engines
         .iter()
-        .any(|id| id == switch.id)
+        .flat_map(|engine| engine.ways(Can::TurnEnd));
+    Some(
+        ways.filter(|way| way.runs_on(OS))
+            .any(|way| !matches!(way.means, Means::Hooks | Means::Observer)),
+    )
+}
+
+/// Whether `agent`'s models are listed for a new session, by its brand.
+/// None for an agent with no brand yet.
+pub fn lists_models(agent: &str) -> Option<bool> {
+    Some(model::by_id(agent)?.can_on(Can::StartModel, OS))
 }
 
 /// What is on this computer, as far as choosing a way needs it.
@@ -108,6 +155,26 @@ pub fn record_now() -> Option<Vec<Install>> {
     let home = crate::os::home_dir().ok()?;
     let env = std::env::vars().collect();
     Some(installs::record(&home, &env, false))
+}
+
+/// The way a message into a session of `brand` goes, where the session is
+/// there already: its engine is on this computer by that alone, so nothing
+/// is looked up. `engine` is the session's own, where it is known; `what`
+/// is what the message asks for. `live` says whether a way can take it now.
+pub fn for_session(
+    brand: &'static Brand,
+    what: &[Can],
+    engine: Option<&str>,
+    ours: bool,
+    live: &dyn Fn(&'static Engine, &'static Way) -> bool,
+) -> Pick {
+    let here = Here {
+        os: OS,
+        record: &[],
+        on: &switched_on,
+        known: &|_| true,
+    };
+    here.pick(brand, Ask { what, engine, ours }, live)
 }
 
 /// What a message into a session asks for.

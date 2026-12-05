@@ -14,15 +14,15 @@ use agent_hud_core::naming::surfaces::{Category, Surface, AGENT_HUD};
 
 mod start;
 
-/// The clients the clipboard window sends to.
-pub const USER_CLIENTS: [&str; 6] = [
-    "claude",
-    "codex",
-    "antigravity",
-    "deepseek",
-    "pi",
-    "opencode",
-];
+/// The clients the clipboard window sends to that have no brand yet; one
+/// with a brand is offered by what its brand does (`offers`).
+const REST: [&str; 5] = ["codex", "antigravity", "deepseek", "pi", "opencode"];
+
+/// Whether the clipboard window sends to `client`.
+pub fn offers(client: &str) -> bool {
+    agent_hud_platform::brand::takes_the_persons_words(client)
+        .unwrap_or_else(|| REST.contains(&client))
+}
 
 /// Where the person's words go: a session there is, or a new one of
 /// `client` in `folder` (empty: a task folder of its own).
@@ -46,7 +46,7 @@ impl Messaging {
         let language = language(host.snapshot);
         let loaded = self.loaded();
         let offered = |client: &str, what| {
-            USER_CLIENTS.contains(&client)
+            offers(client)
                 && self
                     .user_client_off(client, what, host.snapshot, language)
                     .is_none()
@@ -166,7 +166,7 @@ impl Messaging {
         now: i64,
     ) -> Result<Value> {
         let language = language(host.snapshot);
-        if !USER_CLIENTS.contains(&client) {
+        if !offers(client) {
             return Ok(refused(&words::other_client(language)));
         }
         if let Some(reason) = self.user_client_off(client, Use::Messages, host.snapshot, language) {

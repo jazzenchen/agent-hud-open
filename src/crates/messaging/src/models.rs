@@ -4,20 +4,28 @@
 use super::*;
 use agent_hud_platform::delivery::models;
 
-/// The clients whose models are listed, as `start_session` names them.
-const CLIENTS: [&str; 4] = ["claude", "codex", "antigravity", "deepseek"];
+/// The clients whose models may be listed, in the order they are listed.
+const ORDER: [&str; 4] = ["claude", "codex", "antigravity", "deepseek"];
+/// Those of them with no brand yet; one with a brand is listed where a way
+/// of it names the model a new session starts in.
+const REST: [&str; 3] = ["codex", "antigravity", "deepseek"];
+
+fn listed(client: &str) -> bool {
+    agent_hud_platform::brand::lists_models(client).unwrap_or_else(|| REST.contains(&client))
+}
 
 impl Messaging {
     pub(crate) fn models(&self, arguments: &Value, language: Language) -> Result<Value> {
         let clients = match arguments["client"].as_str() {
-            None => CLIENTS
+            None => ORDER
                 .into_iter()
+                .filter(|client| listed(client))
                 .filter(|client| {
                     self.closed(client, Use::Models, By::Agent, language)
                         .is_none()
                 })
                 .collect(),
-            Some(client) if CLIENTS.contains(&client) => vec![client],
+            Some(client) if listed(client) => vec![client],
             Some(_) => return Err("client is claude, codex, antigravity or deepseek".into()),
         };
         let rows = clients

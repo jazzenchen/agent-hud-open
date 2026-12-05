@@ -2,6 +2,7 @@
 //! read back or withdrawn by its request identity.
 use super::journal::{digest, read_attempt, write_attempt, Attempt};
 use super::*;
+use agent_hud_agents::brand::Means;
 use std::{fs, sync::PoisonError};
 
 impl LocalClients {
@@ -111,14 +112,21 @@ impl LocalClients {
             settled: false,
         };
         write_attempt(&file, &attempt, true)?;
+        // An agent with a brand goes the way its brand says, by what the
+        // message asks for; the others by their own arm below.
+        let way = way_of(&request);
         let sent = match request.provider {
-            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
-                .leave(&request, now)
-                .map(|state| {
-                    receipt.state = state;
-                    receipt.reason = None;
-                    receipt.clone()
-                }),
+            Provider::Claude => match way {
+                Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
+                    .leave(&request, now)
+                    .map(|state| {
+                        receipt.state = state;
+                        receipt.reason = None;
+                        receipt.clone()
+                    }),
+                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                _ => Err(Failure::Unsupported("Claude has no such way".into())),
+            },
             Provider::Codex => {
                 self.codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout)
@@ -283,4 +291,22 @@ fn validate(request: &SendRequest) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The way `request` goes by its agent's brand, or why it does not go;
+/// none for an agent with no brand yet.
+fn way_of(request: &SendRequest) -> Option<std::result::Result<Means, &'static str>> {
+    use agent_hud_agents::brand::Can;
+    let brand = agent_hud_agents::brand::by_id(request.provider.as_str())?;
+    let mut what = vec![match request.operation {
+        Operation::Steer => Can::Steer,
+        Operation::Interrupt => Can::Stop,
+        Operation::Start => Can::Start,
+        Operation::Automatic | Operation::Enqueue => Can::TurnEnd,
+    }];
+    if request.model.is_some() {
+        what.push(Can::Model);
+    }
+    let pick = crate::brand::for_session(brand, &what, None, false, &|_, _| true);
+    Some(pick.means().ok_or(pick.reason.words()))
 }

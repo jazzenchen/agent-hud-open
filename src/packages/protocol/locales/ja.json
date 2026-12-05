@@ -113,7 +113,6 @@
   "Agent tools": "エージェントツール",
   "Agents": "エージェント",
   "Agents can start DeepSeek Harness sessions": "エージェントが DeepSeek Harness のセッションを開始できます",
-  "Agents message, start and read other sessions here.": "エージェントはここで、ほかのセッションへのメッセージ送信、新規セッションの開始、ほかのセッションの読み取りを行えます。",
   "Agents on this HUD": "この HUD のエージェント",
   "Agents show as bots while they work.": "作業中のエージェントをボットとして表示します。",
   "All": "すべて",
@@ -1864,5 +1863,9 @@
   "Agents not listed here yet are under Earlier settings.": "ここにまだないエージェントは「以前の設定」にあります。",
   "Approvals, messages and each agent's engines.": "承認、メッセージ、各エージェントのエンジン。",
   "Where each agent's quota is read, and what the HUD shows.": "各エージェントのクォータの読み取り元と、HUD に表示する内容。",
-  "Earlier settings": "以前の設定"
+  "Earlier settings": "以前の設定",
+  "Messages between agents were off before this update and are still off.": "エージェント間のメッセージはこのアップデート前からオフで、現在もオフのままです。",
+  "Let other agents message Claude": "ほかのエージェントから Claude へのメッセージを許可",
+  "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic の規約はサブスクリプションの自動利用を制限していますが、Claude Code のプラグイン文書にはこの使い方が書かれています。許可されるかどうかは明確ではありません。",
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "ほかのエージェントから {{client}} へのメッセージはオフです。ユーザーは「設定 → エージェント → メッセージ」でオンにできます。"
 }

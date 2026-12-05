@@ -27,8 +27,7 @@ pub(super) fn discover_clients(home: &Path) -> Vec<ProviderDiscovery> {
 }
 
 pub fn discover_clients_at(home: &Path, env: &HashMap<String, String>) -> Vec<ProviderDiscovery> {
-    agent_hud_agents::split::SPLIT
-        .iter()
+    agent_hud_agents::split::all()
         .flat_map(|clients| clients.iter())
         .map(|client| look_for(client.id, client.discovery, home, env))
         .collect()

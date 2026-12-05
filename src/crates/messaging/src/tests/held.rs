@@ -689,6 +689,7 @@ fn with_agent_messages_off_a_message_can_only_be_cancelled() {
     let mut world = World::at_the_limit();
     let id = world.past_the_limit("Two nits");
     world.snapshot["settings"]["agentMessages"] = json!(false);
+    world.snapshot["settings"]["agentMessagesEarlier"] = json!("off");
     assert_eq!(world.shown()[0]["actions"], json!(["open", "cancel"]));
     assert!(world.act(&id, "queue", SENT).is_err());
     world.act(&id, "cancel", SENT).unwrap();

@@ -186,7 +186,14 @@ impl SessionStarts {
             private_dir(&folder)?;
         }
         let result = match request.provider {
-            Provider::Claude => self.start_claude(&folder, &request),
+            // Claude starts the way its brand says: a run of its command
+            // line, the first way that starts a session.
+            Provider::Claude => match start_way(request.provider, request.model.is_some()) {
+                Some(agent_hud_agents::brand::Means::Run) => self.start_claude(&folder, &request),
+                _ => Err(Failure::Unsupported(
+                    "Agent HUD has no way to start a Claude session here".into(),
+                )),
+            },
             Provider::Codex => self.start_codex(&folder, &request, codex_project.as_deref()),
             Provider::Antigravity => self.start_antigravity(&folder, &request),
             Provider::DeepSeek => self.start_deepseek(&folder, &request),
@@ -242,4 +249,18 @@ pub(super) fn save_receipt(receipts: &Path, receipt: &StartReceipt) -> Result<()
     value["receipt"] =
         serde_json::to_value(receipt).map_err(|e| Failure::Protocol(e.to_string()))?;
     atomic_json(&key, &value)
+}
+
+/// The way a new session of `provider` starts by its brand, among the ways
+/// that run on this system; whether its program is here is for the start
+/// itself to find. None for an agent with no brand yet, or no such way.
+fn start_way(provider: Provider, model: bool) -> Option<agent_hud_agents::brand::Means> {
+    let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
+    let here = crate::brand::Here {
+        os: crate::brand::OS,
+        record: &[],
+        on: &crate::brand::switched_on,
+        known: &|_| true,
+    };
+    crate::brand::for_start(brand, &here, model, &|_, _| true).means()
 }

@@ -25,6 +25,7 @@
 use crate::{Discovery, Os};
 use serde::{Deserialize, Serialize};
 
+pub mod agents;
 pub mod install;
 pub mod pick;
 mod way;
@@ -57,6 +58,10 @@ pub struct Brand {
     pub engines: &'static [Engine],
     /// Whether one engine's ways reach another's sessions.
     pub sessions: Sessions,
+    /// The switch for other agents' messages, wakes and starts, where its
+    /// vendor's terms limit them or do not say: on by default and the
+    /// person's to turn off; none where the vendor allows them (`agents`).
+    pub agents: Option<&'static Switch>,
     /// The account readers whose readings are this brand's quota, by their
     /// ids (`account::Provider::id`); empty where nothing is read.
     pub quota: &'static [&'static str],
@@ -161,8 +166,9 @@ impl Brand {
     /// Every switch its ways stand behind, each once.
     pub fn switches(&self) -> Vec<&'static Switch> {
         let mut all: Vec<&'static Switch> = Vec::new();
-        for way in self.engines.iter().flat_map(|engine| engine.ways.iter()) {
-            if let Some(switch) = way.switch {
+        let ways = self.engines.iter().flat_map(|engine| engine.ways.iter());
+        for switch in ways.filter_map(|way| way.switch).chain(self.agents) {
+            {
                 if !all.iter().any(|known| known.id == switch.id) {
                     all.push(switch);
                 }

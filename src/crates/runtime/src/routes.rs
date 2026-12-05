@@ -13,7 +13,7 @@ use std::sync::PoisonError;
 /// Has every check read the saved choices, stops what another route kept,
 /// and lists what each client can do now.
 pub(crate) fn follow(core: &mut AgentHudCore) {
-    agent_hud_platform::brand::follow_switches(core.agent_switches());
+    agent_hud_platform::brand::follow_switches(core.agent_switches(), core.agents_earlier());
     // First, so that nothing more starts on the other route.
     route::follow(core.agent_routes());
     clients::antigravity::service::follow_routes();
@@ -223,7 +223,10 @@ impl Runtime {
         let id = params["id"].as_str().ok_or("Switch is required")?;
         let on = params["on"].as_bool().ok_or("on must be true or false")?;
         self.core.set_agent_switch(id, on)?;
-        agent_hud_platform::brand::follow_switches(self.core.agent_switches());
+        agent_hud_platform::brand::follow_switches(
+            self.core.agent_switches(),
+            self.core.agents_earlier(),
+        );
         let result = self.core.request("request_snapshot", json!({}))?;
         Ok(self.decorate_snapshot(result, true))
     }
@@ -271,7 +274,10 @@ impl Runtime {
     /// Follows the saved choices when they changed, here or in another copy
     /// of the app.
     pub(crate) fn follow_routes(&mut self) -> Result<(), String> {
-        agent_hud_platform::brand::follow_switches(self.core.agent_switches());
+        agent_hud_platform::brand::follow_switches(
+            self.core.agent_switches(),
+            self.core.agents_earlier(),
+        );
         if route::all_on() == self.core.agent_routes() {
             return Ok(());
         }

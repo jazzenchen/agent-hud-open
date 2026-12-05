@@ -113,7 +113,6 @@
   "Agent tools": "智能体工具",
   "Agents": "智能体",
   "Agents can start DeepSeek Harness sessions": "Agent 可以新开 DeepSeek Harness 会话",
-  "Agents message, start and read other sessions here.": "智能体可给本机其他会话发消息、开新会话、取回回答。",
   "Agents on this HUD": "这块屏幕的 HUD 显示哪些智能体",
   "Agents show as bots while they work.": "智能体工作时显示为 Bot。",
   "All": "全部",
@@ -1864,5 +1863,9 @@
   "Agents not listed here yet are under Earlier settings.": "尚未列在这里的智能体暂时在“旧版设置”里。",
   "Approvals, messages and each agent's engines.": "批准、消息，以及每个智能体的引擎。",
   "Where each agent's quota is read, and what the HUD shows.": "每个智能体的额度从哪里读，HUD 上显示什么。",
-  "Earlier settings": "旧版设置"
+  "Earlier settings": "旧版设置",
+  "Messages between agents were off before this update and are still off.": "更新前智能体互发消息是关着的，现在仍保持关闭。",
+  "Let other agents message Claude": "允许其他智能体给 Claude 发消息",
+  "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 的条款限制对订阅的自动化使用，而 Claude Code 的插件文档写了这种用法；是否允许尚不明确。",
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "其他智能体发给 {{client}} 的消息已关闭；用户可以在“设置 → 智能体 → 消息”里打开。"
 }

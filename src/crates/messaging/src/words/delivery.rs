@@ -67,6 +67,10 @@ pub fn client_name(client: &str) -> &'static str {
         "kimi" => "Kimi Code",
         "pi" => "Pi",
         "opencode" => "OpenCode",
+        "claude" => "Claude Code",
+        "codex" => "Codex",
+        "antigravity" => "Antigravity",
+        "deepseek" => "DeepSeek Harness",
         _ => "This client",
     }
 }

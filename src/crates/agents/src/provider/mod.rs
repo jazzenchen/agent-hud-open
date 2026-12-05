@@ -318,7 +318,3 @@ impl Provider {
 pub fn by_id(id: &str) -> Option<&'static Provider> {
     ALL.iter().copied().find(|provider| provider.id == id)
 }
-
-#[cfg(test)]
-#[rustfmt::skip]
-mod tests;

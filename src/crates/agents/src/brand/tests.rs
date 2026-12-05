@@ -81,6 +81,7 @@ mod picking {
             },
         ],
         sessions: Sessions::Apart,
+        agents: None,
         quota: &[],
     };
 
@@ -179,5 +180,34 @@ mod picking {
             .reason,
             Reason::CannotDo
         );
+    }
+}
+
+mod between_agents {
+    use super::super::agents::*;
+    use serde_json::json;
+
+    /// Every agent takes them on a new installation; Claude's own switch
+    /// turns Claude off and no other.
+    #[test]
+    fn every_agent_takes_them_until_its_own_switch_is_turned_off() {
+        let new = json!({});
+        assert!(allowed("claude", &new) && allowed("cursor", &new));
+        let off = json!({"agentSwitches": {"claude.agents": false}});
+        assert!(!allowed("claude", &off) && allowed("cursor", &off));
+        assert!(any_allowed(&off));
+    }
+
+    /// Whoever had the earlier switch off gets nothing opened by an update;
+    /// a brand's own switch opens that brand.
+    #[test]
+    fn the_earlier_switch_is_kept_as_it_stood() {
+        let was_on = json!({"agentMessagesEarlier": earlier_of(&json!({"agentMessages": true}))});
+        assert!(allowed("claude", &was_on) && allowed("cursor", &was_on));
+        let was_off = json!({"agentMessagesEarlier": earlier_of(&json!({}))});
+        assert!(!allowed("claude", &was_off) && !allowed("cursor", &was_off));
+        assert!(kept_closed(&was_off) && !kept_closed(&was_on) && !any_allowed(&was_off));
+        let one = json!({"agentMessagesEarlier": "off", "agentSwitches": {"claude.agents": true}});
+        assert!(allowed("claude", &one) && !allowed("cursor", &one));
     }
 }

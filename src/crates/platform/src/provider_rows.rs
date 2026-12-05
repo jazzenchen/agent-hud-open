@@ -288,8 +288,10 @@ mod tests {
     fn every_agent_has_one_row() {
         let rows = rows(&[], Os::MacOs, &|_| false, &|_| false);
         let ids: Vec<_> = rows.iter().map(|row| row.id).collect();
-        let agents: Vec<_> = agent_hud_agents::ALL.iter().map(|agent| agent.id).collect();
-        assert_eq!(ids, agents);
+        // Every agent that has not moved to its brand.
+        let moved = |id: &&str| agent_hud_agents::brand::by_id(id).is_none();
+        let agents = agent_hud_agents::ALL.iter().map(|agent| agent.id);
+        assert_eq!(ids, agents.filter(moved).collect::<Vec<_>>());
         assert!(rows.iter().all(|row| !row.talks && !row.wakes));
         assert!(rows
             .iter()
@@ -301,14 +303,14 @@ mod tests {
     #[test]
     fn a_line_of_the_record_is_its_clients() {
         let record = [
-            install("claude", Kind::Cli, Some("2.1.92")),
+            install("codex", Kind::Cli, Some("0.171.0")),
             install("qoder", Kind::Ide, None),
         ];
         let rows = rows(&record, Os::MacOs, &|_| false, &|_| false);
-        let claude = of(rows, "claude");
-        let here: Vec<_> = claude.clients.iter().map(|c| (c.kind, c.here)).collect();
+        let codex = of(rows, "codex");
+        let here: Vec<_> = codex.clients.iter().map(|c| (c.kind, c.here)).collect();
         assert_eq!(here, [(Kind::Desktop, false), (Kind::Cli, true)]);
-        assert!(claude.talks && claude.wakes);
+        assert!(codex.talks && codex.wakes);
         let qoder = of(
             super::rows(&record, Os::MacOs, &|_| false, &|_| false),
             "qoder",
@@ -388,13 +390,13 @@ mod tests {
     fn only_found_lines_are_installations() {
         let mut missing = install("codex", Kind::Cli, None);
         missing.found = false;
-        let mut carried = install("claude", Kind::Cli, Some("2.1.0"));
+        let mut carried = install("kimi", Kind::Cli, Some("2.1.0"));
         carried.source = Some(Source::App);
         let rows = rows(&[missing, carried], Os::MacOs, &|_| false, &|_| false);
         let codex = &rows.iter().find(|row| row.id == "codex").unwrap().clients;
         assert!(codex.iter().all(|client| !client.here));
-        let claude = &rows.iter().find(|row| row.id == "claude").unwrap().clients[1];
-        let source = claude.install.as_ref().and_then(|install| install.source);
-        assert_eq!((claude.here, source), (true, Some(Source::App)));
+        let kimi = &rows.iter().find(|row| row.id == "kimi").unwrap().clients[1];
+        let source = kimi.install.as_ref().and_then(|install| install.source);
+        assert_eq!((kimi.here, source), (true, Some(Source::App)));
     }
 }

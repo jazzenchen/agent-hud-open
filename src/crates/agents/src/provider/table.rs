@@ -44,9 +44,9 @@ const fn client(
     }
 }
 
-/// Every provider, in `agents::ALL`'s order.
+/// Every provider that has not moved to its brand (`crate::brand`), in
+/// `agents::ALL`'s order.
 pub static ALL: &[&Provider] = &[
-    &CLAUDE,
     &CODEX,
     &DEEPSEEK,
     &ANTIGRAVITY,
@@ -103,37 +103,6 @@ static OBSERVER_RECORDS: Channel = live(Means::Observer, &[Read], &[]);
 static OBSERVER_MAILBOX: Channel = live(Means::Observer, &[TurnEnd, Idle, Read], &[]);
 /// A run of the command line that starts a session.
 static RUN_STARTS: Channel = live(Means::Run, &[Start], &[]);
-
-// ---- Claude ------------------------------------------------------------
-
-mod claude {
-    use super::*;
-    /// Agent HUD's plugin, loaded in a session of either client: it submits
-    /// the message once the session is idle.
-    pub static PLUGIN: Channel = live(Means::Plugin, &[TurnEnd, Idle], &[]);
-    /// Its permission hook, on every system.
-    pub static HOOKS: Channel = live(Means::Hooks, &[Answer], &[]);
-    /// A background job of the command line: a new session, in the model
-    /// named for it.
-    pub static RUN: Channel = live(Means::Run, &[Start, StartModel], &[]);
-}
-static CLAUDE: Provider = Provider {
-    id: "claude",
-    name: "Claude Code",
-    clients: &[
-        client(Desktop, "claude-desktop", "Claude Desktop", &[&claude::PLUGIN, &claude::HOOKS, &FILES]),
-        client(Cli, "claude", "Claude Code CLI", &[&claude::PLUGIN, &claude::RUN, &claude::HOOKS, &FILES]),
-    ],
-    sessions: Sessions::Shared,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["claude"],
-        sources: &[
-            Source::client(Cli, ClientAsks, Official, "claude -p, and the usage Claude Code last recorded where that fails"),
-            Source::client(Desktop, WeAsk, Full, "the Claude desktop app's sign-in"),
-        ],
-    }),
-};
 
 // ---- Codex -------------------------------------------------------------
 

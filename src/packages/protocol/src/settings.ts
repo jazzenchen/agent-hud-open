@@ -131,6 +131,9 @@ export interface AppSettings {
   /** The ways a vendor does not allow other programs, which the person
    * turned on: a switch's id to `true`. Saved by `set_agent_switch` alone. */
   agentSwitches?: Record<string, boolean>;
+  /** The earlier switch for messages between agents, as it stood: "off"
+   * keeps them off until the person opens them. */
+  agentMessagesEarlier?: "on" | "off" | null;
   /** Whether an agent's several accounts show apart or as one row, by the
    * agent's id; apart where unset. */
   quotaAccounts?: Record<string, "apart" | "merged">;

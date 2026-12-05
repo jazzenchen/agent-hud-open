@@ -60,6 +60,23 @@ fn agent_features(
             .map(|rule| access.why(rule))
     };
     let mut features = Features::default();
+    // An agent with a brand: what its ways do on this system, and whether
+    // the HUD tools are among what Agent HUD puts into it.
+    if let Some(brand) = agent_hud_agents::brand::by_id(agent.id) {
+        use agent_hud_agents::brand::{Can, Fitting};
+        let fitted = |what| crate::brand::fittings(brand, os).contains(&what);
+        for (feature, has) in [
+            ("live", brand.can_on(Can::Status, os)),
+            ("answer", brand.can_on(Can::Answer, os)),
+            ("talk", brand.can_on(Can::TurnEnd, os)),
+            ("tools", fitted(Fitting::Tools)),
+        ] {
+            if has {
+                features.add(feature, None);
+            }
+        }
+        return features;
+    }
     // Live status comes from its sessions, or from its hooks alone (TRAE,
     // whose conversations are sealed).
     if agent.sessions || agent.hooks.is_some() {

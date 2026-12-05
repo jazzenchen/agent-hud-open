@@ -127,6 +127,13 @@ impl Messaging {
         if !target["parentId"].is_null() {
             return Ok(refused_as(reason::SUB_AGENT, &words::child(language)).into());
         }
+        // The recipient takes no messages from other agents: refused, and
+        // nothing is kept for the person to send later.
+        let recipient_agent = agent_hud_platform::brand::agent_of(client);
+        if !self.preferences.takes_agents(recipient_agent) {
+            let why = words::agents_off(language, client);
+            return Ok(refused_as(delivery::undelivered::MESSAGES_OFF, &why).into());
+        }
         // Only a client that takes a message into a turn in progress gets a
         // steer (Open #68); a reply takes none (Agent HUD steers it below when its
         // sender's turn waits for it), and a session waiting on

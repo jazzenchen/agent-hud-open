@@ -3232,6 +3232,7 @@ impl Preferences {
     fn settings(&self) -> Value {
         json!({
             "agentMessages": self.enabled,
+            "agentMessagesEarlier": if self.enabled { "on" } else { "off" },
             "agentMessagesAsUser": self.as_user,
             "agentMessagesReplies": match self.replies {
                 Replies::Never => "never",

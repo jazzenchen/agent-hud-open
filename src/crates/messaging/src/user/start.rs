@@ -12,7 +12,7 @@ impl Messaging {
         now: i64,
     ) -> Result<Value> {
         let language = language(host.snapshot);
-        if !USER_CLIENTS.contains(&client) {
+        if !offers(client) {
             return Ok(refused(&words::other_client(language)));
         }
         if let Some(reason) = self.user_client_off(client, Use::Starts, host.snapshot, language) {

@@ -190,6 +190,10 @@ impl AgentHudCore {
         // The ways a vendor does not allow other programs, which the
         // person turned on (agents `brand::SWITCHES`).
         settings[agent_hud_agents::brand::SWITCHES] = json!({});
+        // The earlier switch for messages between agents, as it stood
+        // when each brand got its own rule (agents `brand::agents`).
+        let earlier = agent_hud_agents::brand::agents::EARLIER;
+        settings[earlier] = Value::Null;
         if let Some(values) = stored["settings"].as_object() {
             for (key, value) in values {
                 if settings.get(key).is_some() {
@@ -209,6 +213,13 @@ impl AgentHudCore {
                 && values.get("agentMessagesSteerOnOwn") == Some(&Value::Bool(true))
             {
                 settings["agentMessagesSteer"] = json!("onOwn");
+            }
+        }
+        // Settings saved before that rule: what the earlier switch said.
+        if let Some(saved) = stored["settings"].as_object() {
+            if !saved.contains_key(earlier) {
+                let was = agent_hud_agents::brand::agents::earlier_of(&stored["settings"]);
+                settings[earlier] = json!(was);
             }
         }
         if !guide::valid(&settings["guide"]) {

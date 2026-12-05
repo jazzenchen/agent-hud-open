@@ -103,17 +103,26 @@ fn a_row_lists_each_engine_and_what_goes_which_way() {
 }
 
 #[test]
-fn only_a_saved_true_turns_a_switch_on() {
+fn only_a_saved_true_turns_a_way_on_and_agents_go_by_their_own_rule() {
     static SWITCH: Switch = Switch {
         id: "test.way",
         name: String::new,
         line: String::new,
         source: None,
     };
-    follow_switches(&serde_json::json!({"test.way": "yes", "other": true}));
+    let none = serde_json::Value::Null;
+    follow_switches(
+        &serde_json::json!({"test.way": "yes", "other": true}),
+        &none,
+    );
     assert!(!switched_on(&SWITCH));
-    follow_switches(&serde_json::json!({"test.way": true}));
-    assert!(switched_on(&SWITCH));
-    follow_switches(&serde_json::Value::Null);
-    assert!(!switched_on(&SWITCH));
+    assert!(agents_allowed("claude") && !agents_kept_closed());
+    follow_switches(
+        &serde_json::json!({"test.way": true, "claude.agents": false}),
+        &none,
+    );
+    assert!(switched_on(&SWITCH) && !agents_allowed("claude"));
+    follow_switches(&none, &serde_json::json!("off"));
+    assert!(!switched_on(&SWITCH) && !agents_allowed("claude") && agents_kept_closed());
+    follow_switches(&none, &none);
 }

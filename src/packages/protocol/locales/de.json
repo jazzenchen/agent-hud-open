@@ -114,7 +114,6 @@
   "Agent tools": "Agenten-Werkzeuge",
   "Agents": "Agenten",
   "Agents can start DeepSeek Harness sessions": "Agenten können DeepSeek-Harness-Sitzungen starten",
-  "Agents message, start and read other sessions here.": "Agenten können hier anderen Sitzungen Nachrichten senden, sie starten und lesen.",
   "Agents on this HUD": "Agenten in diesem HUD",
   "Agents show as bots while they work.": "Agenten erscheinen als Bots, während sie arbeiten.",
   "All": "Alle",
@@ -1899,5 +1898,9 @@
   "Agents not listed here yet are under Earlier settings.": "Agenten, die hier noch nicht aufgeführt sind, findest du unter „Frühere Einstellungen“.",
   "Approvals, messages and each agent's engines.": "Genehmigungen, Nachrichten und die Engines jedes Agenten.",
   "Where each agent's quota is read, and what the HUD shows.": "Woher das Kontingent jedes Agenten gelesen wird und was das HUD zeigt.",
-  "Earlier settings": "Frühere Einstellungen"
+  "Earlier settings": "Frühere Einstellungen",
+  "Messages between agents were off before this update and are still off.": "Nachrichten zwischen Agenten waren vor diesem Update aus und sind es weiterhin.",
+  "Let other agents message Claude": "Andere Agenten dürfen Claude Nachrichten senden",
+  "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropics Bedingungen schränken die automatisierte Nutzung eines Abos ein, während die Plugin-Dokumentation von Claude Code dies beschreibt. Ob es erlaubt ist, ist nicht geklärt.",
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "Nachrichten anderer Agenten an {{client}} sind aus; der Benutzer kann sie unter Einstellungen → Agenten → Nachrichten einschalten."
 }

@@ -46,6 +46,14 @@ export interface BrandEngine {
   /** The command a command line is run by ("claude"). */
   command: string | null;
 }
+export interface BrandSwitch {
+  id: string;
+  name: string;
+  /** What the vendor asks, in a line. */
+  line: string;
+  source: string | null;
+  on: boolean;
+}
 export interface BrandRow {
   id: string;
   name: string;
@@ -60,13 +68,12 @@ export interface BrandRow {
   }[];
   /** The ways its vendor does not allow other programs: off until turned
    * on here. */
-  switches: {
-    id: string;
-    name: string;
-    line: string;
-    source: string | null;
-    on: boolean;
-  }[];
+  switches: BrandSwitch[];
+  /** Its switch for messages from other agents, where its vendor's terms
+   * limit them or do not say: on by default. */
+  agents: BrandSwitch | null;
+  /** Whether other agents may message it now. */
+  takesAgents: boolean;
   fittings: BrandFitting[];
   /** The account readers whose readings are its quota. */
   quota: string[];

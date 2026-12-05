@@ -302,7 +302,9 @@ fn whether_a_session_is_woken_is_told_for_whoever_asks() {
     }
     let askers = [By::Agent, By::Here];
     for (rules, closed) in [(&AGENT, By::Agent), (&HERE, By::Here)] {
-        let (world, _fake) = world_by(Offers::default(), Access::of(rules));
+        let (mut world, _fake) = world_by(Offers::default(), Access::of(rules));
+        // As any call reads them first: agents' messages are on.
+        world.messaging.preferences = Preferences::read(&world.snapshot["settings"]);
         let rows = world.snapshot["sessions"].as_array().unwrap();
         let row = rows.iter().find(|row| row["id"] == KIMI).unwrap();
         let loaded = world.messaging.loaded();

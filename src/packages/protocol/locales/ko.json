@@ -113,7 +113,6 @@
   "Agent tools": "에이전트 도구",
   "Agents": "에이전트",
   "Agents can start DeepSeek Harness sessions": "에이전트가 DeepSeek Harness 세션을 시작할 수 있습니다",
-  "Agents message, start and read other sessions here.": "에이전트가 여기서 다른 세션에 메시지를 보내고, 세션을 시작하고, 내용을 읽습니다.",
   "Agents on this HUD": "이 HUD의 에이전트",
   "Agents show as bots while they work.": "에이전트가 작업하는 동안 봇으로 표시됩니다.",
   "All": "전체",
@@ -1864,5 +1863,9 @@
   "Agents not listed here yet are under Earlier settings.": "여기에 아직 없는 에이전트는 ‘이전 설정’에 있습니다.",
   "Approvals, messages and each agent's engines.": "승인, 메시지, 각 에이전트의 엔진.",
   "Where each agent's quota is read, and what the HUD shows.": "각 에이전트의 할당량을 읽는 곳과 HUD에 표시할 내용.",
-  "Earlier settings": "이전 설정"
+  "Earlier settings": "이전 설정",
+  "Messages between agents were off before this update and are still off.": "에이전트 간 메시지는 이번 업데이트 전부터 꺼져 있었고 지금도 꺼져 있습니다.",
+  "Let other agents message Claude": "다른 에이전트가 Claude에 메시지를 보내도록 허용",
+  "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 약관은 구독의 자동화된 사용을 제한하지만 Claude Code 플러그인 문서에는 이 사용법이 나와 있습니다. 허용 여부는 명확하지 않습니다.",
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "다른 에이전트가 {{client}}에 보내는 메시지가 꺼져 있습니다. 사용자가 설정 → 에이전트 → 메시지에서 켤 수 있습니다."
 }
