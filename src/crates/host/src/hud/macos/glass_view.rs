@@ -96,3 +96,19 @@ pub(super) fn lay(
         }
     }
 }
+
+/// Moves every glass view by what the page just moved in the window (the
+/// window grew or shrank round the canvas), so each stays behind its piece.
+pub(super) fn follow_page(content: &NSView, dx: f64, dy: f64) {
+    let Some(class) = class() else {
+        return;
+    };
+    for view in content.subviews().iter() {
+        if view.isKindOfClass(class) {
+            let mut frame = view.frame();
+            frame.origin.x += dx;
+            frame.origin.y += dy;
+            view.setFrame(frame);
+        }
+    }
+}
