@@ -123,6 +123,9 @@ impl LocalClients {
                 self.codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout)
             }
+            Provider::Antigravity if self.to_started_alone(request.provider) => {
+                self.send_to_started(&request, &receipt)
+            }
             Provider::Antigravity => self.antigravity.deliver(&target, &request, self.timeout),
             Provider::DeepSeek => self
                 .deepseek()
@@ -296,13 +299,14 @@ impl LocalClients {
     /// takes one with each message (`models::per_message`); a model,
     /// thinking and permission level where it is a Codex thread a terminal
     /// has loaded, whose next turn takes them. Nothing where Agent HUD has
-    /// closed messages to it.
+    /// closed messages to it, or sends words alone (`to_started_alone`).
     pub fn message_choices(&self, provider: Provider, session: &str, by: By) -> MessageChoices {
         let asked = Asked {
             by,
             agent: Some(provider.as_str()),
         };
-        if closed(self.access, provider, Use::Messages, asked).is_some() {
+        let closed = closed(self.access, provider, Use::Messages, asked).is_some();
+        if closed || self.to_started_alone(provider) {
             return MessageChoices::default();
         }
         if provider == Provider::Codex {

@@ -63,6 +63,7 @@ pub async fn serve(
             async move |request: schema::RequestPermissionRequest,
                         responder: Responder<schema::RequestPermissionResponse>,
                         cx: ConnectionTo<Agent>| {
+                let id = request.tool_call.tool_call_id.to_string();
                 let call = request.tool_call.fields;
                 let options = request.options.iter().map(|option| PermissionChoice {
                     id: option.option_id.to_string(),
@@ -76,6 +77,7 @@ pub async fn serve(
                     kind: call.kind.as_ref().and_then(wire_name),
                     input: call.raw_input.unwrap_or_default(),
                     options: options.collect(),
+                    call: Some(id),
                 };
                 shown(&asked, &ask.session);
                 // The person can take minutes, and the connection must keep
@@ -97,11 +99,13 @@ pub async fn serve(
         .connect_with(transport, async |cx: ConnectionTo<Agent>| {
             let info = schema::Implementation::new("agent-hud", env!("CARGO_PKG_VERSION"));
             let initialize = schema::InitializeRequest::new(ProtocolVersion::V1).client_info(info);
-            let agent = cx
-                .send_request(initialize)
-                .block_task()
-                .await?
-                .agent_capabilities;
+            let said = cx.send_request(initialize).block_task().await?;
+            let version = said.agent_info.as_ref().map(|info| info.version.as_str());
+            if let Some(error) = turns::too_old(link.command(), version) {
+                turns::refuse(link, jobs, error).await;
+                return Ok(());
+            }
+            let agent = said.agent_capabilities;
             let peer = Peer {
                 link: link.clone(),
                 cx,

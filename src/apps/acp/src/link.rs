@@ -125,8 +125,9 @@ impl Link {
         });
     }
 
-    /// Keeps the process for the grace period after an order, and ends it
-    /// when none is under way then and none was done with meanwhile.
+    /// Keeps the process for the grace period after an order, its command's
+    /// own where it names one, and ends it when none is under way then and
+    /// none was done with meanwhile.
     pub async fn rest(&self) {
         let rests = self.with(|process| {
             process.rests += 1;
@@ -135,7 +136,8 @@ impl Link {
         let Some(rests) = rests else {
             return;
         };
-        async_io::Timer::after(self.agents.grace).await;
+        let own = self.command.grace_ms.map(Duration::from_millis);
+        async_io::Timer::after(own.unwrap_or(self.agents.grace)).await;
         self.end(|process| {
             process.turns.is_empty() && process.starting == 0 && process.rests == rests
         });

@@ -102,13 +102,12 @@ fn only_settings_turns_a_route_on_and_every_check_follows_it() {
     let kap = |r: &&route::Route| (r.agent, r.id) == ("kimi", "kap");
     assert!(route::all_on().iter().any(kap));
     assert!(open(Use::Starts) && open(Use::Models) && open(Use::QuotaCommand));
-    assert!(!open(Use::LocalService) && !open(Use::Messages) && !open(Use::Requests));
+    // Messages and permission requests too, for the sessions `agy acp`
+    // started; the language server stays closed.
+    assert!(!open(Use::LocalService) && open(Use::Messages) && open(Use::Requests));
     let (can, closed) = features(&snapshot);
-    assert_eq!(can, json!(["live", "tools"]));
-    for feature in ["answer", "talk"] {
-        let reason = closed[feature].as_str().unwrap();
-        assert!(reason.contains("through agy"), "{reason}");
-    }
+    assert_eq!(can, json!(["live", "answer", "talk", "tools"]));
+    assert_eq!(closed, json!({}));
 
     let version = notice(&mut runtime, "languageServer")["version"].clone();
     let server = json!({"agent": "antigravity", "route": "languageServer", "notice": version});

@@ -13,8 +13,11 @@ use std::{path::Path, sync::PoisonError};
 impl LocalClients {
     /// The clients driven through their ACP servers, for sends here and for
     /// starts (`SessionStarts::with_acp`).
+    /// The driver keeps the folders of the sessions it starts in Agent
+    /// HUD's data folder, so set that (`recording_deliveries`) first.
     pub fn with_acp(mut self, acp: Option<AcpDriver>) -> Self {
-        self.acp = acp;
+        let kept = self.data().join("acp-sessions");
+        self.acp = acp.map(|acp| acp.keeping(kept));
         self
     }
 
@@ -208,6 +211,64 @@ impl LocalClients {
         // claim still keeps it from being sent again.
         let _ = write_attempt(&file, &attempt, false);
         Ok(attempt.receipt)
+    }
+
+    /// Whether a message to `provider` goes to its ACP server alone, into a
+    /// session Agent HUD started with it: for a client whose other sessions
+    /// are reached through its own local service (Antigravity), while that
+    /// is closed. The service is then never asked, whether or not the
+    /// server can be driven.
+    pub fn to_started_alone(&self, provider: Provider) -> bool {
+        !provider.over_acp() && closed_entirely(self.access, provider, Use::LocalService).is_some()
+    }
+
+    /// Whether such a message can go now: the client's command line may be
+    /// run, and its server and Agent HUD's ACP helper are there.
+    pub(in crate::delivery) fn sends_to_started(&self, provider: Provider) -> bool {
+        self.to_started_alone(provider)
+            && closed_entirely(self.access, provider, Use::CommandLine).is_none()
+            && self.acp.as_ref().is_some_and(|acp| acp.ready(provider))
+    }
+
+    /// Sends `request`'s words into a session Agent HUD started with the
+    /// client's ACP server, opened in the folder it was started in; one it
+    /// did not start takes nothing: `receipt` as started, once the server
+    /// took them. On the client's command line's route there is no local
+    /// service to ask instead. The server takes words alone: a turn is not
+    /// stopped this way, and a message names no model.
+    pub(in crate::delivery) fn send_to_started(
+        &self,
+        request: &SendRequest,
+        receipt: &Receipt,
+    ) -> Result<Receipt> {
+        let name = super::name(request.provider);
+        let absent = || Failure::Unavailable(format!("Agent HUD does not drive {name} here"));
+        let acp = self.acp.as_ref().ok_or_else(absent)?;
+        if !self.sends_to_started(request.provider) {
+            return Err(absent());
+        }
+        if matches!(request.operation, Operation::Interrupt | Operation::Steer) {
+            return Err(Failure::Unsupported(format!(
+                "Agent HUD cannot stop or steer a turn of {name} yet"
+            )));
+        }
+        if request.model.is_some() {
+            return Err(Failure::Unsupported(format!(
+                "A message to {name} cannot name a model"
+            )));
+        }
+        match acp.send_to_own(request.provider, &request.session_id, &request.text) {
+            Ok(()) => Ok(Receipt {
+                state: DeliveryState::Started,
+                reason: None,
+                ..receipt.clone()
+            }),
+            Err(AcpError::Uncertain(_)) => Err(Failure::AcceptanceUncertain),
+            Err(AcpError::Unsupported(words)) => Err(Failure::Unsupported(words)),
+            Err(AcpError::InUse(words) | AcpError::Failed(words)) => {
+                Err(Failure::Unavailable(words))
+            }
+        }
     }
 
     /// Ends what Agent HUD drives over ACP, closing the sessions it opened:

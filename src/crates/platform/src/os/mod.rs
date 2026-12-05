@@ -293,6 +293,8 @@ mod tests {
             ("deepseek", ".dsh/sessions"),
             ("antigravity", ".gemini/antigravity-cli"),
             ("antigravity", ".gemini/antigravity-cli/conversations"),
+            ("antigravity", ".gemini/antigravity-agent-hud"),
+            ("antigravity", ".gemini/antigravity-agent-hud/conversations"),
             ("antigravity", ".gemini/antigravity"),
             ("antigravity", ".gemini/antigravity/conversations"),
             ("antigravity", ".gemini/antigravity-ide"),

@@ -244,16 +244,17 @@ fn a_closed_client_takes_nothing_and_keeps_its_earlier_receipts() {
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
-/// On the `agy` route nothing goes into Antigravity's sessions, whoever asks,
-/// and the ACP helper is not started; what refuses it names the route. The
-/// language server's route takes the same request.
+/// On the `agy` route a message goes to the command line's ACP server and
+/// never to the language server, whoever asks; where no server is driven
+/// it fails, and still the language server is not asked. The language
+/// server's route takes the same request itself.
 #[test]
-fn the_agy_route_takes_no_message_and_the_language_servers_does() {
+fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its() {
     use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
     let fixture = Fixture::new();
     let calls = Arc::new(AtomicUsize::new(0));
     let fake = crate::acp::fake::Fake::new(Default::default());
-    let service = |route| {
+    let driven = |route, driven: bool| {
         let acp = acp::AcpDriver::with_helper(
             agent_hud_core::requests::Requests::default(),
             fake.launcher(),
@@ -263,37 +264,40 @@ fn the_agy_route_takes_no_message_and_the_language_servers_does() {
         fixture
             .service(Provider::Antigravity)
             .with_access(Access::with_route(Some(route)))
-            .with_acp(Some(acp))
+            .with_acp(driven.then_some(acp))
             .with_antigravity_transport(Arc::new(FakeAntigravity {
                 calls: calls.clone(),
             }))
     };
+    let service = |route| driven(route, true);
+    let numbered = |number: usize, operation| {
+        let mut request = request(Provider::Antigravity);
+        request.request_id = format!("00000000-0000-4000-8000-0000000001{number:02}");
+        request.operation = operation;
+        request
+    };
     let agy = service(&AGY);
-    for by in [By::Here, By::Remote, By::Agent] {
-        for operation in [
-            Operation::Automatic,
-            Operation::Start,
-            Operation::Enqueue,
-            Operation::Interrupt,
-        ] {
-            let mut request = request(Provider::Antigravity);
-            request.operation = operation;
-            let sent = agy.send_as(request, Asked { by, agent: None }, SystemTime::now());
-            let Err(Failure::Unsupported(reason)) = sent else {
-                panic!("{by:?} {operation:?}: {sent:?}");
-            };
-            assert!(reason.contains("through agy"), "{reason}");
-        }
+    let acp = agy.acp().unwrap();
+    acp.started(Provider::Antigravity, SESSION, &fixture.0);
+    for (number, by) in [By::Here, By::Remote, By::Agent].into_iter().enumerate() {
+        let asked = Asked { by, agent: None };
+        let request = numbered(number, Operation::Automatic);
+        let sent = agy.send_as(request, asked, SystemTime::now()).unwrap();
+        assert_eq!(sent.state, DeliveryState::Started, "{by:?}");
     }
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
-    assert!(fake.log().is_empty(), "{:?}", fake.log());
-    assert!(agy
-        .receipt(Provider::Antigravity, SESSION, REQUEST)
-        .unwrap()
-        .is_none());
+    assert_eq!(fake.count(&format!("open {SESSION}")), 3);
+    // A turn is not stopped through that server.
+    let stopped = agy.send(numbered(10, Operation::Interrupt)).unwrap();
+    assert_eq!(stopped.state, DeliveryState::Failed);
     let row = &agy.targets(SystemTime::now())[0];
-    assert_eq!(row.reachable, Some(false));
-    assert!(row.notice.contains("through agy"), "{}", row.notice);
+    assert!(row.notice.contains("ACP server"), "{}", row.notice);
+    // With no server to drive, nothing goes anywhere.
+    let alone = driven(&AGY, false);
+    let unsent = alone.send(numbered(20, Operation::Automatic)).unwrap();
+    assert_eq!(unsent.state, DeliveryState::Failed);
+    assert!(unsent.reason.unwrap().contains("does not drive"));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    agy.stop();
 
     let server = service(&LANGUAGE_SERVER);
     let row = |service: &LocalClients| {
@@ -301,8 +305,9 @@ fn the_agy_route_takes_no_message_and_the_language_servers_does() {
         rows.find(|row| row.provider == Provider::Antigravity)
             .unwrap()
     };
-    assert!(!row(&agy).supported && row(&agy).operations.is_empty());
-    assert!(row(&server).supported && !row(&server).operations.is_empty());
+    assert!(row(&agy).supported && !row(&alone).supported);
+    assert_eq!(row(&agy).operations, [Operation::Automatic]);
+    assert!(row(&server).supported && row(&server).operations.len() > 1);
     for by in [By::Here, By::Remote, By::Agent] {
         let mut request = request(Provider::Antigravity);
         request.request_id = format!("00000000-0000-4000-8000-00000000020{}", by as u8);

@@ -176,6 +176,53 @@ async fn say(
     }
 }
 
+/// Why the agent's server is not driven, when it names itself `version` and
+/// its command asks for a newer one: nothing more is said to it.
+pub fn too_old(command: &AgentCommand, version: Option<&str>) -> Option<AcpError> {
+    let oldest = command.oldest.as_deref()?;
+    let numbers = |version: &str| -> Option<Vec<u64>> {
+        let parts = version.trim().trim_start_matches('v').split('.');
+        parts
+            .map(|part| {
+                let digits = part.bytes().take_while(u8::is_ascii_digit).count();
+                part[..digits].parse().ok()
+            })
+            .collect()
+    };
+    let wanted = numbers(oldest)?;
+    match version.and_then(|version| Some((version, numbers(version)?))) {
+        Some((_, found)) if found >= wanted => None,
+        Some((version, _)) => Some(AcpError::Unsupported(format!(
+            "{} {version} is older than {oldest}, the oldest Agent HUD drives",
+            command.client
+        ))),
+        None => Some(AcpError::Unsupported(format!(
+            "{} did not say which version it is; Agent HUD drives {oldest} and later",
+            command.client
+        ))),
+    }
+}
+
+/// Turns down every job there is with `error`, the one that started the
+/// agent first: no session is made or opened, and no words leave.
+pub async fn refuse(link: &Link, jobs: &mut Jobs, error: AcpError) {
+    let mut next = jobs.next().await;
+    while let Some(job) = next {
+        match job {
+            Job::Start { reply, .. } => {
+                link.made(None);
+                reply.send(Err(error.clone()));
+            }
+            Job::Send { session, reply, .. } => {
+                reply.send(Err(error.clone()));
+                link.over(&session);
+            }
+            Job::Stop(_) => break,
+        }
+        next = jobs.try_recv().ok();
+    }
+}
+
 /// Closes `session`; one the agent does not close in time counts as closed.
 async fn close(peer: &impl Peer, session: &str) {
     let closing = pin!(peer.close(session));

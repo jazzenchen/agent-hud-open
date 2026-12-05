@@ -581,3 +581,56 @@ fn a_new_sessions_options_are_set_before_its_first_prompt() {
         .iter()
         .any(|line| line.starts_with("prompt session_2")));
 }
+
+/// A server older than its command asks for, or one that does not say, is
+/// told nothing after `initialize`: no session is made or opened.
+#[test]
+fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
+    let wants = |oldest: &str| AgentCommand {
+        oldest: Some(oldest.into()),
+        ..kimi()
+    };
+    for (version, oldest, driven) in [
+        (Some("1.5.22"), "1.5.22", true),
+        (Some("1.5.24"), "1.5.22", true),
+        (Some("1.10.0"), "1.5.22", true),
+        (Some("2.0"), "1.5.22", true),
+        (Some("1.5.21"), "1.5.22", false),
+        (Some("1.5"), "1.5.22", false),
+        (Some("nightly"), "1.5.22", false),
+        (None, "1.5.22", false),
+    ] {
+        let fake = Fake::new(Offers {
+            version,
+            resume: true,
+            close: true,
+            ..Offers::default()
+        });
+        let app = drive(&fake, LONG);
+        let started = app.try_start(wants(oldest), "hi");
+        let sent = app.order(|id| Order::Send {
+            id,
+            command: wants(oldest),
+            session: "session_old".into(),
+            folder: std::env::temp_dir(),
+            text: "hi".into(),
+        });
+        if driven {
+            assert_eq!(started, Ok(Some("session_1".into())), "{version:?}");
+            assert_eq!(sent, Ok(None), "{version:?}");
+        } else {
+            for refused in [started, sent] {
+                let Err(AcpError::Unsupported(words)) = &refused else {
+                    panic!("{version:?}: {refused:?}");
+                };
+                assert!(words.contains("1.5.22"), "{words}");
+            }
+            assert_eq!(asked(&fake), [] as [&str; 0], "{version:?}");
+        }
+        app.stop().unwrap();
+    }
+    // One whose command asks for none is driven whatever it says.
+    let app = drive(&agent(false), LONG);
+    assert_eq!(app.send("session_old", "hi"), Ok(None));
+    app.stop().unwrap();
+}

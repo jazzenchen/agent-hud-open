@@ -1,5 +1,9 @@
 //! Antigravity starts a session as a headless run of its command line while
-//! its language server is closed, and that server is then never looked for.
+//! its language server is closed and Agent HUD cannot drive its ACP server
+//! (`start_antigravity`), and the language server is then never looked for.
+//! Unlike the ACP server, the run keeps its conversation in the command
+//! line's own folder, where an `agy` older than 1.5.24 resumes what another
+//! one runs (`agents::antigravity::acp`).
 //! `agy` takes its prompts as lines on its standard input (`--input-format
 //! stream-json`), so the words are never an argument: none can be read as an
 //! option, such as the one that skips its permission checks, or show in the
