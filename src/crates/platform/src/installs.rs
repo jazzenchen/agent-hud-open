@@ -23,7 +23,6 @@
 //! a program's version, kept while the file stays the same.
 use crate::os::{self, Environment};
 use agent_hud_agents::{split, Discovery};
-use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 mod applications;
@@ -39,84 +38,11 @@ pub use versions::version;
 
 use applications::{application_version, IDES};
 
-/// Which end of a client an install is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Surface {
-    Desktop,
-    Ide,
-    Cli,
-}
-
-/// Where a found path came from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Source {
-    /// The path the person wrote in Settings.
-    Manual,
-    /// A folder on `PATH`.
-    Path,
-    /// A folder installers are known to use.
-    Folder,
-    /// The copy a desktop app carries, or the app itself.
-    App,
-    /// The copy an editor's extension carries.
-    Extension,
-}
-
-/// One end of one client on this computer.
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Install {
-    pub client: String,
-    pub surface: Surface,
-    pub found: bool,
-    /// The program or the application.
-    pub path: Option<PathBuf>,
-    pub source: Option<Source>,
-    /// Only when it is cheap to read; never a reason to say "not found".
-    pub version: Option<String>,
-    /// Every place looked at, in order: what "not found" stands on.
-    pub looked: Vec<PathBuf>,
-    /// What to remind the person of about the path they set in Settings, in
-    /// English, and which reminder it is, for a window to say in its own
-    /// language. The path stays the one used.
-    pub problem: Option<String>,
-    pub problem_kind: Option<Problem>,
-    /// The path set in Settings for this end.
-    pub written: Option<PathBuf>,
-    /// With a path set: what the lookup finds without it, and where that
-    /// came from. Never used in the set path's place; the person decides.
-    pub elsewhere: Option<PathBuf>,
-    pub elsewhere_source: Option<Source>,
-}
-
-/// What a check of a path set in Settings found. `NotFullPath`, `Missing`
-/// and `Folder` leave nothing to run; with the rest the path is still run.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Problem {
-    /// Not a path from the disk's root.
-    NotFullPath,
-    /// Nothing is there.
-    Missing,
-    /// A folder.
-    Folder,
-    /// A file this host can't run as a program.
-    NotProgram,
-    /// Another program under the name: the Antigravity IDE's launcher.
-    OtherProgram,
-    /// It did not answer `--version` with a version, so it may not be the
-    /// program.
-    NoVersion,
-}
-
-impl Problem {
-    /// Whether nothing at the path can be run at all.
-    fn nothing_to_run(self) -> bool {
-        matches!(self, Self::NotFullPath | Self::Missing | Self::Folder)
-    }
-}
+// The record's own types are the agents crate's, where a provider reads
+// them (`provider::install`): one structure for an installation, and one
+// enum for "desktop app, IDE or command line".
+pub use agent_hud_agents::provider::install::{Install, Problem, Source};
+pub use agent_hud_agents::provider::Kind as Surface;
 
 /// One copy of a command line.
 #[derive(Clone, Debug, PartialEq, Eq)]

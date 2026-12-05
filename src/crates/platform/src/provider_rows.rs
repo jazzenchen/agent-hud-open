@@ -8,9 +8,9 @@
 //! path names their folders. Nothing that sends a message asks it. What it
 //! says of a channel follows from what is installed, allowed and new
 //! enough, never from which program runs this minute.
-use crate::installs::{self, Source, Surface};
+use crate::installs;
 use agent_hud_agents::access::Route;
-use agent_hud_agents::provider::install::{Install, Origin};
+use agent_hud_agents::provider::install::{line, Install};
 use agent_hud_agents::provider::route::unmet;
 use agent_hud_agents::provider::{
     self, standing, Can, Channel, Client, Kind, Needs, Now, Preference, Provider, Receipt, Standing,
@@ -74,44 +74,10 @@ pub struct ClientLine {
 pub struct Ability {
     pub can: Can,
     pub owner: Option<Kind>,
+    /// For a session Agent HUD started itself, where that goes another way
+    /// than one another program started.
+    pub ours: bool,
     pub receipt: Receipt,
-}
-
-/// The record's line for `client` of a provider: its command line's for a
-/// command line, its application's otherwise.
-fn line<'a>(record: &'a [installs::Install], client: &Client) -> Option<&'a installs::Install> {
-    record.iter().find(|install| {
-        install.client == client.id
-            && (install.surface == Surface::Cli) == (client.kind == Kind::Cli)
-    })
-}
-
-/// What the provider table asks of an installation (`provider::install`),
-/// from the install record: every line found, as its provider's.
-pub fn found(record: &[installs::Install]) -> Vec<Install> {
-    let mut all = Vec::new();
-    for provider in provider::ALL {
-        for client in provider.clients {
-            let Some(install) = line(record, client).filter(|install| install.found) else {
-                continue;
-            };
-            all.push(Install {
-                provider: provider.id,
-                kind: client.kind,
-                origin: match install.source {
-                    Some(Source::Extension) => Origin::Extension("editor".into()),
-                    _ => Origin::Own,
-                },
-                path: install
-                    .path
-                    .as_ref()
-                    .map(|path| path.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
-                version: install.version.clone(),
-            });
-        }
-    }
-    all
 }
 
 /// The vendor's page on installing a client's command line.
@@ -144,37 +110,29 @@ pub fn rows(
     allowed: &dyn Fn(&Route) -> bool,
     known: &dyn Fn(&str) -> bool,
 ) -> Vec<Row> {
-    let found = found(record);
     provider::ALL
         .iter()
-        .map(|provider| row(provider, record, &found, os, allowed, known))
+        .map(|provider| row(provider, record, os, allowed, known))
         .collect()
 }
 
 fn row(
     provider: &'static Provider,
     record: &[installs::Install],
-    found: &[Install],
     os: Os,
     allowed: &dyn Fn(&Route) -> bool,
     known: &dyn Fn(&str) -> bool,
 ) -> Row {
-    let version = |kind| provider::install::version(found, provider.id, kind);
-    let here = |client: &Client| {
-        provider::install::installed(found, provider.id, client.kind) || known(client.id)
-    };
+    let version = |kind| provider::install::version(record, provider, kind);
+    let found = |client: &Client| provider::install::installed(record, provider, client.kind);
+    let here = |client: &Client| found(client) || known(client.id);
     // A client known only by its sessions counts as installed for where the
     // provider stands: its hooks and plugin work wherever its program is.
-    let mut present = found.to_vec();
-    for client in provider.clients.iter().filter(|client| here(client)) {
-        if !provider::install::installed(found, provider.id, client.kind) {
-            present.push(Install {
-                provider: provider.id,
-                kind: client.kind,
-                origin: Origin::Own,
-                path: String::new(),
-                version: None,
-            });
+    let mut present = record.to_vec();
+    for client in provider.clients {
+        if here(client) && !found(client) {
+            present.retain(|one| line(std::slice::from_ref(one), client).is_none());
+            present.push(Install::here(client.id, client.kind));
         }
     }
     let now = |client: &Client, channel: &Channel| {
@@ -189,7 +147,8 @@ fn row(
                 .ways(what)
                 .any(|channel| now(client, channel) == Now::Ready)
     };
-    let talks = standing(provider, &present, os, allowed, false) == Standing::Talks;
+    let smart = Preference::Smart;
+    let talks = standing(provider, &present, os, allowed, smart, false) == Standing::Talks;
     let wakes = provider
         .clients
         .iter()
@@ -230,21 +189,37 @@ fn row(
             .any(|client| client.channels.iter().any(|channel| channel.can(what)))
     };
     for what in Can::ALL.into_iter().filter(|what| described(*what)) {
-        let ask = |owner| provider::route(provider, Preference::Smart, &[what], owner, &now);
-        if what == Can::Start {
+        let ask = |owner| provider::route(provider, smart, &[what], owner, &now);
+        if what == Can::Start || what == Can::StartModel {
+            let what = [Can::Start, what];
+            let receipt = provider::route(provider, smart, &what[..], None, &now);
             abilities.push(Ability {
-                can: what,
+                can: what[1],
                 owner: None,
-                receipt: ask(None),
+                ours: false,
+                receipt,
             });
             continue;
         }
         for client in provider.clients.iter().filter(|client| here(client)) {
+            let owner = Some(client.kind);
+            let receipt = ask(owner);
+            let own = provider::route_own(provider, smart, &[what], owner, &now);
+            let differs = own.took != receipt.took;
             abilities.push(Ability {
                 can: what,
-                owner: Some(client.kind),
-                receipt: ask(Some(client.kind)),
+                owner,
+                ours: false,
+                receipt,
             });
+            if differs {
+                abilities.push(Ability {
+                    can: what,
+                    owner,
+                    ours: true,
+                    receipt: own,
+                });
+            }
         }
     }
     Row {
@@ -264,32 +239,26 @@ fn row(
 mod tests {
     use super::*;
     use agent_hud_agents::antigravity::routes::{AGY, LANGUAGE_SERVER};
+    use agent_hud_agents::provider::install::Source;
     use agent_hud_agents::provider::{Means, Reason};
 
-    fn install(client: &str, surface: Surface, version: Option<&str>) -> installs::Install {
+    fn install(client: &str, surface: Kind, version: Option<&str>) -> installs::Install {
         installs::Install {
-            client: client.into(),
-            surface,
-            found: true,
             path: Some(std::env::temp_dir().join(client)),
             source: Some(Source::Path),
             version: version.map(str::to_owned),
-            looked: vec![],
-            problem: None,
-            problem_kind: None,
-            written: None,
-            elsewhere: None,
-            elsewhere_source: None,
+            ..Install::here(client, surface)
         }
     }
     fn of(rows: Vec<Row>, id: &str) -> Row {
         rows.into_iter().find(|row| row.id == id).unwrap()
     }
     fn took(row: &Row, can: Can, owner: Option<Kind>) -> Option<Means> {
-        let ability = row
-            .abilities
-            .iter()
-            .find(|one| one.can == can && one.owner == owner);
+        took_in(row, can, owner, false)
+    }
+    fn took_in(row: &Row, can: Can, owner: Option<Kind>, ours: bool) -> Option<Means> {
+        let mut all = row.abilities.iter();
+        let ability = all.find(|one| (one.can, one.owner, one.ours) == (can, owner, ours));
         ability.and_then(|one| one.receipt.took.map(|way| way.channel))
     }
 
@@ -311,8 +280,8 @@ mod tests {
     #[test]
     fn a_line_of_the_record_is_its_clients() {
         let record = [
-            install("claude", Surface::Cli, Some("2.1.92")),
-            install("qoder", Surface::Ide, None),
+            install("claude", Kind::Cli, Some("2.1.92")),
+            install("qoder", Kind::Ide, None),
         ];
         let rows = rows(&record, Os::MacOs, &|_| false, &|_| false);
         let claude = of(rows, "claude");
@@ -345,8 +314,8 @@ mod tests {
     fn antigravity_follows_its_routes_and_its_version() {
         let record = |version| {
             [
-                install("antigravity", Surface::Desktop, None),
-                install("antigravity-cli", Surface::Cli, Some(version)),
+                install("antigravity", Kind::Desktop, None),
+                install("antigravity-cli", Kind::Cli, Some(version)),
             ]
         };
         let with = |version, on: &[&'static Route]| {
@@ -365,7 +334,13 @@ mod tests {
         let agy = with("1.5.24", &[&AGY]);
         assert!(agy.talks && agy.wakes);
         assert_eq!(took(&agy, Can::Start, None), Some(Means::Acp));
-        assert_eq!(took(&agy, Can::Idle, Some(Kind::Cli)), Some(Means::Acp));
+        // Its server takes the sessions Agent HUD started, and no other.
+        assert_eq!(
+            took_in(&agy, Can::Idle, Some(Kind::Cli), true),
+            Some(Means::Acp)
+        );
+        assert_eq!(took(&agy, Can::Idle, Some(Kind::Cli)), None);
+        assert_eq!(took(&agy, Can::StartModel, None), Some(Means::Acp));
         assert_eq!(took(&agy, Can::Idle, Some(Kind::Desktop)), None);
         assert!(agy
             .clients
@@ -386,16 +361,19 @@ mod tests {
         assert_eq!(took(&server, Can::Start, None), Some(Means::LanguageServer));
     }
 
-    /// The table's installations come from the record's found lines alone.
+    /// A line that was looked for and not found is no installation, and
+    /// the copy a desktop app carries is the command line, marked as such.
     #[test]
     fn only_found_lines_are_installations() {
-        let mut missing = install("codex", Surface::Cli, None);
+        let mut missing = install("codex", Kind::Cli, None);
         missing.found = false;
-        let mut carried = install("claude", Surface::Cli, Some("2.1.0"));
-        carried.source = Some(Source::Extension);
-        let found = found(&[missing, carried]);
-        assert_eq!(found.len(), 1);
-        assert_eq!((found[0].provider, found[0].kind), ("claude", Kind::Cli));
-        assert_eq!(found[0].origin, Origin::Extension("editor".into()));
+        let mut carried = install("claude", Kind::Cli, Some("2.1.0"));
+        carried.source = Some(Source::App);
+        let rows = rows(&[missing, carried], Os::MacOs, &|_| false, &|_| false);
+        let codex = &rows.iter().find(|row| row.id == "codex").unwrap().clients;
+        assert!(codex.iter().all(|client| !client.here));
+        let claude = &rows.iter().find(|row| row.id == "claude").unwrap().clients[1];
+        let source = claude.install.as_ref().and_then(|install| install.source);
+        assert_eq!((claude.here, source), (true, Some(Source::App)));
     }
 }

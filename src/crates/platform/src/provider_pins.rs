@@ -178,3 +178,30 @@ fn a_route_opens_what_the_rules_say_it_opens() {
         }
     }
 }
+
+/// A new session starts in a named model where `SessionStarts::
+/// model_at_start_in` says so, client by client: Codex only through its
+/// shared daemon, which Windows has none of; Claude Code only as a job of
+/// its command line; Antigravity and Harness either way. Kimi Code takes
+/// one over its ACP server alone, which KAP stands before.
+#[test]
+fn a_new_session_names_its_model_where_a_start_takes_one() {
+    for id in ids() {
+        for os in SYSTEMS {
+            for desktop in [true, false] {
+                let takes = match id {
+                    "codex" => !desktop && os != Os::Windows,
+                    "claude" => !desktop,
+                    "antigravity" | "deepseek" => true,
+                    _ => false,
+                };
+                let side = |kind: Kind| (kind != Kind::Cli) == desktop;
+                let clients = new(id).clients.iter().filter(|client| side(client.kind));
+                let described = clients.clone().count() > 0;
+                let can = clients.flat_map(|client| client.ways(Can::StartModel));
+                let can = can.filter(|channel| channel.runs_on(os)).count() > 0;
+                assert_eq!(can, takes && described, "{id} on {os:?}, desktop {desktop}");
+            }
+        }
+    }
+}

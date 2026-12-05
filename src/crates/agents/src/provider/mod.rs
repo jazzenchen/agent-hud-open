@@ -26,12 +26,13 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 pub mod install;
 pub mod quota;
+pub mod reason;
 pub mod route;
 pub mod standing;
 #[rustfmt::skip]
 pub mod table;
 
-pub use route::{route, Now, Preference, Reason, Receipt};
+pub use route::{route, route_own, Now, Preference, Reason, Receipt};
 pub use standing::{standing, Standing};
 pub use table::ALL;
 
@@ -58,7 +59,7 @@ pub struct Provider {
 
 /// One installed form of an agent. An editor extension that brings a command
 /// line of its own (Claude Code's and Codex's in VS Code) is no client: it is
-/// one of the places the command line is installed from (`install::Origin`).
+/// one of the places the command line is installed from (`install::Source`).
 pub struct Client {
     pub kind: Kind,
     /// Its id in Settings today (`split::Client::id`, or the agent's own).
@@ -118,6 +119,10 @@ pub struct Channel {
     /// channel out of a route, and the receipt says which.
     pub needs: &'static [Needs],
     pub built: Built,
+    /// It serves only the sessions Agent HUD started through it: a server
+    /// of Agent HUD's own, which never opens a session another program made
+    /// (`agy acp` in its own data folder, Codex's own app-server).
+    pub own: bool,
 }
 
 /// What a channel is made of. Its name is the channel's id in a receipt.
@@ -189,20 +194,23 @@ pub enum Can {
     Answer,
     /// Puts a message into the turn in progress.
     Steer,
-    /// Names the model a message runs on.
+    /// Names the model a message into a session it already runs goes on.
     Model,
+    /// Names the model a new session starts in.
+    StartModel,
     /// Reads its sessions.
     Read,
 }
 
 impl Can {
-    pub const ALL: [Can; 7] = [
+    pub const ALL: [Can; 8] = [
         Self::TurnEnd,
         Self::Idle,
         Self::Start,
         Self::Answer,
         Self::Steer,
         Self::Model,
+        Self::StartModel,
         Self::Read,
     ];
 }
@@ -248,6 +256,11 @@ pub enum Built {
 pub const POSIX: &[Os] = &[Os::MacOs, Os::Linux];
 
 impl Channel {
+    /// This channel, for the sessions Agent HUD started through it alone.
+    pub const fn own_sessions(mut self) -> Self {
+        self.own = true;
+        self
+    }
     pub fn can(&self, what: Can) -> bool {
         self.can.contains(&what)
     }

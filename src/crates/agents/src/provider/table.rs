@@ -18,6 +18,7 @@ const fn live(means: Means, can: &'static [Can], needs: &'static [Needs]) -> Cha
         can,
         needs,
         built: Built::Live,
+        own: false,
     }
 }
 const fn defined(means: Means, can: &'static [Can], needs: &'static [Needs]) -> Channel {
@@ -26,6 +27,7 @@ const fn defined(means: Means, can: &'static [Can], needs: &'static [Needs]) -> 
         can,
         needs,
         built: Built::Defined,
+        own: false,
     }
 }
 const fn client(
@@ -111,13 +113,16 @@ mod claude {
     pub static PLUGIN: Channel = live(Means::Plugin, &[TurnEnd, Idle], &[]);
     /// Its permission hook, on every system.
     pub static HOOKS: Channel = live(Means::Hooks, &[Answer], &[]);
+    /// A background job of the command line: a new session, in the model
+    /// named for it.
+    pub static RUN: Channel = live(Means::Run, &[Start, StartModel], &[]);
 }
 static CLAUDE: Provider = Provider {
     id: "claude",
     name: "Claude Code",
     clients: &[
         client(Desktop, "claude-desktop", "Claude Desktop", &[&claude::PLUGIN, &claude::HOOKS, &FILES]),
-        client(Cli, "claude", "Claude Code CLI", &[&claude::PLUGIN, &RUN_STARTS, &claude::HOOKS, &FILES]),
+        client(Cli, "claude", "Claude Code CLI", &[&claude::PLUGIN, &claude::RUN, &claude::HOOKS, &FILES]),
     ],
     sessions: Sessions::Shared,
     smart: Side::Desktop,
@@ -143,8 +148,10 @@ mod codex {
     /// takes a model with a message.
     pub static TERMINAL: Channel =
         live(Means::Terminal, &[TurnEnd, Idle, Steer, Model], &[Needs::Os(POSIX)]);
-    /// The shared CLI daemon: its queue, and a new thread.
-    pub static DAEMON: Channel = live(Means::Daemon, &[TurnEnd, Idle, Start], &[Needs::Os(POSIX)]);
+    /// The shared CLI daemon: its queue, and a new thread in the model
+    /// named for it.
+    pub static DAEMON: Channel =
+        live(Means::Daemon, &[TurnEnd, Idle, Start, StartModel], &[Needs::Os(POSIX)]);
     /// Codex's queue through a short-lived `codex app-server`, when nothing
     /// else answers.
     pub static QUEUE: Channel = live(Means::Queue, &[TurnEnd, Idle, Start], &[]);
@@ -152,7 +159,7 @@ mod codex {
     /// opened itself. Proposed after the desktop app closed its channel on
     /// Windows (5df19d0f); not confirmed, and nothing runs it.
     pub static OWN_SERVER: Channel =
-        defined(Means::OwnServer, &[Start, Idle, Answer, Steer, Model], &[]);
+        defined(Means::OwnServer, &[Start, Idle, Answer, Steer, Model, StartModel], &[]).own_sessions();
     /// Its permission hook, on every system.
     pub static HOOKS: Channel = live(Means::Hooks, &[Answer], &[]);
 }
@@ -187,7 +194,7 @@ mod deepseek {
     /// Agent HUD's plugin in the Harness host, which the app and `dsh`
     /// both run: the session's own queue, a steer, a new session, its model
     /// and its requests.
-    pub static PLUGIN: Channel = live(Means::Plugin, &[TurnEnd, Idle, Start, Answer, Steer, Model], &[]);
+    pub static PLUGIN: Channel = live(Means::Plugin, &[TurnEnd, Idle, Start, Answer, Steer, Model, StartModel], &[]);
 }
 static DEEPSEEK: Provider = Provider {
     id: "deepseek",
@@ -215,7 +222,7 @@ mod antigravity {
     /// The language server its apps run, once the person turned its route on.
     pub static LANGUAGE_SERVER_CHANNEL: Channel = live(
         Means::LanguageServer,
-        &[TurnEnd, Idle, Start, Answer, Model],
+        &[TurnEnd, Idle, Start, Answer, Model, StartModel],
         &[Needs::Allowed(&LANGUAGE_SERVER)],
     );
     /// `agy acp`, its command line's first channel once the person turned
@@ -224,12 +231,13 @@ mod antigravity {
     /// than the oldest measured is refused.
     pub static ACP: Channel = live(
         Means::Acp,
-        &[TurnEnd, Idle, Start, Answer],
+        &[TurnEnd, Idle, Start, Answer, StartModel],
         &[Needs::Allowed(&AGY), Needs::Version(crate::antigravity::acp::OLDEST)],
-    );
+    )
+    .own_sessions();
     /// A run of `agy` on the same route, where the server cannot be used: a
     /// new session of one turn.
-    pub static RUN: Channel = live(Means::Run, &[Start], &[Needs::Allowed(&AGY)]);
+    pub static RUN: Channel = live(Means::Run, &[Start, StartModel], &[Needs::Allowed(&AGY)]);
 }
 static ANTIGRAVITY: Provider = Provider {
     id: "antigravity",
@@ -266,7 +274,7 @@ mod kimi {
     pub static KAP_SERVER: Channel = live(Means::Kap, &[Idle, Start], &[Needs::Allowed(&KAP)]);
     /// Its ACP server. Built, and passed over wherever KAP is wired in,
     /// which is everywhere the app runs (`Provider::over_kap`).
-    pub static ACP: Channel = defined(Means::Acp, &[Idle, Start], &[Needs::Os(POSIX)]);
+    pub static ACP: Channel = defined(Means::Acp, &[Idle, Start, StartModel], &[Needs::Os(POSIX)]);
 }
 static KIMI: Provider = Provider {
     id: "kimi",

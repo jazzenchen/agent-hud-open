@@ -17,6 +17,7 @@
 //!   other side could do for it (`stands_in`).
 //! - A channel that is described and not in use, or whose needs do not hold,
 //!   is passed over and named in the receipt with why.
+pub use super::reason::Reason;
 use super::{Built, Can, Channel, Client, Kind, Means, Needs, Provider, Sessions, Side};
 use crate::access::Route;
 use crate::Os;
@@ -62,6 +63,9 @@ pub enum Now {
     /// Described, and not in use (`Built::Defined`). `route` says this
     /// itself; whoever answers for a channel never needs to.
     NotEnabled,
+    /// It serves only sessions Agent HUD started through it (`Channel::own`)
+    /// and this is none. `route` says this itself too.
+    NotOurs,
 }
 
 /// The first of `channel`'s needs that does not hold; none when all do.
@@ -80,63 +84,6 @@ pub fn unmet(
             (!new_enough).then_some(Now::TooOld)
         }
     })
-}
-
-/// Why a thing went the way it did, or did not go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Reason {
-    /// The first channel that does it took it.
-    First,
-    /// A channel before the one that took it could not (`Receipt::passed`).
-    FellBack,
-    /// Another client took it for the one the session belongs to, over the
-    /// sessions they share.
-    StoodIn,
-    /// The session belongs to a client the preference leaves out.
-    OwnerLeftOut,
-    /// Only clients the preference leaves out do this.
-    SideLeftOut,
-    /// What does this waits for the person to turn its route on.
-    NotAllowed,
-    /// What does this is described and not in use yet.
-    NotEnabled,
-    /// What does this is not installed, not running or not for this system.
-    NothingReady,
-    /// No channel of the provider does this, for this session.
-    CannotDo,
-}
-
-impl Reason {
-    /// Whether the thing went.
-    pub fn went(self) -> bool {
-        matches!(self, Self::First | Self::FellBack | Self::StoodIn)
-    }
-    /// Whether it went another way than the first: the receipt must say so.
-    pub fn degraded(self) -> bool {
-        matches!(self, Self::FellBack | Self::StoodIn)
-    }
-    /// The sentence for the person, in English: its key in the translations
-    /// (`l10n::tr`).
-    pub fn words(self) -> &'static str {
-        match self {
-            Self::First => "Sent the usual way.",
-            Self::FellBack => "The usual way was not available, so Agent HUD used the next one.",
-            Self::StoodIn => "Another app of this agent, which shares its sessions, handled this.",
-            Self::OwnerLeftOut => {
-                "This session belongs to an app that your routing choice for this agent leaves out."
-            }
-            Self::SideLeftOut => {
-                "Only an app that your routing choice for this agent leaves out can do this."
-            }
-            Self::NotAllowed => {
-                "The only way to do this is one you have not turned on in Settings."
-            }
-            Self::NotEnabled => "Agent HUD does not do this with this agent yet.",
-            Self::NothingReady => "No app of this agent that can do this is installed and running.",
-            Self::CannotDo => "Agent HUD cannot do this with this agent.",
-        }
-    }
 }
 
 /// A channel of one client.
@@ -211,13 +158,38 @@ fn order(
 /// The channel `what` goes through: every ability in `what` is asked of one
 /// channel (a message that names its model asks for `Idle` and `Model`).
 /// `Can::Start` in it makes it a new session, which belongs to no client
-/// yet; otherwise `owner` is the client the session belongs to, where known.
-/// `now` says whether a channel in use can be used at this moment.
+/// yet; otherwise `owner` is the client the session belongs to, where known,
+/// and the session is one another program started. `now` says whether a
+/// channel in use can be used at this moment, for the client asked about:
+/// a channel two clients share is asked of each.
 pub fn route(
     provider: &'static Provider,
     preference: Preference,
     what: &[Can],
     owner: Option<Kind>,
+    now: &dyn Fn(&Client, &Channel) -> Now,
+) -> Receipt {
+    route_session(provider, preference, what, owner, false, now)
+}
+
+/// As [`route`], for a session Agent HUD started itself: the channels that
+/// serve only such sessions (`Channel::own`) take it too.
+pub fn route_own(
+    provider: &'static Provider,
+    preference: Preference,
+    what: &[Can],
+    owner: Option<Kind>,
+    now: &dyn Fn(&Client, &Channel) -> Now,
+) -> Receipt {
+    route_session(provider, preference, what, owner, true, now)
+}
+
+fn route_session(
+    provider: &'static Provider,
+    preference: Preference,
+    what: &[Can],
+    owner: Option<Kind>,
+    ours: bool,
     now: &dyn Fn(&Client, &Channel) -> Now,
 ) -> Receipt {
     let does = |channel: &Channel| what.iter().all(|can| channel.can(*can));
@@ -234,25 +206,32 @@ pub fn route(
         Ok(clients) => clients,
         Err(reason) => return receipt(None, reason, vec![]),
     };
+    // A session nobody can place, of a provider whose clients keep theirs
+    // apart: it goes only where every client it may belong to does this.
+    let unplaced = !new && owner.is_none() && provider.sessions == Sessions::Apart;
+    let able = |client: &&Client| client.channels.iter().any(|c| c.live() && does(c));
+    if unplaced && clients.iter().any(able) && !clients.iter().all(able) {
+        return receipt(None, Reason::OwnerUnknown, vec![]);
+    }
     let own = clients.first().copied().filter(|_| !new && owner.is_some());
-    let mut seen: Vec<&Channel> = Vec::new();
-    let mut passed = Vec::new();
+    let mut passed: Vec<Passed> = Vec::new();
     for client in &clients {
         for channel in client.channels.iter().copied().filter(|c| does(c)) {
-            if seen.iter().any(|known| std::ptr::eq(*known, channel)) {
-                continue;
-            }
-            seen.push(channel);
             let way = Way {
                 client: client.kind,
                 channel: channel.means,
             };
             let state = match channel.built {
                 Built::Defined => Now::NotEnabled,
+                Built::Live if channel.own && !new && !ours => Now::NotOurs,
                 Built::Live => now(client, channel),
             };
             if state != Now::Ready {
-                passed.push(Passed { way, why: state });
+                // A channel two clients share is named once for each reason.
+                let said = |one: &Passed| one.way.channel == way.channel && one.why == state;
+                if !passed.iter().any(said) {
+                    passed.push(Passed { way, why: state });
+                }
                 continue;
             }
             let stood_in = own.is_some_and(|own| {
@@ -272,6 +251,8 @@ pub fn route(
         Reason::NotAllowed
     } else if why(Now::Absent) || why(Now::TooOld) || why(Now::OtherOs) {
         Reason::NothingReady
+    } else if why(Now::NotOurs) {
+        Reason::NotOurs
     } else if why(Now::NotEnabled) {
         Reason::NotEnabled
     } else if provider

@@ -1783,5 +1783,8 @@
   "Nothing to run at the path you set": "你設定的路徑上沒有可執行的程式",
   "Program not found. Seen by its sessions": "未找到程式。依工作階段偵測到",
   "Message a session": "向工作階段傳送訊息",
-  "New sessions use its command line first.": "新開工作階段優先使用它的指令列。"
+  "New sessions use its command line first.": "新開工作階段優先使用它的指令列。",
+  "Choose the model for a new session": "為新工作階段指定模型",
+  "Only in sessions Agent HUD started": "僅限 Agent HUD 開啟的工作階段",
+  "{{what}}, in sessions Agent HUD started": "{{what}}（Agent HUD 開啟的工作階段）"
 }

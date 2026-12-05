@@ -3,7 +3,7 @@
 //! and allowed, not from what happens to run this minute.
 use super::install::{installed, version, Install};
 use super::route::unmet;
-use super::{Can, Client, Provider};
+use super::{Can, Client, Preference, Provider};
 use crate::access::Route;
 use crate::Os;
 use serde::{Deserialize, Serialize};
@@ -31,18 +31,22 @@ pub fn talks(client: &Client, usable: &dyn Fn(&super::Channel) -> bool) -> bool 
     TALKS.iter().all(|can| client.ways(*can).any(usable))
 }
 
-/// Where `provider` stands on `os` with `found` installed, the routes
-/// `allowed` turned on, and its quota read or not.
+/// Where `provider` stands on `os` with what `record` found installed, the
+/// routes `allowed` turned on, the person's `preference` for it, and its
+/// quota read or not. A client the preference leaves out does not make it
+/// one Agent HUD talks to: nothing would be sent through it.
 pub fn standing(
     provider: &Provider,
-    found: &[Install],
+    record: &[Install],
     os: Os,
     allowed: &dyn Fn(&Route) -> bool,
+    preference: Preference,
     quota_read: bool,
 ) -> Standing {
     let talks = provider.clients.iter().any(|client| {
-        let version = version(found, provider.id, client.kind);
-        installed(found, provider.id, client.kind)
+        let version = version(record, provider, client.kind);
+        preference.admits(client.kind.side())
+            && installed(record, provider, client.kind)
             && talks(client, &|channel| {
                 unmet(channel, os, allowed, version).is_none()
             })

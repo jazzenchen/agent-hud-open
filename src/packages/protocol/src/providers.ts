@@ -231,10 +231,23 @@ export interface ClientInstall extends Omit<
 export type AgentClientKind = "desktop" | "ide" | "cli";
 /** A thing Agent HUD does with an agent (agents `provider::Can`). */
 export type AgentCan =
-  "turnEnd" | "idle" | "start" | "answer" | "steer" | "model" | "read";
+  | "turnEnd"
+  | "idle"
+  | "start"
+  | "answer"
+  | "steer"
+  | "model"
+  | "startModel"
+  | "read";
 /** Why a channel was passed over (agents `provider::Now`). */
 export type AgentChannelState =
-  "ready" | "absent" | "notAllowed" | "tooOld" | "otherOs" | "notEnabled";
+  | "ready"
+  | "absent"
+  | "notAllowed"
+  | "tooOld"
+  | "otherOs"
+  | "notEnabled"
+  | "notOurs";
 export interface AgentWay {
   client: AgentClientKind;
   /** The channel's id (agents `provider::Means`): "hooks", "acp", … */
@@ -253,6 +266,8 @@ export interface AgentReceipt {
     | "notAllowed"
     | "notEnabled"
     | "nothingReady"
+    | "notOurs"
+    | "ownerUnknown"
     | "cannotDo";
   degraded: boolean;
   passed: { way: AgentWay; why: AgentChannelState }[];
@@ -290,6 +305,8 @@ export interface AgentRow {
     can: AgentCan;
     /** The client the session belongs to; null for a new session. */
     owner: AgentClientKind | null;
+    /** For a session Agent HUD started itself, where that goes another way. */
+    ours: boolean;
     receipt: AgentReceipt;
   }[];
 }

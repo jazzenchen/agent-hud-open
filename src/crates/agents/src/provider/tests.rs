@@ -243,14 +243,58 @@ fn a_session_follows_its_client() {
     assert_eq!((receipt.took, receipt.reason), (None, Reason::CannotDo));
     let receipt = route(qoder, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[]));
     assert_eq!(receipt.took, way(Kind::Cli, Hooks));
-    // `agy acp` is the command line's first channel, and the receipt names
-    // it when the next one takes the message.
+    // `agy acp` is the command line's first channel, for the sessions
+    // Agent HUD started through it: another `agy`'s session is none of its.
     let antigravity = provider("antigravity");
-    let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[]));
+    let receipt = route_own(antigravity, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[]));
     assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, Acp), Reason::First));
-    let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[(Acp, Now::Absent)]));
+    let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[]));
     assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, LanguageServer), Reason::FellBack));
-    assert_eq!(receipt.passed, [Passed { way: Way { client: Kind::Cli, channel: Acp }, why: Now::Absent }]);
+    assert_eq!(receipt.passed, [Passed { way: Way { client: Kind::Cli, channel: Acp }, why: Now::NotOurs }]);
+    // With no other way, that is the reason it does not go.
+    let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Cli), &all_but(&[(LanguageServer, Now::NotAllowed)]));
+    assert_eq!((receipt.took, receipt.reason), (None, Reason::NotAllowed));
+    let receipt = route(antigravity, Preference::Smart, &[Can::Answer], Some(Kind::Cli), &all_but(&[(LanguageServer, Now::Absent)]));
+    assert_eq!(receipt.took, None);
+}
+
+/// A channel two clients share is asked of each of them: one whose client
+/// is not here does not close it for the other.
+#[test]
+fn a_shared_channel_is_asked_of_each_client() {
+    use Means::*;
+    let only = |here: Kind| {
+        move |client: &Client, _: &Channel| if client.kind == here { Now::Ready } else { Now::Absent }
+    };
+    for id in ["claude", "deepseek", "kimi"] {
+        let receipt = route(provider(id), Preference::Smart, SEND, None, &only(Kind::Cli));
+        assert_eq!(receipt.took.map(|way| way.client), Some(Kind::Cli), "{id}");
+        assert_eq!(receipt.reason, Reason::FellBack, "{id}");
+        // The channel is named once among those passed, for the app.
+        assert_eq!(receipt.passed.len(), 1, "{id}");
+    }
+    let receipt = route(provider("claude"), Preference::Smart, SEND, None, &only(Kind::Cli));
+    assert_eq!(receipt.took, way(Kind::Cli, Plugin));
+    assert_eq!(receipt.passed, [Passed { way: Way { client: Kind::Desktop, channel: Plugin }, why: Now::Absent }]);
+}
+
+/// A session nobody can place goes only where every client it may belong
+/// to takes it: Qoder's command line wakes an idle session and its IDE does
+/// not, so a message for an idle one is not sent on a guess.
+#[test]
+fn a_session_nobody_can_place_is_not_sent_on_a_guess() {
+    let ready = |_: &Client, _: &Channel| Now::Ready;
+    let qoder = provider("qoder");
+    let receipt = route(qoder, Preference::Smart, &[Can::Idle], None, &ready);
+    assert_eq!((receipt.took, receipt.reason), (None, Reason::OwnerUnknown));
+    let receipt = route(qoder, Preference::Smart, &[Can::Idle], Some(Kind::Cli), &ready);
+    assert_eq!(receipt.took, way(Kind::Cli, Means::Hooks));
+    // Both hand a message over when a turn ends, so that goes.
+    let receipt = route(qoder, Preference::Smart, &[Can::TurnEnd], None, &ready);
+    assert!(receipt.reason.went());
+    // Clients that share their sessions need no owner.
+    let receipt = route(provider("codex"), Preference::Smart, &[Can::Steer], None, &ready);
+    assert!(receipt.reason.went());
 }
 
 /// The language server is passed over until the person turns its route on,
@@ -336,16 +380,13 @@ fn a_preference_for_one_side_leaves_the_other_out() {
 
 #[test]
 fn a_provider_stands_by_what_agent_hud_can_do_with_it() {
-    use install::{Install, Origin};
-    let found = |provider: &'static str, kind| Install {
-        provider,
-        kind,
-        origin: Origin::Own,
-        path: String::new(),
-        version: None,
-    };
+    use install::{Install, Source};
+    // The record's line for a provider's client of a kind, found.
+    let found = |id: &str, kind| Install::here(provider(id).client(kind).unwrap().id, kind);
     let on = |routes: &'static [&'static str]| move |route: &Route| routes.contains(&route.id);
-    let stands = |id, found: &[Install], os, quota| standing(provider(id), found, os, &on(&[]), quota);
+    let stands = |id, found: &[Install], os, quota| {
+        standing(provider(id), found, os, &on(&[]), Preference::Smart, quota)
+    };
     let cli = [found("claude", Kind::Cli)];
     assert_eq!(stands("claude", &cli, Os::MacOs, true), Standing::Talks);
     assert_eq!(stands("claude", &cli, Os::MacOs, false), Standing::Talks);
@@ -363,16 +404,23 @@ fn a_provider_stands_by_what_agent_hud_can_do_with_it() {
     // Antigravity talks only once the language server's route is on.
     let app = [found("antigravity", Kind::Desktop)];
     let antigravity = provider("antigravity");
-    let with = |routes| standing(antigravity, &app, Os::MacOs, &on(routes), true);
+    let with = |routes| standing(antigravity, &app, Os::MacOs, &on(routes), Preference::Smart, true);
     assert_eq!(with(&[]), Standing::QuotaOnly);
     assert_eq!(with(&["agy"]), Standing::QuotaOnly);
     assert_eq!(with(&["languageServer"]), Standing::Talks);
-    // An extension's command line is the provider's command line.
-    let extension = [Install {
-        origin: Origin::Extension("vscode".into()),
-        ..found("codex", Kind::Cli)
-    }];
-    assert_eq!(stands("codex", &extension, Os::MacOs, false), Standing::Talks);
+    // An extension's command line is the provider's command line, and so is
+    // the copy a desktop app carries: the record says where each is from.
+    for source in [Source::Extension, Source::App, Source::Manual] {
+        let carried = [Install { source: Some(source), ..found("codex", Kind::Cli) }];
+        assert_eq!(stands("codex", &carried, Os::MacOs, false), Standing::Talks);
+    }
+    // A line that was looked for and not found is no installation.
+    let missing = [Install { found: false, ..found("codex", Kind::Cli) }];
+    assert_eq!(stands("codex", &missing, Os::MacOs, false), Standing::Unconnected);
+    // A client the person's preference leaves out is not one to talk to.
+    let only = |preference| standing(provider("claude"), &cli, Os::MacOs, &on(&[]), preference, true);
+    assert_eq!(only(Preference::CliOnly), Standing::Talks);
+    assert_eq!(only(Preference::DesktopOnly), Standing::QuotaOnly);
 }
 
 #[test]
@@ -437,4 +485,72 @@ fn only_antigravity_starts_with_its_command_line() {
         .map(|provider| provider.id)
         .collect();
     assert_eq!(cli_first, ["antigravity"]);
+}
+
+/// The whole table, channel by channel, as text: which client has which
+/// channel, what each does, what it needs, whether it is in use and whether
+/// it serves only Agent HUD's own sessions; then where each quota is read
+/// from. A change to any of them shows here as a changed line, to be read
+/// against what delivery really does before the text is brought up to date
+/// (`PROVIDER_TABLE=write cargo test -p agent-hud-agents the_table_reads`).
+#[test]
+fn the_table_reads_as_it_was_last_checked() {
+    let mut text = String::new();
+    for provider in ALL {
+        text += &format!("{} smart={:?} sessions={:?}\n", provider.id, provider.smart, provider.sessions);
+        for client in provider.clients {
+            for channel in client.channels {
+                let cans: Vec<_> = channel.can.iter().map(|can| format!("{can:?}")).collect();
+                let needs: Vec<_> = channel.needs.iter().map(|need| match need {
+                    Needs::Allowed(route) => format!("allowed:{}", route.id),
+                    Needs::Version(least) => format!("version:{least}"),
+                    Needs::Os(systems) => format!("os:{systems:?}"),
+                }).collect();
+                let built = if channel.live() { "live" } else { "defined" };
+                let own = if channel.own { " own" } else { "" };
+                text += &format!(
+                    "  {:?} {} {} [{}] needs[{}] {built}{own}\n",
+                    client.kind, client.id, channel.means.id(), cans.join(","), needs.join(",")
+                );
+            }
+        }
+        for source in provider.quota.iter().flat_map(|quota| quota.sources) {
+            text += &format!("  quota {:?} {:?} {:?}: {}\n", source.from, source.fetch, source.level, source.what);
+        }
+    }
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/provider/table.golden.txt");
+    if std::env::var("PROVIDER_TABLE").as_deref() == Ok("write") {
+        std::fs::write(path, &text).unwrap();
+    }
+    let kept = std::fs::read_to_string(path).unwrap_or_default();
+    for (line, (now, then)) in text.lines().zip(kept.lines()).enumerate() {
+        assert_eq!(now, then, "line {}", line + 1);
+    }
+    assert_eq!(text.lines().count(), kept.lines().count());
+}
+
+/// A channel that drives a client's ACP server is in use only for a client
+/// with an ACP definition (`Agent::acp`), and Antigravity's is: its needs
+/// are that definition's own oldest version and its route.
+#[test]
+fn an_acp_channel_in_use_has_an_acp_definition_behind_it() {
+    for provider in ALL {
+        for (_, channel) in provider.channels() {
+            if channel.means != Means::Acp {
+                continue;
+            }
+            let acp = crate::by_id(provider.id).and_then(|agent| agent.acp);
+            assert!(acp.is_some(), "{}", provider.id);
+            if channel.live() {
+                let oldest = channel.needs.iter().find_map(|need| match need {
+                    Needs::Version(least) => Some(*least),
+                    _ => None,
+                });
+                assert_eq!(oldest, acp.and_then(|acp| acp.oldest), "{}", provider.id);
+                assert!(channel.own && channel.allowed_by().is_some(), "{}", provider.id);
+            }
+        }
+    }
+    let live = |id: &str| provider(id).channels().iter().any(|(_, c)| c.means == Means::Acp && c.live());
+    assert!(live("antigravity") && !live("kimi"));
 }

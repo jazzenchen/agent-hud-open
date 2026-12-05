@@ -21,6 +21,7 @@ function canName(t: Translate, can: AgentCan) {
     answer: t("Answer approvals"),
     steer: t("Message a turn in progress"),
     model: t("Choose the model for a message"),
+    startModel: t("Choose the model for a new session"),
     read: t("Read sessions and usage"),
   }[can];
 }
@@ -70,6 +71,8 @@ function note(t: Translate, receipt: AgentReceipt) {
       return t("Turn on its route first");
     case "notEnabled":
       return t("Not built into Agent HUD yet");
+    case "notOurs":
+      return t("Only in sessions Agent HUD started");
     case "nothingReady":
       return why("tooOld")
         ? t("Needs a newer version")
@@ -105,7 +108,7 @@ function lines(all: Ability[]): Ability[] {
   return order.flatMap((can) => {
     const of = abilities.filter((ability) => ability.can === can);
     const key = (ability: Ability) =>
-      `${ability.receipt.took?.channel}:${ability.receipt.reason}`;
+      `${ability.receipt.took?.channel}:${ability.receipt.reason}:${ability.ours}`;
     // One line where every client's sessions go the same way.
     return of.length >= owners && of.every((one) => key(one) === key(of[0]))
       ? [{ ...of[0], owner: null }]
@@ -125,10 +128,13 @@ export function AgentAbilities({ t, item }: { t: Translate; item: AgentItem }) {
     >
       {shown.map((ability) => {
         const took = ability.receipt.took;
-        const name = canName(t, ability.can);
+        const what = canName(t, ability.can);
+        const name = ability.ours
+          ? t("{{what}}, in sessions Agent HUD started", { what })
+          : what;
         return (
           <Row
-            key={`${ability.can}:${ability.owner}`}
+            key={`${ability.can}:${ability.owner}:${ability.ours}`}
             title={
               ability.owner
                 ? t("{{what}} ({{app}})", {

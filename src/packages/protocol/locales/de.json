@@ -1817,5 +1817,8 @@
   "Nothing to run at the path you set": "Am festgelegten Pfad ist nichts Ausführbares",
   "Program not found. Seen by its sessions": "Programm nicht gefunden. An seinen Sitzungen gesehen",
   "Message a session": "Nachricht an eine Sitzung",
-  "New sessions use its command line first.": "Neue Sitzungen nutzen zuerst die Befehlszeile."
+  "New sessions use its command line first.": "Neue Sitzungen nutzen zuerst die Befehlszeile.",
+  "Choose the model for a new session": "Modell für eine neue Sitzung wählen",
+  "Only in sessions Agent HUD started": "Nur in Sitzungen, die Agent HUD gestartet hat",
+  "{{what}}, in sessions Agent HUD started": "{{what}}, in von Agent HUD gestarteten Sitzungen"
 }

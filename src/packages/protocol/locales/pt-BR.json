@@ -1851,5 +1851,8 @@
   "Nothing to run at the path you set": "Nada para executar no caminho que você definiu",
   "Program not found. Seen by its sessions": "Programa não encontrado. Visto pelas sessões",
   "Message a session": "Enviar mensagem a uma sessão",
-  "New sessions use its command line first.": "Novas sessões usam primeiro a linha de comando."
+  "New sessions use its command line first.": "Novas sessões usam primeiro a linha de comando.",
+  "Choose the model for a new session": "Escolher o modelo de uma nova sessão",
+  "Only in sessions Agent HUD started": "Somente em sessões iniciadas pelo Agent HUD",
+  "{{what}}, in sessions Agent HUD started": "{{what}}, em sessões iniciadas pelo Agent HUD"
 }
