@@ -136,24 +136,26 @@ pub fn version<'a>(record: &'a [Install], provider: &Provider, kind: Kind) -> Op
     version_line(record, provider, kind)?.version.as_deref()
 }
 
-/// Whether version `has` is at least `needs`, number by number; a part that
-/// is no number counts as zero.
+/// Whether version `has` is at least `needs`: not older than it.
 pub fn at_least(has: &str, needs: &str) -> bool {
-    compare(has, needs) != std::cmp::Ordering::Less
+    !older(has, needs)
 }
 
-fn compare(a: &str, b: &str) -> std::cmp::Ordering {
-    let parts = |version: &str| -> Vec<u64> {
-        version
-            .split(['.', '-', '+'])
-            .map(|part| part.parse().unwrap_or(0))
-            .collect()
-    };
-    let (a, b) = (parts(a), parts(b));
-    let width = a.len().max(b.len());
-    let at = |parts: &[u64], index| parts.get(index).copied().unwrap_or(0);
-    (0..width)
-        .map(|index| at(&a, index).cmp(&at(&b, index)))
-        .find(|order| order.is_ne())
-        .unwrap_or(std::cmp::Ordering::Equal)
+/// The numbers of a version, to compare versions by: `1.5.22` is
+/// `[1, 5, 22]`, and what follows a `-` or `+` (a pre-release, a build) is
+/// left out.
+pub fn version_numbers(version: &str) -> Vec<u64> {
+    let version = version.trim().trim_start_matches('v');
+    let end = version.find(['-', '+']).unwrap_or(version.len());
+    version[..end]
+        .split('.')
+        .map_while(|part| part.parse().ok())
+        .collect()
+}
+
+/// Whether `version` is older than `oldest`. False when either does not
+/// read as numbers: what can't be compared is not called old.
+pub fn older(version: &str, oldest: &str) -> bool {
+    let (version, oldest) = (version_numbers(version), version_numbers(oldest));
+    !version.is_empty() && !oldest.is_empty() && version < oldest
 }

@@ -80,6 +80,20 @@ pub struct Ability {
     pub receipt: Receipt,
 }
 
+/// Tells the install record the oldest version each command line must be,
+/// by the channels in use that need one (`Needs::Version`): the number is
+/// written once, where the channel is, and handed over here.
+pub fn declare_versions() {
+    for provider in provider::ALL {
+        for client in provider.clients.iter().filter(|one| one.kind == Kind::Cli) {
+            let command = split::commands(client.id).first();
+            if let (Some(command), Some(least)) = (command, needed(client)) {
+                installs::need_version(command, least);
+            }
+        }
+    }
+}
+
 /// The vendor's page on installing a client's command line.
 fn install_page(client: &str) -> Option<&'static str> {
     match client {

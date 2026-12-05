@@ -52,24 +52,9 @@ pub fn version(program: &Path) -> Option<String> {
     version
 }
 
-/// The numbers of a version, to compare versions by: `1.5.22` is
-/// `[1, 5, 22]`, and what follows a `-` or `+` (a pre-release, a build) is
-/// left out.
-pub fn version_numbers(version: &str) -> Vec<u64> {
-    let version = version.trim().trim_start_matches('v');
-    let end = version.find(['-', '+']).unwrap_or(version.len());
-    version[..end]
-        .split('.')
-        .map_while(|part| part.parse().ok())
-        .collect()
-}
-
-/// Whether `version` is older than `oldest`. False when either does not
-/// read as numbers: what can't be compared is not called old.
-pub fn older(version: &str, oldest: &str) -> bool {
-    let (version, oldest) = (version_numbers(version), version_numbers(oldest));
-    !version.is_empty() && !oldest.is_empty() && version < oldest
-}
+// Comparing versions is the agents crate's, where a provider's channel
+// says the oldest one it needs: one comparison for both.
+pub use agent_hud_agents::provider::install::{older, version_numbers};
 
 fn run_version(program: &Path) -> Option<String> {
     use std::io::Read;
