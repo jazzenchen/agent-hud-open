@@ -10,7 +10,9 @@ import type { NativeHUDMonitor } from "./use-hud-geometry";
  * The document is marked with it. A window whose ground follows its screen
  * (Statistics) also takes that screen's transparency: where the host can
  * draw it, the native window becomes the ground and the document is marked
- * see-through, so the page draws none of its own. */
+ * see-through ("clear"), so the page draws none of its own. Where the system
+ * has Liquid Glass the mark is "glass": the glass is behind the page, and the
+ * page lays the ground's colour over it. */
 export function useWindowTheme(
   snapshot: Snapshot | null,
   store: HUDConfigStore,
@@ -80,11 +82,23 @@ export function useWindowTheme(
     root.classList.toggle("dark", theme === "dark");
     if (!isTauri() || surface) return;
     let stale = false;
-    void invoke<boolean>("window_appearance", { theme, transparency })
-      .then((seeThrough) => {
+    void invoke<"solid" | "clear" | "glass">("window_appearance", {
+      theme,
+      transparency,
+    })
+      .then((ground) => {
         if (stale) return;
-        if (seeThrough) root.dataset.seeThrough = "";
-        else delete root.dataset.seeThrough;
+        if (ground === "solid") {
+          delete root.dataset.seeThrough;
+          root.style.removeProperty("--window-ground-solid");
+        } else {
+          // Over glass the page lays the ground's colour back on, this solid.
+          root.dataset.seeThrough = ground;
+          root.style.setProperty(
+            "--window-ground-solid",
+            String(1 - transparency),
+          );
+        }
       })
       .catch((error) => console.error("Agent HUD window appearance:", error));
     return () => {

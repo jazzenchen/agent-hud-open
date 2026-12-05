@@ -133,7 +133,7 @@ export function LegendRow({
         columnGap: 8,
         rowGap: 1,
         alignItems: "center",
-        padding: "5px 6px",
+        padding: "3px 6px",
         borderRadius: 6,
         background:
           hovered === id

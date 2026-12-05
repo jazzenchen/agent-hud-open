@@ -7,6 +7,8 @@
 //!   toolbar_chrome(b)         a toolbar in the title bar (Statistics, markup)
 //!   see_through(b)            a window whose ground can let the desktop through (Statistics)
 //!   SEE_THROUGH               whether this system draws such a ground
+//!   window_ground(w, see, dark) tells the window whether its ground lets the desktop
+//!                             through, and lays the system's glass behind it if it has one
 //!   pointer_monitor(app)      the screen under the pointer
 //!   system_languages()       the system's languages, before any setting is read
 //!   alert(title, body, ok)    a blocking message, before the app starts
@@ -23,5 +25,6 @@ mod host;
 mod host;
 pub(crate) use host::{
     alert, clip_shortcut, install, pointer_monitor, prepare, reopened, see_through,
-    system_languages, toolbar_chrome, window_opened, windows_changed, CLIP_SHORTCUT, SEE_THROUGH,
+    system_languages, toolbar_chrome, window_ground, window_opened, windows_changed, CLIP_SHORTCUT,
+    SEE_THROUGH,
 };

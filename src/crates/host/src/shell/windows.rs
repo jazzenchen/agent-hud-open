@@ -35,6 +35,15 @@ pub(crate) fn see_through<'a>(
     builder
 }
 
+/// Nothing to tell the window, and no glass ground here.
+pub(crate) fn window_ground(
+    _window: &tauri::WebviewWindow,
+    _see_through: bool,
+    _dark: bool,
+) -> bool {
+    false
+}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {

@@ -129,17 +129,37 @@ fn window_transparency(label: &str, asked: Option<f64>) -> f64 {
     }
 }
 
+/// How a window's ground stands after a look was applied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Ground {
+    /// Its own colour, nothing behind it shows.
+    Solid,
+    /// The native ground lets the desktop through; the page draws none.
+    Clear,
+    /// The system's glass is behind the page, which lays the ground's colour
+    /// over it.
+    Glass,
+}
+
+fn ground(transparency: f64, glass: bool) -> Ground {
+    match (transparency > 0., glass) {
+        (false, _) => Ground::Solid,
+        (true, false) => Ground::Clear,
+        (true, true) => Ground::Glass,
+    }
+}
+
 /// React reports its resolved look too, including Match screen, and the
 /// transparency of the screen the window is on. Never change the app-wide
 /// native theme: other windows may be on differently styled screens. Answers
-/// whether the window's ground now lets the desktop through, so the page
-/// knows to draw no ground of its own.
+/// how the window's ground now stands, so the page knows what to draw of it.
 #[tauri::command]
 pub(crate) fn window_appearance(
     window: WebviewWindow,
     theme: String,
     transparency: Option<f64>,
-) -> Result<bool, String> {
+) -> Result<Ground, String> {
     if !matches!(
         window.label(),
         "main" | "statistics" | crate::inspect::marking::LABEL
@@ -152,13 +172,16 @@ pub(crate) fn window_appearance(
         return Err("A resolved light or dark appearance is required".into());
     }
     let transparency = window_transparency(window.label(), transparency);
+    let glass = window.label() == "statistics"
+        && crate::shell::window_ground(&window, transparency > 0., theme == "dark");
+    // Under glass the native ground is clear: the page carries the colour.
     apply(
         &window,
         Preference::parse(Some(&theme)),
         false,
-        transparency,
+        if glass { 1. } else { transparency },
     )?;
-    Ok(transparency > 0.)
+    Ok(ground(transparency, glass))
 }
 
 #[cfg(test)]

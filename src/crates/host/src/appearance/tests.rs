@@ -1,4 +1,4 @@
-use super::{defer_main, ground_alpha, window_transparency};
+use super::{defer_main, ground, ground_alpha, window_transparency, Ground};
 use tauri::utils::config::WindowConfig;
 
 #[test]
@@ -60,4 +60,13 @@ fn only_statistics_takes_its_screens_transparency() {
     assert_eq!(window_transparency("statistics", None), 0.);
     assert_eq!(window_transparency("statistics", Some(f64::NAN)), 0.);
     assert_eq!(window_transparency("main", Some(0.3)), 0.);
+}
+
+#[test]
+fn a_ground_is_glass_only_while_it_lets_something_through() {
+    assert_eq!(ground(0., false), Ground::Solid);
+    assert_eq!(ground(0., true), Ground::Solid);
+    assert_eq!(ground(0.2, false), Ground::Clear);
+    assert_eq!(ground(0.2, true), Ground::Glass);
+    assert_eq!(serde_json::to_string(&Ground::Glass).unwrap(), "\"glass\"");
 }

@@ -347,6 +347,15 @@ html[data-see-through] .statistics-window,
 html[data-see-through] .statistics-toolbar {
   background: transparent;
 }
+/* Over the system's glass the page lays its ground's colour back on, as
+ * solid as the look's transparency leaves it. */
+html[data-see-through="glass"] {
+  background: color-mix(
+    in srgb,
+    var(--background) calc(var(--window-ground-solid, 1) * 100%),
+    transparent
+  );
+}
 html[data-see-through] .statistics-window {
   --statistics-ground: transparent;
   --statistics-bar: transparent;
@@ -438,6 +447,35 @@ html[data-see-through][data-theme="light"] .statistics-window {
 .stats-area-cards {
   display: grid;
   gap: 10px;
+}
+/* The heatmap with its four figures beside it, two by two; under it, four
+   in a row, where the card is too narrow to spare the column. */
+.stats-days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 12px 20px;
+  align-items: start;
+  min-width: 0;
+}
+.stats-day-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+  align-self: stretch;
+  align-content: center;
+  padding-left: 20px;
+  border-left: 1px solid var(--stats-divider);
+}
+@container panel (max-width: 759.98px) {
+  .stats-days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats-day-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--stats-divider);
+  }
 }
 .stats-agent-grid {
   display: grid;

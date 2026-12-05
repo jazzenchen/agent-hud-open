@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import type { StatisticsResponse } from "@agent-hud/protocol";
-import { compact, modelColor, row, type StatsTheme } from "./StatsTheme";
+import { compact, modelColor, type StatsTheme } from "./StatsTheme";
 import { TotalSummary } from "./StatsParts";
 import { SectionFilter } from "./SectionFilter";
 import { selectionFilter } from "./section-filter";
@@ -35,6 +35,32 @@ export function TokenUsage({
   const available = data?.available;
   const providerChoices = available?.providers ?? [];
   const modelChoices = available?.models ?? [];
+  const filter = (
+    <SectionFilter
+      agents={providerChoices}
+      models={modelChoices.map((model) => {
+        const value = data?.models.find((entry) => entry.id === model.id);
+        return {
+          id: model.id,
+          name: model.name,
+          agent: model.provider,
+          color: modelColor(model.id),
+          figure: value ? compact(value.selectedTokens) : "—",
+        };
+      })}
+      state={selectionFilter(
+        selectedProviders,
+        setProviders,
+        providerChoices.map((provider) => provider.id),
+        selectedModels,
+        setModels,
+        modelChoices.map((model) => model.id),
+      )}
+      loading={loading}
+      theme={theme}
+      light={light}
+    />
+  );
   return (
     <div
       className="statistics-consumption"
@@ -42,13 +68,19 @@ export function TokenUsage({
     >
       <div
         style={{
-          ...row,
-          alignItems: "baseline",
+          display: "flex",
+          alignItems: "flex-start",
           justifyContent: "space-between",
-          marginBottom: 6,
+          gap: 12,
+          marginBottom: 2,
         }}
       >
-        <strong style={{ fontSize: 13, fontWeight: 600 }}>{t("Tokens")}</strong>
+        <div style={{ display: "grid", gap: 4, minWidth: 0, paddingTop: 2 }}>
+          <strong style={{ fontSize: 13, fontWeight: 600 }}>
+            {t("Tokens")}
+          </strong>
+          {filter}
+        </div>
         {data ? (
           <TotalSummary
             value={data.totals}
@@ -59,30 +91,6 @@ export function TokenUsage({
           <Bar width={72} height={20} theme={theme} />
         )}
       </div>
-      <SectionFilter
-        agents={providerChoices}
-        models={modelChoices.map((model) => {
-          const value = data?.models.find((entry) => entry.id === model.id);
-          return {
-            id: model.id,
-            name: model.name,
-            agent: model.provider,
-            color: modelColor(model.id),
-            figure: value ? compact(value.selectedTokens) : "—",
-          };
-        })}
-        state={selectionFilter(
-          selectedProviders,
-          setProviders,
-          providerChoices.map((provider) => provider.id),
-          selectedModels,
-          setModels,
-          modelChoices.map((model) => model.id),
-        )}
-        loading={loading}
-        theme={theme}
-        light={light}
-      />
       {data ? (
         <UsageChart data={data} theme={theme} height={chartHeight} />
       ) : (
