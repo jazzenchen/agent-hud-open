@@ -75,9 +75,15 @@ pub(super) fn lay(
         glass
     });
     glass.setFrame(frame);
-    // SAFETY: -[NSGlassEffectView setCornerRadius:] takes a CGFloat.
+    // SAFETY: -[NSGlassEffectView setCornerRadius:] takes a CGFloat, and
+    // -setStyle: an NSGlassEffectViewStyle (NSInteger: 0 regular, 1 clear).
+    // The light look takes the clear glass: the regular one turns whatever
+    // is behind a milky white, so a light HUD hid the desktop even at full
+    // transparency while a dark one let it through.
     unsafe {
         let _: () = msg_send![&*glass, setCornerRadius: shape.radius];
+        let style: isize = if dark { 0 } else { 1 };
+        let _: () = msg_send![&*glass, setStyle: style];
     }
     // The app never changes its own appearance (the HUD follows its screen's
     // look), so the glass is told which one the panel above it has.
