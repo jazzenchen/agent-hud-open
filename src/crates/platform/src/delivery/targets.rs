@@ -121,28 +121,6 @@ impl LocalClients {
     pub fn codex_takes_steer(&self) -> bool {
         self.codex.steer_owner(&self.paths.codex_data)
     }
-    /// Runs the next message Codex keeps queued for `thread`, whose last
-    /// turn was stopped; false where nothing was started.
-    pub fn codex_release_queue(&self, thread: &str) -> bool {
-        valid_uuid(thread) && self.codex.release_queue(&self.paths.codex_data, thread)
-    }
-    /// Whether Antigravity session `session_id` takes no message at all: a
-    /// conversation of its command line's that Agent HUD did not start. Its
-    /// language server has none of those, and its agy server takes words
-    /// only into what it started.
-    pub fn antigravity_out_of_reach(&self, session_id: &str) -> bool {
-        !self.to_server(Provider::Antigravity, session_id)
-            && antigravity::of_command_line(session_id)
-    }
-    /// Whether a message goes into a turn in progress of Antigravity session
-    /// `session_id`: its language server takes one, while the person has
-    /// its switch on, and not for a session of Agent HUD's own agy server,
-    /// which the language server does not have.
-    pub fn antigravity_takes_steer(&self, session_id: &str) -> bool {
-        let provider = Provider::Antigravity;
-        !self.to_server(provider, session_id)
-            && super::way::offered(self, provider, Operation::Steer) == Some(true)
-    }
     /// Whether DeepSeek Harness session `session_id` runs a plugin that takes
     /// a steer; an older one refuses it until Harness restarts.
     pub fn deepseek_takes_steer(&self, session_id: &str) -> bool {
