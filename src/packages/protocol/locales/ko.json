@@ -1833,5 +1833,6 @@
   "The Codex command line (codex) was not found on this computer.": "이 컴퓨터에서 Codex 명령줄(codex)을 찾을 수 없습니다.",
   "No recent Codex session has recorded its limits.": "최근 Codex 세션 중 한도를 기록한 세션이 없습니다.",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "설정에서 Pi의 사용량 한도 읽기가 꺼져 있어 ChatGPT 로그인을 읽지 않습니다.",
-  "Pi is not signed in to ChatGPT.": "Pi가 ChatGPT에 로그인되어 있지 않습니다."
+  "Pi is not signed in to ChatGPT.": "Pi가 ChatGPT에 로그인되어 있지 않습니다.",
+  "Change the order": "순서 변경"
 }

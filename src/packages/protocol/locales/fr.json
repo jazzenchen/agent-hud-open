@@ -1902,5 +1902,6 @@
   "The Codex command line (codex) was not found on this computer.": "La ligne de commande Codex (codex) est introuvable sur cet ordinateur.",
   "No recent Codex session has recorded its limits.": "Aucune session Codex récente n’a enregistré ses limites.",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "La lecture du quota est désactivée pour Pi dans Réglages ; sa connexion ChatGPT n’est donc pas lue.",
-  "Pi is not signed in to ChatGPT.": "Pi n’est pas connecté à ChatGPT."
+  "Pi is not signed in to ChatGPT.": "Pi n’est pas connecté à ChatGPT.",
+  "Change the order": "Modifier l’ordre"
 }

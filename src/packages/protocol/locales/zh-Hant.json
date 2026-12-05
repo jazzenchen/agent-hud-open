@@ -28,7 +28,7 @@
   "A small floating panel, with no glow.": "懸浮的小面板，沒有光暈。",
   "A step of {{length}}": "一步 {{length}}",
   "A turn is in progress; a steer goes into it.": "有一輪正在進行；插話會進入這一輪。",
-  "Accounts": "帳戶",
+  "Accounts": "帳號",
   "Add hooks": "裝上回呼",
   "Agent HUD can't do this with {{client}} through {{route}}, the route the user chose in Settings → Agents.": "使用者在設定 → Agent 中選擇的連接方式是 {{route}}，Agent HUD 無法透過它對 {{client}} 執行此操作。",
   "Agent HUD can't send messages to {{client}}'s sessions through {{route}}, the route the user chose in Settings → Agents.": "使用者在設定 → Agent 中選擇的連接方式是 {{route}}，Agent HUD 無法透過它向 {{client}} 的工作階段傳送訊息。",
@@ -184,7 +184,7 @@
   "Google's terms allow other apps to use Antigravity only through its supported interfaces. If you break them, Google may suspend your Antigravity access. You can appeal, and the rest of your Google account is not affected.": "Google 的條款只允許其他 App 透過受支援的介面使用 Antigravity。如違反條款，Google 可能會暫停你的 Antigravity 使用權限。你可以申訴，Google 帳號的其他部分不受影響。",
   "How to install {{program}}": "如何安裝 {{program}}",
   "It also starts agy to list the models, and to read your quota when you refresh and the CLI's status line has reported none. When “Let agents message each other” is on, agents can start sessions, send them messages and list the models without asking you.": "列出模型，以及在重新整理且 CLI 狀態列未提供額度時讀取額度，也會啟動 agy。開啟「讓 Agent 互相發訊息」後，Agent 可以新增工作階段、向這些工作階段傳送訊息和列出模型，不會先徵求你的同意。",
-  "It finds the Antigravity running on this computer and uses its language server, with the key that server keeps here, to read your account and quota, list the models, start sessions, send messages, stop a turn and answer permission requests. Desktop app conversations are included.": "此方式會尋找這台電腦上正在執行的 Antigravity，使用其語言伺服器及該伺服器存放在本機的金鑰，讀取帳戶和額度、列出模型、新增工作階段、傳送訊息、停止執行中的一輪，以及回答權限請求，也包括桌面 App 中的對話。",
+  "It finds the Antigravity running on this computer and uses its language server, with the key that server keeps here, to read your account and quota, list the models, start sessions, send messages, stop a turn and answer permission requests. Desktop app conversations are included.": "此方式會尋找這台電腦上正在執行的 Antigravity，使用其語言伺服器及該伺服器存放在本機的金鑰，讀取帳號和額度、列出模型、新增工作階段、傳送訊息、停止執行中的一輪，以及回答權限請求，也包括桌面 App 中的對話。",
   "It starts new sessions with agy acp, which needs agy 1.5.22 or later. Agent HUD gives it a data folder of its own, antigravity-agent-hud in your Gemini folder, so starting a session does not touch your other Antigravity conversations. These sessions are not in the list agy shows in a terminal, and you may have to sign in to Antigravity again for them.": "新的工作階段透過 agy acp 啟動，需要 agy 1.5.22 或更新版本。Agent HUD 讓它使用獨立的資料夾，即你的 Gemini 資料夾中的 antigravity-agent-hud，因此新增工作階段不會影響你的其他 Antigravity 對話。這些工作階段不會出現在終端機中 agy 顯示的列表裡，你可能需要為它們再次登入 Antigravity。",
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "你可以繼續向以這種方式啟動的工作階段傳送訊息。需要你核准的步驟會在 Agent HUD 中詢問你，你可以允許一次或拒絕。它無法向在其他地方啟動的工作階段傳送訊息，暫時也不能停止執行中的一輪。",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "訊息、新增工作階段、模型列表、權限請求和額度，桌面 App 也支援。",
@@ -1810,10 +1810,10 @@
   "Another source reads it: {{source}}.": "另一個來源可以讀取：{{source}}。",
   "{{account}}: read through {{source}}. {{others}} read it too.": "{{account}}：透過 {{source}} 讀取。{{others}} 也可以讀取。",
   "{{account}}: read through {{source}}.": "{{account}}：透過 {{source}} 讀取。",
-  "Several accounts": "多個帳戶",
+  "Several accounts": "多個帳號",
   "Show apart": "分開顯示",
   "As one row": "合併為一列",
-  "Each account's numbers": "各帳戶的數值",
+  "Each account's numbers": "各帳號的數值",
   "Third-party APIs": "第三方 API",
   "Shown under {{agent}}": "顯示在 {{agent}} 下",
   "Not read. Allow reading it under Relay settings.": "未讀取。可在「中轉站設定」中允許讀取。",
@@ -1833,5 +1833,6 @@
   "The Codex command line (codex) was not found on this computer.": "這台電腦上未找到 Codex 指令列（codex）。",
   "No recent Codex session has recorded its limits.": "近期沒有 Codex 工作階段記錄其限額。",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "設定中已關閉 Pi 的讀取額度，因此不讀取它的 ChatGPT 登入。",
-  "Pi is not signed in to ChatGPT.": "Pi 未登入 ChatGPT。"
+  "Pi is not signed in to ChatGPT.": "Pi 未登入 ChatGPT。",
+  "Change the order": "調整順序"
 }

@@ -31,7 +31,10 @@ export function AccountCard({
   block,
   changeBlock,
   pending,
+  arrange,
 }: {
+  /** Whether the controls that move a window are out: its grip and arrows. */
+  arrange: boolean;
   t: Translate;
   snapshot: Snapshot;
   account: string;
@@ -103,8 +106,8 @@ export function AccountCard({
         return (
           <div
             key={id}
-            className={`agents-draggable${target === id ? " is-target" : ""}`}
-            draggable={!pending}
+            className={`${arrange ? "agents-draggable" : ""}${target === id ? " is-target" : ""}`}
+            draggable={arrange && !pending}
             onDragStart={(event) => event.dataTransfer.setData(dragType, id)}
             onDragOver={(event) => {
               event.preventDefault();
@@ -124,25 +127,31 @@ export function AccountCard({
             }}
           >
             <Row
-              icon={<GripVertical size={13} className="agents-grip" />}
+              icon={
+                arrange ? (
+                  <GripVertical size={13} className="agents-grip" />
+                ) : undefined
+              }
               title={window.name}
               tag={quotaPercentLabel(
                 window.usedPercent,
                 snapshot.settings.quotaDisplay,
               )}
             >
-              <ReorderButtons
-                t={t}
-                name={window.name}
-                first={index === 0}
-                last={index === ordered.length - 1}
-                disabled={pending}
-                move={(direction) =>
-                  void changeBlock({
-                    rows: moveAmong(windowOrder, ids, id, direction),
-                  })
-                }
-              />
+              {arrange && (
+                <ReorderButtons
+                  t={t}
+                  name={window.name}
+                  first={index === 0}
+                  last={index === ordered.length - 1}
+                  disabled={pending}
+                  move={(direction) =>
+                    void changeBlock({
+                      rows: moveAmong(windowOrder, ids, id, direction),
+                    })
+                  }
+                />
+              )}
               <Switch
                 checked={!quotaRowHidden(window, block.hiddenRows ?? [])}
                 disabled={pending}

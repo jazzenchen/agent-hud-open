@@ -2,6 +2,7 @@
  * on the Display page: its block and the block's place, its accounts, quota
  * windows and balances. Everything here is written to that screen's panel
  * layout. */
+import { useState } from "react";
 import type {
   PanelBlockLayout,
   PanelLayout,
@@ -20,6 +21,7 @@ import {
   snapshotLanguage,
   type Translate,
 } from "@agent-hud/ui/format";
+import { LinkButton } from "../SettingsControls";
 import { Card, Row, Section } from "../SettingsPrimitives";
 import { AccountCard } from "./AccountCard";
 import { moveAmong, ReorderButtons } from "./Reorder";
@@ -41,6 +43,7 @@ export function PanelBlocks({
   perform: (job: () => Promise<unknown>) => Promise<boolean>;
   pending: boolean;
 }) {
+  const [arrange, setArrange] = useState(false);
   const same = (vendor: string) => vendorKey(vendor) === vendorKey(source.id);
   const windows = snapshot.quotas.filter((quota) => same(quota.vendor));
   const billing = snapshot.billing.filter((account) => same(account.vendor));
@@ -110,21 +113,23 @@ export function PanelBlocks({
     const at = order.indexOf(id);
     return (
       <Row title={title}>
-        <ReorderButtons
-          t={t}
-          name={name}
-          first={at <= 0}
-          last={at < 0 || at === order.length - 1}
-          disabled={pending}
-          move={(direction) =>
-            void perform(() =>
-              onLayout({
-                ...layout,
-                order: moveAmong(order, order, id, direction),
-              }),
-            )
-          }
-        />
+        {arrange && (
+          <ReorderButtons
+            t={t}
+            name={name}
+            first={at <= 0}
+            last={at < 0 || at === order.length - 1}
+            disabled={pending}
+            move={(direction) =>
+              void perform(() =>
+                onLayout({
+                  ...layout,
+                  order: moveAmong(order, order, id, direction),
+                }),
+              )
+            }
+          />
+        )}
         <Switch
           aria-label={title}
           checked={!hidden}
@@ -153,23 +158,25 @@ export function PanelBlocks({
         subtitle={balanceAccount(item.accountId)}
         tag={amount}
       >
-        <ReorderButtons
-          t={t}
-          name={`${item.label} ${amount}`}
-          first={index === 0}
-          last={index === balances.length - 1}
-          disabled={pending}
-          move={(direction) =>
-            void changeBalanceBlock({
-              rows: moveAmong(
-                balanceOrder,
-                visibleBalanceOrder,
-                item.id,
-                direction,
-              ),
-            })
-          }
-        />
+        {arrange && (
+          <ReorderButtons
+            t={t}
+            name={`${item.label} ${amount}`}
+            first={index === 0}
+            last={index === balances.length - 1}
+            disabled={pending}
+            move={(direction) =>
+              void changeBalanceBlock({
+                rows: moveAmong(
+                  balanceOrder,
+                  visibleBalanceOrder,
+                  item.id,
+                  direction,
+                ),
+              })
+            }
+          />
+        )}
         <Switch
           checked={!(balanceBlock.hiddenRows ?? []).includes(item.id)}
           disabled={pending}
@@ -193,6 +200,12 @@ export function PanelBlocks({
       plain
       title={t("In the panel")}
       footer={t("Applies to the screen chosen on the Display page.")}
+      action={
+        // The order is changed seldom: its controls come out when asked.
+        <LinkButton onClick={() => setArrange((value) => !value)}>
+          {arrange ? t("Done") : t("Change the order")}
+        </LinkButton>
+      }
     >
       <Card>
         {blockRow(
@@ -220,6 +233,7 @@ export function PanelBlocks({
           block={block}
           changeBlock={changeBlock}
           pending={pending}
+          arrange={arrange}
         />
       ))}
       {balanceKey && balanceKey !== key && (

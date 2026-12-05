@@ -1868,5 +1868,6 @@
   "The Codex command line (codex) was not found on this computer.": "Die Codex-Befehlszeile (codex) wurde auf diesem Computer nicht gefunden.",
   "No recent Codex session has recorded its limits.": "Keine aktuelle Codex-Sitzung hat ihre Limits aufgezeichnet.",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "„Kontingent lesen“ ist für Pi in den Einstellungen aus, daher wird seine ChatGPT-Anmeldung nicht gelesen.",
-  "Pi is not signed in to ChatGPT.": "Pi ist nicht bei ChatGPT angemeldet."
+  "Pi is not signed in to ChatGPT.": "Pi ist nicht bei ChatGPT angemeldet.",
+  "Change the order": "Reihenfolge ändern"
 }

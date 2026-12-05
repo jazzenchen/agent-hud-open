@@ -1868,5 +1868,6 @@
   "The Codex command line (codex) was not found on this computer.": "Codex komut satırı (codex) bu bilgisayarda bulunamadı.",
   "No recent Codex session has recorded its limits.": "Yakın zamanlı hiçbir Codex oturumu sınırlarını kaydetmedi.",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "Ayarlar'da Pi için kota okuma kapalı olduğundan ChatGPT oturum açma bilgisi okunmuyor.",
-  "Pi is not signed in to ChatGPT.": "Pi, ChatGPT'de oturum açmamış."
+  "Pi is not signed in to ChatGPT.": "Pi, ChatGPT'de oturum açmamış.",
+  "Change the order": "Sırayı değiştir"
 }
