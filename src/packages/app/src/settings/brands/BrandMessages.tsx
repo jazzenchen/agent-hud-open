@@ -10,13 +10,17 @@ import type {
   NativeMethod,
   Snapshot,
 } from "@agent-hud/protocol";
-import type { Translate } from "@agent-hud/ui/format";
+import {
+  listSeparator,
+  snapshotLanguage,
+  type Translate,
+} from "@agent-hud/ui/format";
 import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
 import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, ToggleRow } from "../SettingsControls";
-import { Notice, Pill, Row, Section } from "../SettingsPrimitives";
+import { Notice, Row, Section } from "../SettingsPrimitives";
 import { failedFittings } from "./MessagesPage";
 
 const ALL = "all";
@@ -104,7 +108,18 @@ export function BrandMessages({
   const all = forAll(settings, "autoApprove")
     ? t("Allow automatically")
     : t("Ask every time");
-  const states = (check?.rows ?? []).filter((one) => one.brand === row.id);
+  // What the launch check found there; what it could not add is said at
+  // the page's top.
+  const inPlace = row.here
+    ? row.fittings.filter((fitting) =>
+        (check?.rows ?? []).some(
+          (one) =>
+            one.brand === row.id &&
+            one.fitting === fitting &&
+            one.state !== "failed",
+        ),
+      )
+    : [];
   return (
     <>
       {error && <Notice tone="error">{error}</Notice>}
@@ -187,25 +202,15 @@ export function BrandMessages({
           </Row>
         </Section>
       )}
-      {row.here && row.fittings.length > 0 && (
-        <Section title={t("What Agent HUD added")}>
-          {row.fittings.map((fitting) => {
-            const state = states.find((one) => one.fitting === fitting)?.state;
-            return (
-              <Row key={fitting} title={fittingName(t, fitting)}>
-                {state === "failed" ? (
-                  <Pill tone="orange">{t("Not added")}</Pill>
-                ) : state === "added" ? (
-                  <Pill tone="green">{t("Added just now")}</Pill>
-                ) : state === "there" ? (
-                  <Pill tone="green">{t("In place")}</Pill>
-                ) : (
-                  <Pill>{t("Not checked yet")}</Pill>
-                )}
-              </Row>
-            );
+      {inPlace.length > 0 && (
+        <div className="brand-fittings" role="status">
+          <span className="brand-dot is-green" />
+          {t("In place: {{things}}.", {
+            things: inPlace
+              .map((fitting) => fittingName(t, fitting))
+              .join(listSeparator(snapshotLanguage(snapshot))),
           })}
-        </Section>
+        </div>
       )}
     </>
   );

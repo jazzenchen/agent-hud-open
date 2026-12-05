@@ -1902,5 +1902,7 @@
   "Messages between agents were off before this update and are still off.": "Ajanlar arası mesajlar bu güncellemeden önce kapalıydı ve hâlâ kapalı.",
   "Let other agents message Claude": "Diğer ajanların Claude’a mesaj göndermesine izin ver",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic’in koşulları aboneliğin otomatik kullanımını sınırlar; Claude Code’un eklenti belgeleri ise bunu anlatır. İzin verilip verilmediği net değil.",
-  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "Diğer ajanlardan {{client}} ajanına mesajlar kapalı; kullanıcı bunları Ayarlar → Ajanlar → Mesajlar’dan açabilir."
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "Diğer ajanlardan {{client}} ajanına mesajlar kapalı; kullanıcı bunları Ayarlar → Ajanlar → Mesajlar’dan açabilir.",
+  "This source needs Quota reading set to {{level}}.": "Bu kaynak için “Kota okuma” ayarının “{{level}}” olması gerekir.",
+  "In place: {{things}}.": "Kurulu: {{things}}."
 }

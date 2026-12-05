@@ -1867,5 +1867,7 @@
   "Messages between agents were off before this update and are still off.": "エージェント間のメッセージはこのアップデート前からオフで、現在もオフのままです。",
   "Let other agents message Claude": "ほかのエージェントから Claude へのメッセージを許可",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic の規約はサブスクリプションの自動利用を制限していますが、Claude Code のプラグイン文書にはこの使い方が書かれています。許可されるかどうかは明確ではありません。",
-  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "ほかのエージェントから {{client}} へのメッセージはオフです。ユーザーは「設定 → エージェント → メッセージ」でオンにできます。"
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "ほかのエージェントから {{client}} へのメッセージはオフです。ユーザーは「設定 → エージェント → メッセージ」でオンにできます。",
+  "This source needs Quota reading set to {{level}}.": "この読み取り元を使うには、「使用上限の読み取り」を「{{level}}」に設定する必要があります。",
+  "In place: {{things}}.": "導入済み：{{things}}。"
 }

@@ -71,7 +71,7 @@ function unreadWords(t: Translate, unread: NonNullable<QuotaItem["unread"]>) {
 
 /** Where an agent's reading comes from, in a few words: the clients it was
  * read through, or the key the person saved. */
-function origin(t: Translate, snapshot: Snapshot, item: QuotaItem) {
+export function origin(t: Translate, snapshot: Snapshot, item: QuotaItem) {
   const clients = snapshot.clients ?? [];
   const through = new Set<string>();
   for (const account of item.accounts)

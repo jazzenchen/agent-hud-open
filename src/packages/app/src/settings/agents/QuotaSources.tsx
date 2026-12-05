@@ -67,7 +67,11 @@ export function QuotaSource({
   action,
   perform,
   pending,
-}: Shared) {
+  flat,
+}: Shared & {
+  /** On the agent's own page, where Quota reading is the next row. */
+  flat?: boolean;
+}) {
   const sources = item.source.accountStatus?.quotaSources;
   if (!sources) return null;
   const set = (id: string) =>
@@ -107,9 +111,14 @@ export function QuotaSource({
       </Row>
       {chosen?.state === "notAllowed" && (
         <Notice tone="warning">
-          {t("This source needs Quota reading set to {{level}}, under More.", {
-            level: levels[chosen.level],
-          })}
+          {flat
+            ? t("This source needs Quota reading set to {{level}}.", {
+                level: levels[chosen.level],
+              })
+            : t(
+                "This source needs Quota reading set to {{level}}, under More.",
+                { level: levels[chosen.level] },
+              )}
         </Notice>
       )}
       {chosen?.state === "unread" && chosen.reason && (
@@ -170,13 +179,32 @@ export function QuotaAccounts({
   action,
   perform,
   pending,
-}: Shared) {
+  flat,
+}: Shared & {
+  /** On the agent's own page: each account's numbers show without a row
+   * to open. */
+  flat?: boolean;
+}) {
   const mode = item.source.accountStatus?.quotaAccounts;
   const several = item.accounts.filter((account) => !account.merged).length > 1;
   if (!mode || !several) return null;
   const merged = item.quotas.filter((quota) => quota.merged);
   const percent = (value: number | null) =>
     value === null ? "–" : `${Math.round(value)}%`;
+  const numbers = merged.map((quota) => (
+    <Row
+      key={quota.id}
+      // By its own name: a window with no stated length is none of the
+      // usual kinds.
+      title={quota.name}
+      subtitle={(quota.parts ?? [])
+        .map(
+          (part) =>
+            `${part.account ?? part.accountId} ${percent(part.usedPercent)}`,
+        )
+        .join(" · ")}
+    />
+  ));
   return (
     <Card>
       <Row title={t("Several accounts")}>
@@ -201,24 +229,12 @@ export function QuotaAccounts({
           }
         />
       </Row>
-      {merged.length > 0 && (
-        <MoreRows label={t("Each account's numbers")}>
-          {merged.map((quota) => (
-            <Row
-              key={quota.id}
-              // By its own name: a window with no stated length is none of
-              // the usual kinds.
-              title={quota.name}
-              subtitle={(quota.parts ?? [])
-                .map(
-                  (part) =>
-                    `${part.account ?? part.accountId} ${percent(part.usedPercent)}`,
-                )
-                .join(" · ")}
-            />
-          ))}
-        </MoreRows>
-      )}
+      {merged.length > 0 &&
+        (flat ? (
+          numbers
+        ) : (
+          <MoreRows label={t("Each account's numbers")}>{numbers}</MoreRows>
+        ))}
     </Card>
   );
 }

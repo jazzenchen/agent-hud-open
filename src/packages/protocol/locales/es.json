@@ -1936,5 +1936,7 @@
   "Messages between agents were off before this update and are still off.": "Los mensajes entre agentes estaban desactivados antes de esta actualización y siguen así.",
   "Let other agents message Claude": "Permitir que otros agentes envíen mensajes a Claude",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Las condiciones de Anthropic limitan el uso automatizado de una suscripción, mientras que la documentación de plugins de Claude Code lo describe. No está claro si está permitido.",
-  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "Los mensajes de otros agentes a {{client}} están desactivados; el usuario puede activarlos en Ajustes → Agentes → Mensajes."
+  "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.": "Los mensajes de otros agentes a {{client}} están desactivados; el usuario puede activarlos en Ajustes → Agentes → Mensajes.",
+  "This source needs Quota reading set to {{level}}.": "Esta fuente necesita que «Lectura de la cuota» esté en «{{level}}».",
+  "In place: {{things}}.": "Instalado: {{things}}."
 }

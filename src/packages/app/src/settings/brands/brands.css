@@ -8,14 +8,18 @@
 }
 .brand-split.is-wide {
   display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  /* The list holds the settings for every agent, so it is the wider half
+     of a narrow window; an agent's page stops growing where a row would
+     put its name and its control too far apart. */
+  grid-template-columns: minmax(400px, 560px) minmax(400px, 680px);
+  justify-content: start;
   align-items: start;
-  gap: 28px;
+  gap: 32px;
 }
 /* Side by side the page takes the window's width, as `Columns` does. */
-@media (min-width: 1080px) {
+@media (min-width: 1180px) {
   .apple-content:has(.brand-split.is-wide) {
-    --settings-column: 1400px;
+    --settings-column: 1272px;
   }
 }
 .brand-list,
@@ -128,4 +132,19 @@
 .brand-greyed .settings-card {
   opacity: 0.5;
   pointer-events: none;
+}
+/* Rows that are one decision between them (where a quota is read from and
+   how far the reading may go) sit closer than sections do. */
+.brand-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* What Agent HUD added to an agent, in a line. */
+.brand-fittings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
 }
