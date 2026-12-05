@@ -147,6 +147,25 @@ impl SessionStarts {
             _ => Vec::new(),
         }
     }
+    /// The permission level a new session of `provider` started this way
+    /// is given so that it asks before it acts, where the start names none
+    /// and the person has "sessions Agent HUD starts ask first" on: the
+    /// first of the levels it offers, which asks the most. None where no
+    /// way of its brand takes a level at the start (`brand::Asks::Told`),
+    /// or this start goes another way; the client's own settings hold then.
+    pub fn asking_level(&self, provider: Provider, desktop: bool) -> Option<String> {
+        use agent_hud_agents::brand::{by_id, Asks};
+        let told = by_id(provider.as_str()).is_some_and(|brand| {
+            let mut ways = brand.engines.iter().flat_map(|engine| engine.ways.iter());
+            ways.any(|way| way.asks == Asks::Told)
+        });
+        let levels = self.permission_levels(provider, desktop);
+        levels
+            .into_iter()
+            .next()
+            .filter(|_| told)
+            .map(|level| level.id)
+    }
     /// What a person may choose for `provider`: `offer` is what it offers
     /// them now (none where they may start none), `per_message` whether
     /// their message into a session it runs may name a model (the host's

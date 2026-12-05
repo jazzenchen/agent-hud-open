@@ -1267,3 +1267,22 @@ fn codex_permission_levels_are_its_own_presets() {
     let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("danger"));
     assert!(params.get("sandbox").is_none());
 }
+
+/// With "sessions Agent HUD starts ask first" on, a start that names no
+/// level is given the one that asks most, where the way it starts takes a
+/// level: Claude Code's background job and Codex's daemon, not an app that
+/// runs the session in its own, nor an agent whose start carries none.
+#[test]
+fn a_start_is_told_to_ask_where_its_way_takes_a_level() {
+    let fixture = StartFixture::new();
+    let starts = fixture.starts();
+    let level = |provider, desktop| starts.asking_level(provider, desktop);
+    assert_eq!(level(Provider::Claude, false).as_deref(), Some("default"));
+    assert_eq!(level(Provider::Claude, true), None);
+    let codex = crate::delivery::codex::MODEL_AT_START.then(|| "read-only".to_owned());
+    assert_eq!(level(Provider::Codex, false), codex);
+    assert_eq!(level(Provider::Codex, true), None);
+    for provider in [Provider::Antigravity, Provider::DeepSeek, Provider::Kimi] {
+        assert_eq!(level(provider, false), None, "{provider:?}");
+    }
+}

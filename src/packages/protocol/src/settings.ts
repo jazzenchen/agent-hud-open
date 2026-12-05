@@ -131,6 +131,10 @@ export interface AppSettings {
   /** The ways a vendor does not allow other programs, which the person
    * turned on: a switch's id to `true`. Saved by `set_agent_switch` alone. */
   agentSwitches?: Record<string, boolean>;
+  /** Sessions Agent HUD starts ask before they act, where the way they
+   * start takes that (`BrandRow.startsAsk` "told"): on unless turned off,
+   * for every agent. A start that names a permission level keeps its own. */
+  startsAsk?: boolean;
   /** The names the person gave API profiles and what they merged
    * (`set_api_profile`). */
   apiProfiles?: {

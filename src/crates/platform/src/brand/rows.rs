@@ -6,7 +6,7 @@ use super::Here;
 use crate::installs::Install;
 use agent_hud_agents::brand::install::line;
 use agent_hud_agents::brand::pick::Receipt;
-use agent_hud_agents::brand::{self, Ask, Brand, Can, Fitting, Kind};
+use agent_hud_agents::brand::{self as model, Ask, Brand, Can, Fitting, Kind};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -24,6 +24,10 @@ pub struct Row {
     pub agents: Option<SwitchRow>,
     /// Whether other agents may message it now.
     pub takes_agents: bool,
+    /// Whether a session Agent HUD starts for it now asks before it acts,
+    /// by the way a new session takes (`model::Asks`); none where Agent
+    /// HUD starts none here.
+    pub starts_ask: Option<model::Asks>,
     /// What Agent HUD puts into it on this system.
     pub fittings: Vec<Fitting>,
     /// The account readers whose readings are its quota.
@@ -69,7 +73,7 @@ pub struct SwitchRow {
 
 /// Every brand's row.
 pub fn rows(here: &Here<'_>) -> Vec<Row> {
-    brand::ALL.iter().map(|brand| row(brand, here)).collect()
+    model::ALL.iter().map(|brand| row(brand, here)).collect()
 }
 
 fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
@@ -148,6 +152,15 @@ fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
             .agents
             .map(|switch| switch_row(switch, super::agents_allowed(brand.id))),
         takes_agents: super::agents_allowed(brand.id),
+        starts_ask: {
+            let ask = Ask {
+                what: &[Can::Start],
+                engine: None,
+                ours: true,
+            };
+            let took = here.pick(brand, ask, &|_, _| true).took;
+            took.map(|(_, way)| way.asks)
+        },
         fittings: super::fittings(brand, here.os),
         quota: brand.quota,
     }

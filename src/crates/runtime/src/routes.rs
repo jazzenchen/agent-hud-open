@@ -10,6 +10,7 @@ use std::sync::PoisonError;
 /// Has every check read the saved choices, stops what another route kept,
 /// and lists what each client can do now.
 pub(crate) fn follow(core: &mut AgentHudCore) {
+    agent_hud_platform::brand::follow_starts_ask(core.starts_ask());
     agent_hud_platform::brand::follow_switches(core.agent_switches(), core.agents_earlier());
     // First, so that nothing more starts on the other route.
     route::follow(core.agent_routes());
@@ -172,6 +173,7 @@ impl Runtime {
     /// Follows the saved choices when they changed, here or in another copy
     /// of the app.
     pub(crate) fn follow_routes(&mut self) -> Result<(), String> {
+        agent_hud_platform::brand::follow_starts_ask(self.core.starts_ask());
         agent_hud_platform::brand::follow_switches(
             self.core.agent_switches(),
             self.core.agents_earlier(),

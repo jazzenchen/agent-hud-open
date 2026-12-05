@@ -31,7 +31,7 @@ pub mod pick;
 mod way;
 
 pub use pick::{pick, Ask, Pick, Reason, State};
-pub use way::{Can, Means, Switch, Way, POSIX, SWITCHES};
+pub use way::{Asks, Can, Means, Switch, Way, POSIX, STARTS_ASK, SWITCHES};
 
 /// Every brand that has moved here, in the order Settings lists them. An
 /// agent not listed yet still goes by the tables it had before.

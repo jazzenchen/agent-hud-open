@@ -190,6 +190,8 @@ impl AgentHudCore {
         // The ways a vendor does not allow other programs, which the
         // person turned on (agents `brand::SWITCHES`).
         settings[agent_hud_agents::brand::SWITCHES] = json!({});
+        // Sessions Agent HUD starts ask before they act.
+        settings[agent_hud_agents::brand::STARTS_ASK] = json!(true);
         // The earlier switch for messages between agents, as it stood
         // when each brand got its own rule (agents `brand::agents`).
         settings[snapshot::apis::SETTING] = json!({});

@@ -17,7 +17,7 @@
 //! Messages from other agents have a switch of Antigravity's own, since
 //! Google's answer is about one person using it interactively.
 use crate::brand::{
-    Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
+    Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
 };
 use crate::l10n::tr;
 use crate::{Discovery, Location};
@@ -53,7 +53,8 @@ static ACP: Way = Way::new(
     &[TurnEnd, Idle, Start, Answer, Stop, StartModel],
 )
 .from_version(super::acp::OLDEST)
-.own_sessions();
+.own_sessions()
+.asks(Asks::Always);
 /// The language server: every session its apps have, a new one, its model
 /// with each message, a message into a turn in progress, its requests, and
 /// stopping a turn.
