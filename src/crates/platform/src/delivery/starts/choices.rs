@@ -99,7 +99,8 @@ impl SessionStarts {
         match provider {
             Provider::Codex => codex::MODEL_AT_START && !desktop,
             Provider::Claude => !desktop,
-            Provider::Antigravity | Provider::DeepSeek => true,
+            Provider::Antigravity => true,
+            Provider::DeepSeek => !crate::delivery::deepseek::no_session_selector(),
             // Its ACP server takes a model before the first prompt; over KAP
             // it starts in its own.
             Provider::Kimi => self.kap_drives(provider).is_none() && provider.over_acp(),
@@ -110,8 +111,9 @@ impl SessionStarts {
     /// independent thinking level.
     pub fn effort_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
         match provider {
-            Provider::DeepSeek => true,
-            Provider::Codex | Provider::Kimi => self.model_at_start_in(provider, desktop),
+            Provider::Codex | Provider::Kimi | Provider::DeepSeek => {
+                self.model_at_start_in(provider, desktop)
+            }
             _ => false,
         }
     }

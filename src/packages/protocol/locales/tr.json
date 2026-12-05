@@ -1899,5 +1899,6 @@
   "Not on this computer, so there is nothing of it to read yet.": "Bu bilgisayarda yok, bu yüzden henüz okunacak bir şey yok.",
   "Let other agents message {{name}}": "Diğer ajanların {{name}} oturumlarına mesaj göndermesine izin ver",
   "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}} koşulları, başka bir ajanın ona bu yolla mesaj gönderip gönderemeyeceğini belirtmiyor.",
-  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} koşulları otomatik kullanımı ve üçüncü taraf kullanımını sınırlıyor; bu da öyle sayılabilir."
+  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} koşulları otomatik kullanımı ve üçüncü taraf kullanımını sınırlıyor; bu da öyle sayılabilir.",
+  "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Bu Antigravity oturumu komut satırına (agy) ait; o yalnızca Agent HUD’un başlattığı oturumlarda mesaj alır."
 }

@@ -3,7 +3,7 @@
 /// Why a message did not go to a conversation of the command line's: the
 /// language server has the apps' conversations and none of `agy`'s, and
 /// answers "trajectory not found" for one (Windows, 2026-12-06).
-pub(super) const WHY: &str = "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started";
+pub(super) const WHY: &str = "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.";
 
 /// Whether the conversation `id` is kept by the command line alone: in its
 /// folder, and in neither app's.

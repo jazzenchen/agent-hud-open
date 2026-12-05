@@ -70,6 +70,22 @@ impl Messaging {
         json!({"sessions":rows,"startFolders":starts,"passLimit":self.preferences.limit,"sendsAs":if self.preferences.as_user {"user"} else {"labelled"}})
     }
 
+    /// Why nothing ever goes to session `id` of `client`: a client Agent
+    /// HUD sends nothing to, or a conversation of agy's own that it did
+    /// not start. Such a message is refused, and not kept for the person.
+    pub(crate) fn never_reached(
+        &self,
+        client: &str,
+        id: &str,
+        language: Language,
+    ) -> Option<String> {
+        if Provider::parse(client).is_none() {
+            return Some(words::other_client(language));
+        }
+        let agy = client == "antigravity" && self.clients.antigravity_out_of_reach(id);
+        agy.then(|| words::antigravity_command_line(language))
+    }
+
     /// Whether `client` takes a message into a turn in progress of session
     /// `id` at all (`Provider::takes_steer`). A session of Agent HUD's own
     /// agy server takes none yet (`antigravity::brand`).
@@ -175,6 +191,14 @@ impl Messaging {
             }
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),
+            "antigravity" if self.clients.antigravity_out_of_reach(id) => {
+                (json!(false), words::antigravity_command_line(language))
+            }
+            // One Agent HUD started goes to its agy server, whatever the
+            // language server's switch says.
+            "antigravity" if self.clients.to_server(Provider::Antigravity, id) => {
+                (Value::Null, words::antigravity_started(language))
+            }
             // On its command line's route only its ACP server can say
             // whether it started the session.
             "antigravity" if self.clients.to_started_alone(Provider::Antigravity) => {

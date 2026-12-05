@@ -1864,5 +1864,6 @@
   "Not on this computer, so there is nothing of it to read yet.": "这台电脑上没有安装，暂时没有可读的内容。",
   "Let other agents message {{name}}": "允许其他智能体给 {{name}} 发消息",
   "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}} 的条款没有说其他智能体能不能这样给它发消息。",
-  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} 的条款限制自动化或第三方使用，这样做可能算在其中。"
+  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} 的条款限制自动化或第三方使用，这样做可能算在其中。",
+  "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "这个 Antigravity 会话属于它的命令行（agy），命令行只在 Agent HUD 启动的会话里接收消息。"
 }

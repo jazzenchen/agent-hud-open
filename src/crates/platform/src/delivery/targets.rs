@@ -126,6 +126,14 @@ impl LocalClients {
     pub fn codex_release_queue(&self, thread: &str) -> bool {
         valid_uuid(thread) && self.codex.release_queue(&self.paths.codex_data, thread)
     }
+    /// Whether Antigravity session `session_id` takes no message at all: a
+    /// conversation of its command line's that Agent HUD did not start. Its
+    /// language server has none of those, and its agy server takes words
+    /// only into what it started.
+    pub fn antigravity_out_of_reach(&self, session_id: &str) -> bool {
+        !self.to_server(Provider::Antigravity, session_id)
+            && antigravity::of_command_line(session_id)
+    }
     /// Whether a message goes into a turn in progress of Antigravity session
     /// `session_id`: its language server takes one, while the person has
     /// its switch on, and not for a session of Agent HUD's own agy server,

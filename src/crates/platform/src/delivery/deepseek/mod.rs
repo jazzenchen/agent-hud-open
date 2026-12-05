@@ -259,6 +259,10 @@ impl DeepSeekChannel {
             job_id: None,
             handoff_pending: false,
         };
+        let refused = last.as_ref().and_then(|last| last.refused.as_deref());
+        if refused.is_some_and(|reason| reason.contains(NO_SELECTOR)) {
+            NO_SELECTOR_SEEN.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         match last {
             Some(Started {
                 session: Some(session),
@@ -312,4 +316,16 @@ fn failure(refusal: Refusal) -> Failure {
         Refusal::NotLoaded => Failure::Unavailable(UNAVAILABLE_REASON.into()),
         other => other.into(),
     }
+}
+
+/// What the plugin says where its Harness has no model selector for one
+/// session (`deepseek_plugin/agent-hud-inbox.mjs`).
+const NO_SELECTOR: &str = "no session-only model selector";
+static NO_SELECTOR_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether a start that named a model or a thinking level was refused for
+/// want of that selector since the app started: such a start is then not
+/// offered. Only a start tells, as the plugin learns it from a session.
+pub fn no_session_selector() -> bool {
+    NO_SELECTOR_SEEN.load(std::sync::atomic::Ordering::Relaxed)
 }

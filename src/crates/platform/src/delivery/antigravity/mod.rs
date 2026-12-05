@@ -118,6 +118,12 @@ pub fn desktop_installed(applications: &[PathBuf]) -> bool {
     super::starts::desktop_in(applications, Provider::Antigravity)
 }
 
+/// Whether the HUD's session `session_id` is a conversation of the command
+/// line's alone, which the language server does not have.
+pub(super) fn of_command_line(session_id: &str) -> bool {
+    command_line::only_its(super::antigravity_cascade_id(session_id))
+}
+
 /// `GEMINI_CLI_HOME`, else `~/.gemini`: where Antigravity keeps its folders.
 pub(super) fn gemini_home() -> Option<PathBuf> {
     std::env::var_os("GEMINI_CLI_HOME")

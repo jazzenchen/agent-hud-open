@@ -121,8 +121,8 @@ impl Messaging {
         if same_identity((client, to), (&caller.client, &caller.session_id)) {
             return Ok(refused_as(reason::INVALID, &words::to_self(language)).into());
         }
-        if Provider::parse(client).is_none() {
-            return Ok(refused_as(reason::UNSUPPORTED, &words::other_client(language)).into());
+        if let Some(why) = self.never_reached(client, to, language) {
+            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
         }
         if !target["parentId"].is_null() {
             return Ok(refused_as(reason::SUB_AGENT, &words::child(language)).into());

@@ -47,6 +47,13 @@ pub fn antigravity_waits(language: Language) -> String {
         "Antigravity delivers the message through its running local service when sent.",
     )
 }
+/// A conversation of agy's own that Agent HUD did not start.
+pub fn antigravity_command_line(language: Language) -> String {
+    tr_in(
+        language,
+        "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.",
+    )
+}
 pub fn antigravity_started(language: Language) -> String {
     tr_in(
         language,

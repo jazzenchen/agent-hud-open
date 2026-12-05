@@ -1899,5 +1899,6 @@
   "Not on this computer, so there is nothing of it to read yet.": "Não está neste computador, então ainda não há nada para ler.",
   "Let other agents message {{name}}": "Permitir que outros agentes enviem mensagens ao {{name}}",
   "{{name}}'s terms do not say whether another agent may message it this way.": "Os termos do {{name}} não dizem se outro agente pode enviar mensagens a ele dessa forma.",
-  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "Os termos do {{name}} limitam o uso automatizado ou por terceiros, e isto pode contar como tal."
+  "{{name}}'s terms limit automated or third-party use, and this may count as that.": "Os termos do {{name}} limitam o uso automatizado ou por terceiros, e isto pode contar como tal.",
+  "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Esta sessão do Antigravity pertence à linha de comando (agy), que só aceita mensagens em sessões iniciadas pelo Agent HUD."
 }
