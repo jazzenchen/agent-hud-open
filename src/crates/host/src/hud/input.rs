@@ -225,8 +225,9 @@ pub(super) fn apply_ignore_cursor(
     Ok(())
 }
 
-/// Near-field margin (in points) where pointer polling steps up to ~60 Hz so
-/// crossing into or out of the resting HUD feels immediate on high-refresh displays.
+/// Exterior near-field margin (in points) where pointer polling steps up to
+/// ~60 Hz so crossing into the resting HUD feels immediate without doubling
+/// `hud:pointer` events while the pointer already moves inside an open panel.
 const NEAR_FIELD_MARGIN: f64 = 64.0;
 
 pub(super) fn pointer_near_regions(
@@ -245,6 +246,7 @@ pub(super) fn pointer_near_regions(
 pub(super) fn pointer_poll_interval(
     dragging: bool,
     visible: bool,
+    inside: bool,
     point: Option<Point>,
     regions: &[InteractiveRegion],
 ) -> Duration {
@@ -252,7 +254,9 @@ pub(super) fn pointer_poll_interval(
         Duration::from_millis(16)
     } else if !visible {
         Duration::from_millis(500)
-    } else if point.is_some_and(|pt| pointer_near_regions(regions, pt, NEAR_FIELD_MARGIN)) {
+    } else if !inside
+        && point.is_some_and(|pt| pointer_near_regions(regions, pt, NEAR_FIELD_MARGIN))
+    {
         Duration::from_millis(16)
     } else {
         Duration::from_millis(32)
@@ -264,7 +268,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn near_field_pointer_steps_polling_up_to_60hz_and_relaxes_away() {
+    fn near_field_band_outside_regions_steps_polling_up_to_60hz() {
         let regions = [InteractiveRegion {
             x: 370.0,
             y: 0.0,
@@ -272,29 +276,54 @@ mod tests {
             height: 24.0,
         }];
         assert_eq!(
-            pointer_poll_interval(false, false, Some(Point { x: 400.0, y: 10.0 }), &regions),
+            pointer_poll_interval(
+                false,
+                false,
+                false,
+                Some(Point { x: 320.0, y: 70.0 }),
+                &regions
+            ),
             Duration::from_millis(500)
         );
         assert_eq!(
-            pointer_poll_interval(true, true, None, &regions),
+            pointer_poll_interval(true, true, true, None, &regions),
             Duration::from_millis(16)
         );
-        // Inside or within 64 pt of the HUD: 16 ms (~60 Hz).
+        // Inside an interactive region: stays at 32 ms so `hud:pointer` traffic does not double.
         assert_eq!(
-            pointer_poll_interval(false, true, Some(Point { x: 400.0, y: 12.0 }), &regions),
-            Duration::from_millis(16)
+            pointer_poll_interval(
+                false,
+                true,
+                true,
+                Some(Point { x: 400.0, y: 12.0 }),
+                &regions
+            ),
+            Duration::from_millis(32)
         );
+        // Outside the regions but within the 64 pt exterior band: 16 ms (~60 Hz).
         assert_eq!(
-            pointer_poll_interval(false, true, Some(Point { x: 320.0, y: 70.0 }), &regions),
+            pointer_poll_interval(
+                false,
+                true,
+                false,
+                Some(Point { x: 320.0, y: 70.0 }),
+                &regions
+            ),
             Duration::from_millis(16)
         );
         // Far away on the desktop: 32 ms idle poll.
         assert_eq!(
-            pointer_poll_interval(false, true, Some(Point { x: 100.0, y: 500.0 }), &regions),
+            pointer_poll_interval(
+                false,
+                true,
+                false,
+                Some(Point { x: 100.0, y: 500.0 }),
+                &regions
+            ),
             Duration::from_millis(32)
         );
         assert_eq!(
-            pointer_poll_interval(false, true, None, &regions),
+            pointer_poll_interval(false, true, false, None, &regions),
             Duration::from_millis(32)
         );
     }
