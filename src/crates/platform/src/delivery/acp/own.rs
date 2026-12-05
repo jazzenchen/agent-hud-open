@@ -8,6 +8,19 @@ use crate::delivery::Provider;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
+/// How long the note of a session is kept after the last thing that went
+/// to it.
+const KEPT: std::time::Duration = std::time::Duration::from_secs(90 * 24 * 3_600);
+
+/// What Agent HUD noted of where a session was started.
+enum Noted {
+    In(PathBuf),
+    /// Nothing: it did not start the session, or forgot it since.
+    Nowhere,
+    /// A note it cannot read.
+    Unreadable,
+}
+
 impl AcpDriver {
     /// Keeps the folder of each session started from now on in `folder`,
     /// which lasts beyond this run of the app.
@@ -27,18 +40,50 @@ impl AcpDriver {
     }
 
     /// Notes that Agent HUD started the server session `session` in
-    /// `folder`. Where that cannot be written, no later message goes to it.
-    pub(crate) fn started(&self, provider: Provider, session: &str, folder: &Path) {
-        if let Some(file) = self.kept_at(provider, session) {
-            let _ = crate::delivery::atomic_json(&file, &serde_json::json!({ "folder": folder }));
+    /// `folder`, and forgets the notes of sessions nothing went to for
+    /// `KEPT`. Fails where it cannot be written: no later message then goes
+    /// to the session.
+    pub(crate) fn started(
+        &self,
+        provider: Provider,
+        session: &str,
+        folder: &Path,
+    ) -> Result<(), String> {
+        let Some(file) = self.kept_at(provider, session) else {
+            return Ok(());
+        };
+        let folder = serde_json::json!({ "folder": folder });
+        let written = crate::delivery::atomic_json(&file, &folder);
+        self.forget_old();
+        written.map_err(|error| error.to_string())
+    }
+
+    /// Removes the notes last written longer ago than `KEPT`.
+    fn forget_old(&self) {
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let notes = kept.as_ref().and_then(|kept| std::fs::read_dir(kept).ok());
+        for note in notes.into_iter().flatten().flatten() {
+            let written = note.metadata().and_then(|note| note.modified()).ok();
+            let age = written.and_then(|written| written.elapsed().ok());
+            if age.is_some_and(|age| age > KEPT) {
+                let _ = std::fs::remove_file(note.path());
+            }
         }
     }
 
     /// The folder Agent HUD started the server session `session` in.
-    fn started_in(&self, provider: Provider, session: &str) -> Option<PathBuf> {
-        let bytes = std::fs::read(self.kept_at(provider, session)?).ok()?;
-        let kept: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-        kept["folder"].as_str().map(PathBuf::from)
+    fn started_in(&self, provider: Provider, session: &str) -> Noted {
+        let Some(file) = self.kept_at(provider, session) else {
+            return Noted::Nowhere;
+        };
+        let bytes = match std::fs::read(file) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Noted::Nowhere,
+            Err(_) => return Noted::Unreadable,
+        };
+        let note = serde_json::from_slice::<serde_json::Value>(&bytes).ok();
+        let folder = note.as_ref().and_then(|note| note["folder"].as_str());
+        folder.map_or(Noted::Unreadable, |folder| Noted::In(folder.into()))
     }
 
     /// Why the first turn Agent HUD sent into the HUD's session `session`
@@ -88,15 +133,25 @@ impl AcpDriver {
         text: &str,
     ) -> Result<(), AcpError> {
         let server = defined(provider.as_str()).map(|(_, acp)| (acp.server_session)(session));
-        let folder = server.and_then(|server| self.started_in(provider, server));
-        let Some(folder) = folder else {
-            let words = format!(
-                "Agent HUD did not start this session through {}",
-                name(provider)
-            );
-            return Err(AcpError::Failed(words));
+        let noted = server.map_or(Noted::Nowhere, |server| self.started_in(provider, server));
+        let folder = match noted {
+            Noted::In(folder) => folder,
+            Noted::Nowhere => {
+                let words = format!(
+                    "Agent HUD did not start this session through {}",
+                    name(provider)
+                );
+                return Err(AcpError::Failed(words));
+            }
+            Noted::Unreadable => {
+                let words = "Agent HUD's note of where it started this session cannot be read, so no message goes to it";
+                return Err(AcpError::Failed(words.into()));
+            }
         };
-        self.send(provider, session, &folder, text)
+        self.send(provider, session, &folder, text)?;
+        // Written again, so that a session in use is not forgotten.
+        let _ = server.map(|server| self.started(provider, server, &folder));
+        Ok(())
     }
 }
 

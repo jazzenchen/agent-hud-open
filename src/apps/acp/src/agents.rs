@@ -127,6 +127,14 @@ impl Agents {
         });
     }
 
+    /// Tells the app what an agent's server said of itself.
+    pub fn tell_about(&self, client: &str, about: crate::wire::AgentAbout) {
+        self.events.tell(&Event::Agent {
+            client: client.to_owned(),
+            about,
+        });
+    }
+
     /// Tells the app how a turn Agent HUD sent ended.
     pub fn tell_end(&self, client: &str, session: &str, end: crate::wire::TurnEnd) {
         self.events.tell(&Event::Ended {
@@ -280,7 +288,7 @@ fn run(
     let serving = async {
         loop {
             let transport = (agents.connect)(&command);
-            if agents.lock().v1.contains(&command.client) {
+            if command.v1 || agents.lock().v1.contains(&command.client) {
                 return v1::serve(&link, transport, &mut jobs).await;
             }
             if v2::serve(&link, transport, &mut jobs).await? {

@@ -67,7 +67,8 @@ fn started(fixture: &StartFixture, fake: &Arc<Fake>, access: Access) -> LocalCli
     let clients = clients(fixture, fake, access);
     let project = fixture.home().join("project");
     let acp = clients.acp().unwrap();
-    acp.started(Provider::Antigravity, CONVERSATION, &project);
+    let noted = acp.started(Provider::Antigravity, CONVERSATION, &project);
+    noted.unwrap();
     clients
 }
 
@@ -325,7 +326,8 @@ fn a_message_in_a_running_turn_waits_for_its_end() {
     let clients = clients(&fixture, &fake, on).with_acp(Some(acp));
     let project = fixture.home().join("project");
     let acp = clients.acp().unwrap();
-    acp.started(Provider::Antigravity, CONVERSATION, &project);
+    let noted = acp.started(Provider::Antigravity, CONVERSATION, &project);
+    noted.unwrap();
     let session = format!("antigravity:{CONVERSATION}");
     let read = |id: &str| {
         let receipt = clients.receipt(Provider::Antigravity, &session, id);
@@ -455,6 +457,55 @@ fn a_server_too_old_leaves_the_start_to_the_headless_run_and_is_not_tried_again(
     let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
     assert_eq!(sent.state, DeliveryState::Failed);
     assert!(sent.reason.unwrap().contains("is older than 1.5.22"));
+}
+
+/// A command line the person named is run as it is, whatever it looks
+/// like: what tells the IDE's launcher from the command line is asked only
+/// of those Agent HUD finds by name.
+#[test]
+fn a_command_line_the_person_named_is_run_as_it_is() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let named = fixture.root.join("bin/my-agy");
+    crate::os::private_directory(named.parent().unwrap()).unwrap();
+    // As the IDE's launcher looks: a script, which is none of the CLI's.
+    std::fs::write(&named, "#!/bin/sh\nexec electron\n").unwrap();
+    let mut config = fixture.config();
+    config.antigravity_executable = Some(named.clone());
+    let driver = AcpDriver::with(Requests::default(), fake.launcher(), config, None);
+    let command = driver.command(Provider::Antigravity);
+    assert_eq!(command.map(|command| command.executable), Some(named));
+}
+
+/// A note of a session that cannot be read is not the same as none, and a
+/// session the note of which cannot be written says so when it starts.
+#[test]
+fn a_note_that_cannot_be_read_or_written_says_so() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let kept = fixture.receipts().join("acp-sessions");
+    let note = kept.join(format!("antigravity-{CONVERSATION}.json"));
+    std::fs::write(&note, "not json").unwrap();
+    let sent = clients.send(message("m-1", Operation::Automatic)).unwrap();
+    assert_eq!(sent.state, DeliveryState::Failed);
+    assert!(sent.reason.unwrap().contains("cannot be read"));
+    assert!(fake.log().is_empty(), "{:?}", fake.log());
+    // Where the notes are kept is a file: nothing can be written there.
+    let fixture = StartFixture::new();
+    let blocked = fixture.root.join("blocked");
+    std::fs::write(&blocked, "").unwrap();
+    let acp = driver(&fixture, &fake).keeping(blocked.join("acp-sessions"));
+    let on = Access::with_route(Some(&AGY));
+    let starts = starts(&fixture, Some(acp.clone()), on);
+    let request = StartRequest {
+        provider: Provider::Antigravity,
+        ..fixture.request()
+    };
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "started");
+    assert!(receipt.reason.unwrap().contains("could not note where"));
+    acp.stop();
 }
 
 fn ask(call: &str) -> PermissionAsk {

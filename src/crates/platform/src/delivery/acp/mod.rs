@@ -113,14 +113,23 @@ impl AcpDriver {
         defined(provider.as_str()).filter(|(_, acp)| here(acp))
     }
 
+    /// What `provider`'s server said of itself when it was last started in
+    /// this run of the app: its version, what it offers, and the ways it is
+    /// signed in to. None before that.
+    pub fn about(&self, provider: Provider) -> Option<crate::acp::AgentAbout> {
+        let (agent, _) = self.driven(provider)?;
+        self.acp.about(agent.id)
+    }
+
     /// `provider`'s server in the environment a started client gets, while
     /// its command line is installed.
     fn command(&self, provider: Provider) -> Option<AgentCommand> {
         let (agent, acp) = self.driven(provider)?;
         let mut environment = environment(&self.config);
-        let executable = match &self.executable {
-            Some(executable) => executable.clone(),
-            None => {
+        let executable = match (&self.executable, self.named(provider)) {
+            (Some(executable), _) => executable.clone(),
+            (None, Some(named)) => named,
+            (None, None) => {
                 let lookup = std::env::vars()
                     .filter(|(key, _)| !super::host::is_path_key(key))
                     .chain(environment.clone())
@@ -136,12 +145,26 @@ impl AcpDriver {
             executable,
             arguments: acp.arguments.iter().map(|&a| a.into()).collect(),
             environment,
-            stale: mark(&acp.stale),
-            in_use: mark(&acp.in_use),
+            stale: acp.stale.as_ref().map(mark).unwrap_or_default(),
+            in_use: acp.in_use.as_ref().map(mark).unwrap_or_default(),
+            v1: acp.v1,
             oldest: acp.oldest.map(str::to_owned),
             grace_ms: acp.stays.map(|stays| stays.as_millis() as u64),
             lock: acp.lock.map(|lock| lock(&self.config.home)),
         })
+    }
+
+    /// The command line the person named for `provider` themself. It is
+    /// run as it is: nothing is looked for, and it is not asked whether it
+    /// is the client's own (`agents::acp::Acp::command_line`), which is for
+    /// what Agent HUD finds by name. Whoever takes the path tells the
+    /// person what it looks like. Today only Antigravity's can be named, in
+    /// the start configuration.
+    fn named(&self, provider: Provider) -> Option<PathBuf> {
+        match provider {
+            Provider::Antigravity => self.config.antigravity_executable.clone(),
+            _ => None,
+        }
     }
 
     /// Whether `provider` can be driven now: its command line is there, and
@@ -189,7 +212,7 @@ impl AcpDriver {
         folder: &Path,
         text: &str,
         asked: &agent_hud_agents::acp::Asked,
-    ) -> Result<String, AcpError> {
+    ) -> Result<(String, Option<String>), AcpError> {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
         let option = |(id, value): (&str, String)| crate::acp::SessionOption {
@@ -199,8 +222,15 @@ impl AcpDriver {
         let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
         let started = self.acp.start(&command, folder, text, &options);
         let session = started.map_err(|error| self.told(provider, error))?;
-        self.started(provider, &session, folder);
-        Ok((acp.session)(&session))
+        // Only a client whose later messages go by this note has one.
+        let noted = match provider.over_acp() {
+            true => Ok(()),
+            false => self.started(provider, &session, folder),
+        };
+        let unnoted = noted.err().map(|error| {
+            format!("The session started, but Agent HUD could not note where ({error}): later messages to it will not go")
+        });
+        Ok(((acp.session)(&session), unnoted))
     }
 
     fn installed(

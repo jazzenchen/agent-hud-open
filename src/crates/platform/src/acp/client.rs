@@ -3,7 +3,7 @@
 //! helper says back is followed in `events`.
 use super::{
     wire::{Order, PROTOCOL},
-    AcpError, Launch, Permissions, TurnEnd,
+    AcpError, AgentAbout, Launch, Permissions, TurnEnd,
 };
 use agent_hud_core::l10n::tr;
 use std::{
@@ -61,6 +61,8 @@ struct State {
     /// How the last turns Agent HUD sent ended in each session, the oldest
     /// first, with when the app heard of it; they outlast the helper.
     ends: HashMap<(String, String), Vec<(u64, TurnEnd)>>,
+    /// What each client's server last said of itself.
+    about: HashMap<String, AgentAbout>,
     /// Why no helper starts any more in this run.
     off: Option<String>,
     quitting: bool,
@@ -140,6 +142,11 @@ impl Client {
     pub fn turn_runs(&self, client: &str, session: &str) -> bool {
         let turn = (client.to_owned(), session.to_owned());
         self.lock().turns.contains(&turn)
+    }
+
+    /// What `client`'s server last said of itself, in this run.
+    pub fn about(&self, client: &str) -> Option<AgentAbout> {
+        self.lock().about.get(client).cloned()
     }
 
     /// Orders the turn in `session` stopped, where one runs.

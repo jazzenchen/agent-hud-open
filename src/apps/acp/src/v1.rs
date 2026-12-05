@@ -117,6 +117,7 @@ pub async fn serve(
                 turns::refuse(link, jobs, error).await;
                 return Ok(());
             }
+            link.about(crate::about::v1(&hello));
             let agent = hello.agent_capabilities;
             let peer = Peer {
                 link: link.clone(),

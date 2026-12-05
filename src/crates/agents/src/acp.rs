@@ -25,11 +25,15 @@ pub struct Acp {
     /// The id Agent HUD keeps the server's session by.
     pub session: fn(&str) -> String,
     /// The error, of its own, that says another of its processes changed the
-    /// session since it was opened, and that it took nothing.
-    pub stale: Mark,
+    /// session since it was opened, and that it took nothing; none where
+    /// it has no such error.
+    pub stale: Option<Mark>,
     /// The same, that says the session is busy: another of its processes has
     /// it, or a turn runs there.
-    pub in_use: Mark,
+    pub in_use: Option<Mark>,
+    /// Its server is known to speak the protocol's v1 alone, so it is not
+    /// started once just to be asked for v2.
+    pub v1: bool,
     /// Where Agent HUD drives it. Unlike what else is unverified, it is
     /// driven there too, as only the person's own sends and starts do it.
     pub driven: PerOs<()>,

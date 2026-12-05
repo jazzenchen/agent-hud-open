@@ -953,7 +953,7 @@ class Helper:
             "arguments": ["acp", "--app-data-dir", "antigravity-agent-hud"],
             "environment": {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
             "stale": {"codes": [], "words": []}, "inUse": {"codes": [], "words": []},
-            "oldest": oldest,
+            "oldest": oldest, "v1": True,
             "lock": f"{box.home}/.gemini/antigravity-agent-hud/agent-hud.lock"}
         self.p = subprocess.Popen(
             [self.PROGRAM], cwd=box.project, env=box.env, stdin=subprocess.PIPE,
@@ -1045,6 +1045,9 @@ def helper():
                              text="and fail [fail:403] [mark-x]")
         facts["a message whose model call fails"] = app.reply(failed)
         app.idle(session)
+        told = [e for e in app.events if e["type"] == "agent"]
+        facts["what the server said of itself"] = [
+            [e.get("version"), e.get("offers"), e.get("signIns") or e.get("sign_ins")] for e in told][:1]
         ends = [e for e in app.events if e["type"] == "ended"]
         facts["how its turns ended"] = [
             [e.get("stop"), e.get("error"), (e.get("words") or "").strip()[:70]] for e in ends]

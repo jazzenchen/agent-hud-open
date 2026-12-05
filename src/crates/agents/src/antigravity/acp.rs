@@ -8,7 +8,7 @@
 //! `src/tooling/antigravity-takeover`, whose `acp-*` cases show each point.
 //! Nothing here was run with a real sign-in, nor on macOS or Windows.
 use super::process::first_command_line;
-use crate::acp::{Acp, Asked, Mark};
+use crate::acp::{Acp, Asked};
 use crate::{PerOs, Support};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -93,8 +93,11 @@ pub static ACP: Acp = Acp {
     arguments: &["acp", "--app-data-dir", OWN_FOLDER],
     server_session,
     session,
-    stale: UNKNOWN,
-    in_use: UNKNOWN,
+    // The server has no lock and no such errors (`acp-busy`, `acp-resume`).
+    stale: None,
+    in_use: None,
+    // `initialize` answers with protocol version 1 (`acp-handshake`).
+    v1: true,
     // Nowhere with a real sign-in yet, and on Windows not at all: only its
     // `--version` and `acp --help` were read there.
     driven: PerOs {
@@ -122,13 +125,6 @@ pub static ACP: Acp = Acp {
     failure,
 };
 
-/// No error of the server's is known for this, and a mark with neither codes
-/// nor words matches none.
-const UNKNOWN: Mark = Mark {
-    codes: &[],
-    words: &[],
-};
-
 fn session(server: &str) -> String {
     format!("antigravity:{server}")
 }
@@ -147,17 +143,12 @@ fn command_line(
 }
 
 /// `model` takes a name as `agy models` lists it, thinking level included
-/// (`gemini-4-neon-xhigh`), then `thought_level` and `mode` take the
-/// server's own values; it turns down one it does not offer.
+/// (`gemini-4-neon-xhigh`); the server turns down one it does not offer. A
+/// start names nothing else for Antigravity: Agent HUD offers neither a
+/// thinking level nor a permission level of its (`thought_level`, `mode`).
 fn options(asked: &Asked) -> Vec<(&'static str, String)> {
-    [
-        ("model", asked.model),
-        ("thought_level", asked.effort),
-        ("mode", asked.permission),
-    ]
-    .into_iter()
-    .filter_map(|(id, value)| Some((id, value?.to_owned())))
-    .collect()
+    let model = asked.model.map(|model| ("model", model.to_owned()));
+    model.into_iter().collect()
 }
 
 /// Other clients' code says the server sends its questions as permission
@@ -200,10 +191,9 @@ mod tests {
         }
         assert_eq!(ACP.oldest, Some("1.5.22"));
         assert_eq!(ACP.stays, Some(Duration::from_secs(1_800)));
-        assert_eq!(
-            (ACP.lock.unwrap())(Path::new("/home/a")),
-            Path::new("/home/a/.gemini/antigravity-agent-hud/agent-hud.lock")
-        );
+        let home = std::env::temp_dir().join("a");
+        let lock = home.join(".gemini/antigravity-agent-hud/agent-hud.lock");
+        assert_eq!((ACP.lock.unwrap())(&home), lock);
         let sign_in = ACP.sign_in.unwrap();
         assert_eq!(sign_in[..3], ACP.arguments[..]);
         assert_eq!(sign_in[3], "--login");
@@ -229,10 +219,7 @@ mod tests {
         };
         assert_eq!(
             options(&asked),
-            [
-                ("model", "gemini-4-neon-xhigh".to_owned()),
-                ("mode", "plan".to_owned())
-            ]
+            [("model", "gemini-4-neon-xhigh".to_owned())]
         );
         assert!(options(&Asked::default()).is_empty());
     }

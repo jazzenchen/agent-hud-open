@@ -116,6 +116,11 @@ impl Link {
         });
     }
 
+    /// The agent's server said this of itself.
+    pub fn about(&self, about: crate::wire::AgentAbout) {
+        self.with(|_| self.agents.tell_about(&self.client, about));
+    }
+
     /// The turn Agent HUD sent into `session` ended so.
     pub fn ended(&self, session: &str, end: TurnEnd) {
         self.with(|_| self.agents.tell_end(&self.client, session, end));

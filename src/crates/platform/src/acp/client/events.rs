@@ -101,6 +101,9 @@ impl Client {
             } => {
                 state.turns.remove(&(client, session));
             }
+            Event::Agent { client, about } => {
+                state.about.insert(client, about);
+            }
             Event::Ended {
                 client,
                 session,

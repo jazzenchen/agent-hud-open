@@ -51,6 +51,7 @@ fn kimi() -> AgentCommand {
         oldest: None,
         grace_ms: None,
         lock: None,
+        v1: false,
     }
 }
 

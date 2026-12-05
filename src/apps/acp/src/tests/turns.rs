@@ -737,3 +737,28 @@ fn an_agent_that_asks_for_a_sign_in_is_told_from_one_that_failed() {
         }
     }
 }
+
+/// The app is told what a server said of itself, and a server its command
+/// knows to speak v1 alone is started once, not once more for v2.
+#[test]
+fn the_app_is_told_what_a_server_offers_and_a_v1_server_is_started_once() {
+    let fake = Fake::new(Offers {
+        resume: true,
+        close: true,
+        version: Some("1.5.24"),
+        ..Offers::default()
+    });
+    let app = drive(&fake, LONG);
+    let known = AgentCommand { v1: true, ..kimi() };
+    assert!(app.try_start(known, "hi").is_ok());
+    assert_eq!(fake.count("connect"), 1, "{:?}", fake.log());
+    let about = app.events().into_iter().find_map(|event| match event {
+        Event::Agent { client, about } => Some((client, about)),
+        _ => None,
+    });
+    let (client, about) = about.unwrap();
+    assert_eq!(client, "kimi");
+    assert_eq!(about.version.as_deref(), Some("1.5.24"));
+    assert_eq!(about.offers, ["resume", "close"]);
+    app.stop().unwrap();
+}

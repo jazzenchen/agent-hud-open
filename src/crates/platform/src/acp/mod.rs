@@ -27,8 +27,8 @@ pub use helper::{Helper, Launch, PackagedHelper};
 use std::{path::Path, sync::Arc, time::Duration};
 use wire::Order;
 pub use wire::{
-    AcpError, AgentCommand, ChoiceKind, ErrorMark, PermissionAsk, PermissionChoice, SessionOption,
-    TurnEnd,
+    AcpError, AgentAbout, AgentCommand, ChoiceKind, ErrorMark, PermissionAsk, PermissionChoice,
+    SessionOption, TurnEnd,
 };
 
 /// Agent HUD's sessions in agents it drives over the protocol. One per app,
@@ -136,6 +136,12 @@ impl Acp {
     /// Whether a turn Agent HUD sent still runs in `session`.
     pub fn running(&self, client: &str, session: &str) -> bool {
         self.client.turn_runs(client, session)
+    }
+
+    /// What `client`'s server said of itself when it was last started in
+    /// this run: its version, what it offers and how it is signed in to.
+    pub fn about(&self, client: &str) -> Option<AgentAbout> {
+        self.client.about(client)
     }
 
     /// Has `told` told, on a thread of its own, whenever a turn Agent HUD

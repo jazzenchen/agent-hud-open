@@ -96,6 +96,14 @@ pub enum Event {
         session: String,
         running: bool,
     },
+    /// What an agent's server said of itself when it was started
+    /// (`initialize`): its version, and what it offers, as the protocol
+    /// names them.
+    Agent {
+        client: String,
+        #[serde(flatten)]
+        about: AgentAbout,
+    },
     /// How a turn the agent took ended, before `Running` says it runs no
     /// longer. An agent may end a turn that failed as it ends any other,
     /// with only its words to tell.
@@ -105,6 +113,20 @@ pub enum Event {
         #[serde(flatten)]
         end: TurnEnd,
     },
+}
+
+/// What an agent's server says of itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentAbout {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// What it offers: "image", "audio" and "embeddedContext" in a prompt;
+    /// "load", "resume", "close" and "list" of its sessions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub offers: Vec<String>,
+    /// The ways it can be signed in to, by their ids.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sign_ins: Vec<String>,
 }
 
 /// How a turn ended.
@@ -165,6 +187,10 @@ pub struct AgentCommand {
     /// are `Unsupported`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lock: Option<PathBuf>,
+    /// The agent's server is known to speak protocol v1 alone: it is not
+    /// started once more just to be asked for v2.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub v1: bool,
 }
 
 /// How one of an agent's own errors is told, as the protocol has no code for
