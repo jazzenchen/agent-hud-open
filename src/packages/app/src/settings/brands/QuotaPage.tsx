@@ -60,6 +60,9 @@ export function QuotaPage({
           : t("Ready"),
     };
   });
+  // In the order of the Messages page's list.
+  const place = (id: string) =>
+    (found.rows ?? []).findIndex((row) => row.id === id);
   const items: BrandListItem[] = [
     ...present,
     ...away.map((row) => ({
@@ -69,7 +72,7 @@ export function QuotaPage({
       dot: "gray" as const,
       dotLabel: t("Not installed"),
     })),
-  ];
+  ].sort((one, other) => place(one.id) - place(other.id));
   return (
     <Page>
       <BrandSplit items={items} first={open}>

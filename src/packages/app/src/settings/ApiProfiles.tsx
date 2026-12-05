@@ -46,9 +46,14 @@ export function ApiRename({
   save: (name: string | null) => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(profile.renamed ?? "");
+  // The box opens with the name it has now; its own name, or none, gives
+  // that one back.
+  const [name, setName] = useState(apiName(profile));
+  const typed = name.trim();
   return (
-    <InlineForm onSubmit={() => save(name.trim() || null)}>
+    <InlineForm
+      onSubmit={() => save(typed && typed !== profile.name ? typed : null)}
+    >
       <Row title={t("Name")}>
         <TextInput
           label={t("Name")}
@@ -110,10 +115,13 @@ export function ApiProfileRow({
   const others = profile.mergedInto ? [] : targets(snapshot, profile);
   const [into, setInto] = useState<string | null>(null);
   const target = into ?? profile.sameAs?.id ?? others[0]?.[0] ?? "";
+  // Set apart, its own balance is read again at once, so what is said of
+  // it (the same balance as another) does not wait for the next reading.
   const set = (change: Record<string, unknown>) =>
-    void perform(() =>
-      action("set_api_profile", { id: profile.id, ...change }),
-    ).then((saved) => {
+    void perform(async () => {
+      await action("set_api_profile", { id: profile.id, ...change });
+      if (change.mergedInto === null) await action("refresh");
+    }).then((saved) => {
       if (saved) setEditing(null);
     });
   const left = profile.mergedInto ? undefined : profile.balance ? (
