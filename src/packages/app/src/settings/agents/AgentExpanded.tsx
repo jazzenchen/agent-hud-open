@@ -1,22 +1,20 @@
-/* What an agent's row opens under itself: only what the person decides for
- * this agent, in this order, each only where it has it. What is wrong and
- * how to fix it here; which route it is used through, where it has a
- * choice; what happens when it needs approval, where that differs from the
- * setting for every agent; what the HUD shows of its quota; and the way to
- * all its settings. An agent none of whose apps was found opens one thing:
- * the place to say where its program is. */
-import { vendorKey } from "@agent-hud/hud/model";
-import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
-import { Switch } from "@agent-hud/ui/components/switch";
+/* What an agent's row opens under itself on the Talk tab: only what the
+ * person decides about talking to this agent, in this order, each only
+ * where it has it. What is wrong and how to fix it here; which route it is
+ * used through, where it has a choice; what happens when it needs approval
+ * and where that is answered, as every agent has it or its own; and the way
+ * to all its settings. An agent none of whose apps was found opens one
+ * thing: the place to say where its program is. Its quota is the Quota
+ * tab's. */
+import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { LinkButton, Menu } from "../SettingsControls";
-import { Card, Footnote, MoreRows, Row } from "../SettingsPrimitives";
+import { Card, Footnote, Row } from "../SettingsPrimitives";
 import { AgentIssues } from "./AgentIssues";
 import { AgentRoute } from "./AgentRoute";
 import type { AgentItem, Issue } from "./agent-rows";
 import { ClientPath, type SavePath } from "./ClientPath";
 import { can, followAll, forAll, ownSwitch, switchForAll } from "./features";
-import { PanelBlocks } from "./PanelBlocks";
 import type { useAgentRows } from "./use-agent-rows";
 import { usePerform } from "./use-perform";
 
@@ -30,8 +28,6 @@ export function AgentExpanded({
   found,
   save,
   action,
-  layout,
-  onLayout,
   openAll,
 }: {
   t: Translate;
@@ -45,8 +41,6 @@ export function AgentExpanded({
     method: NativeMethod,
     params?: Record<string, unknown>,
   ) => Promise<unknown>;
-  layout: PanelLayout;
-  onLayout: (layout: PanelLayout) => Promise<unknown>;
   /** Opens the agent's page of all its settings. */
   openAll: () => void;
 }) {
@@ -112,23 +106,6 @@ export function AgentExpanded({
       />
     );
   };
-  // What the panel shows of it: its block, named as the layout names it.
-  const same = (vendor: string) => vendorKey(vendor) === vendorKey(item.id);
-  const windows = snapshot.quotas.filter((quota) => same(quota.vendor));
-  const billing = snapshot.billing.filter((account) => same(account.vendor));
-  const accounts = (snapshot.accounts ?? []).filter((account) =>
-    same(account.provider),
-  );
-  const block =
-    windows[0]?.vendor ?? (billing[0] ? `api:${billing[0].vendor}` : null);
-  const shown = block ? !layout.blocks?.[block]?.hidden : false;
-  const names = accounts
-    .map((account) =>
-      [account.name ?? account.label, account.planLabel ?? account.plan]
-        .filter(Boolean)
-        .join(" · "),
-    )
-    .filter(Boolean);
   return (
     <div className="agents-expanded">
       {item.turnEndOnly && (
@@ -163,63 +140,18 @@ export function AgentExpanded({
           }
         />
       )}
-      {(answers || block) && (
+      {answers && (
         <Card>
-          {answers && (
-            <Row title={t("When it needs approval")} anchor="agent-approval">
-              {choice(
-                "autoApprove",
-                t("Allow automatically"),
-                t("Ask every time"),
-              )}
-            </Row>
-          )}
-          {answers && (
-            <Row title={t("Answer in the HUD")}>
-              {choice("answer", t("On"), t("Off"))}
-            </Row>
-          )}
-          {block && (
-            <Row
-              title={t("Show on the HUD")}
-              subtitle={names.join(", ") || undefined}
-            >
-              <Switch
-                aria-label={t("Show on the HUD")}
-                checked={shown}
-                disabled={pending}
-                onCheckedChange={(value) =>
-                  void perform(() =>
-                    onLayout({
-                      ...layout,
-                      blocks: {
-                        ...layout.blocks,
-                        [block]: {
-                          ...(layout.blocks?.[block] ?? {}),
-                          hidden: !value,
-                        },
-                      },
-                    }),
-                  )
-                }
-              />
-            </Row>
-          )}
-          {block && source && (
-            <MoreRows label={t("Choose which quotas to show")}>
-              <div className="agents-expanded-quotas">
-                <PanelBlocks
-                  t={t}
-                  snapshot={snapshot}
-                  source={source}
-                  layout={layout}
-                  onLayout={onLayout}
-                  perform={perform}
-                  pending={pending}
-                />
-              </div>
-            </MoreRows>
-          )}
+          <Row title={t("When it needs approval")}>
+            {choice(
+              "autoApprove",
+              t("Allow automatically"),
+              t("Ask every time"),
+            )}
+          </Row>
+          <Row title={t("Answer in the HUD and on your phone")}>
+            {choice("answer", t("On"), t("Off"))}
+          </Row>
         </Card>
       )}
       <div>

@@ -32,11 +32,14 @@ export function AgentAccounts({
   perform,
   pending,
   part,
+  panel = true,
 }: {
   /** Only what the person decides about the account (what the panel shows
    * of it, a sign-in it asks for, its credentials), or only how it is read;
    * both where none is named. */
   part?: "main" | "more";
+  /** Without what the panel shows of it, where that is drawn elsewhere. */
+  panel?: boolean;
   t: Translate;
   snapshot: Snapshot;
   source: Provider;
@@ -51,6 +54,7 @@ export function AgentAccounts({
   pending: boolean;
 }) {
   const main = part !== "more";
+  const blocks = main && panel;
   const more = part !== "main";
   return (
     // The agent's data is read while any of its clients is on.
@@ -108,7 +112,7 @@ export function AgentAccounts({
           pending={pending}
         />
       )}
-      {main && (
+      {blocks && (
         <PanelBlocks
           t={t}
           snapshot={snapshot}

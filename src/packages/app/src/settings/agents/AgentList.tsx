@@ -1,13 +1,14 @@
-/* The agents, one row each whatever their clients, in two groups: those
- * with an app on this computer, the ones Agent HUD can talk to first, and
- * those with none, dimmed. A row says which apps were found, its quota in a
- * line and whether it is on; one that needs the person says so in a line
- * with a dot, and no other row carries a mark. Clicking a row opens, under
- * it, what the person decides for that agent (`AgentExpanded`); one row is
- * open at a time, so the list never grows by more than one agent. */
+/* The Talk tab's list: the agents, one row each whatever their clients, in
+ * three groups. Those Agent HUD talks to; those it can only look at, though
+ * a client of theirs is here; and those with no app here, dimmed. A row
+ * says which apps were found and whether it is on; one that needs the
+ * person says so in a line with a dot, and no other row carries a mark.
+ * Clicking a row opens, under it, what the person decides about talking to
+ * that agent (`AgentExpanded`); one row is open at a time, so the list
+ * never grows by more than one agent. An agent with no client here that is
+ * only read by a key is the Quota tab's alone. */
 import { useState, type ReactNode } from "react";
-import { vendorKey } from "@agent-hud/hud/model";
-import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
+import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
 import { Switch } from "@agent-hud/ui/components/switch";
 import type { Translate } from "@agent-hud/ui/format";
 import { AgentLogo } from "../AgentLogo";
@@ -17,7 +18,6 @@ import { AgentExpanded, setApart } from "./AgentExpanded";
 import { issueWords } from "./AgentIssues";
 import {
   pageIssues,
-  quotaLine,
   type AgentClient,
   type AgentItem,
   type Issue,
@@ -35,8 +35,7 @@ export function kindName(t: Translate, client: AgentClient) {
 }
 
 /** The line under an agent's name: the clients found here, the desktop
- * app's own copy of a command line marked as such, then whether Agent HUD
- * talks to it or only reads it. */
+ * app's own copy of a command line marked as such. */
 function clientsLine(t: Translate, item: AgentItem) {
   const here = item.clients
     .filter((client) => client.here)
@@ -45,8 +44,7 @@ function clientsLine(t: Translate, item: AgentItem) {
         ? t("{{kind}} (from the desktop app)", { kind: kindName(t, client) })
         : kindName(t, client),
     );
-  const stands = item.standing === "talks" ? t("Can talk") : t("Read only");
-  return [...here, stands].join(" · ");
+  return here.join(" · ");
 }
 
 export function AgentList({
@@ -60,8 +58,6 @@ export function AgentList({
   openAll,
   save,
   action,
-  layout,
-  onLayout,
   first,
 }: {
   t: Translate;
@@ -78,8 +74,6 @@ export function AgentList({
     method: NativeMethod,
     params?: Record<string, unknown>,
   ) => Promise<unknown>;
-  layout: PanelLayout;
-  onLayout: (layout: PanelLayout) => Promise<unknown>;
   /** The agent whose row is open at first (a link to it). */
   first?: string | null;
 }) {
@@ -95,8 +89,6 @@ export function AgentList({
         found={found}
         save={save}
         action={action}
-        layout={layout}
-        onLayout={onLayout}
         openAll={() => openAll(item.id)}
       />
     );
@@ -121,9 +113,6 @@ export function AgentList({
     />
   );
   const row = (item: AgentItem) => {
-    const quotas = snapshot.quotas.filter(
-      (quota) => vendorKey(quota.vendor) === vendorKey(item.id),
-    );
     const issue = issues.find((one) => one.agent === item.id);
     // Set for this agent alone: said on its row, and a click shows where.
     const apart = setApart(snapshot, item) && (
@@ -151,7 +140,6 @@ export function AgentList({
         }
         below={expanded(item)}
       >
-        {item.enabled && <RowValue>{quotaLine(quotas)}</RowValue>}
         <Switch
           aria-label={t("Enable {{agent}}", { agent: item.name })}
           checked={item.enabled}
@@ -162,11 +150,13 @@ export function AgentList({
       </Row>
     );
   };
-  // Those Agent HUD talks to come first; each keeps the runtime's order.
-  const installed = [
-    ...items.filter((item) => item.standing === "talks"),
-    ...items.filter((item) => item.standing === "readOnly"),
-  ];
+  const talks = items.filter((item) => item.standing === "talks");
+  // Read, and not talked to, with a client here; one read by a key alone
+  // has nothing on this tab.
+  const looked = items.filter(
+    (item) =>
+      item.standing === "readOnly" && item.clients.some((one) => one.here),
+  );
   const missing = items.filter((item) => item.standing === "missing");
   return (
     <div className="agents-groups" data-guide="agents-list">
@@ -175,7 +165,7 @@ export function AgentList({
         action={
           <>
             <RowValue>
-              {t("{{count}} found", { count: installed.length })}
+              {t("{{count}} found", { count: talks.length + looked.length })}
             </RowValue>
             <button
               type="button"
@@ -188,8 +178,18 @@ export function AgentList({
           </>
         }
       >
-        {installed.map(row)}
+        {talks.map(row)}
       </Section>
+      {looked.length > 0 && (
+        <Section
+          title={t("View only")}
+          subtitle={t(
+            "Agent HUD reads their sessions and usage, and cannot send them messages.",
+          )}
+        >
+          {looked.map(row)}
+        </Section>
+      )}
       {missing.length > 0 && (
         <div className="agents-absent">
           <Section title={t("Not installed")}>

@@ -8,7 +8,6 @@
 import { ChevronLeft } from "lucide-react";
 import type {
   NativeMethod,
-  PanelLayout,
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
@@ -18,8 +17,6 @@ import { LinkButton } from "../SettingsControls";
 import { Notice, Page, Pill, Section } from "../SettingsPrimitives";
 import type { Translate } from "@agent-hud/ui/format";
 import { AgentAbilities } from "./AgentAbilities";
-import { AgentAccounts } from "./AgentAccounts";
-import { AgentWebSignIn } from "./AgentWebSignIn";
 import type { AgentItem } from "./agent-rows";
 import { ClientAccounts } from "./ClientSections";
 import { ClientFeatures } from "./ClientFeatures";
@@ -43,15 +40,12 @@ export interface AgentDetailProps {
     method: NativeMethod,
     params?: Record<string, unknown>,
   ) => Promise<unknown>;
-  layout: PanelLayout;
-  onLayout: (layout: PanelLayout) => Promise<unknown>;
   preferences: Record<string, SourcePreferences>;
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
   /** Back to the list of agents. */
   back: () => void;
-  /** Opens the vendor's page; none for a vendor of this one agent, whose
-   * accounts this page shows itself. */
-  openGroup?: () => void;
+  /** Opens the agent's row on the Quota tab, where its accounts are set. */
+  openQuota: () => void;
   /** Which clients have HUD tools, and the app-wide switch for them. */
   clients: McpClients;
   tools: HudTools;
@@ -79,12 +73,10 @@ export function AgentDetail({
   enable,
   active,
   action,
-  layout,
-  onLayout,
   preferences,
   onPreferences,
   back,
-  openGroup,
+  openQuota,
   clients,
   tools,
   items,
@@ -114,41 +106,6 @@ export function AgentDetail({
       .join(" ") || undefined;
   // An agent's apps each keep a switch where the snapshot tells them apart.
   const several = item.rows.length > 1;
-  // Its accounts, in full; a vendor with several agents sets them on the
-  // vendor's page.
-  const accounts =
-    openGroup && first ? (
-      <>
-        {/* A web sign-in for the quota stays here too, where the notice
-         * asking for it shows, not only on the vendor's page. */}
-        <AgentWebSignIn
-          t={t}
-          source={source}
-          action={action}
-          perform={perform}
-          pending={pending}
-        />
-        <ClientAccounts
-          t={t}
-          snapshot={snapshot}
-          client={first}
-          openGroup={openGroup}
-        />
-      </>
-    ) : (
-      <AgentAccounts
-        t={t}
-        snapshot={snapshot}
-        source={source}
-        active={active}
-        action={action}
-        layout={layout}
-        onLayout={onLayout}
-        perform={perform}
-        pending={pending}
-      />
-    );
-
   return (
     <Page>
       <div className="agents-back">
@@ -224,7 +181,15 @@ export function AgentDetail({
           part="uses"
         />
       )}
-      {accounts}
+      {first && (
+        <ClientAccounts
+          t={t}
+          snapshot={snapshot}
+          client={first}
+          openGroup={openQuota}
+          link={t("Quota")}
+        />
+      )}
     </Page>
   );
 }

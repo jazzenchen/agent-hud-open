@@ -18,7 +18,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "agents-page",
-    page: "agents/@agents",
+    page: "agents/@talk",
     anchor: "agents-list",
     title: t("Agents"),
     body: t(
@@ -58,7 +58,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "client-tools",
-    page: "agents/@agents",
+    page: "agents/@talk",
     anchor: "agents-list",
     title: t("Turn them on in each client too"),
     body: t(
