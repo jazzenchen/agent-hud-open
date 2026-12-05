@@ -32,6 +32,7 @@ pub static ACP: Acp = Acp {
     environment: &[],
     oldest: None,
     stays: None,
+    lock: None,
     command_line: crate::acp::first_found,
     options,
     sign_in: None,

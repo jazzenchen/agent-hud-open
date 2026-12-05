@@ -72,6 +72,20 @@ pub const OLDEST: &str = "1.5.22";
 /// end Agent HUD cannot see, and that still ends with the server.
 pub const STAYS: Duration = Duration::from_secs(30 * 60);
 
+/// Two servers on the folder take each other's turns: the second resumes,
+/// at its first `session/new` or `session/resume`, a turn the first runs,
+/// and calls the model for it (`acp-own`). So one copy of Agent HUD runs
+/// the server at a time, by a lock in the folder itself, which every copy
+/// of Agent HUD on this computer finds. The server's data is in the home's
+/// `.gemini`, whatever the environment says (`acp-environment`).
+///
+/// It does not help after Agent HUD was killed in a turn: the next server
+/// resumes that turn the same way, and calls the model once for it, as
+/// nothing of the server's turns that off.
+fn lock(home: &Path) -> PathBuf {
+    home.join(".gemini").join(OWN_FOLDER).join("agent-hud.lock")
+}
+
 pub static ACP: Acp = Acp {
     name: "Antigravity CLI",
     // Never `--dangerously-skip-permissions`. `yolo` and `auto_edit` are no
@@ -93,6 +107,7 @@ pub static ACP: Acp = Acp {
     environment: &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true")],
     oldest: Some(OLDEST),
     stays: Some(STAYS),
+    lock: Some(lock),
     command_line,
     options,
     // With no sign-in the server answers `session/new` with "Authentication
@@ -185,6 +200,10 @@ mod tests {
         }
         assert_eq!(ACP.oldest, Some("1.5.22"));
         assert_eq!(ACP.stays, Some(Duration::from_secs(1_800)));
+        assert_eq!(
+            (ACP.lock.unwrap())(Path::new("/home/a")),
+            Path::new("/home/a/.gemini/antigravity-agent-hud/agent-hud.lock")
+        );
         let sign_in = ACP.sign_in.unwrap();
         assert_eq!(sign_in[..3], ACP.arguments[..]);
         assert_eq!(sign_in[3], "--login");

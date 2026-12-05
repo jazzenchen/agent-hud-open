@@ -155,6 +155,12 @@ pub struct AgentCommand {
     /// that is not the hello's `grace_ms`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grace_ms: Option<u64>,
+    /// A file the helper keeps locked while the agent's process runs, for
+    /// an agent whose data folder only one process may work in. While
+    /// another process holds it, nothing is started and the agent's orders
+    /// are `Unsupported`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lock: Option<PathBuf>,
 }
 
 /// How one of an agent's own errors is told, as the protocol has no code for

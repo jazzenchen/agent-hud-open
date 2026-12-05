@@ -239,6 +239,40 @@ impl Agents {
     }
 }
 
+/// The command's lock, held: none where it names none. Refused while
+/// another process holds it, and where it cannot be made.
+fn held(command: &AgentCommand) -> Result<Option<std::fs::File>, AcpError> {
+    let Some(path) = &command.lock else {
+        return Ok(None);
+    };
+    let taken = || {
+        AcpError::Unsupported(format!(
+            "another copy of Agent HUD on this computer is using {} now",
+            command.client
+        ))
+    };
+    let failed = |error: std::io::Error| {
+        AcpError::Unsupported(format!(
+            "{}'s lock could not be made: {error}",
+            command.client
+        ))
+    };
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(failed)?;
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+        .map_err(failed)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Err(taken()),
+        Err(std::fs::TryLockError::Error(error)) => Err(failed(error)),
+    }
+}
+
 /// Waits for `threads` to end, `wait` at most.
 fn ended_within(threads: &[JoinHandle<()>], wait: Duration) {
     let deadline = Instant::now() + wait;
@@ -258,6 +292,14 @@ fn run(
     killed: oneshot::Receiver<()>,
 ) {
     let link = Link::new(&agents, &command, id);
+    // Held until this process of the agent is done with.
+    let _held = match held(&command) {
+        Ok(held) => held,
+        Err(error) => {
+            async_io::block_on(crate::turns::refuse(&link, &mut jobs, error));
+            return link.end(|_| true);
+        }
+    };
     let serving = async {
         loop {
             let transport = (agents.connect)(&command);

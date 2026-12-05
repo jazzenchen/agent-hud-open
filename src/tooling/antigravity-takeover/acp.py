@@ -10,7 +10,7 @@ import subprocess
 import threading
 import time
 
-from box import NOTICE, Box, wait
+from box import NOTICE, Box, running, wait
 
 PRIVATE = ("--gemini-dir", "{root}/private", "--app-data-dir", "antigravity-acp")
 
@@ -550,6 +550,171 @@ def reopen():
     return case
 
 
+def own(way):
+    """Two servers on Agent HUD's own application folder, one after the
+    other or at once: what the second does to a turn of the first's.
+    `way` is "killed" (the first is killed in its turn, as when the app
+    is), "killed, then a later message" (the second only opens another
+    session of the folder's), or "both alive"."""
+    case = Case("acp-own-" + way.replace(",", "").replace(" ", "-"))
+    box, facts = case.box, case.facts
+    folder = f"{box.home}/.gemini/antigravity-beside"
+    os.makedirs(folder)
+    shutil.copy(f"{box.cli}/settings.json", folder)
+    arguments = ("--app-data-dir", "antigravity-beside")
+    first = case.server(*arguments)
+    first.initialize()
+    _, other = first.new()
+    first.prompt(other, "an earlier session [mark-e]")
+    first.call("session/close", {"sessionId": other})
+    _, session = first.new()
+    first.begin("session/prompt", {
+        "sessionId": session, "prompt": [{"type": "text", "text": "long job [hold] [mark-a]"}]})
+    wait("the first server's turn", lambda: box.requests("a"))
+    time.sleep(6)
+    if way != "both alive":
+        os.killpg(first.p.pid, signal.SIGKILL)
+        first.p.wait()
+        time.sleep(1)
+    asked = len(box.requests("a"))
+
+    def harm():
+        notices = 0
+        for path in glob.glob(f"{folder}/brain/{session}/.system_generated/messages/*.json"):
+            notices += NOTICE in open(path, errors="replace").read()
+        later = box.requests("a")[asked:]
+        return {"restart notices in the first's session": notices,
+                "model requests for it from the second server": sum(
+                    r["pid"] != first.p.pid for r in later),
+                "of them, with the notice as the newest input": sum(
+                    r["notice"] for r in later if r["pid"] != first.p.pid)}
+
+    second = case.server(*arguments)
+    second.initialize()
+    time.sleep(5)
+    facts["after the second server's initialize"] = harm()
+    if way == "killed, then a later message":
+        second.call("session/resume", {"sessionId": other, "cwd": box.project, "mcpServers": []})
+        time.sleep(5)
+        facts["after its session/resume of another session"] = harm()
+        second.prompt(other, "a later message [mark-l]")
+    else:
+        second.new()
+        time.sleep(5)
+        facts["after its session/new"] = harm()
+    time.sleep(3)
+    open(f"{box.root}/release", "w").close()
+    time.sleep(8)
+    facts["after the held answers came"] = harm()
+    facts["the second's log says"] = sorted({
+        line.split("] ", 1)[-1].strip()[:110]
+        for path in glob.glob(f"{folder}/log/*.log")
+        for line in open(path, errors="replace")
+        if "Resuming" in line or "auto-resume" in line or "leased" in line})[:4]
+    return case
+
+
+def cancel():
+    """What `session/cancel` does: to a turn that waits for the model, to
+    one whose command runs, to a command the turn left in the background,
+    and to a turn another server left when it was killed."""
+    case = Case("acp-cancel")
+    box, facts = case.box, case.facts
+    folder = f"{box.home}/.gemini/antigravity-beside"
+    os.makedirs(folder)
+    shutil.copy(f"{box.cli}/settings.json", folder)
+    arguments = ("--app-data-dir", "antigravity-beside")
+    server = case.server(*arguments)
+    server.initialize()
+
+    def stop(session):
+        server.write({"jsonrpc": "2.0", "method": "session/cancel",
+                      "params": {"sessionId": session}})
+
+    def sleeping(seconds):
+        return len(running(f"sleep {seconds}"))
+
+    # 1. Waiting for the model.
+    _, session = server.new()
+    turn = server.begin("session/prompt", {
+        "sessionId": session, "prompt": [{"type": "text", "text": "go [hold] [mark-k]"}]})
+    wait("the turn", lambda: box.requests("k"))
+    began = time.time()
+    stop(session)
+    answer = server.answer(turn, 20)
+    facts["a turn waiting for the model"] = [outcome(answer), f"{time.time() - began:.1f} s"]
+    again = server.prompt(session, "and now [mark-k2]", 30)
+    facts["the next prompt in that session"] = outcome(again)
+    # 2. A command the turn waits for.
+    _, session = server.new()
+    turn = server.begin("session/prompt", {"sessionId": session, "prompt": [
+        {"type": "text", "text": "go [wait:sleep 41] [mark-w]"}]})
+    wait("the command", lambda: sleeping(41), 30)
+    stop(session)
+    answer = server.answer(turn, 20)
+    time.sleep(2)
+    facts["a turn whose command runs"] = [outcome(answer), {"the command still runs": bool(sleeping(41))}]
+    # 3. A command the turn sent to the background.
+    _, session = server.new()
+    turn = server.begin("session/prompt", {"sessionId": session, "prompt": [
+        {"type": "text", "text": "go [tool:sleep 302] [mark-g]"}]})
+    wait("the background command", lambda: sleeping(302), 30)
+    time.sleep(4)
+    facts["a background command: its turn by then"] = outcome(server.answers.get(turn))
+    stop(session)
+    answer = server.answer(turn, 15)
+    time.sleep(2)
+    facts["a background command, cancelled"] = [
+        outcome(answer), {"the command still runs": bool(sleeping(302))}]
+    # 4. And one closed without a cancel.
+    _, session = server.new()
+    turn = server.begin("session/prompt", {"sessionId": session, "prompt": [
+        {"type": "text", "text": "go [tool:sleep 303] [mark-h]"}]})
+    wait("the other background command", lambda: sleeping(303), 30)
+    server.answer(turn, 12)
+    server.call("session/close", {"sessionId": session}, 10)
+    time.sleep(2)
+    facts["a background command, its session closed"] = {
+        "its turn": outcome(server.answers.get(turn)), "the command still runs": bool(sleeping(303))}
+    # 5. A turn a killed server left, resumed by the next one.
+    _, left = server.new()
+    server.begin("session/prompt", {
+        "sessionId": left, "prompt": [{"type": "text", "text": "long job [hold] [mark-a]"}]})
+    wait("the turn to be left", lambda: box.requests("a"))
+    time.sleep(6)
+    os.killpg(server.p.pid, signal.SIGKILL)
+    time.sleep(1)
+    asked = len(box.requests("a"))
+    server = case.server(*arguments)
+    server.initialize()
+    server.new()
+    time.sleep(4)
+    facts["a left turn: model requests for it after the next server's session/new"] = len(
+        box.requests("a")) - asked
+    stop(left)
+    time.sleep(2)
+    opened = server.call("session/resume", {"sessionId": left, "cwd": box.project,
+                                            "mcpServers": []}, 15)
+    facts["a left turn: session/resume of it"] = "opened" if opened and "result" in opened else outcome(opened)
+    stop(left)
+    time.sleep(2)
+    open(f"{box.root}/release", "w").close()
+    time.sleep(8)
+    steps = [kind for _, kind, _ in box_steps(folder, left)]
+    facts["a left turn: its steps after both cancels and the held answer"] = steps[-5:]
+    facts["a left turn: model requests for it in all"] = len(box.requests("a")) - asked
+    return case
+
+
+def box_steps(folder, conversation):
+    path = f"{folder}/brain/{conversation}/.system_generated/logs/transcript.jsonl"
+    try:
+        return [(s["step_index"], s["type"] + ":" + s.get("status", ""), "") for s in map(
+            json.loads, filter(str.strip, open(path)))]
+    except OSError:
+        return []
+
+
 def environment():
     """Whether GEMINI_HOME or GEMINI_CLI_HOME alone moves its data."""
     case = Case("acp-environment")
@@ -788,7 +953,8 @@ class Helper:
             "arguments": ["acp", "--app-data-dir", "antigravity-agent-hud"],
             "environment": {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
             "stale": {"codes": [], "words": []}, "inUse": {"codes": [], "words": []},
-            "oldest": oldest}
+            "oldest": oldest,
+            "lock": f"{box.home}/.gemini/antigravity-agent-hud/agent-hud.lock"}
         self.p = subprocess.Popen(
             [self.PROGRAM], cwd=box.project, env=box.env, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=open(f"{box.root}/helper-err", "ab"),
@@ -874,10 +1040,26 @@ def helper():
         facts["its request carried the start's turn too"] = bool(carried)
         facts["the conversation is kept in its own folder"] = os.path.isdir(
             f"{own}/brain/{session}")
+    if session:
+        failed = app.ordered("send", session=session, folder=box.project,
+                             text="and fail [fail:403] [mark-x]")
+        facts["a message whose model call fails"] = app.reply(failed)
+        app.idle(session)
+        ends = [e for e in app.events if e["type"] == "ended"]
+        facts["how its turns ended"] = [
+            [e.get("stop"), e.get("error"), (e.get("words") or "").strip()[:70]] for e in ends]
+    # A second helper while the first has the server: the folder's lock.
+    twin = Helper(box)
+    facts["a second helper on the same folder"] = twin.reply(
+        twin.ordered("start", folder=box.project, text="never [mark-t]"))
+    facts["requests with its words"] = len(box.requests("t"))
+    twin.order({"type": "stop"})
     unknown = app.ordered("send", session="00000000-0000-4000-8000-000000000000",
                           folder=box.project, text="hello [mark-u]")
     facts["a message for a session it does not have"] = app.reply(unknown)
     facts["requests with those words"] = len(box.requests("u"))
+    app.order({"type": "stop"})
+    time.sleep(6)
     old = Helper(box, oldest="9.9.9")
     refused = old.ordered("start", folder=box.project, text="never [mark-n]")
     facts["a start, asking for a newer server"] = old.reply(refused)
@@ -888,7 +1070,7 @@ def helper():
     asked = out.ordered("start", folder=box.project, text="never [mark-o]")
     facts["a start, signed out"] = out.reply(asked)
     facts["the victim"] = case.harm()
-    for each in (app, old, out):
+    for each in (old, out):
         each.order({"type": "stop"})
     time.sleep(6)
     facts["agy acp still running after stop"] = len(
@@ -912,6 +1094,9 @@ CASES = {
     "acp-private": [apart, lambda: apart(True)],
     "acp-beside": [beside, lambda: beside(True)],
     "acp-beside-desktop": [beside_desktop, lambda: beside_desktop(True)],
+    "acp-own": [lambda: own("killed"), lambda: own("killed, then a later message"),
+                lambda: own("both alive")],
+    "acp-cancel": [cancel],
     "acp-config": [shared_config],
     "acp-reopen": [reopen],
     "acp-environment": [environment],

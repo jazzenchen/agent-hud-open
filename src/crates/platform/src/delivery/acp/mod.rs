@@ -127,6 +127,7 @@ impl AcpDriver {
             in_use: mark(&acp.in_use),
             oldest: acp.oldest.map(str::to_owned),
             grace_ms: acp.stays.map(|stays| stays.as_millis() as u64),
+            lock: acp.lock.map(|lock| lock(&self.config.home)),
         })
     }
 

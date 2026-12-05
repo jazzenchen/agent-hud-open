@@ -44,6 +44,10 @@ pub struct Acp {
     /// not as long as the others stay (`platform::delivery::acp`). None of
     /// its sessions is open in it meanwhile, and it ends with Agent HUD.
     pub stays: Option<Duration>,
+    /// A file, by the person's home folder, that Agent HUD keeps locked
+    /// while it runs the server, for one whose data folder only one server
+    /// may work in: a second copy of Agent HUD then runs none, and says so.
+    pub lock: Option<fn(&Path) -> PathBuf>,
     /// Which of the programs found by the client's name, in the order they
     /// were found, is its command line; the bytes are a file's first, up to
     /// the limit asked for.
