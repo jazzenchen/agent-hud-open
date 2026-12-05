@@ -1542,6 +1542,8 @@
   "Installed somewhere else? Write the full path to {{program}}:": "¿Instalado en otro sitio? Escribe la ruta completa de {{program}}:",
   "Use this path": "Usar esta ruta",
   "{{path}} did not answer --version, so it may not be {{program}}.": "{{path}} no respondió a --version, así que puede que no sea {{program}}.",
+  "This is {{program}} {{version}}. Agent HUD needs {{needs}} or later. Update it, then choose Check again.": "Esto es {{program}} {{version}}. Agent HUD necesita {{needs}} o posterior. Actualízalo y luego elige Volver a comprobar.",
+  "{{program}} is not signed in. Sign in with it in a terminal, then choose Check again.": "{{program}} no ha iniciado sesión. Inicia sesión con él en una terminal y luego elige Volver a comprobar.",
   "Agent HUD uses only the path you set for {{program}}, and nothing there can be run.": "Agent HUD usa solo la ruta que indicaste para {{program}}, y ahí no hay nada que se pueda ejecutar.",
   "Agent HUD also found {{program}} at {{path}}. To use that one, choose Forget this path.": "Agent HUD también encontró {{program}} en {{path}}. Para usar ese, elige Olvidar esta ruta.",
   "{{provider}} · {{model}}\n{{tokens}} selected tokens\n{{cost}} at API prices": "{{provider}} · {{model}}\n{{tokens}} tokens seleccionados\n{{cost}} a precios de API",

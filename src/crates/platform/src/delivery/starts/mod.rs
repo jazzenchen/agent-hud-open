@@ -49,6 +49,9 @@ pub struct StartConfig {
     pub home: PathBuf,
     pub claude_config: PathBuf,
     pub codex_data: PathBuf,
+    /// Claude Code's and Codex's command lines when they are fixed, as in
+    /// tests; None, as [`StartConfig::find`] leaves them, has each looked
+    /// for at each use ([`StartConfig::claude`], [`StartConfig::codex`]).
     pub claude_executable: Option<PathBuf>,
     pub codex_executable: Option<PathBuf>,
     /// Antigravity's command line when it is fixed, as in tests; None, as
@@ -77,10 +80,19 @@ impl StartConfig {
             applications: self.codex_applications(),
         })
     }
-    /// Codex's command line now: the one found at launch while it is still
-    /// there, else looked for again, so one an update moved (a Windows Store
-    /// package's folder names its version) or one installed later is found
-    /// without a restart (agent-hud-open#231).
+    /// Claude Code's command line now, as the install record has it: the
+    /// path set in Settings, else looked for at this use. A fixed one, as
+    /// tests give, is the only one; an empty fixed path says there is none.
+    pub fn claude(&self) -> Option<PathBuf> {
+        match &self.claude_executable {
+            Some(fixed) => (!fixed.as_os_str().is_empty()).then(|| fixed.clone()),
+            None => crate::os::find_engine(&self.home, &client_environment(self), "claude"),
+        }
+    }
+    /// Codex's command line now, looked for at this use, so the path set in
+    /// Settings, one an update moved (a Windows Store package's folder names
+    /// its version) or one installed later is found without a restart
+    /// (agent-hud-open#231). A fixed one is taken while it is still there.
     pub fn codex(&self) -> Option<PathBuf> {
         crate::os::follow_engine(self.codex_executable.as_deref(), || {
             crate::os::find_engine(&self.home, &client_environment(self), "codex")
@@ -212,7 +224,7 @@ impl SessionStarts {
     }
     fn executable(&self, provider: Provider) -> Option<PathBuf> {
         match provider {
-            Provider::Claude => self.config.claude_executable.clone(),
+            Provider::Claude => self.config.claude(),
             Provider::Codex => self.config.codex(),
             Provider::Antigravity => self.config.antigravity_executable.clone(),
             Provider::DeepSeek

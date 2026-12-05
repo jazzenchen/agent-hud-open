@@ -1507,6 +1507,8 @@
   "Installed somewhere else? Write the full path to {{program}}:": "Başka bir yere mi kurulu? {{program}} programının tam yolunu yazın:",
   "Use this path": "Bu yolu kullan",
   "{{path}} did not answer --version, so it may not be {{program}}.": "{{path}}, --version isteğine yanıt vermedi; {{program}} olmayabilir.",
+  "This is {{program}} {{version}}. Agent HUD needs {{needs}} or later. Update it, then choose Check again.": "Bu {{program}} {{version}}. Agent HUD için {{needs}} veya sonrası gerekir. Güncelleyin, sonra Yeniden denetle'yi seçin.",
+  "{{program}} is not signed in. Sign in with it in a terminal, then choose Check again.": "{{program}} oturum açmamış. Bir terminalde onunla oturum açın, sonra Yeniden denetle'yi seçin.",
   "Agent HUD uses only the path you set for {{program}}, and nothing there can be run.": "Agent HUD yalnızca {{program}} için belirlediğiniz yolu kullanır ve orada çalıştırılabilecek bir şey yok.",
   "Agent HUD also found {{program}} at {{path}}. To use that one, choose Forget this path.": "Agent HUD, {{program}} programını {{path}} konumunda da buldu. Onu kullanmak için Bu yolu unut'u seçin.",
   "{{provider}} · {{model}}\n{{tokens}} selected tokens\n{{cost}} at API prices": "{{provider}} · {{model}}\n{{tokens}} seçili token\nAPI fiyatlarıyla {{cost}}",

@@ -15,12 +15,14 @@ mod git;
 pub(crate) use git::git_command;
 mod app_cookies;
 mod apps;
+mod engines;
 mod launch_services;
 mod legacy_history;
 mod process;
 mod secrets;
 pub(crate) use app_cookies::{app_cookie, app_secret, unseal_safe_storage};
 pub(crate) use apps::{activate_app, app_running, launch_app, ACTIVATES_APPS};
+pub(crate) use engines::engine_places;
 pub use launch_services::registered_applications;
 pub(crate) use launch_services::{default_browser, registered_bundle, registered_url};
 pub(crate) use process::{
@@ -125,115 +127,6 @@ pub(crate) fn engine_executable(path: &Path) -> bool {
 pub(crate) fn configure_command(_command: &mut Command) {}
 pub(crate) fn spawn(command: &mut Command) -> std::io::Result<std::process::Child> {
     command.spawn()
-}
-pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
-    let mut paths = Vec::new();
-    if name == "kimi" {
-        paths.push(super::unix::kimi_code(home, env));
-    }
-    // WorkBuddy's key is read only by the WorkBuddy app itself, never by
-    // whatever else on PATH carries the name.
-    if name == "workbuddy-app" {
-        let mut apps: Vec<PathBuf> = [PathBuf::from("/Applications"), home.join("Applications")]
-            .into_iter()
-            .map(|root| root.join("WorkBuddy.app"))
-            .collect();
-        if !apps.iter().any(|app| app.is_dir()) {
-            apps.extend(registered_applications("com.tencent.workbuddy.mac"));
-        }
-        for app in apps {
-            let plist =
-                std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap_or_default();
-            if !plist.contains("com.workbuddy.workbuddy-ai") {
-                paths.push(app.join("Contents/MacOS/Electron"));
-                paths.push(app.join("Contents/MacOS/WorkBuddy"));
-            }
-        }
-        return paths;
-    }
-    if name == "codex" {
-        let engines = |app: PathBuf| {
-            [
-                "Contents/Resources/codex-cli/bin/codex",
-                "Contents/Resources/codex",
-            ]
-            .map(|tail| app.join(tail))
-        };
-        for root in [PathBuf::from("/Applications"), home.join("Applications")] {
-            for app in ["Codex.app", "ChatGPT.app"] {
-                paths.extend(engines(root.join(app)));
-            }
-        }
-        // Then the app wherever Launch Services finds it, as when it was
-        // renamed or installed elsewhere (agent-hud-native-open CodexLocator); asked
-        // only when no app sits under a known name.
-        if !paths.iter().any(|path| super::unix::executable(path)) {
-            for app in registered_applications("com.openai.codex") {
-                paths.extend(engines(app));
-            }
-        }
-    }
-    paths.extend([
-        home.join(".local/bin").join(name),
-        home.join(".bun/bin").join(name),
-        home.join(".claude/local").join(name),
-        PathBuf::from("/opt/homebrew/bin").join(name),
-        PathBuf::from("/usr/local/bin").join(name),
-    ]);
-    if name == "claude" {
-        paths.extend(super::unix::newest(
-            &home.join(".local/share/claude/versions"),
-        ));
-    }
-    paths.extend(path_entries(env).into_iter().map(|dir| dir.join(name)));
-    if name == "opencode" {
-        // OpenCode's install script's folder, then the copy of the command
-        // line its desktop app carries: `Resources/opencode-cli` in the
-        // Electron app, `MacOS/opencode-cli` in the earlier Tauri one.
-        paths.push(home.join(".opencode/bin/opencode"));
-        for root in [PathBuf::from("/Applications"), home.join("Applications")] {
-            for app in ["OpenCode.app", "OpenCode Beta.app"] {
-                let app = root.join(app).join("Contents");
-                paths.push(app.join("Resources/opencode-cli"));
-                paths.push(app.join("MacOS/opencode-cli"));
-            }
-        }
-    }
-    if matches!(name, "agy" | "antigravity") {
-        paths.push(home.join(".antigravity/antigravity/bin").join(name));
-        let bundled = |app: PathBuf| {
-            [
-                "Contents/Resources/app/bin/agy",
-                "Contents/Resources/app/bin/antigravity",
-                "Contents/Resources/bin/agy",
-                // Gemini.app (Antigravity 2.0 Desktop) keeps its own copy here.
-                "Contents/Helpers/agy",
-            ]
-            .map(|tail| app.join(tail))
-        };
-        for root in [PathBuf::from("/Applications"), home.join("Applications")] {
-            for app in ["Antigravity.app", "Antigravity IDE.app", "Gemini.app"] {
-                paths.extend(bundled(root.join(app)));
-            }
-        }
-        if !paths.iter().any(|path| super::unix::executable(path)) {
-            for id in ["com.google.antigravity", "com.google.GeminiMacOS"] {
-                for app in registered_applications(id) {
-                    paths.extend(bundled(app));
-                }
-            }
-        }
-    }
-    if name == "claude" {
-        for version in
-            super::unix::newest(&home.join("Library/Application Support/Claude/claude-code"))
-        {
-            for build in super::unix::newest(&version) {
-                paths.push(build.join("claude.app/Contents/MacOS/claude"));
-            }
-        }
-    }
-    paths
 }
 pub(crate) fn engine_path(home: &Path, env: &Environment) -> String {
     let mut dirs = vec![

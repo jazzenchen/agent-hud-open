@@ -1476,6 +1476,8 @@
   "Installed somewhere else? Write the full path to {{program}}:": "다른 곳에 설치했나요? {{program}}의 전체 경로를 적어 주세요:",
   "Use this path": "이 경로 사용",
   "{{path}} did not answer --version, so it may not be {{program}}.": "{{path}}이(가) --version에 응답하지 않았습니다. {{program}}이(가) 아닐 수 있습니다.",
+  "This is {{program}} {{version}}. Agent HUD needs {{needs}} or later. Update it, then choose Check again.": "{{program}} {{version}}입니다. Agent HUD에는 {{needs}} 이상이 필요합니다. 업데이트한 뒤 “다시 확인”을 선택하세요.",
+  "{{program}} is not signed in. Sign in with it in a terminal, then choose Check again.": "{{program}}에 로그인되어 있지 않습니다. 터미널에서 로그인한 뒤 “다시 확인”을 선택하세요.",
   "Agent HUD uses only the path you set for {{program}}, and nothing there can be run.": "Agent HUD는 {{program}}에 지정한 경로만 사용하는데, 그곳에는 실행할 수 있는 것이 없습니다.",
   "Agent HUD also found {{program}} at {{path}}. To use that one, choose Forget this path.": "Agent HUD가 {{path}}에서도 {{program}}을(를) 찾았습니다. 그것을 쓰려면 “이 경로 사용 안 함”을 선택하세요.",
   "{{provider}} · {{model}}\n{{tokens}} selected tokens\n{{cost}} at API prices": "{{provider}} · {{model}}\n선택한 토큰 {{tokens}}\nAPI 가격 기준 {{cost}}",

@@ -55,6 +55,20 @@ export function RouteProgram({
           "{{path}} did not answer --version, so it may not be {{program}}.",
           values,
         );
+      case "oldVersion":
+        return t(
+          "This is {{program}} {{version}}. Agent HUD needs {{needs}} or later. Update it, then choose Check again.",
+          {
+            program: found.name,
+            version: found.version ?? "",
+            needs: found.needs ?? "",
+          },
+        );
+      case "signedOut":
+        return t(
+          "{{program}} is not signed in. Sign in with it in a terminal, then choose Check again.",
+          values,
+        );
       default:
         return null;
     }
@@ -89,6 +103,19 @@ export function RouteProgram({
         })}
         {found.problemKind && <p>{problem(found)}</p>}
         {elsewhere(found)}
+      </Notice>
+    ) : found.problemKind ? (
+      // Found by the lookup, with a reminder about the program itself: too
+      // old a version, or not signed in.
+      <Notice
+        tone="warning"
+        action={
+          <SmallButton disabled={pending} onClick={checkAgain}>
+            {t("Check again")}
+          </SmallButton>
+        }
+      >
+        {problem(found)}
       </Notice>
     ) : null;
   const value = written ?? found.written ?? "";
@@ -135,13 +162,9 @@ export function RouteProgram({
         </details>
       )}
       {client && (
-        <form
-          className="agents-route-path"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save(client, value.trim() || null);
-          }}
-        >
+        // No form: a button in one also submits it, so Forget this path
+        // would save the old path again right after clearing it.
+        <div className="agents-route-path">
           <label>
             {t(
               "Installed somewhere else? Write the full path to {{program}}:",
@@ -155,6 +178,10 @@ export function RouteProgram({
               autoCorrect="off"
               disabled={pending}
               onChange={(event) => setWritten(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !pending)
+                  save(client, value.trim() || null);
+              }}
             />
           </label>
           <SmallButton
@@ -168,7 +195,7 @@ export function RouteProgram({
               {t("Forget this path")}
             </SmallButton>
           )}
-        </form>
+        </div>
       )}
     </Notice>
   );

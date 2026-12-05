@@ -197,22 +197,36 @@ fn claude_local_versions(root: &Path) -> Vec<PathBuf> {
     found.into_iter().map(|(_, path)| path).collect()
 }
 
+#[cfg(test)]
 pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> Vec<PathBuf> {
+    engine_places(home, env, name).0
+}
+
+/// Where a client's command line may be, in the order taken, and which of
+/// those are copies an app carries inside itself: known here, where each is
+/// listed, not read off the path.
+pub(crate) fn engine_places(
+    home: &Path,
+    env: &Environment,
+    name: &str,
+) -> (Vec<PathBuf>, Vec<PathBuf>) {
     if name == "workbuddy-app" {
         // Only WorkBuddy's own install, never whatever else carries the name.
         let pf86 =
             variable(env, "ProgramFiles(x86)").unwrap_or_else(|| "C:/Program Files (x86)".into());
-        return vec![
+        let app = vec![
             local_app(home, env).join("Programs/WorkBuddy/WorkBuddy.exe"),
             program_files(env).join("WorkBuddy/WorkBuddy.exe"),
             pf86.join("WorkBuddy/WorkBuddy.exe"),
         ];
+        return (app.clone(), app);
     }
     let mut paths = if name == "codex" {
         super::codex::installation(home, env).engines
     } else {
         Vec::new()
     };
+    let mut carried = paths.clone();
     let mut dirs = vec![
         home.join(".local/bin"),
         home.join(".bun/bin"),
@@ -242,14 +256,18 @@ pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> V
             paths.extend(claude_local_versions(
                 &home.join(".local/share/claude/versions"),
             ));
-            paths.extend(super::claude::engines(home, env));
+            let app = super::claude::engines(home, env);
+            carried.extend(app.iter().cloned());
+            paths.extend(app);
         }
         "codex" => paths.push(home.join(".codex/.sandbox-bin/codex.exe")),
         // OpenCode's install script's folder, then the copy its desktop app
         // carries (installed for the user under `Programs\OpenCode`).
         "opencode" => {
             paths.push(home.join(".opencode/bin/opencode.exe"));
-            paths.push(local_app(home, env).join("Programs/OpenCode/resources/opencode-cli.exe"));
+            let app = local_app(home, env).join("Programs/OpenCode/resources/opencode-cli.exe");
+            carried.push(app.clone());
+            paths.push(app);
         }
         _ => {}
     }
@@ -262,7 +280,7 @@ pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> V
     // A script host is never the client itself, whichever way it was found.
     paths.retain(|path| !script_host(path));
     dedup_paths(&mut paths);
-    paths
+    (paths, carried)
 }
 
 pub(crate) fn engine_path(home: &Path, env: &Environment) -> String {

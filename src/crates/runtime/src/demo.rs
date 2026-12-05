@@ -72,6 +72,7 @@ impl Runtime {
             core,
             platform,
             discover_host: false,
+            path_reads: 0,
             changes: FileChanges::new(&[]),
             accounts: None,
             legacy_database: None,

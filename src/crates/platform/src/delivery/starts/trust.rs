@@ -21,7 +21,7 @@ impl SessionStarts {
     /// Code is not installed or set up, and settings that do not read as JSON
     /// are left alone.
     pub fn trust_task_folder(&self) -> Result<()> {
-        if self.config.claude_executable.is_none() {
+        if self.config.claude().is_none() {
             return Ok(());
         }
         let root = self.config.task_root.join("claude");

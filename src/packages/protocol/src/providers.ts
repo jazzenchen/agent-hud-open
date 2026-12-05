@@ -116,7 +116,11 @@ export interface AgentRouteProgram {
     | "notProgram"
     | "otherProgram"
     | "noVersion"
+    | "oldVersion"
+    | "signedOut"
     | null;
+  /** With `oldVersion`: the oldest version that works. */
+  needs?: string | null;
   /** With a path set: what Agent HUD finds without it, never used in its
    * place. */
   elsewhere?: string | null;

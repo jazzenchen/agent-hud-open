@@ -7,7 +7,7 @@
 //! the program a start, a quota read or a route runs (`os::find_engines`),
 //! and the host's Claude Code plugin and HUD tools setup
 //! (`client_program`). Each host's own list of places stays in `os`
-//! (`engine_candidates`, `executable_dirs`, `application_installed`); this
+//! (`engine_places`, `executable_dirs`, `application_installed`); this
 //! module adds the path the person wrote in Settings, the copies editors'
 //! extensions carry, and the `PATH` the person's shell has now.
 //!
@@ -29,13 +29,16 @@ use std::path::{Path, PathBuf};
 mod applications;
 mod extensions;
 mod programs;
+mod reminders;
 mod versions;
 
 pub use applications::{
     application, application_given, client_application, set_application_paths, Application,
 };
+pub use programs::shell_path_reads;
 pub use programs::{programs, programs_given, set_program_paths};
-pub use versions::version;
+pub use reminders::{need_version, set_signed_out};
+pub use versions::{older, version, version_numbers};
 
 use applications::{application_version, IDES};
 
@@ -78,11 +81,13 @@ pub struct Install {
     pub version: Option<String>,
     /// Every place looked at, in order: what "not found" stands on.
     pub looked: Vec<PathBuf>,
-    /// What to remind the person of about the path they set in Settings, in
+    /// What to remind the person of about this end ([`Problem`]), in
     /// English, and which reminder it is, for a window to say in its own
-    /// language. The path stays the one used.
+    /// language. A path set in Settings stays the one used.
     pub problem: Option<String>,
     pub problem_kind: Option<Problem>,
+    /// With `OldVersion`: the oldest version that works.
+    pub needs: Option<String>,
     /// The path set in Settings for this end.
     pub written: Option<PathBuf>,
     /// With a path set: what the lookup finds without it, and where that
@@ -91,8 +96,10 @@ pub struct Install {
     pub elsewhere_source: Option<Source>,
 }
 
-/// What a check of a path set in Settings found. `NotFullPath`, `Missing`
-/// and `Folder` leave nothing to run; with the rest the path is still run.
+/// What a check found, as a reminder. The first six are about a path set in
+/// Settings: `NotFullPath`, `Missing` and `Folder` leave nothing to run, and
+/// with the rest the path is still run. `OldVersion` and `SignedOut` are
+/// about the program found, however it was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Problem {
@@ -109,6 +116,11 @@ pub enum Problem {
     /// It did not answer `--version` with a version, so it may not be the
     /// program.
     NoVersion,
+    /// Its version is older than what uses it needs ([`need_version`]).
+    OldVersion,
+    /// The client's own account reading says it is not signed in
+    /// ([`set_signed_out`]).
+    SignedOut,
 }
 
 impl Problem {
@@ -219,6 +231,7 @@ pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
                 looked: app.looked,
                 problem_kind: app.problem.as_ref().map(|(kind, _)| *kind),
                 problem: app.problem.map(|(_, text)| text),
+                needs: None,
                 written: app.written,
                 elsewhere_source: app.elsewhere.as_ref().map(|_| Source::App),
                 elsewhere: app.elsewhere,
@@ -246,6 +259,7 @@ pub fn command_line(
         looked: Vec::new(),
         problem: None,
         problem_kind: None,
+        needs: None,
         written: None,
         elsewhere: None,
         elsewhere_source: None,
@@ -265,21 +279,9 @@ pub fn command_line(
         if let Some(found) = look.found.into_iter().next() {
             install.found = true;
             install.version = with_version.then(|| version(&found.path)).flatten();
-            // A set path that prints no version may be another program:
-            // said, and still the one used.
-            if with_version
-                && found.source == Source::Manual
-                && install.version.is_none()
-                && install.problem.is_none()
-            {
-                install.problem_kind = Some(Problem::NoVersion);
-                install.problem = Some(format!(
-                    "{} did not answer --version, so it may not be {name}.",
-                    found.path.display()
-                ));
-            }
             install.path = Some(found.path);
             install.source = Some(found.source);
+            reminders::remind(&mut install, name, with_version);
             break;
         }
     }

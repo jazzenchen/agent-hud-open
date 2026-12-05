@@ -61,7 +61,7 @@ impl SessionStarts {
         if !self.desktop(Provider::Claude) {
             return HandoffCheck::Drop("The Claude desktop app is no longer installed".into());
         }
-        if self.config.claude_executable.is_none() {
+        if self.config.claude().is_none() {
             return HandoffCheck::Drop("Claude Code's command line was not found".into());
         }
         let mut idle = false;
@@ -130,8 +130,7 @@ impl ClaudeMove {
     pub fn run(&self, receipt: &mut StartReceipt) -> Result<()> {
         let executable = self
             .config
-            .claude_executable
-            .as_ref()
+            .claude()
             .ok_or_else(|| Failure::Unavailable("Claude Code executable".into()))?;
         let job = receipt
             .job_id
@@ -146,7 +145,7 @@ impl ClaudeMove {
         // A job that stopped already answers with an error; the wait decides.
         let output = self.runner.run(&plan(
             &self.config,
-            executable,
+            &executable,
             vec!["stop".into(), job],
             None,
             30,

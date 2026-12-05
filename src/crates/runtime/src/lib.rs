@@ -56,6 +56,9 @@ pub struct Runtime {
     core: AgentHudCore,
     platform: NativePlatform,
     discover_host: bool,
+    /// The count of shell `PATH` reads the client list was last made with
+    /// (`installs::shell_path_reads`).
+    path_reads: u64,
     changes: FileChanges,
     accounts: Option<AccountService>,
     legacy_database: Option<PathBuf>,
@@ -133,6 +136,7 @@ impl Runtime {
             core,
             platform,
             discover_host: true,
+            path_reads: installs::shell_path_reads(),
             changes,
             accounts,
             legacy_database,
@@ -157,6 +161,7 @@ impl Runtime {
             core,
             platform,
             discover_host: false,
+            path_reads: 0,
             changes,
             accounts: None,
             legacy_database: None,

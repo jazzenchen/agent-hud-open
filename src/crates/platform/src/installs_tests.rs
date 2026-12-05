@@ -225,36 +225,87 @@ fn the_ides_launcher_named_agy_is_never_the_command_line() {
     assert!(sources(&look).contains(&(cli, Source::Path)));
 }
 
+/// A source is the step that found the program: a copy the host lists as
+/// an app's own, else a folder on PATH, else a known folder. A command line
+/// installed under `/opt` or `/usr/lib` is not an app's because of where it
+/// is.
 #[test]
-fn a_source_is_read_from_the_path() {
+fn a_source_is_the_step_that_found_the_program() {
     let temp = tempfile::tempdir().unwrap();
-    let dirs = [temp.path().join(".local/bin")];
-    let source = |path: &str| source_of(Path::new(path), &dirs);
-    assert_eq!(source_of(&dirs[0].join("claude"), &dirs), Source::Path);
-    assert_eq!(
-        source_of(&temp.path().join(".bun/bin/codex"), &dirs),
-        Source::Folder
-    );
-    assert_eq!(source("/opt/homebrew/bin/agy"), Source::Folder);
-    assert_eq!(
-        source("/Users/a/Library/Application Support/Claude/claude-code/2.1.335/b86f/claude.app/Contents/MacOS/claude"),
-        Source::App
-    );
-    assert_eq!(
-        source("/Applications/Codex.app/Contents/Resources/codex"),
-        Source::App
-    );
-    assert_eq!(
-        source(r"C:\Users\a\AppData\Local\Programs\OpenCode\resources\opencode-cli.exe"),
-        Source::App
-    );
-    assert_eq!(
-        source(
-            r"C:\Users\a\AppData\Local\Packages\OpenAI.Codex_x\LocalCache\Local\agy\bin\agy.exe"
-        ),
-        Source::Folder
-    );
-    assert_eq!(source("/opt/workbuddy/workbuddy"), Source::App);
+    let dirs = [temp.path().join("usr/lib/tool/bin")];
+    let carried = [temp.path().join("Probe.app/Contents/Resources/probe")];
+    let source = |path: PathBuf| source_of(&path, &dirs, &carried);
+    assert_eq!(source(dirs[0].join("probe")), Source::Path);
+    assert_eq!(source(temp.path().join("opt/tool/probe")), Source::Folder);
+    assert_eq!(source(carried[0].clone()), Source::App);
+    // Not an app's by the look of its path.
+    let alike = temp.path().join("Other.app/Contents/Resources/probe");
+    assert_eq!(source(alike), Source::Folder);
+}
+
+/// A program set for agy under another name is not known to be the IDE's
+/// launcher, so it is not called that; a script under the name is.
+#[test]
+fn a_set_agy_is_called_the_launcher_only_when_it_is_one() {
+    let (temp, home, env) = fixture();
+    let renamed = program(&temp.path().join("tools"), "antigravity-cli-1.5");
+    let given = |manual: &Path| Given {
+        manual: Some(manual.to_path_buf()),
+        ..Given::default()
+    };
+    let look = programs_given(&home, &env, "agy", &given(&renamed));
+    assert!(look.problem.is_none(), "{:?}", look.problem);
+    assert_eq!(look.paths(), std::slice::from_ref(&renamed));
+    let launcher = os::stand_in_launcher(&on_path(&temp), "agy").unwrap();
+    let look = programs_given(&home, &env, "agy", &given(&launcher));
+    assert_eq!(look.problem.unwrap().0, Problem::OtherProgram);
+}
+
+/// Too old a version and a signed-out client are reminders on a found
+/// command line, each from what was handed in: no number and no sign-in
+/// state is guessed here.
+#[test]
+fn an_old_version_and_a_signed_out_client_are_reminded_of() {
+    assert!(older("1.5.21", "1.5.22") && older("1.4", "1.5.22"));
+    assert!(!older("1.5.22", "1.5.22") && !older("1.5.24", "1.5.22"));
+    assert!(!older("1.10.0", "1.9.9") && !older("v1.5.22-beta.1", "1.5.22"));
+    assert!(!older("unknown", "1.5.22") && !older("1.5.21", ""));
+    let found = |client: &str, version: Option<&str>| Install {
+        client: client.into(),
+        surface: Surface::Cli,
+        found: true,
+        path: Some(PathBuf::from("zzold")),
+        source: Some(Source::Path),
+        version: version.map(str::to_owned),
+        looked: Vec::new(),
+        problem: None,
+        problem_kind: None,
+        needs: None,
+        written: None,
+        elsewhere: None,
+        elsewhere_source: None,
+    };
+    let mut install = found("zz-client", Some("1.5.21"));
+    reminders::remind(&mut install, "zzold", true);
+    assert!(install.problem_kind.is_none());
+    need_version("zzold", "1.5.22");
+    reminders::remind(&mut install, "zzold", true);
+    assert_eq!(install.problem_kind, Some(Problem::OldVersion));
+    assert_eq!(install.needs.as_deref(), Some("1.5.22"));
+    let mut install = found("zz-client", Some("1.5.24"));
+    reminders::remind(&mut install, "zzold", true);
+    assert!(install.problem_kind.is_none());
+    // No version read is not an old one, and a found program that was not
+    // set by hand is not doubted for it.
+    let mut install = found("zz-client", None);
+    reminders::remind(&mut install, "zzold", true);
+    assert!(install.problem_kind.is_none());
+    set_signed_out(["zz-client".to_owned()]);
+    reminders::remind(&mut install, "zzold", false);
+    assert_eq!(install.problem_kind, Some(Problem::SignedOut));
+    let mut other = found("zz-other", None);
+    reminders::remind(&mut other, "zzold", false);
+    assert!(other.problem_kind.is_none());
 }
 
 #[test]

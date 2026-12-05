@@ -86,7 +86,9 @@ fn with_parents<T>(
             agent
                 .program
                 .zip(home)
-                .map(|(program, home)| crate::os::engine_candidates(home, env, program))
+                // Every place the install record looks, the path set in
+                // Settings among them.
+                .map(|(program, home)| crate::installs::programs(home, env, program).looked)
                 .unwrap_or_default()
                 .into_iter()
                 .filter_map(|path| path.canonicalize().ok())
