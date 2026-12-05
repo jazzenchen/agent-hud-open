@@ -126,6 +126,23 @@ impl Acp {
         sent.map(drop)
     }
 
+    /// `text` as a second prompt into the turn Agent HUD sent that runs in
+    /// `session`. Returns once the agent took it.
+    pub(crate) fn steer(
+        &self,
+        command: &AgentCommand,
+        session: &str,
+        text: &str,
+    ) -> Result<(), AcpError> {
+        let sent = self.client.order(|id| Order::Steer {
+            id,
+            command: command.clone(),
+            session: session.into(),
+            text: text.into(),
+        });
+        sent.map(drop)
+    }
+
     /// Has `command`'s agent stop the turn an earlier run left in `session`:
     /// it is opened in `folder`, cancelled and closed.
     pub(crate) fn halt(

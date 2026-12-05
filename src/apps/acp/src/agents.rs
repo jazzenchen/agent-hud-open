@@ -57,6 +57,13 @@ pub enum Job {
         folder: PathBuf,
         reply: Reply,
     },
+    /// `text` as a second prompt into the turn that runs in this open
+    /// session; replied to once the agent took it.
+    Steer {
+        session: String,
+        text: String,
+        reply: Reply,
+    },
     /// Stop the turn that runs in this session.
     Cancel(String),
     /// Close these sessions and end the connection: the helper exits.
@@ -90,13 +97,17 @@ pub struct State {
 /// A running agent process.
 pub struct Process {
     pub id: u64,
-    jobs: mpsc::UnboundedSender<Job>,
+    pub(crate) jobs: mpsc::UnboundedSender<Job>,
     thread: JoinHandle<()>,
     /// Ends its connection at once, which kills the process.
     kill: oneshot::Sender<()>,
     /// The sessions with an order under way, by id, and whether its words
     /// have left, so that a turn runs there.
     pub turns: HashMap<String, bool>,
+    /// The sessions a second prompt went into, each with how many of those
+    /// have not ended: the order whose turn ends while one is under way
+    /// leaves the session open for it.
+    pub steers: HashMap<String, usize>,
     /// `Start`s whose session the agent has not made yet.
     pub starting: usize,
     /// Counts the orders done with, so a grace period knows whether another
@@ -203,6 +214,7 @@ impl Agents {
                 thread: std::thread::spawn(move || run(agents, command, id, inbox, killed)),
                 kill,
                 turns: HashMap::new(),
+                steers: HashMap::new(),
                 starting: 0,
                 rests: 0,
             }
@@ -299,7 +311,11 @@ fn run(
     };
     let reason = AcpError::Failed(format!("{}: {error}", command.client));
     while let Ok(job) = jobs.try_recv() {
-        if let Job::Start { reply, .. } | Job::Send { reply, .. } | Job::Halt { reply, .. } = job {
+        if let Job::Start { reply, .. }
+        | Job::Send { reply, .. }
+        | Job::Steer { reply, .. }
+        | Job::Halt { reply, .. } = job
+        {
             reply.send(Err(reason.clone()));
         }
     }

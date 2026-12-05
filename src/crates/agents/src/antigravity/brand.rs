@@ -46,11 +46,12 @@ pub static AGENTS: Switch = Switch {
 };
 
 /// `agy acp`: sessions Agent HUD starts with it, messages to them, their
-/// permission requests, and stopping their turn. A server older than the
+/// permission requests, a message into their turn in progress (a second
+/// prompt, which the server goes on with), and stopping their turn. A server older than the
 /// oldest measured is refused.
 static ACP: Way = Way::new(
     Means::Acp,
-    &[TurnEnd, Idle, Start, Answer, Stop, StartModel],
+    &[TurnEnd, Idle, Start, Steer, Answer, Stop, StartModel],
 )
 .from_version(super::acp::OLDEST)
 .own_sessions()

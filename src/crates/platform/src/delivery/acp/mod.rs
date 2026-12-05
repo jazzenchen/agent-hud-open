@@ -11,6 +11,7 @@ mod left;
 mod own;
 mod queue;
 mod server;
+mod steer;
 #[cfg(test)]
 mod tests;
 mod wake;
@@ -195,6 +196,21 @@ impl AcpDriver {
         no_command(text)?;
         let session = (acp.server_session)(session);
         let sent = self.acp.send(&command, session, folder, text);
+        sent.map_err(|error| self.told(provider, error))
+    }
+
+    /// `text` into the turn Agent HUD sent that runs in the HUD's session
+    /// `session`, as a second prompt.
+    pub(crate) fn steer(
+        &self,
+        provider: Provider,
+        session: &str,
+        text: &str,
+    ) -> Result<(), AcpError> {
+        let (acp, command) = self.installed(provider)?;
+        no_command(text)?;
+        let session = (acp.server_session)(session);
+        let sent = self.acp.steer(&command, session, text);
         sent.map_err(|error| self.told(provider, error))
     }
 
