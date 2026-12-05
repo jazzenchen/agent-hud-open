@@ -119,8 +119,11 @@ impl SessionStarts {
     }
     /// The permission levels a new session of `provider` started this way
     /// may name, by the client's own names. Claude Code's `--permission-mode`
-    /// holds for its background job, and only while it stays one: the
-    /// desktop app runs a session it takes in in its own. Codex's shared
+    /// holds for its background job and after the desktop app takes the
+    /// session in: the app keeps the mode the session recorded (tried with
+    /// Claude Code 2.1.335 and the app on 2026-12-06: a job started in
+    /// `default` ran its turn in the app in `default`, one started with no
+    /// mode ran there in `auto`, Claude Code's own default). Codex's shared
     /// daemon takes an approval policy and sandbox with `thread/start`; its
     /// desktop app runs the first message in the app's own. Kimi Code's ACP
     /// server takes a mode before the first prompt. Levels that ask for
@@ -132,7 +135,7 @@ impl SessionStarts {
             name: name.into(),
         };
         match provider {
-            Provider::Claude if !desktop => vec![
+            Provider::Claude => vec![
                 level("default", "Ask before edits"),
                 level("acceptEdits", "Accept edits"),
                 level("plan", "Plan mode"),
