@@ -70,10 +70,12 @@ impl Messaging {
         json!({"sessions":rows,"startFolders":starts,"passLimit":self.preferences.limit,"sendsAs":if self.preferences.as_user {"user"} else {"labelled"}})
     }
 
-    /// Whether `client` takes a message into a turn in progress at all
-    /// (`Provider::takes_steer`).
-    pub(crate) fn takes_steer(&self, client: &str, _id: &str) -> bool {
-        Provider::parse(client).is_some_and(Provider::takes_steer)
+    /// Whether `client` takes a message into a turn in progress of session
+    /// `id` at all (`Provider::takes_steer`). A session of Agent HUD's own
+    /// agy server takes none yet (`antigravity::brand`).
+    pub(crate) fn takes_steer(&self, client: &str, id: &str) -> bool {
+        let own_agy = client == "antigravity" && self.clients.to_server(Provider::Antigravity, id);
+        !own_agy && Provider::parse(client).is_some_and(Provider::takes_steer)
     }
 
     /// Whether a message sent with `delivery: steer` would go into a turn of
