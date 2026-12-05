@@ -72,6 +72,31 @@ impl AcpDriver {
         }
     }
 
+    /// The command line the person named for `provider` themself. It is
+    /// run as it is: nothing is looked for, and it is not asked whether it
+    /// is the client's own (`agents::acp::Acp::command_line`), which is for
+    /// what Agent HUD finds by name. Whoever takes the path tells the
+    /// person what it looks like. Today only Antigravity's can be named: in
+    /// the start configuration, and by the path the person set for it in
+    /// Settings, which the install record gives as its one copy
+    /// (`installs::Source::Manual`).
+    pub(super) fn named(&self, provider: Provider) -> Option<PathBuf> {
+        if provider != Provider::Antigravity {
+            return None;
+        }
+        let set = || {
+            use crate::installs::{programs, Source};
+            let env = std::env::vars().collect();
+            let program = agent_hud_agents::antigravity::process::PROGRAM;
+            let found = programs(&self.config.home, &env, program).found;
+            let first = found.into_iter().next();
+            first
+                .filter(|one| one.source == Source::Manual)
+                .map(|one| one.path)
+        };
+        self.config.antigravity_executable.clone().or_else(set)
+    }
+
     /// Whether Agent HUD started `session`, as the HUD names it, through
     /// `provider`'s server.
     pub(crate) fn is_own(&self, provider: Provider, session: &str) -> bool {

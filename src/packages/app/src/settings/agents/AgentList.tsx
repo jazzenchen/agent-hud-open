@@ -129,7 +129,6 @@ export function AgentList({
         key={item.id}
         icon={<AgentLogo source={item.id} size={18} />}
         title={name(item, apart)}
-        muted={!item.enabled}
         subtitle={clientsLine(t, item)}
         detail={
           issue && (

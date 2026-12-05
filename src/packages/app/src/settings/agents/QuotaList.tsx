@@ -19,11 +19,13 @@ import { ExpandButton } from "../SettingsControls";
 import {
   Footnote,
   MoreRows,
+  Notice,
   Row,
   RowValue,
   Section,
 } from "../SettingsPrimitives";
 import { AgentAccounts } from "./AgentAccounts";
+import { AgentWebSignIn } from "./AgentWebSignIn";
 import { PanelBlocks } from "./PanelBlocks";
 import type { QuotaItem } from "./quota-rows";
 import {
@@ -55,6 +57,16 @@ function summary(snapshot: Snapshot, item: QuotaItem) {
   return balance
     ? moneyAmount(balance.amount, balance.currency, snapshotLanguage(snapshot))
     : null;
+}
+
+/** Why an agent has nothing read, as its row says it: a line at most. */
+function unreadWords(t: Translate, unread: NonNullable<QuotaItem["unread"]>) {
+  return {
+    signedOut: t("Sign-in ended"),
+    failed: t("Could not be read"),
+    noKey: t("No key saved yet"),
+    nothing: t("Nothing read yet"),
+  }[unread];
 }
 
 /** Where an agent's reading comes from, in a few words: the clients it was
@@ -109,10 +121,16 @@ export function QuotaList({
                 {item.name}
               </button>
             }
-            muted={!item.source.enabled}
+            subtitle={
+              item.unread === "noKey" || item.unread === "nothing"
+                ? unreadWords(t, item.unread)
+                : undefined
+            }
             detail={
-              item.problem && (
-                <span className="agents-row-issue">{item.problem}</span>
+              (item.unread === "signedOut" || item.unread === "failed") && (
+                <span className="agents-row-issue">
+                  {unreadWords(t, item.unread)}
+                </span>
               )
             }
             below={
@@ -176,8 +194,29 @@ function QuotaExpanded({
   // The agent's own reader says which way read each account; where it
   // does not, what the accounts say of the clients that read them.
   const told = item.accounts.some((account) => account.readFrom);
+  // The chosen source says why itself, under its menu.
+  const sources = item.source.accountStatus?.quotaSources;
+  const sourceSays = sources?.ways.some(
+    (way) => way.id === sources.choice && way.state === "unread" && way.reason,
+  );
   return (
     <div className="agents-expanded">
+      {/* What the reader said, in full, and the way to sign in again where
+       * that is done in Agent HUD's own window. */}
+      {item.unread && item.notice && !sourceSays && (
+        <Notice tone={item.unread === "nothing" ? "info" : "warning"}>
+          {item.notice}
+        </Notice>
+      )}
+      {item.unread === "signedOut" && (
+        <AgentWebSignIn
+          t={t}
+          source={item.source}
+          action={action}
+          perform={perform}
+          pending={pending}
+        />
+      )}
       <QuotaSource {...shared} />
       <AccountOrigins t={t} item={item} />
       {!told && from && (

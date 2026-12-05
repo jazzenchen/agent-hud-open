@@ -1545,7 +1545,6 @@
   "{{seconds}} s": "{{seconds}} s",
   "{{seconds}}s": "{{seconds}} s",
   "{{shown}} of {{total}}": "{{shown}} sur {{total}}",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on its page in Settings > Agents, or below its quota in the HUD panel.": "La connexion de {{site}} dans Agent HUD a expiré. Reconnectez-vous depuis sa page dans Réglages > Agents, ou sous son quota dans le panneau du HUD.",
   "{{times}} ran out": "Épuisé {{times}} fois",
   "{{tokens}} more tokens came from models with no API list price and are not included": "{{tokens}} tokens de plus proviennent de modèles sans prix catalogue API et ne sont pas inclus",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "{{tokens}} tokens de plus proviennent de modèles sans prix catalogue API et ne sont pas inclus : {{models}}",
@@ -1908,5 +1907,12 @@
   "No recent Codex session has recorded its limits.": "Aucune session Codex récente n’a enregistré ses limites.",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "La lecture du quota est désactivée pour Pi dans Réglages ; sa connexion ChatGPT n’est donc pas lue.",
   "Pi is not signed in to ChatGPT.": "Pi n’est pas connecté à ChatGPT.",
-  "Change the order": "Modifier l’ordre"
+  "Change the order": "Modifier l’ordre",
+  "{{agent}} sessions cannot be driven now": "Les sessions {{agent}} ne peuvent pas être pilotées pour le moment",
+  "A new session runs one turn in the background, and later messages cannot reach it.": "Une nouvelle session exécute un tour en arrière-plan, et les messages suivants ne lui parviennent pas.",
+  "Sign-in ended": "Connexion expirée",
+  "Could not be read": "Lecture impossible",
+  "No key saved yet": "Aucune clé enregistrée",
+  "Nothing read yet": "Rien n’a encore été lu",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "La connexion de {{site}} dans Agent HUD a expiré. Reconnectez-vous depuis sa ligne dans Réglages > Agents > Quota, ou sous son quota dans le panneau du HUD."
 }

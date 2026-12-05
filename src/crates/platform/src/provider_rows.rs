@@ -34,6 +34,9 @@ pub struct Row {
     /// The side its smart route tries first for a new session
     /// (`Provider::smart`).
     pub smart: provider::Side,
+    /// A channel in use of it drives its own ACP server: the host adds how
+    /// that server stands (`acp`).
+    pub over_acp: bool,
     /// A client here takes a message (`standing::TALKS`).
     pub talks: bool,
     /// A client here takes one while its session is idle; without it, a
@@ -242,6 +245,10 @@ fn row(
         group,
         group_name,
         smart: provider.smart,
+        over_acp: provider
+            .channels()
+            .iter()
+            .any(|(_, channel)| channel.means == provider::Means::Acp && channel.live()),
         talks,
         wakes,
         clients,

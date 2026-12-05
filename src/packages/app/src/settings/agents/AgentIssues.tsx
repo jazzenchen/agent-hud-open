@@ -129,6 +129,25 @@ function IssueCard({
         </Row>
       </Card>
     );
+  if (issue.kind === "acp") {
+    const [title, subtitle, state] = issueWords(t, issue, name);
+    return (
+      <Card>
+        <Row
+          icon={logo}
+          title={title}
+          subtitle={subtitle}
+          below={
+            <Steps actions={again}>
+              <p>{issue.text}</p>
+            </Steps>
+          }
+        >
+          <Pill tone="orange">{state}</Pill>
+        </Row>
+      </Card>
+    );
+  }
   const client = issue.client;
   const program = programName(client);
   const [title, subtitle, state] = issueWords(t, issue, name);
@@ -223,6 +242,14 @@ export function issueWords(
     return [
       t("{{agent}} has not allowed Agent HUD's hooks yet", { agent: name }),
       t("Until then its requests do not show in the HUD or on your phone."),
+      t("Needs you"),
+    ];
+  if (issue.kind === "acp")
+    return [
+      t("{{agent}} sessions cannot be driven now", { agent: name }),
+      t(
+        "A new session runs one turn in the background, and later messages cannot reach it.",
+      ),
       t("Needs you"),
     ];
   const client = issue.client;

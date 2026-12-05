@@ -1479,7 +1479,6 @@
   "{{seconds}} s": "{{seconds}} 秒",
   "{{seconds}}s": "{{seconds}}秒",
   "{{shown}} of {{total}}": "{{shown}}/{{total}}",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on its page in Settings > Agents, or below its quota in the HUD panel.": "Agent HUD での {{site}} のサインインが切れました。設定 > エージェント のページ、または HUD パネルの使用上限の下から再度サインインしてください。",
   "{{times}} ran out": "{{times}} 回上限に到達",
   "{{tokens}} more tokens came from models with no API list price and are not included": "API の公開価格がないモデルによる {{tokens}} トークンは含まれていません",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "API の公開価格がないモデルによる {{tokens}} トークンは含まれていません: {{models}}",
@@ -1839,5 +1838,12 @@
   "No recent Codex session has recorded its limits.": "最近の Codex セッションには制限の記録がありません。",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "設定で Pi の使用上限の読み取りがオフのため、ChatGPT サインインは読み取られません。",
   "Pi is not signed in to ChatGPT.": "Pi は ChatGPT にサインインしていません。",
-  "Change the order": "順序を変更"
+  "Change the order": "順序を変更",
+  "{{agent}} sessions cannot be driven now": "{{agent}} のセッションを現在操作できません",
+  "A new session runs one turn in the background, and later messages cannot reach it.": "新しいセッションはバックグラウンドで 1 ターンだけ実行され、以降のメッセージは届きません。",
+  "Sign-in ended": "サインイン切れ",
+  "Could not be read": "読み取れませんでした",
+  "No key saved yet": "キーが未保存",
+  "Nothing read yet": "まだ読み取りなし",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Agent HUD での {{site}} のサインインが切れました。設定 > エージェント > 使用上限 の該当行、または HUD パネルの使用上限の下から再度サインインしてください。"
 }

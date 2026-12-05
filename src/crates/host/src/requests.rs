@@ -91,7 +91,18 @@ pub(crate) async fn native_request(
                 return Err("Where a client is installed is shown and set in Settings".into());
             }
             if method == "agent_rows" {
-                return agent_hud_runtime::agent_rows(&params);
+                // With how each agent's ACP server stands, which only the
+                // senders in this app know.
+                let mut rows = agent_hud_runtime::agent_rows(&params)?;
+                if let Ok(messages) = crate::held::messages(&app) {
+                    for row in rows.as_array_mut().into_iter().flatten() {
+                        let id = row["id"].as_str().unwrap_or_default().to_owned();
+                        if row["overAcp"] == true {
+                            row["acp"] = serde_json::json!(messages.acp_status(&id));
+                        }
+                    }
+                }
+                return Ok(rows);
             }
             if method == "client_installs" {
                 return agent_hud_runtime::client_installs(&params);

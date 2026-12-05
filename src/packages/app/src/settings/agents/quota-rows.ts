@@ -13,6 +13,10 @@ import type {
 } from "@agent-hud/protocol";
 import { quotaLine } from "./agent-rows";
 
+/** Why an agent has nothing read, in the fewest words: its row says only
+ * this, and what the reader itself said is under the row. */
+export type Unread = "signedOut" | "failed" | "noKey" | "nothing";
+
 export interface QuotaItem {
   id: string;
   name: string;
@@ -27,14 +31,18 @@ export interface QuotaItem {
   shown: boolean;
   /** Its first account's windows in a line, where it has windows. */
   windows: string | null;
-  /** Why nothing could be read, in the reader's own words, with what to
-   * do next. */
-  problem: string | null;
+  /** Why nothing was read; null where something was. A reading that
+   * failed counts on the tab (`quotaProblems`). */
+  unread: Unread | null;
+  /** What the reader said of it, at length, with what to do next. */
+  notice: string | null;
 }
 
-/** The agents with something to read, in the runtime's order: one with a
- * quota, a balance or an account, one whose reading failed, and one that
- * takes credentials though none are saved yet. */
+/** The agents with something to read, those read first, then those not: one
+ * with a quota or a balance; one whose reading failed, or that says why it
+ * has none; one read in several ways the person chooses between; and one
+ * that takes a key though none is saved yet. An agent with nothing to read
+ * and nothing to say is not listed. Each group keeps the runtime's order. */
 export function quotaItems(snapshot: Snapshot, layout: PanelLayout) {
   const items: QuotaItem[] = [];
   for (const source of snapshot.providers) {
@@ -45,10 +53,21 @@ export function quotaItems(snapshot: Snapshot, layout: PanelLayout) {
       same(one.provider),
     );
     const status = source.accountStatus;
-    const failed = status?.status === "error";
+    const read = quotas.length + billing.length > 0;
     const takesKey = (status?.configurableFields ?? []).length > 0;
-    const read = quotas.length + billing.length + accounts.length > 0;
-    if (!read && !failed && !takesKey) continue;
+    const failed = status?.status === "error" && source.enabled;
+    const unread: Unread | null = read
+      ? null
+      : failed
+        ? status?.failure === "signedOut"
+          ? "signedOut"
+          : "failed"
+        : takesKey && !status?.configured
+          ? "noKey"
+          : status?.notice || status?.quotaSources || takesKey
+            ? "nothing"
+            : null;
+    if (!read && !unread) continue;
     const block =
       quotas[0]?.vendor ?? (billing[0] ? `api:${billing[0].vendor}` : null);
     items.push({
@@ -61,13 +80,22 @@ export function quotaItems(snapshot: Snapshot, layout: PanelLayout) {
       block,
       shown: block ? !layout.blocks?.[block]?.hidden : false,
       windows: quotaLine(quotas),
-      problem: failed && source.enabled ? (status?.notice ?? null) : null,
+      unread,
+      // A reading that went through may carry a notice too: said under the
+      // row, never on it.
+      notice: status?.notice ?? null,
     });
   }
-  return items;
+  return [
+    ...items.filter((item) => !item.unread),
+    ...items.filter((item) => item.unread),
+  ];
 }
 
-/** How many agents' quotas could not be read: the number on the tab. */
+/** How many agents' quotas could not be read: the number on the tab. An
+ * agent with no key saved yet waits for nothing. */
 export function quotaProblems(items: QuotaItem[]) {
-  return items.filter((item) => item.problem).length;
+  return items.filter(
+    (item) => item.unread === "signedOut" || item.unread === "failed",
+  ).length;
 }

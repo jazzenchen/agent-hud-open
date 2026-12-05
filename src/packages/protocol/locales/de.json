@@ -1512,7 +1512,6 @@
   "{{seconds}} s": "{{seconds}} s",
   "{{seconds}}s": "{{seconds}} s",
   "{{shown}} of {{total}}": "{{shown}} von {{total}}",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on its page in Settings > Agents, or below its quota in the HUD panel.": "Die Anmeldung von {{site}} in Agent HUD ist abgelaufen. Melden Sie sich auf seiner Seite unter Einstellungen > Agenten oder unter seinem Kontingent im HUD-Bereich erneut an.",
   "{{times}} ran out": "{{times}} ausgeschöpft",
   "{{tokens}} more tokens came from models with no API list price and are not included": "Weitere {{tokens}} Tokens stammen von Modellen ohne API-Listenpreis und sind nicht enthalten",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "Weitere {{tokens}} Tokens stammen von Modellen ohne API-Listenpreis und sind nicht enthalten: {{models}}",
@@ -1874,5 +1873,12 @@
   "No recent Codex session has recorded its limits.": "Keine aktuelle Codex-Sitzung hat ihre Limits aufgezeichnet.",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "„Kontingent lesen“ ist für Pi in den Einstellungen aus, daher wird seine ChatGPT-Anmeldung nicht gelesen.",
   "Pi is not signed in to ChatGPT.": "Pi ist nicht bei ChatGPT angemeldet.",
-  "Change the order": "Reihenfolge ändern"
+  "Change the order": "Reihenfolge ändern",
+  "{{agent}} sessions cannot be driven now": "{{agent}}-Sitzungen lassen sich derzeit nicht steuern",
+  "A new session runs one turn in the background, and later messages cannot reach it.": "Eine neue Sitzung läuft eine Runde im Hintergrund, spätere Nachrichten erreichen sie nicht.",
+  "Sign-in ended": "Anmeldung abgelaufen",
+  "Could not be read": "Konnte nicht gelesen werden",
+  "No key saved yet": "Noch kein Schlüssel gespeichert",
+  "Nothing read yet": "Noch nichts gelesen",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Die Anmeldung von {{site}} in Agent HUD ist abgelaufen. Melden Sie sich in seiner Zeile unter Einstellungen > Agenten > Kontingent oder unter seinem Kontingent im HUD-Bereich erneut an."
 }

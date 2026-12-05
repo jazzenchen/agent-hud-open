@@ -66,6 +66,14 @@ export interface AgentRow {
   groupName: string;
   /** The side a new session tries first, by the agent's own order. */
   smart: "desktop" | "cli";
+  /** How its own ACP server stands, where Agent HUD drives one for it: why
+   * it cannot be driven now (Agent HUD's helper, or the server itself),
+   * each in the app's language. Null where the app has not said. */
+  acp?: {
+    ready: boolean;
+    helper: string | null;
+    server: string | null;
+  } | null;
   /** A client here takes a message. */
   talks: boolean;
   /** A client here takes one while its session is idle. */

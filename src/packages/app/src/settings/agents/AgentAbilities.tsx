@@ -131,7 +131,10 @@ export function AgentAbilities({ t, item }: { t: Translate; item: AgentItem }) {
       )}
     >
       {shown.map((ability) => {
-        const took = ability.receipt.took;
+        // Its ACP server is the way, and it cannot be driven now.
+        const off =
+          ability.receipt.took?.channel === "acp" ? item.acpOff : null;
+        const took = off ? null : ability.receipt.took;
         const what = canName(t, ability.can);
         const name = ability.ours
           ? t("{{what}}, in sessions Agent HUD started", { what })
@@ -147,7 +150,7 @@ export function AgentAbilities({ t, item }: { t: Translate; item: AgentItem }) {
                   })
                 : name
             }
-            subtitle={note(t, ability.receipt)}
+            subtitle={off ?? note(t, ability.receipt)}
             muted={!took}
           >
             {took ? (

@@ -1510,7 +1510,6 @@
   "{{seconds}} s": "{{seconds}} sn",
   "{{seconds}}s": "{{seconds}} sn",
   "{{shown}} of {{total}}": "{{shown}} / {{total}}",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on its page in Settings > Agents, or below its quota in the HUD panel.": "{{site}} için Agent HUD'daki oturum sona erdi. Ayarlar > Ajanlar'daki sayfasından veya HUD panelinde kotasının altından yeniden oturum açın.",
   "{{times}} ran out": "{{times}} kez tükendi",
   "{{tokens}} more tokens came from models with no API list price and are not included": "API liste fiyatı olmayan modellerden gelen {{tokens}} token daha var ve dahil edilmedi",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "API liste fiyatı olmayan modellerden gelen {{tokens}} token daha var ve dahil edilmedi: {{models}}",
@@ -1874,5 +1873,12 @@
   "No recent Codex session has recorded its limits.": "Yakın zamanlı hiçbir Codex oturumu sınırlarını kaydetmedi.",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "Ayarlar'da Pi için kota okuma kapalı olduğundan ChatGPT oturum açma bilgisi okunmuyor.",
   "Pi is not signed in to ChatGPT.": "Pi, ChatGPT'de oturum açmamış.",
-  "Change the order": "Sırayı değiştir"
+  "Change the order": "Sırayı değiştir",
+  "{{agent}} sessions cannot be driven now": "{{agent}} oturumları şu anda yönetilemiyor",
+  "A new session runs one turn in the background, and later messages cannot reach it.": "Yeni oturum arka planda tek tur çalışır ve sonraki mesajlar ona ulaşmaz.",
+  "Sign-in ended": "Oturum sona erdi",
+  "Could not be read": "Okunamadı",
+  "No key saved yet": "Henüz anahtar kaydedilmedi",
+  "Nothing read yet": "Henüz bir şey okunmadı",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "{{site}} için Agent HUD'daki oturum sona erdi. Ayarlar > Ajanlar > Kota'daki satırından veya HUD panelinde kotasının altından yeniden oturum açın."
 }

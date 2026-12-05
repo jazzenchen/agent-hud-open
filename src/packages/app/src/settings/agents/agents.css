@@ -327,6 +327,8 @@
   outline-offset: 2px;
 }
 .agents-row-apart {
+  margin-left: 8px;
+  padding: 1px 6px;
   border: 0;
   font: inherit;
   font-size: 10px;

@@ -34,6 +34,8 @@ export interface AgentItem {
   /** It takes a message only when one of its turns ends. */
   turnEndOnly: boolean;
   abilities: AgentRow["abilities"];
+  /** Why its ACP server cannot be driven now; null while it can. */
+  acpOff: string | null;
   source?: Provider;
 }
 
@@ -130,6 +132,8 @@ export function agentItems(
       cliFirst: row.smart === "cli",
       turnEndOnly: standing === "talks" && !row.wakes,
       abilities: row.abilities,
+      acpOff:
+        row.acp && !row.acp.ready ? (row.acp.helper ?? row.acp.server) : null,
       source,
     };
   });
@@ -168,6 +172,7 @@ export function quotaLine(quotas: Quota[]): string | null {
  * where it is about one, the client. */
 export type Issue =
   | { kind: "hooks"; agent: string; text: string; hooks: string[] }
+  | { kind: "acp"; agent: string; text: string }
   | {
       kind: "missing" | "absent" | "path" | "old" | "signedOut";
       agent: string;
@@ -197,6 +202,7 @@ export function agentIssues(
       });
     const routes = item.source?.route;
     const agy = (routes?.onAll ?? [routes?.on]).includes("agy");
+    const before = issues.length;
     for (const client of item.clients) {
       const install = client.install;
       if (!install) continue;
@@ -212,6 +218,10 @@ export function agentIssues(
       else if (!install.found && client.kind === "cli" && agy)
         issues.push({ kind: "missing", agent: item.id, client });
     }
+    // Its server cannot be driven, and nothing above says why: Agent HUD's
+    // own helper is what is missing.
+    if (agy && item.acpOff && issues.length === before)
+      issues.push({ kind: "acp", agent: item.id, text: item.acpOff });
   }
   return issues;
 }

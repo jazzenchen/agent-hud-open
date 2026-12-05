@@ -1479,7 +1479,6 @@
   "{{seconds}} s": "{{seconds}} 秒",
   "{{seconds}}s": "{{seconds}}秒",
   "{{shown}} of {{total}}": "{{shown}}/{{total}}",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on its page in Settings > Agents, or below its quota in the HUD panel.": "{{site}} 在 Agent HUD 中的登录已失效。请到 设置 > 智能体 里它的页面重新登录，或在 HUD 面板里它的额度下方点「登录」",
   "{{times}} ran out": "{{times}} 次用满",
   "{{tokens}} more tokens came from models with no API list price and are not included": "另有 {{tokens}} 个 Token 来自没有 API 价格的模型，未计入",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "另有 {{tokens}} 个 Token 来自没有 API 价格的模型，未计入：{{models}}",
@@ -1839,5 +1838,12 @@
   "No recent Codex session has recorded its limits.": "近期没有 Codex 会话记录其限额。",
   "Quota reading is off for Pi in Settings, so its ChatGPT sign-in is not read.": "设置中已关闭 Pi 的读取额度，因此不读取它的 ChatGPT 登录。",
   "Pi is not signed in to ChatGPT.": "Pi 未登录 ChatGPT。",
-  "Change the order": "调整顺序"
+  "Change the order": "调整顺序",
+  "{{agent}} sessions cannot be driven now": "{{agent}} 的会话暂时无法由 Agent HUD 驱动",
+  "A new session runs one turn in the background, and later messages cannot reach it.": "新开的会话只在后台运行一轮，之后的消息无法送达。",
+  "Sign-in ended": "登录已失效",
+  "Could not be read": "未能读取",
+  "No key saved yet": "尚未保存密钥",
+  "Nothing read yet": "尚未读到",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "{{site}} 在 Agent HUD 中的登录已失效。请到“设置 > 智能体 > 额度”里展开它那一行重新登录，或在 HUD 面板里它的额度下方点「登录」"
 }
