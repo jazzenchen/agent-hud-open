@@ -223,6 +223,11 @@ export function AgentDetail({
         action={action}
         perform={perform}
         pending={pending}
+        footer={
+          item.cliFirst
+            ? t("New sessions use its command line first.")
+            : undefined
+        }
       />
       <AgentAbilities t={t} item={item} />
       {first && (

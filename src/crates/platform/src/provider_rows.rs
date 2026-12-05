@@ -31,6 +31,9 @@ pub struct Row {
     /// (`split::vendor`).
     pub group: String,
     pub group_name: String,
+    /// The side its smart route tries first for a new session
+    /// (`Provider::smart`).
+    pub smart: provider::Side,
     /// A client here takes a message (`standing::TALKS`).
     pub talks: bool,
     /// A client here takes one while its session is idle; without it, a
@@ -249,6 +252,7 @@ fn row(
         name: provider.name,
         group,
         group_name,
+        smart: provider.smart,
         talks,
         wakes,
         clients,

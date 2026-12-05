@@ -1850,5 +1850,6 @@
   "Seen by its sessions": "Visto por sus sesiones",
   "Nothing to run at the path you set": "No hay nada que ejecutar en la ruta que estableciste",
   "Program not found. Seen by its sessions": "Programa no encontrado. Visto por sus sesiones",
-  "Message a session": "Enviar un mensaje a una sesión"
+  "Message a session": "Enviar un mensaje a una sesión",
+  "New sessions use its command line first.": "Las sesiones nuevas usan primero su línea de comandos."
 }

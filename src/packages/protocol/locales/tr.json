@@ -1816,5 +1816,6 @@
   "Seen by its sessions": "Oturumlarından görüldü",
   "Nothing to run at the path you set": "Ayarladığınız yolda çalıştırılacak bir şey yok",
   "Program not found. Seen by its sessions": "Program bulunamadı. Oturumlarından görüldü",
-  "Message a session": "Oturuma mesaj gönder"
+  "Message a session": "Oturuma mesaj gönder",
+  "New sessions use its command line first.": "Yeni oturumlar önce komut satırını kullanır."
 }

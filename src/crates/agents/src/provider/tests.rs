@@ -273,17 +273,28 @@ fn antigravitys_language_server_waits_to_be_allowed() {
     assert_eq!(receipt.passed[0].why, Now::NotAllowed);
     let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Ide), &allowed(&["languageServer"]));
     assert_eq!((receipt.took, receipt.reason), (way(Kind::Ide, LanguageServer), Reason::First));
-    // A new session: desktop first, else the command line, where `agy` is
-    // the one allowed: its server, where it is new enough.
+    // A new session goes by Antigravity's own order, its command line
+    // first: `agy acp` where that route is on and the server new enough.
     let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &with(&["agy"], Some("1.5.24")));
-    assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, Acp), Reason::FellBack));
+    assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, Acp), Reason::First));
+    assert!(receipt.passed.is_empty());
     // An older one, or one whose version is not known, leaves a run of it.
     // The receipt names what was passed over, each once.
     let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &with(&["agy"], Some("1.5.10")));
     assert_eq!((receipt.took, receipt.reason), (way(Kind::Cli, Run), Reason::FellBack));
     assert!(receipt.degraded);
     let passed: Vec<_> = receipt.passed.iter().map(|p| (p.way.channel, p.why)).collect();
-    assert_eq!(passed, [(LanguageServer, Now::NotAllowed), (Acp, Now::TooOld)]);
+    assert_eq!(passed, [(Acp, Now::TooOld), (LanguageServer, Now::NotAllowed)]);
+    // With both turned on, `agy acp` still starts it: the language server
+    // is for the sessions the apps already have.
+    let both = with(&["agy", "languageServer"], Some("1.5.24"));
+    let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &both);
+    assert_eq!(receipt.took, way(Kind::Cli, Acp));
+    let receipt = route(antigravity, Preference::Smart, SEND, Some(Kind::Desktop), &both);
+    assert_eq!(receipt.took, way(Kind::Desktop, LanguageServer));
+    // A preference for the desktop side leaves the command line out.
+    let receipt = route(antigravity, Preference::DesktopOnly, &[Can::Start], None, &both);
+    assert_eq!(receipt.took, way(Kind::Desktop, LanguageServer));
     // With neither route on, nothing starts one, and that is the reason.
     let receipt = route(antigravity, Preference::Smart, &[Can::Start], None, &allowed(&[]));
     assert_eq!((receipt.took, receipt.reason), (None, Reason::NotAllowed));
@@ -414,4 +425,16 @@ fn an_unknown_value_reads_as_the_weakest() {
     let read = |value| serde_json::from_value::<WindowKind>(value).unwrap();
     assert_eq!(read(json!("fortnight")), WindowKind::Other);
     assert!(install::at_least("1.5.21", "1.5.17") && !install::at_least("1.5", "1.5.17"));
+}
+
+/// Each provider's own order for a new session: the side it names first.
+/// Only Antigravity puts its command line before its apps.
+#[test]
+fn only_antigravity_starts_with_its_command_line() {
+    let cli_first: Vec<_> = ALL
+        .iter()
+        .filter(|provider| provider.smart == super::Side::Cli)
+        .map(|provider| provider.id)
+        .collect();
+    assert_eq!(cli_first, ["antigravity"]);
 }

@@ -1782,5 +1782,6 @@
   "Seen by its sessions": "セッションにより確認",
   "Nothing to run at the path you set": "設定したパスに実行できるものがありません",
   "Program not found. Seen by its sessions": "プログラムが見つかりません。セッションにより確認",
-  "Message a session": "セッションにメッセージを送る"
+  "Message a session": "セッションにメッセージを送る",
+  "New sessions use its command line first.": "新しいセッションは、まずコマンドラインを使います。"
 }

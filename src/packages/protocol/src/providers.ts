@@ -265,6 +265,8 @@ export interface AgentRow {
   name: string;
   group: string;
   groupName: string;
+  /** The side a new session tries first, by the agent's own order. */
+  smart: "desktop" | "cli";
   /** A client here takes a message. */
   talks: boolean;
   /** A client here takes one while its session is idle. */

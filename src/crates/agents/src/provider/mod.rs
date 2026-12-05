@@ -47,6 +47,11 @@ pub struct Provider {
     pub clients: &'static [Client],
     /// Whether one client's channels reach another's sessions.
     pub sessions: Sessions,
+    /// Its own smart order for a new session: the side tried first. Within
+    /// a side the clients go as `clients` lists them, and each client's
+    /// channels as it lists them. No rule puts one side first for every
+    /// agent (owner, 2026-12-05).
+    pub smart: Side,
     /// Its one quota; none for an agent with nothing to read.
     pub quota: Option<&'static quota::Quota>,
 }
@@ -77,7 +82,8 @@ pub enum Kind {
 
 /// The two sides a route preference chooses between: an IDE counts with the
 /// desktop apps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Side {
     Desktop,
     Cli,

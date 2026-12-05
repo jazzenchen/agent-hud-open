@@ -29,6 +29,8 @@ export interface AgentItem {
   rows: ClientRow[];
   enabled: boolean;
   standing: Standing;
+  /** Its command line is tried before its apps for a new session. */
+  cliFirst: boolean;
   /** It takes a message only when one of its turns ends. */
   turnEndOnly: boolean;
   abilities: AgentRow["abilities"];
@@ -56,6 +58,7 @@ function fallback(agent: string, rows: ClientRow[], name: string): AgentRow {
     name,
     group: rows[0]?.group ?? agent,
     groupName: rows[0]?.groupName ?? "",
+    smart: "desktop",
     talks,
     wakes: talks,
     clients: rows.map((row) => ({
@@ -124,6 +127,7 @@ export function agentItems(
         ? rows.some((client) => client.enabled)
         : (source?.enabled ?? false),
       standing,
+      cliFirst: row.smart === "cli",
       turnEndOnly: standing === "talks" && !row.wakes,
       abilities: row.abilities,
       source,

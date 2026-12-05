@@ -1782,5 +1782,6 @@
   "Seen by its sessions": "未找到程序 · 有会话记录",
   "Nothing to run at the path you set": "指定的路径下没有可运行的程序",
   "Program not found. Seen by its sessions": "未找到程序 · 有会话记录",
-  "Message a session": "向会话发消息"
+  "Message a session": "向会话发消息",
+  "New sessions use its command line first.": "新开会话优先使用它的命令行。"
 }

@@ -7,7 +7,7 @@
 use super::quota::{Fetch::*, Quota, Source};
 use super::Can::*;
 use super::Kind::*;
-use super::{Built, Can, Channel, Client, Kind, Means, Needs, Provider, Sessions, POSIX};
+use super::{Built, Can, Channel, Client, Kind, Means, Needs, Provider, Sessions, Side, POSIX};
 use crate::account::QuotaReading::{Full, Official};
 use crate::antigravity::routes::{AGY, LANGUAGE_SERVER};
 use crate::kimi::kap::KAP;
@@ -120,6 +120,7 @@ static CLAUDE: Provider = Provider {
         client(Cli, "claude", "Claude Code CLI", &[&claude::PLUGIN, &RUN_STARTS, &claude::HOOKS, &FILES]),
     ],
     sessions: Sessions::Shared,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["claude"],
         sources: &[
@@ -168,6 +169,7 @@ static CODEX: Provider = Provider {
         ),
     ],
     sessions: Sessions::Shared,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["codex"],
         sources: &[
@@ -195,6 +197,7 @@ static DEEPSEEK: Provider = Provider {
         client(Cli, "deepseek", "dsh", &[&deepseek::PLUGIN, &FILES]),
     ],
     sessions: Sessions::Shared,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["deepseek"],
         sources: &[
@@ -240,6 +243,10 @@ static ANTIGRAVITY: Provider = Provider {
     // any of them to the language server all the same, so the command line
     // lists it too; whether it serves `agy`'s conversations is not verified.
     sessions: Sessions::Apart,
+    // `agy acp` first: Google's terms allow it. The language server, where
+    // the person turned it on, is for what the server cannot reach: the
+    // sessions the apps already have.
+    smart: Side::Cli,
     quota: Some(&Quota {
         readers: &["antigravity"],
         sources: &[
@@ -269,6 +276,7 @@ static KIMI: Provider = Provider {
         client(Cli, "kimi", "Kimi Code CLI", &[&kimi::KAP_SERVER, &kimi::ACP, &HOOKS_STOP, &FILES]),
     ],
     sessions: Sessions::Shared,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["kimi"],
         sources: &[
@@ -299,6 +307,7 @@ static QODER: Provider = Provider {
         client(Cli, "qoder", "Qoder CLI", &[&qoder::CLI_HOOKS, &FILES]),
     ],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota { readers: &["qoder"], sources: &qoder::SOURCES }),
 };
 static QODER_CN: Provider = Provider {
@@ -309,6 +318,7 @@ static QODER_CN: Provider = Provider {
         client(Cli, "qoder-cn", "Qoder CN CLI", &[&qoder::CLI_HOOKS, &FILES]),
     ],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota { readers: &["qoder-cn"], sources: &qoder::SOURCES }),
 };
 static QODER_WORK: Provider = Provider {
@@ -316,6 +326,7 @@ static QODER_WORK: Provider = Provider {
     name: "QoderWork",
     clients: &[client(Desktop, "qoder-work", "QoderWork", &[&HOOKS_STOP_ASK, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["qoder-work"],
         sources: &[Source::client(Desktop, WeAsk, Full, "the app's sign-in, else the usage it last kept")],
@@ -329,6 +340,7 @@ static PI: Provider = Provider {
     name: "Pi",
     clients: &[client(Cli, "pi", "Pi", &[&OBSERVER_MAILBOX, &RUN_STARTS, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     // Its ChatGPT sign-in is read as Codex's quota (`codex::pi_usage`).
     quota: None,
 };
@@ -337,6 +349,7 @@ static OH_MY_PI: Provider = Provider {
     name: "Oh My Pi",
     clients: &[client(Cli, "omp", "Oh My Pi", &[&OBSERVER_RECORDS, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 static OPENCODE: Provider = Provider {
@@ -344,6 +357,7 @@ static OPENCODE: Provider = Provider {
     name: "OpenCode",
     clients: &[client(Cli, "opencode", "OpenCode", &[&OBSERVER_MAILBOX, &RUN_STARTS, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["opencode"],
         sources: &[
@@ -358,6 +372,7 @@ static KILO: Provider = Provider {
     name: "Kilo Code",
     clients: &[client(Cli, "kilo", "Kilo Code", &[&OBSERVER_RECORDS, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 static MIMO_CODE: Provider = Provider {
@@ -365,6 +380,7 @@ static MIMO_CODE: Provider = Provider {
     name: "MiMo Code",
     clients: &[client(Cli, "mimocode", "MiMo Code", &[&OBSERVER_RECORDS, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 static TELEAGENT: Provider = Provider {
@@ -372,6 +388,7 @@ static TELEAGENT: Provider = Provider {
     name: "TeleAgent",
     clients: &[client(Desktop, "teleagent", "TeleAgent", &[&FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 
@@ -382,6 +399,7 @@ static CURSOR: Provider = Provider {
     name: "Cursor",
     clients: &[client(Ide, "cursor", "Cursor", &[&HOOKS_STOP, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["cursor"],
         sources: &[Source::client(Ide, WeAsk, Full, "the IDE's sign-in")],
@@ -392,6 +410,7 @@ static ZCODE: Provider = Provider {
     name: "ZCode",
     clients: &[client(Desktop, "zcode", "ZCode", &[&HOOKS_STOP_ASK, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["zcode"],
         sources: &[Source::client(Desktop, WeAsk, Full, "ZCode's saved credentials")],
@@ -402,6 +421,7 @@ static CODEBUDDY: Provider = Provider {
     name: "CodeBuddy",
     clients: &[client(Ide, "codebuddy", "CodeBuddy", &[&HOOKS_STOP_ASK, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["codebuddy"],
         sources: &[Source::client(Ide, WeAsk, Full, "the IDE's sign-in")],
@@ -413,6 +433,7 @@ static CODEBUDDY_CN: Provider = Provider {
     // Known by its installation and its account alone.
     clients: &[client(Ide, "codebuddy-cn", "CodeBuddy CN", &[])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["codebuddy-cn"],
         sources: &[Source::client(Ide, WeAsk, Full, "the IDE's sign-in")],
@@ -423,6 +444,7 @@ static WORKBUDDY: Provider = Provider {
     name: "WorkBuddy",
     clients: &[client(Desktop, "workbuddy", "WorkBuddy", &[&HOOKS_STOP_ASK, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["workbuddy"],
         sources: &[
@@ -444,6 +466,7 @@ static TRAE: Provider = Provider {
     name: "TRAE",
     clients: &[client(Ide, "trae", "TRAE", &[&HOOKS_STOP])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota { readers: &["trae"], sources: &trae::SOURCES }),
 };
 static TRAE_CN: Provider = Provider {
@@ -451,6 +474,7 @@ static TRAE_CN: Provider = Provider {
     name: "TRAE CN",
     clients: &[client(Ide, "trae-cn", "TRAE CN", &[&HOOKS_STOP])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota { readers: &["trae-cn"], sources: &trae::SOURCES }),
 };
 
@@ -466,6 +490,7 @@ static COPILOT: Provider = Provider {
     name: "GitHub Copilot",
     clients: &[client(Cli, "copilot", "GitHub Copilot", &[&copilot::HOOKS, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["copilot"],
         sources: &[
@@ -479,6 +504,7 @@ static QWEN: Provider = Provider {
     name: "Qwen Code",
     clients: &[client(Cli, "qwen", "Qwen Code", &[&HOOKS_ASK, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 static DEVIN: Provider = Provider {
@@ -486,6 +512,7 @@ static DEVIN: Provider = Provider {
     name: "Devin",
     clients: &[client(Cli, "devin", "Devin", &[&HOOKS_ASK, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["devin"],
         sources: &[Source::client(Cli, Record, Full, "the status its command line last cached")],
@@ -496,6 +523,7 @@ static DROID: Provider = Provider {
     name: "Factory Droid",
     clients: &[client(Cli, "droid", "Factory Droid", &[&HOOKS_ASK, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["droid"],
         sources: &[
@@ -509,6 +537,7 @@ static HERMES: Provider = Provider {
     name: "Hermes",
     clients: &[client(Cli, "hermes", "Hermes", &[&HOOKS_REPORT, &FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["hermes"],
         sources: &[Source::client(Cli, WeAsk, Full, "Hermes's saved sign-in")],
@@ -520,6 +549,7 @@ static GOOSE: Provider = Provider {
     // Its hooks are described and launched nowhere yet (`goose::hooks`).
     clients: &[client(Cli, "goose", "Goose", &[&FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 
@@ -530,6 +560,7 @@ static GROK_CLI: Provider = Provider {
     name: "Grok CLI",
     clients: &[client(Cli, "grok-cli", "Grok CLI", &[&FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["grok-cli"],
         sources: &[Source::client(Cli, WeAsk, Full, "Grok CLI's saved sign-in")],
@@ -540,6 +571,7 @@ static GROK_BOT: Provider = Provider {
     name: "Grok Bot",
     clients: &[client(Desktop, "grok-bot", "Grok Bot", &[&FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["grok-bot"],
         sources: &[
@@ -553,6 +585,7 @@ static OPENCLAW: Provider = Provider {
     name: "OpenClaw",
     clients: &[client(Cli, "openclaw", "OpenClaw", &[&FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 static CLINE: Provider = Provider {
@@ -560,6 +593,7 @@ static CLINE: Provider = Provider {
     name: "Cline",
     clients: &[client(Cli, "cline", "Cline", &[&FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["cline"],
         sources: &[
@@ -575,6 +609,7 @@ static ROO_CODE: Provider = Provider {
     name: "Roo Code",
     clients: &[client(Ide, "roo-code", "Roo Code", &[&FILES])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: None,
 };
 
@@ -585,6 +620,7 @@ static GLM: Provider = Provider {
     name: "GLM",
     clients: &[],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["glm"],
         sources: &[
@@ -598,6 +634,7 @@ static MINIMAX: Provider = Provider {
     name: "MiniMax",
     clients: &[],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["minimax"],
         sources: &[Source::credentials(
@@ -613,6 +650,7 @@ static MINIMAX_CODE: Provider = Provider {
         client(Cli, "minimax-code", "mcode", &[]),
     ],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["minimax-code"],
         sources: &[Source::client(Cli, WeAsk, Full, "mcode's saved sign-in")],
@@ -624,6 +662,7 @@ static ARK: Provider = Provider {
     // `arkcli` answers for the plan and runs no sessions.
     clients: &[client(Cli, "ark", "arkcli", &[])],
     sessions: Sessions::Apart,
+    smart: Side::Desktop,
     quota: Some(&Quota {
         readers: &["ark"],
         sources: &[Source::client(Cli, ClientAsks, Full, "arkcli usage plan")],

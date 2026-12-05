@@ -8,9 +8,10 @@
 //!   client's channels first, in their order. Another client stands in only
 //!   where the provider's clients share their sessions (`Sessions::Shared`),
 //!   and the receipt says it did.
-//! - "Desktop first, else the command line" (`Preference::Smart`) orders
-//!   clients only for a new session. (Reading a quota follows the same
-//!   preference, in `quota`.)
+//! - A smart route (`Preference::Smart`) follows the provider's own order
+//!   (`Provider::smart`): the side it names first, then the other. It
+//!   orders clients only for a new session. (Reading a quota follows the
+//!   same preference, in `quota`.)
 //! - A preference for one side leaves the other side's clients out. A
 //!   session that belongs to a client left out is refused, whatever the
 //!   other side could do for it (`stands_in`).
@@ -185,11 +186,12 @@ fn order(
 ) -> Result<Vec<&'static Client>, Reason> {
     let admitted = |client: &&Client| preference.admits(client.kind.side());
     if new {
-        // Desktop first, else the command line.
-        let side = |side| move |client: &&Client| client.kind.side() == side;
-        let desktop = provider.clients.iter().filter(side(Side::Desktop));
-        let cli = provider.clients.iter().filter(side(Side::Cli));
-        return Ok(desktop.chain(cli).filter(admitted).collect());
+        // The provider's own first side, then the other.
+        let on =
+            |first: bool| move |client: &&Client| (client.kind.side() == provider.smart) == first;
+        let first = provider.clients.iter().filter(on(true));
+        let other = provider.clients.iter().filter(on(false));
+        return Ok(first.chain(other).filter(admitted).collect());
     }
     let Some(own) = owner.and_then(|kind| provider.client(kind)) else {
         // Nobody knows whose it is: every client, as the provider lists them.

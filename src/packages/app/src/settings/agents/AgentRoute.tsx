@@ -33,9 +33,12 @@ export function AgentRoute({
   action,
   perform,
   pending,
+  footer,
 }: {
   t: Translate;
   source: Provider;
+  /** A line under the card: the agent's own order, where it has one. */
+  footer?: string;
   action: (
     method: NativeMethod,
     params?: Record<string, unknown>,
@@ -145,7 +148,7 @@ export function AgentRoute({
 
   return (
     <>
-      <Section title={t("Which one to use")}>
+      <Section title={t("Which one to use")} footer={footer}>
         {single ? (
           <ToggleRow
             title={single.name}

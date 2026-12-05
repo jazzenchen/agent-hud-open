@@ -67,6 +67,7 @@ const found = (
   name: id,
   group: id,
   groupName: "",
+  smart: "desktop",
   talks,
   wakes,
   clients,
