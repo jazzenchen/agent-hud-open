@@ -1631,7 +1631,6 @@
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD gizliyken çubuğun çevresinde: her ajanın rengi kullanımına göre, %70'ten itibaren sarı, %90'dan itibaren kırmızı; biri çalışırken daha hızlı nefes alır.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Çentiğin çevresinde: her ajanın rengi kullanımına göre, %70'ten itibaren sarı, %90'dan itibaren kırmızı; biri çalışırken daha hızlı nefes alır.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Bu, mevcut turunuza girer: ayrı bir yanıt vermeden elinizdeki işe dahil edin. Değiştirdikleri bu turun sonucuna aittir. Yalnızca size bir şey soruyorsa {{tool}} ile yanıt verin, reply_to: {{id}}.",
-  "An agent set on its own page keeps that setting.": "Kendi sayfasında ayarlanmış bir ajan o ayarı korur.",
   "This copy of Agent HUD is missing its ACP helper.": "Agent HUD'ın bu kopyasında ACP yardımcısı eksik.",
   "This copy of Agent HUD has another version's ACP helper.": "Agent HUD'ın bu kopyasında başka bir sürümün ACP yardımcısı var.",
   "Agent HUD's ACP helper stopped twice. Restart Agent HUD to use it again.": "Agent HUD'ın ACP yardımcısı iki kez durdu. Yeniden kullanmak için Agent HUD'ı yeniden başlatın.",
@@ -1793,7 +1792,6 @@
   "Seen": "Görüldü",
   "Full path to {{program}}": "{{program}} programının tam yolu",
   "When an agent needs approval": "Bir ajan onay gerektirdiğinde",
-  "For every agent": "Tüm ajanlar için",
   "Answer approvals in the HUD and on your phone": "Onayları HUD'da ve telefonunuzda yanıtlayın",
   "Path you set": "Ayarladığınız yol",
   "From PATH": "PATH üzerinden",
@@ -1827,5 +1825,9 @@
   "Own setting": "Kendi ayarı",
   "Approvals and answers": "Onaylar ve yanıtlar",
   "{{count}} found_one": "{{count, number}} bulundu",
-  "{{count}} found_other": "{{count, number}} bulundu"
+  "{{count}} found_other": "{{count, number}} bulundu",
+  "Each agent": "Her ajan",
+  "Advanced settings": "Gelişmiş ayarlar",
+  "General settings": "Genel ayarlar",
+  "For every agent. Each agent can be set differently on its own row.": "Tüm ajanlar için geçerlidir. Her ajan kendi satırında ayrı ayarlanabilir."
 }

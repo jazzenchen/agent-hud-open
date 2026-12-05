@@ -1600,7 +1600,6 @@
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD가 숨겨진 동안 막대 주위에 표시: 에이전트마다 사용량에 따라 색이 바뀌며 70%부터 노랑, 90%부터 빨강입니다. 에이전트가 작업 중이면 더 빨리 숨 쉽니다.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "노치 주위에 표시: 에이전트마다 사용량에 따라 색이 바뀌며 70%부터 노랑, 90%부터 빨강입니다. 에이전트가 작업 중이면 더 빨리 숨 쉽니다.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "이 메시지는 진행 중인 턴에 들어갑니다. 지금 하는 작업에 반영하고, 따로 답장하지 마세요. 바뀐 점은 이 턴의 결과에 담으세요. 질문을 받은 경우에만 {{tool}}(reply_to: {{id}})로 답하세요.",
-  "An agent set on its own page keeps that setting.": "에이전트 페이지에서 따로 설정한 항목은 그 설정을 따릅니다.",
   "This copy of Agent HUD is missing its ACP helper.": "이 Agent HUD 사본에 ACP 도우미가 없습니다.",
   "This copy of Agent HUD has another version's ACP helper.": "이 Agent HUD 사본에 다른 버전의 ACP 도우미가 들어 있습니다.",
   "Agent HUD's ACP helper stopped twice. Restart Agent HUD to use it again.": "Agent HUD의 ACP 도우미가 두 번 중지되었습니다. 다시 사용하려면 Agent HUD를 재시작하세요.",
@@ -1759,7 +1758,6 @@
   "Seen": "확인됨",
   "Full path to {{program}}": "{{program}}의 전체 경로",
   "When an agent needs approval": "에이전트에 승인이 필요할 때",
-  "For every agent": "모든 에이전트",
   "Answer approvals in the HUD and on your phone": "HUD와 휴대폰에서 승인 요청에 응답",
   "Path you set": "설정한 경로",
   "From PATH": "PATH에서",
@@ -1792,5 +1790,9 @@
   "Settings for {{agent}}": "{{agent}} 설정",
   "Own setting": "개별 설정",
   "Approvals and answers": "승인과 응답",
-  "{{count}} found_other": "{{count, number}}개 찾음"
+  "{{count}} found_other": "{{count, number}}개 찾음",
+  "Each agent": "에이전트별",
+  "Advanced settings": "고급 설정",
+  "General settings": "일반 설정",
+  "For every agent. Each agent can be set differently on its own row.": "모든 에이전트에 적용됩니다. 에이전트별 행에서 따로 바꿀 수 있습니다."
 }

@@ -1633,7 +1633,6 @@
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Um den Balken, solange das HUD ausgeblendet ist: jeder Agent in einer Farbe nach seiner Nutzung, gelb ab 70 % und rot ab 90 %; es atmet schneller, während einer arbeitet.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Um die Notch: jeder Agent in einer Farbe nach seiner Nutzung, gelb ab 70 % und rot ab 90 %; es atmet schneller, während einer arbeitet.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Dies geht in Ihren laufenden Turn: Übernehmen Sie es in die aktuelle Arbeit, ohne eigene Antwort. Was sich dadurch ändert, gehört in das Ergebnis dieses Turns. Nur wenn Sie etwas gefragt werden, antworten Sie mit {{tool}}, reply_to: {{id}}.",
-  "An agent set on its own page keeps that setting.": "Was auf der Seite eines Agenten eingestellt ist, gilt für diesen Agenten.",
   "This copy of Agent HUD is missing its ACP helper.": "Dieser Kopie von Agent HUD fehlt ihr ACP-Hilfsprogramm.",
   "This copy of Agent HUD has another version's ACP helper.": "Diese Kopie von Agent HUD enthält das ACP-Hilfsprogramm einer anderen Version.",
   "Agent HUD's ACP helper stopped twice. Restart Agent HUD to use it again.": "Das ACP-Hilfsprogramm von Agent HUD wurde zweimal beendet. Starte Agent HUD neu, um es wieder zu verwenden.",
@@ -1793,7 +1792,6 @@
   "Seen": "Gesehen",
   "Full path to {{program}}": "Vollständiger Pfad zu {{program}}",
   "When an agent needs approval": "Wenn ein Agent eine Genehmigung braucht",
-  "For every agent": "Für alle Agenten",
   "Answer approvals in the HUD and on your phone": "Genehmigungen im HUD und auf dem Telefon beantworten",
   "Path you set": "Festgelegter Pfad",
   "From PATH": "Aus PATH",
@@ -1827,5 +1825,9 @@
   "Own setting": "Eigene Einstellung",
   "Approvals and answers": "Genehmigungen und Antworten",
   "{{count}} found_one": "{{count, number}} gefunden",
-  "{{count}} found_other": "{{count, number}} gefunden"
+  "{{count}} found_other": "{{count, number}} gefunden",
+  "Each agent": "Einzelne Agenten",
+  "Advanced settings": "Erweiterte Einstellungen",
+  "General settings": "Allgemeine Einstellungen",
+  "For every agent. Each agent can be set differently on its own row.": "Gilt für alle Agenten. Jeder Agent lässt sich in seiner Zeile anders einstellen."
 }

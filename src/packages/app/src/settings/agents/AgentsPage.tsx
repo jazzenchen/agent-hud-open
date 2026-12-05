@@ -1,10 +1,12 @@
-/* Settings → Agents, in three tabs that each say one thing: the agents,
- * one row each, which open in place for what the person decides for one;
- * approvals and answers, for every agent; and agent tools, with HUD tools
- * for any other agent and the details behind hooks and tools. A link names
- * a tab ("agents/@tools"), or an agent or client, whose row opens. An
- * agent's page of all its settings is for looking closer, reached from its
- * row; a vendor with several agents has a page for the accounts they
+/* Settings → Agents, in two tabs. General settings, first: everything that
+ * holds for every agent, changed once (approvals and answers, then agent
+ * tools, with HUD tools for any other agent and the details behind hooks
+ * and tools). Each agent: all of them, one row each, which open in place
+ * for what the person decides for one; its name carries the number of
+ * agents that need the person, so that shows from the other tab too. A link
+ * names a tab ("agents/@general"), or an agent or client, whose row opens.
+ * An agent's page of all its settings is for looking closer, reached from
+ * its row; a vendor with several agents has a page for the accounts they
  * share. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Braces } from "lucide-react";
@@ -17,7 +19,7 @@ import type {
 } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import { Segments, SmallButton } from "../SettingsControls";
-import { Notice, Page } from "../SettingsPrimitives";
+import { Footnote, Notice, Page } from "../SettingsPrimitives";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import { OtherAgentsCard } from "../agent-plugins/OtherAgentsCard";
 import { DetailsSection } from "../agent-plugins/DetailsSection";
@@ -57,7 +59,7 @@ export interface AgentsPageProps {
 
 type View = { kind: "list" } | { kind: "agent" | "group"; id: string };
 /** The page's tabs, as a link names them after "@". */
-const TABS = ["agents", "approvals", "tools"] as const;
+const TABS = ["general", "agents"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function AgentsPage({
@@ -77,8 +79,9 @@ export default function AgentsPage({
   const linked = open?.startsWith("@") ? null : open;
   const first =
     snapshot.clients?.find((row) => row.id === linked)?.agent ?? linked;
+  // A link to an agent opens the list; any other, the general settings.
   const [tab, setTab] = useState<Tab>(
-    TABS.find((one) => `@${one}` === open) ?? "agents",
+    TABS.find((one) => `@${one}` === open) ?? (first ? "agents" : "general"),
   );
   const [view, setView] = useState<View>({ kind: "list" });
   const page = useRef<HTMLDivElement>(null);
@@ -134,6 +137,15 @@ export default function AgentsPage({
       await found.reload();
     });
   const issues = agentIssues(items, (agent) => hookStep(snapshot, agent));
+  // How many agents need the person: beside the list's tab, so it shows
+  // from the general settings too.
+  const needing = new Set(issues.map((issue) => issue.agent)).size;
+  // The list's tab, by either name: the owner chooses between them.
+  const names = {
+    each: t("Each agent"),
+    advanced: t("Advanced settings"),
+  };
+  const eachAgent = names.each;
   const agent =
     view.kind === "agent" ? items.find((item) => item.id === view.id) : null;
   const group = view.kind === "group" ? members(view.id) : [];
@@ -188,9 +200,8 @@ export default function AgentsPage({
             label={t("Agents")}
             value={tab}
             options={[
-              ["agents", t("Agents")],
-              ["approvals", t("Approvals and answers")],
-              ["tools", t("Agent tools")],
+              ["general", t("General settings")],
+              ["agents", needing ? `${eachAgent} · ${needing}` : eachAgent],
             ]}
             change={(value) => setTab(value as Tab)}
           />
@@ -206,33 +217,19 @@ export default function AgentsPage({
               {error}
             </Notice>
           )}
-          {tab === "agents" && (
-            <AgentList
-              t={t}
-              snapshot={snapshot}
-              items={items}
-              issues={issues}
-              found={found}
-              pending={pending}
-              enable={enable}
-              openAll={(id) => go({ kind: "agent", id })}
-              save={save}
-              action={action}
-              layout={layout}
-              onLayout={onLayout}
-              first={first}
-            />
-          )}
-          {tab === "approvals" && (
-            <QuickSettings
-              t={t}
-              snapshot={snapshot}
-              preferences={preferences}
-              action={action}
-            />
-          )}
-          {tab === "tools" && (
+          {tab === "general" && (
             <>
+              <Footnote>
+                {t(
+                  "For every agent. Each agent can be set differently on its own row.",
+                )}
+              </Footnote>
+              <QuickSettings
+                t={t}
+                snapshot={snapshot}
+                preferences={preferences}
+                action={action}
+              />
               <ToolsSection
                 tools={tools}
                 groups={plugins.filter((item) => item.place === "tools")}
@@ -254,6 +251,23 @@ export default function AgentsPage({
                 t={t}
               />
             </>
+          )}
+          {tab === "agents" && (
+            <AgentList
+              t={t}
+              snapshot={snapshot}
+              items={items}
+              issues={issues}
+              found={found}
+              pending={pending}
+              enable={enable}
+              openAll={(id) => go({ kind: "agent", id })}
+              save={save}
+              action={action}
+              layout={layout}
+              onLayout={onLayout}
+              first={first}
+            />
           )}
         </Page>
       )}

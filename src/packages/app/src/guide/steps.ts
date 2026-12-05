@@ -18,7 +18,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "agents-page",
-    page: "agents",
+    page: "agents/@agents",
     anchor: "agents-list",
     title: t("Agents"),
     body: t(
@@ -28,7 +28,7 @@ export const openSettingsSteps: SettingsStep[] = [
   {
     id: "client-hooks",
     // The tab of the Agents page that holds it.
-    page: "agents/@approvals",
+    page: "agents/@general",
     anchor: "agent-features",
     title: t("Hooks and plugins"),
     body: t(
@@ -38,7 +38,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "hud-tools",
-    page: "agents/@tools",
+    page: "agents/@general",
     anchor: "hud-tools",
     title: t("Let an agent restyle the HUD"),
     body: t(
@@ -48,7 +48,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "agent-messages",
-    page: "agents/@tools",
+    page: "agents/@general",
     anchor: "agent-messages",
     title: t("Let agents message each other"),
     body: t(
@@ -58,7 +58,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "client-tools",
-    page: "agents",
+    page: "agents/@agents",
     anchor: "agents-list",
     title: t("Turn them on in each client too"),
     body: t(

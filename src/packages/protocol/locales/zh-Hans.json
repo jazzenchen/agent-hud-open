@@ -1600,7 +1600,6 @@
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "HUD 隐藏时围在细条外：每个 Agent 一种颜色，按用量变化，70% 起变黄、90% 起变红；有 Agent 工作时呼吸更快。",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "围在刘海外：每个 Agent 一种颜色，按用量变化，70% 起变黄、90% 起变红；有 Agent 工作时呼吸更快。",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "这段话进入你当前这一轮：照着调整手上的工作，不用单独回复。它带来的改变写进这一轮的结果里。只有它向你提了问题时，才用 {{tool}} 回复，reply_to: {{id}}。",
-  "An agent set on its own page keeps that setting.": "在智能体自己页面上设过的，以那里为准。",
   "This copy of Agent HUD is missing its ACP helper.": "这一份 Agent HUD 缺少 ACP 辅助程序。",
   "This copy of Agent HUD has another version's ACP helper.": "这一份 Agent HUD 里的 ACP 辅助程序来自另一个版本。",
   "Agent HUD's ACP helper stopped twice. Restart Agent HUD to use it again.": "Agent HUD 的 ACP 辅助程序停止了两次。重启 Agent HUD 后才能再用。",
@@ -1759,7 +1758,6 @@
   "Seen": "有会话记录",
   "Full path to {{program}}": "{{program}} 的完整路径",
   "When an agent needs approval": "需要批准时",
-  "For every agent": "对所有智能体生效",
   "Answer approvals in the HUD and on your phone": "在 HUD 和手机上应答批准",
   "Path you set": "你指定的路径",
   "From PATH": "来自 PATH",
@@ -1792,5 +1790,9 @@
   "Settings for {{agent}}": "{{agent}} 的设置",
   "Own setting": "单独设置",
   "Approvals and answers": "批准与应答",
-  "{{count}} found_other": "找到 {{count, number}} 个"
+  "{{count}} found_other": "找到 {{count, number}} 个",
+  "Each agent": "各智能体",
+  "Advanced settings": "高级设置",
+  "General settings": "通用设置",
+  "For every agent. Each agent can be set differently on its own row.": "对所有智能体生效，可在各智能体里单独更改。"
 }

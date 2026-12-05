@@ -1666,7 +1666,6 @@
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Autour de la barre tant que le HUD est masqué : chaque agent dans une couleur selon son usage, jaune dès 70 % et rouge dès 90 % ; il respire plus vite quand un agent travaille.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Autour de l’encoche : chaque agent dans une couleur selon son usage, jaune dès 70 % et rouge dès 90 % ; il respire plus vite quand un agent travaille.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Ceci entre dans votre tour en cours : intégrez-le au travail en cours, sans réponse à part. Ce qu’il change a sa place dans le résultat de ce tour. Seulement si l’on vous pose une question, répondez avec {{tool}}, reply_to: {{id}}.",
-  "An agent set on its own page keeps that setting.": "Ce qui est réglé sur la page d’un agent prime pour cet agent.",
   "This copy of Agent HUD is missing its ACP helper.": "Cette copie d’Agent HUD n’a pas son programme auxiliaire ACP.",
   "This copy of Agent HUD has another version's ACP helper.": "Cette copie d’Agent HUD contient le programme auxiliaire ACP d’une autre version.",
   "Agent HUD's ACP helper stopped twice. Restart Agent HUD to use it again.": "Le programme auxiliaire ACP d’Agent HUD s’est arrêté deux fois. Redémarrez Agent HUD pour l’utiliser à nouveau.",
@@ -1827,7 +1826,6 @@
   "Seen": "Vu",
   "Full path to {{program}}": "Chemin complet de {{program}}",
   "When an agent needs approval": "Quand un agent a besoin d’une approbation",
-  "For every agent": "Pour tous les agents",
   "Answer approvals in the HUD and on your phone": "Répondre aux approbations dans le HUD et sur votre téléphone",
   "Path you set": "Chemin que vous avez défini",
   "From PATH": "Depuis PATH",
@@ -1861,5 +1859,9 @@
   "Own setting": "Réglage propre",
   "Approvals and answers": "Approbations et réponses",
   "{{count}} found_one": "{{count, number}} trouvé",
-  "{{count}} found_other": "{{count, number}} trouvés"
+  "{{count}} found_other": "{{count, number}} trouvés",
+  "Each agent": "Chaque agent",
+  "Advanced settings": "Réglages avancés",
+  "General settings": "Réglages généraux",
+  "For every agent. Each agent can be set differently on its own row.": "Pour tous les agents. Chaque agent peut être réglé autrement sur sa ligne."
 }

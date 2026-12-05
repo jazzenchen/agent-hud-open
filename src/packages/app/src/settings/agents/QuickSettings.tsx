@@ -1,5 +1,5 @@
-/* Approvals and answers, once for every agent, on their own tab of the
- * Agents page: what happens when an agent needs approval, where its requests
+/* Approvals and answers, once for every agent, in the general settings of
+ * the Agents page: what happens when an agent needs approval, where its requests
  * are answered and how long one waits, and live status. An agent set on its own page keeps that
  * setting. Live status and answers need Agent HUD's hooks in the agents:
  * turning either on puts them in, and they come out once no agent uses
@@ -76,10 +76,8 @@ export function QuickSettings({
   return (
     <Section
       anchor="agent-features"
-      title={t("For every agent")}
-      footer={
-        hooks?.notice ?? t("An agent set on its own page keeps that setting.")
-      }
+      title={t("Approvals and answers")}
+      footer={hooks?.notice ?? undefined}
     >
       <Row
         title={

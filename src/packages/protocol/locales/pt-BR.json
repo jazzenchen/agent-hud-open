@@ -1666,7 +1666,6 @@
   "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Em volta da barra enquanto o HUD está oculto: cada agente numa cor conforme o uso, amarelo a partir de 70% e vermelho a partir de 90%; pulsa mais rápido enquanto um trabalha.",
   "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.": "Em volta do entalhe: cada agente numa cor conforme o uso, amarelo a partir de 70% e vermelho a partir de 90%; pulsa mais rápido enquanto um trabalha.",
   "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with {{tool}}, reply_to: {{id}}.": "Isto entra no seu turno em andamento: incorpore ao trabalho atual, sem uma resposta à parte. O que mudar vai no resultado deste turno. Somente se perguntarem algo, responda com {{tool}}, reply_to: {{id}}.",
-  "An agent set on its own page keeps that setting.": "O que for ajustado na página de um agente vale para esse agente.",
   "This copy of Agent HUD is missing its ACP helper.": "Falta o programa auxiliar de ACP nesta cópia do Agent HUD.",
   "This copy of Agent HUD has another version's ACP helper.": "Esta cópia do Agent HUD tem o programa auxiliar de ACP de outra versão.",
   "Agent HUD's ACP helper stopped twice. Restart Agent HUD to use it again.": "O programa auxiliar de ACP do Agent HUD parou duas vezes. Reinicie o Agent HUD para usá-lo novamente.",
@@ -1827,7 +1826,6 @@
   "Seen": "Visto",
   "Full path to {{program}}": "Caminho completo do {{program}}",
   "When an agent needs approval": "Quando um agente precisa de aprovação",
-  "For every agent": "Para todos os agentes",
   "Answer approvals in the HUD and on your phone": "Responder a aprovações no HUD e no seu celular",
   "Path you set": "Caminho que você definiu",
   "From PATH": "Do PATH",
@@ -1861,5 +1859,9 @@
   "Own setting": "Ajuste próprio",
   "Approvals and answers": "Aprovações e respostas",
   "{{count}} found_one": "{{count, number}} encontrado",
-  "{{count}} found_other": "{{count, number}} encontrados"
+  "{{count}} found_other": "{{count, number}} encontrados",
+  "Each agent": "Cada agente",
+  "Advanced settings": "Ajustes avançados",
+  "General settings": "Ajustes gerais",
+  "For every agent. Each agent can be set differently on its own row.": "Para todos os agentes. Cada agente pode ser ajustado de outro modo na sua linha."
 }
