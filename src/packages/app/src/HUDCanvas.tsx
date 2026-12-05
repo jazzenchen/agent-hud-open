@@ -18,7 +18,7 @@ export function HUDCanvas({
   edge: HUDEdge;
   children: ReactNode;
 }) {
-  useHUDDepth(edge, Boolean(geometry), zoom);
+  useHUDDepth(edge, Boolean(geometry?.followsDepth), zoom);
   if (!geometry) return <>{children}</>;
   return (
     <div
