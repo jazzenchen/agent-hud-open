@@ -24,6 +24,7 @@ import {
   can as clientCan,
   liveOn,
   messagesKey,
+  setHere,
   switchForAll,
   switchedOn,
 } from "./features";
@@ -39,7 +40,10 @@ export function ClientFeatures({
   perform,
   pending,
   installs,
+  part,
 }: {
+  /** Which of the two cards to draw. */
+  part: "approvals" | "uses";
   t: Translate;
   snapshot: Snapshot;
   /** The agent's clients, each once; never empty. */
@@ -104,132 +108,132 @@ export function ClientFeatures({
   )
     return null;
 
-  const approvals = can("answer") || closed("answer");
-  return (
-    <>
-      {approvals && (
-        <Section title={t("Approvals")}>
-          <ClosedFeature
+  const own = setHere(settings, ids);
+  if (part === "approvals")
+    return can("answer") || closed("answer") ? (
+      <Section
+        title={t("Approvals")}
+        footer={own ? undefined : t("Follows the setting for every agent.")}
+      >
+        <ClosedFeature
+          title={t("Answer in the HUD")}
+          reason={closed("answer")}
+        />
+        {can("answer") && (
+          <ToggleRow
             title={t("Answer in the HUD")}
-            reason={closed("answer")}
+            checked={on && answer}
+            disabled={pending || !on}
+            reason={why(true)}
+            change={(value) => switchHere("answer", value)}
           />
-          {can("answer") && (
-            <ToggleRow
-              title={t("Answer in the HUD")}
-              checked={on && answer}
-              disabled={pending || !on}
-              reason={why(true)}
-              change={(value) => switchHere("answer", value)}
-            />
-          )}
-          {can("answer") && (
-            <Row title={t("When it needs approval")}>
-              <Segments
-                label={t("When it needs approval")}
-                value={on && answer && auto ? "auto" : "ask"}
-                options={[
-                  ["ask", t("Ask every time")],
-                  ["auto", t("Allow automatically")],
-                ]}
-                disabled={pending || !on || !answer}
-                change={(value) => switchHere("autoApprove", value === "auto")}
-              />
-            </Row>
-          )}
-          {can("answer") && client.agent === "claude" && (
-            <ToggleRow
-              title={t("Answer questions")}
-              checked={on && answer && settings.claudeAnswers !== false}
-              disabled={pending || !on || !answer}
-              reason={
-                !on
-                  ? offHere
-                  : !answer
-                    ? t("Needs Answer in the HUD.")
-                    : undefined
-              }
-              change={(value) => set("claudeAnswers", value)}
-            />
-          )}
-          {client.agent === "copilot" && (
-            <ToggleRow
-              title={t("Answer permission requests in the HUD")}
-              subtitle={t(
-                "Copilot then asks Agent HUD before its own rules and this session's approvals, so every tool call it would run or ask about waits for your answer in the HUD. Runs started with -p, --allow-all-tools, --allow-all or --yolo stay with Copilot.",
-              )}
-              checked={optIn.includes(client.agent)}
-              disabled={pending || !on || !answer}
-              reason={
-                !on
-                  ? offHere
-                  : !answer
-                    ? t("Needs Answer in the HUD.")
-                    : undefined
-              }
-              change={(value) =>
-                set("optInApprovals", [
-                  ...optIn.filter((id) => id !== client.agent),
-                  ...(value ? [client.agent] : []),
-                ])
-              }
-            />
-          )}
-        </Section>
-      )}
-      <Section title={t("What it uses")} footer={installs.note}>
-        {installs.plugin}
-        {can("live") && (
-          <>
-            <ToggleRow
-              title={t("Live status")}
-              checked={on && live}
-              disabled={pending || !on}
-              reason={why(true)}
-              change={(value) =>
-                void perform(async () => {
-                  await each({ live: value });
-                  await withHooks(value);
-                })
-              }
-            />
-            <ToggleRow
-              title={t("Completion reminders")}
-              checked={on && live && reminders}
-              disabled={pending || !on || !live}
-              reason={
-                why(true) ?? (!live ? t("Needs Live status.") : undefined)
-              }
-              change={(value) => void perform(() => each({ reminders: value }))}
-            />
-          </>
         )}
-        <ClosedFeature title={t("Messages")} reason={closed("talk")} />
-        {can("talk") &&
-          (messages ? (
-            <ToggleRow
-              title={t("Send messages")}
-              checked={
-                on &&
-                settings.agentMessages === true &&
-                settings[messages] !== false
-              }
-              disabled={pending || !on || settings.agentMessages !== true}
-              reason={why(settings.agentMessages === true)}
-              change={(value) => set(messages, value)}
+        {can("answer") && (
+          <Row title={t("When it needs approval")}>
+            <Segments
+              label={t("When it needs approval")}
+              value={on && answer && auto ? "auto" : "ask"}
+              options={[
+                ["ask", t("Ask every time")],
+                ["auto", t("Allow automatically")],
+              ]}
+              disabled={pending || !on || !answer}
+              change={(value) => switchHere("autoApprove", value === "auto")}
             />
-          ) : (
-            <Row title={t("Messages")}>
-              <Pill>{on && settings.agentMessages ? t("On") : t("Off")}</Pill>
-            </Row>
-          ))}
-        {installs.own}
-        {can("tools") &&
-          (installs.tools ?? (
-            <Row title={t("HUD tools")}>
-              <Pill>{on && settings.hudTools ? t("On") : t("Off")}</Pill>
-            </Row>
-          ))}
+          </Row>
+        )}
+        {can("answer") && client.agent === "claude" && (
+          <ToggleRow
+            title={t("Answer questions")}
+            checked={on && answer && settings.claudeAnswers !== false}
+            disabled={pending || !on || !answer}
+            reason={
+              !on
+                ? offHere
+                : !answer
+                  ? t("Needs Answer in the HUD.")
+                  : undefined
+            }
+            change={(value) => set("claudeAnswers", value)}
+          />
+        )}
+        {client.agent === "copilot" && (
+          <ToggleRow
+            title={t("Answer permission requests in the HUD")}
+            subtitle={t(
+              "Copilot then asks Agent HUD before its own rules and this session's approvals, so every tool call it would run or ask about waits for your answer in the HUD. Runs started with -p, --allow-all-tools, --allow-all or --yolo stay with Copilot.",
+            )}
+            checked={optIn.includes(client.agent)}
+            disabled={pending || !on || !answer}
+            reason={
+              !on
+                ? offHere
+                : !answer
+                  ? t("Needs Answer in the HUD.")
+                  : undefined
+            }
+            change={(value) =>
+              set("optInApprovals", [
+                ...optIn.filter((id) => id !== client.agent),
+                ...(value ? [client.agent] : []),
+              ])
+            }
+          />
+        )}
       </Section>
-    </>
+    ) : null;
+  return (
+    <Section title={t("What it uses")} footer={installs.note}>
+      {installs.plugin}
+      {can("live") && (
+        <>
+          <ToggleRow
+            title={t("Live status")}
+            checked={on && live}
+            disabled={pending || !on}
+            reason={why(true)}
+            change={(value) =>
+              void perform(async () => {
+                await each({ live: value });
+                await withHooks(value);
+              })
+            }
+          />
+          <ToggleRow
+            title={t("Completion reminders")}
+            checked={on && live && reminders}
+            disabled={pending || !on || !live}
+            reason={why(true) ?? (!live ? t("Needs Live status.") : undefined)}
+            change={(value) => void perform(() => each({ reminders: value }))}
+          />
+        </>
+      )}
+      <ClosedFeature title={t("Messages")} reason={closed("talk")} />
+      {can("talk") &&
+        (messages ? (
+          <ToggleRow
+            title={t("Send messages")}
+            checked={
+              on &&
+              settings.agentMessages === true &&
+              settings[messages] !== false
+            }
+            disabled={pending || !on || settings.agentMessages !== true}
+            reason={why(settings.agentMessages === true)}
+            change={(value) => set(messages, value)}
+          />
+        ) : (
+          <Row title={t("Messages")}>
+            <Pill>{on && settings.agentMessages ? t("On") : t("Off")}</Pill>
+          </Row>
+        ))}
+      {installs.own}
+      {can("tools") &&
+        (installs.tools ?? (
+          <Row title={t("HUD tools")}>
+            <Pill>{on && settings.hudTools ? t("On") : t("Off")}</Pill>
+          </Row>
+        ))}
+    </Section>
   );
 }

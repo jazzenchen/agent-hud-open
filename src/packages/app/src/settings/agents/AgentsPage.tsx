@@ -25,7 +25,7 @@ import { useHudTools, useMcpClients } from "../agent-plugins/use-status";
 import { AgentList } from "./AgentList";
 import { AgentDetail } from "./AgentDetail";
 import { AgentIssues } from "./AgentIssues";
-import { agentIssues, agentItems, enableCalls } from "./agent-rows";
+import { agentIssues, agentItems, enableCalls, pageIssues } from "./agent-rows";
 import type { AgentClient } from "./agent-rows";
 import { GroupDetail } from "./GroupDetail";
 import { QuickSettings } from "./QuickSettings";
@@ -145,7 +145,7 @@ export default function AgentsPage({
           t={t}
           snapshot={snapshot}
           item={agent}
-          issues={issues.filter((issue) => issue.agent === agent.id)}
+          issues={pageIssues(agent, issues)}
           found={found}
           save={save}
           enable={enable}
@@ -202,27 +202,12 @@ export default function AgentsPage({
             recheck={() => void found.recheck()}
             save={save}
           />
-          <Columns>
-            <Column>
-              <QuickSettings
-                t={t}
-                snapshot={snapshot}
-                preferences={preferences}
-                action={action}
-              />
-            </Column>
-            <Column>
-              <ToolsSection
-                tools={tools}
-                groups={plugins.filter((item) => item.place === "tools")}
-                snapshot={snapshot}
-                action={action}
-                request={request}
-                active={active ?? true}
-                t={t}
-              />
-            </Column>
-          </Columns>
+          <QuickSettings
+            t={t}
+            snapshot={snapshot}
+            preferences={preferences}
+            action={action}
+          />
           <AgentList
             t={t}
             snapshot={snapshot}
@@ -239,6 +224,16 @@ export default function AgentsPage({
                 {t("Check again")}
               </SmallButton>
             }
+          />
+          {/* Under the list, so the agents are on the first screen. */}
+          <ToolsSection
+            tools={tools}
+            groups={plugins.filter((item) => item.place === "tools")}
+            snapshot={snapshot}
+            action={action}
+            request={request}
+            active={active ?? true}
+            t={t}
           />
           <Columns>
             <Column>

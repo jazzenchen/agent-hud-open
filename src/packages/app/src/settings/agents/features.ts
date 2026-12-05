@@ -175,3 +175,12 @@ export function switchForAll(
   }
   return pairs;
 }
+
+/** Whether answering or approving was set for some of these clients on
+ * their agent's own page: otherwise they follow the setting for every
+ * agent. */
+export function setHere(settings: Snapshot["settings"], ids: string[]) {
+  return (
+    ["answerOn", "answerOff", "autoApproveOn", "autoApproveOff"] as const
+  ).some((key) => (settings[key] ?? []).some((id) => ids.includes(id)));
+}

@@ -169,7 +169,7 @@ export function quotaLine(quotas: Quota[]): string | null {
 export type Issue =
   | { kind: "hooks"; agent: string; text: string; hooks: string[] }
   | {
-      kind: "missing" | "path" | "old" | "signedOut";
+      kind: "missing" | "absent" | "path" | "old" | "signedOut";
       agent: string;
       client: AgentClient;
     };
@@ -214,4 +214,20 @@ export function agentIssues(
     }
   }
   return issues;
+}
+
+/** What an agent's own page shows above everything: its issues, and, where
+ * nothing of it was found here, each app it could be with the place to set
+ * its path. That is no issue on the list, where most agents are simply not
+ * installed. */
+export function pageIssues(item: AgentItem, issues: Issue[]): Issue[] {
+  const own = issues.filter((issue) => issue.agent === item.id);
+  if (item.standing !== "missing") return own;
+  const absent = item.clients
+    .filter((client) => client.pathSettable)
+    .filter(
+      (client) => !own.some((one) => "client" in one && one.client === client),
+    )
+    .map((client): Issue => ({ kind: "absent", agent: item.id, client }));
+  return [...own, ...absent];
 }

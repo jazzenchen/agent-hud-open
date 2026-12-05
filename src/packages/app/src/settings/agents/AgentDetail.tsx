@@ -15,10 +15,11 @@ import type {
 import { Button } from "@agent-hud/ui/components/button";
 import { Switch } from "@agent-hud/ui/components/switch";
 import { AgentLogo } from "../AgentLogo";
-import { LinkButton, SmallButton, ToggleRow } from "../SettingsControls";
+import { LinkButton, SmallButton } from "../SettingsControls";
 import { Notice, Page, Pill, Section } from "../SettingsPrimitives";
+import { Details } from "../SettingsSteps";
 import type { Translate } from "@agent-hud/ui/format";
-import { AgentAbilities } from "./AgentAbilities";
+import { AgentAbilities, unavailable } from "./AgentAbilities";
 import { AgentAccounts } from "./AgentAccounts";
 import { AgentIssues } from "./AgentIssues";
 import { AgentRoute } from "./AgentRoute";
@@ -31,6 +32,7 @@ import { ClientLine } from "./ClientLine";
 import type { SavePath } from "./ClientPath";
 import type { AgentPluginItem } from "../agent-plugins/types";
 import type { HudTools, McpClients } from "../agent-plugins/use-status";
+import { setHere } from "./features";
 import { hookStep } from "./steps";
 import type { useAgentRows } from "./use-agent-rows";
 import { usePerform } from "./use-perform";
@@ -124,6 +126,63 @@ export function AgentDetail({
   const refreshLabel = t("Read all agents again");
   // An agent's apps each keep a switch where the snapshot tells them apart.
   const several = item.rows.length > 1;
+  const ownApprovals = setHere(
+    snapshot.settings,
+    item.rows.map((row) => row.id),
+  );
+  const broken = unavailable(item);
+  const features = (part: "approvals" | "uses") =>
+    first && (
+      <ClientFeatures
+        t={t}
+        snapshot={snapshot}
+        clients={item.rows}
+        action={action}
+        preferences={preferences}
+        onPreferences={onPreferences}
+        perform={perform}
+        pending={pending}
+        installs={installs}
+        part={part}
+      />
+    );
+  // What the person decides about its accounts, or how they are read. A
+  // vendor with several agents sets them on the vendor's page.
+  const accounts = (part: "main" | "more") =>
+    openGroup && first ? (
+      part === "main" && (
+        <>
+          {/* A web sign-in for the quota stays here too, where the notice
+           * asking for it shows, not only on the vendor's page. */}
+          <AgentWebSignIn
+            t={t}
+            source={source}
+            action={action}
+            perform={perform}
+            pending={pending}
+          />
+          <ClientAccounts
+            t={t}
+            snapshot={snapshot}
+            client={first}
+            openGroup={openGroup}
+          />
+        </>
+      )
+    ) : (
+      <AgentAccounts
+        t={t}
+        snapshot={snapshot}
+        source={source}
+        active={active}
+        action={action}
+        layout={layout}
+        onLayout={onLayout}
+        perform={perform}
+        pending={pending}
+        part={part}
+      />
+    );
 
   return (
     <Page>
@@ -142,16 +201,12 @@ export function AgentDetail({
           )}
         </div>
         {standing(t, item)}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={refreshLabel}
-          title={refreshLabel}
+        <Switch
+          aria-label={t("Enable {{agent}}", { agent: item.name })}
+          checked={item.enabled}
           disabled={pending}
-          onClick={() => void perform(() => action("refresh"))}
-        >
-          <RefreshCw size={14} />
-        </Button>
+          onCheckedChange={(value) => enable(item, value)}
+        />
       </header>
       {error && (
         <Notice
@@ -175,48 +230,6 @@ export function AgentDetail({
         recheck={() => void found.recheck()}
         save={save}
       />
-      <Section footer={footer}>
-        <ToggleRow
-          title={t("Enabled")}
-          checked={item.enabled}
-          disabled={pending}
-          change={(value) => enable(item, value)}
-        />
-      </Section>
-      <Section
-        title={t("On this computer")}
-        action={
-          <SmallButton
-            disabled={found.checking}
-            onClick={() => void found.recheck()}
-          >
-            {t("Check again")}
-          </SmallButton>
-        }
-      >
-        {item.clients.map((client) => (
-          <ClientLine
-            key={`${client.id}:${client.kind}`}
-            t={t}
-            client={client}
-            pending={pending}
-            save={save}
-          >
-            {several && client.row && (
-              <Switch
-                aria-label={t("Enable {{agent}}", { agent: client.name })}
-                checked={client.row.enabled}
-                disabled={pending}
-                onCheckedChange={(value) =>
-                  void perform(() =>
-                    action("set_provider", { id: client.id, enabled: value }),
-                  )
-                }
-              />
-            )}
-          </ClientLine>
-        ))}
-      </Section>
       <AgentRoute
         t={t}
         source={source}
@@ -232,51 +245,73 @@ export function AgentDetail({
             : undefined
         }
       />
-      <AgentAbilities t={t} item={item} />
-      {first && (
-        <ClientFeatures
-          t={t}
-          snapshot={snapshot}
-          clients={item.rows}
-          action={action}
-          preferences={preferences}
-          onPreferences={onPreferences}
-          perform={perform}
-          pending={pending}
-          installs={installs}
-        />
-      )}
-      {openGroup && first ? (
-        <>
-          {/* A web sign-in for the quota stays here too, where the notice
-           * asking for it shows, not only on the vendor's page. */}
-          <AgentWebSignIn
-            t={t}
-            source={source}
-            action={action}
-            perform={perform}
-            pending={pending}
-          />
-          <ClientAccounts
-            t={t}
-            snapshot={snapshot}
-            client={first}
-            openGroup={openGroup}
-          />
-        </>
-      ) : (
-        <AgentAccounts
-          t={t}
-          snapshot={snapshot}
-          source={source}
-          active={active}
-          action={action}
-          layout={layout}
-          onLayout={onLayout}
-          perform={perform}
-          pending={pending}
-        />
-      )}
+      {/* Its approvals show here only where they were set for it alone;
+       * otherwise they follow the setting for every agent, and sit with
+       * the details. */}
+      {ownApprovals && features("approvals")}
+      {accounts("main")}
+      <Details
+        title={t("Details")}
+        summary={
+          broken > 0 ? (
+            <Pill tone="orange">
+              {t("{{count}} not available", { count: broken })}
+            </Pill>
+          ) : undefined
+        }
+      >
+        <Section
+          title={t("On this computer")}
+          footer={footer}
+          action={
+            <>
+              <SmallButton
+                disabled={found.checking}
+                onClick={() => void found.recheck()}
+              >
+                {t("Check again")}
+              </SmallButton>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={refreshLabel}
+                title={refreshLabel}
+                disabled={pending}
+                onClick={() => void perform(() => action("refresh"))}
+              >
+                <RefreshCw size={14} />
+              </Button>
+            </>
+          }
+        >
+          {item.clients.map((client) => (
+            <ClientLine
+              key={`${client.id}:${client.kind}`}
+              t={t}
+              client={client}
+              pending={pending}
+              save={save}
+            >
+              {several && client.row && (
+                <Switch
+                  aria-label={t("Enable {{agent}}", { agent: client.name })}
+                  checked={client.row.enabled}
+                  disabled={pending}
+                  onCheckedChange={(value) =>
+                    void perform(() =>
+                      action("set_provider", { id: client.id, enabled: value }),
+                    )
+                  }
+                />
+              )}
+            </ClientLine>
+          ))}
+        </Section>
+        <AgentAbilities t={t} item={item} />
+        {!ownApprovals && features("approvals")}
+        {features("uses")}
+        {accounts("more")}
+      </Details>
     </Page>
   );
 }

@@ -265,36 +265,3 @@ export function MoreRows({
 export function RowValue({ children }: { children: ReactNode }) {
   return <span className="settings-row-value">{children}</span>;
 }
-
-/** What to do about a problem, under the row that names it: a line of
- * words, a command to copy, the places looked at, and its buttons. */
-export function Steps({
-  children,
-  actions,
-}: {
-  children?: ReactNode;
-  actions?: ReactNode;
-}) {
-  return (
-    <div className="settings-steps">
-      {children}
-      {actions && <div className="settings-steps-actions">{actions}</div>}
-    </div>
-  );
-}
-
-/** A line to copy and run, with its button. */
-export function CodeLine({
-  children,
-  action,
-}: {
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="settings-code">
-      <code>{children}</code>
-      {action}
-    </div>
-  );
-}

@@ -190,7 +190,6 @@
   "It starts new sessions with agy acp, which needs agy 1.5.22 or later. Agent HUD gives it a data folder of its own, antigravity-agent-hud in your Gemini folder, so starting a session does not touch your other Antigravity conversations. These sessions are not in the list agy shows in a terminal, and you may have to sign in to Antigravity again for them.": "Agent HUD inicia las sesiones nuevas con agy acp, que requiere agy 1.5.22 o posterior. Agent HUD le da una carpeta de datos propia, antigravity-agent-hud en tu carpeta de Gemini, así que iniciar una sesión no toca tus otras conversaciones de Antigravity. Estas sesiones no aparecen en la lista que agy muestra en un terminal, y puede que tengas que volver a iniciar sesión en Antigravity para ellas.",
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "Puedes enviar más mensajes a una sesión iniciada de este modo. Los pasos que necesitan tu aprobación te preguntan en Agent HUD, donde los permites una vez o los rechazas. No puede enviar mensajes a sesiones iniciadas en otro lugar y todavía no puede detener un turno.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Mensajes, sesiones nuevas, lista de modelos, solicitudes de permiso y cuota, también en la app de escritorio.",
-  "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "Sesiones nuevas, mensajes a esas sesiones, sus solicitudes de permiso, lista de modelos y la cuota al actualizar.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "El 30 de noviembre de 2026, antes de la última revisión de las condiciones, el equipo de asistencia de Google dijo que enviar prompts a Antigravity desde un teléfono mediante una sincronización de iCloud de pago o un servicio de retransmisión de pago requiere una clave de API de Gemini o credenciales de Google Cloud, no un inicio de sesión personal. Dijo que tu propia red o una VPN privada es adecuada si una sola persona la usa de forma interactiva, agy acp se ejecuta solo en su propio ordenador y nada queda expuesto públicamente.",
   "Only when needed": "Solo cuando haga falta",
   "Always ask": "Pedir siempre",
@@ -451,7 +450,6 @@
   "Elevated Risk": "Riesgo elevado",
   "Empty": "Agotada",
   "Enable Copilot quota reading to permit access to the existing GitHub CLI or Copilot sign-in": "Activa la lectura de la cuota de Copilot para permitir el acceso al inicio de sesión existente de GitHub CLI o Copilot",
-  "Enabled": "Activado",
   "Enter the relay's address": "Introduce la dirección del relé",
   "Enter the relay's key": "Introduce la clave del relé",
   "Estimated cost": "Costo estimado",
@@ -1857,5 +1855,10 @@
   "{{program}} is not signed in": "{{program}} no ha iniciado sesión",
   "Until it is, Agent HUD cannot read its quota or start it.": "Hasta entonces, Agent HUD no puede leer su cuota ni iniciarlo.",
   "Not signed in": "Sin sesión",
-  "Run it in a terminal and sign in there, then check again.": "Ejecútalo en un terminal, inicia sesión allí y vuelve a comprobar."
+  "Run it in a terminal and sign in there, then check again.": "Ejecútalo en un terminal, inicia sesión allí y vuelve a comprobar.",
+  "Start sessions, keep talking in them and answer their approval requests, through Antigravity's own command line. Also its model list, and its quota when you refresh.": "Iniciar sesiones, seguir conversando en ellas y responder a sus solicitudes de aprobación, mediante la propia línea de comandos de Antigravity. También la lista de modelos y, al actualizar, la cuota.",
+  "Follows the setting for every agent.": "Sigue el ajuste de todos los agentes.",
+  "Install it, or set its path if it is somewhere else.": "Instálalo, o indica su ruta si está en otro lugar.",
+  "{{count}} not available_one": "{{count, number}} no disponible",
+  "{{count}} not available_other": "{{count, number}} no disponibles"
 }

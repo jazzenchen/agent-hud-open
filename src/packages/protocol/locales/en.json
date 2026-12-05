@@ -99,5 +99,7 @@
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_one": "{{count, number}} configured coding-plan account could not be read: {{reason}}",
   "{{count}} configured coding-plan accounts could not be read: {{reason}}_other": "{{count, number}} configured coding-plan accounts could not be read: {{reason}}",
   "{{count}} messages not delivered_one": "{{count, number}} message not delivered",
-  "{{count}} messages not delivered_other": "{{count, number}} messages not delivered"
+  "{{count}} messages not delivered_other": "{{count, number}} messages not delivered",
+  "{{count}} not available_one": "{{count, number}} not available",
+  "{{count}} not available_other": "{{count, number}} not available"
 }

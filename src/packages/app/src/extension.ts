@@ -18,7 +18,6 @@ export { useOpenSettingsPage } from "./settings/SettingsNavigation";
 /** The Settings building blocks, so a product's pages look like the rest. */
 export {
   Card,
-  CodeLine,
   Collapsible,
   Column,
   Columns,
@@ -30,11 +29,11 @@ export {
   Row,
   RowValue,
   Section,
-  Steps,
   useText,
   type PillTone,
   type Text,
 } from "./settings/SettingsPrimitives";
+export { CodeLine, Details, Steps } from "./settings/SettingsSteps";
 export {
   LinkButton,
   Menu,

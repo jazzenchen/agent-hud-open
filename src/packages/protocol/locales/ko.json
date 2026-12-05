@@ -188,7 +188,6 @@
   "It starts new sessions with agy acp, which needs agy 1.5.22 or later. Agent HUD gives it a data folder of its own, antigravity-agent-hud in your Gemini folder, so starting a session does not touch your other Antigravity conversations. These sessions are not in the list agy shows in a terminal, and you may have to sign in to Antigravity again for them.": "새 세션은 agy acp로 시작하며, agy 1.5.22 이상이 필요합니다. Agent HUD가 전용 데이터 폴더(Gemini 폴더의 antigravity-agent-hud)를 사용하게 하므로, 세션을 시작해도 다른 Antigravity 대화에는 영향을 주지 않습니다. 이 세션들은 터미널에서 agy가 보여 주는 목록에 나타나지 않으며, Antigravity에 다시 로그인해야 할 수도 있습니다.",
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "이 방식으로 시작한 세션에는 메시지를 더 보낼 수 있습니다. 승인이 필요한 단계는 Agent HUD에서 묻고, 한 번 허용하거나 거부할 수 있습니다. 다른 곳에서 시작한 세션에는 메시지를 보낼 수 없으며, 턴 중지는 아직 지원하지 않습니다.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "메시지, 새 세션, 모델 목록, 권한 요청, 사용량 한도. 데스크톱 앱도 지원합니다.",
-  "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "새 세션, 그 세션으로 보내는 메시지, 권한 요청, 모델 목록, 새로 고칠 때 사용량 한도.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "약관이 마지막으로 개정되기 전인 2026년 11월 30일, Google 지원팀은 유료 iCloud 동기화나 유료 중계 서비스를 통해 휴대폰에서 Antigravity로 프롬프트를 보내려면 개인 로그인이 아니라 Gemini API 키 또는 Google Cloud 사용자 인증 정보가 필요하다고 밝혔습니다. 자신의 네트워크나 비공개 VPN은 한 사람이 대화형으로 사용하고, agy acp가 본인의 컴퓨터에서만 실행되며, 외부에 공개되지 않는 경우 괜찮다고 밝혔습니다.",
   "Only when needed": "필요할 때만",
   "Always ask": "항상 요청",
@@ -449,7 +448,6 @@
   "Elevated Risk": "높은 위험",
   "Empty": "소진됨",
   "Enable Copilot quota reading to permit access to the existing GitHub CLI or Copilot sign-in": "Copilot 사용량 한도 읽기를 켜야 기존 GitHub CLI 또는 Copilot 로그인을 사용할 수 있습니다",
-  "Enabled": "활성화",
   "Enter the relay's address": "릴레이 주소를 입력하세요",
   "Enter the relay's key": "릴레이 키를 입력하세요",
   "Estimated cost": "예상 비용",
@@ -1789,5 +1787,9 @@
   "{{program}} is not signed in": "{{program}}이(가) 로그인되어 있지 않습니다",
   "Until it is, Agent HUD cannot read its quota or start it.": "로그인하기 전에는 Agent HUD가 할당량을 읽거나 시작할 수 없습니다.",
   "Not signed in": "로그인 안 됨",
-  "Run it in a terminal and sign in there, then check again.": "터미널에서 실행해 로그인한 다음 다시 확인하세요."
+  "Run it in a terminal and sign in there, then check again.": "터미널에서 실행해 로그인한 다음 다시 확인하세요.",
+  "Start sessions, keep talking in them and answer their approval requests, through Antigravity's own command line. Also its model list, and its quota when you refresh.": "Antigravity 자체 명령줄로 세션을 시작하고, 그 안에서 대화를 이어 가고, 승인 요청에 응답합니다. 모델 목록과 새로 고칠 때의 할당량도 이것으로 읽습니다.",
+  "Follows the setting for every agent.": "모든 에이전트의 설정을 따릅니다.",
+  "Install it, or set its path if it is somewhere else.": "설치하거나, 다른 위치에 있다면 경로를 지정하세요.",
+  "{{count}} not available_other": "{{count, number}}개 사용 불가"
 }

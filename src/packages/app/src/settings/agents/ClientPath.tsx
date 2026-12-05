@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { Translate } from "@agent-hud/ui/format";
 import { SmallButton } from "../SettingsControls";
-import { Steps } from "../SettingsPrimitives";
+import { Steps } from "../SettingsSteps";
 import type { AgentClient } from "./agent-rows";
 import { pathProblem, programName } from "./install-words";
 

@@ -189,7 +189,6 @@
   "It starts new sessions with agy acp, which needs agy 1.5.22 or later. Agent HUD gives it a data folder of its own, antigravity-agent-hud in your Gemini folder, so starting a session does not touch your other Antigravity conversations. These sessions are not in the list agy shows in a terminal, and you may have to sign in to Antigravity again for them.": "Yeni oturumları agy acp ile başlatır; bunun için agy 1.5.22 veya sonrası gerekir. Agent HUD ona kendi veri klasörünü, Gemini klasörünüzdeki antigravity-agent-hud klasörünü verir; bu yüzden oturum başlatmak diğer Antigravity konuşmalarınıza dokunmaz. Bu oturumlar agy'nin terminalde gösterdiği listede yer almaz ve onlar için Antigravity'de yeniden oturum açmanız gerekebilir.",
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "Bu şekilde başlatılan bir oturuma başka mesajlar gönderebilirsiniz. Onayınızı gerektiren bir adım size Agent HUD'da sorar; orada bir kez izin verir veya reddedersiniz. Başka yerde başlatılan oturumlara mesaj gönderemez ve henüz bir turu durduramaz.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Mesajlar, yeni oturumlar, model listesi, izin istekleri ve kota; masaüstü uygulamasında da.",
-  "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "Yeni oturumlar, bu oturumlara mesajlar, izin istekleri, model listesi ve yenilediğinizde kota.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "30 Kasım 2026'da, koşullarını son kez güncellemeden önce Google desteği şunu söyledi: Antigravity'ye telefondan ücretli iCloud eşzamanlaması ya da ücretli bir aktarma sunucusu üzerinden istem göndermek, kişisel oturum açma değil, bir Gemini API anahtarı ya da Google Cloud kimlik bilgileri gerektirir. Kendi ağınız ya da özel bir VPN ise, tek bir kişi etkileşimli olarak kullanıyorsa, agy acp yalnızca o kişinin bilgisayarında çalışıyorsa ve hiçbir şey herkese açık değilse sorun değildir.",
   "Only when needed": "Yalnızca gerektiğinde",
   "Always ask": "Her zaman iste",
@@ -450,7 +449,6 @@
   "Elevated Risk": "Yüksek Risk",
   "Empty": "Boş",
   "Enable Copilot quota reading to permit access to the existing GitHub CLI or Copilot sign-in": "Mevcut GitHub CLI veya Copilot oturumuna erişime izin vermek için Copilot kotasını okumayı açın",
-  "Enabled": "Açık",
   "Enter the relay's address": "Aktarma sunucusunun adresini girin",
   "Enter the relay's key": "Aktarma sunucusunun anahtarını girin",
   "Estimated cost": "Tahmini maliyet",
@@ -1823,5 +1821,10 @@
   "{{program}} is not signed in": "{{program}} oturum açmamış",
   "Until it is, Agent HUD cannot read its quota or start it.": "O zamana kadar Agent HUD kotasını okuyamaz ve onu başlatamaz.",
   "Not signed in": "Oturum açılmamış",
-  "Run it in a terminal and sign in there, then check again.": "Terminalde çalıştırıp orada oturum açın, sonra yeniden denetleyin."
+  "Run it in a terminal and sign in there, then check again.": "Terminalde çalıştırıp orada oturum açın, sonra yeniden denetleyin.",
+  "Start sessions, keep talking in them and answer their approval requests, through Antigravity's own command line. Also its model list, and its quota when you refresh.": "Antigravity’nin kendi komut satırıyla oturum başlatın, oturumda konuşmayı sürdürün ve onay isteklerini yanıtlayın. Model listesi ve yenilemede kota da bununla okunur.",
+  "Follows the setting for every agent.": "Tüm ajanların ayarını izler.",
+  "Install it, or set its path if it is somewhere else.": "Yükleyin ya da başka bir yerdeyse yolunu belirtin.",
+  "{{count}} not available_one": "{{count, number}} kullanılamıyor",
+  "{{count}} not available_other": "{{count, number}} kullanılamıyor"
 }

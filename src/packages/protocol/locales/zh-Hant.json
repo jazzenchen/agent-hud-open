@@ -188,7 +188,6 @@
   "It starts new sessions with agy acp, which needs agy 1.5.22 or later. Agent HUD gives it a data folder of its own, antigravity-agent-hud in your Gemini folder, so starting a session does not touch your other Antigravity conversations. These sessions are not in the list agy shows in a terminal, and you may have to sign in to Antigravity again for them.": "新的工作階段透過 agy acp 啟動，需要 agy 1.5.22 或更新版本。Agent HUD 讓它使用獨立的資料夾，即你的 Gemini 資料夾中的 antigravity-agent-hud，因此新增工作階段不會影響你的其他 Antigravity 對話。這些工作階段不會出現在終端機中 agy 顯示的列表裡，你可能需要為它們再次登入 Antigravity。",
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "你可以繼續向以這種方式啟動的工作階段傳送訊息。需要你核准的步驟會在 Agent HUD 中詢問你，你可以允許一次或拒絕。它無法向在其他地方啟動的工作階段傳送訊息，暫時也不能停止執行中的一輪。",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "訊息、新增工作階段、模型列表、權限請求和額度，桌面 App 也支援。",
-  "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "新增工作階段、向這些工作階段傳送訊息、回答它們的權限請求、模型列表，以及重新整理時讀取額度。",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "2026 年 11 月 30 日（Google 最近一次修訂條款之前），Google 支援人員表示，透過付費的 iCloud 同步或付費中繼服務從手機向 Antigravity 傳送提示詞，需要使用 Gemini API 金鑰或 Google Cloud 憑證，不能使用個人登入。對於自己的網路或私人 VPN，Google 支援人員表示，如果僅供一人以互動方式使用，agy acp 只在其本人的電腦上執行，且不對外公開，則沒有問題。",
   "Only when needed": "僅需要時要求",
   "Always ask": "確定要求",
@@ -449,7 +448,6 @@
   "Elevated Risk": "較高風險",
   "Empty": "已耗盡",
   "Enable Copilot quota reading to permit access to the existing GitHub CLI or Copilot sign-in": "開啟 Copilot 額度讀取後，才會使用 GitHub CLI 或 Copilot 的現有登入",
-  "Enabled": "啟用",
   "Enter the relay's address": "請填寫中轉站位址",
   "Enter the relay's key": "請填寫中轉站的金鑰",
   "Estimated cost": "估算成本",
@@ -1789,5 +1787,9 @@
   "{{program}} is not signed in": "{{program}} 尚未登入",
   "Until it is, Agent HUD cannot read its quota or start it.": "登入之前，Agent HUD 無法讀取它的額度，也無法用它開啟新工作階段。",
   "Not signed in": "未登入",
-  "Run it in a terminal and sign in there, then check again.": "在終端機執行它並登入，然後重新檢查。"
+  "Run it in a terminal and sign in there, then check again.": "在終端機執行它並登入，然後重新檢查。",
+  "Start sessions, keep talking in them and answer their approval requests, through Antigravity's own command line. Also its model list, and its quota when you refresh.": "透過 Antigravity 自己的指令列開啟新工作階段、在其中繼續對話、回應批准請求；也用它讀取模型清單，並在重新整理時讀取額度。",
+  "Follows the setting for every agent.": "跟隨全域設定。",
+  "Install it, or set its path if it is somewhere else.": "請安裝它；如果裝在別處，請指定它的路徑。",
+  "{{count}} not available_other": "{{count, number}} 項無法使用"
 }

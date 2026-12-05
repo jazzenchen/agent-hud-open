@@ -27,7 +27,7 @@ pub static AGY: Route = Route {
     on_by_default: false,
     version: 3,
     summary: || {
-        tr!("New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.")
+        tr!("Start sessions, keep talking in them and answer their approval requests, through Antigravity's own command line. Also its model list, and its quota when you refresh.")
     },
     notice: agy,
 };

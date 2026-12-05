@@ -120,6 +120,11 @@ function lines(all: Ability[]): Ability[] {
   });
 }
 
+/** How many of the things listed for `item` do not go now. */
+export function unavailable(item: AgentItem) {
+  return lines(item.abilities).filter((one) => !one.receipt.took).length;
+}
+
 export function AgentAbilities({ t, item }: { t: Translate; item: AgentItem }) {
   const shown = lines(item.abilities);
   if (!shown.length) return null;

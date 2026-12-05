@@ -189,7 +189,6 @@
   "It starts new sessions with agy acp, which needs agy 1.5.22 or later. Agent HUD gives it a data folder of its own, antigravity-agent-hud in your Gemini folder, so starting a session does not touch your other Antigravity conversations. These sessions are not in the list agy shows in a terminal, and you may have to sign in to Antigravity again for them.": "Agent HUD startet neue Sitzungen mit agy acp, wofür agy 1.5.22 oder neuer nötig ist. Agent HUD gibt ihm einen eigenen Datenordner, antigravity-agent-hud in deinem Gemini-Ordner, sodass das Starten einer Sitzung deine anderen Antigravity-Unterhaltungen nicht berührt. Diese Sitzungen stehen nicht in der Liste, die agy im Terminal zeigt, und du musst dich für sie möglicherweise noch einmal bei Antigravity anmelden.",
   "You can send more messages to a session started this way. A step that needs your approval asks you in Agent HUD, where you allow it once or turn it down. It can't send messages to sessions started elsewhere, and it can't stop a turn yet.": "Du kannst weitere Nachrichten an eine so gestartete Sitzung senden. Ein Schritt, der deine Genehmigung braucht, fragt dich in Agent HUD, wo du ihn einmal erlaubst oder ablehnst. Nachrichten an anderswo gestartete Sitzungen und das Stoppen einer Runde sind noch nicht möglich.",
   "Messages, new sessions, the model list, permission requests and the quota, in the desktop app too.": "Nachrichten, neue Sitzungen, die Modellliste, Berechtigungsanfragen und das Kontingent, auch in der Desktop-App.",
-  "New sessions, messages to them, their permission requests, the model list, and the quota when you refresh.": "Neue Sitzungen, Nachrichten an sie, ihre Berechtigungsanfragen, die Modellliste und das Kontingent beim Aktualisieren.",
   "On November 30, 2026, before its terms were last revised, Google's support said that sending prompts to Antigravity from a phone through paid iCloud sync or a paid relay requires a Gemini API key or Google Cloud credentials, not a personal sign-in. It said your own network or a private VPN is fine if one person uses it interactively, agy acp runs only on their own computer, and nothing is exposed publicly.": "Am 30. November 2026, vor der letzten Überarbeitung der Bedingungen, hat Googles Support Folgendes mitgeteilt: Wer Prompts vom Smartphone über eine kostenpflichtige iCloud-Synchronisierung oder ein kostenpflichtiges Relay an Antigravity sendet, braucht einen Gemini-API-Schlüssel oder Google-Cloud-Anmeldedaten statt einer persönlichen Anmeldung. Das eigene Netzwerk oder ein privates VPN ist in Ordnung, wenn eine einzelne Person es interaktiv nutzt, agy acp nur auf ihrem eigenen Computer läuft und nichts öffentlich zugänglich ist.",
   "Only when needed": "Nur wenn nötig",
   "Always ask": "Immer anfordern",
@@ -450,7 +449,6 @@
   "Elevated Risk": "Erhöhtes Risiko",
   "Empty": "Leer",
   "Enable Copilot quota reading to permit access to the existing GitHub CLI or Copilot sign-in": "Aktivieren Sie das Lesen des Copilot-Kontingents, um den Zugriff auf die bestehende Anmeldung bei GitHub CLI oder Copilot zu erlauben",
-  "Enabled": "Aktiviert",
   "Enter the relay's address": "Geben Sie die Adresse des Relays ein",
   "Enter the relay's key": "Geben Sie den Schlüssel des Relays ein",
   "Estimated cost": "Geschätzte Kosten",
@@ -1823,5 +1821,10 @@
   "{{program}} is not signed in": "{{program}} ist nicht angemeldet",
   "Until it is, Agent HUD cannot read its quota or start it.": "Bis dahin kann Agent HUD weder das Kontingent lesen noch es starten.",
   "Not signed in": "Nicht angemeldet",
-  "Run it in a terminal and sign in there, then check again.": "Führe es in einem Terminal aus, melde dich dort an und prüfe dann erneut."
+  "Run it in a terminal and sign in there, then check again.": "Führe es in einem Terminal aus, melde dich dort an und prüfe dann erneut.",
+  "Start sessions, keep talking in them and answer their approval requests, through Antigravity's own command line. Also its model list, and its quota when you refresh.": "Sitzungen starten, darin weiterschreiben und ihre Genehmigungsanfragen beantworten, über Antigravitys eigene Befehlszeile. Außerdem die Modellliste und beim Aktualisieren das Kontingent.",
+  "Follows the setting for every agent.": "Folgt der Einstellung für alle Agenten.",
+  "Install it, or set its path if it is somewhere else.": "Installiere es oder lege den Pfad fest, wenn es woanders liegt.",
+  "{{count}} not available_one": "{{count, number}} nicht verfügbar",
+  "{{count}} not available_other": "{{count, number}} nicht verfügbar"
 }

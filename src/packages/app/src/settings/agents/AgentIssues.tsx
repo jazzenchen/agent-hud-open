@@ -6,7 +6,8 @@ import type { NativeMethod } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { AgentLogo } from "../AgentLogo";
 import { LinkButton, SmallButton } from "../SettingsControls";
-import { Card, CodeLine, Pill, Row, Steps } from "../SettingsPrimitives";
+import { Card, Pill, Row } from "../SettingsPrimitives";
+import { CodeLine, Steps } from "../SettingsSteps";
 import type { AgentItem, Issue } from "./agent-rows";
 import { ClientPath, type SavePath } from "./ClientPath";
 import { pathProblem, programName } from "./install-words";
@@ -142,32 +143,38 @@ function IssueCard({
           ),
           t("Not found"),
         ]
-      : issue.kind === "signedOut"
+      : issue.kind === "absent"
         ? [
-            t("{{program}} is not signed in", values),
-            t(
-              "Until it is, Agent HUD cannot read its quota or start it.",
-              values,
-            ),
-            t("Not signed in"),
+            t("{{program}} was not found", values),
+            t("Install it, or set its path if it is somewhere else."),
+            t("Not found"),
           ]
-        : issue.kind === "old"
+        : issue.kind === "signedOut"
           ? [
-              t("{{program}} needs an update", values),
+              t("{{program}} is not signed in", values),
               t(
-                "{{version}} is installed. New sessions and messages need {{needs}} or later.",
-                {
-                  version: install?.version ?? t("An unknown version"),
-                  needs: client.needsVersion ?? install?.needs ?? "",
-                },
+                "Until it is, Agent HUD cannot read its quota or start it.",
+                values,
               ),
-              t("Needs an update"),
+              t("Not signed in"),
             ]
-          : [
-              t("Check the path you set for {{program}}", values),
-              (install && pathProblem(t, install, program)) ?? "",
-              t("Check the path"),
-            ];
+          : issue.kind === "old"
+            ? [
+                t("{{program}} needs an update", values),
+                t(
+                  "{{version}} is installed. New sessions and messages need {{needs}} or later.",
+                  {
+                    version: install?.version ?? t("An unknown version"),
+                    needs: client.needsVersion ?? install?.needs ?? "",
+                  },
+                ),
+                t("Needs an update"),
+              ]
+            : [
+                t("Check the path you set for {{program}}", values),
+                (install && pathProblem(t, install, program)) ?? "",
+                t("Check the path"),
+              ];
   const command = client.command;
   return (
     <Card>
@@ -189,16 +196,17 @@ function IssueCard({
                 </>
               }
             >
-              {issue.kind === "missing" && client.installPage && (
-                <p>
-                  {t(
-                    "It is a separate program: installing the desktop app or the IDE does not install it.",
-                  )}{" "}
-                  <LinkButton href={client.installPage}>
-                    {t("How to install {{program}}", { program })}
-                  </LinkButton>
-                </p>
-              )}
+              {(issue.kind === "missing" || issue.kind === "absent") &&
+                client.installPage && (
+                  <p>
+                    {t(
+                      "It is a separate program: installing the desktop app or the IDE does not install it.",
+                    )}{" "}
+                    <LinkButton href={client.installPage}>
+                      {t("How to install {{program}}", { program })}
+                    </LinkButton>
+                  </p>
+                )}
               {(issue.kind === "old" || issue.kind === "signedOut") &&
                 command && (
                   <>
@@ -229,7 +237,7 @@ function IssueCard({
                   </>
                 )}
             </Steps>
-            {(path || issue.kind === "missing" || issue.kind === "path") && (
+            {(path || ["missing", "absent", "path"].includes(issue.kind)) && (
               <ClientPath
                 t={t}
                 said={issue.kind === "path"}
