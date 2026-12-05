@@ -125,6 +125,12 @@ export interface AppSettings {
   readCopilotQuota?: boolean;
   /** How far each agent's quota may be read, by agent id; one not named reads in full. */
   quotaReading?: Record<string, QuotaReadingLevel>;
+  /** Which way each agent's quota is read, by the agent's id: "auto", or
+   * one of its ways (`Provider.accountStatus.quotaSources`). */
+  quotaSource?: Record<string, string>;
+  /** Whether an agent's several accounts show apart or as one row, by the
+   * agent's id; apart where unset. */
+  quotaAccounts?: Record<string, "apart" | "merged">;
   /** The route the person turned on for an agent, by agent id, with the
    * version of the notice they agreed to; only `set_agent_route` saves it. */
   agentRoutes?: Record<string, { route: string; notice: number }>;

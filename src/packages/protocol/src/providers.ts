@@ -40,6 +40,17 @@ export interface Provider {
     /** A quota only the vendor's site shows, read with a sign-in the user
      * makes in Agent HUD's own window (`web_sign_in`): the provider that reads
      * it, and on which of its sites a session is kept. Never the session. */
+    /** The ways this agent's quota is read, where its reading is split
+     * into several the person can choose between, and what each came to in
+     * the last reading. Absent for an agent read one way. */
+    quotaSources?: {
+      /** "auto", or the id of the way the person chose. */
+      choice: string;
+      choices: string[];
+      ways: QuotaWay[];
+    };
+    /** Whether its several accounts show apart or as one row. */
+    quotaAccounts?: "apart" | "merged";
     webSignIn?: {
       provider: string;
       sites: { host: string; name: string; signedIn: boolean }[];
@@ -55,6 +66,8 @@ export interface Provider {
   /** From Core: the routes the person can turn on for the agent, where it
    * has any, and the one that is on (agents `access::route`). */
   route?: AgentRouteChoice;
+  /** The third-party APIs this agent goes through, as sources of its quota. */
+  thirdPartyApis?: ThirdPartyApi[];
   /** Finding an installed/configured client does not imply its data adapter is ported. */
   dataStatus?: "supported" | "account-only" | "detection-only";
   discovery?: {
@@ -64,6 +77,50 @@ export interface Provider {
     /** Non-sensitive evidence categories; never tokens, config contents or personal paths. */
     evidence: string[];
   };
+}
+/** Where a quota, a balance or an account was read from. */
+export interface QuotaOrigin {
+  id: string;
+  kind:
+    | "desktopSignIn"
+    | "clientAsks"
+    | "clientRecord"
+    | "credentialsFile"
+    | "savedKey"
+    | "webSignIn"
+    | "thirdPartyApi";
+  /** The client whose it is, by its id in Settings; null for none. */
+  client: string | null;
+  /** In the app's language. */
+  name: string;
+}
+/** One way an agent's quota is read, and what it came to last. */
+export interface QuotaWay extends QuotaOrigin {
+  /** The lowest quota reading level that allows it, and whether the level
+   * set now does. */
+  level: QuotaReadingLevel;
+  allowed: boolean;
+  state: "read" | "unread" | "notAllowed" | "notAsked" | null;
+  failure: "signedOut" | "transient" | "failed" | null;
+  /** Why it read nothing, in the app's language. */
+  reason: string | null;
+  accounts: string[];
+  windows: number;
+}
+/** Another company's API or a relay an agent is set up to call, as a source
+ * of its quota. */
+export interface ThirdPartyApi {
+  id: string;
+  kind: "thirdPartyApi";
+  name: string;
+  host?: string | null;
+  client: string | null;
+  state: "read" | "needsConsent" | "noBalance" | "unread";
+  reason: string | null;
+  balance: { label: string; amount: number; currency: string } | null;
+  /** The agent whose own block shows its numbers, where it is another
+   * agent's API. */
+  shownUnder?: string | null;
 }
 export interface AgentRouteChoice {
   choices: {
@@ -182,6 +239,15 @@ export interface Account {
   /** The clients whose sign-in read this account, by client id: more than
    * one when one account is signed in to in several and shown once. */
   readBy?: string[];
+  /** The way this account's numbers were read by, and the other ways that
+   * read the same account, where its reader says. */
+  readFrom?: QuotaOrigin;
+  alsoReadFrom?: QuotaOrigin[];
+  /** The one row an agent's accounts are shown as, and the accounts in it. */
+  merged?: boolean;
+  accounts?: string[];
+  /** On an account shown within a merged row: that row's id. */
+  mergedInto?: string;
   /** Codex's earned usage resets, from the account's rate limits. */
   resetCredits?: ResetCredits | null;
 }
@@ -224,96 +290,4 @@ export interface BillingAccount {
   metrics?: {
     periods: Partial<Record<"day" | "week" | "month", BillingPeriod>>;
   };
-}
-/** One end of one client in the install record (platform
- * `installs::Install`), as Settings on this computer gets it. */
-export interface ClientInstall extends Omit<
-  AgentRouteProgram,
-  "name" | "install"
-> {
-  client: string;
-  surface: "desktop" | "ide" | "cli";
-  found: boolean;
-}
-export type AgentClientKind = "desktop" | "ide" | "cli";
-/** A thing Agent HUD does with an agent (agents `provider::Can`). */
-export type AgentCan =
-  | "turnEnd"
-  | "idle"
-  | "start"
-  | "answer"
-  | "steer"
-  | "model"
-  | "startModel"
-  | "read";
-/** Why a channel was passed over (agents `provider::Now`). */
-export type AgentChannelState =
-  | "ready"
-  | "absent"
-  | "notAllowed"
-  | "tooOld"
-  | "otherOs"
-  | "notEnabled"
-  | "notOurs";
-export interface AgentWay {
-  client: AgentClientKind;
-  /** The channel's id (agents `provider::Means`): "hooks", "acp", … */
-  channel: string;
-}
-/** Which channel one thing goes through now, or why it does not go (agents
- * `provider::Receipt`). */
-export interface AgentReceipt {
-  took: AgentWay | null;
-  reason:
-    | "first"
-    | "fellBack"
-    | "stoodIn"
-    | "ownerLeftOut"
-    | "sideLeftOut"
-    | "notAllowed"
-    | "notEnabled"
-    | "nothingReady"
-    | "notOurs"
-    | "ownerUnknown"
-    | "cannotDo";
-  degraded: boolean;
-  passed: { way: AgentWay; why: AgentChannelState }[];
-}
-/** One agent as Settings → Agents lists it (`agent_rows`; platform
- * `provider_rows::Row`): its clients with what was found of each, and what
- * Agent HUD does with it now. Only Settings on this computer gets it. */
-export interface AgentRow {
-  id: string;
-  name: string;
-  group: string;
-  groupName: string;
-  /** The side a new session tries first, by the agent's own order. */
-  smart: "desktop" | "cli";
-  /** A client here takes a message. */
-  talks: boolean;
-  /** A client here takes one while its session is idle. */
-  wakes: boolean;
-  clients: {
-    /** The client's id in `Snapshot.clients`, which its switches use. */
-    id: string;
-    kind: AgentClientKind;
-    name: string;
-    here: boolean;
-    install: ClientInstall | null;
-    pathSettable: boolean;
-    /** The command a command line is run by ("agy"). */
-    command: string | null;
-    /** Its vendor's page on installing it, where Agent HUD names one. */
-    installPage: string | null;
-    /** The version a channel of it needs, where it is older or unknown. */
-    needsVersion: string | null;
-  }[];
-  abilities: {
-    can: AgentCan;
-    /** The client the session belongs to; null for a new session. */
-    owner: AgentClientKind | null;
-    /** For a session Agent HUD started itself, where that goes another way. */
-    ours: boolean;
-    receipt: AgentReceipt;
-  }[];
 }

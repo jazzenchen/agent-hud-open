@@ -431,8 +431,12 @@ fn a_quota_is_read_from_its_sources_in_order() {
         sources.map(|source| source.from).collect::<Vec<_>>()
     };
     let (cli, desktop) = (From::Client(Kind::Cli), From::Client(Kind::Desktop));
-    assert_eq!(from(QuotaReading::Full, Preference::Smart), [cli, cli, desktop]);
-    assert_eq!(from(QuotaReading::Official, Preference::Smart), [cli, cli]);
+    assert_eq!(from(QuotaReading::Full, Preference::Smart), [cli, desktop]);
+    assert_eq!(from(QuotaReading::Official, Preference::Smart), [cli]);
+    // What any of its clients has stays, whichever side is left out.
+    let codex = provider("codex").quota.unwrap();
+    let left: Vec<_> = codex.sources_for(QuotaReading::Full, Preference::DesktopOnly).map(|source| source.from).collect();
+    assert_eq!(left, [From::Clients, From::Credentials]);
     assert_eq!(from(QuotaReading::Full, Preference::DesktopOnly), [desktop]);
     assert_eq!(from(QuotaReading::Off, Preference::Smart), []);
     // A key the person gave is no client's, so no preference leaves it out.
@@ -553,4 +557,40 @@ fn an_acp_channel_in_use_has_an_acp_definition_behind_it() {
     }
     let live = |id: &str| provider(id).channels().iter().any(|(_, c)| c.means == Means::Acp && c.live());
     assert!(live("antigravity") && !live("kimi"));
+}
+
+/// Where a reader is split into ways the person can choose between
+/// (`account::ways`), the table's sources are those ways, one for one and
+/// in their order: whose each is, who asks, and the level that allows it.
+#[test]
+fn a_quotas_sources_are_its_readers_ways() {
+    use crate::account::ways::Kind as Way;
+    use super::quota::Fetch;
+    let mut split = Vec::new();
+    for account in crate::ACCOUNTS.iter().filter(|account| !account.ways.is_empty()) {
+        let provider = provider(account.id);
+        let sources = provider.quota.unwrap().sources;
+        let ways = account.ways;
+        assert_eq!(sources.len(), ways.len(), "{}", account.id);
+        for (source, way) in sources.iter().zip(ways) {
+            let fetch = match way.kind {
+                Way::ClientAsks => Fetch::ClientAsks,
+                Way::ClientRecord => Fetch::Record,
+                _ => Fetch::WeAsk,
+            };
+            // A way of one of the provider's own clients is that client's;
+            // one of no client is any of theirs; another program's file is
+            // a credentials file.
+            let own = way.client.and_then(|id| provider.clients.iter().find(|one| one.id == id));
+            let from = match (own, way.client) {
+                (Some(client), _) => From::Client(client.kind),
+                (None, None) => From::Clients,
+                (None, Some(_)) => From::Credentials,
+            };
+            let named = format!("{} {}", account.id, way.id);
+            assert_eq!((source.from, source.fetch, source.level), (from, fetch, way.level), "{named}");
+        }
+        split.push(account.id);
+    }
+    assert_eq!(split, ["claude", "codex", "antigravity"]);
 }

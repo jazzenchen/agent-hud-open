@@ -26,6 +26,12 @@ import {
 import { AgentAccounts } from "./AgentAccounts";
 import { PanelBlocks } from "./PanelBlocks";
 import type { QuotaItem } from "./quota-rows";
+import {
+  AccountOrigins,
+  QuotaAccounts,
+  QuotaSource,
+  ThirdPartyApis,
+} from "./QuotaSources";
 import { mergedFrom } from "./steps";
 import { usePerform } from "./use-perform";
 
@@ -163,17 +169,26 @@ function QuotaExpanded({
       perform={perform}
       pending={pending}
       panel={false}
+      relays={!item.source.thirdPartyApis}
     />
   );
+  const shared = { t, snapshot, item, action, perform, pending };
+  // The agent's own reader says which way read each account; where it
+  // does not, what the accounts say of the clients that read them.
+  const told = item.accounts.some((account) => account.readFrom);
   return (
     <div className="agents-expanded">
-      {from && (
+      <QuotaSource {...shared} />
+      <AccountOrigins t={t} item={item} />
+      {!told && from && (
         <Footnote>
           {merged
             ? t("Read through {{source}}, as one account.", { source: from })
             : t("Read through {{source}}.", { source: from })}
         </Footnote>
       )}
+      <QuotaAccounts {...shared} />
+      <ThirdPartyApis t={t} snapshot={snapshot} item={item} />
       {item.block ? (
         <>
           <PanelBlocks

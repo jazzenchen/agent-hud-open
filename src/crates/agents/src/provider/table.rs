@@ -129,8 +129,7 @@ static CLAUDE: Provider = Provider {
     quota: Some(&Quota {
         readers: &["claude"],
         sources: &[
-            Source::client(Cli, Record, Official, "the usage Claude Code last recorded"),
-            Source::client(Cli, ClientAsks, Official, "claude -p"),
+            Source::client(Cli, ClientAsks, Official, "claude -p, and the usage Claude Code last recorded where that fails"),
             Source::client(Desktop, WeAsk, Full, "the Claude desktop app's sign-in"),
         ],
     }),
@@ -181,7 +180,7 @@ static CODEX: Provider = Provider {
         readers: &["codex"],
         sources: &[
             Source::client(Cli, ClientAsks, Official, "codex app-server"),
-            Source::client(Cli, Record, Official, "the rate limits its session logs record"),
+            Source::clients(Record, Official, "the rate limits its sessions recorded, the app's and the command line's"),
             Source::credentials("Pi's ChatGPT sign-in"),
         ],
     }),
@@ -259,7 +258,7 @@ static ANTIGRAVITY: Provider = Provider {
         readers: &["antigravity"],
         sources: &[
             Source::client(Cli, Record, Full, "what its status line reports"),
-            Source::client(Desktop, ClientAsks, Full, "its language server, on that route"),
+            Source::clients(ClientAsks, Full, "the language servers its apps and command line run, on that route"),
             Source::client(Cli, ClientAsks, Full, "agy /usage, on that route, when the person refreshes"),
         ],
     }),

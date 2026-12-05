@@ -6,8 +6,7 @@ claude smart=Desktop sessions=Shared
   Cli claude run [Start,StartModel] needs[] live
   Cli claude hooks [Answer] needs[] live
   Cli claude files [Read] needs[] live
-  quota Client(Cli) Record Official: the usage Claude Code last recorded
-  quota Client(Cli) ClientAsks Official: claude -p
+  quota Client(Cli) ClientAsks Official: claude -p, and the usage Claude Code last recorded where that fails
   quota Client(Desktop) WeAsk Full: the Claude desktop app's sign-in
 codex smart=Desktop sessions=Shared
   Desktop codex-desktop desktopApp [TurnEnd,Idle,Start,Steer,Answer] needs[] live
@@ -20,7 +19,7 @@ codex smart=Desktop sessions=Shared
   Cli codex hooks [Answer] needs[] live
   Cli codex files [Read] needs[] live
   quota Client(Cli) ClientAsks Official: codex app-server
-  quota Client(Cli) Record Official: the rate limits its session logs record
+  quota Clients Record Official: the rate limits its sessions recorded, the app's and the command line's
   quota Credentials WeAsk Full: Pi's ChatGPT sign-in
 deepseek smart=Desktop sessions=Shared
   Desktop deepseek plugin [TurnEnd,Idle,Start,Answer,Steer,Model,StartModel] needs[] live
@@ -43,7 +42,7 @@ antigravity smart=Cli sessions=Apart
   Cli antigravity-cli hooks [] needs[os:[MacOs, Linux]] live
   Cli antigravity-cli files [Read] needs[] live
   quota Client(Cli) Record Full: what its status line reports
-  quota Client(Desktop) ClientAsks Full: its language server, on that route
+  quota Clients ClientAsks Full: the language servers its apps and command line run, on that route
   quota Client(Cli) ClientAsks Full: agy /usage, on that route, when the person refreshes
 cursor smart=Desktop sessions=Apart
   Ide cursor hooks [TurnEnd] needs[os:[MacOs, Linux]] live

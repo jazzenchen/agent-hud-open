@@ -36,6 +36,10 @@ pub enum From {
     /// its app keeps is read. A preference for one side leaves the other
     /// side's sources out.
     Client(Kind),
+    /// Any of the provider's clients, whichever has it: what their sessions
+    /// recorded, or a service each of them runs. No preference for a side
+    /// leaves it out.
+    Clients,
     /// A file of credentials that is no installed client's: one left by an
     /// earlier installation or an editor extension, or another program's
     /// configuration that names this provider.
@@ -63,6 +67,15 @@ impl Source {
     pub const fn client(kind: Kind, fetch: Fetch, level: QuotaReading, what: &'static str) -> Self {
         Self {
             from: From::Client(kind),
+            fetch,
+            level,
+            what,
+        }
+    }
+    /// What any of its clients has (`From::Clients`).
+    pub const fn clients(fetch: Fetch, level: QuotaReading, what: &'static str) -> Self {
+        Self {
+            from: From::Clients,
             fetch,
             level,
             what,
@@ -101,7 +114,7 @@ impl Quota {
                 && level.allows(source.level)
                 && match source.from {
                     From::Client(kind) => preference.admits(kind.side()),
-                    From::Credentials | From::Person => true,
+                    From::Clients | From::Credentials | From::Person => true,
                 }
         })
     }

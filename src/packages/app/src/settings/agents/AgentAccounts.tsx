@@ -33,6 +33,7 @@ export function AgentAccounts({
   pending,
   part,
   panel = true,
+  relays = true,
 }: {
   /** Only what the person decides about the account (what the panel shows
    * of it, a sign-in it asks for, its credentials), or only how it is read;
@@ -40,6 +41,8 @@ export function AgentAccounts({
   part?: "main" | "more";
   /** Without what the panel shows of it, where that is drawn elsewhere. */
   panel?: boolean;
+  /** Without its relays, where they are listed as third-party APIs. */
+  relays?: boolean;
   t: Translate;
   snapshot: Snapshot;
   source: Provider;
@@ -132,7 +135,9 @@ export function AgentAccounts({
           onLayout={onLayout}
         />
       )}
-      {more && <AgentRelays t={t} snapshot={snapshot} source={source} />}
+      {more && relays && (
+        <AgentRelays t={t} snapshot={snapshot} source={source} />
+      )}
       {main && (
         <AgentWebSignIn
           t={t}

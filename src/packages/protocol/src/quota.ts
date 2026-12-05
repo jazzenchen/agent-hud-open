@@ -1,3 +1,4 @@
+import type { QuotaOrigin } from "./providers.ts";
 // Quota windows, their metrics and history, and what a plan is worth.
 
 export interface Quota {
@@ -27,6 +28,22 @@ export interface Quota {
   observedAt?: string | null;
   /** Derived by the runtime for this exact window and its model consumers. */
   metrics?: QuotaMetrics;
+  /** The way this window was read by, where its reader says. */
+  readFrom?: QuotaOrigin;
+  /** How long the window is, by its length; "other" where it states none. */
+  windowKind?: "fiveHours" | "week" | "month" | "other";
+  /** A row that stands for the same window of several accounts: the
+   * account whose numbers it shows (the most used), and each account's. */
+  merged?: boolean;
+  tightest?: string;
+  parts?: {
+    accountId: string;
+    account: string | null;
+    id: string;
+    usedPercent: number | null;
+    resetAt: string | null;
+    readFrom?: QuotaOrigin;
+  }[];
 }
 export type QuotaMeasure = "quota" | "burn" | "tokens" | "consumed" | "cost";
 export interface QuotaMetrics {
