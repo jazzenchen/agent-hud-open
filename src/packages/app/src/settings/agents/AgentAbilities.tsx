@@ -60,6 +60,10 @@ function note(t: Translate, receipt: AgentReceipt) {
     receipt.passed.some((passed) => passed.why === state);
   switch (receipt.reason) {
     case "fellBack":
+      // Passed over only because the session is not one Agent HUD started:
+      // the line for those sessions says so.
+      if (receipt.passed.every((passed) => passed.why === "notOurs"))
+        return undefined;
       return why("tooOld")
         ? t("The first way needs a newer version")
         : why("notAllowed")
