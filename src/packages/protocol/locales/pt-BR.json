@@ -1862,7 +1862,7 @@
   "This source needs Quota reading set to {{level}}.": "Esta fonte precisa que “Leitura da cota” esteja em “{{level}}”.",
   "In place: {{things}}.": "Instalado: {{things}}.",
   "Use Antigravity's local language server": "Usar o servidor de linguagem local do Antigravity",
-  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps.": "O suporte do Google diz que outros apps não devem chamá-lo, e violar os termos pode custar seu acesso ao Antigravity. Ele alcança as sessões que já estão nos apps.",
+  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.": "O suporte do Google diz que outros apps não devem chamá-lo, e violar os termos pode custar seu acesso ao Antigravity. Ele alcança as sessões que já estão nos apps. Nelas, uma mensagem também pode entrar em um turno em andamento. Ele não alcança as sessões que o Agent HUD inicia pelo agy.",
   "Let other agents message Antigravity": "Permitir que outros agentes enviem mensagens ao Antigravity",
   "Google's support says agy acp is fine for one person using it interactively on their own computer. It does not say whether other agents may drive it.": "O suporte do Google diz que o agy acp é aceitável para uma pessoa que o usa de forma interativa no próprio computador. Não diz se outros agentes podem conduzi-lo.",
   "Move {{name}}: drag it, or press the up or down arrow": "Mover {{name}}: arraste ou pressione a seta para cima ou para baixo",

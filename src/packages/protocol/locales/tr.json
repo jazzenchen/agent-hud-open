@@ -1862,7 +1862,7 @@
   "This source needs Quota reading set to {{level}}.": "Bu kaynak için “Kota okuma” ayarının “{{level}}” olması gerekir.",
   "In place: {{things}}.": "Kurulu: {{things}}.",
   "Use Antigravity's local language server": "Antigravity’nin yerel dil sunucusunu kullan",
-  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps.": "Google desteği diğer uygulamaların onu çağırmaması gerektiğini söylüyor; koşulları çiğnemek Antigravity erişiminize mal olabilir. Uygulamalardaki mevcut oturumlara ulaşır.",
+  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.": "Google desteği diğer uygulamaların onu çağırmaması gerektiğini söylüyor; koşulları çiğnemek Antigravity erişiminize mal olabilir. Uygulamalardaki mevcut oturumlara ulaşır. Orada bir mesaj süren bir tura da girebilir. Agent HUD’un agy ile başlattığı oturumlara ulaşmaz.",
   "Let other agents message Antigravity": "Diğer ajanların Antigravity’ye mesaj göndermesine izin ver",
   "Google's support says agy acp is fine for one person using it interactively on their own computer. It does not say whether other agents may drive it.": "Google desteği, bir kişinin kendi bilgisayarında etkileşimli kullandığı agy acp’nin sorun olmadığını söylüyor. Başka ajanların onu yönetip yönetemeyeceğini söylemiyor.",
   "Move {{name}}: drag it, or press the up or down arrow": "{{name}} öğesini taşı: sürükleyin veya yukarı ya da aşağı ok tuşuna basın",

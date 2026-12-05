@@ -1827,7 +1827,7 @@
   "This source needs Quota reading set to {{level}}.": "이 소스를 쓰려면 ‘사용량 한도 읽기’를 ‘{{level}}’(으)로 설정해야 합니다.",
   "In place: {{things}}.": "설치됨: {{things}}.",
   "Use Antigravity's local language server": "Antigravity의 로컬 언어 서버 사용",
-  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps.": "Google 지원팀은 다른 앱이 이를 호출해서는 안 된다고 하며, 약관을 어기면 Antigravity 이용이 정지될 수 있습니다. 켜면 앱에 이미 있는 세션을 다룰 수 있습니다.",
+  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.": "Google 지원팀은 다른 앱이 이를 호출해서는 안 된다고 하며, 약관을 어기면 Antigravity 이용이 정지될 수 있습니다. 켜면 앱에 이미 있는 세션을 다룰 수 있습니다. 그런 세션에서는 진행 중인 턴에 메시지를 넣을 수도 있습니다. Agent HUD가 agy로 시작한 세션에는 닿지 않습니다.",
   "Let other agents message Antigravity": "다른 에이전트가 Antigravity에 메시지를 보내도록 허용",
   "Google's support says agy acp is fine for one person using it interactively on their own computer. It does not say whether other agents may drive it.": "Google 지원팀은 한 사람이 자기 컴퓨터에서 대화형으로 쓰는 agy acp는 괜찮다고 합니다. 다른 에이전트가 구동해도 되는지는 말하지 않습니다.",
   "Move {{name}}: drag it, or press the up or down arrow": "{{name}} 이동: 드래그하거나 위/아래 화살표 키를 누르세요",

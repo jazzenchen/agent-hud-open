@@ -1827,7 +1827,7 @@
   "This source needs Quota reading set to {{level}}.": "此来源需要将“读取额度”设为“{{level}}”。",
   "In place: {{things}}.": "已装好：{{things}}。",
   "Use Antigravity's local language server": "使用 Antigravity 的本地语言服务",
-  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps.": "Google 的支持人员说其他应用不应调用它，违反条款可能被停用 Antigravity；打开后可以操作桌面版和 IDE 里已有的会话。",
+  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.": "Google 的支持人员说其他应用不应调用它，违反条款可能被停用 Antigravity；打开后可以操作桌面版和 IDE 里已有的会话。在这些会话里，消息也可以插进正在进行的那一轮。Agent HUD 通过 agy 启动的会话它够不到。",
   "Let other agents message Antigravity": "允许其他智能体给 Antigravity 发消息",
   "Google's support says agy acp is fine for one person using it interactively on their own computer. It does not say whether other agents may drive it.": "Google 的支持人员说，一个人在自己电脑上交互使用 agy acp 没有问题；没有说能否由其他智能体来驱动。",
   "Move {{name}}: drag it, or press the up or down arrow": "移动{{name}}：拖动，或按上下方向键",
