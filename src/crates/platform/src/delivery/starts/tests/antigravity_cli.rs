@@ -80,6 +80,11 @@ fn a_start_runs_agy_headless_with_its_words_on_standard_input() {
     assert_eq!(receipt.session_id.as_deref(), Some(CONVERSATION));
     // It says that this is the lesser way: no ACP server is driven here.
     let said = receipt.reason.as_deref().unwrap_or_default();
+    // And why: these starts were given no driver.
+    assert!(
+        said.ends_with("This app was not set up to drive ACP servers."),
+        "{said}"
+    );
     assert!(
         said.starts_with("Started without Antigravity's ACP server"),
         "{said}"

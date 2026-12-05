@@ -18,8 +18,8 @@ impl SessionStarts {
     /// Whether a session of `provider` can start over ACP now: its command
     /// line and Agent HUD's ACP helper are there.
     /// The receipt of a session started another way than through
-    /// `provider`'s ACP server, which says so, and why where that is known:
-    /// the session it starts can do less, and nobody chose that.
+    /// `provider`'s ACP server, which says so, and always why: the session
+    /// it starts can do less, and nobody chose that.
     pub(super) fn without_acp(
         &self,
         provider: Provider,
@@ -27,14 +27,17 @@ impl SessionStarts {
     ) -> Result<StartReceipt> {
         let mut receipt = receipt?;
         if receipt.state == "started" && receipt.reason.is_none() {
-            let why = self.acp.as_ref().and_then(|acp| acp.why_not(provider));
-            receipt.reason = Some(match why {
-                Some(why) => tr!(
-                    "Started without Antigravity's ACP server, so this session can't ask you to approve anything and takes no later messages. {{why}}",
-                    why = why
-                ),
-                None => tr!("Started without Antigravity's ACP server, so this session can't ask you to approve anything and takes no later messages."),
-            });
+            let why = match &self.acp {
+                // Whoever put this app together gave its starts no driver.
+                None => tr!("This app was not set up to drive ACP servers."),
+                Some(acp) => acp.why_not(provider).unwrap_or_else(|| {
+                    tr!("Agent HUD does not drive Antigravity's ACP server on this system.")
+                }),
+            };
+            receipt.reason = Some(tr!(
+                "Started without Antigravity's ACP server, so this session can't ask you to approve anything and takes no later messages. {{why}}",
+                why = why
+            ));
         }
         Ok(receipt)
     }
