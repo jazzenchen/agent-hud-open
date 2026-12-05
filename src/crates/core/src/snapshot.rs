@@ -261,6 +261,7 @@ impl crate::AgentHudCore {
                 provider["id"].as_str().unwrap_or_default(),
                 &relays,
                 &self.accounts.services,
+                &billing,
             );
             if !apis.is_empty() {
                 provider["thirdPartyApis"] = json!(apis);

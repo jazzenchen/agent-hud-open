@@ -26,8 +26,16 @@ pub fn origin(host: &str, name: Option<&str>) -> Value {
 /// `state` is `read`, `needsConsent` (the person has not agreed to read
 /// this address), `noBalance` (the API offers none that can be read) or
 /// `unread` (with why). `shownUnder` names the provider whose block shows
-/// the figures where it is not the agent's own.
-pub fn of_agent(agent: &str, relays: &[Value], services: &[Value]) -> Vec<Value> {
+/// the figures where it is not the agent's own; its `balance` is then the
+/// balance that provider read with this agent's own key (the billing row
+/// that names the agent among its `clients`), so the agent's page can say
+/// what its API has left.
+pub fn of_agent(
+    agent: &str,
+    relays: &[Value],
+    services: &[Value],
+    billing: &[Value],
+) -> Vec<Value> {
     let uses = |row: &Value| {
         row["agents"]
             .as_array()
@@ -72,6 +80,16 @@ pub fn of_agent(agent: &str, relays: &[Value], services: &[Value]) -> Vec<Value>
         if found.iter().any(|known| known["id"] == id.as_str()) {
             continue;
         }
+        // The balance read with the key this agent's configuration holds.
+        let used_by = |row: &&Value| {
+            row["vendor"] == reader.id
+                && row["clients"]
+                    .as_array()
+                    .is_some_and(|clients| clients.iter().any(|one| one == agent))
+        };
+        let balance = billing.iter().find(used_by).map(|row| {
+            json!({"label": row["label"], "amount": row["amount"], "currency": row["currency"]})
+        });
         found.push(json!({
             "id": id,
             "kind": Kind::ThirdPartyApi.as_str(),
@@ -80,7 +98,7 @@ pub fn of_agent(agent: &str, relays: &[Value], services: &[Value]) -> Vec<Value>
             "host": null,
             "state": "read",
             "reason": null,
-            "balance": null,
+            "balance": balance,
             "shownUnder": reader.id,
         }));
     }
@@ -104,7 +122,7 @@ mod tests {
             json!({"provider": "d.example", "agents": ["claude"], "consented": true, "notice": "HTTP 401"}),
             json!({"provider": "e.example", "agents": ["codex"], "consented": true}),
         ];
-        let found = of_agent("claude", &relays, &[]);
+        let found = of_agent("claude", &relays, &[], &[]);
         let states: Vec<_> = found
             .iter()
             .map(|row| (row["id"].as_str().unwrap(), row["state"].as_str().unwrap()))
@@ -139,12 +157,19 @@ mod tests {
             json!({"client": "claude", "provider": "x.example", "product": "relay"}),
             json!({"client": "claude", "provider": "Nobody", "product": "plan"}),
         ];
-        let found = of_agent("claude", &[], &services);
+        // What DeepSeek read with Claude Code's key, and with its own sign-in.
+        let billing = [
+            json!({"vendor": "deepseek", "label": "Topped-up balance", "amount": 102.27, "currency": "CNY"}),
+            json!({"vendor": "deepseek", "label": "API balance (Claude Code)", "amount": 102.25, "currency": "CNY", "clients": ["claude"]}),
+        ];
+        let found = of_agent("claude", &[], &services, &billing);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0]["id"], "api:deepseek");
         assert_eq!(found[0]["shownUnder"], "deepseek");
+        assert_eq!(found[0]["balance"]["amount"], 102.25);
+        assert!(of_agent("claude", &[], &services, &[])[0]["balance"].is_null());
         assert!(
-            of_agent("deepseek", &[], &services).is_empty(),
+            of_agent("deepseek", &[], &services, &billing).is_empty(),
             "its own is no third party"
         );
     }
