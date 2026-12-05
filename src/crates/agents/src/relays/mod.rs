@@ -16,6 +16,7 @@
 //! (`custom`); every request still goes only to the relay's own host.
 mod balance;
 mod new_api;
+pub mod source;
 
 use crate::account::{Host, Provider, Reading, Unread};
 use crate::endpoints::{base_url_host, host_kind, HostKind};
@@ -189,6 +190,10 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
                         "amount": amount,
                         "currency": found.currency,
                         "available": true,
+                        "readFrom": source::origin(
+                            &target.host,
+                            target.manual.as_ref().map(|manual| manual.name.as_str()),
+                        ),
                     }));
                 }
                 Err(notice) => service["notice"] = json!(notice),

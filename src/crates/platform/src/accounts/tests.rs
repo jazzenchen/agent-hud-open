@@ -1295,3 +1295,6 @@ fn a_changed_route_drops_what_the_other_one_read() {
         kept = state.entries.remove("antigravity");
     }
 }
+
+#[path = "quota_sources_tests.rs"]
+mod quota_sources;

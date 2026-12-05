@@ -9,7 +9,8 @@
 //! credential is read; the windows are as of the call that recorded them.
 use super::limits::parse;
 use crate::account::{
-    add_readers, append_notice, client_home_key, merge, names_none, read_by, Host, Reading, Unread,
+    add_readers, append_notice, client_home_key, merge, names_none, read_by, ways, Host, Reading,
+    Unread,
 };
 use crate::naming::clients::{client_name, codex_client};
 use crate::split::of_log;
@@ -37,6 +38,7 @@ pub(super) fn with_sessions(
     // The engine reads the home's own sign-in, the command line's.
     let read = read.map(|mut reading| {
         read_by(&mut reading, super::AGENT.id);
+        ways::mark(&mut reading, &super::quota_ways::CLI);
         reading
     });
     match read {
@@ -84,7 +86,8 @@ pub(super) fn readings(host: &dyn Host, home: &Path) -> Vec<Reading> {
             }
             continue;
         }
-        if let Some(reading) = reading(host, home, &record) {
+        if let Some(mut reading) = reading(host, home, &record) {
+            ways::mark(&mut reading, &super::quota_ways::SESSIONS);
             accounts.push(record.workspace);
             readings.push(reading);
         }

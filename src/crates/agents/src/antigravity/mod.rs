@@ -9,6 +9,7 @@ pub mod permissions;
 pub mod plans;
 pub mod process;
 pub mod proto;
+mod quota_ways;
 mod quotas;
 mod reducer;
 pub mod routes;

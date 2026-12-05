@@ -166,6 +166,13 @@ impl Host for AccountContext {
             .copied()
             .unwrap_or(agent_hud_agents::account::QuotaReading::Full)
     }
+    fn quota_source(&self, provider: &str) -> Option<String> {
+        self.quota_sources
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(provider)
+            .cloned()
+    }
     fn http_json(&self, request: &HttpRequest) -> Result<Value, HttpFailure> {
         let mut builder = match request.body {
             Some(body) => self.http.post(request.url).json(body),

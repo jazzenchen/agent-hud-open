@@ -794,3 +794,6 @@ fn the_clis_saved_sign_in_counts_while_it_is_not_running() {
         json!(["antigravity"])
     );
 }
+
+#[path = "quota_ways_tests.rs"]
+mod one_way;

@@ -9,11 +9,12 @@
 //! is not running, for the account its saved sign-in names.
 use super::hooks::HOOKS;
 use super::merge::{add_reader, drop_stale, merge};
+use super::quota_ways::{LANGUAGE_SERVER, STATUS_LINE, USAGE};
 use super::quotas::parse;
 use super::{ACCOUNT_SERVICE, AGENT};
 use crate::access::{Access, Use};
 use crate::account::{
-    read_by, read_json_bounded, resolve, Host, Provider, Reading, Reported, Unread,
+    read_by, read_json_bounded, resolve, ways, Host, Provider, Reading, Reported, Unread,
 };
 use crate::l10n::tr;
 use crate::split::ANTIGRAVITY_CLI;
@@ -28,6 +29,7 @@ use std::{
 /// language servers. A CLI report goes stale when the CLI stops reporting.
 pub static PROVIDER: Provider = Provider {
     reported: Some(REPORTED),
+    ways: &[&STATUS_LINE, &LANGUAGE_SERVER, &USAGE],
     ..Provider::new("antigravity", read)
 };
 
@@ -59,6 +61,7 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
         match super::statusline::parse(&report) {
             Some(mut next) => {
                 read_by(&mut next, ANTIGRAVITY_CLI);
+                ways::mark(&mut next, &STATUS_LINE);
                 merge(&mut reading, next);
             }
             None => partial = true,
@@ -127,11 +130,9 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
         .filter(|row| row["stale"] != true)
         .filter_map(|row| row["label"].as_str().map(str::to_lowercase))
         .collect();
-    let native = ACCOUNT_SERVICE.runs_on(host.os()).then(||host.native(
-        AGENT.id,
-        "ReadAccounts",
-        &json!({"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en","ideVersion":"unknown"}}),
-    ));
+    let native = ACCOUNT_SERVICE
+        .runs_on(host.os())
+        .then(|| ask_servers(host));
     let mut executable = None;
     if let Some(native) = native {
         match native {
@@ -160,13 +161,14 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                             {
                                 // The CLI's report is this account: read here too.
                                 let email = next.account.as_ref().map(|row| &row["label"]);
-                                add_reader(&mut reading, client, |row| {
+                                add_reader(&mut reading, client, Some(&LANGUAGE_SERVER), |row| {
                                     row["label"].as_str().map(str::to_lowercase)
                                         == email.and_then(Value::as_str).map(str::to_lowercase)
                                 });
                             }
                             Ok(mut next) => {
                                 read_by(&mut next, client);
+                                ways::mark(&mut next, &LANGUAGE_SERVER);
                                 drop_stale(&mut reading, &stale, &next);
                                 next.quotas.retain(|quota| {
                                     !quota["accountId"]
@@ -180,7 +182,12 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
                                     .filter(|id| reported.contains(*id))
                                     .map(str::to_owned)
                                 {
-                                    add_reader(&mut reading, client, |row| row["id"] == id);
+                                    add_reader(
+                                        &mut reading,
+                                        client,
+                                        Some(&LANGUAGE_SERVER),
+                                        |row| row["id"] == id,
+                                    );
                                     next.account = None;
                                 }
                                 merge(&mut reading, next);
@@ -216,7 +223,7 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
     }
     // The CLI, though it is not running: the account its saved sign-in names.
     if let Some(email) = open(Use::SavedSignIn).then(|| cli_email(host)).flatten() {
-        add_reader(&mut reading, ANTIGRAVITY_CLI, |row| {
+        add_reader(&mut reading, ANTIGRAVITY_CLI, None, |row| {
             row["label"]
                 .as_str()
                 .is_some_and(|label| label.trim().eq_ignore_ascii_case(&email))
@@ -234,11 +241,21 @@ pub(super) fn read_with(host: &dyn Host, access: Access) -> Result<Reading, Unre
     Ok(reading)
 }
 
+/// What every running language server says of its account.
+pub(super) fn ask_servers(host: &dyn Host) -> Result<Value, String> {
+    host.native(
+        AGENT.id,
+        "ReadAccounts",
+        &json!({"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en","ideVersion":"unknown"}}),
+    )
+}
+
 /// The CLI's `/usage`, as `usage::read` runs or keeps it.
-fn usage(host: &dyn Host, executable: &Path) -> Option<Result<Reading, Unread>> {
+pub(super) fn usage(host: &dyn Host, executable: &Path) -> Option<Result<Reading, Unread>> {
     let mut read = super::usage::read(host, executable)?;
     if let Ok(reading) = &mut read {
         read_by(reading, ANTIGRAVITY_CLI);
+        ways::mark(reading, &USAGE);
     }
     Some(read)
 }

@@ -55,6 +55,11 @@ pub(super) struct AccountContext {
     pub relay_consent: Arc<Mutex<HashSet<String>>>,
     /// How far each agent's quota may be read (`quota_reading::SETTING`).
     pub quota_levels: Arc<Mutex<HashMap<String, agents::account::QuotaReading>>>,
+    /// The way chosen for each provider's quota (`ways::SETTING`); a
+    /// provider not named is read in its own order.
+    pub quota_sources: Arc<Mutex<HashMap<String, String>>>,
+    /// The providers whose accounts show as one (`together::SETTING`).
+    pub accounts_together: Arc<Mutex<HashSet<String>>>,
     /// The routes the last readings were made on (`agents::access::route`).
     pub routes: Arc<Mutex<Vec<&'static agents::access::Route>>>,
     /// A web sign-in being tried before it is kept (`WebSignInDesk::accepts`):
@@ -187,6 +192,8 @@ impl AccountService {
             copilot_consent: Arc::new(AtomicBool::new(false)),
             relay_consent: Arc::new(Mutex::new(HashSet::new())),
             quota_levels: Arc::new(Mutex::new(HashMap::new())),
+            quota_sources: Arc::new(Mutex::new(HashMap::new())),
+            accounts_together: Arc::new(Mutex::new(HashSet::new())),
             routes: Arc::new(Mutex::new(agents::access::route::all_on())),
             trial_web: None,
             occasion: Default::default(),

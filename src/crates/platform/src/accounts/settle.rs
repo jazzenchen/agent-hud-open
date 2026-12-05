@@ -84,6 +84,10 @@ pub(super) fn settle(
 /// not show, takes its place, keeping the time it was read. A row without
 /// its own time was read when the entry was.
 fn take_record(entry: &mut Entry, record: AccountReading) {
+    // What each way came to this time, though the reading failed.
+    if !record.tried.is_empty() {
+        entry.reading.tried = record.tried;
+    }
     let checked = entry.checked_at.clone();
     let read_at =
         |row: &Value, key: &str| row[key].as_str().or(checked.as_deref()).and_then(date_ms);
