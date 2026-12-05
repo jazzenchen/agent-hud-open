@@ -14,14 +14,9 @@ use agent_hud_core::naming::surfaces::{Category, Surface, AGENT_HUD};
 
 mod start;
 
-/// The clients the clipboard window sends to that have no brand yet; one
-/// with a brand is offered by what its brand does (`offers`).
-const REST: [&str; 2] = ["pi", "opencode"];
-
-/// Whether the clipboard window sends to `client`.
+/// Whether the clipboard window sends to `client`: by what its brand does.
 pub fn offers(client: &str) -> bool {
-    agent_hud_platform::brand::takes_the_persons_words(client)
-        .unwrap_or_else(|| REST.contains(&client))
+    agent_hud_platform::brand::takes_the_persons_words(client).unwrap_or(false)
 }
 
 /// Where the person's words go: a session there is, or a new one of

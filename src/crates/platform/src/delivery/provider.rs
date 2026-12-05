@@ -203,26 +203,31 @@ fn of_brand(
         }),
         // A new session is the brand's, whichever engine starts it; one
         // that only Kimi Code's KAP server starts is the command line's row.
-        starts: if starts(brand, client, os) {
-            Starts::Agents
-        } else {
-            Starts::Nobody
+        starts: match starts(brand, client, os) {
+            Some(true) => Starts::Person,
+            Some(false) => Starts::Agents,
+            None => Starts::Nobody,
         },
         idle,
     }
 }
 
+/// Whether a way of `brand` starts a session on `os`, and whether it is for
+/// the person alone (`Way::person`); none where no way does.
 fn starts(
     brand: &agent_hud_agents::brand::Brand,
     client: Client,
     os: agent_hud_agents::Os,
-) -> bool {
+) -> Option<bool> {
     use agent_hud_agents::brand::{Can, Means};
-    let mut ways = brand
+    let ways = brand
         .engines
         .iter()
         .flat_map(|engine| engine.ways(Can::Start));
-    ways.any(|way| way.runs_on(os) && (way.means != Means::Kap || client == Client::Cli))
+    let mut ways =
+        ways.filter(|way| way.runs_on(os) && (way.means != Means::Kap || client == Client::Cli));
+    let first = ways.next()?;
+    Some(first.person && ways.all(|way| way.person))
 }
 
 /// Which of an agent's clients a row is for, where they differ. This is

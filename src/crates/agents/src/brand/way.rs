@@ -21,6 +21,9 @@ pub struct Way {
     pub own: bool,
     /// Whether a session started this way asks before it acts.
     pub asks: Asks,
+    /// It takes the person's own request alone: another agent's does not go
+    /// this way (a new Pi or OpenCode session is the person's to start).
+    pub person: bool,
 }
 
 /// Whether a session a way starts asks the person before it acts.
@@ -163,7 +166,12 @@ impl Way {
             switch: None,
             own: false,
             asks: Asks::Own,
+            person: false,
         }
+    }
+    pub const fn for_the_person(mut self) -> Self {
+        self.person = true;
+        self
     }
     pub const fn asks(mut self, asks: Asks) -> Self {
         self.asks = asks;

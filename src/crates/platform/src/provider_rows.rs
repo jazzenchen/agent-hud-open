@@ -287,36 +287,33 @@ mod tests {
             .all(|row| row.clients.iter().all(|client| !client.here)));
     }
 
-    /// A line of the record is its client's: Pi's command line is here, and
-    /// its observer hands a message over at once, idle or not.
+    /// A line of the record is its client's: Copilot's command line is
+    /// here. Agent HUD only answers its requests, so it takes no message.
     #[test]
     fn a_line_of_the_record_is_its_clients() {
-        let record = [install("pi", Kind::Cli, None)];
-        let pi = of(
-            super::rows(&record, Os::MacOs, &|_| false, &|_| false),
-            "pi",
-        );
-        let here: Vec<_> = pi.clients.iter().map(|c| (c.kind, c.here)).collect();
+        let record = [install("copilot", Kind::Cli, None)];
+        let rows = super::rows(&record, Os::MacOs, &|_| false, &|_| false);
+        let copilot = of(rows, "copilot");
+        let here: Vec<_> = copilot.clients.iter().map(|c| (c.kind, c.here)).collect();
         assert_eq!(here, [(Kind::Cli, true)]);
-        assert!(pi.talks && pi.wakes);
+        assert!(!copilot.talks && !copilot.wakes);
     }
 
     /// A client known by its sessions alone counts as here, with no line.
     #[test]
     fn a_client_known_by_its_sessions_is_here() {
-        let rows = rows(&[], Os::MacOs, &|_| false, &|id| id == "opencode");
-        let opencode = of(rows, "opencode");
-        assert!(opencode.talks && opencode.clients[0].here);
-        assert!(opencode.clients[0].install.is_none());
+        let rows = rows(&[], Os::MacOs, &|_| false, &|id| id == "kilo");
+        let kilo = of(rows, "kilo");
+        assert!(kilo.clients[0].here && kilo.clients[0].install.is_none());
     }
 
     /// A line that was looked for and not found is no installation.
     #[test]
     fn only_found_lines_are_installations() {
-        let mut missing = install("pi", Kind::Cli, None);
+        let mut missing = install("copilot", Kind::Cli, None);
         missing.found = false;
         let rows = rows(&[missing], Os::MacOs, &|_| false, &|_| false);
-        let absent = &rows.iter().find(|row| row.id == "pi").unwrap().clients;
+        let absent = &rows.iter().find(|row| row.id == "copilot").unwrap().clients;
         assert!(absent.iter().all(|client| !client.here));
     }
 }

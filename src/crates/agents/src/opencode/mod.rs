@@ -3,6 +3,7 @@
 use crate::hooks::Observer;
 use crate::Discovery;
 use crate::{Base, Location, Profiles, Source};
+pub mod brand;
 pub mod legacy;
 pub mod transcript;
 

@@ -52,6 +52,8 @@ pub static ALL: &[&Brand] = &[
     &crate::qoder::brand::BRAND_WORK,
     &crate::trae::brand::BRAND,
     &crate::trae::brand::BRAND_CN,
+    &crate::pi::brand::BRAND,
+    &crate::opencode::brand::BRAND,
 ];
 
 /// The brand with this id.

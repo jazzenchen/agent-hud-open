@@ -42,8 +42,6 @@ pub static ALL: &[&Provider] = &[
     &OPENCLAW,
     &HERMES,
     &QWEN,
-    &OPENCODE,
-    &PI,
     &DEVIN,
     &GLM,
     &MINIMAX,
@@ -69,23 +67,9 @@ static HOOKS_REPORT: Channel = live(Means::Hooks, &[], &[Needs::Os(POSIX)]);
 static HOOKS_ASK: Channel = live(Means::Hooks, &[Answer], &[Needs::Os(POSIX)]);
 /// Agent HUD's observer, which only records each turn.
 static OBSERVER_RECORDS: Channel = live(Means::Observer, &[Read], &[]);
-/// Agent HUD's observer and its mailbox: a message goes to the open session
-/// at once, idle or not.
-static OBSERVER_MAILBOX: Channel = live(Means::Observer, &[TurnEnd, Idle, Read], &[]);
-/// A run of the command line that starts a session.
-static RUN_STARTS: Channel = live(Means::Run, &[Start], &[]);
 
 // ---- Pi and OpenCode, and those built on them -----------------------------
 
-static PI: Provider = Provider {
-    id: "pi",
-    name: "Pi",
-    clients: &[client(Cli, "pi", "Pi", &[&OBSERVER_MAILBOX, &RUN_STARTS, &FILES])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    // Its ChatGPT sign-in is read as Codex's quota (`codex::pi_usage`).
-    quota: None,
-};
 static OH_MY_PI: Provider = Provider {
     id: "omp",
     name: "Oh My Pi",
@@ -93,21 +77,6 @@ static OH_MY_PI: Provider = Provider {
     sessions: Sessions::Apart,
     smart: Side::Desktop,
     quota: None,
-};
-static OPENCODE: Provider = Provider {
-    id: "opencode",
-    name: "OpenCode",
-    clients: &[client(Cli, "opencode", "OpenCode", &[&OBSERVER_MAILBOX, &RUN_STARTS, &FILES])],
-    sessions: Sessions::Apart,
-    smart: Side::Desktop,
-    quota: Some(&Quota {
-        readers: &["opencode"],
-        sources: &[
-            Source::client(Cli, WeAsk, Full, "OpenCode Go's key in OpenCode's auth.json"),
-            Source::credentials("the same key in the environment and in other clients' configuration"),
-            Source::person("an OpenCode Go key saved in Agent HUD"),
-        ],
-    }),
 };
 static KILO: Provider = Provider {
     id: "kilo",
