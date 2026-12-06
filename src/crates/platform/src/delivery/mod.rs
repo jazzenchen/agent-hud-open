@@ -11,6 +11,10 @@ mod codex;
 /// Codex with one engine alone chosen (agents `brand::Choice`).
 #[path = "codex/chosen.rs"]
 mod codex_chosen;
+/// The engine the person chose alone for Codex, where one is.
+pub fn codex_pinned() -> Option<agent_hud_agents::brand::Kind> {
+    codex_chosen::pinned()
+}
 mod deepseek;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
