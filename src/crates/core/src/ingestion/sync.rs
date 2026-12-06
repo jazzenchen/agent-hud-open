@@ -21,6 +21,11 @@ impl AgentHudCore {
         };
         let changes = checkpoints::sync_since(db, self.last_synced_at_ms, held)?;
         for (path, mut head) in changes.heads {
+            // The meter view reads these logs again alone: dropping it read
+            // the whole month again under the core lock at every sync.
+            self.meters
+                .changes
+                .insert(path.to_string_lossy().into_owned());
             // Turn text lives only in memory: a head read back takes it from
             // the one this run holds.
             if let Some(earlier) = self.logs.get(&path) {
@@ -34,7 +39,6 @@ impl AgentHudCore {
         self.last_synced_at_ms = changes.max_updated_at_ms;
         if changes.changed {
             self.usage_projection = None;
-            self.meters.view = None;
         }
         Ok(())
     }
