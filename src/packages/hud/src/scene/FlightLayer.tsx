@@ -116,9 +116,9 @@ function FlightRun({
   const { flight, count } = ride;
   const notch = mode === "notch";
   // The robots stand outside the ends that show, so the bubble a plane flies
-  // to or from stays in sight.
+  // to or from stays in sight: in the notch's wings, or beside it.
   const bubble = Boolean(flight.held) || flight.from === HELD;
-  const { wings: grown } = places;
+  const { reach: grown } = places;
   const stage = notch
     ? notchStage(
         bubble

@@ -90,12 +90,29 @@ impl<'a> Screen<'a> {
         self.mode() == Mode::Simple && self.shows_numbers() && self.flag("shortestWindowFirst")
     }
 
-    pub(crate) fn mode(&self) -> Mode {
+    /// The mode the person chose for this screen. Dragging never changes it.
+    pub(crate) fn chosen_mode(&self) -> Mode {
         serde_json::from_value(self.value("mode")).unwrap_or(if self.has_notch {
             Mode::Notch
         } else {
             Mode::Simple
         })
+    }
+
+    /// The mode the HUD draws: the chosen one, except that a Simple dock
+    /// resting in the notch draws as the notch until it is dragged out
+    /// (model.ts `drawnConfig`).
+    pub(crate) fn mode(&self) -> Mode {
+        match self.chosen_mode() {
+            Mode::Simple if self.rests_in_notch() => Mode::Notch,
+            mode => mode,
+        }
+    }
+
+    /// Whether a dock here rests in the notch: on the top edge of a notched
+    /// screen, in the middle, where a drop on the notch puts it (snap.rs).
+    fn rests_in_notch(&self) -> bool {
+        self.has_notch && self.value("edge") == "top" && (self.number("offset") - 0.5).abs() < 1e-6
     }
 
     pub(crate) fn mode_name(&self) -> &'static str {

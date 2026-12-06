@@ -35,8 +35,9 @@ export interface Ends {
   home?: { into: Point; route?: ReturnType<typeof dockRoute> };
 }
 
-/** Where the dock's ends sit, shown or not, and how far they grow the notch. */
-export type FlightPlaces = Pick<DockEndsGeometry, "clip" | "held" | "wings">;
+/** Where the dock's ends sit, shown or not, and how far past the strip the
+ * ones that show reach. */
+export type FlightPlaces = Pick<DockEndsGeometry, "clip" | "held" | "reach">;
 
 const middle = (rect: HUDRect): Point => ({
   x: rect.x + rect.width / 2,

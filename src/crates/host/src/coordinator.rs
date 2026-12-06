@@ -141,13 +141,15 @@ pub(crate) fn toggle_glow(app: &tauri::AppHandle) {
     });
 }
 
-/// A HUD dropped at a new place keeps it.
+/// A HUD dropped at a new place keeps it. Its mode stays the one chosen: a
+/// Simple dock dropped at the notch rests there and draws as the notch
+/// (`hud::Screen::mode`), and dragged out it is Simple again.
 pub(crate) fn save_placement(app: &tauri::AppHandle, placement: Value) {
     let app = app.clone();
     std::thread::spawn(move || {
         let params = json!({
             "screen": placement["screenId"],
-            "patch": {"mode": placement["mode"], "edge": placement["edge"], "offset": placement["offset"]},
+            "patch": {"edge": placement["edge"], "offset": placement["offset"]},
         });
         match app.state::<Presentation>().update(params) {
             Ok(view) => presentation_changed(&app, &view),

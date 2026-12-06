@@ -50,6 +50,7 @@ import type { HUDRect } from "./geometry";
 import { useHoverMachine } from "./hover";
 import {
   defaultHUDConfig,
+  drawnConfig,
   HUD_METRICS,
   configuredVendors,
   type HUDConfig,
@@ -146,14 +147,20 @@ export function HUDScene({
   flights,
   guide,
 }: HUDSceneProps) {
-  const sourceConfig = useMemo(
+  // What the HUD draws (`sourceConfig`): a Simple dock resting in the notch
+  // draws as the notch. `chosen` keeps the mode the person chose.
+  const chosen = useMemo(
     () => ({ ...defaultHUDConfig, ...supplied }),
     [supplied],
   );
+  const sourceConfig = useMemo(() => drawnConfig(chosen), [chosen]);
   const config = useMemo(
     () => ({ ...sourceConfig, ...dragPreview }),
     [sourceConfig, dragPreview],
   );
+  // Only a Simple dock moves: a Notch HUD stays in the notch, and dragging
+  // never switches the mode.
+  const movable = chosen.mode === "notch" ? undefined : onDragStart;
   const reduced = useReducedMotion();
   const reduceMotion = Boolean(
     reduced || !config.animations || !snapshot.settings.animations,
@@ -219,10 +226,10 @@ export function HUDScene({
     notchFrame,
     screen,
     scene,
-    onDragStart: onDragStart
+    onDragStart: movable
       ? (args: HUDDragStartArgs) => {
           endHold();
-          return onDragStart(args);
+          return movable(args);
         }
       : undefined,
     dragPreview,
@@ -522,7 +529,7 @@ export function HUDScene({
           <RestingStrip
             strip={strip}
             grab={grab}
-            draggable={Boolean(onDragStart)}
+            draggable={Boolean(movable)}
             dragVisual={dragVisual}
             considerDrag={considerDrag}
             suppressDragClick={suppressDragClick}

@@ -132,8 +132,8 @@ pub async fn hud_drag_start(
             config,
             display,
             edge,
-            // Where it lands decides the mode: the notch HUD leaves the notch as a
-            // Simple dock, and a Simple dock dropped at the notch becomes the notch HUD.
+            // Where it lands decides what it draws: a Simple dock dropped at the
+            // notch draws as the notch HUD there, and dragged out it is Simple again.
             runs,
             grab_fraction: (grip / run).clamp(0.0, 1.0),
             preview: None,

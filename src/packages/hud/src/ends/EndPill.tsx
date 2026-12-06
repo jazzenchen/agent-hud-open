@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { motion, useIsPresent } from "motion/react";
 import { ClipboardCopy, Hand, MessageSquareText, Send } from "lucide-react";
 import type { HUDRect } from "../geometry";
-import { HUD_METRICS, type HUDMode } from "../model";
+import { HUD_METRICS } from "../model";
 import { useGround } from "../ground";
 import { alertInk, alertText } from "../tokens";
 import { endBadge, ringPath, type EndSide } from "./end-geometry";
@@ -96,7 +96,7 @@ export function EndPill({
   side,
   rect,
   count,
-  mode,
+  grounded,
   light,
   fill,
   outline,
@@ -112,7 +112,10 @@ export function EndPill({
   side: EndSide;
   rect: HUDRect;
   count: number;
-  mode: HUDMode;
+  /** A bubble of its own, on a ground with a hairline: on a Simple dock, or
+   * beside a notch whose bubbles don't merge. Inside the notch's wing it has
+   * none. */
+  grounded: boolean;
   light: boolean;
   fill: string;
   outline: string;
@@ -150,7 +153,6 @@ export function EndPill({
   const accent = clip
     ? alertInk(0.86, ground)
     : alertText(head ? "warning" : "turn", ground);
-  const grounded = mode === "simple";
   // Its own glass once it has popped in and while it stays; solid till then.
   const present = useIsPresent();
   const circle = useRef<HTMLDivElement>(null);
