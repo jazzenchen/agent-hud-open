@@ -16,6 +16,8 @@ export function useBrandRows(
   ) => Promise<unknown>,
 ) {
   const [rows, setRows] = useState<BrandRow[] | null>(null);
+  // Nothing answered: the page stops standing in for rows that won't come.
+  const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(false);
   const latest = useRef(action);
   latest.current = action;
@@ -45,6 +47,7 @@ export function useBrandRows(
         }
       } catch {
         // Nothing answers here: the page says so.
+        if (mine === turn.current) setFailed(true);
       } finally {
         if (mine === turn.current) setChecking(false);
       }
@@ -56,6 +59,8 @@ export function useBrandRows(
   }, [load, switches]);
   return {
     rows,
+    /** Still reading the first rows. */
+    loading: rows === null && !failed,
     checking,
     recheck: () => load(true),
     reload: () => load(false),

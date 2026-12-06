@@ -223,6 +223,7 @@ export function MessagesPage({
     <Page>
       <BrandSplit
         items={items}
+        loading={found.loading}
         first={open}
         above={above}
         pending={pending}

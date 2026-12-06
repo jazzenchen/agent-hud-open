@@ -88,7 +88,12 @@ export function QuotaPage({
   ].sort((one, other) => place(one.id) - place(other.id));
   return (
     <Page>
-      <BrandSplit items={items} first={open} quietTitle={t("No quota to read")}>
+      <BrandSplit
+        items={items}
+        loading={found.loading}
+        first={open}
+        quietTitle={t("No quota to read")}
+      >
         {(id) => {
           const pair = rows.find(({ row }) => row.id === id);
           const item = pair?.item;

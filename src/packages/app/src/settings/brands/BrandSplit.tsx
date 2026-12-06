@@ -8,6 +8,7 @@ import { Switch } from "@agent-hud/ui/components/switch";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentLogo } from "../AgentLogo";
 import { Collapsible } from "../SettingsPrimitives";
+import { SkeletonPage, SkeletonRows } from "./BrandSkeleton";
 import "./brands.css";
 
 export type Dot = "green" | "orange" | "gray";
@@ -50,6 +51,7 @@ export function BrandSplit({
   toggle,
   switchLabel,
   quietTitle,
+  loading,
   children,
 }: {
   items: BrandListItem[];
@@ -61,6 +63,8 @@ export function BrandSplit({
   /** What a row's switch does; none on a list whose rows have none. */
   toggle?: (item: BrandListItem, on: boolean) => void;
   switchLabel?: (item: BrandListItem) => string;
+  /** The list is still being read: its shapes stand in for it. */
+  loading?: boolean;
   /** The heading of the quiet group. */
   quietTitle?: string;
   /** The page of the agent with this id. */
@@ -113,9 +117,13 @@ export function BrandSplit({
   const list = (
     <div className="brand-list">
       {above}
-      <div className="settings-card brand-rows" data-guide="agents-list">
-        {present.map(row)}
-      </div>
+      {loading ? (
+        <SkeletonRows />
+      ) : (
+        <div className="settings-card brand-rows" data-guide="agents-list">
+          {present.map(row)}
+        </div>
+      )}
       {quiet.length > 0 && quietTitle && (
         <section className="settings-section">
           <header className="settings-section-header">
@@ -146,7 +154,8 @@ export function BrandSplit({
     return (
       <div className="brand-split is-wide">
         {list}
-        <div className="brand-page" key={shown ?? ""}>
+        {loading && <SkeletonPage />}
+        <div className="brand-page" key={shown ?? ""} hidden={loading}>
           {shown && (
             <header className="brand-page-header">
               <AgentLogo source={shown} size={22} />
