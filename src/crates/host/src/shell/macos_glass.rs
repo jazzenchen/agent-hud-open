@@ -18,33 +18,52 @@ pub(super) fn available() -> bool {
     class().is_some()
 }
 
-/// Lays the glass behind the window's page, in the look's light or dark, or
-/// takes it away. Only on the main thread.
-pub(super) fn set(native: &NSWindow, on: bool, dark: bool, clear: bool, _marker: MainThreadMarker) {
-    let (Some(class), Some(content)) = (class(), native.contentView()) else {
-        return;
-    };
-    let laid = content
+/// The window's glass view, made hidden the first time it is asked for.
+/// AppKit draws no blur for glass first added to a window already on
+/// screen, so `prepare` makes it before the window shows, and `set` only
+/// shows, hides and styles it from then on.
+fn glass(content: &NSView, class: &AnyClass) -> Retained<NSView> {
+    if let Some(laid) = content
         .subviews()
         .iter()
-        .find(|view| view.isKindOfClass(class));
+        .find(|view| view.isKindOfClass(class))
+    {
+        return laid;
+    }
+    // SAFETY: NSGlassEffectView is an NSView; `new` returns one retained.
+    let glass: Retained<NSView> = unsafe { msg_send![class, new] };
+    glass.setFrame(content.bounds());
+    glass.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    glass.setHidden(true);
+    content.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, None);
+    glass
+}
+
+/// Makes the window's glass, hidden, before the window first shows. Only on
+/// the main thread.
+pub(super) fn prepare(native: &NSWindow, _marker: MainThreadMarker) {
+    // SAFETY: borrowed, never owned (see the HUD glass trial).
+    let content: *mut NSView = unsafe { msg_send![native, contentView] };
+    if let (Some(class), Some(content)) = (class(), unsafe { content.as_ref() }) {
+        glass(content, class);
+    }
+}
+
+/// Shows the glass behind the window's page, in the look's light or dark, or
+/// hides it. Only on the main thread.
+pub(super) fn set(native: &NSWindow, on: bool, dark: bool, clear: bool, _marker: MainThreadMarker) {
+    // SAFETY: borrowed, never owned (see the HUD glass trial).
+    let content: *mut NSView = unsafe { msg_send![native, contentView] };
+    let (Some(class), Some(content)) = (class(), unsafe { content.as_ref() }) else {
+        return;
+    };
+    let glass = glass(content, class);
+    glass.setHidden(!on);
     if !on {
-        if let Some(glass) = laid {
-            glass.removeFromSuperview();
-        }
         return;
     }
-    let glass = laid.unwrap_or_else(|| {
-        // SAFETY: NSGlassEffectView is an NSView; `new` returns one retained.
-        let glass: Retained<NSView> = unsafe { msg_send![class, new] };
-        glass.setFrame(content.bounds());
-        glass.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
-        content.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, None);
-        glass
-    });
     // Frosted, or clear where the screen's look asks for it (Clear glass).
     // SAFETY: -setStyle: takes an NSGlassEffectViewStyle (NSInteger).
     unsafe {

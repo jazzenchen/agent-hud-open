@@ -48,6 +48,14 @@ pub(crate) fn window_opened(window: &tauri::WebviewWindow) {
             native.collectionBehavior()
                 | objc2_app_kit::NSWindowCollectionBehavior::MoveToActiveSpace,
         );
+        // Statistics' glass is made before the window shows: added to a
+        // window already on screen, it draws no blur.
+        if let (true, Some(marker)) = (
+            handle.label() == "statistics",
+            objc2::MainThreadMarker::new(),
+        ) {
+            glass::prepare(native, marker);
+        }
     });
 }
 

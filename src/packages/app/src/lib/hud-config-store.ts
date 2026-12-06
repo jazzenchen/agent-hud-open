@@ -24,6 +24,9 @@ const globalKeys = [
   "requiresOptionToOpen",
   "openImmediatelyAtTop",
   "animations",
+  // The glass switch, on trial under Settings → Experimental: one for every
+  // screen while glass is tried through.
+  "clearGlass",
 ] as const satisfies readonly (keyof HUDConfig)[];
 const oldSharedPanelKeys = [
   "sessionList",
@@ -193,13 +196,6 @@ export function migrateHUDConfigStore(
         : {},
   };
 }
-/** Whether the glass switch (Liquid glass on a Mac, Frosted glass on
- * Windows) is offered. Off until glass has been tried through on every
- * system (the window lab, Settings → Experimental): Settings hides the
- * switch, and every screen reads it as off, its stored choice kept for when
- * it comes back. */
-export const GLASS_SWITCH = false;
-
 export function getScreenHUDConfig(
   store: HUDConfigStore,
   screen: HUDScreenContext,
@@ -212,7 +208,6 @@ export function getScreenHUDConfig(
     ...screenSettings(store.screenDefaults),
     ...screenSettings(store.screens[screen.id]),
     ...pickSettings(store.global, globalKeys),
-    ...(GLASS_SWITCH ? {} : { clearGlass: false }),
     monitorIndex: screen.monitorIndex,
     hasNotch: screen.hasNotch,
     panelLayout: layout,

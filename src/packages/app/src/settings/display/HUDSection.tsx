@@ -8,8 +8,6 @@ import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
 import { AgentSelection } from "./AgentSelection";
 import { displayControls, type DisplayProps } from "./controls";
-import { useGlassAvailable } from "../../lib/use-glass-available";
-import { GLASS_SWITCH } from "../../lib/hud-config-store";
 
 /** What a Simple mark draws, in a sentence. */
 function usageSubtitle(
@@ -35,7 +33,6 @@ export function HUDSection({
   update,
   t,
 }: DisplayProps & { snapshot: Snapshot; active: boolean }) {
-  const glass = useGlassAvailable();
   const { slider, toggle, pt, percent } = displayControls({
     config,
     update,
@@ -211,15 +208,6 @@ export function HUDSection({
       ) : (
         slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)
       )}
-      {GLASS_SWITCH &&
-        glass &&
-        toggle(
-          "clearGlass",
-          glass === "liquid" ? t("Liquid glass") : t("Frosted glass"),
-          t(
-            "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
-          ),
-        )}
     </Section>
   );
 }
