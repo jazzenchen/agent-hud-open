@@ -140,7 +140,10 @@ mod tests {
         assert_eq!(features["codex-desktop"], features["codex"]);
         assert!(features["codex"].contains(&"answer".to_owned()));
         assert_eq!(features["grok-cli"], ["live"]);
-        assert!(features["trae"].contains(&"live".to_owned()));
+        // TRAE's conversations are sealed: its hooks alone say what a
+        // session does, where Agent HUD puts them in.
+        let hooks = crate::hooks::launches_here("trae");
+        assert_eq!(features["trae"].contains(&"live".to_owned()), hooks);
     }
 
     #[test]
