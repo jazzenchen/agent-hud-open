@@ -214,3 +214,76 @@ fn desktop_snapshot(
     let _ = connection.post(follow(false));
     result
 }
+
+/// Desktop's current-turn selector, including canonical history with empty turns.
+pub fn current_desktop_turn(state: &serde_json::Value) -> Result<Option<(String, String)>> {
+    use serde_json::Value;
+    fn current(turns: Vec<&Value>) -> Result<Option<(String, String)>> {
+        for turn in turns.into_iter().rev() {
+            let status = turn["status"]
+                .as_str()
+                .ok_or_else(|| Failure::Protocol("Desktop turn status".into()))?;
+            let id = turn
+                .get("turnId")
+                .filter(|v| !v.is_null())
+                .or_else(|| turn.get("id"));
+            if turn.get("turnId").is_some_and(|v| !v.is_null())
+                || !matches!(status, "completed" | "failed")
+            {
+                let id = id
+                    .and_then(Value::as_str)
+                    .filter(|id| !id.is_empty())
+                    .ok_or_else(|| Failure::Protocol("Desktop current turn identity".into()))?;
+                return Ok(Some((id.into(), status.into())));
+            }
+        }
+        Ok(None)
+    }
+    let Some(history) = state
+        .get("turnHistory")
+        .filter(|v| v["kind"] == "canonical")
+    else {
+        let turns = state["turns"]
+            .as_array()
+            .ok_or_else(|| Failure::Protocol("Desktop turns".into()))?;
+        return current(turns.iter().collect());
+    };
+    let islands = history["history"]["islands"]
+        .as_array()
+        .ok_or_else(|| Failure::Protocol("Desktop history islands".into()))?;
+    let entities = history["history"]["entitiesByKey"]
+        .as_object()
+        .ok_or_else(|| Failure::Protocol("Desktop history entities".into()))?;
+    let turns = |island: &Value| -> Result<Vec<&Value>> {
+        island["entries"]
+            .as_array()
+            .ok_or_else(|| Failure::Protocol("Desktop history entries".into()))?
+            .iter()
+            .map(|entry| {
+                let key = entry["value"]
+                    .as_str()
+                    .ok_or_else(|| Failure::Protocol("Desktop history key".into()))?;
+                entities
+                    .get(key)
+                    .ok_or_else(|| Failure::Protocol("Desktop history entity".into()))
+            })
+            .collect()
+    };
+    if let Some(island) = islands
+        .last()
+        .filter(|v| v["newerBoundary"]["status"] == "exhausted")
+    {
+        if let Some(value) = current(turns(island)?)? {
+            return Ok(Some(value));
+        }
+    }
+    current(
+        islands
+            .iter()
+            .map(turns)
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .flatten()
+            .collect(),
+    )
+}

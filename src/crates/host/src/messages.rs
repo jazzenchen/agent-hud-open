@@ -65,28 +65,6 @@ pub(crate) struct AgentMessages {
 }
 
 impl AgentMessages {
-    /// How things stand with `client`'s ACP server, where Agent HUD drives
-    /// one for it, for Settings.
-    pub(crate) fn acp_status(
-        &self,
-        client: &str,
-    ) -> Option<agent_hud_runtime::delivery::acp::AcpStatus> {
-        let provider = agent_hud_runtime::delivery::Provider::parse(client)?;
-        self.clients.acp_status(provider)
-    }
-
-    /// Whether Codex's shared CLI daemon answers here; none where Codex has
-    /// none on this system.
-    pub(crate) fn codex_daemon(&self) -> Option<bool> {
-        self.clients.codex_daemon()
-    }
-
-    /// Starts Codex's shared CLI daemon with `executable`, as the person
-    /// asked in Settings.
-    pub(crate) fn start_codex_daemon(&self, executable: &std::path::Path) -> Result<(), String> {
-        self.clients.start_codex_daemon(executable)
-    }
-
     /// Agent messages over the product's senders, else the host's own in
     /// `data` (the app's data folder; the demo's own folder in the demo),
     /// which put the permission requests of what they drive over ACP to the
