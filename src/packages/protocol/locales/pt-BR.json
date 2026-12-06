@@ -1867,7 +1867,6 @@
   "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "A linha de comando do Codex inicia sessões, intervém e troca de modo por este serviço. Iniciá-lo aqui mantém o controle remoto do Codex como está.",
   "Running": "Em execução",
   "Start": "Iniciar",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Nenhuma sessão foi iniciada: o Codex não está rodando neste computador. O Codex inicia seu serviço em segundo plano na primeira vez que é aberto (execute codex em um terminal); depois disso, sessões podem começar aqui.",
   "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Escaneie com o Agent HUD em um iPhone nesta rede Wi-Fi.",
   "Older iPhone app? Show the full code": "App do iPhone antigo? Mostrar o código completo",
   "Show the short code": "Mostrar o código curto",

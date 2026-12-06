@@ -1833,7 +1833,6 @@
   "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex 命令列透過這個服務開始工作階段、介入和切換模式。在這裡啟動不會改變 Codex 的遠端控制設定。",
   "Running": "執行中",
   "Start": "啟動",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "沒有新開工作階段：這台電腦上的 Codex 沒在執行。Codex 第一次打開時會啟動它的背景服務（在終端機裡執行 codex）；之後就能在這裡新開工作階段。",
   "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "用同一 Wi-Fi 下 iPhone 上的 Agent HUD 掃描。",
   "Older iPhone app? Show the full code": "手機 App 是舊版？顯示完整 QR 碼",
   "Show the short code": "顯示短碼",

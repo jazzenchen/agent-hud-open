@@ -1833,7 +1833,6 @@
   "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex のコマンドラインは、このサービスを通じてセッションの開始、介入、モードの切り替えを行います。ここで起動しても Codex のリモートコントロールはそのままです。",
   "Running": "実行中",
   "Start": "起動",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "セッションは開始されませんでした: このコンピュータで Codex が動いていません。Codex は初めて開いたときにバックグラウンドサービスを起動します（ターミナルで codex を実行）。その後はここでセッションを開始できます。",
   "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "同じ Wi-Fi の iPhone の Agent HUD で読み取ります。",
   "Older iPhone app? Show the full code": "iPhone アプリが古い場合：完全なコードを表示",
   "Show the short code": "短いコードを表示",
