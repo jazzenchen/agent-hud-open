@@ -190,10 +190,10 @@ impl crate::AgentHudCore {
         let reason = |why: &Why| {
             match why {
             Why::Off => {
-                tr!("Off. To use this, turn it on under Which one to use on this page. Agent HUD tells you its risks before you turn it on.")
+                tr!("Off. To use this, turn on its switch below on this page.")
             }
             Why::NotOn(route) => tr!(
-                "Not available through {{route}}. You can turn on another way under Which one to use on this page.",
+                "Not available through {{route}}. You can choose another engine under Engines on this page.",
                 route = (route.name)(language)
             ),
             Why::Rule(_) => tr!("Agent HUD has closed this for now."),
