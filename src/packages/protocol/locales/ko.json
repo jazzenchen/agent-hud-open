@@ -1811,5 +1811,6 @@
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "설정에서 이 에이전트는 앱 하나만 쓰도록 선택되어 있으며, 이 세션은 다른 앱의 것입니다.",
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Agent HUD 창에서 본인만 할 수 있으며, 다른 에이전트는 할 수 없습니다.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 도구가 {{name}}에서 제거되었습니다. 다시 추가하기 전까지 Agent HUD는 되돌려 놓지 않습니다.",
-  "Removed": "제거됨"
+  "Removed": "제거됨",
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD는 명령줄만 씁니다. 메시지는 Codex 대기열로 들어가며, Codex 앱에서 그 스레드를 열어 두었다면 앱이 실행합니다."
 }

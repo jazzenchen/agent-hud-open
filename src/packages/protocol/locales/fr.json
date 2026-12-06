@@ -1845,5 +1845,6 @@
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Une seule application de cet agent est choisie dans les Réglages, et cette session appartient à une autre.",
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Vous seul pouvez le faire, depuis la fenêtre d'Agent HUD ; les autres agents non.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Les outils HUD ont été retirés de {{name}}. Agent HUD ne les remet pas tant que vous ne les ajoutez pas de nouveau.",
-  "Removed": "Retiré"
+  "Removed": "Retiré",
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD n'utilise que la ligne de commande. Les messages passent par la file d'attente de Codex ; si l'app Codex a le fil ouvert, c'est elle qui les exécute."
 }

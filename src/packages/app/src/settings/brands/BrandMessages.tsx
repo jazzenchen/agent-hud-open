@@ -73,9 +73,15 @@ export function BrandMessages({
         title={t("Engines")}
         footer={
           choices.length > 0 && choice !== "smart"
-            ? t(
-                "Agent HUD uses only this engine. What it cannot do is not done another way.",
-              )
+            ? // Codex's command line puts a message in Codex's own queue,
+              // which its app runs where it has the thread open.
+              row.id === "codex" && choice === "cli"
+              ? t(
+                  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.",
+                )
+              : t(
+                  "Agent HUD uses only this engine. What it cannot do is not done another way.",
+                )
             : undefined
         }
         action={
