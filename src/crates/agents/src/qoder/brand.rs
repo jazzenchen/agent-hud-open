@@ -6,7 +6,7 @@
 //! or to answer a question, which says nothing of another program's. Qoder
 //! CN's service agreement sets conditions for commercial use built on it.
 //! No terms of QoderWork's own were found, so it goes by the strictest.
-use crate::brand::hooked::{agents_switch, FILES, FITTINGS, STOP_ASK};
+use crate::brand::hooked::{agents_switch, FILES, FITTINGS, FITTINGS_WITH_TOOLS, STOP_ASK};
 use crate::brand::{Brand, Can::*, Engine, Kind, Means, Sessions, Switch, Way, POSIX};
 
 /// The command line's hooks: beside the stop hook and the permission hook,
@@ -37,7 +37,7 @@ pub static BRAND: Brand = Brand {
             name: "Qoder",
             found: &super::QODER_DISCOVERY,
             ways: &[&STOP_ASK, &FILES],
-            fittings: FITTINGS,
+            fittings: FITTINGS_WITH_TOOLS,
         },
         Engine {
             kind: Kind::Cli,
@@ -45,7 +45,7 @@ pub static BRAND: Brand = Brand {
             name: "Qoder CLI",
             found: &super::QODER_DISCOVERY,
             ways: &[&CLI_HOOKS, &FILES],
-            fittings: FITTINGS,
+            fittings: FITTINGS_WITH_TOOLS,
         },
     ],
     sessions: Sessions::Apart,

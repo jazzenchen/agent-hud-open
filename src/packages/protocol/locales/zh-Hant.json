@@ -1809,5 +1809,6 @@
   "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "設定裡這個智慧體只選了命令列，它只能在 Agent HUD 自己開的工作階段裡做這件事。",
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "設定裡這個智慧體只選了一個應用程式，它做不到這件事。",
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "設定裡這個智慧體只選了一個應用程式，而這個工作階段屬於另一個。",
-  "Only you can do this, from Agent HUD's own window; other agents cannot.": "只有你能在 Agent HUD 自己的視窗裡這樣做，其他智慧體不能。"
+  "Only you can do this, from Agent HUD's own window; other agents cannot.": "只有你能在 Agent HUD 自己的視窗裡這樣做，其他智慧體不能。",
+  "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 工具已從 {{name}} 移除。在你重新加入之前，Agent HUD 不會再放回去。"
 }

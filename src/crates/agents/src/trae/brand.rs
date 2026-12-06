@@ -4,7 +4,7 @@
 //! TRAE's terms forbid extracting its output automatically and do not
 //! forbid sending it prompts. TRAE CN's user agreement (5.2, 2026-11-25)
 //! forbids automated programs that reach its service.
-use crate::brand::hooked::{agents_switch, FITTINGS, STOP};
+use crate::brand::hooked::{agents_switch, FITTINGS_WITH_TOOLS, STOP};
 use crate::brand::{Brand, Engine, Kind, Sessions, Switch};
 
 pub static AGENTS: Switch = agents_switch!("trae.agents", "TRAE", unclear, None);
@@ -24,7 +24,7 @@ pub static BRAND: Brand = Brand {
         name: "TRAE",
         found: &super::TRAE_DISCOVERY,
         ways: &[&STOP],
-        fittings: FITTINGS,
+        fittings: FITTINGS_WITH_TOOLS,
     }],
     sessions: Sessions::Apart,
     agents: Some(&AGENTS),
@@ -39,7 +39,7 @@ pub static BRAND_CN: Brand = Brand {
         name: "TRAE CN",
         found: &super::TRAE_CN_DISCOVERY,
         ways: &[&STOP],
-        fittings: FITTINGS,
+        fittings: FITTINGS_WITH_TOOLS,
     }],
     sessions: Sessions::Apart,
     agents: Some(&AGENTS_CN),

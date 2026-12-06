@@ -25,6 +25,15 @@ pub const FITTINGS: &[Fit] = &[Fit {
     what: Fitting::Hooks,
     os: POSIX,
 }];
+/// Those, and the HUD tools as an MCP server, for a client Agent HUD can
+/// add its server to (owner, 2026-12-06: they go in by default).
+pub const FITTINGS_WITH_TOOLS: &[Fit] = &[
+    Fit {
+        what: Fitting::Hooks,
+        os: POSIX,
+    },
+    Fit::everywhere(Fitting::Tools),
+];
 
 /// The switch for other agents' messages to `$name`'s sessions.
 macro_rules! agents_switch {

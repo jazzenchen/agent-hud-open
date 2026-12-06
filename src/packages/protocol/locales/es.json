@@ -1843,5 +1843,6 @@
   "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "En Ajustes solo está elegida la línea de comandos para este agente, y solo puede hacerse en una sesión que Agent HUD inició él mismo.",
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "En Ajustes solo está elegida una app de este agente, y con ella no se puede hacer.",
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "En Ajustes solo está elegida una app de este agente, y esta sesión pertenece a otra.",
-  "Only you can do this, from Agent HUD's own window; other agents cannot.": "Solo tú puedes hacerlo, desde la ventana de Agent HUD; otros agentes no."
+  "Only you can do this, from Agent HUD's own window; other agents cannot.": "Solo tú puedes hacerlo, desde la ventana de Agent HUD; otros agentes no.",
+  "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Las herramientas del HUD se quitaron de {{name}}. Agent HUD no las vuelve a poner hasta que las añadas de nuevo."
 }

@@ -20,6 +20,9 @@ use agent_hud_runtime::l10n::tr;
 use serde_json::{json, Value};
 use std::sync::{Mutex, PoisonError};
 use tauri::{Emitter, Manager};
+#[path = "launch_check/tools.rs"]
+mod tools;
+use tools::{note_tools_added, tools};
 
 /// The last check's result, as Settings shows it.
 #[derive(Default)]
@@ -35,6 +38,9 @@ enum Outcome {
     Older(String),
     /// The person turned it off in the client.
     Off(String),
+    /// Agent HUD added it before and the person took it out since: it
+    /// goes in again only by the button.
+    Removed(String),
     /// It is not there, and why.
     Failed(String),
     /// In place, but sessions running now cannot use it, and why: nothing
@@ -56,6 +62,7 @@ impl Outcome {
             Self::Added => ("added", None, None),
             Self::Older(note) => ("older", Some(note), Some("update")),
             Self::Off(note) => ("off", Some(note), Some("enable")),
+            Self::Removed(note) => ("off", Some(note), Some("install")),
             Self::Failed(error) => ("failed", Some(error), Some("install")),
             Self::Cut(note) => ("cut", Some(note), None),
         };
@@ -214,24 +221,6 @@ fn plugin(app: &tauri::AppHandle, brand: &str) -> Outcome {
     }
 }
 
-/// The HUD tools: one the person turned off in the client stays off.
-fn tools(app: &tauri::AppHandle, brand: &brand::Brand) -> Outcome {
-    if super::mcp_clients::turned_off(app, brand.id) {
-        return Outcome::Off(tr!(
-            "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.",
-            name = brand.name
-        ));
-    }
-    let outcome = Outcome::of(super::mcp_clients::ensure(app, brand.id));
-    if brand.id == "codex"
-        && matches!(outcome, Outcome::There)
-        && agent_hud_runtime::hud_tools::codex_tools_cut()
-    {
-        return Outcome::Cut(tr!("Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex."));
-    }
-    outcome
-}
-
 /// Runs the fix a row offers (`fix`) for one fitting of one brand, as the
 /// person asked with its button.
 fn fix(app: &tauri::AppHandle, brand: &str, fitting: Fitting, fix: &str) -> Result<(), String> {
@@ -243,7 +232,9 @@ fn fix(app: &tauri::AppHandle, brand: &str, fitting: Fitting, fix: &str) -> Resu
             super::deepseek_plugin::ensure(app).map(|_| ())
         }
         (Fitting::Tools, "enable") => super::mcp_clients::turn_on(app, brand),
-        (Fitting::Tools, _) => super::mcp_clients::ensure(app, brand).map(|_| ()),
+        (Fitting::Tools, _) => super::mcp_clients::ensure(app, brand).map(|_| {
+            note_tools_added(brand);
+        }),
         (Fitting::Hooks | Fitting::Observer, _) => {
             let service = app
                 .try_state::<super::service::Service>()

@@ -5,7 +5,7 @@
 //! forbids use through third-party software it has not authorized.
 //! CodeBuddy CN is known by its installation and its account alone: Agent
 //! HUD has no way into it, and so no switch for it.
-use crate::brand::hooked::{agents_switch, FILES, FITTINGS, STOP_ASK};
+use crate::brand::hooked::{agents_switch, FILES, FITTINGS, FITTINGS_WITH_TOOLS, STOP_ASK};
 use crate::brand::{Brand, Engine, Kind, Sessions, Switch};
 
 pub static WORKBUDDY_AGENTS: Switch = agents_switch!(
@@ -26,7 +26,7 @@ pub static WORKBUDDY: Brand = Brand {
         name: "WorkBuddy",
         found: &super::WORKBUDDY_DISCOVERY,
         ways: &[&STOP_ASK, &FILES],
-        fittings: FITTINGS,
+        fittings: FITTINGS_WITH_TOOLS,
     }],
     sessions: Sessions::Apart,
     agents: Some(&WORKBUDDY_AGENTS),

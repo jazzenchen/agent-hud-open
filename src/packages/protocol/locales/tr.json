@@ -1843,5 +1843,6 @@
   "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Ayarlar'da bu ajan için yalnızca komut satırı seçili; bu yalnızca Agent HUD'un kendi başlattığı bir oturumda yapılabilir.",
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "Ayarlar'da bu ajan için yalnızca bir uygulama seçili; bununla bu yapılamaz.",
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Ayarlar'da bu ajan için yalnızca bir uygulama seçili; bu oturum başka birine ait.",
-  "Only you can do this, from Agent HUD's own window; other agents cannot.": "Bunu yalnızca siz, Agent HUD'un kendi penceresinden yapabilirsiniz; diğer ajanlar yapamaz."
+  "Only you can do this, from Agent HUD's own window; other agents cannot.": "Bunu yalnızca siz, Agent HUD'un kendi penceresinden yapabilirsiniz; diğer ajanlar yapamaz.",
+  "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD araçları {{name}} içinden kaldırıldı. Siz yeniden ekleyene kadar Agent HUD onları geri koymaz."
 }

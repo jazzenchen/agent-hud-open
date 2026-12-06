@@ -24,7 +24,10 @@ pub static BRAND: Brand = Brand {
         name: "Pi",
         found: &super::DISCOVERY,
         ways: &[&OBSERVER, &RUN, &FILES],
-        fittings: &[Fit::everywhere(Fitting::Observer)],
+        fittings: &[
+            Fit::everywhere(Fitting::Observer),
+            Fit::everywhere(Fitting::Tools),
+        ],
     }],
     sessions: Sessions::Apart,
     agents: None,
