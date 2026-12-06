@@ -54,18 +54,23 @@ impl Client {
 /// starts them again only for a new session. Codex's server runs and no tool
 /// server of Codex's does. Elsewhere they keep running across an update.
 pub fn codex_tools_cut() -> bool {
-    if crate::os::OS != agent_hud_agents::Os::Windows {
-        return false;
+    #[cfg(windows)]
+    {
+        let Ok(processes) = crate::os::processes_named(&["codex.exe", "agent hud.exe"]) else {
+            return false;
+        };
+        let codex = processes.iter().any(|process| {
+            process
+                .executable
+                .to_ascii_lowercase()
+                .ends_with("codex.exe")
+                && process.command.contains("app-server")
+        });
+        let relay = processes.iter().any(|process| {
+            process.command.contains("--mcp") && process.command.contains("--client=codex")
+        });
+        codex && !relay
     }
-    let Ok(processes) = crate::os::processes() else {
-        return false;
-    };
-    let codex = processes.iter().any(|process| {
-        let name = process.executable.to_ascii_lowercase();
-        name.ends_with("codex.exe") && process.command.contains("app-server")
-    });
-    let relay = processes.iter().any(|process| {
-        process.command.contains("--mcp") && process.command.contains("--client=codex")
-    });
-    codex && !relay
+    #[cfg(not(windows))]
+    false
 }
