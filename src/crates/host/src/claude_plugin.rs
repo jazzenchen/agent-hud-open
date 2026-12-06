@@ -67,11 +67,29 @@ fn status(
     claude_config: &Path,
 ) -> Value {
     let installed = plugin::installed(claude_config);
+    let ours = installed && plugin::installed_from(claude_config, folder);
+    let (version, files) = plugin::installed_version(claude_config).unzip();
+    let enabled = plugin::enabled(claude_config);
+    // What the person's one button does: bring the plugin up to this
+    // build's, or turn it on, which nothing else does once they turned it
+    // off. None while all is in order (owner, 2026-12-06).
+    let behind = version.as_deref() != Some(plugin::PLUGIN_VERSION) || files == Some(false);
+    let fix = match (executable.is_some(), installed) {
+        (false, _) => None,
+        (true, false) => Some("install"),
+        (true, true) if !ours || behind => Some("update"),
+        (true, true) if enabled != Some(true) => Some("enable"),
+        _ => None,
+    };
     json!({
         "found": executable.is_some(),
         "installed": installed,
-        "elsewhere": installed && !plugin::installed_from(claude_config, folder),
+        "elsewhere": installed && !ours,
         "sessions": channel.loaded(SystemTime::now()).len(),
+        "version": version,
+        "shipped": plugin::PLUGIN_VERSION,
+        "enabled": enabled,
+        "fix": fix,
     })
 }
 
@@ -274,6 +292,20 @@ pub async fn native_claude_plugin(
                 &home,
             )?,
             "remove" => remove(&state.channel, executable.as_deref(), &config, &home)?,
+            // Taken out and put in again from this build's files.
+            "update" => {
+                let claude = executable.as_deref();
+                let claude = claude.ok_or("Claude Code's command line is not installed")?;
+                take_out(claude, &config, &home)?;
+                install(&state.channel, &state.folder, Some(claude), &config, &home)?;
+            }
+            // Turned on by the person, also where they turned it off.
+            "enable" => {
+                let claude = executable.as_deref();
+                let claude = claude.ok_or("Claude Code's command line is not installed")?;
+                let arguments = plugin::enable_arguments();
+                super::client_cli::run_client(claude, &arguments, &home, COMMAND_TIME)?;
+            }
             _ => return Err("Unknown plugin action".into()),
         }
         let mut answer = status(
@@ -404,6 +436,16 @@ mod tests {
         ]
     }
 
+    /// What the tests below compare: the status as it was before the
+    /// plugin's version and switch joined it.
+    fn basic(status: Value) -> Value {
+        let keys = ["found", "installed", "elsewhere", "sessions"];
+        let kept = keys
+            .iter()
+            .map(|key| (key.to_string(), status[key].clone()));
+        Value::Object(kept.collect())
+    }
+
     #[test]
     fn install_and_remove_go_through_claude_code_and_status_follows() {
         let temp = tempfile::tempdir().unwrap();
@@ -414,7 +456,7 @@ mod tests {
         let claude = fake_claude(root, &config);
 
         assert_eq!(
-            status(&channel, &folder, None, &config),
+            basic(status(&channel, &folder, None, &config)),
             json!({"found":false,"installed":false,"elsewhere":false,"sessions":0})
         );
         assert!(
@@ -442,13 +484,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            status(&channel, &folder, Some(&claude), &config),
+            basic(status(&channel, &folder, Some(&claude), &config)),
             json!({"found":true,"installed":true,"elsewhere":false,"sessions":1})
         );
 
         remove(&channel, Some(&claude), &config, root).unwrap();
         assert_eq!(
-            status(&channel, &folder, Some(&claude), &config),
+            basic(status(&channel, &folder, Some(&claude), &config)),
             json!({"found":true,"installed":false,"elsewhere":false,"sessions":0})
         );
         assert!(!channel.directory().join("sessions").exists());
@@ -470,7 +512,7 @@ mod tests {
         // The Swift app's copy, which talks to its own channel.
         listed_from(&config, &root.join("swift-plugin"));
         assert_eq!(
-            status(&channel, &folder, Some(&claude), &config),
+            basic(status(&channel, &folder, Some(&claude), &config)),
             json!({"found":true,"installed":true,"elsewhere":true,"sessions":0})
         );
 
