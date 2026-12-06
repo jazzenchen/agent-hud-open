@@ -1826,6 +1826,6 @@
   "Needs a seat": "需要名额",
   "Replaces the browser connected now": "将替换当前连接的浏览器",
   "Permission mode": "权限模式",
-  "{{mode}} (never asks)": "{{mode}}（从不询问）",
-  "Never asks: it runs every command and edit on its own.": "从不询问：所有命令和改动都自己执行。"
+  "{{mode}} (never asks)": "{{mode}}（不请求批准）",
+  "Never asks: it runs every command and edit on its own.": "不请求批准：所有命令和更改均由其自行执行。"
 }

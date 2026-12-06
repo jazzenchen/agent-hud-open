@@ -35,3 +35,22 @@ test("a new session starts in the mode chosen, else the agent's default", () => 
   assert.equal(levelOf({ ...base, permission: "plan" }, levels)?.id, "plan");
   assert.equal(levelOf({ ...base, permission: "gone" }, levels)?.id, "default");
 });
+
+test("a mode reads as the web page names it, by client first", async () => {
+  const { permissionName } = await import("../src/inspect/permission-names.ts");
+  const auto = { id: "auto", name: "Auto mode" };
+  assert.equal(permissionName("en", "claude", auto), "Auto mode");
+  assert.equal(
+    permissionName("en", "codex", { id: "auto", name: "Auto" }),
+    "Auto",
+  );
+  assert.equal(
+    permissionName("en", "kimi", { id: "default", name: "Default" }),
+    "Ask first",
+  );
+  assert.equal(
+    permissionName("tr", "claude", { id: "plan", name: "Plan mode" }),
+    "Plan mode",
+  );
+  assert.equal(permissionName("en", "x", { id: "new", name: "New" }), "New");
+});

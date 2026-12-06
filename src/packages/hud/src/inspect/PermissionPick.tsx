@@ -3,11 +3,12 @@
  * never asks comes last, is never chosen for the person, and says so. Shown
  * only where the start takes a mode. */
 import type { InspectTarget, InspectTargets } from "@agent-hud/protocol";
-import { useT } from "@agent-hud/ui/format-context";
+import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertInk } from "../tokens";
 import { levelOf, levelsOf } from "./permission-levels";
+import { permissionName } from "./permission-names";
 
 export function PermissionPick({
   target,
@@ -21,6 +22,7 @@ export function PermissionPick({
   light: boolean;
 }) {
   const t = useT();
+  const { language } = useFormat();
   const ground = useGround(light);
   if (target?.kind !== "new") return null;
   const levels = levelsOf(targets, target.client);
@@ -58,8 +60,10 @@ export function PermissionPick({
           {levels.map((one) => (
             <option key={one.id} value={one.id}>
               {one.neverAsks
-                ? t("{{mode}} (never asks)", { mode: one.name })
-                : one.name}
+                ? t("{{mode}} (never asks)", {
+                    mode: permissionName(language, target.client, one),
+                  })
+                : permissionName(language, target.client, one)}
             </option>
           ))}
         </select>
