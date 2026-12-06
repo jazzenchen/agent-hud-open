@@ -253,3 +253,48 @@
     box-shadow: 0 0 0 2px transparent;
   }
 }
+/* What Agent HUD added to an agent: a name, its state as a badge, and a
+   button only where something needs doing. */
+.brand-fitting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  font-size: 12px;
+}
+.brand-fitting-name {
+  flex: 0 0 auto;
+  min-width: 92px;
+  color: var(--foreground);
+}
+.brand-fitting-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--muted-foreground);
+}
+.brand-fitting .settings-button {
+  margin-left: auto;
+}
+.brand-badge {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  background: color-mix(in srgb, var(--muted-foreground) 14%, transparent);
+  color: var(--muted-foreground);
+}
+.brand-badge.is-ok {
+  background: color-mix(in srgb, #34c759 16%, transparent);
+  color: var(--foreground);
+}
+.brand-badge.is-old,
+.brand-badge.is-off,
+.brand-badge.is-missing {
+  background: color-mix(in srgb, #ff9500 18%, transparent);
+  color: var(--foreground);
+}
+.brand-badge.is-failed {
+  background: color-mix(in srgb, #ff3b30 18%, transparent);
+  color: var(--foreground);
+}

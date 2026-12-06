@@ -8,11 +8,7 @@ import type {
   NativeMethod,
   Snapshot,
 } from "@agent-hud/protocol";
-import {
-  listSeparator,
-  snapshotLanguage,
-  type Translate,
-} from "@agent-hud/ui/format";
+import type { Translate } from "@agent-hud/ui/format";
 import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
 import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
@@ -25,8 +21,7 @@ import {
   type ChoosingRow,
   type EngineChoice,
 } from "./BrandAbilities";
-import { ClaudePlugin } from "./ClaudePlugin";
-import { failedFittings } from "./MessagesPage";
+import { BrandFittings } from "./BrandFittings";
 
 const ALL = "all";
 
@@ -37,16 +32,6 @@ function choiceName(t: Translate, choice: EngineChoice) {
     ide: t("IDE only"),
     cli: t("Command line only"),
   }[choice];
-}
-
-export function fittingName(t: Translate, fitting: string) {
-  const names: Record<string, string> = {
-    hooks: t("Hooks"),
-    plugin: t("Agent HUD plugin"),
-    observer: t("Agent HUD observer"),
-    tools: t("HUD tools"),
-  };
-  return names[fitting] ?? fitting;
 }
 
 export function BrandMessages({
@@ -79,7 +64,6 @@ export function BrandMessages({
       });
       await reload();
     });
-  const failed = failedFittings(check, row.id);
   // Which engines its things may go through, where it has a choice.
   const choosing = row as ChoosingRow;
   const choices = choosing.engineChoices ?? [];
@@ -89,30 +73,11 @@ export function BrandMessages({
   const all = forAll(settings, "autoApprove")
     ? t("Allow automatically")
     : t("Ask every time");
-  // What the launch check found there; what it could not add is said at
-  // the page's top.
-  const inPlace = row.here
-    ? row.fittings.filter((fitting) =>
-        (check?.rows ?? []).some(
-          (one) =>
-            one.brand === row.id &&
-            one.fitting === fitting &&
-            one.state !== "failed",
-        ),
-      )
-    : [];
   return (
     <>
       {error && <Notice tone="error">{error}</Notice>}
-      {failed.map((one) => (
-        <Notice key={one.fitting} tone="warning">
-          {t("{{what}}: {{why}}", {
-            what: fittingName(t, one.fitting),
-            why: one.note ?? t("Not added"),
-          })}
-        </Notice>
-      ))}
       <BrandAbilities t={t} row={row} />
+      <BrandFittings t={t} row={row} check={check} />
       {row.here && row.acp && !row.acp.ready && (
         <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
       )}
@@ -153,7 +118,6 @@ export function BrandMessages({
           />
         ))}
       </Section>
-      {row.id === "claude" && row.here && <ClaudePlugin t={t} />}
       {(row.switches.length > 0 || row.agents) && (
         <Section anchor={SWITCHES}>
           {[...row.switches, ...(row.agents ? [row.agents] : [])].map((one) => (
@@ -212,16 +176,6 @@ export function BrandMessages({
             { agent: row.name },
           )}
         </Footnote>
-      )}
-      {inPlace.length > 0 && (
-        <div className="brand-fittings" role="status">
-          <span className="brand-dot is-green" />
-          {t("In place: {{things}}.", {
-            things: inPlace
-              .map((fitting) => fittingName(t, fitting))
-              .join(listSeparator(snapshotLanguage(snapshot))),
-          })}
-        </div>
       )}
     </>
   );
