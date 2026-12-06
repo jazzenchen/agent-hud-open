@@ -628,6 +628,47 @@ fn a_session_read_mid_first_line_is_looked_at_and_keeps_its_id() {
     assert_eq!(read.id, id);
 }
 
+/// Database containers a client keeps rewriting (Antigravity's
+/// conversations) never count by their last write: more than 64 of them
+/// would otherwise push a session at work out of the held-log look, and
+/// its writes would wait for the next folder walk (2026-12-06).
+#[test]
+fn rewritten_database_containers_do_not_push_a_working_session_out() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".claude/projects/p");
+    fs::create_dir_all(&root).unwrap(); // plain directory
+    let id = "31111111-2222-3333-4444-555555555555";
+    let at = Utc::now().timestamp_millis() - 60_000;
+    let timestamp = DateTime::<Utc>::from_timestamp_millis(at)
+        .unwrap()
+        .to_rfc3339();
+    let line = json!({"type":"assistant","sessionId":id,"timestamp":timestamp,"message":{"id":"m1","model":"claude-opus-4-5","role":"assistant","content":[{"type":"text","text":"Done."}],"usage":{"input_tokens":10,"output_tokens":20,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}});
+    let path = root.join(format!("{id}.jsonl"));
+    fs::write(&path, format!("{line}\n")).unwrap();
+    let mut backend = AgentHudCore::new(vec![], temp.path().join("app"));
+    backend.provider_roots = vec![(temp.path().join(".claude/projects"), "claude")];
+    backend.request("snapshot", json!({})).unwrap();
+    assert!(backend.active_logs().contains(&path));
+
+    // Seventy containers, just rewritten, none observed.
+    let template = backend.logs[&path].clone();
+    for index in 0..70 {
+        let mut container = template.clone();
+        container.path = temp
+            .path()
+            .join(format!(".gemini/antigravity/conversations/{index}.db"));
+        container.source = "antigravity".into();
+        container.observed = false;
+        container.live = Default::default();
+        container.modified = Some(std::time::SystemTime::now());
+        backend.logs.insert(container.path.clone(), container);
+    }
+    assert!(
+        backend.active_logs().contains(&path),
+        "the session at work is still looked at"
+    );
+}
+
 #[test]
 fn the_next_pass_is_due_at_the_folder_walk_or_a_failed_reads_retry() {
     let temp = tempfile::tempdir().unwrap();
