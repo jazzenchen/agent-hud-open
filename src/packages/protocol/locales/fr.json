@@ -1844,5 +1844,6 @@
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "Une seule application de cet agent est choisie dans les Réglages, et elle ne permet pas de le faire.",
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Une seule application de cet agent est choisie dans les Réglages, et cette session appartient à une autre.",
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Vous seul pouvez le faire, depuis la fenêtre d'Agent HUD ; les autres agents non.",
-  "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Les outils HUD ont été retirés de {{name}}. Agent HUD ne les remet pas tant que vous ne les ajoutez pas de nouveau."
+  "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Les outils HUD ont été retirés de {{name}}. Agent HUD ne les remet pas tant que vous ne les ajoutez pas de nouveau.",
+  "Removed": "Retiré"
 }

@@ -35,10 +35,12 @@ export function brandOn(snapshot: Snapshot, row: BrandRow) {
 }
 
 /** What is wrong with a brand's fittings, in the one row its page shows:
- * none where everything is in place. */
+ * none where everything is in place. A thing the person turned off or
+ * took out is their choice, not a problem, so the check leaves it out of
+ * `brands`; an older check without `brands` is read by its failures. */
 export function brandProblem(check: LaunchCheck | null, brand: string) {
-  const listed = check?.brands?.find((row) => row.brand === brand);
-  if (listed) return listed;
+  if (check?.brands)
+    return check.brands.find((row) => row.brand === brand) ?? null;
   return (
     (check?.rows ?? []).find(
       (row) => row.brand === brand && row.state === "failed",
