@@ -4,7 +4,7 @@
  * credentials to read. This page is about the reading; what the panel
  * shows of it and in what order is on the Display page, which is also what
  * the HUD tools change. */
-import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
+import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import AccountHomes from "../AccountHomes";
 import AntigravityAccounts from "../AntigravityAccounts";
@@ -26,6 +26,7 @@ export function BrandQuota({
   snapshot,
   action,
   item,
+  brand,
 }: {
   t: Translate;
   snapshot: Snapshot;
@@ -34,6 +35,8 @@ export function BrandQuota({
     params?: Record<string, unknown>,
   ) => Promise<unknown>;
   item: QuotaItem;
+  /** The agent as Messages lists it: its engines found here. */
+  brand?: BrandRow;
 }) {
   const { pending, perform } = usePerform();
   const source = item.source;
@@ -44,6 +47,16 @@ export function BrandQuota({
   // The chosen source says why itself, under its menu; chosen by engine
   // there is no menu, and the notice names the choice.
   const sources = source.accountStatus?.quotaSources;
+  // An engine chosen alone that is not on this computer reads nothing,
+  // whatever its reader says: said so, plainly.
+  const pinned = sources?.engineChoice;
+  const missing =
+    Boolean(brand) &&
+    pinned !== undefined &&
+    pinned !== "smart" &&
+    !brand?.engines.some(
+      (engine) => engine.kind === pinned && engine.install?.found,
+    );
   const sourceSays =
     !sources?.engineChoices?.length &&
     sources?.ways.some(
@@ -54,7 +67,12 @@ export function BrandQuota({
   const settings = snapshot.settings;
   return (
     <>
-      {item.unread && item.notice && !sourceSays && (
+      {missing && (
+        <Notice tone="warning">
+          {t("The engine chosen above is not on this computer.")}
+        </Notice>
+      )}
+      {item.unread && item.notice && !sourceSays && !missing && (
         <Notice tone={item.unread === "nothing" ? "info" : "warning"}>
           {item.notice}
         </Notice>

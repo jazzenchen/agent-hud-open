@@ -1838,5 +1838,6 @@
   "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e não está instalada ou é antiga demais.",
   "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e isso só é possível numa sessão que o próprio Agent HUD iniciou.",
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "Nos Ajustes, só um app deste agente está escolhido, e com ele não dá para fazer.",
-  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Nos Ajustes, só um app deste agente está escolhido, e esta sessão pertence a outro."
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Nos Ajustes, só um app deste agente está escolhido, e esta sessão pertence a outro.",
+  "Only you can do this, from Agent HUD's own window; other agents cannot.": "Só você pode fazer isso, pela janela do Agent HUD; outros agentes não."
 }

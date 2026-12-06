@@ -10,7 +10,7 @@ import type {
   EngineChoice,
 } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
-import { ToggleRight } from "lucide-react";
+import { ToggleRight, User } from "lucide-react";
 import { Unavailable } from "../SettingsControls";
 
 /** The things a person would ask of an agent, in the order they come up. */
@@ -64,6 +64,13 @@ function notChosen(receipt: BrandReceipt) {
   );
 }
 
+/** Whether the way a thing goes is for the person alone, from Agent HUD's
+ * own window, and not for another agent (`receipt.person`, read here
+ * until the protocol has it). */
+function personOnly(receipt: BrandReceipt) {
+  return (receipt as BrandReceipt & { person?: boolean }).person === true;
+}
+
 /** Why a thing does not go, in a line. */
 function why(t: Translate, agent: string, receipt: BrandReceipt | null) {
   if (receipt && notChosen(receipt))
@@ -102,7 +109,11 @@ export function abilityStates(row: BrandRow) {
         : state === "switch"
           ? ways.find((one) => one.receipt.reason === "off")
           : ways[0];
-    return { can, state, receipt: behind?.receipt ?? null };
+    // Done only by the person, where every way that goes is theirs alone.
+    const going = ways.filter((one) => one.receipt.means);
+    const person =
+      state === "go" && going.every((one) => personOnly(one.receipt));
+    return { can, state, person, receipt: behind?.receipt ?? null };
   });
 }
 
@@ -128,11 +139,25 @@ export function BrandAbilities({ t, row }: { t: Translate; row: BrandRow }) {
       <div className="brand-can-line">
         <span className="brand-can-label">{label}</span>
         <span className="brand-cans">
-          {these.map(({ can, receipt }) =>
+          {these.map(({ can, receipt, person }) =>
             state === "go" ? (
-              <span key={can} className="brand-can is-go">
-                {canName(t, can)}
-              </span>
+              person ? (
+                <Unavailable
+                  key={can}
+                  reason={t(
+                    "Only you can do this, from Agent HUD's own window; other agents cannot.",
+                  )}
+                >
+                  <span className="brand-can is-go">
+                    <User size={12} aria-hidden />
+                    {canName(t, can)}
+                  </span>
+                </Unavailable>
+              ) : (
+                <span key={can} className="brand-can is-go">
+                  {canName(t, can)}
+                </span>
+              )
             ) : state === "switch" ? (
               <button
                 key={can}
