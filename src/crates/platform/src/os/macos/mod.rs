@@ -221,5 +221,11 @@ pub(crate) fn suppress_sigpipe(fd: libc::c_int) {
 }
 pub(crate) const SOCKET_SEND_FLAGS: libc::c_int = 0;
 
+/// Codex's tool servers keep running across an update here
+/// (`hud_tools::codex_tools_cut`).
+pub(crate) fn codex_tools_cut() -> bool {
+    false
+}
+
 #[cfg(test)]
 mod tests;

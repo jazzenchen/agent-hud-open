@@ -273,6 +273,12 @@ pub(crate) fn prepare_socket_address(_address: &mut libc::sockaddr_un) {}
 pub(crate) fn suppress_sigpipe(_fd: libc::c_int) {}
 pub(crate) const SOCKET_SEND_FLAGS: libc::c_int = libc::MSG_NOSIGNAL;
 
+/// Codex's tool servers keep running across an update here
+/// (`hud_tools::codex_tools_cut`).
+pub(crate) fn codex_tools_cut() -> bool {
+    false
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

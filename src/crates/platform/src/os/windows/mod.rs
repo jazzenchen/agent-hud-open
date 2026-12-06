@@ -288,6 +288,25 @@ pub(crate) fn legacy_preferences() -> Option<serde_json::Value> {
     None
 }
 
+/// Whether Codex's server runs and none of Codex's tool servers does
+/// (`hud_tools::codex_tools_cut`). Only codex.exe and Agent HUD.exe are read.
+pub(crate) fn codex_tools_cut() -> bool {
+    let Ok(processes) = processes_named(&["codex.exe", "agent hud.exe"]) else {
+        return false;
+    };
+    let codex = processes.iter().any(|process| {
+        process
+            .executable
+            .to_ascii_lowercase()
+            .ends_with("codex.exe")
+            && process.command.contains("app-server")
+    });
+    let relay = processes.iter().any(|process| {
+        process.command.contains("--mcp") && process.command.contains("--client=codex")
+    });
+    codex && !relay
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::path_entries;
