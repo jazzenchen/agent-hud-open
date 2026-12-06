@@ -80,8 +80,7 @@ impl SessionStarts {
         project: Option<&str>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
-        // As the start names, or as the person chose where it names none.
-        let desktop = super::super::codex_chosen::start_in_desktop(request.app)?;
+        let desktop = request.app == Some(StartApp::Desktop);
         if request.model.is_some() && !self.model_at_start_in(Provider::Codex, desktop) {
             return Err(Failure::Unsupported(
                 "Codex's desktop app runs a new thread's first message in its own model".into(),

@@ -23,7 +23,10 @@ use crate::l10n::tr;
 use crate::Discovery;
 
 /// The desktop app's own channel, for a thread it has open: it takes a
-/// message and a start, and its IPC the answers to its requests. Nothing
+/// message and a start, and its IPC the answers to its requests. For a
+/// thread it does not have open, Codex's queue wakes the thread in the app
+/// (platform's `delivery::codex`), which is also how the desktop app alone,
+/// where the person chose it, reaches such a thread. Nothing
 /// outside the app steers or stops a turn it runs (tried 2026-12-03: no
 /// route while the app holds the thread; a message runs after the turn).
 static DESKTOP_APP: Way = Way::new(Means::DesktopApp, &[TurnEnd, Idle, Start, Answer]);

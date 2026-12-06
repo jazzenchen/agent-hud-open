@@ -8,23 +8,21 @@ impl Messaging {
         let pinned = delivery::codex_pinned();
         let open = || delivery::codex_thread_open(&self.places.codex_data, id);
         let desktop = || delivery::codex_desktop_installed(&self.places.applications);
+        // Only the desktop app chosen: its own channel where it has the
+        // thread open, else Codex's queue, which wakes the thread in it;
+        // never a terminal's Codex.
+        if pinned == Some(Kind::Desktop) && !desktop() {
+            let why = Reason::NothingReady.words_for(Some(Kind::Desktop));
+            return (json!(false), agent_hud_core::l10n::tr_in(language, why));
+        }
         // With neither a command line nor the shared daemon, nothing can
         // queue it, even into a thread an app has open.
         let daemon = self
             .places
             .codex_data
             .join("app-server-control/app-server-control.sock");
-        if pinned != Some(Kind::Desktop) && !self.places.codex_command && !daemon.exists() {
+        if !self.places.codex_command && !daemon.exists() {
             return (json!(false), words::codex_no_command(language));
-        }
-        // Only the desktop app chosen: it takes it where it has the thread
-        // open, and nothing else is tried.
-        if pinned == Some(Kind::Desktop) {
-            if desktop() && open() {
-                return (Value::Null, words::codex_open(language));
-            }
-            let why = Reason::NothingReady.words_for(Some(Kind::Desktop));
-            return (json!(false), agent_hud_core::l10n::tr_in(language, why));
         }
         if open() {
             return (json!(true), words::codex_open(language));
