@@ -1846,5 +1846,6 @@
   "Removed": "Entfernt",
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD nutzt nur die Befehlszeile. Nachrichten kommen in die Warteschlange von Codex; hat die Codex-App den Thread offen, führt sie sie aus.",
   "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Die für {{client}} unter Einstellungen → Nachrichten gewählte Engine kann in dieser Sitzung keine Nachrichten annehmen.",
-  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Damit das Kontingent von Antigravity von selbst gelesen wird, schalte seinen Sprachserver unter Einstellungen → Nachrichten → Antigravity ein. Um es jetzt einmal zu lesen, tippe auf Aktualisieren: Das führt agy /usage aus."
+  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Damit das Kontingent von Antigravity von selbst gelesen wird, schalte seinen Sprachserver unter Einstellungen → Nachrichten → Antigravity ein. Um es jetzt einmal zu lesen, tippe auf Aktualisieren: Das führt agy /usage aus.",
+  "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "Startprüfung: nichts zu beheben. In {{agents}} ist einiges ausgeschaltet."
 }

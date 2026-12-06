@@ -108,6 +108,16 @@ export function MessagesPage({
   });
   const failing = problems.map((problem) => problem.name);
   const only = problems.length === 1 ? problems[0].note : null;
+  // Things the person turned off or took out are their choice, not a
+  // problem: the line stays green but does not call everything in place.
+  const chosenOff = [
+    ...new Set(
+      (launch.check?.rows ?? [])
+        .filter((row) => row.state === "off" || row.state === "removed")
+        .filter((row) => rows.some((one) => one.id === row.brand))
+        .map((row) => row.name),
+    ),
+  ];
   const approval = t("When an agent needs approval");
   const above = (
     <>
@@ -129,9 +139,14 @@ export function MessagesPage({
                       agents: failing.join(", "),
                     },
                   )
-                : t(
-                    "Launch check: everything Agent HUD adds to your agents is in place.",
-                  )}
+                : chosenOff.length
+                  ? t(
+                      "Launch check: nothing to fix. Some of it is turned off in {{agents}}.",
+                      { agents: chosenOff.join(", ") },
+                    )
+                  : t(
+                      "Launch check: everything Agent HUD adds to your agents is in place.",
+                    )}
         </span>
         <button
           type="button"
