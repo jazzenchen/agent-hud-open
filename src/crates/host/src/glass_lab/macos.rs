@@ -161,11 +161,15 @@ unsafe fn layers(layer: &AnyObject, hide: bool) {
 }
 
 /// Every window's view tree, the app's own included, written to
-/// agenthud-glass-lab.log in the temp folder every 4 s.
+/// agenthud-glass-lab.log in the temp folder every 4 s while the lab is open.
 pub(super) fn watch(app: &tauri::AppHandle) {
+    use tauri::Manager;
     let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_millis(4000));
+        if app.get_webview_window(super::LAB).is_none() {
+            return;
+        }
         let _ = app.run_on_main_thread(|| {
             let path = std::env::temp_dir().join("agenthud-glass-lab.log");
             let _ = std::fs::write(path, dump::all_windows());

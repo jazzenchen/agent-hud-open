@@ -1,13 +1,15 @@
 /* Settings → Experimental: features still being tried out, each in a section
  * of its own. The inspector: the bubble each copy shows at the dock's end,
  * how long it stays, the shortcut that calls its window back, and the
- * browser extension that picks a part of a page for it. */
+ * browser extension that picks a part of a page for it. Glass: the window
+ * lab, for trying the system's glass behind a window. */
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
 import { ToggleRow } from "./SettingsControls";
 import { Page, Section, type SettingsPaneProps } from "./SettingsPrimitives";
 import { displayControls } from "./display/controls";
 import { BrowserRow } from "./experimental/BrowserRow";
+import { GlassLabRow } from "./experimental/GlassLabRow";
 import { ShortcutRow } from "./experimental/ShortcutRow";
 
 export function ExperimentalPane({
@@ -44,6 +46,9 @@ export function ExperimentalPane({
           />
         )}
         <BrowserRow active={active} t={t} />
+      </Section>
+      <Section title={t("Glass")}>
+        <GlassLabRow t={t} />
       </Section>
     </Page>
   );

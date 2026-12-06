@@ -1821,5 +1821,9 @@
   "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定裡這個智慧體只選了桌面版，而已安裝的桌面版不提供這項功能。",
   "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定裡這個智慧體只選了 IDE，而已安裝的 IDE 不提供這項功能。",
   "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定裡這個智慧體只選了命令列，而已安裝的命令列不提供這項功能。",
-  "This version of the app does not offer it": "這個版本的應用程式不提供"
+  "This version of the app does not offer it": "這個版本的應用程式不提供",
+  "Window lab": "視窗實驗室",
+  "Glass": "玻璃",
+  "Open": "打開",
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "在一個視窗背後試系統的玻璃：種類、染色、透明度，看看有什麼變化。"
 }

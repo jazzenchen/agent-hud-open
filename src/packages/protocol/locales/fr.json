@@ -1855,5 +1855,9 @@
   "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "Seule l'application de bureau est choisie pour cet agent dans les Réglages, et la version installée ne propose pas cette fonction.",
   "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "Seul l'IDE est choisi pour cet agent dans les Réglages, et la version installée ne propose pas cette fonction.",
   "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "Seule la ligne de commande est choisie pour cet agent dans les Réglages, et la version installée ne propose pas cette fonction.",
-  "This version of the app does not offer it": "Cette version de l'application ne le propose pas"
+  "This version of the app does not offer it": "Cette version de l'application ne le propose pas",
+  "Window lab": "Labo de fenêtre",
+  "Glass": "Verre",
+  "Open": "Ouvrir",
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "Essayez le verre du système derrière une fenêtre : son type, sa teinte et sa transparence, et voyez ce qui change."
 }

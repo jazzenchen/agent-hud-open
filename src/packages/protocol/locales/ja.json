@@ -1821,5 +1821,9 @@
   "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定でこのエージェントはデスクトップアプリのみに指定されていますが、インストールされているバージョンはこれに対応していません。",
   "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定でこのエージェントはIDEのみに指定されていますが、インストールされているバージョンはこれに対応していません。",
   "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定でこのエージェントはコマンドラインのみに指定されていますが、インストールされているバージョンはこれに対応していません。",
-  "This version of the app does not offer it": "このバージョンのアプリは対応していません"
+  "This version of the app does not offer it": "このバージョンのアプリは対応していません",
+  "Window lab": "ウィンドウラボ",
+  "Glass": "ガラス",
+  "Open": "開く",
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "ウィンドウの背後でシステムのガラスを試せます。種類、色合い、透明度を変えて違いを確かめます。"
 }

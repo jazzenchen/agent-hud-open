@@ -1821,5 +1821,9 @@
   "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "설정에서 이 에이전트는 데스크톱 앱만 선택되어 있지만, 설치된 버전은 이 기능을 제공하지 않습니다.",
   "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "설정에서 이 에이전트는 IDE만 선택되어 있지만, 설치된 버전은 이 기능을 제공하지 않습니다.",
   "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "설정에서 이 에이전트는 명령줄만 선택되어 있지만, 설치된 버전은 이 기능을 제공하지 않습니다.",
-  "This version of the app does not offer it": "이 버전의 앱은 제공하지 않음"
+  "This version of the app does not offer it": "이 버전의 앱은 제공하지 않음",
+  "Window lab": "창 실험실",
+  "Glass": "유리",
+  "Open": "열기",
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "창 뒤에 시스템 유리를 깔아 봅니다. 종류, 색조, 투명도를 바꿔 차이를 확인합니다."
 }
