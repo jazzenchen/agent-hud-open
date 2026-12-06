@@ -1779,5 +1779,6 @@
   "Agent HUD's hooks are not running": "Agent HUD のフックが動作していません",
   "The hooks are not in its settings": "フックがその設定にありません",
   "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません",
-  "Launch check: {{what}}": "起動時チェック：{{what}}"
+  "Launch check: {{what}}": "起動時チェック：{{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD はこのエンジンだけを使います。できないことは別の方法では行いません。"
 }

@@ -1779,5 +1779,6 @@
   "Agent HUD's hooks are not running": "Agent HUD 훅이 실행되고 있지 않습니다",
   "The hooks are not in its settings": "훅이 설정에 없습니다",
   "Agent HUD has no plugin for this agent": "Agent HUD에는 이 에이전트용 플러그인이 없습니다",
-  "Launch check: {{what}}": "시작 점검: {{what}}"
+  "Launch check: {{what}}": "시작 점검: {{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD는 이 엔진만 씁니다. 이 엔진이 못 하는 일은 다른 방법으로 하지 않습니다."
 }

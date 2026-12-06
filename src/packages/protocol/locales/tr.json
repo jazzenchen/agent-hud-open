@@ -1813,5 +1813,6 @@
   "Agent HUD's hooks are not running": "Agent HUD kancaları çalışmıyor",
   "The hooks are not in its settings": "Kancalar onun ayarlarında yok",
   "Agent HUD has no plugin for this agent": "Agent HUD'ın bu ajan için eklentisi yok",
-  "Launch check: {{what}}": "Açılış denetimi: {{what}}"
+  "Launch check: {{what}}": "Açılış denetimi: {{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD yalnızca bu motoru kullanır. Onun yapamadığı başka bir yolla yapılmaz."
 }

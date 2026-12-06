@@ -1813,5 +1813,6 @@
   "Agent HUD's hooks are not running": "Les hooks d'Agent HUD ne fonctionnent pas",
   "The hooks are not in its settings": "Les hooks ne sont pas dans ses réglages",
   "Agent HUD has no plugin for this agent": "Agent HUD n'a pas de plugin pour cet agent",
-  "Launch check: {{what}}": "Vérification au lancement : {{what}}"
+  "Launch check: {{what}}": "Vérification au lancement : {{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD n'utilise que ce moteur. Ce qu'il ne sait pas faire n'est pas fait autrement."
 }

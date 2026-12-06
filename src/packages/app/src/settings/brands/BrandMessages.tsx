@@ -86,6 +86,13 @@ export function BrandMessages({
       )}
       <Section
         title={t("Engines")}
+        footer={
+          choices.length > 0 && choice !== "smart"
+            ? t(
+                "Agent HUD uses only this engine. What it cannot do is not done another way.",
+              )
+            : undefined
+        }
         action={
           choices.length > 0 && (
             <Segments

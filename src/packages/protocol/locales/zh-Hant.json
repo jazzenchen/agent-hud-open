@@ -1779,5 +1779,6 @@
   "Agent HUD's hooks are not running": "Agent HUD 的掛鉤沒有在執行",
   "The hooks are not in its settings": "掛鉤不在它的設定裡",
   "Agent HUD has no plugin for this agent": "Agent HUD 沒有這個智慧體的外掛",
-  "Launch check: {{what}}": "啟動檢查：{{what}}"
+  "Launch check: {{what}}": "啟動檢查：{{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用這個引擎。它做不到的事，不會換別的方式去做。"
 }
