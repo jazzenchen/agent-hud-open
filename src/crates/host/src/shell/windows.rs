@@ -39,17 +39,19 @@ pub(crate) fn see_through<'a>(
     builder.transparent(true)
 }
 
-/// No glass here, and WebView2 takes a background that is wholly clear or
-/// wholly solid, nothing between. So a see-through window's native ground
-/// stays clear and the page lays the ground's colour itself, as solid as the
-/// transparency leaves it, as it does over glass on a Mac. The title bar
-/// takes the page's light or dark: here the theme is the window's own (a
-/// Mac's is the whole app's, so it is never set there).
+/// WebView2 takes a background that is wholly clear or wholly solid,
+/// nothing between. So a see-through window's native ground stays clear and
+/// the page lays the ground's colour itself, as solid as the transparency
+/// leaves it, as it does over glass on a Mac. With Frosted glass on, the
+/// system's Acrylic goes behind the page; without it the window is simply
+/// see-through. The title bar takes the page's light or dark: here the
+/// theme is the window's own (a Mac's is the whole app's, so it is never set
+/// there).
 pub(crate) fn window_ground(
     window: &tauri::WebviewWindow,
     see_through: bool,
     dark: bool,
-    _clear: bool,
+    glass: bool,
 ) -> bool {
     let theme = if dark {
         tauri::Theme::Dark
@@ -60,13 +62,27 @@ pub(crate) fn window_ground(
         eprintln!("Agent HUD window theme: {error}");
     }
     caption::paint(window, dark);
-    frame::lay(window, see_through);
+    let frosted = see_through && glass;
+    let effects = frosted.then(|| {
+        tauri::window::EffectsBuilder::new()
+            .effect(tauri::window::Effect::Acrylic)
+            .build()
+    });
+    if let Err(error) = window.set_effects(effects) {
+        eprintln!("Agent HUD window glass: {error}");
+    }
+    // Acrylic lays its own frame; the cure for blur-behind's black edge
+    // strips is only for the plainly see-through window.
+    if !frosted {
+        frame::lay(window, see_through);
+    }
     see_through
 }
 
-/// No Liquid Glass here.
-pub(crate) fn glass_available() -> bool {
-    false
+/// The frosted glass Windows draws (Acrylic), behind Statistics and under
+/// the HUD's pieces.
+pub(crate) fn glass_available() -> Option<&'static str> {
+    Some("frosted")
 }
 
 pub(crate) fn toolbar_chrome<'a>(

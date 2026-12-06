@@ -7,10 +7,11 @@
 //!   toolbar_chrome(b)         a toolbar in the title bar (Statistics, markup)
 //!   see_through(b)            a window whose ground can let the desktop through (Statistics)
 //!   SEE_THROUGH               whether this system draws such a ground
-//!   window_ground(w, see, dark) tells the window whether its ground lets the desktop
-//!                             through, and lays the system's glass behind it if it has one;
+//!   window_ground(w, see, dark, glass) tells the window whether its ground lets the desktop
+//!                             through, and lays the system's glass behind it with the glass switch on;
 //!                             answers whether the page lays the ground's colour itself
 //!                             (over glass, or where the native ground is clear or solid only)
+//!   glass_available()         the glass this system draws: "liquid", "frosted" or none
 //!   pointer_monitor(app)      the screen under the pointer
 //!   system_languages()       the system's languages, before any setting is read
 //!   alert(title, body, ok)    a blocking message, before the app starts

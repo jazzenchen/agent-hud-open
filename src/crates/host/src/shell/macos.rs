@@ -135,8 +135,8 @@ pub(crate) fn window_ground(
 
 /// Whether this Mac has Liquid Glass (macOS 26 and later), for Settings to
 /// offer the clear glass.
-pub(crate) fn glass_available() -> bool {
-    glass::available()
+pub(crate) fn glass_available() -> Option<&'static str> {
+    glass::available().then_some("liquid")
 }
 
 pub(crate) fn toolbar_chrome<'a>(

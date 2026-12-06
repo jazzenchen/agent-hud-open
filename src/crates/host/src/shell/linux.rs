@@ -42,9 +42,9 @@ pub(crate) fn window_ground(
     false
 }
 
-/// No Liquid Glass here.
-pub(crate) fn glass_available() -> bool {
-    false
+/// No glass here.
+pub(crate) fn glass_available() -> Option<&'static str> {
+    None
 }
 
 pub(crate) fn toolbar_chrome<'a>(
