@@ -32,7 +32,7 @@ fn way_for(
         what.push(Can::Model);
     }
     let pick = crate::brand::for_session_with(brand, &what, None, ours, on, &|_, _| true);
-    Some(pick.means().ok_or(pick.reason.words()))
+    Some(pick.means().ok_or(pick.words()))
 }
 
 /// Whether `operation` is offered for `provider`'s sessions on this system,

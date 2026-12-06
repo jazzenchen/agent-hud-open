@@ -49,7 +49,21 @@ pub(super) fn deliver(
             "Codex on Windows runs a message in the desktop app's own model and settings".into(),
         ));
     }
-    if request.operation != Operation::Enqueue {
+    use agent_hud_agents::brand::Kind;
+    let pinned = crate::delivery::codex_chosen::pinned();
+    // Only the desktop app chosen: its pipe alone, never the queue.
+    if pinned == Some(Kind::Desktop) {
+        return super::desktop::deliver(data, target, request, thread, timeout)?
+            .ok_or_else(|| crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
+    }
+    // Only the command line chosen: Codex's queue alone, which neither
+    // steers nor stops a turn.
+    if pinned == Some(Kind::Cli)
+        && matches!(request.operation, Operation::Steer | Operation::Interrupt)
+    {
+        return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Cli));
+    }
+    if request.operation != Operation::Enqueue && pinned != Some(Kind::Cli) {
         // Only a proven absence before anything was written lets a message go
         // another way, as on macOS and Linux. The current desktop app no
         // longer opens its pipe (#178): a message or a start then goes into

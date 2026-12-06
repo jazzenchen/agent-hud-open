@@ -26,13 +26,15 @@ use crate::{Discovery, Os};
 use serde::{Deserialize, Serialize};
 
 pub mod agents;
+pub mod choice;
 pub mod hooked;
 pub mod install;
 pub mod pick;
 pub mod read;
 mod way;
 
-pub use pick::{pick, Ask, Pick, Reason, State};
+pub use choice::{Choice, ENGINES};
+pub use pick::{pick, pick_chosen, Ask, Pick, Reason, State};
 pub use way::{Asks, Can, Means, Switch, Way, POSIX, STARTS_ASK, SWITCHES};
 
 /// Every brand that has moved here, in the order Settings lists them. An
