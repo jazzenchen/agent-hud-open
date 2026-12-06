@@ -404,9 +404,11 @@ fn the_sweep_leaves_claimed_words_until_they_are_started_or_long_abandoned() {
 /// person turned it off, and unnamed where they do not name it.
 #[test]
 fn claude_code_settings_say_whether_the_plugin_is_on() {
-    let config = tempfile::tempdir().unwrap();
-    let settings = config.path().join("settings.json");
-    assert_eq!(enabled(config.path()), None);
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join("claude");
+    fs::create_dir_all(&config).unwrap(); // plain directory
+    let settings = config.join("settings.json");
+    assert_eq!(enabled(&config), None);
     for (written, read) in [
         (r#"{"enabledPlugins":{}}"#, None),
         (
@@ -419,7 +421,7 @@ fn claude_code_settings_say_whether_the_plugin_is_on() {
         ),
     ] {
         fs::write(&settings, written).unwrap();
-        assert_eq!(enabled(config.path()), read, "{written}");
+        assert_eq!(enabled(&config), read, "{written}");
     }
     assert_eq!(
         enable_arguments(),
