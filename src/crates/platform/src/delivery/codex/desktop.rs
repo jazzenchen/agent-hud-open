@@ -20,7 +20,11 @@ impl From<IpcError> for Failure {
 /// The desktop app's owner channel for `thread`, where the app has it
 /// open: the connection, Agent HUD's client id and the owner's. Nothing is
 /// written.
-fn owner_of(data: &Path, thread: &str, timeout: Duration) -> Option<(DesktopIpc, String, String)> {
+pub(super) fn owner_of(
+    data: &Path,
+    thread: &str,
+    timeout: Duration,
+) -> Option<(DesktopIpc, String, String)> {
     let endpoint = crate::clients::codex::desktop_io::endpoint(data);
     let mut connection = DesktopIpc::connect(&endpoint, timeout).ok()?;
     let hello = json!({"clientType":"agent-hud"});
@@ -40,13 +44,6 @@ fn owner_of(data: &Path, thread: &str, timeout: Duration) -> Option<(DesktopIpc,
         .filter(|v| !v.is_empty())?
         .to_owned();
     Some((connection, client, owner))
-}
-
-/// Whether the desktop app has `thread` open now; false where it does not
-/// answer. Asked where a terminal's Codex may hold it instead.
-#[cfg(unix)]
-pub(super) fn owns(data: &Path, thread: &str, timeout: Duration) -> bool {
-    owner_of(data, thread, timeout).is_some()
 }
 
 /// Whether the desktop app is running a turn of `thread` now, read from the
