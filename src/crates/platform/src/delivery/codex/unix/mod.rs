@@ -89,9 +89,10 @@ pub(super) fn deliver(
         }
         return enqueue(data, target, request, thread, timeout, queue);
     }
-    // Only the command line chosen: the desktop app is not asked, and a
-    // thread it holds now is refused, since its queue would run there.
-    if pinned == Some(Kind::Cli) && super::desktop::owns(data, thread, timeout) {
+    // Only the command line chosen: a thread the desktop app is running a
+    // turn of now is refused (owner, 「保持现状」); any other goes into
+    // Codex's queue, and the app runs it where it has the thread open.
+    if pinned == Some(Kind::Cli) && super::desktop::running_a_turn(data, thread, timeout) {
         return Err(crate::delivery::codex_chosen::held_by_the_other(Kind::Cli));
     }
     // A model, thinking level or permission level goes only into a thread a

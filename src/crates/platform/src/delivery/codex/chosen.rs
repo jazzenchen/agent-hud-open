@@ -15,8 +15,9 @@ pub(in crate::delivery) fn not_on_chosen(kind: Kind) -> Failure {
     Failure::Unsupported(Reason::ChosenCannot.told(Some(kind)))
 }
 
-/// Why a message does not go where only `kind` is chosen and the thread is
-/// held by the other engine now, which would run it.
+/// Why a message does not go where only `kind` is chosen and the other
+/// engine is busy with the thread now (running a turn of it, or holding it
+/// in a terminal).
 pub(in crate::delivery) fn held_by_the_other(kind: Kind) -> Failure {
     Failure::Unsupported(Reason::NotChosen.told(Some(kind)))
 }

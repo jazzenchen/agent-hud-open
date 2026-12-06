@@ -65,8 +65,9 @@ pub(super) fn deliver(
     {
         return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Cli));
     }
-    // A thread the desktop app holds now: the queue would run it there.
-    if pinned == Some(Kind::Cli) && super::desktop::owns(data, thread, timeout) {
+    // A thread the desktop app is running a turn of now is refused; any
+    // other goes into Codex's queue, as below (owner, 「保持现状」).
+    if pinned == Some(Kind::Cli) && super::desktop::running_a_turn(data, thread, timeout) {
         return Err(crate::delivery::codex_chosen::held_by_the_other(Kind::Cli));
     }
     if request.operation != Operation::Enqueue && pinned != Some(Kind::Cli) {
