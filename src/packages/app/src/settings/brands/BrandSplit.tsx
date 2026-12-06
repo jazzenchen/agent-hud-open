@@ -52,6 +52,7 @@ export function BrandSplit({
   switchLabel,
   quietTitle,
   loading,
+  headerAction,
   children,
 }: {
   items: BrandListItem[];
@@ -63,6 +64,8 @@ export function BrandSplit({
   /** What a row's switch does; none on a list whose rows have none. */
   toggle?: (item: BrandListItem, on: boolean) => void;
   switchLabel?: (item: BrandListItem) => string;
+  /** A control at the end of an agent's page heading. */
+  headerAction?: (id: string) => ReactNode;
   /** The list is still being read: its shapes stand in for it. */
   loading?: boolean;
   /** The heading of the quiet group. */
@@ -160,6 +163,9 @@ export function BrandSplit({
             <header className="brand-page-header">
               <AgentLogo source={shown} size={22} />
               <h2>{items.find((one) => one.id === shown)?.name}</h2>
+              {headerAction && (
+                <div className="brand-page-action">{headerAction(shown)}</div>
+              )}
             </header>
           )}
           {shown && children(shown)}
@@ -182,6 +188,9 @@ export function BrandSplit({
         <header className="brand-page-header">
           <AgentLogo source={shown} size={22} />
           <h2>{item?.name}</h2>
+          {headerAction && (
+            <div className="brand-page-action">{headerAction(shown)}</div>
+          )}
         </header>
         {children(shown)}
       </div>

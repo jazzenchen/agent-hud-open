@@ -4,6 +4,7 @@
  * credentials to read. This page is about the reading; what the panel
  * shows of it and in what order is on the Display page, which is also what
  * the HUD tools change. */
+import { useState } from "react";
 import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import AccountHomes from "../AccountHomes";
@@ -17,7 +18,7 @@ import type { QuotaItem } from "../agents/quota-rows";
 import { origin } from "../agents/QuotaList";
 import { QuotaSource, ThirdPartyApis } from "../agents/QuotaSources";
 import { usePerform } from "../agents/use-perform";
-import { LinkButton } from "../SettingsControls";
+import { LinkButton, SmallButton } from "../SettingsControls";
 import { useOpenSettingsPage } from "../SettingsNavigation";
 import { Notice, Row, Section } from "../SettingsPrimitives";
 
@@ -194,5 +195,31 @@ export function BrandQuota({
         />
       </div>
     </>
+  );
+}
+
+/** Reads every agent again now, as the panel's "Read all agents again"
+ * does: a read the person asked for, so a reader that runs only then
+ * (Antigravity's /usage) runs too. */
+export function RefreshButton({
+  t,
+  refresh,
+}: {
+  t: Translate;
+  refresh: () => Promise<unknown>;
+}) {
+  const [running, setRunning] = useState(false);
+  return (
+    <SmallButton
+      disabled={running}
+      onClick={() => {
+        setRunning(true);
+        void refresh()
+          .catch(() => undefined)
+          .finally(() => setRunning(false));
+      }}
+    >
+      {running ? t("Refreshing…") : t("Refresh")}
+    </SmallButton>
   );
 }

@@ -8,7 +8,7 @@ import { useT } from "@agent-hud/ui/format-context";
 import { quotaItems } from "../agents/quota-rows";
 import { summary } from "../agents/QuotaList";
 import { Notice, Page } from "../SettingsPrimitives";
-import { BrandQuota } from "./BrandQuota";
+import { BrandQuota, RefreshButton } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
 import { useBrandRows } from "./use-brand-rows";
 
@@ -93,6 +93,9 @@ export function QuotaPage({
         loading={found.loading}
         first={open}
         quietTitle={t("No quota to read")}
+        headerAction={() => (
+          <RefreshButton t={t} refresh={() => action("refresh")} />
+        )}
       >
         {(id) => {
           const pair = rows.find(({ row }) => row.id === id);
