@@ -1753,5 +1753,6 @@
   "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}} 的條款沒有說其他智慧體能不能這樣傳訊息給它。",
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} 的條款限制自動化或第三方使用，這樣做可能算在其中。",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "這個 Antigravity 工作階段屬於它的命令列（agy），命令列只在 Agent HUD 啟動的工作階段裡接收訊息。",
-  "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "每個智慧體有自己的頁面：在這裡開關它，查看 Agent HUD 找到了它的哪些部分。"
+  "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "每個智慧體有自己的頁面：在這裡開關它，查看 Agent HUD 找到了它的哪些部分。",
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code 裡 Agent HUD 的外掛被關掉了，所以傳給 Claude Code 工作階段的訊息送不到。請在 Claude Code 的外掛裡打開它。"
 }

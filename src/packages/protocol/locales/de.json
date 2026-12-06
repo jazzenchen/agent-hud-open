@@ -1787,5 +1787,6 @@
   "{{name}}'s terms do not say whether another agent may message it this way.": "Die Bedingungen von {{name}} sagen nicht, ob ein anderer Agent ihm auf diesem Weg Nachrichten senden darf.",
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "Die Bedingungen von {{name}} schränken automatisierte Nutzung und Nutzung durch Dritte ein; das hier könnte darunter fallen.",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Diese Antigravity-Sitzung gehört zu seiner Kommandozeile (agy), die Nachrichten nur in Sitzungen annimmt, die Agent HUD gestartet hat.",
-  "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Jeder Agent hat eine eigene Seite: Hier schalten Sie ihn ein oder aus und sehen, was Agent HUD von ihm gefunden hat."
+  "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Jeder Agent hat eine eigene Seite: Hier schalten Sie ihn ein oder aus und sehen, was Agent HUD von ihm gefunden hat.",
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code hat das Plugin von Agent HUD ausgeschaltet, daher kommen Nachrichten an Claude-Code-Sitzungen nicht an. Schalte es in den Plugins von Claude Code ein."
 }

@@ -399,3 +399,30 @@ fn the_sweep_leaves_claimed_words_until_they_are_started_or_long_abandoned() {
     channel.sweep(now + CLAIM_LIFETIME + Duration::from_secs(5));
     assert!(gone("abandoned"));
 }
+
+/// The plugin is on where Claude Code's settings turn it on, off where the
+/// person turned it off, and unnamed where they do not name it.
+#[test]
+fn claude_code_settings_say_whether_the_plugin_is_on() {
+    let config = tempfile::tempdir().unwrap();
+    let settings = config.path().join("settings.json");
+    assert_eq!(enabled(config.path()), None);
+    for (written, read) in [
+        (r#"{"enabledPlugins":{}}"#, None),
+        (
+            r#"{"enabledPlugins":{"agent-hud@agent-hud":true}}"#,
+            Some(true),
+        ),
+        (
+            r#"{"enabledPlugins":{"agent-hud@agent-hud":false}}"#,
+            Some(false),
+        ),
+    ] {
+        fs::write(&settings, written).unwrap();
+        assert_eq!(enabled(config.path()), read, "{written}");
+    }
+    assert_eq!(
+        enable_arguments(),
+        ["plugin", "enable", PLUGIN_ID, "--scope", "user"]
+    );
+}

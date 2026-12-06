@@ -6,7 +6,7 @@
 //! channel it shares with the app and the HUD's answers live in
 //! `agent_hud_runtime::claude_plugin`.
 use agent_hud_runtime::claude_plugin::{self as plugin, ClaudeChannel, ClaudeReplies};
-use agent_hud_runtime::l10n::{self, Language};
+use agent_hud_runtime::l10n::{self, tr, Language};
 use agent_hud_runtime::replies::SessionReplies;
 use serde_json::{json, Value};
 use std::{
@@ -193,7 +193,7 @@ pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
     let config = plugin::claude_config_directory(&home);
     if plugin::installed_from(&config, &state.folder) {
         state.channel.prepare_plugin(&state.folder)?;
-        return Ok(false);
+        return enable(executable.as_deref(), &config, &home);
     }
     install(
         &state.channel,
@@ -203,6 +203,23 @@ pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
         &home,
     )
     .map(|()| true)
+}
+
+/// Has Claude Code turn the installed plugin on where its settings do not
+/// name it, as after an upgrade from a version that kept it off (Linux,
+/// 12-06): it was in place and never loaded. One the person turned off
+/// stays off, and the check says so. Whether it was turned on now.
+fn enable(executable: Option<&Path>, config: &Path, home: &Path) -> Result<bool, String> {
+    match plugin::enabled(config) {
+        Some(true) => Ok(false),
+        Some(false) => Err(tr!("Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.")),
+        None => {
+            let executable = executable.ok_or("Claude Code's command line is not installed")?;
+            let arguments = plugin::enable_arguments();
+            super::client_cli::run_client(executable, &arguments, home, COMMAND_TIME)?;
+            Ok(true)
+        }
+    }
 }
 
 /// Forgets every check-in and word left, then has Claude Code remove the

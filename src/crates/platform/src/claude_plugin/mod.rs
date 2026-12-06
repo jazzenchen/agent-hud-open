@@ -26,8 +26,8 @@ mod take_back;
 
 pub use channel::ClaudeChannel;
 pub use records::{
-    install_arguments, installed, installed_at, installed_from, marketplace_folder,
-    remove_arguments,
+    enable_arguments, enabled, install_arguments, installed, installed_at, installed_from,
+    marketplace_folder, remove_arguments,
 };
 pub use replies::ClaudeReplies;
 pub use take_back::{TakenBack, SETTLE, UNTAKEN_LIFETIME};
