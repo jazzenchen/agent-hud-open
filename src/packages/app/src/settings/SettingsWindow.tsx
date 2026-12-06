@@ -105,7 +105,8 @@ export function SettingsWindow({
     [extensionPages, t, language],
   );
   const [page, setPage] = useState<Page>("display");
-  // On Agents, the client whose page a link opened ("agents/claude").
+  // On Agents, the client whose page a link opened ("agents/claude"); on a
+  // product's page, the part of it a link named ("remote/browser").
   const [agent, setAgent] = useState<string | null>(null);
   // Each visit to a page starts it afresh: choosing the page shown again
   // (Quota, from one agent's quota) goes back to its list.
@@ -241,7 +242,11 @@ export function SettingsWindow({
                     <Suspense fallback={null}>
                       {extensionPages
                         .find((item) => item.id === page)
-                        ?.render({ snapshot, request: extensionRequest })}
+                        ?.render({
+                          snapshot,
+                          request: extensionRequest,
+                          section: agent,
+                        })}
                       <SettingsPane
                         page={page}
                         settingsProps={settingsProps}

@@ -136,6 +136,9 @@ export interface AppExtensionPage {
   render(context: {
     snapshot: Snapshot | null;
     request: (method: string, params?: unknown) => Promise<unknown>;
+    /** The part of the page a link named ("remote/browser" gives
+     * "browser"), for the page to bring into view; null for the page's top. */
+    section?: string | null;
   }): ReactNode;
 }
 type SidebarPage = {
