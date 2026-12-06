@@ -931,7 +931,6 @@
   "Saved; type a new key to replace it": "保存済み。新しいキーを入力すると置き換わります",
   "Saving…": "保存中…",
   "Scan": "スキャン",
-  "Scan it with Agent HUD on iPhone.": "iPhone の Agent HUD でスキャンしてください。",
   "Screen": "画面",
   "Screen {{number}}": "画面 {{number}}",
   "Search sessions": "セッションを検索",
@@ -1827,5 +1826,8 @@
   "Replaces the browser connected now": "いま接続中のブラウザと入れ替わります",
   "Permission mode": "権限モード",
   "{{mode}} (never asks)": "{{mode}}（確認しません）",
-  "Never asks: it runs every command and edit on its own.": "確認しません：すべてのコマンドと変更を自分で実行します。"
+  "Never asks: it runs every command and edit on its own.": "確認しません：すべてのコマンドと変更を自分で実行します。",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "同じ Wi-Fi の iPhone の Agent HUD で読み取ります。",
+  "Older iPhone app? Show the full code": "iPhone アプリが古い場合：完全なコードを表示",
+  "Show the short code": "短いコードを表示"
 }

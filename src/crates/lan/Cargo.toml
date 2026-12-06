@@ -21,9 +21,7 @@ uuid = { version = "1", features = ["v4"] }
 flate2 = "=1.1.10"
 # The long connection a reader keeps (`/v1/link`); the version the platform crate uses.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
-
-[dev-dependencies]
-# A throwaway TLS key for the loopback stream test; the same ring rustls uses.
+# The short pairing code's hand-off (HKDF, ChaCha20-Poly1305); the same ring rustls uses.
 ring = "=0.17.14"
 
 [target.'cfg(unix)'.dependencies]

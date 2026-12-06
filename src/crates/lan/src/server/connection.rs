@@ -124,6 +124,27 @@ pub(super) fn connection<R: Record>(
         let body = body.to_string().into_bytes();
         return reply(200, &[("Content-Type", "application/json".into())], &body);
     }
+    // The short pairing code's hand-off (`crate::handoff`): asked for before
+    // the phone holds any credential or knows this computer's certificate,
+    // and given once.
+    if let ("GET", Some(name)) = (
+        request.method.as_str(),
+        request.path.strip_prefix("/v1/handoff/"),
+    ) {
+        let sealed = shared
+            .credentials
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .hand_off(name, now());
+        return match sealed {
+            Some(sealed) => reply(
+                200,
+                &[("Content-Type", "application/octet-stream".into())],
+                &sealed,
+            ),
+            None => reply(404, &[], &[]),
+        };
+    }
     let Some(token) = request.bearer() else {
         return reply(401, &[], &[]);
     };

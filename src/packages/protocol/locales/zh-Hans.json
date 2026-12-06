@@ -931,7 +931,6 @@
   "Saved; type a new key to replace it": "已保存，输入新密钥可替换",
   "Saving…": "正在保存…",
   "Scan": "扫描",
-  "Scan it with Agent HUD on iPhone.": "用 iPhone 上的 Agent HUD 扫描。",
   "Screen": "屏幕",
   "Screen {{number}}": "屏幕 {{number}}",
   "Search sessions": "搜索会话",
@@ -1827,5 +1826,8 @@
   "Replaces the browser connected now": "将替换当前连接的浏览器",
   "Permission mode": "权限模式",
   "{{mode}} (never asks)": "{{mode}}（不请求批准）",
-  "Never asks: it runs every command and edit on its own.": "不请求批准：所有命令和更改均由其自行执行。"
+  "Never asks: it runs every command and edit on its own.": "不请求批准：所有命令和更改均由其自行执行。",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "用同一 Wi-Fi 下 iPhone 上的 Agent HUD 扫描。",
+  "Older iPhone app? Show the full code": "手机应用是旧版？显示完整二维码",
+  "Show the short code": "显示短码"
 }

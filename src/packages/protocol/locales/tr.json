@@ -941,7 +941,6 @@
   "Saved; type a new key to replace it": "Kaydedildi; değiştirmek için yeni bir anahtar yazın",
   "Saving…": "Kaydediliyor…",
   "Scan": "Tara",
-  "Scan it with Agent HUD on iPhone.": "iPhone'daki Agent HUD ile tarayın.",
   "Screen": "Ekran",
   "Screen {{number}}": "Ekran {{number}}",
   "Search sessions": "Oturumlarda ara",
@@ -1861,5 +1860,8 @@
   "Replaces the browser connected now": "Şu an bağlı tarayıcının yerini alır",
   "Permission mode": "İzin modu",
   "{{mode}} (never asks)": "{{mode}} (hiç sormaz)",
-  "Never asks: it runs every command and edit on its own.": "Hiç sormaz: her komutu ve düzenlemeyi kendi başına yapar."
+  "Never asks: it runs every command and edit on its own.": "Hiç sormaz: her komutu ve düzenlemeyi kendi başına yapar.",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Bu Wi-Fi ağındaki bir iPhone'da Agent HUD ile tarayın.",
+  "Older iPhone app? Show the full code": "iPhone uygulaması eski mi? Tam kodu göster",
+  "Show the short code": "Kısa kodu göster"
 }

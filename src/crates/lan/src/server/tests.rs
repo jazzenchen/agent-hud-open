@@ -671,36 +671,10 @@ fn a_request_may_carry_a_megabyte_and_no_more() {
     ));
 }
 
-/// The pairing QR code of a computer with a LAN and a Tailscale address that
-/// also names its relay, the densest code there is: a 128-bit token, and the
-/// code at error correction L, at most 97 modules across (version 20; a
-/// longer computer name can tip it there) where it was 113 (version 24) with
-/// a 256-bit token at M. The picture keeps a four-module white margin.
-#[test]
-fn the_pairing_code_stays_scannable() {
+/// The side, in modules, of the QR code in a pairing picture.
+fn modules(image: &Value) -> u32 {
     use base64::Engine;
-    let server = fixture_server(
-        "8C1F3E2A-5B7D-4E9F-A0B1-C2D3E4F5A6B7",
-        "Someone's MacBook Pro",
-    );
-    // As if started, without opening a port.
-    server.shared.stop.store(false, Ordering::Release);
-    server.set_endpoints(
-        Some("https://192.168.50.220:52486".into()),
-        vec!["https://100.69.88.16:52486".into()],
-    );
-    let hex = |n: usize| "ab".repeat(n);
-    let relay =
-        json!({"relay":{"relay":"wss://relay.agenthud.app","channel":hex(32),"host":hex(32)}});
-    let mut scanned = relay.clone();
-    scanned["relay"]["scan"] = json!(hex(16));
-    let made = server
-        .invitation_with(1_765_100_000_000, Some(scanned), Some(relay))
-        .unwrap();
-    let token = made["invitation"]["token"].as_str().unwrap();
-    assert_eq!(token.len(), 32);
-    assert!(token.bytes().all(|b| b.is_ascii_hexdigit()));
-    let svg = made["image"]
+    let svg = image
         .as_str()
         .unwrap()
         .strip_prefix("data:image/svg+xml;base64,")
@@ -713,8 +687,158 @@ fn the_pairing_code_stays_scannable() {
         .and_then(|rest| rest.split(' ').next())
         .and_then(|side| side.parse().ok())
         .unwrap();
-    // Four pixels a module, four modules of margin on each side.
-    let modules = side / 4 - 8;
-    assert!(modules <= 97, "{modules} modules across");
-    assert!(svg.contains(r#"<rect x="0" y="0" width="#));
+    // Four pixels a module, four modules of white margin on each side.
+    side / 4 - 8
+}
+
+/// The pairing codes of a computer with a LAN and a Tailscale address: the
+/// full one at error correction L with a 128-bit token is at most 97 modules
+/// across (version 20; it was 113, version 24, at M with a 256-bit token and
+/// the relay named), the short one 29 (version 3). Neither names a relay.
+#[test]
+fn the_pairing_codes_stay_scannable() {
+    let server = fixture_server(
+        "8C1F3E2A-5B7D-4E9F-A0B1-C2D3E4F5A6B7",
+        "Someone's MacBook Pro",
+    );
+    // As if started, without opening a port.
+    server.shared.stop.store(false, Ordering::Release);
+    server.set_endpoints(
+        Some("https://192.168.50.220:52486".into()),
+        vec!["https://100.69.88.16:52486".into()],
+    );
+    let made = server.invitation(1_765_100_000_000).unwrap();
+    let token = made["invitation"]["token"].as_str().unwrap();
+    assert_eq!(token.len(), 32);
+    assert!(token.bytes().all(|b| b.is_ascii_hexdigit()));
+    assert!(made["invitation"].get("relay").is_none());
+    assert!(modules(&made["image"]) <= 97);
+    assert_eq!(modules(&made["short"]["image"]), 29);
+    let (_, ip, port) = crate::handoff::parse(made["short"]["uri"].as_str().unwrap()).unwrap();
+    assert_eq!((ip.to_string(), port), ("192.168.50.220".into(), 52486));
+    // A computer reached only at an IPv6 address has no short code.
+    server.set_endpoints(Some("https://[fd7a:115c:a1e0::1]:52486".into()), vec![]);
+    assert!(server.invitation(1_765_100_000_000).unwrap()["short"].is_null());
+}
+
+/// A phone that scanned the short code fetches the full link once, sealed for
+/// it, before it holds any credential; then no more, and never with another
+/// name. A new code, or the full one used, closes the hand-off.
+#[test]
+fn the_short_code_hands_over_the_full_link_once() {
+    use ring::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
+    let directory = std::env::temp_dir().join(format!("lan-handoff-{}", uuid::Uuid::new_v4()));
+    let credentials =
+        Credentials::new("fixture", directory.clone(), Arc::new(Secrets::default())).unwrap();
+    let pkcs8 = EcdsaKeyPair::generate_pkcs8(
+        &ECDSA_P256_SHA256_ASN1_SIGNING,
+        &ring::rand::SystemRandom::new(),
+    )
+    .unwrap();
+    let key = rustls::crypto::ring::sign::any_ecdsa_type(&rustls::pki_types::PrivateKeyDer::Pkcs8(
+        pkcs8.as_ref().to_vec().into(),
+    ))
+    .unwrap();
+    let identity = Identity::from_signer(vec![0x30, 0x00], key).unwrap();
+    let cache = Arc::new(Mutex::new(
+        SnapshotCache::<Item>::new(
+            "fixture".into(),
+            "Fixture".into(),
+            directory.join("cursor.json"),
+        )
+        .unwrap(),
+    ));
+    let mut server = LanServer::new(
+        "fixture".into(),
+        "Fixture".into(),
+        credentials,
+        cache,
+        identity,
+        Arc::new(|_, _| Ok(None)),
+    );
+    let port = server
+        .start_at(SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)))
+        .unwrap();
+    server.set_endpoints(Some(format!("https://127.0.0.1:{port}")), vec![]);
+    let ask = |method: &str, path: &str, body: &str| -> (String, Vec<u8>) {
+        let client = rustls::ClientConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(AnyCertificate))
+        .with_no_client_auth();
+        let socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let session =
+            rustls::ClientConnection::new(Arc::new(client), "localhost".try_into().unwrap())
+                .unwrap();
+        let mut stream = rustls::StreamOwned::new(session, socket);
+        write!(
+            stream,
+            "{method} {path} HTTP/1.1\r\nHost: fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        stream.flush().unwrap();
+        let mut response = Vec::new();
+        let _ = stream.read_to_end(&mut response);
+        let at = response.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        let head = String::from_utf8_lossy(&response[..at]).into_owned();
+        (head, response[at + 4..].to_vec())
+    };
+    let get = |path: &str| ask("GET", path, "");
+    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let now = chrono::Utc::now().timestamp_millis();
+
+    let made = server.invitation(now).unwrap();
+    let (secret, ip, at) = crate::handoff::parse(made["short"]["uri"].as_str().unwrap()).unwrap();
+    assert_eq!((ip, at), (std::net::Ipv4Addr::LOCALHOST, port));
+    let (id, key) = crate::handoff::derive(&secret);
+    let path = format!("/v1/handoff/{}", hex(&id));
+    // Another name gets nothing, and does not close the hand-off.
+    assert!(get(&format!("/v1/handoff/{}", hex(&[0u8; 16])))
+        .0
+        .starts_with("HTTP/1.1 404"));
+    let (head, sealed) = get(&path);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    let link = crate::handoff::open(&id, &key, &sealed).unwrap();
+    assert_eq!(
+        String::from_utf8(link).unwrap(),
+        made["uri"].as_str().unwrap()
+    );
+    // Sealed for this name and key only.
+    assert!(crate::handoff::open(&[0u8; 16], &key, &sealed).is_none());
+    assert!(get(&path).0.starts_with("HTTP/1.1 404"));
+
+    // A new code closes the last one's hand-off.
+    let first = server.invitation(now).unwrap();
+    let (secret, _, _) = crate::handoff::parse(first["short"]["uri"].as_str().unwrap()).unwrap();
+    server.invitation(now).unwrap();
+    assert!(get(&format!(
+        "/v1/handoff/{}",
+        hex(&crate::handoff::derive(&secret).0)
+    ))
+    .0
+    .starts_with("HTTP/1.1 404"));
+
+    // The full code used closes the short one's.
+    let made = server.invitation(now).unwrap();
+    let (secret, _, _) = crate::handoff::parse(made["short"]["uri"].as_str().unwrap()).unwrap();
+    let token = made["invitation"]["token"].as_str().unwrap();
+    let pair = json!({"token":token,"clientID":"8C1F3E2A-5B7D-4E9F-A0B1-C2D3E4F5A6B7"});
+    assert!(ask("POST", "/v1/pair", &pair.to_string())
+        .0
+        .starts_with("HTTP/1.1 200"));
+    assert!(get(&format!(
+        "/v1/handoff/{}",
+        hex(&crate::handoff::derive(&secret).0)
+    ))
+    .0
+    .starts_with("HTTP/1.1 404"));
+    server.stop(false).unwrap();
+    let _ = std::fs::remove_dir_all(&directory);
 }

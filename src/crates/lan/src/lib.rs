@@ -13,6 +13,7 @@ pub mod cache;
 pub mod canonical;
 pub mod credentials;
 pub mod fs;
+pub mod handoff;
 pub mod http;
 pub mod identity;
 pub mod link;

@@ -941,7 +941,6 @@
   "Saved; type a new key to replace it": "Salva; digite uma nova chave para substituí-la",
   "Saving…": "Salvando…",
   "Scan": "Varredura",
-  "Scan it with Agent HUD on iPhone.": "Escaneie com o Agent HUD no iPhone.",
   "Screen": "Tela",
   "Screen {{number}}": "Tela {{number}}",
   "Search sessions": "Buscar sessões",
@@ -1861,5 +1860,8 @@
   "Replaces the browser connected now": "Substitui o navegador conectado agora",
   "Permission mode": "Modo de permissão",
   "{{mode}} (never asks)": "{{mode}} (nunca pergunta)",
-  "Never asks: it runs every command and edit on its own.": "Nunca pergunta: executa cada comando e alteração por conta própria."
+  "Never asks: it runs every command and edit on its own.": "Nunca pergunta: executa cada comando e alteração por conta própria.",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Escaneie com o Agent HUD em um iPhone nesta rede Wi-Fi.",
+  "Older iPhone app? Show the full code": "App do iPhone antigo? Mostrar o código completo",
+  "Show the short code": "Mostrar o código curto"
 }
