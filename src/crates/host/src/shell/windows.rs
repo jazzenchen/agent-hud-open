@@ -38,13 +38,23 @@ pub(crate) fn see_through<'a>(
 /// No glass here, and WebView2 takes a background that is wholly clear or
 /// wholly solid, nothing between. So a see-through window's native ground
 /// stays clear and the page lays the ground's colour itself, as solid as the
-/// transparency leaves it, as it does over glass on a Mac.
+/// transparency leaves it, as it does over glass on a Mac. The title bar
+/// takes the page's light or dark: here the theme is the window's own (a
+/// Mac's is the whole app's, so it is never set there).
 pub(crate) fn window_ground(
-    _window: &tauri::WebviewWindow,
+    window: &tauri::WebviewWindow,
     see_through: bool,
-    _dark: bool,
+    dark: bool,
     _clear: bool,
 ) -> bool {
+    let theme = if dark {
+        tauri::Theme::Dark
+    } else {
+        tauri::Theme::Light
+    };
+    if let Err(error) = window.set_theme(Some(theme)) {
+        eprintln!("Agent HUD window theme: {error}");
+    }
     see_through
 }
 
