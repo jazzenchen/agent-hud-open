@@ -3,15 +3,17 @@
  * faster while one works. The notch picks a style and an effect up front,
  * every slider behind Fine-tune; a bar's glow is always the soft one, so it
  * shows only what that draws. A Simple HUD without a bar has no glow. */
-import type { HUDConfig } from "@agent-hud/hud/model";
+import { drawnConfig, type HUDConfig } from "@agent-hud/hud/model";
 import { Menu, ToggleRow } from "../SettingsControls";
 import { MoreRows, Row, Section } from "../SettingsPrimitives";
 import { displayControls, type DisplayProps } from "./controls";
 
 export function GlowSection({ config, update, t }: DisplayProps) {
+  // A Simple dock resting in the notch draws as the notch, glow included.
+  const { mode } = drawnConfig(config);
   const bar =
-    config.mode === "simple" && config.autoHide && config.restStyle === "bar";
-  if (config.mode === "simple" && !bar) return null;
+    mode === "simple" && config.autoHide && config.restStyle === "bar";
+  if (mode === "simple" && !bar) return null;
   const { slider, toggle, pt, px, percent, seconds, rows } = displayControls({
     config,
     update,

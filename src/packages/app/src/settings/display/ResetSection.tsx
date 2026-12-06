@@ -48,6 +48,7 @@ const styleKeys = [
   "solidTransparency",
   "dockTransparency",
   "clearGlass",
+  "mergesBubbles",
 ] as const;
 
 /** What "Panel layout" resets to. */

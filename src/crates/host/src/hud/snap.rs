@@ -1,7 +1,8 @@
 //! Where a dropped HUD lands: the nearest edge of the display under the
 //! pointer, and the offset along it that keeps the grip under the pointer.
 //! On a screen with a notch, a dock that would land on the notch, give or take,
-//! lands in it as the Notch HUD; anywhere else it lands as a Simple dock.
+//! rests in it and draws as the Notch HUD; anywhere else it is a Simple dock.
+//! Only a Simple dock is picked up: a chosen Notch HUD stays in the notch.
 use super::{
     dock_bounds, global_units_per_point, host, Bounds, Display, DragState, Edge, HudPlacement,
     LogicalRect, Mode, Point,

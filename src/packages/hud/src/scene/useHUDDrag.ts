@@ -125,7 +125,8 @@ export function useHUDDrag({
       sourceConfig.mode === "notch" && notchFrame
         ? notchFrame
         : parkedRect(screen, sourceMetrics, sourceConfig);
-    // A notch dragged away from the notch becomes a Simple dock.
+    // Only a Simple dock is picked up: one resting in the notch is Simple
+    // again once dragged out of it.
     const targetMode = "simple";
     const targetVendors = configuredVendors(snapshot, {
       ...sourceConfig,

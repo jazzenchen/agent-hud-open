@@ -8,7 +8,12 @@ import { SourceHoverPanel } from "@agent-hud/hud/HoverPanel";
 import { HUDScene, HUDLogo } from "@agent-hud/hud/HUDScene";
 import { HUDGroundProvider } from "@agent-hud/hud/ground";
 import { stripMetrics } from "@agent-hud/hud/geometry";
-import { vendorKey, configuredVendors, accountRow } from "@agent-hud/hud/model";
+import {
+  vendorKey,
+  configuredVendors,
+  accountRow,
+  drawnConfig,
+} from "@agent-hud/hud/model";
 import { getScreenHUDConfig } from "./lib/hud-config-store";
 import {
   presentationStore,
@@ -109,8 +114,11 @@ export default function HUDPicture() {
       monitorIndex: 0,
       hasNotch: false,
     };
+  // As the screen draws it: a Simple dock resting in the notch is the notch.
   const config = job
-    ? getScreenHUDConfig(presentationStore(job.presentation), screen)
+    ? drawnConfig(
+        getScreenHUDConfig(presentationStore(job.presentation), screen),
+      )
     : null;
   const filtered = job && config ? pictureSnapshot(job.snapshot, config) : null;
   const target = job?.params.show ?? "panel";
@@ -119,6 +127,9 @@ export default function HUDPicture() {
     if (target === "hud") {
       config.edge = "top";
       config.offset = 0.5;
+      // Centred for the picture, a Simple dock stays the dock: it would
+      // otherwise rest in a notched screen's notch.
+      if (config.mode === "simple") config.hasNotch = false;
     } else if (config.panelLayout.blocks) {
       config.panelLayout = {
         ...config.panelLayout,

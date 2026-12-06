@@ -100,6 +100,9 @@ export interface HUDConfig {
    * lets more of the desktop through in light and dark, instead of the
    * frosted one. */
   clearGlass: boolean;
+  /** In the notch, the dock's ends join the notch, which widens to hold
+   * them; apart, each stays a bubble of its own beside it. */
+  mergesBubbles: boolean;
   hoverDelayMs: number;
   collapseDelayMs: number;
   /** How often the dock's tail lets its oldest message go, in seconds;
@@ -133,6 +136,8 @@ export interface HUDConfig {
 }
 
 export const defaultHUDConfig: HUDConfig = hudDefaults as HUDConfig;
+
+export { drawnConfig, restsInNotch } from "./drawn-mode.ts";
 
 export { HUD_METRICS } from "./hud-metrics.ts";
 

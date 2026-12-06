@@ -98,6 +98,12 @@ const FIELDS: &[Field] = &[
         range: None,
     },
     Field {
+        name: "mergeBubbles",
+        stored: "mergesBubbles",
+        modes: &["notch"],
+        range: None,
+    },
+    Field {
         name: "dockTransparency",
         stored: "dockTransparency",
         modes: &["simple"],
