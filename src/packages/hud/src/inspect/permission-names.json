@@ -17,7 +17,7 @@
   },
   "zh-Hans": {
     "default": "改动前先问",
-    "acceptEdits": "自动接受改动",
+    "acceptEdits": "自动接受更改",
     "plan": "计划模式",
     "read-only": "只读",
     "auto": "自动",
@@ -33,7 +33,7 @@
   },
   "zh-Hant": {
     "default": "修改前先問",
-    "acceptEdits": "自動接受修改",
+    "acceptEdits": "自動接受變更",
     "plan": "計畫模式",
     "read-only": "唯讀",
     "auto": "自動",
