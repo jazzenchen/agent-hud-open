@@ -46,6 +46,9 @@ export interface BrandReceipt {
   /** The engine kind chosen alone for the agent, where one was and it
    * governed this (reading what sessions do never is). */
   chosen: "desktop" | "ide" | "cli" | null;
+  /** The way it went is the person's alone, from Agent HUD's own window:
+   * no agent can ask for it. */
+  person: boolean;
 }
 export interface BrandEngine {
   /** Its id in `Snapshot.clients`: its switch and its path go under it. */

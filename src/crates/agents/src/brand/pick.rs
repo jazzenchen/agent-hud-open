@@ -182,6 +182,7 @@ impl Pick {
             chosen: self.chosen,
             degraded: self.reason.degraded(),
             passed: self.passed.clone(),
+            person: self.took.is_some_and(|(_, way)| way.person),
         }
     }
 }
@@ -198,6 +199,9 @@ pub struct Receipt {
     pub passed: Vec<Passed>,
     /// The engine kind chosen alone for the brand, where one was.
     pub chosen: Option<Kind>,
+    /// The way it went is for the person alone, from Agent HUD's own
+    /// window: no agent can ask for it (`Way::for_the_person`).
+    pub person: bool,
 }
 
 /// The engines to try, in order.
