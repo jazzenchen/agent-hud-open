@@ -347,9 +347,11 @@ html[data-see-through] .statistics-window,
 html[data-see-through] .statistics-toolbar {
   background: transparent;
 }
-/* Over the system's glass the page lays its ground's colour back on, as
+/* Over the system's glass, or painted where the native ground takes no
+ * partial alpha (Windows), the page lays its ground's colour back on, as
  * solid as the look's transparency leaves it. */
-html[data-see-through="glass"] {
+html[data-see-through="glass"],
+html[data-see-through="painted"] {
   background: color-mix(
     in srgb,
     var(--background) calc(var(--window-ground-solid, 1) * 100%),
@@ -372,6 +374,24 @@ html[data-see-through][data-theme="light"] .statistics-window {
 html[data-see-through][data-theme="dark"] .statistics-window {
   --statistics-control: rgba(255, 255, 255, 0.06);
   --statistics-surface: rgba(255, 255, 255, 0.08);
+}
+/* With no glass behind them nothing evens out the desktop under the tabs,
+   the filter chips and the list controls, so they stand on a plate of the
+   ground's own colour. */
+html[data-see-through="clear"][data-theme="dark"] .statistics-window,
+html[data-see-through="painted"][data-theme="dark"] .statistics-window {
+  --statistics-plate: rgba(28, 28, 30, 0.8);
+  --statistics-control: var(--statistics-plate);
+  --statistics-selected: rgba(84, 84, 88, 0.95);
+}
+html[data-see-through="clear"][data-theme="light"] .statistics-window,
+html[data-see-through="painted"][data-theme="light"] .statistics-window {
+  --statistics-plate: rgba(245, 245, 247, 0.85);
+  --statistics-control: var(--statistics-plate);
+  --statistics-selected: #fff;
+}
+html[data-see-through] .statistics-toolbar [data-slot="tabs-list"] {
+  background: var(--statistics-plate, var(--muted));
 }
 .statistics-scroll:focus,
 .session-statistics-native:focus,

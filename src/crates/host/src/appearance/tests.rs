@@ -64,9 +64,16 @@ fn only_statistics_takes_its_screens_transparency() {
 
 #[test]
 fn a_ground_is_glass_only_while_it_lets_something_through() {
-    assert_eq!(ground(0., false), Ground::Solid);
-    assert_eq!(ground(0., true), Ground::Solid);
-    assert_eq!(ground(0.2, false), Ground::Clear);
-    assert_eq!(ground(0.2, true), Ground::Glass);
+    assert_eq!(ground(0., false, true), Ground::Solid);
+    assert_eq!(ground(0., true, true), Ground::Solid);
+    assert_eq!(ground(0.2, false, true), Ground::Clear);
+    assert_eq!(ground(0.2, true, true), Ground::Glass);
     assert_eq!(serde_json::to_string(&Ground::Glass).unwrap(), "\"glass\"");
+}
+
+#[test]
+fn a_page_laid_ground_without_glass_is_painted() {
+    assert_eq!(ground(0.2, true, false), Ground::Painted);
+    assert_eq!(ground(0., true, false), Ground::Solid);
+    assert_eq!(serde_json::to_string(&Ground::Painted).unwrap(), "\"painted\"");
 }

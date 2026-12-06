@@ -140,13 +140,20 @@ pub(crate) enum Ground {
     /// The system's glass is behind the page, which lays the ground's colour
     /// over it.
     Glass,
+    /// The page lays the ground's colour itself over a clear native ground,
+    /// with no glass behind it (where the native ground is clear or solid
+    /// only, as on Windows).
+    Painted,
 }
 
-fn ground(transparency: f64, glass: bool) -> Ground {
-    match (transparency > 0., glass) {
-        (false, _) => Ground::Solid,
-        (true, false) => Ground::Clear,
-        (true, true) => Ground::Glass,
+/// `laid`: the page lays the ground's colour itself; `glass`: the system's
+/// glass is what lies under it.
+fn ground(transparency: f64, laid: bool, glass: bool) -> Ground {
+    match (transparency > 0., laid, glass) {
+        (false, _, _) => Ground::Solid,
+        (true, false, _) => Ground::Clear,
+        (true, true, true) => Ground::Glass,
+        (true, true, false) => Ground::Painted,
     }
 }
 
@@ -173,21 +180,22 @@ pub(crate) fn window_appearance(
         return Err("A resolved light or dark appearance is required".into());
     }
     let transparency = window_transparency(window.label(), transparency);
-    let glass = window.label() == "statistics"
+    let laid = window.label() == "statistics"
         && crate::shell::window_ground(
             &window,
             transparency > 0.,
             theme == "dark",
             clear.unwrap_or(false),
         );
-    // Under glass the native ground is clear: the page carries the colour.
+    // Where the page lays the colour, over glass or not, the native ground
+    // is clear.
     apply(
         &window,
         Preference::parse(Some(&theme)),
         false,
-        if glass { 1. } else { transparency },
+        if laid { 1. } else { transparency },
     )?;
-    Ok(ground(transparency, glass))
+    Ok(ground(transparency, laid, crate::shell::glass_available()))
 }
 
 /// Whether this computer has Liquid Glass, for Settings to offer Clear glass.

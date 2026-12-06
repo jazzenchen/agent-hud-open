@@ -11,8 +11,10 @@ import type { NativeHUDMonitor } from "./use-hud-geometry";
  * (Statistics) also takes that screen's transparency: where the host can
  * draw it, the native window becomes the ground and the document is marked
  * see-through ("clear"), so the page draws none of its own. Where the system
- * has Liquid Glass the mark is "glass": the glass is behind the page, and the
- * page lays the ground's colour over it. */
+ * has Liquid Glass (and Clear glass is on) the mark is "glass": the glass is
+ * behind the page, and the page lays the ground's colour over it. Where the
+ * native ground takes no partial alpha (Windows) the mark is "painted": the
+ * page lays the colour itself, with no glass behind. */
 export function useWindowTheme(
   snapshot: Snapshot | null,
   store: HUDConfigStore,
@@ -83,7 +85,7 @@ export function useWindowTheme(
     root.classList.toggle("dark", theme === "dark");
     if (!isTauri() || surface) return;
     let stale = false;
-    void invoke<"solid" | "clear" | "glass">("window_appearance", {
+    void invoke<"solid" | "clear" | "glass" | "painted">("window_appearance", {
       theme,
       transparency,
       clear,
@@ -94,7 +96,8 @@ export function useWindowTheme(
           delete root.dataset.seeThrough;
           root.style.removeProperty("--window-ground-solid");
         } else {
-          // Over glass the page lays the ground's colour back on, this solid.
+          // Over glass, or painted, the page lays the ground's colour back
+          // on, this solid.
           root.dataset.seeThrough = ground;
           root.style.setProperty(
             "--window-ground-solid",
