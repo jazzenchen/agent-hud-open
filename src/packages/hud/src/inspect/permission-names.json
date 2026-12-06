@@ -56,7 +56,7 @@
     "kimi:default": "先に確認",
     "kimi:auto": "自動",
     "antigravity:default": "デフォルト",
-    "accept-edits": "編集を自動で受け入れる",
+    "accept-edits": "編集を自動承認",
     "antigravity:plan": "プラン",
     "claude:auto": "自動モード",
     "bypassPermissions": "権限確認をスキップ",

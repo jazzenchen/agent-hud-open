@@ -21,7 +21,8 @@
     "./panel/added-sections": "./src/panel/added-sections.ts",
     "./panel/quota-groups": "./src/panel/quota-groups.ts",
     "./usage-meter/arcs": "./src/usage-meter/arcs.ts",
-    "./usage-meter/mark-usage": "./src/usage-meter/mark-usage.tsx"
+    "./usage-meter/mark-usage": "./src/usage-meter/mark-usage.tsx",
+    "./inspect/permission-names": "./src/inspect/permission-names.ts"
   },
   "peerDependencies": {
     "react": "catalog:",
