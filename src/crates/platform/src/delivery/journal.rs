@@ -5,6 +5,11 @@ use super::*;
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, sync::PoisonError};
 
+/// The receipt files read so far: each path's modified time and length as
+/// read, its receipt, and whether it is settled.
+#[derive(Default)]
+pub(super) struct Known(HashMap<std::path::PathBuf, ((Option<SystemTime>, u64), Receipt, bool)>);
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct Attempt {
     pub(super) fingerprint: String,
@@ -22,18 +27,50 @@ impl LocalClients {
     pub fn known_receipts(&self) -> Result<Vec<Receipt>> {
         let cutoff = millis(SystemTime::now()).saturating_sub(7 * 86_400_000);
         let mut rows = Vec::new();
+        for (_, receipt, _) in self.attempts()? {
+            if receipt.at_ms >= cutoff {
+                rows.push(receipt);
+            }
+        }
+        rows.sort_by_key(|row| row.at_ms);
+        Ok(rows)
+    }
+    /// Every receipt file's receipt and whether it is settled, by its path.
+    /// A file is read again only once its modified time or its length moved:
+    /// the hand-off follow-up and the housekeeping each asked for all of them
+    /// every few seconds, and opening every file was most of the product
+    /// worker's time at rest (2026-12-07).
+    fn attempts(&self) -> Result<Vec<(std::path::PathBuf, Receipt, bool)>> {
+        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut rows = Vec::new();
+        let mut seen = std::collections::HashSet::new();
         for entry in fs::read_dir(&self.paths.receipts)? {
             let path = entry?.path();
             if !owned_attempt(&path) {
                 continue;
             }
-            if let Some(attempt) = read_attempt(&path)? {
-                if attempt.receipt.at_ms >= cutoff {
-                    rows.push(attempt.receipt);
+            let Ok(meta) = fs::metadata(&path) else {
+                continue;
+            };
+            let stamp = (meta.modified().ok(), meta.len());
+            seen.insert(path.clone());
+            let kept = known.0.get(&path).filter(|kept| kept.0 == stamp);
+            let (receipt, settled) = match kept {
+                Some((_, receipt, settled)) => (receipt.clone(), *settled),
+                None => {
+                    let Some(attempt) = read_attempt(&path)? else {
+                        continue;
+                    };
+                    let read = (attempt.receipt, attempt.settled);
+                    known
+                        .0
+                        .insert(path.clone(), (stamp, read.0.clone(), read.1));
+                    read
                 }
-            }
+            };
+            rows.push((path, receipt, settled));
         }
-        rows.sort_by_key(|row| row.at_ms);
+        known.0.retain(|path, _| seen.contains(path));
         Ok(rows)
     }
     pub fn sweep_plugin(&self, now: SystemTime) -> Result<()> {
@@ -46,16 +83,10 @@ impl LocalClients {
     pub fn maintain(&self, now: SystemTime) -> Result<()> {
         // Capture final plugin receipts before its source-compatible 60-second
         // taken-file cleanup. This is explicit housekeeping, never a new collector.
-        for entry in fs::read_dir(&self.paths.receipts)? {
-            let file = entry?.path();
-            if !owned_attempt(&file) {
-                continue;
-            }
-            let Some(attempt) = read_attempt(&file)? else {
-                continue;
-            };
-            if attempt.receipt.provider.queues_in_channel() {
-                let gate = self.gate(attempt.receipt.provider, &attempt.receipt.session_id);
+        // Only a receipt still open in a channel has anything to capture.
+        for (file, receipt, settled) in self.attempts()? {
+            if !settled && receipt.provider.queues_in_channel() && open(&receipt) {
+                let gate = self.gate(receipt.provider, &receipt.session_id);
                 let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
                 if let Some(latest) = read_attempt(&file)? {
                     let _ = self.refresh_receipt(latest, &file, now)?;
@@ -72,13 +103,7 @@ impl LocalClients {
     ) -> Result<Receipt> {
         if !attempt.settled
             && attempt.receipt.provider.queues_in_channel()
-            && matches!(
-                attempt.receipt.state,
-                DeliveryState::Waiting
-                    | DeliveryState::Taken
-                    | DeliveryState::CancelRequested
-                    | DeliveryState::Uncertain
-            )
+            && open(&attempt.receipt)
         {
             let (session, request) = (&attempt.receipt.session_id, &attempt.receipt.request_id);
             let read = match (attempt.receipt.provider, &self.deepseek) {
@@ -171,6 +196,16 @@ pub(super) fn write_attempt(path: &Path, attempt: &Attempt, create: bool) -> Res
     } else {
         atomic_json(path, attempt)
     }
+}
+/// A receipt whose message may still go in, or be taken back.
+fn open(receipt: &Receipt) -> bool {
+    matches!(
+        receipt.state,
+        DeliveryState::Waiting
+            | DeliveryState::Taken
+            | DeliveryState::CancelRequested
+            | DeliveryState::Uncertain
+    )
 }
 fn owned_attempt(path: &Path) -> bool {
     path.is_file()

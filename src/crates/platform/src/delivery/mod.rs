@@ -270,6 +270,9 @@ pub struct LocalClients {
     /// Each session's permission level as Agent HUD set it, by client and
     /// session: at its start, or with a message since (`permission_mode`).
     modes: Mutex<HashMap<(Provider, String), String>>,
+    /// The receipt files read so far, as they stood when read: each is read
+    /// again only once it changed (`journal::Known`).
+    known: Mutex<journal::Known>,
 }
 
 pub(crate) fn valid_name(value: &str) -> bool {

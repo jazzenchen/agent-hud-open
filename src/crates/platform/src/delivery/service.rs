@@ -44,6 +44,7 @@ impl LocalClients {
             kap: None,
             access: Access::BUILT_IN,
             modes: Mutex::new(HashMap::new()),
+            known: Mutex::default(),
         })
     }
     /// Which uses of a client Agent HUD has closed.
