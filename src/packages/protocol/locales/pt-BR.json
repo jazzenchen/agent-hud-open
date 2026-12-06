@@ -1849,5 +1849,10 @@
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Para ler a cota do Antigravity sozinho, ligue o servidor de linguagem em Ajustes → Mensagens → Antigravity. Para ler uma vez agora, toque em atualizar: isso roda agy /usage.",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "Verificação ao iniciar: nada a corrigir. Parte está desativada em {{agents}}.",
   "Refresh": "Atualizar",
-  "Refreshing…": "Atualizando…"
+  "Refreshing…": "Atualizando…",
+  "The installed version of this agent's app does not offer this.": "A versão instalada do app deste agente não oferece isso.",
+  "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "Nos Ajustes, só o app de desktop está escolhido para este agente, e a versão instalada não oferece isso.",
+  "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "Nos Ajustes, só o IDE está escolhido para este agente, e a versão instalada não oferece isso.",
+  "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e a versão instalada não oferece isso.",
+  "This version of the app does not offer it": "Esta versão do app não oferece isso"
 }

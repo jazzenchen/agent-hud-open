@@ -38,6 +38,9 @@ pub enum State {
     Off,
     /// The engine is older than the way needs, or its version is unknown.
     TooOld,
+    /// The engine is here, but the version installed does not offer this
+    /// way at all (Codex in ChatGPT.app 158 has no owner channel).
+    Unoffered,
     /// It does not run on this operating system.
     OtherOs,
     /// It serves only sessions Agent HUD started, and this is none. `pick`
@@ -67,6 +70,9 @@ pub enum Reason {
     OwnerUnknown,
     /// No way of the brand does this.
     CannotDo,
+    /// The only way to do this is one the installed version of its app no
+    /// longer offers.
+    Unoffered,
     /// One engine alone is chosen for the brand, and no way of it does this.
     ChosenCannot,
     /// One engine alone is chosen for the brand, the session belongs to
@@ -285,6 +291,8 @@ pub fn pick_chosen(
     let why = |state| passed.iter().any(|one: &Passed| one.why == state);
     let reason = if why(State::Off) {
         Reason::Off
+    } else if why(State::Unoffered) {
+        Reason::Unoffered
     } else if why(State::Absent) || why(State::TooOld) || why(State::OtherOs) {
         Reason::NothingReady
     } else if why(State::NotOurs) {

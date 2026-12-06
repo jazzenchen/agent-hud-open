@@ -1849,5 +1849,10 @@
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Antigravity kotasını kendiliğinden okumak için Ayarlar → Mesajlar → Antigravity'de dil sunucusunu açın. Şimdi bir kez okumak için yenileyin: agy /usage çalışır.",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "Açılış denetimi: düzeltilecek bir şey yok. {{agents}} içinde bazıları kapalı.",
   "Refresh": "Yenile",
-  "Refreshing…": "Yenileniyor…"
+  "Refreshing…": "Yenileniyor…",
+  "The installed version of this agent's app does not offer this.": "Bu ajanın uygulamasının yüklü sürümü bunu sunmuyor.",
+  "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "Ayarlar'da bu ajan için yalnızca masaüstü uygulaması seçili ve yüklü sürümü bunu sunmuyor.",
+  "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "Ayarlar'da bu ajan için yalnızca IDE seçili ve yüklü sürümü bunu sunmuyor.",
+  "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "Ayarlar'da bu ajan için yalnızca komut satırı seçili ve yüklü sürümü bunu sunmuyor.",
+  "This version of the app does not offer it": "Uygulamanın bu sürümü bunu sunmuyor"
 }

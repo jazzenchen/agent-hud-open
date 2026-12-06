@@ -1815,5 +1815,10 @@
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Antigravity 사용량을 자동으로 읽으려면 설정 → 메시지 → Antigravity에서 언어 서버를 켜세요. 지금 한 번 읽으려면 새로고침을 누르세요. agy /usage가 실행됩니다.",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "시작 점검: 고칠 것은 없습니다. {{agents}}에서 일부가 꺼져 있습니다.",
   "Refresh": "새로 고침",
-  "Refreshing…": "새로 고치는 중…"
+  "Refreshing…": "새로 고치는 중…",
+  "The installed version of this agent's app does not offer this.": "설치된 이 에이전트의 앱 버전은 이 기능을 제공하지 않습니다.",
+  "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "설정에서 이 에이전트는 데스크톱 앱만 선택되어 있지만, 설치된 버전은 이 기능을 제공하지 않습니다.",
+  "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "설정에서 이 에이전트는 IDE만 선택되어 있지만, 설치된 버전은 이 기능을 제공하지 않습니다.",
+  "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "설정에서 이 에이전트는 명령줄만 선택되어 있지만, 설치된 버전은 이 기능을 제공하지 않습니다.",
+  "This version of the app does not offer it": "이 버전의 앱은 제공하지 않음"
 }

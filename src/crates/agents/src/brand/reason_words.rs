@@ -23,6 +23,7 @@ impl Reason {
                 "Agent HUD cannot tell which app this session belongs to, and not all of them can do this."
             }
             Self::CannotDo => "Agent HUD cannot do this with this agent.",
+            Self::Unoffered => tr("The installed version of this agent's app does not offer this."),
             Self::ChosenCannot => tr("Only one app of this agent is chosen in Settings, and it cannot do this."),
             Self::NotChosen => tr("Only one app of this agent is chosen in Settings, and this session belongs to another."),
         }
@@ -55,6 +56,9 @@ impl Reason {
             (Self::NotOurs, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
             (Self::NotOurs, Ide) => tr("Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
             (Self::NotOurs, Cli) => tr("Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
+            (Self::Unoffered, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this."),
+            (Self::Unoffered, Ide) => tr("Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this."),
+            (Self::Unoffered, Cli) => tr("Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this."),
             _ => self.words(),
         }
     }
