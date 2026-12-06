@@ -42,6 +42,11 @@ pub(super) fn takes_choices(_data: &Path, _thread: &str) -> bool {
     false
 }
 
+/// Nor a daemon to hold a thread.
+pub(super) fn daemon_holds(_data: &Path, _thread: &str) -> bool {
+    false
+}
+
 pub(super) fn deliver(
     data: &Path,
     target: &SessionTarget,

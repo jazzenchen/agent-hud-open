@@ -48,6 +48,11 @@ pub trait CodexTransport: Send + Sync {
     fn release_queue(&self, _data: &Path, _thread: &str) -> bool {
         false
     }
+    /// Whether the shared daemon has `thread` loaded now, with or without a
+    /// terminal on it: its turn in progress then takes a stop.
+    fn daemon_holds(&self, _data: &Path, _thread: &str) -> bool {
+        false
+    }
 }
 /// The installed clients. With `queue` set, an `enqueue` that finds no
 /// shared daemon goes into Codex's queue through a short-lived app-server.
@@ -73,6 +78,9 @@ impl CodexTransport for NativeCodexTransport {
     }
     fn release_queue(&self, data: &Path, thread: &str) -> bool {
         transport::release_queue(data, thread)
+    }
+    fn daemon_holds(&self, data: &Path, thread: &str) -> bool {
+        transport::daemon_holds(data, thread)
     }
 }
 

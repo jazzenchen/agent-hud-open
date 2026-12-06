@@ -15,6 +15,28 @@ pub(crate) fn attached(data: &Path, thread: &str, timeout: Duration) -> bool {
     .is_ok_and(|terminal| terminal)
 }
 
+/// Whether the daemon has `thread` loaded now, whether or not a terminal is
+/// on it.
+pub(crate) fn loaded(data: &Path, thread: &str, timeout: Duration) -> bool {
+    Cli::connect(
+        &data.join("app-server-control/app-server-control.sock"),
+        timeout,
+    )
+    .and_then(|mut connection| attach(&mut connection, thread))
+    .is_ok()
+}
+
+/// Whether a Codex in a terminal has `thread` loaded now (`attached`).
+pub(in crate::delivery) fn takes_choices(data: &Path, thread: &str) -> bool {
+    valid_uuid(thread) && attached(data, thread, Duration::from_millis(1500))
+}
+
+/// Whether the shared daemon has `thread` loaded, a terminal on it or not
+/// (`loaded`): one Agent HUD started there has none, and is stopped.
+pub(in crate::delivery) fn daemon_holds(data: &Path, thread: &str) -> bool {
+    valid_uuid(thread) && loaded(data, thread, Duration::from_millis(1500))
+}
+
 pub(super) fn cli(
     data: &Path,
     target: &SessionTarget,

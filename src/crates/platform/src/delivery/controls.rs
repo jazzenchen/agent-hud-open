@@ -26,9 +26,10 @@ impl LocalClients {
                     .find(|target| target.provider == provider && target.session_id == session)
                     .and_then(|target| target.thread_id.clone())
                     .unwrap_or_else(|| session.to_owned());
-                // A thread its command line's daemon holds takes both; one
-                // the desktop app holds takes a steer only.
-                let daemon = self.codex.takes_choices(&self.paths.codex_data, &thread);
+                // A thread its command line's daemon holds takes both, with
+                // or without a terminal on it; one the desktop app holds
+                // takes a steer only.
+                let daemon = self.codex.daemon_holds(&self.paths.codex_data, &thread);
                 let open = codex::thread_open(&self.paths.codex_data, &thread);
                 TurnControls {
                     steer: open && self.codex_takes_steer(),

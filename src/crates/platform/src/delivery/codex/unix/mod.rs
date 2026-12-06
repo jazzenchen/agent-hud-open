@@ -49,10 +49,7 @@ pub(super) fn steer_owner(data: &Path) -> bool {
         .is_ok()
 }
 
-/// Whether a Codex in a terminal has `thread` loaded now (`tui::attached`).
-pub(super) fn takes_choices(data: &Path, thread: &str) -> bool {
-    valid_uuid(thread) && tui::attached(data, thread, Duration::from_millis(1500))
-}
+pub(super) use tui::{daemon_holds, takes_choices};
 
 pub(super) fn deliver(
     data: &Path,
