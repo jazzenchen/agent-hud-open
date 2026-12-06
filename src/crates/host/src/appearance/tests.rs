@@ -75,5 +75,8 @@ fn a_ground_is_glass_only_while_it_lets_something_through() {
 fn a_page_laid_ground_without_glass_is_painted() {
     assert_eq!(ground(0.2, true, false), Ground::Painted);
     assert_eq!(ground(0., true, false), Ground::Solid);
-    assert_eq!(serde_json::to_string(&Ground::Painted).unwrap(), "\"painted\"");
+    assert_eq!(
+        serde_json::to_string(&Ground::Painted).unwrap(),
+        "\"painted\""
+    );
 }
