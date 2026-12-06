@@ -104,7 +104,13 @@ pub(crate) fn prune(marker: MainThreadMarker) {
             .filter_map(|key| laid.remove(&key))
             .collect()
     });
+    // Each is taken off its window first, as `close` does: a parent left
+    // holding a closed child breaks what accessibility clients read of the
+    // app's windows.
     for laid in gone {
+        if let Some(parent) = laid.window.parentWindow() {
+            parent.removeChildWindow(&laid.window);
+        }
         laid.window.orderOut(None);
         laid.window.close();
     }
