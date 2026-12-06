@@ -59,13 +59,6 @@ const noFooterActions = (): FooterAction[] => [];
 export default function App(props: AppProps = {}) {
   const parameters = new URLSearchParams(location.search);
   if (parameters.get("surface") === "picture") return <PictureView />;
-  // Comparison window 4 of the glass lab: Agent HUD's own page, empty and
-  // clear, so only the page's loading differs from the plain window.
-  if (parameters.get("window") === "glass-lab-bare") {
-    document.documentElement.style.background = "transparent";
-    document.body.style.background = "transparent";
-    return null;
-  }
   if (parameters.get("window") === "glass-lab")
     return (
       <Suspense fallback={null}>

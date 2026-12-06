@@ -177,38 +177,72 @@ pub(super) fn watch(app: &tauri::AppHandle) {
     });
 }
 
-/// Comparison window 5: the window's page inside the glass's own content
-/// view (the one place AppKit promises glass and z-order for) instead of
-/// beside it. Only on the main thread through `window`.
-pub(super) fn nest(window: &tauri::WebviewWindow) -> Result<(), String> {
+/// Runs `change` on the lab glass of `window` on the main thread, and waits.
+fn on_glass(
+    window: &tauri::WebviewWindow,
+    change: impl FnOnce(&NSWindow, &NSView) + Send + 'static,
+) -> Result<(), String> {
     let held = window.clone();
-    window
-        .run_on_main_thread(move || {
-            let (Some(_), Ok(pointer), Some(class)) = (
-                MainThreadMarker::new(),
-                held.ns_window(),
-                AnyClass::get(c"NSGlassEffectView"),
-            ) else {
+    let run = move || {
+        let (Some(_), Ok(pointer)) = (MainThreadMarker::new(), held.ns_window()) else {
+            return;
+        };
+        // SAFETY: the cloned window keeps its native window alive; every
+        // view is borrowed, never owned.
+        unsafe {
+            let native = &*pointer.cast::<NSWindow>();
+            let content: *mut NSView = msg_send![native, contentView];
+            let Some(content) = content.as_ref() else {
                 return;
             };
-            // SAFETY: the window lives while Tauri runs this; the page's
-            // parent view is retained across the swap, so taking it out of
-            // the window does not free it.
-            unsafe {
-                let native = &*pointer.cast::<NSWindow>();
-                let parent: *mut NSView = msg_send![native, contentView];
-                let Some(parent) = Retained::retain(parent) else {
-                    return;
-                };
-                let glass: Retained<NSView> = msg_send![class, new];
-                let _: () = msg_send![&*glass, setStyle: 0isize];
-                glass.setFrame(parent.frame());
-                native.setContentView(Some(&glass));
-                let _: () = msg_send![&*glass, setContentView: &*parent];
-                native.setOpaque(false);
+            if let Some(glass) = content.subviews().iter().find(|view| named(view)) {
+                change(native, &glass);
             }
+        }
+    };
+    if MainThreadMarker::new().is_some() {
+        run();
+        return Ok(());
+    }
+    let (send, receive) = std::sync::mpsc::channel();
+    window
+        .run_on_main_thread(move || {
+            run();
+            let _ = send.send(());
         })
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    receive.recv().map_err(|e| e.to_string())
+}
+
+/// Comparison window D: the glass laid hidden, then shown.
+pub(super) fn glass_hidden(window: &tauri::WebviewWindow, hidden: bool) -> Result<(), String> {
+    on_glass(window, move |_, glass| glass.setHidden(hidden))
+}
+
+/// Comparison window E: the glass one point square, then as large as the
+/// window's content.
+pub(super) fn glass_size(window: &tauri::WebviewWindow, whole: bool) -> Result<(), String> {
+    on_glass(window, move |native, glass| {
+        // SAFETY: borrowed, never owned.
+        let content: *mut NSView = unsafe { msg_send![native, contentView] };
+        let frame = match (whole, unsafe { content.as_ref() }) {
+            (true, Some(content)) => content.bounds(),
+            _ => NSRect::new(
+                objc2_foundation::NSPoint::new(0., 0.),
+                objc2_foundation::NSSize::new(1., 1.),
+            ),
+        };
+        glass.setFrame(frame);
+    })
+}
+
+/// Comparison window C: the window ordered out and back in, as if shown
+/// afresh, once its glass is there.
+pub(super) fn reorder(window: &tauri::WebviewWindow) -> Result<(), String> {
+    on_glass(window, |native, _| {
+        native.orderOut(None);
+        native.orderFront(None);
+    })
 }
 
 /// The glass the comparison windows lay: Liquid Glass.
