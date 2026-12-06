@@ -1741,7 +1741,6 @@
   "Messages between agents": "Messages entre agents",
   "Approvals, messages and each agent's engines.": "Approbations, messages et moteurs de chaque agent.",
   "Where each agent's quota is read from.": "D'où est lu le quota de chaque agent.",
-  "Messages between agents were off before this update and are still off.": "Les messages entre agents étaient désactivés avant cette mise à jour et le restent.",
   "Let other agents message Claude": "Autoriser les autres agents à envoyer des messages à Claude",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Les conditions d’Anthropic limitent l’usage automatisé d’un abonnement, alors que la documentation des plugins de Claude Code le décrit. Il n’est pas établi que ce soit autorisé.",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Messages.": "Les messages des autres agents vers {{client}} sont désactivés ; l’utilisateur peut les activer dans Réglages → Messages.",

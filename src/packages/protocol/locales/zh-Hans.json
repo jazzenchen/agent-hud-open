@@ -1707,7 +1707,6 @@
   "Messages between agents": "智能体互发消息",
   "Approvals, messages and each agent's engines.": "批准、消息和各智能体的引擎。",
   "Where each agent's quota is read from.": "各智能体额度的读取来源。",
-  "Messages between agents were off before this update and are still off.": "更新前智能体互发消息是关着的，现在仍保持关闭。",
   "Let other agents message Claude": "允许其他智能体向 Claude 发消息",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 的条款限制以自动化方式使用订阅，但 Claude Code 的插件文档介绍了这种用法。是否允许，目前尚无定论。",
   "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Messages.": "{{client}} 已关闭接收其他智能体的消息，用户可在“设置 → 消息”中打开。",

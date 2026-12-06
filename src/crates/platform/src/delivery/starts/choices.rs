@@ -9,10 +9,15 @@ use crate::delivery::models;
 /// One permission level a client offers a new session, by the client's own
 /// name for it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PermissionLevel {
     pub id: String,
     /// What the client's own picker calls it.
     pub name: String,
+    /// A level that asks for nothing: listed last, never preselected, and
+    /// shown with a line saying so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub never_asks: bool,
 }
 
 /// What one way of starting a client (`StartApp`) takes.
@@ -141,28 +146,39 @@ impl SessionStarts {
     /// daemon takes an approval policy and sandbox with `thread/start`; its
     /// desktop app runs the first message in the app's own. Kimi Code's ACP
     /// server takes a mode before the first prompt, and so does `agy acp`
-    /// (`default`, `accept-edits`, `plan`; it turns down any other). Levels
-    /// that ask for nothing (Claude's bypass and auto, Codex's full access,
-    /// Kimi's YOLO) are not offered.
+    /// (`default`, `accept-edits`, `plan`; it turns down any other, YOLO
+    /// too). Each client's levels that ask for nothing come last, marked
+    /// (Claude's auto and bypass, Codex's full access, Kimi's YOLO): the
+    /// person's to choose, never preselected (owner, 2026-12-07).
     pub fn permission_levels(&self, provider: Provider, desktop: bool) -> Vec<PermissionLevel> {
         let level = |id: &str, name: &str| PermissionLevel {
             id: id.into(),
             name: name.into(),
+            never_asks: false,
+        };
+        let unasked = |id: &str, name: &str| PermissionLevel {
+            never_asks: true,
+            ..level(id, name)
         };
         match provider {
             Provider::Claude => vec![
                 level("default", "Ask before edits"),
                 level("acceptEdits", "Accept edits"),
                 level("plan", "Plan mode"),
+                unasked("auto", "Auto mode"),
+                unasked("bypassPermissions", "Bypass permissions"),
             ],
-            Provider::Codex if !desktop && codex::MODEL_AT_START => {
-                vec![level("read-only", "Read Only"), level("auto", "Auto")]
-            }
+            Provider::Codex if !desktop && codex::MODEL_AT_START => vec![
+                level("read-only", "Read Only"),
+                level("auto", "Auto"),
+                unasked("full-access", "Full Access"),
+            ],
             // Kimi Code's modes over ACP; YOLO approves everything.
             Provider::Kimi if self.kap_drives(provider).is_none() && provider.over_acp() => vec![
                 level("default", "Default"),
                 level("plan", "Plan"),
                 level("auto", "Auto"),
+                unasked("yolo", "YOLO"),
             ],
             Provider::Antigravity
                 if self.agy_starts() && self.starts_over_acp(Provider::Antigravity) =>

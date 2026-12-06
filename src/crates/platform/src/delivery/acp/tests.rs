@@ -914,7 +914,7 @@ mod start {
 
     /// A Kimi start names its model, thinking level and mode from what Kimi
     /// offers (its settings and its own modes), set on the session before
-    /// its first prompt; YOLO is never one.
+    /// its first prompt; one it does not offer is refused.
     #[test]
     fn a_kimi_start_sets_the_model_thinking_and_mode_picked() {
         let fixture = StartFixture::new();
@@ -959,7 +959,10 @@ display_name = "Fast"
         let way = &choices.apps[0];
         assert!(way.model_at_start && way.reasoning_effort_at_start);
         let modes: Vec<_> = way.permissions.iter().map(|l| l.id.as_str()).collect();
-        assert_eq!(modes, ["default", "plan", "auto"]);
+        assert_eq!(modes, ["default", "plan", "auto", "yolo"]);
+        // YOLO asks for nothing: offered last, marked, never the default.
+        assert!(way.permissions.last().unwrap().never_asks);
+        assert_eq!(way.default_permission.as_deref(), Some("default"));
 
         let request = |permission: &str| StartRequest {
             provider: Provider::Kimi,
@@ -973,7 +976,7 @@ display_name = "Fast"
             permission: Some(permission.into()),
         };
         assert!(matches!(
-            starts.start(request("yolo")),
+            starts.start(request("ask-nobody")),
             Err(Failure::Unsupported(_))
         ));
         let receipt = starts.start(request("plan")).unwrap();

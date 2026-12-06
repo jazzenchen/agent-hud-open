@@ -27,7 +27,14 @@ pub enum UserTarget {
     #[serde(rename_all = "camelCase")]
     Session { client: String, session_id: String },
     #[serde(rename_all = "camelCase")]
-    New { client: String, folder: String },
+    New {
+        client: String,
+        folder: String,
+        /// The permission level the person picked, one the start offers
+        /// (`starts[].permissions`); none runs in the client's own default.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        permission: Option<String>,
+    },
 }
 
 impl Messaging {
@@ -95,6 +102,8 @@ impl Messaging {
                     "client": offer.provider.as_str(),
                     "folders": offer.folders,
                     "withoutFolder": offer.without_folder,
+                    // Its levels, its default marked (`StartOffer::permissions`).
+                    "permissions": offer.permissions,
                 })
             })
             .collect::<Vec<_>>();
@@ -145,9 +154,19 @@ impl Messaging {
             UserTarget::Session { client, session_id } => {
                 self.user_into(client, session_id, text, &surface, host, now)
             }
-            UserTarget::New { client, folder } => {
-                self.user_start(client, folder, text, &surface, host, now)
-            }
+            UserTarget::New {
+                client,
+                folder,
+                permission,
+            } => self.user_start(
+                client,
+                folder,
+                permission.as_deref(),
+                text,
+                &surface,
+                host,
+                now,
+            ),
         }
     }
 
@@ -277,8 +296,17 @@ mod user_tests {
             new,
             UserTarget::New {
                 client: "claude".into(),
-                folder: String::new()
+                folder: String::new(),
+                permission: None,
             }
+        );
+        // A level the person picked rides along; an older window names none.
+        let picked: UserTarget = serde_json::from_value(
+            json!({"kind": "new", "client": "claude", "folder": "", "permission": "plan"}),
+        )
+        .unwrap();
+        assert!(
+            matches!(picked, UserTarget::New { permission: Some(ref level), .. } if level == "plan")
         );
     }
 

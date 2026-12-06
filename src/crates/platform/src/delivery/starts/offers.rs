@@ -163,7 +163,7 @@ impl SessionStarts {
                 .into_iter()
                 .map(|level| OfferedLevel {
                     default: default.as_deref() == Some(level.id.as_str()),
-                    never_asks: false,
+                    never_asks: level.never_asks,
                     id: level.id,
                     name: level.name,
                 })

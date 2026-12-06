@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
 import { usePerform } from "../agents/use-perform";
-import { Menu, Segments, SmallButton } from "../SettingsControls";
+import { Menu, Segments } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
 import { BrandMessages } from "./BrandMessages";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
@@ -199,30 +199,6 @@ export function MessagesPage({
           />
         </Row>
       </Section>
-      {settings.agentMessagesEarlier === "off" && (
-        <Notice
-          action={
-            <SmallButton
-              variant="default"
-              disabled={pending}
-              onClick={() =>
-                void perform(() =>
-                  action("set_agent_switch", {
-                    id: "agentMessages.open",
-                    on: true,
-                  }),
-                )
-              }
-            >
-              {t("Turn on")}
-            </SmallButton>
-          }
-        >
-          {t(
-            "Messages between agents were off before this update and are still off.",
-          )}
-        </Notice>
-      )}
       <Collapsible title={t("Messages between agents")}>
         <AgentMessagesRow snapshot={snapshot} action={action} t={t} />
       </Collapsible>

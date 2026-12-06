@@ -23,13 +23,14 @@ pub(super) fn turn_choices(params: &mut serde_json::Value, request: &SendRequest
     if let Some(effort) = &request.reasoning_effort {
         params["effort"] = serde_json::json!(effort);
     }
-    let sandbox = match request.permission.as_deref() {
-        Some("read-only") => Some(serde_json::json!({"type":"readOnly"})),
-        Some("auto") => Some(serde_json::json!({"type":"workspaceWrite"})),
+    let chosen = match request.permission.as_deref() {
+        Some("read-only") => Some(("on-request", serde_json::json!({"type":"readOnly"}))),
+        Some("auto") => Some(("on-request", serde_json::json!({"type":"workspaceWrite"}))),
+        Some("full-access") => Some(("never", serde_json::json!({"type":"dangerFullAccess"}))),
         _ => None,
     };
-    if let Some(sandbox) = sandbox {
-        params["approvalPolicy"] = serde_json::json!("on-request");
+    if let Some((approval, sandbox)) = chosen {
+        params["approvalPolicy"] = serde_json::json!(approval);
         params["sandboxPolicy"] = sandbox;
     }
 }

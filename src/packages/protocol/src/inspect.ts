@@ -66,7 +66,14 @@ export interface InspectView {
  * (empty: a task folder of its own). */
 export type InspectTarget =
   | { kind: "session"; client: string; sessionId: string }
-  | { kind: "new"; client: string; folder: string };
+  | {
+      kind: "new";
+      client: string;
+      folder: string;
+      /** A level the start offers (`InspectStart.permissions`); absent runs
+       * in the agent's own default. */
+      permission?: string;
+    };
 
 export interface InspectSessionRow {
   id: string;
@@ -82,10 +89,23 @@ export interface InspectSessionRow {
   updatedAt: string;
 }
 
+/** A permission level a new session may start in, by the agent's own
+ * name. */
+export interface InspectLevel {
+  id: string;
+  name: string;
+  /** The agent's own default: preselected. */
+  default?: boolean;
+  /** Asks for nothing: never preselected, shown with a line saying so. */
+  neverAsks?: boolean;
+}
+
 export interface InspectStart {
   client: string;
   folders: string[];
   withoutFolder: boolean;
+  /** Empty or absent where the start takes no level. */
+  permissions?: InspectLevel[];
 }
 
 export interface InspectTargets {

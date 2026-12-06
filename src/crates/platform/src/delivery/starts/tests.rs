@@ -1196,7 +1196,23 @@ fn a_claude_start_on_the_command_line_keeps_its_model_and_permission_level() {
         .iter()
         .map(|l| l.id.as_str())
         .collect();
-    assert_eq!(levels, ["default", "acceptEdits", "plan"]);
+    assert_eq!(
+        levels,
+        [
+            "default",
+            "acceptEdits",
+            "plan",
+            "auto",
+            "bypassPermissions"
+        ]
+    );
+    let unasked: Vec<_> = choices.apps[0]
+        .permissions
+        .iter()
+        .filter(|l| l.never_asks)
+        .map(|l| l.id.as_str())
+        .collect();
+    assert_eq!(unasked, ["auto", "bypassPermissions"]);
     assert!(!choices.apps[1].model_at_start);
     assert_eq!(choices.apps[1].permissions, choices.apps[0].permissions);
 
@@ -1238,10 +1254,10 @@ fn a_claude_start_on_the_command_line_keeps_its_model_and_permission_level() {
         .find(|call| call.iter().any(|a| a == "--bg"));
     assert_eq!(call.unwrap()[..3], ["--permission-mode", "default", "--bg"]);
 
-    // A level that asks for nothing is never taken, on either way.
+    // A level the client does not offer is refused, on either way.
     for (permission, app) in [
-        ("bypassPermissions", StartApp::Cli),
-        ("auto", StartApp::Desktop),
+        ("dangerously-everything", StartApp::Cli),
+        ("dontAsk", StartApp::Desktop),
     ] {
         let request = StartRequest {
             permission: Some(permission.into()),

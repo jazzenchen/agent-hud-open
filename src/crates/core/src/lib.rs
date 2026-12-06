@@ -226,13 +226,11 @@ impl AgentHudCore {
         {
             settings[switches][service] = json!(true);
         }
-        // Settings saved before that rule: what the earlier switch said.
-        if let Some(saved) = stored["settings"].as_object() {
-            if !saved.contains_key(earlier) {
-                let was = agent_hud_agents::brand::agents::earlier_of(&stored["settings"]);
-                settings[earlier] = json!(was);
-            }
-        }
+        // Messages between agents are on for everyone after the update: the
+        // earlier switch for every agent, off by default before 0.7.5, no
+        // longer keeps them closed (owner, 2026-12-07). A brand's own switch
+        // the person turns off still does.
+        settings[earlier] = Value::Null;
         agent_routes::engine_settings(&mut settings);
         if !guide::valid(&settings["guide"]) {
             settings["guide"] = guide::unseen(stored.is_null());
