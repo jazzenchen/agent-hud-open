@@ -58,8 +58,8 @@ impl SessionStarts {
         } else {
             StartApp::Cli
         });
-        if request.permission.is_none() && crate::brand::starts_ask() {
-            request.permission = self.asking_level(request.provider, desktop);
+        if request.permission.is_none() {
+            request.permission = self.default_level(request.provider, desktop);
         }
         if let Some(level) = request.permission.as_deref() {
             if !self

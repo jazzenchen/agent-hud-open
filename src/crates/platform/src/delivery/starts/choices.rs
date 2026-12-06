@@ -24,6 +24,10 @@ pub struct AppChoices {
     pub reasoning_effort_at_start: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<PermissionLevel>,
+    /// The level the client itself starts a session in, one of
+    /// `permissions`: preselected, and the one a start that names none gets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_permission: Option<String>,
 }
 
 /// What a person may choose for one client: for each way it starts, and for
@@ -136,9 +140,10 @@ impl SessionStarts {
     /// mode ran there in `auto`, Claude Code's own default). Codex's shared
     /// daemon takes an approval policy and sandbox with `thread/start`; its
     /// desktop app runs the first message in the app's own. Kimi Code's ACP
-    /// server takes a mode before the first prompt. Levels that ask for
-    /// nothing (Claude's bypass and auto, Codex's full access, Kimi's YOLO)
-    /// are not offered.
+    /// server takes a mode before the first prompt, and so does `agy acp`
+    /// (`default`, `accept-edits`, `plan`; it turns down any other). Levels
+    /// that ask for nothing (Claude's bypass and auto, Codex's full access,
+    /// Kimi's YOLO) are not offered.
     pub fn permission_levels(&self, provider: Provider, desktop: bool) -> Vec<PermissionLevel> {
         let level = |id: &str, name: &str| PermissionLevel {
             id: id.into(),
@@ -159,26 +164,32 @@ impl SessionStarts {
                 level("plan", "Plan"),
                 level("auto", "Auto"),
             ],
+            Provider::Antigravity
+                if self.agy_starts() && self.starts_over_acp(Provider::Antigravity) =>
+            {
+                vec![
+                    level("default", "Default"),
+                    level("accept-edits", "Accept edits"),
+                    level("plan", "Plan"),
+                ]
+            }
             _ => Vec::new(),
         }
     }
-    /// The permission level a new session of `provider` started this way
-    /// is given so that it asks before it acts, where the start names none
-    /// and the person has "sessions Agent HUD starts ask first" on: the
-    /// first of the levels it offers, which asks the most. None where no
-    /// way of its brand takes a level at the start (`brand::Asks::Told`),
-    /// or this start goes another way; the client's own settings hold then.
-    pub fn asking_level(&self, provider: Provider, desktop: bool) -> Option<String> {
-        use agent_hud_agents::brand::{by_id, Asks};
-        let told = by_id(provider.as_str()).is_some_and(|brand| {
-            let mut ways = brand.engines.iter().flat_map(|engine| engine.ways.iter());
-            ways.any(|way| way.asks == Asks::Told)
-        });
-        let levels = self.permission_levels(provider, desktop);
-        levels
+    /// The level a new session of `provider` started this way runs in when
+    /// the client is left to itself: its own default, one of
+    /// `permission_levels`. A start that names none gets it, so the session
+    /// runs as the person would see it preselected. None where no level is
+    /// offered; the client's own settings hold then.
+    pub fn default_level(&self, provider: Provider, desktop: bool) -> Option<String> {
+        let own = match provider {
+            // Codex's own: on request, in the workspace.
+            Provider::Codex => "auto",
+            _ => "default",
+        };
+        self.permission_levels(provider, desktop)
             .into_iter()
-            .next()
-            .filter(|_| told)
+            .find(|level| level.id == own)
             .map(|level| level.id)
     }
     /// What a person may choose for `provider`: `offer` is what it offers
@@ -213,6 +224,7 @@ impl SessionStarts {
                     model_at_start: self.model_at_start_in(provider, desktop),
                     reasoning_effort_at_start: self.effort_at_start_in(provider, desktop),
                     permissions: self.permission_levels(provider, desktop),
+                    default_permission: self.default_level(provider, desktop),
                 }
             })
             .collect();

@@ -36,7 +36,7 @@ mod way;
 
 pub use choice::{Choice, ENGINES};
 pub use pick::{pick, pick_chosen, Ask, Pick, Reason, State};
-pub use way::{Asks, Can, Means, Switch, Way, POSIX, STARTS_ASK, SWITCHES};
+pub use way::{Asks, Can, Means, Switch, Way, POSIX, SWITCHES};
 
 /// Every brand that has moved here, in the order Settings lists them. An
 /// agent not listed yet still goes by the tables it had before.

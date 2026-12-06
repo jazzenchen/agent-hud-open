@@ -1743,8 +1743,6 @@
   "Its balance is then shown once, with every agent that uses it.": "잔액은 한 번만 표시되고, 사용하는 에이전트가 모두 함께 나옵니다.",
   "Read again": "다시 읽기",
   "Checked just now": "방금 확인함",
-  "Sessions Agent HUD starts ask before they act": "Agent HUD가 시작한 세션은 실행 전에 묻기",
-  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD가 {{agent}}에서 시작한 세션이 실행 전에 묻는지는 {{agent}} 자체 설정에 따릅니다.",
   "Not on this computer, so there is nothing of it to read yet.": "이 컴퓨터에 없어 아직 읽을 것이 없습니다.",
   "Let other agents message {{name}}": "다른 에이전트가 {{name}}에 메시지를 보내도록 허용",
   "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}}의 약관에는 다른 에이전트가 이 방식으로 메시지를 보내도 되는지 나와 있지 않습니다.",

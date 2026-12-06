@@ -69,6 +69,16 @@ fn device(record: &SyncRecord) -> Check {
         offer.text("app")?;
         offer.texts("folders")?;
         offer.flag_opt("withoutFolder")?;
+        // The levels a start that runs as `app` takes, its default marked.
+        for level in offer
+            .objects_opt("permissions", "permission")?
+            .unwrap_or_default()
+        {
+            level.text("id")?;
+            level.text("name")?;
+            level.flag_opt("default")?;
+            level.flag_opt("neverAsks")?;
+        }
     }
     if let Some(app) = value.object_opt("app", "app")? {
         app_version(app)?;

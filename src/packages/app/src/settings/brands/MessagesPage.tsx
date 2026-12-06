@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
 import { usePerform } from "../agents/use-perform";
-import { Menu, Segments, SmallButton, ToggleRow } from "../SettingsControls";
+import { Menu, Segments, SmallButton } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
 import { BrandMessages } from "./BrandMessages";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
@@ -198,12 +198,6 @@ export function MessagesPage({
             }
           />
         </Row>
-        <ToggleRow
-          title={t("Sessions Agent HUD starts ask before they act")}
-          checked={settings.startsAsk !== false}
-          disabled={pending}
-          change={(on) => void perform(() => set("startsAsk", on))}
-        />
       </Section>
       {settings.agentMessagesEarlier === "off" && (
         <Notice

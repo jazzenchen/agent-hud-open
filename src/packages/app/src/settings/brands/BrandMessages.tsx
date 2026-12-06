@@ -15,7 +15,7 @@ import { ClientLine } from "../agents/ClientLine";
 import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
-import { Footnote, Notice, Row, Section } from "../SettingsPrimitives";
+import { Notice, Row, Section } from "../SettingsPrimitives";
 import { BrandAbilities, choiceName, SWITCHES } from "./BrandAbilities";
 import { BrandFittings } from "./BrandFittings";
 
@@ -169,14 +169,6 @@ export function BrandMessages({
             />
           </Row>
         </Section>
-      )}
-      {row.here && row.startsAsk === "own" && (
-        <Footnote>
-          {t(
-            "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.",
-            { agent: row.name },
-          )}
-        </Footnote>
       )}
     </>
   );

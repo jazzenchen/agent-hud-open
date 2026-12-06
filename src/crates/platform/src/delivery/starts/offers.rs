@@ -148,23 +148,36 @@ impl SessionStarts {
             // Each client also offers a task with no project, in a folder of
             // its own under the task folder. Claude Code starts only in a
             // folder it trusts, so that start trusts the task folder first.
+            let app = if self.desktop(provider)
+                && (provider != Provider::Antigravity || !self.agy_starts())
+            {
+                StartApp::Desktop
+            } else {
+                StartApp::Cli
+            };
+            let apps = self.start_apps(provider);
+            let desktop = app == StartApp::Desktop;
+            let default = self.default_level(provider, desktop);
+            let permissions = self
+                .permission_levels(provider, desktop)
+                .into_iter()
+                .map(|level| OfferedLevel {
+                    default: default.as_deref() == Some(level.id.as_str()),
+                    never_asks: false,
+                    id: level.id,
+                    name: level.name,
+                })
+                .collect();
             offers.push(StartOffer {
                 provider,
-                app: if self.desktop(provider)
-                    && (provider != Provider::Antigravity || !self.agy_starts())
-                {
-                    "desktop"
-                } else {
-                    "cli"
-                }
-                .into(),
+                app: app.as_str().into(),
                 folders,
                 without_folder: true,
-                apps: self
-                    .start_apps(provider)
+                apps: apps
                     .into_iter()
                     .map(|app| app.as_str().to_owned())
                     .collect(),
+                permissions,
             });
         }
         offers

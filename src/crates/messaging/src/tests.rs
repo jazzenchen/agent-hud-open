@@ -2003,6 +2003,9 @@ fn start_session_opens_in_the_callers_project_and_its_first_answer_is_read_like_
     // The desktop app is not installed here: nothing to move into it.
     assert!(world.followed.lock().unwrap().is_empty());
     let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
+    // A start that names no level runs in Claude Code's own default.
+    assert_eq!(call[..2], ["--permission-mode", "default"]);
+    let call = call[2..].to_vec();
     assert_eq!(call[0], "--bg");
     assert!(call[2].starts_with("[Agent HUD · from Claude Code · m-"));
     assert!(call[2].contains("Run the whole suite"));
@@ -4020,4 +4023,33 @@ fn start_session_takes_the_callers_spelling_of_an_offered_folder() {
     assert_eq!(started["state"], "started", "{started}");
     assert_eq!(started["sessionId"], STARTED);
     assert!(!world.fixture.fake.calls.lock().unwrap().is_empty());
+}
+
+/// list_sessions names each start target's permission levels by the
+/// client's own names and the one a session starts in; start_session takes
+/// one, and the client is started in it.
+#[test]
+fn start_session_takes_a_permission_level_list_sessions_names() {
+    let mut world = World::on();
+    world
+        .transcripts
+        .prompt(CLAUDE, "c1", "Hand a plan to a new session");
+    let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
+    let claude = &list["startFolders"]["claude"];
+    assert_eq!(claude["defaultPermission"], "default", "{list}");
+    let ids: Vec<&str> = claude["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|level| level["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"plan"), "{ids:?}");
+    let started = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"claude","text":"Plan the release","permission":"plan"}),
+    );
+    assert_eq!(started["state"], "started", "{started}");
+    let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
+    assert_eq!(call[..3], ["--permission-mode", "plan", "--bg"]);
 }

@@ -128,7 +128,13 @@ fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     assert!(receipt.handoff_pending);
     assert_eq!(
         fixture.fake.calls.lock().unwrap()[0],
-        vec!["--bg", "--", "Look at the failing test"]
+        vec![
+            "--permission-mode",
+            "default",
+            "--bg",
+            "--",
+            "Look at the failing test"
+        ]
     );
     // The receipt is on disk, so a relaunch finds the move it still owes.
     let relaunched = fixture.starts();
@@ -315,7 +321,7 @@ fn the_first_claude_task_with_no_project_trusts_the_task_folder() {
     assert!(root.join(REQUEST).is_dir());
     assert_eq!(
         fixture.fake.calls.lock().unwrap()[0],
-        vec!["--bg", "--", "Plan a trip"]
+        vec!["--permission-mode", "default", "--bg", "--", "Plan a trip"]
     );
     let after = settings(&fixture);
     assert_eq!(after["projects"][&key]["hasTrustDialogAccepted"], true);
@@ -1058,6 +1064,7 @@ fn a_closed_client_starts_nothing_and_lists_no_models() {
         without_folder: true,
         app: "cli".into(),
         apps: Vec::new(),
+        permissions: Vec::new(),
     };
     assert!(matches!(
         starts.start_with(request, &[offer]),
@@ -1282,22 +1289,28 @@ fn codex_permission_levels_are_its_own_presets() {
     assert!(params.get("sandbox").is_none());
 }
 
-/// With "sessions Agent HUD starts ask first" on, a start that names no
-/// level is given the one that asks most, where the way it starts takes a
-/// level: Claude Code's background job (also when the desktop app takes it
-/// in, which keeps the mode) and Codex's daemon, not Codex's app, which runs
-/// the first message in its own, nor an agent whose start carries none.
+/// A start that names no level runs in the client's own default, one of the
+/// levels it offers: Claude Code's `default` (also when the desktop app
+/// takes the session in, which keeps the mode), Codex's daemon `auto` (on
+/// request, in the workspace), not Codex's app, which runs the first message
+/// in its own, nor an agent whose start carries no level. The default is
+/// what the person's picker preselects.
 #[test]
-fn a_start_is_told_to_ask_where_its_way_takes_a_level() {
+fn a_start_that_names_no_level_runs_in_the_clients_own_default() {
     let fixture = StartFixture::new();
     let starts = fixture.starts();
-    let level = |provider, desktop| starts.asking_level(provider, desktop);
+    let level = |provider, desktop| starts.default_level(provider, desktop);
     assert_eq!(level(Provider::Claude, false).as_deref(), Some("default"));
     assert_eq!(level(Provider::Claude, true).as_deref(), Some("default"));
-    let codex = crate::delivery::codex::MODEL_AT_START.then(|| "read-only".to_owned());
+    let codex = crate::delivery::codex::MODEL_AT_START.then(|| "auto".to_owned());
     assert_eq!(level(Provider::Codex, false), codex);
     assert_eq!(level(Provider::Codex, true), None);
-    for provider in [Provider::Antigravity, Provider::DeepSeek, Provider::Kimi] {
-        assert_eq!(level(provider, false), None, "{provider:?}");
+    assert_eq!(level(Provider::DeepSeek, false), None);
+    for provider in [Provider::Claude, Provider::Codex] {
+        let levels = starts.permission_levels(provider, false);
+        let preselected = level(provider, false);
+        assert!(
+            preselected.is_none() || levels.iter().any(|l| Some(&l.id) == preselected.as_ref())
+        );
     }
 }

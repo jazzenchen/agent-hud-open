@@ -82,12 +82,6 @@ impl crate::AgentHudCore {
         &self.settings[agent_hud_agents::brand::agents::EARLIER]
     }
 
-    /// Whether sessions Agent HUD starts ask before they act, as saved
-    /// (agents `brand::STARTS_ASK`); on where nothing is saved.
-    pub fn starts_ask(&self) -> &Value {
-        &self.settings[agent_hud_agents::brand::STARTS_ASK]
-    }
-
     /// Turns the switch `id` on or off, and keeps which. Like a route, it
     /// is saved through this alone, which the host calls only for its
     /// Settings window. `agents::OPEN` turned on opens the brands with no

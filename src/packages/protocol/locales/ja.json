@@ -1743,8 +1743,6 @@
   "Its balance is then shown once, with every agent that uses it.": "残高は 1 回だけ表示され、使っているエージェントがすべて並びます。",
   "Read again": "再読み込み",
   "Checked just now": "確認しました",
-  "Sessions Agent HUD starts ask before they act": "Agent HUD が開始したセッションは実行前に確認する",
-  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD が {{agent}} で開始したセッションが実行前に確認するかどうかは、{{agent}} 自身の設定で決まります。",
   "Not on this computer, so there is nothing of it to read yet.": "このコンピュータにないため、まだ読み取るものがありません。",
   "Let other agents message {{name}}": "他のエージェントから {{name}} へのメッセージを許可",
   "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}} の規約には、他のエージェントがこの方法でメッセージを送ってよいかどうかの記載がありません。",

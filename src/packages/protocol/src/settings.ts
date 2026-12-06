@@ -135,10 +135,6 @@ export interface AppSettings {
    * not named goes by its own order ("smart"). Saved by `set_agent_engine`
    * alone. */
   agentEngines?: Record<string, "desktop" | "ide" | "cli">;
-  /** Sessions Agent HUD starts ask before they act, where the way they
-   * start takes that (`BrandRow.startsAsk` "told"): on unless turned off,
-   * for every agent. A start that names a permission level keeps its own. */
-  startsAsk?: boolean;
   /** The names the person gave API profiles and what they merged
    * (`set_api_profile`). */
   apiProfiles?: {

@@ -1777,8 +1777,6 @@
   "Its balance is then shown once, with every agent that uses it.": "O saldo passa a aparecer uma vez só, com todos os agentes que a usam.",
   "Read again": "Ler de novo",
   "Checked just now": "Verificado agora",
-  "Sessions Agent HUD starts ask before they act": "Sessões iniciadas pelo Agent HUD perguntam antes de agir",
-  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Uma sessão que o Agent HUD inicia para {{agent}} só pergunta antes de agir quando as configurações do próprio {{agent}} determinam isso.",
   "Not on this computer, so there is nothing of it to read yet.": "Não está neste computador, então ainda não há nada para ler.",
   "Let other agents message {{name}}": "Permitir que outros agentes enviem mensagens ao {{name}}",
   "{{name}}'s terms do not say whether another agent may message it this way.": "Os termos do {{name}} não dizem se outro agente pode enviar mensagens a ele dessa forma.",

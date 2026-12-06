@@ -44,7 +44,7 @@ pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
 pub use offers::KeptRefusal;
-pub use request::{StartApp, StartOffer, StartReceipt, StartRequest};
+pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

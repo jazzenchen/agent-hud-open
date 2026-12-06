@@ -149,7 +149,6 @@ impl crate::AgentHudCore {
             | "deepseekMessages"
             | "readCopilotQuota"
             | "liveStatus"
-            | "startsAsk"
             | "answerInHud"
             | "autoApprove"
             | "clientHooks"

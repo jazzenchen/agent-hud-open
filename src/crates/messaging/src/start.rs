@@ -54,6 +54,20 @@ impl Messaging {
                 }
             },
         };
+        // One of the levels list_sessions names for the client; the start
+        // checks it against what its way takes. None runs in the client's
+        // own default.
+        let permission = match arguments.get("permission") {
+            None => None,
+            Some(value) => match value.as_str().map(str::trim).filter(|v| !v.is_empty()) {
+                Some(level) => Some(level.to_owned()),
+                None => {
+                    return Ok(
+                        refused_as(reason::INVALID, "permission must be a non-empty string").into(),
+                    )
+                }
+            },
+        };
         let provider = provider(client);
         let offers = self.starts.offers_kept(
             &all_sessions(host.snapshot),
@@ -127,7 +141,7 @@ impl Messaging {
             model,
             reasoning_effort,
             app: None,
-            permission: None,
+            permission,
         };
         let message = Message {
             id: id.clone(),

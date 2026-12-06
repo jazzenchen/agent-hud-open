@@ -47,25 +47,6 @@ pub fn declare_versions() {
     }
 }
 
-/// Whether sessions Agent HUD starts ask before they act
-/// (`model::STARTS_ASK`), once the saved setting was read: nothing is told
-/// to a client before that.
-static STARTS_ASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Takes the saved setting for sessions Agent HUD starts: on unless the
-/// person turned it off.
-pub fn follow_starts_ask(saved: &Value) {
-    STARTS_ASK.store(
-        saved != &Value::Bool(false),
-        std::sync::atomic::Ordering::Relaxed,
-    );
-}
-
-/// Whether a session Agent HUD starts is told to ask before it acts.
-pub fn starts_ask() -> bool {
-    STARTS_ASK.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// Takes the saved switches (`brand::SWITCHES`: a switch's id to on or
 /// off) and the earlier switch for messages between agents
 /// (`agents::EARLIER`).

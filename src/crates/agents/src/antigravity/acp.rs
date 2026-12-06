@@ -143,12 +143,15 @@ fn command_line(
 }
 
 /// `model` takes a name as `agy models` lists it, thinking level included
-/// (`gemini-4-neon-xhigh`); the server turns down one it does not offer. A
-/// start names nothing else for Antigravity: Agent HUD offers neither a
-/// thinking level nor a permission level of its (`thought_level`, `mode`).
+/// (`gemini-4-neon-xhigh`); the server turns down one it does not offer.
+/// `mode` is the permission level the person chose (`default`,
+/// `accept-edits` or `plan`). Agent HUD offers no thinking level of its own
+/// (`thought_level`): the model's name carries it.
 fn options(asked: &Asked) -> Vec<(&'static str, String)> {
-    let model = asked.model.map(|model| ("model", model.to_owned()));
-    model.into_iter().collect()
+    [("model", asked.model), ("mode", asked.permission)]
+        .into_iter()
+        .filter_map(|(id, value)| Some((id, value?.to_owned())))
+        .collect()
 }
 
 /// Other clients' code says the server sends its questions as permission
@@ -211,15 +214,19 @@ mod tests {
     }
 
     #[test]
-    fn a_start_names_the_model_as_the_command_line_lists_it() {
+    fn a_start_names_the_model_as_the_command_line_lists_it_and_its_mode() {
         let asked = Asked {
             model: Some("gemini-4-neon-xhigh"),
-            effort: None,
+            effort: Some("high"),
             permission: Some("plan"),
         };
+        // No thinking level of its own: the model's name carries it.
         assert_eq!(
             options(&asked),
-            [("model", "gemini-4-neon-xhigh".to_owned())]
+            [
+                ("model", "gemini-4-neon-xhigh".to_owned()),
+                ("mode", "plan".to_owned())
+            ]
         );
         assert!(options(&Asked::default()).is_empty());
     }

@@ -32,19 +32,12 @@ pub struct Way {
 pub enum Asks {
     /// As the client's own settings say: the way carries no such choice.
     Own,
-    /// As Agent HUD tells it at the start: it asks where the person has
-    /// "sessions Agent HUD starts ask first" on, and goes by the client's
-    /// own settings where they have it off (`STARTS_ASK`).
+    /// As the permission level the start names: the person's choice, or
+    /// the client's own default (platform `SessionStarts::permission_levels`).
     Told,
     /// Always: the way has every request shown, whatever is set.
     Always,
 }
-
-/// The setting for sessions Agent HUD starts: they ask before they act, on
-/// unless the person turned it off. It holds for every agent, where the
-/// way a session starts carries it (`Asks::Told`); a start that names a
-/// permission level of its own keeps that.
-pub const STARTS_ASK: &str = "startsAsk";
 
 /// What a way is made of. Its id names the way in a receipt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]

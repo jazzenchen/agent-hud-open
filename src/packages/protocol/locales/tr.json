@@ -1777,8 +1777,6 @@
   "Its balance is then shown once, with every agent that uses it.": "Bakiye o zaman bir kez, onu kullanan tüm ajanlarla birlikte gösterilir.",
   "Read again": "Yeniden oku",
   "Checked just now": "Az önce denetlendi",
-  "Sessions Agent HUD starts ask before they act": "Agent HUD'un başlattığı oturumlar işlem yapmadan önce sorar",
-  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD'un {{agent}} için başlattığı oturum, yalnızca {{agent}} kendi ayarları öyle diyorsa işlemden önce sorar.",
   "Not on this computer, so there is nothing of it to read yet.": "Bu bilgisayarda yok, bu yüzden henüz okunacak bir şey yok.",
   "Let other agents message {{name}}": "Diğer ajanların {{name}} oturumlarına mesaj göndermesine izin ver",
   "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}} koşulları, başka bir ajanın ona bu yolla mesaj gönderip gönderemeyeceğini belirtmiyor.",

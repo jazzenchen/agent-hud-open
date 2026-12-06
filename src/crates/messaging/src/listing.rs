@@ -61,10 +61,15 @@ impl Messaging {
             .into_iter()
             .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {
-                (
-                    offer.provider.as_str().to_owned(),
-                    json!({"folders":offer.folders,"withoutFolder":offer.without_folder,"app":offer.app}),
-                )
+                let desktop = offer.app == "desktop";
+                let levels = self.starts.permission_levels(offer.provider, desktop);
+                let mut start = json!({"folders":offer.folders,"withoutFolder":offer.without_folder,"app":offer.app});
+                if !levels.is_empty() {
+                    start["permissions"] = json!(levels);
+                    start["defaultPermission"] =
+                        json!(self.starts.default_level(offer.provider, desktop));
+                }
+                (offer.provider.as_str().to_owned(), start)
             })
             .collect::<serde_json::Map<_, _>>();
         json!({"sessions":rows,"startFolders":starts,"passLimit":self.preferences.limit,"sendsAs":if self.preferences.as_user {"user"} else {"labelled"}})

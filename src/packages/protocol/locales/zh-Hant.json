@@ -1743,8 +1743,6 @@
   "Its balance is then shown once, with every agent that uses it.": "合併後餘額只顯示一次，並列出所有用它的智慧體。",
   "Read again": "重新讀取",
   "Checked just now": "剛剛查過",
-  "Sessions Agent HUD starts ask before they act": "Agent HUD 啟動的工作階段先問再做",
-  "A session Agent HUD starts for {{agent}} asks before it acts only where {{agent}}'s own settings say so.": "Agent HUD 為 {{agent}} 啟動的工作階段是否先問再做，依 {{agent}} 自己的設定。",
   "Not on this computer, so there is nothing of it to read yet.": "這台電腦上沒有安裝，暫時沒有可讀的內容。",
   "Let other agents message {{name}}": "允許其他智慧體傳訊息給 {{name}}",
   "{{name}}'s terms do not say whether another agent may message it this way.": "{{name}} 的條款沒有說其他智慧體能不能這樣傳訊息給它。",
