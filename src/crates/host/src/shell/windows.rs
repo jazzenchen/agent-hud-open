@@ -25,24 +25,27 @@ pub(crate) fn pointer_monitor(app: &tauri::AppHandle) -> Option<tauri::Monitor> 
     app.monitor_from_point(pointer.x, pointer.y).ok().flatten()
 }
 
-/// Not on Windows yet: a framed window with a clear ground has not been tried
-/// on a Windows machine, so Statistics keeps its opaque ground there.
-pub(crate) const SEE_THROUGH: bool = false;
+/// Statistics follows its screen's transparency here too: a transparent
+/// window keeps its frame and lets the desktop through its client area.
+pub(crate) const SEE_THROUGH: bool = true;
 
 pub(crate) fn see_through<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
-    builder
+    builder.transparent(true)
 }
 
-/// Nothing to tell the window, and no glass ground here.
+/// No glass here, and WebView2 takes a background that is wholly clear or
+/// wholly solid, nothing between. So a see-through window's native ground
+/// stays clear and the page lays the ground's colour itself, as solid as the
+/// transparency leaves it, as it does over glass on a Mac.
 pub(crate) fn window_ground(
     _window: &tauri::WebviewWindow,
-    _see_through: bool,
+    see_through: bool,
     _dark: bool,
     _clear: bool,
 ) -> bool {
-    false
+    see_through
 }
 
 /// No Liquid Glass here.
