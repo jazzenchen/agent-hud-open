@@ -63,12 +63,16 @@ export function HUDMarkStrip({
   rest?: Rest;
 }) {
   const t = useT();
-  // A Simple dock stands on its own transparency (hud-ground.ts), and, where
-  // the system has glass, on glass once it is still: solid till then.
+  // A Simple dock stands on its own transparency (hud-ground.ts), and, with
+  // Clear glass where the system has glass, on glass once it is still: solid
+  // till then.
   const { outline } = dockGround(config, light);
   const services = usePanelServices();
   const see = dockTransparency(config);
-  const lay = config.mode === "simple" && see > 0 ? services?.glass : undefined;
+  const lay =
+    config.mode === "simple" && see > 0 && config.clearGlass
+      ? services?.glass
+      : undefined;
   const dock = useRef<HTMLDivElement>(null);
   const glassed = useHUDGlass({
     name: "dock",
