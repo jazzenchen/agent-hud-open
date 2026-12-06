@@ -278,12 +278,12 @@ fn nothing_read(
             (_, false) => tr!("Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota."),
         };
     }
+    // The language server is read only with its switch on (Google's terms,
+    // 12-01, kept by the owner 12-06); else a refresh runs `/usage` once.
     if executable.is_none() {
         tr!("Antigravity's quota comes from its CLI, which wasn't found on this computer.")
-    } else if connects && host.account_homes(AGENT.id).is_empty() {
-        tr!("Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota, or refresh in Agent HUD to read it once.")
     } else {
-        tr!("Refresh in Agent HUD to read Antigravity's quota.")
+        tr!("To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.")
     }
 }
 

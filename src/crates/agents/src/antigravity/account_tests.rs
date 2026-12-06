@@ -139,12 +139,11 @@ fn with_nothing_read_the_notice_says_what_would_read_it() {
         let reading = read_with(host, AGY).unwrap();
         reading.notice.unwrap()
     };
-    // The CLI without a status line: connect it, or refresh.
+    // The CLI without a status line, connected or not: the language
+    // server's switch reads it on its own, a refresh once.
     let mut host = everything_there();
-    assert!(notice(&host).starts_with("Connect the Antigravity CLI"));
-    assert!(notice(&host).contains("or refresh in Agent HUD"));
-    // Connected, with no report yet; and Windows, where it can't connect.
-    let refresh = "Refresh in Agent HUD to read Antigravity's quota.";
+    let refresh = "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.";
+    assert_eq!(notice(&host), refresh);
     host.account_homes
         .insert("antigravity".into(), vec!["/u/settings.json".into()]);
     assert_eq!(notice(&host), refresh);

@@ -163,7 +163,6 @@
   "Ask for replies": "Yanıt iste",
   "Check again": "Yeniden denetle",
   "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota.": "Kotasını görmek için Ayarlar → Kota → Antigravity'da Antigravity CLI'ı bağlayın.",
-  "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota, or refresh in Agent HUD to read it once.": "Kotasını görmek için Ayarlar → Kota → Antigravity'da Antigravity CLI'ı bağlayın ya da bir kez okumak için Agent HUD'da yenileyin.",
   "Don't ask": "İsteme",
   "Only when needed": "Yalnızca gerektiğinde",
   "Always ask": "Her zaman iste",
@@ -895,7 +894,6 @@
   "Recorded usage is partial.": "Kaydedilen kullanım kısmi.",
   "Refresh data": "Verileri yenile",
   "Refresh failed: {{error}}": "Yenileme başarısız: {{error}}",
-  "Refresh in Agent HUD to read Antigravity's quota.": "Antigravity kotasını okumak için Agent HUD'da yenileyin.",
   "Relay multipliers": "Aktarma sunucusu çarpanları",
   "Relay's list": "Aktarma sunucusunun listesi",
   "Remaining": "Kalan",
@@ -1847,5 +1845,6 @@
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD araçları {{name}} içinden kaldırıldı. Siz yeniden ekleyene kadar Agent HUD onları geri koymaz.",
   "Removed": "Kaldırıldı",
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD yalnızca komut satırını kullanır. Mesajlar Codex'in kuyruğuna girer; Codex uygulamasında konu açıksa onları uygulama çalıştırır.",
-  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Ayarlar → Mesajlar'da {{client}} için seçilen motor bu oturumda mesaj alamaz."
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Ayarlar → Mesajlar'da {{client}} için seçilen motor bu oturumda mesaj alamaz.",
+  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Antigravity kotasını kendiliğinden okumak için Ayarlar → Mesajlar → Antigravity'de dil sunucusunu açın. Şimdi bir kez okumak için yenileyin: agy /usage çalışır."
 }

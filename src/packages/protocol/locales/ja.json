@@ -162,7 +162,6 @@
   "Ask for replies": "返信を求める",
   "Check again": "再確認",
   "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota.": "使用上限を表示するには、設定 → 使用上限 → Antigravityで Antigravity CLI を接続してください。",
-  "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota, or refresh in Agent HUD to read it once.": "使用上限を表示するには、設定 → 使用上限 → Antigravityで Antigravity CLI を接続してください。Agent HUD で更新すると、一度だけ取得できます。",
   "Don't ask": "求めない",
   "Only when needed": "必要なときだけ",
   "Always ask": "常に求める",
@@ -885,7 +884,6 @@
   "Recorded usage is partial.": "記録された使用量は一部のみです。",
   "Refresh data": "データを更新",
   "Refresh failed: {{error}}": "更新に失敗しました: {{error}}",
-  "Refresh in Agent HUD to read Antigravity's quota.": "Agent HUD で更新すると、Antigravity の使用上限を取得できます。",
   "Relay multipliers": "リレーの倍率",
   "Relay's list": "リレーの価格表",
   "Remaining": "残り",
@@ -1813,5 +1811,6 @@
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD ツールは {{name}} から取り除かれました。もう一度追加するまで、Agent HUD は戻しません。",
   "Removed": "削除済み",
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD はコマンドラインだけを使います。メッセージは Codex のキューに入り、Codex アプリがそのスレッドを開いていればアプリが実行します。",
-  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "設定 → メッセージで {{client}} に選んだエンジンは、このセッションではメッセージを受け取れません。"
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "設定 → メッセージで {{client}} に選んだエンジンは、このセッションではメッセージを受け取れません。",
+  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Antigravity の使用上限を自動で読むには、「設定 → メッセージ → Antigravity」で言語サーバーをオンにしてください。今すぐ一度読むには更新を押してください（agy /usage を実行します）。"
 }

@@ -162,7 +162,6 @@
   "Ask for replies": "要求回复",
   "Check again": "重新检查",
   "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota.": "在设置 → 额度 → Antigravity 中连接 Antigravity CLI，即可查看额度。",
-  "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota, or refresh in Agent HUD to read it once.": "在设置 → 额度 → Antigravity 中连接 Antigravity CLI，即可查看额度；也可以在 Agent HUD 中刷新，读取一次。",
   "Don't ask": "不要求",
   "Only when needed": "仅需要时要求",
   "Always ask": "确定要求",
@@ -885,7 +884,6 @@
   "Recorded usage is partial.": "已记录用量尚不完整。",
   "Refresh data": "刷新数据",
   "Refresh failed: {{error}}": "刷新失败：{{error}}",
-  "Refresh in Agent HUD to read Antigravity's quota.": "在 Agent HUD 中刷新，即可读取 Antigravity 额度。",
   "Relay multipliers": "中转站倍率",
   "Relay's list": "中转站价格表",
   "Remaining": "剩余",
@@ -1813,5 +1811,6 @@
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 工具已从 {{name}} 里移除。在你重新添加之前，Agent HUD 不会再放回去。",
   "Removed": "已移除",
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD 只用命令行。消息进入 Codex 自己的队列；如果 Codex 桌面版开着这个会话，就由桌面版来执行。",
-  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "在设置 → 消息里给 {{client}} 选的引擎，在这个会话里收不了消息。"
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "在设置 → 消息里给 {{client}} 选的引擎，在这个会话里收不了消息。",
+  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "要自动读取 Antigravity 的额度，请在 设置 → 消息 → Antigravity 里打开它的语言服务。想现在读一次，就点刷新：会运行 agy /usage。"
 }

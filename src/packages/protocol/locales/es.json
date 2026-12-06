@@ -163,7 +163,6 @@
   "Ask for replies": "Pedir respuestas",
   "Check again": "Volver a comprobar",
   "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota.": "Conecta la CLI de Antigravity en Ajustes → Cuota → Antigravity para ver su cuota.",
-  "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota, or refresh in Agent HUD to read it once.": "Conecta la CLI de Antigravity en Ajustes → Cuota → Antigravity para ver su cuota, o actualiza en Agent HUD para consultarla una vez.",
   "Don't ask": "No pedir",
   "Only when needed": "Solo cuando haga falta",
   "Always ask": "Pedir siempre",
@@ -895,7 +894,6 @@
   "Recorded usage is partial.": "El uso registrado es parcial.",
   "Refresh data": "Actualizar datos",
   "Refresh failed: {{error}}": "Error al actualizar: {{error}}",
-  "Refresh in Agent HUD to read Antigravity's quota.": "Actualiza en Agent HUD para consultar la cuota de Antigravity.",
   "Relay multipliers": "Multiplicadores de relés",
   "Relay's list": "Lista del relé",
   "Remaining": "Restante",
@@ -1847,5 +1845,6 @@
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Las herramientas del HUD se quitaron de {{name}}. Agent HUD no las vuelve a poner hasta que las añadas de nuevo.",
   "Removed": "Eliminado",
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD usa solo la línea de comandos. Los mensajes entran por la cola de Codex; si la app de Codex tiene el hilo abierto, los ejecuta ella.",
-  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "El motor elegido para {{client}} en Ajustes → Mensajes no puede recibir mensajes en esta sesión."
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "El motor elegido para {{client}} en Ajustes → Mensajes no puede recibir mensajes en esta sesión.",
+  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Para leer la cuota de Antigravity por sí sola, activa su servidor de lenguaje en Ajustes → Mensajes → Antigravity. Para leerla una vez ahora, pulsa actualizar: ejecuta agy /usage."
 }

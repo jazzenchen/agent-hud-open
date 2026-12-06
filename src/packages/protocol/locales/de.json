@@ -163,7 +163,6 @@
   "Ask for replies": "Antworten anfordern",
   "Check again": "Erneut prüfen",
   "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota.": "Verbinde die Antigravity CLI unter Einstellungen → Kontingent → Antigravity, um ihr Kontingent zu sehen.",
-  "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota, or refresh in Agent HUD to read it once.": "Verbinde die Antigravity CLI unter Einstellungen → Kontingent → Antigravity, um ihr Kontingent zu sehen, oder aktualisiere in Agent HUD, um es einmal zu lesen.",
   "Don't ask": "Nicht anfordern",
   "Only when needed": "Nur wenn nötig",
   "Always ask": "Immer anfordern",
@@ -895,7 +894,6 @@
   "Recorded usage is partial.": "Aufgezeichnete Nutzung unvollständig.",
   "Refresh data": "Daten aktualisieren",
   "Refresh failed: {{error}}": "Aktualisieren fehlgeschlagen: {{error}}",
-  "Refresh in Agent HUD to read Antigravity's quota.": "Aktualisiere in Agent HUD, um das Antigravity-Kontingent zu lesen.",
   "Relay multipliers": "Relay-Multiplikatoren",
   "Relay's list": "Liste des Relays",
   "Remaining": "Verbleibend",
@@ -1847,5 +1845,6 @@
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Die HUD-Tools wurden aus {{name}} entfernt. Agent HUD lässt sie draußen, bis du sie wieder hinzufügst.",
   "Removed": "Entfernt",
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD nutzt nur die Befehlszeile. Nachrichten kommen in die Warteschlange von Codex; hat die Codex-App den Thread offen, führt sie sie aus.",
-  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Die für {{client}} unter Einstellungen → Nachrichten gewählte Engine kann in dieser Sitzung keine Nachrichten annehmen."
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Die für {{client}} unter Einstellungen → Nachrichten gewählte Engine kann in dieser Sitzung keine Nachrichten annehmen.",
+  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Damit das Kontingent von Antigravity von selbst gelesen wird, schalte seinen Sprachserver unter Einstellungen → Nachrichten → Antigravity ein. Um es jetzt einmal zu lesen, tippe auf Aktualisieren: Das führt agy /usage aus."
 }

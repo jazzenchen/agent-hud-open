@@ -163,7 +163,6 @@
   "Ask for replies": "Demander une réponse",
   "Check again": "Vérifier à nouveau",
   "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota.": "Connectez la CLI d’Antigravity dans Réglages → Quota → Antigravity pour voir son quota.",
-  "Connect the Antigravity CLI in Settings → Quota → Antigravity to see its quota, or refresh in Agent HUD to read it once.": "Connectez la CLI d’Antigravity dans Réglages → Quota → Antigravity pour voir son quota, ou actualisez dans Agent HUD pour le lire une fois.",
   "Don't ask": "Ne pas demander",
   "Only when needed": "Seulement si nécessaire",
   "Always ask": "Toujours demander",
@@ -895,7 +894,6 @@
   "Recorded usage is partial.": "Usage enregistré partiel.",
   "Refresh data": "Actualiser les données",
   "Refresh failed: {{error}}": "Échec de l’actualisation : {{error}}",
-  "Refresh in Agent HUD to read Antigravity's quota.": "Actualisez dans Agent HUD pour lire le quota d’Antigravity.",
   "Relay multipliers": "Multiplicateurs des relais",
   "Relay's list": "Liste du relais",
   "Remaining": "Restant",
@@ -1847,5 +1845,6 @@
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Les outils HUD ont été retirés de {{name}}. Agent HUD ne les remet pas tant que vous ne les ajoutez pas de nouveau.",
   "Removed": "Retiré",
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD n'utilise que la ligne de commande. Les messages passent par la file d'attente de Codex ; si l'app Codex a le fil ouvert, c'est elle qui les exécute.",
-  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Le moteur choisi pour {{client}} dans Réglages → Messages ne peut pas recevoir de messages dans cette session."
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Le moteur choisi pour {{client}} dans Réglages → Messages ne peut pas recevoir de messages dans cette session.",
+  "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Pour lire le quota d’Antigravity tout seul, activez son serveur de langage dans Réglages → Messages → Antigravity. Pour le lire une fois maintenant, actualisez : cela lance agy /usage."
 }

@@ -118,7 +118,7 @@ fn usage_command(host: &dyn Host) -> Result<Reading, Unread> {
     };
     usage(host, &executable).unwrap_or_else(|| {
         Err(Unread::Failed(tr!(
-            "Refresh in Agent HUD to read Antigravity's quota."
+            "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage."
         )))
     })
 }
