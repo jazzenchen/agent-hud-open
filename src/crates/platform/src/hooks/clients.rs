@@ -380,7 +380,7 @@ mod tests {
         use std::{collections::HashMap, fs};
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
-        fs::create_dir_all(home.join(".codex")).unwrap();
+        fs::create_dir_all(home.join(".codex")).unwrap(); // plain directory
         fs::write(home.join(".codex/config.toml"), "").unwrap();
         let clients_with = |name: &str| {
             // A regular file passes the fixed-owner check; it is never launched.

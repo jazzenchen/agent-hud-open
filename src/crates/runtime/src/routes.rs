@@ -12,6 +12,7 @@ use std::sync::PoisonError;
 pub(crate) fn follow(core: &mut AgentHudCore) {
     agent_hud_platform::brand::follow_starts_ask(core.starts_ask());
     agent_hud_platform::brand::follow_switches(core.agent_switches(), core.agents_earlier());
+    agent_hud_platform::brand::follow_engines(core.agent_engines());
     // First, so that nothing more starts on the other route.
     route::follow(core.agent_routes());
     clients::antigravity::service::follow_routes();
@@ -58,6 +59,7 @@ pub fn brand_rows(params: &Value) -> Result<Value, String> {
         record: &record,
         on: &brand::switched_on,
         known: &|id| known.contains(&id),
+        chosen: &brand::chosen,
     };
     serde_json::to_value(brand::rows::rows(&here)).map_err(|error| error.to_string())
 }
@@ -99,6 +101,22 @@ impl Runtime {
         self.core.set_agent_switch(id, on)?;
         // A switch may turn a way on or off: everything that follows the
         // ways in use takes it at once.
+        self.follow_routes()?;
+        let result = self.core.request("request_snapshot", json!({}))?;
+        Ok(self.decorate_snapshot(result, true))
+    }
+
+    /// Saves the engine the person chose for a brand (`brand`, and
+    /// `choice`: "smart", "desktop", "ide" or "cli"). Like a switch, it is
+    /// no request: only the host's Settings window leads here. It takes
+    /// effect at once. Answers with the snapshot.
+    pub fn set_agent_engine(&mut self, params: &Value) -> Result<Value, String> {
+        if self.is_demo() {
+            return Err(crate::l10n::tr("The demo leaves this setting alone."));
+        }
+        let brand = params["brand"].as_str().ok_or("Agent is required")?;
+        let choice = params["choice"].as_str().ok_or("Choice is required")?;
+        self.core.set_agent_engine(brand, choice)?;
         self.follow_routes()?;
         let result = self.core.request("request_snapshot", json!({}))?;
         Ok(self.decorate_snapshot(result, true))
@@ -152,6 +170,7 @@ impl Runtime {
             self.core.agent_switches(),
             self.core.agents_earlier(),
         );
+        agent_hud_platform::brand::follow_engines(self.core.agent_engines());
         if route::all_on() == self.core.agent_routes() {
             return Ok(());
         }

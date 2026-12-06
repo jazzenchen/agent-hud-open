@@ -68,6 +68,17 @@ pub(super) fn deliver(
     // A model, thinking level or permission level goes only into a thread a
     // Codex in a terminal has loaded, whose turn takes them; the desktop app
     // and the queue would run the words in their own.
+    use agent_hud_agents::brand::Kind;
+    let pinned = crate::delivery::codex_chosen::pinned();
+    // Only the desktop app chosen: its own channel alone, never a terminal
+    // or the queue.
+    if pinned == Some(Kind::Desktop) {
+        if request.model.is_some() || request.sets_session() {
+            return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
+        }
+        return desktop(data, target, request, thread, timeout)?
+            .ok_or_else(|| crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
+    }
     if request.model.is_some() || request.sets_session() {
         return match tui::cli(data, target, request, thread, timeout) {
             Err(Failure::Unavailable(_)) => Err(Failure::Unsupported(CHOICES_IN_A_TERMINAL.into())),
@@ -79,13 +90,18 @@ pub(super) fn deliver(
     }
     // Only a proven absence before mutation permits another route. A timeout,
     // malformed owner reply, or uncertain acceptance must never fall through.
-    let direct = desktop(data, target, request, thread, timeout).and_then(|receipt| {
-        if let Some(receipt) = receipt {
-            Ok(receipt)
-        } else {
-            tui::cli(data, target, request, thread, timeout)
-        }
-    });
+    // Only the command line chosen: the desktop app is not asked.
+    let direct = if pinned == Some(Kind::Cli) {
+        tui::cli(data, target, request, thread, timeout)
+    } else {
+        desktop(data, target, request, thread, timeout).and_then(|receipt| {
+            if let Some(receipt) = receipt {
+                Ok(receipt)
+            } else {
+                tui::cli(data, target, request, thread, timeout)
+            }
+        })
+    };
     match direct {
         Err(Failure::Unavailable(_))
             if matches!(request.operation, Operation::Automatic | Operation::Start) =>

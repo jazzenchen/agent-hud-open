@@ -77,6 +77,7 @@ export function BrandFittings({
     return {
       fitting,
       badge,
+      // Anything not simply in place says why, "cut" included.
       detail: badge === "ok" ? null : found.note,
       fix: found.fix ?? null,
     };

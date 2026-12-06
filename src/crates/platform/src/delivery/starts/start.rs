@@ -188,7 +188,11 @@ impl SessionStarts {
         if independent {
             private_dir(&folder)?;
         }
+        // One engine alone chosen for the agent, which cannot start this:
+        // refused with the choice named, never started another way.
+        let refused = refused_by_choice(request.provider, request.model.is_some());
         let result = match request.provider {
+            _ if refused.is_some() => Err(Failure::Unsupported(refused.unwrap().into())),
             // Claude starts the way its brand says: a run of its command
             // line, the first way that starts a session.
             Provider::Claude => match start_way(request.provider, request.model.is_some()) {
@@ -266,6 +270,22 @@ pub(super) fn save_receipt(receipts: &Path, receipt: &StartReceipt) -> Result<()
     atomic_json(&key, &value)
 }
 
+/// Why a new session of `provider` is not started, where the person chose
+/// one engine alone for it and that engine cannot start it here; none
+/// otherwise. Whether its program is here is for the start itself to find.
+fn refused_by_choice(provider: Provider, model: bool) -> Option<&'static str> {
+    let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
+    let here = crate::brand::Here {
+        os: crate::brand::OS,
+        record: &[],
+        on: &crate::brand::switched_on,
+        known: &|_| true,
+        chosen: &crate::brand::chosen,
+    };
+    let pick = crate::brand::for_start(brand, &here, model, &|_, _| true);
+    (pick.chosen.is_some() && !pick.reason.went()).then(|| pick.words())
+}
+
 /// The way a new session of `provider` starts by its brand, among the ways
 /// that run on this system; whether its program is here is for the start
 /// itself to find. None for an agent with no brand yet, or no such way.
@@ -276,6 +296,7 @@ fn start_way(provider: Provider, model: bool) -> Option<agent_hud_agents::brand:
         record: &[],
         on: &crate::brand::switched_on,
         known: &|_| true,
+        chosen: &crate::brand::chosen,
     };
     crate::brand::for_start(brand, &here, model, &|_, _| true).means()
 }

@@ -9,7 +9,7 @@
 //!   and the answer says it did.
 //! - A way that cannot be used now is passed over and named with why, so a
 //!   thing that went another way than the first always says so.
-use super::{Brand, Can, Engine, Means, Sessions, Way};
+use super::{Brand, Can, Choice, Engine, Kind, Means, Sessions, Way};
 use serde::Serialize;
 
 /// What is asked.
@@ -67,6 +67,11 @@ pub enum Reason {
     OwnerUnknown,
     /// No way of the brand does this.
     CannotDo,
+    /// One engine alone is chosen for the brand, and no way of it does this.
+    ChosenCannot,
+    /// One engine alone is chosen for the brand, the session belongs to
+    /// another, and the brand's engines keep their sessions apart.
+    NotChosen,
 }
 
 impl Reason {
@@ -90,6 +95,35 @@ impl Reason {
                 "Agent HUD cannot tell which app this session belongs to, and not all of them can do this."
             }
             Self::CannotDo => "Agent HUD cannot do this with this agent.",
+            Self::ChosenCannot => "Only one app of this agent is chosen in Settings, and it cannot do this.",
+            Self::NotChosen => "Only one app of this agent is chosen in Settings, and this session belongs to another.",
+        }
+    }
+    /// The sentence for the person where one engine alone is chosen
+    /// (`chosen`): a thing that does not go names the choice. As `words`
+    /// where it went or nothing is chosen.
+    pub fn words_for(self, chosen: Option<Kind>) -> &'static str {
+        use Kind::*;
+        let Some(kind) = chosen.filter(|_| !self.went()) else {
+            return self.words();
+        };
+        match (self, kind) {
+            (Self::ChosenCannot, Desktop) => "Only the desktop app is chosen for this agent in Settings, and it cannot do this.",
+            (Self::ChosenCannot, Ide) => "Only the IDE is chosen for this agent in Settings, and it cannot do this.",
+            (Self::ChosenCannot, Cli) => "Only the command line is chosen for this agent in Settings, and it cannot do this.",
+            (Self::NotChosen, Desktop) => "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.",
+            (Self::NotChosen, Ide) => "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.",
+            (Self::NotChosen, Cli) => "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.",
+            (Self::Off, Desktop) => "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
+            (Self::Off, Ide) => "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
+            (Self::Off, Cli) => "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
+            (Self::NothingReady, Desktop) => "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.",
+            (Self::NothingReady, Ide) => "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.",
+            (Self::NothingReady, Cli) => "Only the command line is chosen for this agent in Settings, and it is not installed or too old.",
+            (Self::NotOurs, Desktop) => "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
+            (Self::NotOurs, Ide) => "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
+            (Self::NotOurs, Cli) => "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
+            _ => self.words(),
         }
     }
 }
@@ -111,9 +145,16 @@ pub struct Pick {
     pub reason: Reason,
     /// The ways tried before, in order.
     pub passed: Vec<Passed>,
+    /// The engine kind chosen alone for the brand, where one was and it
+    /// governed this.
+    pub chosen: Option<Kind>,
 }
 
 impl Pick {
+    /// Why it does not go, or how it went, for the person (in English).
+    pub fn words(&self) -> &'static str {
+        self.reason.words_for(self.chosen)
+    }
     pub fn means(&self) -> Option<Means> {
         self.took.map(|(_, way)| way.means)
     }
@@ -123,7 +164,8 @@ impl Pick {
             engine: self.took.map(|(engine, _)| engine.id),
             means: self.means(),
             reason: self.reason,
-            words: self.reason.words(),
+            words: self.words(),
+            chosen: self.chosen,
             degraded: self.reason.degraded(),
             passed: self.passed.clone(),
         }
@@ -140,6 +182,8 @@ pub struct Receipt {
     pub words: &'static str,
     pub degraded: bool,
     pub passed: Vec<Passed>,
+    /// The engine kind chosen alone for the brand, where one was.
+    pub chosen: Option<Kind>,
 }
 
 /// The engines to try, in order.
@@ -159,18 +203,32 @@ fn order(brand: &'static Brand, new: bool, own: Option<&'static Engine>) -> Vec<
     }
 }
 
-/// The way `ask` goes through. `now` says whether a way can be used at this
-/// moment, for the engine asked about: a way two engines share is asked of
-/// each.
+/// The way `ask` goes through, by the brand's own order. `now` says whether
+/// a way can be used at this moment, for the engine asked about: a way two
+/// engines share is asked of each.
 pub fn pick(
     brand: &'static Brand,
     ask: Ask<'_>,
     now: &dyn Fn(&'static Engine, &'static Way) -> State,
 ) -> Pick {
+    pick_chosen(brand, ask, Choice::Smart, now)
+}
+
+/// The way `ask` goes through, by the person's `choice` of engine: smart
+/// goes by the brand's order; one engine alone is the only one tried, and
+/// what it cannot do is refused with the choice named, never handed to
+/// another engine. Reading what sessions do is not governed by it.
+pub fn pick_chosen(
+    brand: &'static Brand,
+    ask: Ask<'_>,
+    choice: Choice,
+    now: &dyn Fn(&'static Engine, &'static Way) -> State,
+) -> Pick {
+    let chosen = choice.kind().filter(|_| super::choice::governs(ask.what));
     let does = |way: &Way| ask.what.iter().all(|can| way.can(*can));
     let new = ask.what.contains(&Can::Start);
     let own = ask.engine.filter(|_| !new).and_then(|id| brand.engine(id));
-    let engines = order(brand, new, own);
+    let mut engines = order(brand, new, own);
     // A session nobody can place, of a brand whose engines keep theirs
     // apart: it goes only where every engine it may belong to does this.
     let able = |engine: &&Engine| engine.ways.iter().any(|way| does(way));
@@ -180,7 +238,25 @@ pub fn pick(
             took: None,
             reason: Reason::OwnerUnknown,
             passed: vec![],
+            chosen,
         };
+    }
+    if let Some(kind) = chosen {
+        let refused = |reason| Pick {
+            took: None,
+            reason,
+            passed: vec![],
+            chosen,
+        };
+        // A session of another engine, which the chosen one cannot reach.
+        let elsewhere = own.is_some_and(|own| own.kind != kind);
+        if elsewhere && brand.sessions == Sessions::Apart {
+            return refused(Reason::NotChosen);
+        }
+        engines.retain(|engine| engine.kind == kind);
+        if !engines.iter().any(able) {
+            return refused(Reason::ChosenCannot);
+        }
     }
     let mut passed: Vec<Passed> = Vec::new();
     for engine in &engines {
@@ -214,6 +290,7 @@ pub fn pick(
                 took: Some((engine, way)),
                 reason,
                 passed,
+                chosen,
             };
         }
     }
@@ -231,5 +308,6 @@ pub fn pick(
         took: None,
         reason,
         passed,
+        chosen,
     }
 }

@@ -9,7 +9,9 @@
 //! same brands (`fittings`).
 use crate::installs::{self, Install};
 use agent_hud_agents::brand::install::{line, older};
-use agent_hud_agents::brand::{pick, Ask, Brand, Can, Engine, Pick, State, Switch, Way};
+use agent_hud_agents::brand::{
+    pick_chosen, Ask, Brand, Can, Choice, Engine, Pick, State, Switch, Way,
+};
 use agent_hud_agents::Os;
 use serde_json::Value;
 use std::sync::{PoisonError, RwLock};
@@ -71,7 +73,28 @@ pub fn follow_switches(saved: &Value, earlier: &Value) {
     let mut kept = serde_json::Map::new();
     kept.insert(model::SWITCHES.into(), saved.clone());
     kept.insert(model::agents::EARLIER.into(), earlier.clone());
-    *SAVED.write().unwrap_or_else(PoisonError::into_inner) = Value::Object(kept);
+    let mut all = SAVED.write().unwrap_or_else(PoisonError::into_inner);
+    if let Some(engines) = all.get(model::ENGINES) {
+        kept.insert(model::ENGINES.into(), engines.clone());
+    }
+    *all = Value::Object(kept);
+}
+
+/// Takes the saved choices of engine (`brand::ENGINES`: a brand's id to
+/// the kind of engine chosen alone).
+pub fn follow_engines(saved: &Value) {
+    let mut all = SAVED.write().unwrap_or_else(PoisonError::into_inner);
+    if !all.is_object() {
+        *all = Value::Object(serde_json::Map::new());
+    }
+    all[model::ENGINES] = saved.clone();
+}
+
+/// The engine the person chose for `brand` on this system: smart unless
+/// one alone is saved and offered.
+pub fn chosen(brand: &Brand) -> Choice {
+    let saved = SAVED.read().unwrap_or_else(PoisonError::into_inner);
+    model::choice::saved(brand, &saved[model::ENGINES], OS)
 }
 
 /// Whether the person turned `switch` on: a way its vendor does not allow
@@ -142,6 +165,8 @@ pub struct Here<'a> {
     /// Whether an engine is known to be here by other evidence than the
     /// record: a session of it, by the engine's id.
     pub known: &'a dyn Fn(&str) -> bool,
+    /// The engine the person chose for a brand (`chosen`, outside tests).
+    pub chosen: &'a dyn Fn(&Brand) -> Choice,
 }
 
 impl Here<'_> {
@@ -176,14 +201,12 @@ impl Here<'_> {
         ask: Ask<'_>,
         live: &dyn Fn(&'static Engine, &'static Way) -> bool,
     ) -> Pick {
-        pick(
-            brand,
-            ask,
-            &|engine, way| match self.standing(engine, way) {
-                State::Ready if !live(engine, way) => State::Absent,
-                state => state,
-            },
-        )
+        pick_chosen(brand, ask, (self.chosen)(brand), &|engine, way| match self
+            .standing(engine, way)
+        {
+            State::Ready if !live(engine, way) => State::Absent,
+            state => state,
+        })
     }
 }
 
@@ -224,6 +247,7 @@ pub fn for_session_with(
         record: &[],
         on,
         known: &|_| true,
+        chosen: &chosen,
     };
     here.pick(brand, Ask { what, engine, ours }, live)
 }

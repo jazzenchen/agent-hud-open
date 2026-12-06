@@ -1813,6 +1813,7 @@
   "Agent HUD's hooks are not running": "Agent HUD kancaları çalışmıyor",
   "The hooks are not in its settings": "Kancalar onun ayarlarında yok",
   "Agent HUD has no plugin for this agent": "Agent HUD'ın bu ajan için eklentisi yok",
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Agent HUD, Codex açıkken güncellendi; o zamandan beri açık olan Codex oturumları, Codex araçlarını yeniden başlatana kadar mesaj gönderemez: yeni bir Codex oturumu başlatın veya Codex'i yeniden başlatın.",
   "Launch check: {{what}}": "Açılış denetimi: {{what}}",
   "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD yalnızca bu motoru kullanır. Onun yapamadığı başka bir yolla yapılmaz.",
   "Not usable now": "Şu an kullanılamıyor",

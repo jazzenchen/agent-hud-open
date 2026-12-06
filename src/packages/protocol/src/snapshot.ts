@@ -167,6 +167,7 @@ export type NativeMethod =
   | "agent_rows"
   | "brand_rows"
   | "set_agent_switch"
+  | "set_agent_engine"
   | "set_api_profile"
   | "set_provider"
   | "answer_request"

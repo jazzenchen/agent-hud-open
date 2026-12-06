@@ -22,6 +22,51 @@ impl crate::AgentHudCore {
         &self.settings[agent_hud_agents::brand::SWITCHES]
     }
 
+    /// The engines the person chose alone for brands (agents
+    /// `brand::ENGINES`): an object from a brand's id to "desktop", "ide"
+    /// or "cli".
+    pub fn agent_engines(&self) -> &Value {
+        &self.settings[agent_hud_agents::brand::ENGINES]
+    }
+
+    /// Saves the engine the person chose for `brand`: "smart" (its own
+    /// order) or one kind of engine alone. Like a switch, it is saved
+    /// through this alone, which the host calls only for its Settings
+    /// window, and used as given.
+    pub fn set_agent_engine(&mut self, brand: &str, choice: &str) -> Result<(), String> {
+        use agent_hud_agents::brand::{self, Choice};
+        let Some(of) = brand::by_id(brand) else {
+            return Err("No such agent".into());
+        };
+        let choice = Choice::from_id(choice).ok_or("No such choice of engine")?;
+        if choice
+            .kind()
+            .is_some_and(|kind| of.engine_of(kind).is_none())
+        {
+            return Err("This agent has no such engine".into());
+        }
+        self.reload_preferences()?;
+        let key = brand::ENGINES;
+        let mut next = match &self.settings[key] {
+            Value::Object(saved) => saved.clone(),
+            _ => serde_json::Map::new(),
+        };
+        // Only brands there are, each with a choice there is.
+        next.retain(|id, value| {
+            brand::by_id(id).is_some() && value.as_str().and_then(Choice::from_id).is_some()
+        });
+        match choice {
+            Choice::Smart => next.remove(brand),
+            one => next.insert(brand.to_owned(), json!(one.id())),
+        };
+        let previous = std::mem::replace(&mut self.settings[key], Value::Object(next));
+        if let Err(error) = self.save() {
+            self.settings[key] = previous;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// The earlier switch for messages between agents, as it stood
     /// (agents `brand::agents::EARLIER`).
     pub fn agents_earlier(&self) -> &Value {
@@ -206,12 +251,41 @@ mod tests {
         assert_eq!(core(home.path()).agent_routes(), [&AGY, &KAP]);
     }
 
+    /// A choice of engine is kept, smart forgets it, and only engines a
+    /// brand has are taken.
+    #[test]
+    fn a_choice_of_engine_is_kept_and_smart_forgets_it() {
+        let home = tempfile::tempdir().unwrap();
+        let mut open = core(home.path());
+        assert_eq!(open.agent_engines(), &json!({}));
+        open.set_agent_engine("antigravity", "desktop").unwrap();
+        open.set_agent_engine("claude", "cli").unwrap();
+        let reopened = core(home.path());
+        assert_eq!(
+            reopened.agent_engines(),
+            &json!({"antigravity": "desktop", "claude": "cli"})
+        );
+        open.set_agent_engine("claude", "smart").unwrap();
+        assert_eq!(
+            core(home.path()).agent_engines(),
+            &json!({"antigravity": "desktop"})
+        );
+        assert!(open.set_agent_engine("claude", "ide").is_err());
+        assert!(open.set_agent_engine("claude", "phone").is_err());
+        assert!(open.set_agent_engine("nobody", "cli").is_err());
+    }
+
     /// No general way to write a setting turns a switch on.
     #[test]
     fn no_general_way_to_write_a_setting_turns_a_switch_on() {
         let home = tempfile::tempdir().unwrap();
         let mut open = core(home.path());
-        for key in ["agentSwitches", "agentRoutes", "agentMessagesEarlier"] {
+        for key in [
+            "agentSwitches",
+            "agentRoutes",
+            "agentMessagesEarlier",
+            "agentEngines",
+        ] {
             let value = json!({ SERVICE: true });
             assert!(open.apply_setting(key, &value).is_err(), "{key}");
         }

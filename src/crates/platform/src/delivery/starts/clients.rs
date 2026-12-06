@@ -80,7 +80,8 @@ impl SessionStarts {
         project: Option<&str>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
-        let desktop = request.app == Some(StartApp::Desktop);
+        // As the start names, or as the person chose where it names none.
+        let desktop = super::super::codex_chosen::start_in_desktop(request.app)?;
         if request.model.is_some() && !self.model_at_start_in(Provider::Codex, desktop) {
             return Err(Failure::Unsupported(
                 "Codex's desktop app runs a new thread's first message in its own model".into(),
@@ -198,6 +199,10 @@ impl SessionStarts {
                 Err(Failure::Unavailable(format!(
                     "{reason}; a model can be named only while Antigravity runs"
                 )))
+            }
+            // One of its apps alone chosen: its command line is not run.
+            Err(Failure::Unavailable(reason)) if super::antigravity_cli::antigravity_pinned() => {
+                Err(Failure::Unavailable(reason))
             }
             Err(Failure::Unavailable(reason)) => {
                 // Closed on the language server's own route.
