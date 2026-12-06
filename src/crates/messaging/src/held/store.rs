@@ -91,6 +91,8 @@ pub mod shown {
     pub const TAKEN: &str = "taken";
     /// Nothing has it, and nothing says more why.
     pub const NOT_SENT: &str = "notSent";
+    /// The engine the person chose alone for the agent cannot take it.
+    pub const NOT_CHOSEN: &str = "notChosen";
 }
 
 impl Held {
@@ -203,6 +205,7 @@ mod tests {
         let codes = [
             super::shown::NO_TURN,
             super::shown::NO_STEER,
+            super::shown::NOT_CHOSEN,
             super::shown::QUEUED,
             super::shown::TAKEN,
             undelivered::NOT_TAKEN,
