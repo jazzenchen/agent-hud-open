@@ -41,11 +41,15 @@ export function BrandQuota({
   // Each account once: one read through several clients is one row.
   const accounts = item.accounts.filter((account) => !account.mergedInto);
   const openPage = useOpenSettingsPage();
-  // The chosen source says why itself, under its menu.
+  // The chosen source says why itself, under its menu; chosen by engine
+  // there is no menu, and the notice names the choice.
   const sources = source.accountStatus?.quotaSources;
-  const sourceSays = sources?.ways.some(
-    (way) => way.id === sources.choice && way.state === "unread" && way.reason,
-  );
+  const sourceSays =
+    !sources?.engineChoices?.length &&
+    sources?.ways.some(
+      (way) =>
+        way.id === sources.choice && way.state === "unread" && way.reason,
+    );
   const shared = { t, snapshot, item, action, perform, pending };
   const settings = snapshot.settings;
   return (
