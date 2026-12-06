@@ -3,13 +3,10 @@
 // the system has glass to try.
 import { invoke } from "@tauri-apps/api/core";
 import type { Translate } from "@agent-hud/ui/format";
-import { useGlassAvailable } from "../../lib/use-glass-available";
 import { LinkButton } from "../SettingsControls";
 import { Row } from "../SettingsPrimitives";
 
 export function GlassLabRow({ t }: { t: Translate }) {
-  const glass = useGlassAvailable();
-  if (!glass) return null;
   return (
     <Row
       title={t("Window lab")}

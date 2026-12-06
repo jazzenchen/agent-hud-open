@@ -47,7 +47,6 @@ const styleKeys = [
   "appearance",
   "solidTransparency",
   "dockTransparency",
-  "clearGlass",
   "mergesBubbles",
 ] as const;
 

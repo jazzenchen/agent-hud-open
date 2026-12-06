@@ -20,6 +20,12 @@ pub(super) fn available() -> bool {
     class().is_some()
 }
 
+/// How many glass views wait, hidden, for the pieces that will ask for one
+/// (the panel, the dock, its two ends).
+const SPARES: usize = 4;
+/// The name a waiting glass view carries until a piece takes it.
+const SPARE: &str = "spare";
+
 /// The glass view's name, kept as its identifier.
 fn named(view: &NSView, key: &str) -> bool {
     // SAFETY: -[NSView identifier] returns an NSString or nil.
@@ -35,7 +41,9 @@ pub(super) fn lay(
     clear: bool,
     _marker: MainThreadMarker,
 ) {
-    let (Some(class), Some(content)) = (class(), native.contentView()) else {
+    // SAFETY: borrowed, never owned (see the HUD glass trial).
+    let content: *mut NSView = unsafe { msg_send![native, contentView] };
+    let (Some(class), Some(content)) = (class(), unsafe { content.as_ref() }) else {
         return;
     };
     let views = content.subviews();
@@ -43,8 +51,10 @@ pub(super) fn lay(
         .iter()
         .find(|view| view.isKindOfClass(class) && named(view, key));
     let Some(shape) = shape else {
+        // Hidden, not taken away: a glass view added again later, to a
+        // window already on screen, would draw no blur.
         if let Some(glass) = laid {
-            glass.removeFromSuperview();
+            glass.setHidden(true);
         }
         return;
     };
@@ -64,17 +74,19 @@ pub(super) fn lay(
         NSPoint::new(held.origin.x + shape.x, y),
         NSSize::new(shape.width, shape.height),
     );
-    let glass = laid.unwrap_or_else(|| {
-        // SAFETY: NSGlassEffectView is an NSView; `new` returns one retained.
-        let glass: Retained<NSView> = unsafe { msg_send![class, new] };
-        glass.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
-        // SAFETY: -[NSView setIdentifier:] takes an NSString.
-        unsafe {
-            let _: () = msg_send![&*glass, setIdentifier: &*NSString::from_str(key)];
-        }
-        content.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, Some(&page));
-        glass
-    });
+    let spare = || {
+        views
+            .iter()
+            .find(|view| view.isKindOfClass(class) && named(view, SPARE))
+    };
+    let glass = laid
+        .or_else(spare)
+        .unwrap_or_else(|| make(content, &page, class));
+    // SAFETY: -[NSView setIdentifier:] takes an NSString.
+    unsafe {
+        let _: () = msg_send![&*glass, setIdentifier: &*NSString::from_str(key)];
+    }
+    glass.setHidden(false);
     glass.setFrame(frame);
     // SAFETY: -[NSGlassEffectView setCornerRadius:] takes a CGFloat, and
     // -setStyle: an NSGlassEffectViewStyle (NSInteger: 0 regular, 1 clear).
@@ -101,6 +113,44 @@ pub(super) fn lay(
                 msg_send![appearances, appearanceNamed: &*name];
             let _: () = msg_send![&*glass, setAppearance: appearance.as_deref()];
         }
+    }
+}
+
+/// A glass view, hidden and waiting, just behind the page.
+fn make(content: &NSView, page: &NSView, class: &AnyClass) -> Retained<NSView> {
+    // SAFETY: NSGlassEffectView is an NSView; `new` returns one retained.
+    let glass: Retained<NSView> = unsafe { msg_send![class, new] };
+    glass.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
+    glass.setHidden(true);
+    // SAFETY: -[NSView setIdentifier:] takes an NSString.
+    unsafe {
+        let _: () = msg_send![&*glass, setIdentifier: &*NSString::from_str(SPARE)];
+    }
+    content.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, Some(page));
+    glass
+}
+
+/// Lays the glass views a HUD window's pieces will take, hidden, before the
+/// window first shows. Only on the main thread.
+pub(super) fn prepare(native: &NSWindow, _marker: MainThreadMarker) {
+    // SAFETY: borrowed, never owned (see the HUD glass trial).
+    let content: *mut NSView = unsafe { msg_send![native, contentView] };
+    let (Some(class), Some(content)) = (class(), unsafe { content.as_ref() }) else {
+        return;
+    };
+    let views = content.subviews();
+    let laid = views
+        .iter()
+        .filter(|view| view.isKindOfClass(class))
+        .count();
+    let Some(page) = views
+        .iter()
+        .find(|view| view.isKindOfClass(WKWebView::class()))
+    else {
+        return;
+    };
+    for _ in laid..SPARES {
+        make(content, &page, class);
     }
 }
 
