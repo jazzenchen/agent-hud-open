@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 mod daemon;
+mod owner;
 mod release;
 pub(crate) use release::release_queue;
 mod tui;
@@ -81,20 +82,16 @@ pub(super) fn deliver(
             }
         }
         // A Codex in a terminal holds it: the queue would run it there.
-        let app = super::desktop::owner_of(data, thread, timeout).is_some();
+        let app = owner::app_has_open(data, thread, timeout);
         if !app && tui::attached(data, thread, Duration::from_millis(1500)) {
-            return Err(crate::delivery::codex_chosen::held_by_the_other(
-                Kind::Desktop,
-            ));
+            return Err(owner::held_in_a_terminal());
         }
         return enqueue(data, target, request, thread, timeout, queue);
     }
-    // Only the command line chosen: a thread the desktop app is running a
-    // turn of now is refused (owner, 「保持现状」); any other goes into
-    // Codex's queue, and the app runs it where it has the thread open.
-    if pinned == Some(Kind::Cli) && super::desktop::running_a_turn(data, thread, timeout) {
-        return Err(crate::delivery::codex_chosen::held_by_the_other(Kind::Cli));
-    }
+    // Only the command line chosen: a thread the desktop app has open is not
+    // refused; the message goes into Codex's queue and the app runs it after
+    // its current turn (owner, 「保持现状」). Codex in ChatGPT.app 158 no
+    // longer says which threads it has open or runs, so nothing is asked.
     // A model, thinking level or permission level goes only into a thread a
     // Codex in a terminal has loaded, whose turn takes them; the desktop app
     // and the queue would run the words in their own.
