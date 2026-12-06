@@ -23,8 +23,14 @@ impl LocalClients {
     /// through the language server, while the person has its switch on.
     pub fn antigravity_takes_steer(&self, session_id: &str) -> bool {
         let provider = Provider::Antigravity;
+        // Asked of the helper itself: Antigravity is driven over ACP for the
+        // sessions it started, though its idle ones are not woken that way
+        // (`acp_running` asks only of a client whose are).
         if self.to_server(provider, session_id) {
-            return self.acp_running(provider, session_id);
+            return self
+                .acp
+                .as_ref()
+                .is_some_and(|acp| acp.running(provider, session_id));
         }
         super::way::offered(self, provider, Operation::Steer) == Some(true)
     }

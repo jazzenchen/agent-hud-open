@@ -272,7 +272,7 @@ impl LocalClients {
                     ..receipt.clone()
                 }),
                 false => Err(Failure::Unavailable(format!(
-                    "No turn Agent HUD sent runs in this {name} session"
+                    "No turn Agent HUD sent runs in this {name} session."
                 ))),
             };
         }

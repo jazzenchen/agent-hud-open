@@ -12,7 +12,7 @@ pub(super) fn second_prompt(
     receipt: &Receipt,
 ) -> Result<Receipt> {
     if !acp.running(request.provider, &request.session_id) {
-        let none = format!("No turn Agent HUD sent runs in this {name} session");
+        let none = format!("No turn Agent HUD sent runs in this {name} session.");
         return Err(Failure::Rejected(none));
     }
     match acp.steer(request.provider, &request.session_id, &request.text) {

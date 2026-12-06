@@ -155,6 +155,22 @@ fn an_agents_refusal_keeps_its_kind_and_words() {
     acp.stop();
 }
 
+/// A turn stopped while it waits on a question takes the question with it,
+/// though the agent never says that it withdrew it.
+#[test]
+fn a_stopped_turn_withdraws_the_question_it_waited_on() {
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let (acp, person) = drive(&fake);
+    acp.start(&kimi(), &folder(), "one", &[]).unwrap();
+    until("the question", || person.asked.lock().unwrap().len() == 1);
+    assert!(acp.cancel("kimi", "session_1"));
+    until("the withdrawal", || *person.withdrawn.lock().unwrap() == 1);
+    acp.stop();
+}
+
 #[test]
 fn a_helper_that_dies_leaves_its_orders_uncertain_and_starts_once_more() {
     let fake = Fake::new(Offers {
