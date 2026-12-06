@@ -941,7 +941,6 @@
   "Saved; type a new key to replace it": "Kaydedildi; değiştirmek için yeni bir anahtar yazın",
   "Saving…": "Kaydediliyor…",
   "Scan": "Tara",
-  "Scan it with Agent HUD on iPhone.": "iPhone'daki Agent HUD ile tarayın.",
   "Screen": "Ekran",
   "Screen {{number}}": "Ekran {{number}}",
   "Search sessions": "Oturumlarda ara",
@@ -1867,5 +1866,11 @@
   "Codex's background service": "Codex arka plan hizmeti",
   "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex komut satırı oturum başlatma, müdahale ve mod değiştirmeyi bu hizmet üzerinden yapar. Burada başlatmak Codex'in uzaktan denetimini olduğu gibi bırakır.",
   "Running": "Çalışıyor",
-  "Start": "Başlat"
+  "Start": "Başlat",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Oturum başlatılmadı: Codex bu bilgisayarda çalışmıyor. Codex ilk açıldığında arka plan hizmetini başlatır (bir terminalde codex çalıştırın); sonrasında oturumlar buradan başlatılabilir.",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Bu Wi-Fi ağındaki bir iPhone'da Agent HUD ile tarayın.",
+  "Older iPhone app? Show the full code": "iPhone uygulaması eski mi? Tam kodu göster",
+  "Show the short code": "Kısa kodu göster",
+  "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "Bu Wi-Fi ortak ağ olarak ayarlı, bu yüzden telefon bu bilgisayara ulaşamıyor. Windows Ayarları → Ağ ve internet → Wi-Fi bölümünde bu ağı açıp Özel ağ'ı seçin.",
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows Güvenlik Duvarı Agent HUD'a izin vermiyor, bu yüzden telefon bu bilgisayara ulaşamıyor. Windows Güvenliği → Güvenlik duvarı ve ağ koruması → Bir uygulamaya güvenlik duvarı üzerinden izin ver bölümünde Agent HUD için Özel'i işaretleyin."
 }

@@ -941,7 +941,6 @@
   "Saved; type a new key to replace it": "Salva; digite uma nova chave para substituí-la",
   "Saving…": "Salvando…",
   "Scan": "Varredura",
-  "Scan it with Agent HUD on iPhone.": "Escaneie com o Agent HUD no iPhone.",
   "Screen": "Tela",
   "Screen {{number}}": "Tela {{number}}",
   "Search sessions": "Buscar sessões",
@@ -1867,5 +1866,11 @@
   "Codex's background service": "Serviço em segundo plano do Codex",
   "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "A linha de comando do Codex inicia sessões, intervém e troca de modo por este serviço. Iniciá-lo aqui mantém o controle remoto do Codex como está.",
   "Running": "Em execução",
-  "Start": "Iniciar"
+  "Start": "Iniciar",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Nenhuma sessão foi iniciada: o Codex não está rodando neste computador. O Codex inicia seu serviço em segundo plano na primeira vez que é aberto (execute codex em um terminal); depois disso, sessões podem começar aqui.",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Escaneie com o Agent HUD em um iPhone nesta rede Wi-Fi.",
+  "Older iPhone app? Show the full code": "App do iPhone antigo? Mostrar o código completo",
+  "Show the short code": "Mostrar o código curto",
+  "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "Esta rede Wi-Fi está definida como pública, então um telefone não consegue alcançar este computador. Em Configurações do Windows → Rede e Internet → Wi-Fi, abra esta rede e escolha Rede privada.",
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "O Firewall do Windows não permite o Agent HUD, então um telefone não consegue alcançar este computador. Em Segurança do Windows → Firewall e proteção de rede → Permitir um aplicativo pelo firewall, marque Privada para o Agent HUD."
 }

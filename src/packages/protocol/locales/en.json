@@ -114,5 +114,10 @@
   "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "Only the command line is chosen for this agent in Settings, and it is not installed or too old.",
   "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "Only one app of this agent is chosen in Settings, and it cannot do this.",
-  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Only one app of this agent is chosen in Settings, and this session belongs to another."
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Only one app of this agent is chosen in Settings, and this session belongs to another.",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Scan it with Agent HUD on an iPhone on this Wi-Fi.",
+  "Older iPhone app? Show the full code": "Older iPhone app? Show the full code",
+  "Show the short code": "Show the short code",
+  "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.",
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD."
 }

@@ -20,6 +20,9 @@ use windows_sys::Win32::{
 #[path = "windows/acl.rs"]
 mod acl;
 pub(crate) use acl::{create_directory, private_file, protect_directory};
+#[path = "windows/blocked.rs"]
+mod blocked;
+pub(crate) use blocked::blocked;
 
 pub(crate) enum Wait {
     Accept,
@@ -64,6 +67,11 @@ fn overlay_only(rows: Vec<((bool, u32), Ipv4Addr)>) -> Vec<String> {
 /// IPv4 addresses ranked Ethernet/Wi-Fi first, then by interface metric. The
 /// rank's flag is true for any other adapter type.
 fn adapters() -> Vec<((bool, u32), Ipv4Addr)> {
+    read_adapters(|first| unsafe { collect_addresses(first) }).unwrap_or_default()
+}
+
+/// The adapter list, read once and handed to `read` while its buffer lives.
+fn read_adapters<T>(read: impl FnOnce(*const IP_ADAPTER_ADDRESSES_LH) -> T) -> Option<T> {
     // Microsoft recommends a 15 KB initial buffer. A changing adapter list can
     // require another call; u64 storage preserves the native structs' alignment.
     let mut size = 15_000u32;
@@ -80,13 +88,41 @@ fn adapters() -> Vec<((bool, u32), Ipv4Addr)> {
             )
         };
         if status == ERROR_SUCCESS {
-            return unsafe { collect_addresses(first) };
+            return Some(read(first));
         }
         if status != ERROR_BUFFER_OVERFLOW {
             break;
         }
     }
-    Vec::new()
+    None
+}
+
+/// The name (`{GUID}`) of the adapter that holds `ip`.
+fn adapter_of(ip: Ipv4Addr) -> Option<String> {
+    read_adapters(|mut at| {
+        while let Some(adapter) = unsafe { at.as_ref() } {
+            let mut unicast = adapter.FirstUnicastAddress;
+            while let Some(address) = unsafe { unicast.as_ref() } {
+                let socket = address.Address.lpSockaddr;
+                if !socket.is_null()
+                    && address.Address.iSockaddrLength >= size_of::<SOCKADDR_IN>() as i32
+                    && unsafe { (*socket).sa_family } == AF_INET
+                {
+                    let held = unsafe { &*socket.cast::<SOCKADDR_IN>() };
+                    if Ipv4Addr::from(unsafe { held.sin_addr.S_un.S_addr }.to_ne_bytes()) == ip
+                        && !adapter.AdapterName.is_null()
+                    {
+                        let name = unsafe { std::ffi::CStr::from_ptr(adapter.AdapterName.cast()) };
+                        return Some(name.to_string_lossy().into_owned());
+                    }
+                }
+                unicast = address.Next;
+            }
+            at = adapter.Next;
+        }
+        None
+    })
+    .flatten()
 }
 
 unsafe fn collect_addresses(

@@ -941,7 +941,6 @@
   "Saved; type a new key to replace it": "Enregistrée ; saisissez une nouvelle clé pour la remplacer",
   "Saving…": "Enregistrement…",
   "Scan": "Balayage",
-  "Scan it with Agent HUD on iPhone.": "Scannez-le avec Agent HUD sur iPhone.",
   "Screen": "Écran",
   "Screen {{number}}": "Écran {{number}}",
   "Search sessions": "Rechercher des sessions",
@@ -1867,5 +1866,11 @@
   "Codex's background service": "Service d’arrière-plan de Codex",
   "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "La ligne de commande de Codex démarre les sessions, intervient et change de mode par ce service. Le démarrer ici laisse le contrôle à distance de Codex tel quel.",
   "Running": "En cours",
-  "Start": "Démarrer"
+  "Start": "Démarrer",
+  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Aucune session n’a été démarrée : Codex ne tourne pas sur cet ordinateur. Codex lance son service en arrière-plan la première fois qu’il est ouvert (exécutez codex dans un terminal) ; ensuite, des sessions peuvent démarrer ici.",
+  "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Scannez-le avec Agent HUD sur un iPhone connecté à ce Wi-Fi.",
+  "Older iPhone app? Show the full code": "Ancienne app iPhone ? Afficher le code complet",
+  "Show the short code": "Afficher le code court",
+  "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "Ce Wi-Fi est défini comme réseau public : un téléphone ne peut pas joindre cet ordinateur. Dans Paramètres Windows → Réseau et Internet → Wi-Fi, ouvrez ce réseau et choisissez Réseau privé.",
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Le pare-feu Windows n’autorise pas Agent HUD : un téléphone ne peut pas joindre cet ordinateur. Dans Sécurité Windows → Pare-feu et protection du réseau → Autoriser une application via le pare-feu, cochez Privé pour Agent HUD."
 }

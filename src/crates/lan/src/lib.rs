@@ -13,11 +13,22 @@ pub mod cache;
 pub mod canonical;
 pub mod credentials;
 pub mod fs;
+pub mod handoff;
 pub mod http;
 pub mod identity;
 pub mod link;
 mod os;
 pub mod server;
+
+/// What keeps a phone on this computer's network from reaching it, where the
+/// system tells (`os::blocked`): the network is set to Public, or the
+/// firewall lets this program in on none of the network's profiles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Blocked {
+    Public,
+    Firewall,
+}
 
 /// Whether a caller at `peer`, taken on this device's address `here`, is on
 /// the device's own network or its Tailscale, not another tunnel or the internet (the listener's
