@@ -1781,5 +1781,8 @@
   "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません",
   "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Codex を開いたまま Agent HUD が更新されたため、それ以降開いている Codex セッションは Codex がツールを再起動するまでメッセージを送れません。新しい Codex セッションを始めるか、Codex を再起動してください。",
   "Launch check: {{what}}": "起動時チェック：{{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD はこのエンジンだけを使います。できないことは別の方法では行いません。"
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD はこのエンジンだけを使います。できないことは別の方法では行いません。",
+  "Not usable now": "現在使えません",
+  "No quota to read": "読み取れる利用枠なし",
+  "This agent has no quota that Agent HUD can read.": "このエージェントには Agent HUD が読み取れる利用枠がありません。"
 }

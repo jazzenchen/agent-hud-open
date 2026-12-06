@@ -1781,5 +1781,8 @@
   "Agent HUD has no plugin for this agent": "Agent HUD 没有这个智能体的插件",
   "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Codex 开着时 Agent HUD 更新了，所以在那之后开着的 Codex 会话要等 Codex 重新启动它的工具才能发消息：开一个新的 Codex 会话，或重启 Codex。",
   "Launch check: {{what}}": "启动检查：{{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用这个引擎。它做不到的事，不会换别的方式去做。"
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用这个引擎。它做不到的事，不会换别的方式去做。",
+  "Not usable now": "会话暂时用不上",
+  "No quota to read": "没有可读的额度",
+  "This agent has no quota that Agent HUD can read.": "这一家没有 Agent HUD 能读取的额度。"
 }

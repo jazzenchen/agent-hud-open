@@ -75,10 +75,20 @@ export function QuotaPage({
       dot: "gray" as const,
       dotLabel: row.here ? t("Nothing read yet") : t("Not installed"),
     })),
+    // Installed, with no quota to read: listed all the same, quietly.
+    ...(found.rows ?? [])
+      .filter((row) => row.here && row.quota.length === 0)
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        quiet: true,
+        dot: "gray" as const,
+        dotLabel: t("No quota to read"),
+      })),
   ].sort((one, other) => place(one.id) - place(other.id));
   return (
     <Page>
-      <BrandSplit items={items} first={open}>
+      <BrandSplit items={items} first={open} quietTitle={t("No quota to read")}>
         {(id) => {
           const item = rows.find(({ row }) => row.id === id)?.item;
           return item ? (
@@ -91,11 +101,13 @@ export function QuotaPage({
             />
           ) : (
             <Notice>
-              {found.rows?.find((row) => row.id === id)?.here
-                ? t("Nothing read yet")
-                : t(
-                    "Not on this computer, so there is nothing of it to read yet.",
-                  )}
+              {found.rows?.find((row) => row.id === id)?.quota.length === 0
+                ? t("This agent has no quota that Agent HUD can read.")
+                : found.rows?.find((row) => row.id === id)?.here
+                  ? t("Nothing read yet")
+                  : t(
+                      "Not on this computer, so there is nothing of it to read yet.",
+                    )}
             </Notice>
           );
         }}

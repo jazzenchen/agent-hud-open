@@ -22,6 +22,9 @@ export interface BrandListItem {
   on?: boolean;
   /** Under "Not installed", at the list's end. */
   absent?: boolean;
+  /** In a quiet group of its own before "Not installed": installed, with
+   * nothing for this page. */
+  quiet?: boolean;
   /** A short reading at the row's end, where it has no switch. */
   value?: string | null;
 }
@@ -46,6 +49,7 @@ export function BrandSplit({
   pending,
   toggle,
   switchLabel,
+  quietTitle,
   children,
 }: {
   items: BrandListItem[];
@@ -57,19 +61,22 @@ export function BrandSplit({
   /** What a row's switch does; none on a list whose rows have none. */
   toggle?: (item: BrandListItem, on: boolean) => void;
   switchLabel?: (item: BrandListItem) => string;
+  /** The heading of the quiet group. */
+  quietTitle?: string;
   /** The page of the agent with this id. */
   children: (id: string) => ReactNode;
 }) {
   const t = useT();
   const wide = useWide();
   const [chosen, setChosen] = useState<string | null>(first ?? null);
-  const present = items.filter((item) => !item.absent);
+  const present = items.filter((item) => !item.absent && !item.quiet);
+  const quiet = items.filter((item) => item.quiet && !item.absent);
   const absent = items.filter((item) => item.absent);
   // Side by side, some agent's page always shows: the first, until one is
   // chosen.
   const shown =
     items.find((item) => item.id === chosen)?.id ??
-    (wide ? (present[0] ?? absent[0])?.id : undefined) ??
+    (wide ? (present[0] ?? quiet[0] ?? absent[0])?.id : undefined) ??
     null;
   const row = (item: BrandListItem) => (
     <div
@@ -109,6 +116,18 @@ export function BrandSplit({
       <div className="settings-card brand-rows" data-guide="agents-list">
         {present.map(row)}
       </div>
+      {quiet.length > 0 && quietTitle && (
+        <section className="settings-section">
+          <header className="settings-section-header">
+            <div>
+              <h2>{quietTitle}</h2>
+            </div>
+          </header>
+          <div className="settings-card brand-rows is-absent">
+            {quiet.map(row)}
+          </div>
+        </section>
+      )}
       {absent.length > 0 && (
         // Most agents are not on any one computer: folded, unless the page
         // shown is one of theirs.

@@ -290,6 +290,7 @@
 }
 .brand-badge.is-old,
 .brand-badge.is-off,
+.brand-badge.is-cut,
 .brand-badge.is-missing {
   background: color-mix(in srgb, #ff9500 18%, transparent);
   color: var(--foreground);

@@ -1815,5 +1815,8 @@
   "Agent HUD has no plugin for this agent": "Agent HUD no tiene plugin para este agente",
   "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Agent HUD se actualizó con Codex abierto, así que las sesiones de Codex abiertas desde entonces no pueden enviar mensajes hasta que Codex vuelva a iniciar sus herramientas: abre una nueva sesión de Codex o reinicia Codex.",
   "Launch check: {{what}}": "Comprobación al iniciar: {{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD usa solo este motor. Lo que no pueda hacer no se hace de otra forma."
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD usa solo este motor. Lo que no pueda hacer no se hace de otra forma.",
+  "Not usable now": "No se puede usar ahora",
+  "No quota to read": "Sin cuota que leer",
+  "This agent has no quota that Agent HUD can read.": "Este agente no tiene una cuota que Agent HUD pueda leer."
 }

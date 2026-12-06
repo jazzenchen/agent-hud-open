@@ -116,8 +116,9 @@ export interface LaunchCheckRow {
   name: string;
   fitting: BrandFitting;
   /** It was there, it went in now, it is from an older version, the
-   * person turned it off, or it could not go in; `note` says why, in a
-   * sentence, for the last three. */
+   * person turned it off, it could not go in, or it is in place but
+   * running sessions cannot use it; `note` says why, in a sentence, for
+   * the last four. */
   state: "there" | "added" | "older" | "off" | "failed" | "cut";
   note: string | null;
   /** The one thing that sets it right; null where nothing does. */
