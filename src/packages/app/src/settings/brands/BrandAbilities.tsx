@@ -64,13 +64,6 @@ function notChosen(receipt: BrandReceipt) {
   );
 }
 
-/** Whether the way a thing goes is for the person alone, from Agent HUD's
- * own window, and not for another agent (`receipt.person`, read here
- * until the protocol has it). */
-function personOnly(receipt: BrandReceipt) {
-  return (receipt as BrandReceipt & { person?: boolean }).person === true;
-}
-
 /** Why a thing does not go, in a line. */
 function why(t: Translate, agent: string, receipt: BrandReceipt | null) {
   if (receipt && notChosen(receipt))
@@ -111,8 +104,7 @@ export function abilityStates(row: BrandRow) {
           : ways[0];
     // Done only by the person, where every way that goes is theirs alone.
     const going = ways.filter((one) => one.receipt.means);
-    const person =
-      state === "go" && going.every((one) => personOnly(one.receipt));
+    const person = state === "go" && going.every((one) => one.receipt.person);
     return { can, state, person, receipt: behind?.receipt ?? null };
   });
 }
