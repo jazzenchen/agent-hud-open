@@ -44,7 +44,7 @@ impl AgentHudCore {
             })
             .transpose()?
             .unwrap_or(100)
-            .min(200) as usize;
+            .min(1000) as usize; // A whole list read at one revision.
         let roots = params
             .get("rootsOnly")
             .map(|v| v.as_bool().ok_or("rootsOnly must be a boolean"))

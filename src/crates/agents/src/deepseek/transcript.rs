@@ -113,6 +113,8 @@ impl Log {
                 let reason = &d["reason"];
                 let outcome = match text(&reason["kind"]) {
                     Some("completed") => Some("completed"),
+                    // The person's or Agent HUD's stop (`reason.kind` user).
+                    Some("aborted") => Some("interrupted"),
                     Some("error") => Some(if reason["error"]["code"] == "RATE_LIMIT" {
                         "limited"
                     } else {
@@ -422,5 +424,23 @@ mod tests {
             turn.message.as_deref(),
             Some("收到了你的消息；我是 DeepSeek Harness 中的 deepseek-flash 模型。")
         );
+    }
+
+    /// A turn the person stopped ends `aborted` in Harness's log: it reads
+    /// as interrupted, not as one that finished or one still running.
+    #[test]
+    fn a_stopped_turn_reads_as_interrupted() {
+        let mut log = Log::new(std::path::PathBuf::from("session.jsonl"), "deepseek");
+        log.deepseek(
+            &json!({"type":"session","version":4,"id":"s1","createdAt":1793127111000_i64}),
+        );
+        log.deepseek(
+            &json!({"type":"turn/start","seq":1,"time":1793127112000_i64,"data":{"turn":7}}),
+        );
+        log.deepseek(&json!({"type":"turn/end","seq":2,"time":1793127113000_i64,
+            "data":{"turn":7,"reason":{"kind":"aborted","reason":{"kind":"user"}}}}));
+        let turn = log.live.turns.back().expect("turn recorded");
+        assert_eq!(turn.outcome.as_deref(), Some("interrupted"));
+        assert!(!turn.running);
     }
 }
