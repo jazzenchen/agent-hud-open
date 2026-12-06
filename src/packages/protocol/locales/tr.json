@@ -1847,5 +1847,7 @@
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD yalnızca komut satırını kullanır. Mesajlar Codex'in kuyruğuna girer; Codex uygulamasında konu açıksa onları uygulama çalıştırır.",
   "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Ayarlar → Mesajlar'da {{client}} için seçilen motor bu oturumda mesaj alamaz.",
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Antigravity kotasını kendiliğinden okumak için Ayarlar → Mesajlar → Antigravity'de dil sunucusunu açın. Şimdi bir kez okumak için yenileyin: agy /usage çalışır.",
-  "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "Açılış denetimi: düzeltilecek bir şey yok. {{agents}} içinde bazıları kapalı."
+  "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "Açılış denetimi: düzeltilecek bir şey yok. {{agents}} içinde bazıları kapalı.",
+  "Refresh": "Yenile",
+  "Refreshing…": "Yenileniyor…"
 }

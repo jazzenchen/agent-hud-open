@@ -111,6 +111,9 @@
   align-items: center;
   gap: 10px;
 }
+.brand-page-action {
+  margin-left: auto;
+}
 .brand-page-header h2 {
   margin: 0;
   font-size: 17px;

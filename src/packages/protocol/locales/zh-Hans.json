@@ -1813,5 +1813,7 @@
   "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD 只用命令行。消息进入 Codex 自己的队列；如果 Codex 桌面版开着这个会话，就由桌面版来执行。",
   "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "在设置 → 消息里给 {{client}} 选的引擎，在这个会话里收不了消息。",
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "要自动读取 Antigravity 的额度，请在 设置 → 消息 → Antigravity 里打开它的语言服务。想现在读一次，就点刷新：会运行 agy /usage。",
-  "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "启动检查：没有要修的。{{agents}} 里有些东西被关掉了。"
+  "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "启动检查：没有要修的。{{agents}} 里有些东西被关掉了。",
+  "Refresh": "刷新",
+  "Refreshing…": "正在刷新…"
 }
