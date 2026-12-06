@@ -8,7 +8,9 @@
 //!   see_through(b)            a window whose ground can let the desktop through (Statistics)
 //!   SEE_THROUGH               whether this system draws such a ground
 //!   window_ground(w, see, dark) tells the window whether its ground lets the desktop
-//!                             through, and lays the system's glass behind it if it has one
+//!                             through, and lays the system's glass behind it if it has one;
+//!                             answers whether the page lays the ground's colour itself
+//!                             (over glass, or where the native ground is clear or solid only)
 //!   pointer_monitor(app)      the screen under the pointer
 //!   system_languages()       the system's languages, before any setting is read
 //!   alert(title, body, ok)    a blocking message, before the app starts
