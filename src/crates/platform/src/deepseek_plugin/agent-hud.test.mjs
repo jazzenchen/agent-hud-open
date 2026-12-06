@@ -255,14 +255,36 @@ test("a steer whose turn ended while Harness took it names no turn", async (t) =
 });
 
 /** Leaves a stop for `session`, as the app does (`leave_stop`). */
-function leaveStop(channel, id) {
+function leaveStop(channel, id, turn) {
   const dir = path.join(channel, "prompts", session);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, `${id}.json`),
-    JSON.stringify({ id, text: "", at: 1, expiresAt: Date.now() + 8_000, asUser: false, mode: "stop" }),
+    JSON.stringify({
+      id, text: "", at: 1, expiresAt: Date.now() + 8_000, asUser: false, mode: "stop",
+      ...(turn === undefined ? {} : { turn }),
+    }),
   );
 }
+
+test("a stop that names the turn in progress ends it; one naming an ended turn is refused", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  h.agents.set(session, { id: session, status: "running", phase: { kind: "running", turn: 4 } });
+  const cancelled = [];
+  h.ctx.controller = { cancel: (request) => (cancelled.push(request), { accepted: true }) };
+  const old = "aaaaaaaa-bbbb-4ccc-8ddd-000000000040";
+  leaveStop(channel, old, "3");
+  plugin.tick();
+  const refused = await until(() => json("prompts", session, `${old}.json`).refused && json("prompts", session, `${old}.json`));
+  assert.match(refused.refused, /Turn 3 has ended; turn 4 is in progress/);
+  assert.equal(cancelled.length, 0, "a turn the sender did not see is never stopped");
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000041";
+  leaveStop(channel, id, "4");
+  plugin.tick();
+  const done = await until(() => json("prompts", session, `${id}.json`).stoppedAt && json("prompts", session, `${id}.json`));
+  assert.equal(done.stopped, "4");
+  assert.deepEqual(cancelled, [{ sessionId: session }]);
+});
 
 test("a stop ends the turn in progress through the controller and names it", async (t) => {
   const { h, plugin, channel, json } = setup(t);

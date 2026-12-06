@@ -202,7 +202,7 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
   const { steer, stop } = steerer({ service, write, now, quietly, roots, waiting });
   const submit = (sessionId, file, prompt) => {
     if (prompt.mode === "steer") return steer(sessionId, file, prompt);
-    if (prompt.mode === "stop") return stop(sessionId, file);
+    if (prompt.mode === "stop") return stop(sessionId, file, prompt);
     const controller = service("sessionController");
     if (typeof controller?.prompt !== "function") return;
     const takenAt = now();

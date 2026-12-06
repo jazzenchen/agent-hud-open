@@ -1744,11 +1744,14 @@ fn a_deepseek_stop_waits_for_the_plugin_and_names_the_turn_it_stopped() {
         }
         panic!("no stop was left");
     });
+    // The send box names the turn it saw; the plugin stops only that one.
+    stop.expected_turn_id = Some("7".into());
     let receipt = service.send(stop);
     let left = plugin.join().unwrap();
     let receipt = receipt.unwrap();
     assert_eq!(left["mode"], "stop");
     assert_eq!(left["text"], "");
+    assert_eq!(left["turn"], "7");
     assert_eq!(
         receipt.state,
         DeliveryState::Interrupted,
