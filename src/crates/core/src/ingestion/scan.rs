@@ -159,10 +159,7 @@ impl AgentHudCore {
             self.reads.forced.remove(path);
             self.parser_cache.remove(path);
             self.archives.forget(path);
-            // The selection drops it, and the meter view with it, alone.
-            self.meters
-                .changes
-                .insert(path.to_string_lossy().into_owned());
+            self.meter_changed(path);
             self.logs.insert(path.clone(), head);
             self.usage_projection = None;
         }
