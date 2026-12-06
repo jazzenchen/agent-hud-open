@@ -136,20 +136,19 @@ fn of_brand(
     if engines.is_empty() {
         engines = brand.engines.iter().collect();
     }
-    let way = |can: Can| {
-        engines
-            .iter()
-            .flat_map(|engine| engine.ways(can))
-            .find(|way| way.runs_on(os))
-    };
-    let turn_end = way(Can::TurnEnd);
+    // How a message goes in is what the client is, on every system: where
+    // its way does not run here (hooks Agent HUD does not put in on
+    // Windows), it takes none here (`targets::hook_supported_on`), and is
+    // not to be taken for a client whose own app takes it.
+    let kind_of = |can: Can| engines.iter().flat_map(|engine| engine.ways(can)).next();
+    let turn_end = kind_of(Can::TurnEnd);
     let takes = match turn_end.map(|way| way.means) {
         Some(Means::Plugin) => Takes::Plugin,
         Some(Means::Hooks) => Takes::StopHook,
         Some(Means::Observer) => Takes::Observer,
         _ => Takes::App,
     };
-    let idle = match (way(Can::Idle), turn_end) {
+    let idle = match (kind_of(Can::Idle), turn_end) {
         (None, _) => Idle::Nothing,
         // A hook that waits in the session hands a message over while it is
         // idle (Qoder's command line), though it is the stop hook's way too.
@@ -333,6 +332,26 @@ mod tests {
             assert_eq!(Provider::ALL[position(provider)], provider);
             assert_eq!(Provider::parse(provider.as_str()), Some(provider));
         }
+    }
+
+    /// A client is what it is on every system: where its hooks do not run
+    /// (Windows), Cursor still takes messages through them, and so takes
+    /// none there, rather than reading as one whose own app takes them.
+    #[test]
+    fn a_client_takes_messages_the_same_way_on_every_system() {
+        use agent_hud_agents::{brand::by_id, Os};
+        for os in [Os::MacOs, Os::Linux, Os::Windows] {
+            for id in ["cursor", "trae", "workbuddy", "zcode", "qoder", "kimi"] {
+                let row = of_brand(by_id(id).unwrap(), Client::Cli, os);
+                assert_eq!(row.takes, Takes::StopHook, "{id} on {os:?}");
+            }
+            let qoder = of_brand(by_id("qoder").unwrap(), Client::Cli, os);
+            assert_eq!(qoder.idle, Idle::Rewake, "{os:?}");
+        }
+        assert!(!super::super::targets::takes_messages_on(
+            "cursor",
+            Os::Windows
+        ));
     }
 
     #[test]

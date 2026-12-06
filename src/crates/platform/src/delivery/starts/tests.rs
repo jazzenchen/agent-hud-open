@@ -414,12 +414,8 @@ fn settings_that_do_not_read_are_left_alone() {
 #[test]
 fn launch_trusts_the_task_folder_only_where_claude_code_is_set_up() {
     let fixture = StartFixture::new();
-    let key = fixture
-        .root
-        .join("tasks")
-        .join("claude")
-        .to_string_lossy()
-        .into_owned();
+    // As Claude Code looks it up: with forward slashes on Windows.
+    let key = super::claude_key(&fixture.root.join("tasks").join("claude"));
     fixture.starts().trust_task_folder().unwrap();
     assert_eq!(
         settings(&fixture)["projects"][&key]["hasTrustDialogAccepted"],
