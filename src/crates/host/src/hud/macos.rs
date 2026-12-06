@@ -234,9 +234,6 @@ fn configure(
         // Set the complete frame after level/collection flags, in the same main-thread
         // transaction. Tao's separate async size/position calls cannot provide this readback.
         native.setFrame_display(target, false);
-        // Glass views wait, hidden, from before the window first shows:
-        // glass first added to a window already on screen draws no blur.
-        glass_view::prepare(native, marker);
         native.orderFrontRegardless();
         let actual = native.frame();
         if (actual.origin.x - target.origin.x).abs() > 0.5

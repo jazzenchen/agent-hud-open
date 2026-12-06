@@ -43,18 +43,5 @@ pub(super) fn apply(window: &tauri::WebviewWindow, options: LabOptions) -> Resul
 /// Nothing to write down here: the effects are the whole window's.
 pub(super) fn watch(_app: &tauri::AppHandle) {}
 
-/// The comparison windows' glass steps are a Mac's question only.
-pub(super) fn glass_hidden(_window: &tauri::WebviewWindow, _hidden: bool) -> Result<(), String> {
-    Ok(())
-}
-
-pub(super) fn glass_size(_window: &tauri::WebviewWindow, _whole: bool) -> Result<(), String> {
-    Ok(())
-}
-
-pub(super) fn reorder(_window: &tauri::WebviewWindow) -> Result<(), String> {
-    Ok(())
-}
-
-/// The glass the comparison windows lay: Acrylic.
-pub(super) const COMPARED_GLASS: &str = "acrylic";
+/// Nothing of the lab's outlives it here.
+pub(super) fn closed(_app: &tauri::AppHandle) {}

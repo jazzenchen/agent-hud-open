@@ -48,14 +48,6 @@ pub(crate) fn window_opened(window: &tauri::WebviewWindow) {
             native.collectionBehavior()
                 | objc2_app_kit::NSWindowCollectionBehavior::MoveToActiveSpace,
         );
-        // Statistics' glass is made before the window shows: added to a
-        // window already on screen, it draws no blur.
-        if let (true, Some(marker)) = (
-            handle.label() == "statistics",
-            objc2::MainThreadMarker::new(),
-        ) {
-            glass::prepare(native, marker);
-        }
     });
 }
 
@@ -70,6 +62,43 @@ pub(crate) fn windows_changed(app: &tauri::AppHandle) {
         tauri::ActivationPolicy::Regular
     } else {
         tauri::ActivationPolicy::Accessory
+    });
+    // A closed or hidden window's glass, a window of its own, goes with it.
+    let _ = app.run_on_main_thread(|| {
+        if let Some(marker) = objc2::MainThreadMarker::new() {
+            glass::prune(marker);
+        }
+    });
+}
+
+/// Statistics was resized: once its size has stayed put a moment, its glass
+/// is laid again at the new size (a glass window is made anew, never
+/// stretched, or it draws no blur).
+pub(crate) fn window_resized(window: &tauri::WebviewWindow) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LATEST: AtomicU64 = AtomicU64::new(0);
+    let this = LATEST.fetch_add(1, Ordering::SeqCst) + 1;
+    let held = window.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        if LATEST.load(Ordering::SeqCst) != this {
+            return;
+        }
+        let refit = held.clone();
+        let _ = held.run_on_main_thread(move || {
+            let (Some(marker), Ok(pointer)) = (objc2::MainThreadMarker::new(), refit.ns_window())
+            else {
+                return;
+            };
+            if pointer.is_null() {
+                return;
+            }
+            // SAFETY: the cloned window keeps its native window alive here.
+            glass::refit(
+                unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() },
+                marker,
+            );
+        });
     });
 }
 
@@ -126,8 +155,7 @@ pub(crate) fn window_ground(
             return;
         }
         // SAFETY: the cloned Tauri window keeps its native window alive for
-        // this main-thread call; only its opacity and its content view's
-        // subviews change.
+        // this main-thread call; only its opacity and its glass change.
         let native = unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() };
         native.setOpaque(!see_through);
         glass::set(native, glassed, dark, clear, marker);

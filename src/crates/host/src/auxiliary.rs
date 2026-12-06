@@ -177,8 +177,17 @@ pub(crate) fn show_statistics(app: &tauri::AppHandle) -> Result<(), String> {
             .min_inner_size(720.0, 560.0)
             .center();
             // Built hidden; shown below, on the screen under the pointer.
-            crate::appearance::build(app, shell::see_through(shell::toolbar_chrome(builder)))
-                .map_err(|error| format!("Could not create the Statistics window: {error}"))?
+            let window =
+                crate::appearance::build(app, shell::see_through(shell::toolbar_chrome(builder)))
+                    .map_err(|error| format!("Could not create the Statistics window: {error}"))?;
+            // Its glass, where it has one, follows its size.
+            let resized = window.clone();
+            window.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Resized(_)) {
+                    shell::window_resized(&resized);
+                }
+            });
+            window
         }
     };
     shell::window_opened(&window);

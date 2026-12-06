@@ -1,15 +1,16 @@
 /** The glass lab's words: Chinese for the owner, who tries it. The lab is a
- * test bench opened by AGENT_HUD_GLASS_LAB, never part of the app's own UI. */
+ * test bench under Settings → Experimental, never part of the app's own UI. */
 export const COPY = {
   title: "玻璃实验室", // l10n-ignore
   step1: "拖窗口标题栏，把它挪到文字多或壁纸花的地方。", // l10n-ignore
   step2:
-    "点下面的预设，一个一个比。背后糊成一片 = 有玻璃；字和边缘清清楚楚 = 没有模糊。", // l10n-ignore
-  step3: "不对的那个，再勾「隐藏网页自带的模糊层」，看会不会变好。", // l10n-ignore
-  step4: "告诉我哪几个糊、哪几个清楚。", // l10n-ignore
-  variants: "打开第二轮对照窗口（A–F）", // l10n-ignore
-  variantsHint:
-    "每个只比第 1 个多改一处，看哪个不糊了。点一下某个窗口让它成为当前窗口，看其他的会不会变实。", // l10n-ignore
+    "先选「玻璃放在哪」，再点预设。背后糊成一片 = 有玻璃；字和边缘清清楚楚 = 没有模糊。", // l10n-ignore
+  step3:
+    "选「单独一个玻璃窗口」时，拖窗口边缘改大小、换几个预设，看是不是一直糊。", // l10n-ignore
+  step4: "告诉我两种放法各自糊不糊。", // l10n-ignore
+  attach: "玻璃放在哪", // l10n-ignore
+  attachWindow: "单独一个玻璃窗口，垫在下面（新做法）", // l10n-ignore
+  attachInside: "窗口里面，网页下面（现在的做法）", // l10n-ignore
   hideWeb: "隐藏网页自带的模糊层", // l10n-ignore
   tune: "细调", // l10n-ignore
   glass: "玻璃", // l10n-ignore

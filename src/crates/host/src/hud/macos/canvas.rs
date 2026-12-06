@@ -45,7 +45,7 @@ pub(super) fn hold_page(native: &NSWindow, canvas: LogicalRect, content: Logical
     // The glass behind the page keeps its place on the page, and so on the
     // screen, when the window grows or shrinks round it.
     if moved != (0., 0.) {
-        super::glass_view::follow_page(&parent, moved.0, moved.1);
+        super::glass_view::follow_page(native);
     }
 }
 

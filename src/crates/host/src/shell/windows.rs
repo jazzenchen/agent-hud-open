@@ -85,6 +85,9 @@ pub(crate) fn glass_available() -> Option<&'static str> {
     Some("frosted")
 }
 
+/// Acrylic is the window's own and follows its size.
+pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {

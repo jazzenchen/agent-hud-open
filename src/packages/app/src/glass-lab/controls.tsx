@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { COPY } from "./copy";
 
 /** The glass lab's choices and its small controls. */
@@ -16,6 +16,8 @@ export type Options = {
   inset: number;
   opaque: boolean;
   hideWebBackdrops: boolean;
+  /** A Mac's: the glass "inside" the window, or a "window" of its own. */
+  attach: "inside" | "window";
 };
 
 export const KINDS = windows
@@ -162,3 +164,24 @@ export const PRESETS: [string, Partial<Options>, number][] = windows
       ],
       [COPY.presetNone, { kind: "none", opaque: false }, 0.3],
     ];
+
+/** The window's size, once it has stayed put for a quarter of a second. */
+export function useSettledSize() {
+  const [size, setSize] = useState("");
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => setSize(`${window.innerWidth}x${window.innerHeight}`),
+        250,
+      );
+    };
+    window.addEventListener("resize", settled);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", settled);
+    };
+  }, []);
+  return size;
+}

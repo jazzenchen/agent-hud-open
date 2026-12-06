@@ -12,18 +12,20 @@ use super::LabOptions;
 mod dump;
 
 const NAME: &str = "agent-hud-glass-lab";
+/// The lab's glass window's name, in the new way.
+const LAB_GLASS: &str = "lab";
 
 pub(super) fn apply(window: &tauri::WebviewWindow, options: LabOptions) -> Result<String, String> {
     let held = window.clone();
     let run = move || -> String {
-        let (Some(_), Ok(pointer)) = (MainThreadMarker::new(), held.ns_window()) else {
+        let (Some(marker), Ok(pointer)) = (MainThreadMarker::new(), held.ns_window()) else {
             return "no native window".into();
         };
         // SAFETY: the cloned window keeps its native window alive; every
         // view below is borrowed, never owned (see the HUD glass trial).
         unsafe {
             let native = &*pointer.cast::<NSWindow>();
-            lay(native, &options);
+            lay(native, &options, marker);
             native.invalidateShadow();
             dump::window(&*pointer.cast::<AnyObject>())
         }
@@ -47,7 +49,7 @@ unsafe fn named(view: &NSView) -> bool {
         .is_some_and(|identifier| identifier.to_string() == NAME)
 }
 
-unsafe fn lay(native: &NSWindow, options: &LabOptions) {
+unsafe fn lay(native: &NSWindow, options: &LabOptions, marker: MainThreadMarker) {
     native.setOpaque(options.opaque);
     let content: *mut NSView = msg_send![native, contentView];
     let Some(content) = content.as_ref() else {
@@ -64,6 +66,32 @@ unsafe fn lay(native: &NSWindow, options: &LabOptions) {
         }
     }
     hide_web_backdrops(content, options.hide_web_backdrops);
+    // The new way, as Statistics and the HUD lay it: a glass window of its
+    // own under the lab, made anew on every change (glass_window.rs).
+    if options.attach == "window" && options.kind == "glass" {
+        let frame = native.frame();
+        let inset = options.inset.max(0.);
+        let frame = NSRect::new(
+            objc2_foundation::NSPoint::new(frame.origin.x + inset, frame.origin.y + inset),
+            objc2_foundation::NSSize::new(
+                (frame.size.width - 2. * inset).max(1.),
+                (frame.size.height - 2. * inset).max(1.),
+            ),
+        );
+        crate::glass_window::lay(
+            native,
+            LAB_GLASS,
+            crate::glass_window::Glass {
+                frame,
+                radius: options.radius,
+                clear: options.style == 1,
+                dark: options.dark.unwrap_or(true),
+            },
+            marker,
+        );
+        return;
+    }
+    crate::glass_window::remove(native, LAB_GLASS);
     let class = match options.kind.as_str() {
         "glass" => glass_class,
         "visual" => visual_class,
@@ -177,73 +205,11 @@ pub(super) fn watch(app: &tauri::AppHandle) {
     });
 }
 
-/// Runs `change` on the lab glass of `window` on the main thread, and waits.
-fn on_glass(
-    window: &tauri::WebviewWindow,
-    change: impl FnOnce(&NSWindow, &NSView) + Send + 'static,
-) -> Result<(), String> {
-    let held = window.clone();
-    let run = move || {
-        let (Some(_), Ok(pointer)) = (MainThreadMarker::new(), held.ns_window()) else {
-            return;
-        };
-        // SAFETY: the cloned window keeps its native window alive; every
-        // view is borrowed, never owned.
-        unsafe {
-            let native = &*pointer.cast::<NSWindow>();
-            let content: *mut NSView = msg_send![native, contentView];
-            let Some(content) = content.as_ref() else {
-                return;
-            };
-            if let Some(glass) = content.subviews().iter().find(|view| named(view)) {
-                change(native, &glass);
-            }
+/// The lab closed: its glass window goes too.
+pub(super) fn closed(app: &tauri::AppHandle) {
+    let _ = app.run_on_main_thread(|| {
+        if let Some(marker) = MainThreadMarker::new() {
+            crate::glass_window::prune(marker);
         }
-    };
-    if MainThreadMarker::new().is_some() {
-        run();
-        return Ok(());
-    }
-    let (send, receive) = std::sync::mpsc::channel();
-    window
-        .run_on_main_thread(move || {
-            run();
-            let _ = send.send(());
-        })
-        .map_err(|e| e.to_string())?;
-    receive.recv().map_err(|e| e.to_string())
+    });
 }
-
-/// Comparison window D: the glass laid hidden, then shown.
-pub(super) fn glass_hidden(window: &tauri::WebviewWindow, hidden: bool) -> Result<(), String> {
-    on_glass(window, move |_, glass| glass.setHidden(hidden))
-}
-
-/// Comparison window E: the glass one point square, then as large as the
-/// window's content.
-pub(super) fn glass_size(window: &tauri::WebviewWindow, whole: bool) -> Result<(), String> {
-    on_glass(window, move |native, glass| {
-        // SAFETY: borrowed, never owned.
-        let content: *mut NSView = unsafe { msg_send![native, contentView] };
-        let frame = match (whole, unsafe { content.as_ref() }) {
-            (true, Some(content)) => content.bounds(),
-            _ => NSRect::new(
-                objc2_foundation::NSPoint::new(0., 0.),
-                objc2_foundation::NSSize::new(1., 1.),
-            ),
-        };
-        glass.setFrame(frame);
-    })
-}
-
-/// Comparison window C: the window ordered out and back in, as if shown
-/// afresh, once its glass is there.
-pub(super) fn reorder(window: &tauri::WebviewWindow) -> Result<(), String> {
-    on_glass(window, |native, _| {
-        native.orderOut(None);
-        native.orderFront(None);
-    })
-}
-
-/// The glass the comparison windows lay: Liquid Glass.
-pub(super) const COMPARED_GLASS: &str = "glass";

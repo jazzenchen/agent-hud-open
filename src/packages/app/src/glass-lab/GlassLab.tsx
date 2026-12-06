@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
  * page, the window, and the colour the page lays over the glass. */
 
 import {
+  useSettledSize,
   Check,
   PRESETS,
   KINDS,
@@ -30,7 +31,10 @@ export default function GlassLab() {
     inset: 0,
     opaque: false,
     hideWebBackdrops: false,
+    attach: "window",
   });
+  // A glass window of its own is made anew at each size the lab settles at.
+  const size = useSettledSize();
   const [pageDark, setPageDark] = useState(true);
   const [ground, setGround] = useState(0);
   const [cards, setCards] = useState(0.6);
@@ -66,7 +70,7 @@ export default function GlassLab() {
     return () => {
       stale = true;
     };
-  }, [options, tint]);
+  }, [options, tint, size]);
 
   const ink = pageDark ? "#fff" : "#111";
   const base = pageDark ? "0,0,0" : "245,245,247";
@@ -105,25 +109,37 @@ export default function GlassLab() {
           <li>{COPY.step3}</li>
           <li>{COPY.step4}</li>
         </ol>
-        <button
-          onClick={() =>
-            void invoke("open_glass_variants").catch((reason) =>
-              setError(String(reason)),
-            )
-          }
-          style={{
-            padding: "8px 10px",
-            borderRadius: 8,
-            border: "1px solid rgba(80,140,255,0.8)",
-            background: "rgba(80,140,255,0.35)",
-            color: "inherit",
-            font: "inherit",
-            fontWeight: 600,
-          }}
-        >
-          {COPY.variants}
-        </button>
-        <div style={{ opacity: 0.7, fontSize: 12 }}>{COPY.variantsHint}</div>
+        {!windows && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <strong>{COPY.attach}</strong>
+            {(
+              [
+                ["window", COPY.attachWindow],
+                ["inside", COPY.attachInside],
+              ] as const
+            ).map(([value, name]) => (
+              <button
+                key={value}
+                onClick={() => set("attach", value)}
+                style={{
+                  textAlign: "left",
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "1px solid rgba(80,140,255,0.6)",
+                  background:
+                    options.attach === value
+                      ? "rgba(80,140,255,0.5)"
+                      : "rgba(128,128,128,0.15)",
+                  color: "inherit",
+                  font: "inherit",
+                  fontWeight: options.attach === value ? 600 : 400,
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {PRESETS.map(([name, asked, laid]) => (
             <button

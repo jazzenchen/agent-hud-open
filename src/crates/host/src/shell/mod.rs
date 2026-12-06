@@ -11,6 +11,7 @@
 //!                             through, and lays the system's glass behind it with the glass switch on;
 //!                             answers whether the page lays the ground's colour itself
 //!                             (over glass, or where the native ground is clear or solid only)
+//!   window_resized(w)         Statistics was resized: its glass follows once the size settles
 //!   glass_available()         the glass this system draws: "liquid", "frosted" or none
 //!   pointer_monitor(app)      the screen under the pointer
 //!   system_languages()       the system's languages, before any setting is read
@@ -28,6 +29,6 @@ mod host;
 mod host;
 pub(crate) use host::{
     alert, clip_shortcut, glass_available, install, pointer_monitor, prepare, reopened,
-    see_through, system_languages, toolbar_chrome, window_ground, window_opened, windows_changed,
-    CLIP_SHORTCUT, SEE_THROUGH,
+    see_through, system_languages, toolbar_chrome, window_ground, window_opened, window_resized,
+    windows_changed, CLIP_SHORTCUT, SEE_THROUGH,
 };

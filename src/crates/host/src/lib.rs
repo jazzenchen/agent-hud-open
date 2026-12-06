@@ -17,6 +17,8 @@ mod deepseek_plugin;
 mod demo;
 pub mod extension;
 mod glass_lab;
+#[cfg(target_os = "macos")]
+mod glass_window;
 mod held;
 mod hud;
 mod inspect;
@@ -118,7 +120,6 @@ pub fn run_with_options(
                 appearance::glass_available,
                 glass_lab::glass_lab_apply,
                 glass_lab::open_glass_lab,
-                glass_lab::open_glass_variants,
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
                 claude_plugin::native_claude_plugin,
