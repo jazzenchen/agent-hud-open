@@ -1,10 +1,33 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { InspectTargets } from "@agent-hud/protocol";
-import { levelOf, levelsOf } from "../src/inspect/permission-levels.ts";
+import type { InspectTarget, InspectTargets } from "@agent-hud/protocol";
+import {
+  chosenLevel,
+  levelsFor,
+  pick,
+  stillOffered,
+} from "../src/inspect/permission-levels.ts";
 
 const targets = {
-  sessions: [],
+  sessions: [
+    {
+      id: "t1",
+      client: "codex",
+      permission: "auto",
+      permissions: [
+        { id: "full-access", name: "Full Access", neverAsks: true },
+        { id: "read-only", name: "Read Only" },
+        { id: "auto", name: "Auto" },
+      ],
+    },
+    {
+      id: "t2",
+      client: "kimi",
+      permission: null,
+      permissions: [{ id: "plan", name: "Plan" }],
+    },
+    { id: "t3", client: "claude", permission: null, permissions: [] },
+  ],
   starts: [
     {
       client: "claude",
@@ -20,20 +43,43 @@ const targets = {
   ],
 } as unknown as InspectTargets;
 
-test("modes that never ask come last, and a start without modes has none", () => {
+const fresh = { kind: "new", client: "claude", folder: "" } as const;
+const thread = { kind: "session", client: "codex", sessionId: "t1" } as const;
+
+test("modes that never ask come last; a place without modes has none", () => {
   assert.deepEqual(
-    levelsOf(targets, "claude").map((level) => level.id),
+    levelsFor(targets, fresh).map((level) => level.id),
     ["default", "plan", "auto"],
   );
-  assert.deepEqual(levelsOf(targets, "cursor"), []);
+  assert.deepEqual(
+    levelsFor(targets, thread).map((level) => level.id),
+    ["read-only", "auto", "full-access"],
+  );
+  assert.deepEqual(levelsFor(targets, { ...fresh, client: "cursor" }), []);
+  assert.deepEqual(
+    levelsFor(targets, { kind: "session", client: "claude", sessionId: "t3" }),
+    [],
+  );
 });
 
-test("a new session starts in the mode chosen, else the agent's default", () => {
-  const levels = levelsOf(targets, "claude");
-  const base = { kind: "new", client: "claude", folder: "" } as const;
-  assert.equal(levelOf(base, levels)?.id, "default");
-  assert.equal(levelOf({ ...base, permission: "plan" }, levels)?.id, "plan");
-  assert.equal(levelOf({ ...base, permission: "gone" }, levels)?.id, "default");
+test("the mode shown is the one picked, else the one it runs in now", () => {
+  assert.equal(chosenLevel(targets, fresh)?.id, "default");
+  assert.equal(
+    chosenLevel(targets, { ...fresh, permission: "plan" })?.id,
+    "plan",
+  );
+  assert.equal(chosenLevel(targets, thread)?.id, "auto");
+  // A session whose mode is not known shows none until one is picked.
+  const unknown = { kind: "session", client: "kimi", sessionId: "t2" } as const;
+  assert.equal(chosenLevel(targets, unknown), undefined);
+});
+
+test("a mode goes with the message only where it changes it", () => {
+  assert.equal(pick(targets, thread, "auto").permission, undefined);
+  assert.equal(pick(targets, thread, "read-only").permission, "read-only");
+  assert.equal(pick(targets, fresh, "default").permission, undefined);
+  const changed: InspectTarget = { ...thread, permission: "gone" };
+  assert.equal(stillOffered(changed, targets)?.permission, undefined);
 });
 
 test("a mode reads as the web page names it, by client first", async () => {

@@ -1,13 +1,15 @@
-/* A new session's permission mode, under the place it starts in: the
- * agent's own modes by its own names, its default chosen first; a mode that
- * never asks comes last, is never chosen for the person, and says so. Shown
- * only where the start takes a mode. */
+/* A session's permission mode, under the place a message goes to: a new
+ * session's, its agent's default chosen first; a running one's where its
+ * agent lets a message change it, its mode now chosen first. The agent's
+ * own modes, named as the web page names them; a mode that never asks comes
+ * last, is never chosen for the person, and says so. Shown only where there
+ * is a mode to choose. */
 import type { InspectTarget, InspectTargets } from "@agent-hud/protocol";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertInk } from "../tokens";
-import { levelOf, levelsOf } from "./permission-levels";
+import { chosenLevel, levelsFor, pick } from "./permission-levels";
 import { permissionName } from "./permission-names";
 
 export function PermissionPick({
@@ -24,10 +26,11 @@ export function PermissionPick({
   const t = useT();
   const { language } = useFormat();
   const ground = useGround(light);
-  if (target?.kind !== "new") return null;
-  const levels = levelsOf(targets, target.client);
+  if (!target) return null;
+  const levels = levelsFor(targets, target);
   if (!levels.length) return null;
-  const level = levelOf(target, levels);
+  // A session whose mode is not known keeps it until one is picked.
+  const level = chosenLevel(targets, target);
   const label = t("Permission mode");
   return (
     <div style={{ ...cardColumn(3), padding: "0 8px" }}>
@@ -45,7 +48,7 @@ export function PermissionPick({
           aria-label={label}
           value={level?.id ?? ""}
           onChange={(event) =>
-            choose({ ...target, permission: event.target.value })
+            choose(pick(targets, target, event.target.value))
           }
           style={{
             maxWidth: 230,
@@ -57,6 +60,7 @@ export function PermissionPick({
             fontSize: 11.5,
           }}
         >
+          {!level && <option value="">{t("Keep as it is")}</option>}
           {levels.map((one) => (
             <option key={one.id} value={one.id}>
               {one.neverAsks

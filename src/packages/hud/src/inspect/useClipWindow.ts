@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { stillOffered } from "./permission-levels";
 import type {
   InspectTarget,
   InspectTargets,
@@ -10,18 +11,6 @@ import type { InspectServices } from "../PanelContext";
 export interface ClipOutcome {
   sent: boolean;
   reason?: string | null;
-}
-
-/** `target` with a permission mode its start no longer offers left out:
- * it then starts in the agent's own default. */
-function stillOffered(target: InspectTarget | null, list: InspectTargets) {
-  if (target?.kind !== "new" || target.permission === undefined) return target;
-  const levels =
-    list.starts.find((start) => start.client === target.client)?.permissions ??
-    [];
-  if (levels.some((level) => level.id === target.permission)) return target;
-  const { permission: _gone, ...rest } = target;
-  return rest;
 }
 
 /** Whether `target` is still among the places `list` offers. */
@@ -143,6 +132,8 @@ export function useClipWindow(
       );
       setPicking(false);
     },
+    /** The same place with its permission mode changed. */
+    setMode: (next: InspectTarget) => setTarget(next),
     picking,
     /** Opens the list on the chosen place's client, or closes it. */
     togglePicking: () => {

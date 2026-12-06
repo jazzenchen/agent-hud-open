@@ -1827,5 +1827,6 @@
   "Replaces the browser connected now": "將取代目前連線的瀏覽器",
   "Permission mode": "權限模式",
   "{{mode}} (never asks)": "{{mode}}（不請求批准）",
-  "Never asks: it runs every command and edit on its own.": "不請求批准：所有指令和變更均由其自行執行。"
+  "Never asks: it runs every command and edit on its own.": "不請求批准：所有指令和變更均由其自行執行。",
+  "Keep as it is": "保持不變"
 }

@@ -80,7 +80,7 @@ export function TargetPicker({
         <PermissionPick
           target={target}
           targets={targets}
-          choose={panel.choose}
+          choose={panel.setMode}
           light={light}
         />
       )}

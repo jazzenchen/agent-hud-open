@@ -1827,5 +1827,6 @@
   "Replaces the browser connected now": "いま接続中のブラウザと入れ替わります",
   "Permission mode": "権限モード",
   "{{mode}} (never asks)": "{{mode}}（確認しません）",
-  "Never asks: it runs every command and edit on its own.": "確認しません：すべてのコマンドと変更を自分で実行します。"
+  "Never asks: it runs every command and edit on its own.": "確認しません：すべてのコマンドと変更を自分で実行します。",
+  "Keep as it is": "そのまま"
 }

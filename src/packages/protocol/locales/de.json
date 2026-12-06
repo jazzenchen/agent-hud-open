@@ -1861,5 +1861,6 @@
   "Replaces the browser connected now": "Ersetzt den jetzt verbundenen Browser",
   "Permission mode": "Berechtigungsmodus",
   "{{mode}} (never asks)": "{{mode}} (fragt nie)",
-  "Never asks: it runs every command and edit on its own.": "Fragt nie: führt jeden Befehl und jede Änderung selbst aus."
+  "Never asks: it runs every command and edit on its own.": "Fragt nie: führt jeden Befehl und jede Änderung selbst aus.",
+  "Keep as it is": "Unverändert lassen"
 }
