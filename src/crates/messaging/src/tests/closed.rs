@@ -5,7 +5,7 @@
 use super::*;
 use agent_hud_platform::delivery::{route, Route};
 
-const REASON: &str = "Antigravity is off until the user turns on a route to it in Agent HUD (Settings → Agents → Antigravity → Route), which explains its risks first.";
+const REASON: &str = "Antigravity is off until the user turns on a route to it in Agent HUD (Settings → Messages → Antigravity), which explains its risks first.";
 
 #[test]
 fn a_closed_client_says_why_and_takes_nothing_from_agents() {
@@ -260,7 +260,7 @@ fn an_agent_starts_no_kimi_session_and_still_sends_to_one() {
     );
     assert_eq!(
         started,
-        json!({"delivered": false, "reason": "Agent HUD starts Kimi Code sessions only once the user turns on Kimi Code's KAP server in Agent HUD (Settings → Agents → Kimi Code), which explains its risks first."})
+        json!({"delivered": false, "reason": "Agent HUD starts Kimi Code sessions only once the user turns on Kimi Code's KAP server in Agent HUD (Settings → Messages → Kimi Code), which explains its risks first."})
     );
     let waking = world
         .messaging

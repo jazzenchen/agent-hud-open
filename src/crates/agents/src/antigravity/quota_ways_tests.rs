@@ -66,7 +66,7 @@ fn a_way_whose_route_is_off_says_so() {
         .as_ref()
         .unwrap()
         .reason()
-        .contains("route to Antigravity turned on"));
+        .contains("language server turned on"));
     assert!(reading.quotas.is_empty());
     assert_eq!(way(&reading, "statusLine")["state"], "read");
     assert_eq!(way(&reading, "usage")["state"], "unread");

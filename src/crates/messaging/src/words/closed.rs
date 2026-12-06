@@ -13,15 +13,15 @@ pub fn closed(language: Language, why: Why, what: Use, which: &str) -> String {
             let words = match what {
                 Use::Wake => tr_in(
                     language,
-                    "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first. Messages still go in when a turn ends.",
+                    "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first. Messages still go in when a turn ends.",
                 ),
                 Use::Starts => tr_in(
                     language,
-                    "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.",
+                    "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.",
                 ),
                 _ => tr_in(
                     language,
-                    "{{client}} is off until the user turns on {{route}} in Agent HUD (Settings → Agents → {{client}}), which explains its risks first.",
+                    "{{client}} is off until the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.",
                 ),
             };
             let route = route.unwrap_or_default();
@@ -30,7 +30,7 @@ pub fn closed(language: Language, why: Why, what: Use, which: &str) -> String {
         Why::Off => return fill(
             &tr_in(
                 language,
-                "{{client}} is off until the user turns on a route to it in Agent HUD (Settings → Agents → {{client}} → Route), which explains its risks first.",
+                "{{client}} is off until the user turns on a route to it in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.",
             ),
             &[("client", &client(which))],
         ),
@@ -38,11 +38,11 @@ pub fn closed(language: Language, why: Why, what: Use, which: &str) -> String {
             let words = match what {
                 Use::Messages | Use::Wake => tr_in(
                     language,
-                    "Agent HUD can't send messages to {{client}}'s sessions through {{route}}, the route the user chose in Settings → Agents.",
+                    "Agent HUD can't send messages to {{client}}'s sessions through {{route}}, the route the user chose in Settings → Messages.",
                 ),
                 _ => tr_in(
                     language,
-                    "Agent HUD can't do this with {{client}} through {{route}}, the route the user chose in Settings → Agents.",
+                    "Agent HUD can't do this with {{client}} through {{route}}, the route the user chose in Settings → Messages.",
                 ),
             };
             return fill(

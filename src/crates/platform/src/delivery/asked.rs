@@ -87,10 +87,10 @@ pub(super) fn closed_notice(access: Access, rule: &Closed) -> String {
     let agent = rule.agent;
     match access.why(rule) {
         Why::Off => format!(
-            "This is off for {agent} until the person at this computer turns on a route to it in Agent HUD (Settings → Agents), which says first what the route risks"
+            "This is off for {agent} until the person at this computer turns on a route to it in Agent HUD (Settings → Messages), which says first what the route risks"
         ),
         Why::NotOn(route) => format!(
-            "{agent} does not have this through {}, the route the person turned on for it in Agent HUD (Settings → Agents)",
+            "{agent} does not have this through {}, the route the person turned on for it in Agent HUD (Settings → Messages)",
             (route.name)(agent_hud_core::l10n::Language::En)
         ),
         Why::Rule(Basis::Terms) => {

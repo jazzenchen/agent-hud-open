@@ -68,7 +68,7 @@ export function heldReason(code: string, client: string, t: Translate): string {
       );
     case "passLimit":
       return t(
-        "It would pass messages on more times than agents may (Settings → Agents).",
+        "It would pass messages on more times than agents may (Settings → Messages).",
       );
     case "hookFailed":
       return t(

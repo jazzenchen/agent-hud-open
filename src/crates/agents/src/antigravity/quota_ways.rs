@@ -50,7 +50,7 @@ pub(super) static USAGE: Way = Way {
 /// Why a way whose route is off reads nothing.
 fn route_off() -> Unread {
     Unread::Failed(tr!(
-        "This source needs its route to Antigravity turned on in Settings → Agents."
+        "This source needs Antigravity's language server turned on in Settings → Messages → Antigravity."
     ))
 }
 
@@ -64,7 +64,7 @@ fn status_line(host: &dyn Host) -> Result<Reading, Unread> {
     }
     if reading.account.is_none() {
         return Err(Unread::Failed(tr!(
-            "The Antigravity CLI's status line has reported no quota yet. Connect the Antigravity CLI in Settings → Agents and use agy in a terminal."
+            "The Antigravity CLI's status line has reported no quota yet. Connect the Antigravity CLI in Settings → Quota → Antigravity and use agy in a terminal."
         )));
     }
     Ok(reading)

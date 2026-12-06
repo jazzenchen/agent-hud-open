@@ -47,7 +47,7 @@ fn agent_hud_reads_only_the_status_line() {
     let mut windows = everything_there();
     windows.os = Os::Windows;
     let notice = super::read(&windows).unwrap().notice.unwrap();
-    assert!(notice.contains("turn on a route"), "{notice}");
+    assert!(notice.contains("language server"), "{notice}");
 
     // Reported: that account alone, and nothing else is asked or opened.
     let mut host = everything_there();

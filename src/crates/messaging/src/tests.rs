@@ -989,7 +989,7 @@ fn while_the_switch_is_off_every_call_is_refused_saying_where_to_turn_it_on() {
     assert!(answer["reason"]
         .as_str()
         .unwrap()
-        .contains("Settings → Agents"));
+        .contains("Settings → Messages"));
     assert!(world.codex.0.lock().unwrap().is_empty());
 }
 
