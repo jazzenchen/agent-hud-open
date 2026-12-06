@@ -1780,5 +1780,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} 里的 HUD 工具已被关闭。在你打开之前，Agent HUD 不会打开它们。",
   "Agent HUD's hooks are not running": "Agent HUD 的钩子没有在运行",
   "The hooks are not in its settings": "钩子不在它的设置里",
-  "Agent HUD has no plugin for this agent": "Agent HUD 没有这个智能体的插件"
+  "Agent HUD has no plugin for this agent": "Agent HUD 没有这个智能体的插件",
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Codex 开着时 Agent HUD 更新了，所以在那之后开着的 Codex 会话要等 Codex 重新启动它的工具才能发消息：开一个新的 Codex 会话，或重启 Codex。"
 }

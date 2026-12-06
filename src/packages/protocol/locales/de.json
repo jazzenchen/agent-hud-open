@@ -1814,5 +1814,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "Die HUD-Tools sind in {{name}} ausgeschaltet. Agent HUD lässt sie aus, bis du sie einschaltest.",
   "Agent HUD's hooks are not running": "Die Hooks von Agent HUD laufen nicht",
   "The hooks are not in its settings": "Die Hooks stehen nicht in seinen Einstellungen",
-  "Agent HUD has no plugin for this agent": "Agent HUD hat kein Plugin für diesen Agenten"
+  "Agent HUD has no plugin for this agent": "Agent HUD hat kein Plugin für diesen Agenten",
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Agent HUD wurde aktualisiert, während Codex geöffnet war. Seitdem offene Codex-Sitzungen können erst wieder Nachrichten senden, wenn Codex seine Tools neu startet: Starte eine neue Codex-Sitzung oder starte Codex neu."
 }

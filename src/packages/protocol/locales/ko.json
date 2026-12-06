@@ -1780,5 +1780,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}}에서 HUD 도구가 꺼져 있습니다. 직접 켜기 전까지 Agent HUD는 꺼 둔 채로 둡니다.",
   "Agent HUD's hooks are not running": "Agent HUD 훅이 실행되고 있지 않습니다",
   "The hooks are not in its settings": "훅이 설정에 없습니다",
-  "Agent HUD has no plugin for this agent": "Agent HUD에는 이 에이전트용 플러그인이 없습니다"
+  "Agent HUD has no plugin for this agent": "Agent HUD에는 이 에이전트용 플러그인이 없습니다",
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Codex가 열려 있는 동안 Agent HUD가 업데이트되어, 그때부터 열려 있는 Codex 세션은 Codex가 도구를 다시 시작할 때까지 메시지를 보낼 수 없습니다. 새 Codex 세션을 시작하거나 Codex를 재시작하세요."
 }

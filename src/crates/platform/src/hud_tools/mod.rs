@@ -296,6 +296,28 @@ impl Client {
     }
 }
 
+/// Whether Codex runs without Agent HUD's tools, as after Agent HUD was
+/// replaced on Windows: the installer stops the tool servers Codex started
+/// (`Agent HUD.exe --mcp`), since they hold the file it replaces, and Codex
+/// starts them again only for a new session. Codex's server runs and no tool
+/// server of Codex's does. Elsewhere they keep running across an update.
+pub fn codex_tools_cut() -> bool {
+    if crate::os::OS != agent_hud_agents::Os::Windows {
+        return false;
+    }
+    let Ok(processes) = crate::os::processes() else {
+        return false;
+    };
+    let codex = processes.iter().any(|process| {
+        let name = process.executable.to_ascii_lowercase();
+        name.ends_with("codex.exe") && process.command.contains("app-server")
+    });
+    let relay = processes.iter().any(|process| {
+        process.command.contains("--mcp") && process.command.contains("--client=codex")
+    });
+    codex && !relay
+}
+
 /// Points Agent HUD's entry in Codex's `config.toml` (`file`) at `executable`
 /// with Codex's own arguments, changing only its command and args. Returns
 /// whether the file changed; an error when it lists no entry Agent HUD can

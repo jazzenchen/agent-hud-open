@@ -37,6 +37,9 @@ enum Outcome {
     Off(String),
     /// It is not there, and why.
     Failed(String),
+    /// In place, but sessions running now cannot use it, and why: nothing
+    /// here fixes that.
+    Cut(String),
 }
 
 impl Outcome {
@@ -54,9 +57,10 @@ impl Outcome {
             Self::Older(note) => ("older", Some(note), Some("update")),
             Self::Off(note) => ("off", Some(note), Some("enable")),
             Self::Failed(error) => ("failed", Some(error), Some("install")),
+            Self::Cut(note) => ("cut", Some(note), None),
         };
         // What running sessions need to take it, once it went in or changed.
-        let after = (state != "there").then(|| after(brand.id, fitting));
+        let after = (!matches!(state, "there" | "cut")).then(|| after(brand.id, fitting));
         json!({"brand": brand.id, "name": brand.name, "fitting": fitting,
             "state": state, "note": note, "fix": fix, "after": after})
     }
@@ -141,16 +145,18 @@ fn check(app: &tauri::AppHandle) -> Value {
 }
 
 /// For each brand with something off, the one row its page shows, with the
-/// one button: turned off first, then older, then failed.
+/// one button: turned off first, then older, then failed; last a note
+/// that running sessions cannot use one, which has no button.
 fn summary(rows: &[Value]) -> Vec<Value> {
     let mut brands: Vec<Value> = Vec::new();
     let rank = |state: &Value| match state.as_str() {
         Some("off") => 0,
         Some("older") => 1,
         Some("failed") => 2,
-        _ => 3,
+        Some("cut") => 3,
+        _ => 4,
     };
-    for row in rows.iter().filter(|row| rank(&row["state"]) < 3) {
+    for row in rows.iter().filter(|row| rank(&row["state"]) < 4) {
         match brands.iter_mut().find(|kept| kept["brand"] == row["brand"]) {
             Some(kept) if rank(&row["state"]) < rank(&kept["state"]) => *kept = row.clone(),
             Some(_) => {}
@@ -216,7 +222,14 @@ fn tools(app: &tauri::AppHandle, brand: &brand::Brand) -> Outcome {
             name = brand.name
         ));
     }
-    Outcome::of(super::mcp_clients::ensure(app, brand.id))
+    let outcome = Outcome::of(super::mcp_clients::ensure(app, brand.id));
+    if brand.id == "codex"
+        && matches!(outcome, Outcome::There)
+        && agent_hud_runtime::hud_tools::codex_tools_cut()
+    {
+        return Outcome::Cut(tr!("Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex."));
+    }
+    outcome
 }
 
 /// Runs the fix a row offers (`fix`) for one fitting of one brand, as the

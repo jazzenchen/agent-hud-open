@@ -1814,5 +1814,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} içinde HUD araçları kapalı. Siz açana kadar Agent HUD onları kapalı bırakır.",
   "Agent HUD's hooks are not running": "Agent HUD kancaları çalışmıyor",
   "The hooks are not in its settings": "Kancalar onun ayarlarında yok",
-  "Agent HUD has no plugin for this agent": "Agent HUD'ın bu ajan için eklentisi yok"
+  "Agent HUD has no plugin for this agent": "Agent HUD'ın bu ajan için eklentisi yok",
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Agent HUD, Codex açıkken güncellendi; o zamandan beri açık olan Codex oturumları, Codex araçlarını yeniden başlatana kadar mesaj gönderemez: yeni bir Codex oturumu başlatın veya Codex'i yeniden başlatın."
 }

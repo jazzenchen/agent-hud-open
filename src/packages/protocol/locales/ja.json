@@ -1780,5 +1780,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} で HUD ツールがオフになっています。オンにするまで Agent HUD はオフのままにします。",
   "Agent HUD's hooks are not running": "Agent HUD のフックが動作していません",
   "The hooks are not in its settings": "フックがその設定にありません",
-  "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません"
+  "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません",
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Codex を開いたまま Agent HUD が更新されたため、それ以降開いている Codex セッションは Codex がツールを再起動するまでメッセージを送れません。新しい Codex セッションを始めるか、Codex を再起動してください。"
 }
