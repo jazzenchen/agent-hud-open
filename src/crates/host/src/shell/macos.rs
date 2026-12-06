@@ -95,16 +95,20 @@ pub(crate) fn see_through<'a>(
 /// A window's ground lets the desktop through, or not. AppKit composes a
 /// window it is told is opaque without what lies behind it, whatever alpha
 /// its pixels carry (only a screenshot, composed again from the pixels,
-/// shows them see-through), so the window is told, as the HUD's is. Where
-/// the system has Liquid Glass (macOS 26 and later) the glass goes behind
-/// the page. Answers whether the glass is there, so the page lays its
-/// ground's colour over it; without it the native ground carries the colour.
+/// shows them see-through), so the window is told, as the HUD's is. With
+/// Clear glass on, where the system has Liquid Glass (macOS 26 and later),
+/// the clear glass goes behind the page. Answers whether the glass is there,
+/// so the page lays its ground's colour over it; without it the native
+/// ground carries the colour.
 pub(crate) fn window_ground(
     window: &tauri::WebviewWindow,
     see_through: bool,
     dark: bool,
     clear: bool,
 ) -> bool {
+    // Glass only with Clear glass on; without it the window is simply
+    // see-through, its ground as solid as the transparency leaves it.
+    let glassed = see_through && clear;
     let held = window.clone();
     let lay = move || {
         let (Some(marker), Ok(pointer)) = (objc2::MainThreadMarker::new(), held.ns_window()) else {
@@ -118,7 +122,7 @@ pub(crate) fn window_ground(
         // subviews change.
         let native = unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() };
         native.setOpaque(!see_through);
-        glass::set(native, see_through, dark, clear, marker);
+        glass::set(native, glassed, dark, clear, marker);
         native.invalidateShadow();
     };
     if objc2::MainThreadMarker::new().is_some() {
@@ -126,7 +130,7 @@ pub(crate) fn window_ground(
     } else if let Err(error) = window.run_on_main_thread(lay) {
         eprintln!("Agent HUD window ground: {error}");
     }
-    see_through && glass::available()
+    glassed && glass::available()
 }
 
 /// Whether this Mac has Liquid Glass (macOS 26 and later), for Settings to

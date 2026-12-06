@@ -110,13 +110,17 @@ export function DockEnds({
   // own, as black as the notch it stands by.
   const apart = notch && !config.mergesBubbles;
   // The ends stand on the dock's ground and read their greys from it; on a
-  // Simple dock each end has glass of its own behind it, once still.
+  // Simple dock with Clear glass each end has glass of its own behind it,
+  // once still.
   const ground = dockGround(config, rowDark && apart ? false : light);
   const fill = rowDark && apart ? "#000" : ground.fill;
   const { outline } = ground;
   const services = usePanelServices();
   const see = dockTransparency(config);
-  const lay = config.mode === "simple" && see > 0 ? services?.glass : undefined;
+  const lay =
+    config.mode === "simple" && see > 0 && config.clearGlass
+      ? services?.glass
+      : undefined;
   return (
     <HUDGroundProvider look={{ solidTransparency: dockTransparency(config) }}>
       <AnimatePresence>

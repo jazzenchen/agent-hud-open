@@ -102,12 +102,16 @@ export function HUDExpandedSurface({
       ? outsideSimplePanel(strip, edge, metricsRadius)
       : undefined;
 
-  // Where the system has glass and the look lets the desktop through, the
-  // panel opens solid and, once still, the glass goes behind it and its
-  // ground fades to the look's transparency; it is solid again the moment it
-  // moves or closes, as the glass cannot follow its tweens.
+  // With Clear glass on, where the system has glass and the look lets the
+  // desktop through, the panel opens solid and, once still, the glass goes
+  // behind it and its ground fades to the look's transparency; it is solid
+  // again the moment it moves or closes, as the glass cannot follow its
+  // tweens. Without Clear glass the panel is simply see-through.
   const services = usePanelServices();
-  const lay = config.solidTransparency > 0 ? services?.glass : undefined;
+  const lay =
+    config.solidTransparency > 0 && config.clearGlass
+      ? services?.glass
+      : undefined;
   const surface = useRef<HTMLDivElement>(null);
   const cardRadius = Math.min(
     peek ? (simplePeek ? targetSize.height / 2 : 14) : 22,
