@@ -23,6 +23,7 @@ export const HELD_CODES = [
   "queued",
   "taken",
   "notSent",
+  "notChosen",
 ] as const;
 
 /** The words for `code`; `client` is the recipient's name as people know it. */
@@ -88,6 +89,11 @@ export function heldReason(code: string, client: string, t: Translate): string {
     case "taken":
       return t(
         "The session had already taken this message, so it can't be cancelled.",
+      );
+    case "notChosen":
+      return t(
+        "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.",
+        named,
       );
     default:
       return t("It wasn't delivered.");

@@ -62,7 +62,7 @@ const builtInPages = (
     label: t("Quota"),
     icon: Gauge,
     color: "#34c759",
-    description: t("Where each agent's quota is read, and what the HUD shows."),
+    description: t("Where each agent's quota is read from."),
     group: "agents",
   },
   {

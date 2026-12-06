@@ -1744,7 +1744,7 @@
   "Launch check: everything Agent HUD adds to your agents is in place.": "Verificação ao iniciar: tudo o que o Agent HUD adiciona aos seus agentes está no lugar.",
   "Messages between agents": "Mensagens entre agentes",
   "Approvals, messages and each agent's engines.": "Aprovações, mensagens e os motores de cada agente.",
-  "Where each agent's quota is read, and what the HUD shows.": "De onde a cota de cada agente é lida e o que o HUD mostra.",
+  "Where each agent's quota is read from.": "De onde a cota de cada agente é lida.",
   "Messages between agents were off before this update and are still off.": "As mensagens entre agentes estavam desativadas antes desta atualização e continuam assim.",
   "Let other agents message Claude": "Permitir que outros agentes enviem mensagens ao Claude",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Os termos da Anthropic limitam o uso automatizado de uma assinatura, enquanto a documentação de plugins do Claude Code descreve isso. Não está definido se é permitido.",
@@ -1846,5 +1846,6 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Só você pode fazer isso, pela janela do Agent HUD; outros agentes não.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "As ferramentas do HUD foram removidas do {{name}}. O Agent HUD não as coloca de volta até você adicioná-las de novo.",
   "Removed": "Removido",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "O Agent HUD usa só a linha de comando. As mensagens entram pela fila do Codex; se o app do Codex estiver com a conversa aberta, é ele que as executa."
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "O Agent HUD usa só a linha de comando. As mensagens entram pela fila do Codex; se o app do Codex estiver com a conversa aberta, é ele que as executa.",
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "O motor escolhido para {{client}} em Ajustes → Mensagens não pode receber mensagens nesta sessão."
 }
