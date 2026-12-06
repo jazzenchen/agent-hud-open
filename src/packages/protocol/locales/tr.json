@@ -1786,7 +1786,6 @@
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Bu Antigravity oturumu komut satırına (agy) ait; o yalnızca Agent HUD’un başlattığı oturumlarda mesaj alır.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Her ajanın kendi sayfası var: buradan açıp kapatın ve Agent HUD'un onunla ilgili ne bulduğunu görün.",
   "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code'da Agent HUD eklentisi kapalı, bu yüzden Claude Code oturumlarına giden mesajlar ulaşmıyor. Claude Code'un eklentilerinden açın.",
-  "Version {{version}}": "Sürüm {{version}}",
   "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Zaten çalışan Claude Code oturumları, içlerinde /reload-plugins çalıştırdığınızda ya da onları yeniden başlattığınızda kullanır.",
   "Not on this system": "Bu sistemde yok",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}}, Agent HUD'un bunun için kullanabileceği bir yol sunmuyor.",
@@ -1798,7 +1797,6 @@
   "Desktop app only": "Yalnızca masaüstü uygulaması",
   "IDE only": "Yalnızca IDE",
   "Command line only": "Yalnızca komut satırı",
-  "{{version}} installed; this build has {{shipped}}": "{{version}} yüklü; bu sürümde {{shipped}} var",
   "In place": "Kurulu",
   "Missing": "Eksik",
   "Older version": "Eski sürüm",
@@ -1815,5 +1813,7 @@
   "Agent HUD's hooks are not running": "Agent HUD kancaları çalışmıyor",
   "The hooks are not in its settings": "Kancalar onun ayarlarında yok",
   "Agent HUD has no plugin for this agent": "Agent HUD'ın bu ajan için eklentisi yok",
-  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Agent HUD, Codex açıkken güncellendi; o zamandan beri açık olan Codex oturumları, Codex araçlarını yeniden başlatana kadar mesaj gönderemez: yeni bir Codex oturumu başlatın veya Codex'i yeniden başlatın."
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Agent HUD, Codex açıkken güncellendi; o zamandan beri açık olan Codex oturumları, Codex araçlarını yeniden başlatana kadar mesaj gönderemez: yeni bir Codex oturumu başlatın veya Codex'i yeniden başlatın.",
+  "Launch check: {{what}}": "Açılış denetimi: {{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD yalnızca bu motoru kullanır. Onun yapamadığı başka bir yolla yapılmaz."
 }

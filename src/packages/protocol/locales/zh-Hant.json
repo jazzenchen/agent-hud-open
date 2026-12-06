@@ -1752,7 +1752,6 @@
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "這個 Antigravity 工作階段屬於它的命令列（agy），命令列只在 Agent HUD 啟動的工作階段裡接收訊息。",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "每個智慧體有自己的頁面：在這裡開關它，查看 Agent HUD 找到了它的哪些部分。",
   "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code 裡 Agent HUD 的外掛被關掉了，所以傳給 Claude Code 工作階段的訊息送不到。請在 Claude Code 的外掛裡打開它。",
-  "Version {{version}}": "版本 {{version}}",
   "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "已在執行的 Claude Code 工作階段，要在工作階段裡執行一次 /reload-plugins 或重新啟動才會用上。",
   "Not on this system": "這個系統上沒有",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} 沒有 Agent HUD 能用來做這件事的途徑。",
@@ -1764,7 +1763,6 @@
   "Desktop app only": "只用桌面版",
   "IDE only": "只用 IDE",
   "Command line only": "只用命令列",
-  "{{version}} installed; this build has {{shipped}}": "已裝 {{version}}，這一版是 {{shipped}}",
   "In place": "已裝好",
   "Missing": "缺少",
   "Older version": "版本較舊",
@@ -1781,5 +1779,7 @@
   "Agent HUD's hooks are not running": "Agent HUD 的掛鉤沒有在執行",
   "The hooks are not in its settings": "掛鉤不在它的設定裡",
   "Agent HUD has no plugin for this agent": "Agent HUD 沒有這個智慧體的外掛",
-  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Codex 開著時 Agent HUD 更新了，所以在那之後開著的 Codex 工作階段要等 Codex 重新啟動它的工具才能傳訊息：開一個新的 Codex 工作階段，或重新啟動 Codex。"
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "Codex 開著時 Agent HUD 更新了，所以在那之後開著的 Codex 工作階段要等 Codex 重新啟動它的工具才能傳訊息：開一個新的 Codex 工作階段，或重新啟動 Codex。",
+  "Launch check: {{what}}": "啟動檢查：{{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用這個引擎。它做不到的事，不會換別的方式去做。"
 }

@@ -1786,7 +1786,6 @@
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Esta sessão do Antigravity pertence à linha de comando (agy), que só aceita mensagens em sessões iniciadas pelo Agent HUD.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Cada agente tem sua própria página: ative ou desative aqui e veja o que o Agent HUD encontrou dele.",
   "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "O Claude Code está com o plugin do Agent HUD desativado, então as mensagens para as sessões do Claude Code não chegam. Ative-o nos plugins do Claude Code.",
-  "Version {{version}}": "Versão {{version}}",
   "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Sessões do Claude Code já abertas passam a usá-lo quando você executa /reload-plugins nelas ou as inicia de novo.",
   "Not on this system": "Não disponível neste sistema",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} não oferece um caminho para isso que o Agent HUD possa usar.",
@@ -1798,7 +1797,6 @@
   "Desktop app only": "Só o app de desktop",
   "IDE only": "Só o IDE",
   "Command line only": "Só a linha de comando",
-  "{{version}} installed; this build has {{shipped}}": "{{version}} instalada; esta versão traz a {{shipped}}",
   "In place": "Instalado",
   "Missing": "Ausente",
   "Older version": "Versão anterior",
@@ -1815,5 +1813,7 @@
   "Agent HUD's hooks are not running": "Os hooks do Agent HUD não estão em execução",
   "The hooks are not in its settings": "Os hooks não estão nas configurações dele",
   "Agent HUD has no plugin for this agent": "O Agent HUD não tem plugin para este agente",
-  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "O Agent HUD foi atualizado com o Codex aberto, então as sessões do Codex abertas desde então não conseguem enviar mensagens até o Codex iniciar suas ferramentas de novo: abra uma nova sessão do Codex ou reinicie o Codex."
+  "Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex.": "O Agent HUD foi atualizado com o Codex aberto, então as sessões do Codex abertas desde então não conseguem enviar mensagens até o Codex iniciar suas ferramentas de novo: abra uma nova sessão do Codex ou reinicie o Codex.",
+  "Launch check: {{what}}": "Verificação ao iniciar: {{what}}",
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "O Agent HUD usa só este motor. O que ele não puder fazer não é feito de outro jeito."
 }

@@ -109,14 +109,28 @@ export interface BrandRow {
 }
 /** What the check at launch found of each brand's fittings
  * (`native_launch_check`). */
+export type LaunchFix = "install" | "update" | "enable";
+/** One thing Agent HUD puts into a brand, as the check found it. */
+export interface LaunchCheckRow {
+  brand: string;
+  name: string;
+  fitting: BrandFitting;
+  /** It was there, it went in now, it is from an older version, the
+   * person turned it off, or it could not go in; `note` says why, in a
+   * sentence, for the last three. */
+  state: "there" | "added" | "older" | "off" | "failed" | "cut";
+  note: string | null;
+  /** The one thing that sets it right; null where nothing does. */
+  fix: LaunchFix | null;
+  /** What running sessions need once it is set right. */
+  after: string | null;
+}
 export interface LaunchCheck {
   at: string;
-  rows: {
-    brand: string;
-    name: string;
-    fitting: BrandFitting;
-    /** It was there, it went in now, or it is not there (`note` says why). */
-    state: "there" | "added" | "failed";
-    note: string | null;
-  }[];
+  rows: LaunchCheckRow[];
+  /** The one row each brand with something wrong shows on its page:
+   * turned off before older before failed. */
+  brands?: LaunchCheckRow[];
+  /** After a fix: what running sessions need now. */
+  after?: string;
 }

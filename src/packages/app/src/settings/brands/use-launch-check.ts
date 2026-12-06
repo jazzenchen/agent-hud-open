@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import type { LaunchCheck } from "@agent-hud/protocol";
+import type { BrandFitting, LaunchCheck, LaunchFix } from "@agent-hud/protocol";
 
 /** The check at launch (`native_launch_check`): what Agent HUD puts into
  * each agent, and whether it is there. Null while the first check runs and
@@ -35,5 +35,21 @@ export function useLaunchCheck() {
       setRunning(false);
     }
   }, []);
-  return { check, running, again };
+  /** Sets one thing right, checks again, and says what running sessions
+   * need now. */
+  const fix = useCallback(
+    async (brand: string, fitting: BrandFitting, what: LaunchFix) => {
+      if (!isTauri()) return null;
+      const next = await invoke<LaunchCheck | null>("native_launch_check", {
+        action: "fix",
+        brand,
+        fitting,
+        fix: what,
+      });
+      setCheck(next);
+      return next?.after ?? null;
+    },
+    [],
+  );
+  return { check, running, again, fix };
 }

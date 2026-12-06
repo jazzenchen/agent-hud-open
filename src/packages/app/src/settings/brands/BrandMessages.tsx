@@ -8,6 +8,7 @@ import type {
   NativeMethod,
   Snapshot,
 } from "@agent-hud/protocol";
+import type { ComponentProps } from "react";
 import type { Translate } from "@agent-hud/ui/format";
 import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
@@ -39,6 +40,7 @@ export function BrandMessages({
   snapshot,
   row,
   check,
+  fix,
   action,
   reload,
 }: {
@@ -46,6 +48,7 @@ export function BrandMessages({
   snapshot: Snapshot;
   row: BrandRow;
   check: LaunchCheck | null;
+  fix: ComponentProps<typeof BrandFittings>["fix"];
   action: (
     method: NativeMethod,
     params?: Record<string, unknown>,
@@ -77,12 +80,19 @@ export function BrandMessages({
     <>
       {error && <Notice tone="error">{error}</Notice>}
       <BrandAbilities t={t} row={row} />
-      <BrandFittings t={t} row={row} check={check} />
+      <BrandFittings t={t} row={row} check={check} fix={fix} />
       {row.here && row.acp && !row.acp.ready && (
         <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
       )}
       <Section
         title={t("Engines")}
+        footer={
+          choices.length > 0 && choice !== "smart"
+            ? t(
+                "Agent HUD uses only this engine. What it cannot do is not done another way.",
+              )
+            : undefined
+        }
         action={
           choices.length > 0 && (
             <Segments
