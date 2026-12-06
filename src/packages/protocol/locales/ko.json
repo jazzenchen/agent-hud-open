@@ -1754,5 +1754,13 @@
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}}의 약관은 자동화된 사용이나 제3자를 통한 사용을 제한하며, 이것이 그에 해당할 수 있습니다.",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "이 Antigravity 세션은 명령줄(agy)의 세션이며, Agent HUD가 시작한 세션에서만 메시지를 받습니다.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "에이전트마다 페이지가 있습니다. 여기서 켜고 끄며, Agent HUD가 찾은 내용을 볼 수 있습니다.",
-  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code에서 Agent HUD 플러그인이 꺼져 있어 Claude Code 세션으로 메시지가 전달되지 않습니다. Claude Code의 플러그인에서 켜 주세요."
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code에서 Agent HUD 플러그인이 꺼져 있어 Claude Code 세션으로 메시지가 전달되지 않습니다. Claude Code의 플러그인에서 켜 주세요.",
+  "Version {{version}}, turned off in Claude Code": "버전 {{version}}, Claude Code에서 꺼짐",
+  "Version {{version}}; this release brings {{shipped}}": "버전 {{version}}; 이번 릴리스에는 {{shipped}} 포함",
+  "Version {{version}}, not turned on": "버전 {{version}}, 켜지지 않음",
+  "Version {{version}}": "버전 {{version}}",
+  "Install plugin": "플러그인 설치",
+  "Update plugin": "플러그인 업데이트",
+  "Enable plugin": "플러그인 켜기",
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "이미 실행 중인 Claude Code 세션은 세션에서 /reload-plugins를 실행하거나 다시 시작하면 사용합니다."
 }

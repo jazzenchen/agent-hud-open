@@ -1754,5 +1754,13 @@
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} の規約は自動化された利用や第三者による利用を制限しており、これが該当する可能性があります。",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "この Antigravity セッションはコマンドライン (agy) のもので、Agent HUD が開始したセッションでしかメッセージを受け取りません。",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "エージェントごとにページがあります。ここでオン・オフを切り替え、Agent HUD が検出した内容を確認できます。",
-  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code で Agent HUD のプラグインがオフになっているため、Claude Code のセッションへのメッセージが届きません。Claude Code のプラグインでオンにしてください。"
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code で Agent HUD のプラグインがオフになっているため、Claude Code のセッションへのメッセージが届きません。Claude Code のプラグインでオンにしてください。",
+  "Version {{version}}, turned off in Claude Code": "バージョン {{version}}、Claude Code でオフ",
+  "Version {{version}}; this release brings {{shipped}}": "バージョン {{version}}（このリリースには {{shipped}} が付属）",
+  "Version {{version}}, not turned on": "バージョン {{version}}、オンになっていません",
+  "Version {{version}}": "バージョン {{version}}",
+  "Install plugin": "プラグインをインストール",
+  "Update plugin": "プラグインを更新",
+  "Enable plugin": "プラグインを有効にする",
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "実行中の Claude Code セッションでは、セッション内で /reload-plugins を実行するか、セッションを開き直すと使われます。"
 }

@@ -21,6 +21,7 @@ import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, ToggleRow } from "../SettingsControls";
 import { Footnote, Notice, Row, Section } from "../SettingsPrimitives";
+import { ClaudePlugin } from "./ClaudePlugin";
 import { failedFittings } from "./MessagesPage";
 
 const ALL = "all";
@@ -154,6 +155,7 @@ export function BrandMessages({
           />
         ))}
       </Section>
+      {row.id === "claude" && row.here && <ClaudePlugin t={t} />}
       {(row.switches.length > 0 || row.agents) && (
         <Section>
           {[...row.switches, ...(row.agents ? [row.agents] : [])].map((one) => (

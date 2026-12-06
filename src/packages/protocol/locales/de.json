@@ -1788,5 +1788,13 @@
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "Die Bedingungen von {{name}} schränken automatisierte Nutzung und Nutzung durch Dritte ein; das hier könnte darunter fallen.",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Diese Antigravity-Sitzung gehört zu seiner Kommandozeile (agy), die Nachrichten nur in Sitzungen annimmt, die Agent HUD gestartet hat.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Jeder Agent hat eine eigene Seite: Hier schalten Sie ihn ein oder aus und sehen, was Agent HUD von ihm gefunden hat.",
-  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code hat das Plugin von Agent HUD ausgeschaltet, daher kommen Nachrichten an Claude-Code-Sitzungen nicht an. Schalte es in den Plugins von Claude Code ein."
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code hat das Plugin von Agent HUD ausgeschaltet, daher kommen Nachrichten an Claude-Code-Sitzungen nicht an. Schalte es in den Plugins von Claude Code ein.",
+  "Version {{version}}, turned off in Claude Code": "Version {{version}}, in Claude Code ausgeschaltet",
+  "Version {{version}}; this release brings {{shipped}}": "Version {{version}}; diese Version bringt {{shipped}} mit",
+  "Version {{version}}, not turned on": "Version {{version}}, nicht eingeschaltet",
+  "Version {{version}}": "Version {{version}}",
+  "Install plugin": "Plug-in installieren",
+  "Update plugin": "Plug-in aktualisieren",
+  "Enable plugin": "Plug-in einschalten",
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Bereits laufende Claude-Code-Sitzungen nutzen es, sobald Sie darin /reload-plugins ausführen oder sie neu starten."
 }

@@ -1788,5 +1788,13 @@
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} koşulları otomatik kullanımı ve üçüncü taraf kullanımını sınırlıyor; bu da öyle sayılabilir.",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Bu Antigravity oturumu komut satırına (agy) ait; o yalnızca Agent HUD’un başlattığı oturumlarda mesaj alır.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Her ajanın kendi sayfası var: buradan açıp kapatın ve Agent HUD'un onunla ilgili ne bulduğunu görün.",
-  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code'da Agent HUD eklentisi kapalı, bu yüzden Claude Code oturumlarına giden mesajlar ulaşmıyor. Claude Code'un eklentilerinden açın."
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code'da Agent HUD eklentisi kapalı, bu yüzden Claude Code oturumlarına giden mesajlar ulaşmıyor. Claude Code'un eklentilerinden açın.",
+  "Version {{version}}, turned off in Claude Code": "Sürüm {{version}}, Claude Code'da kapalı",
+  "Version {{version}}; this release brings {{shipped}}": "Sürüm {{version}}; bu sürüm {{shipped}} ile geliyor",
+  "Version {{version}}, not turned on": "Sürüm {{version}}, açık değil",
+  "Version {{version}}": "Sürüm {{version}}",
+  "Install plugin": "Eklentiyi yükle",
+  "Update plugin": "Eklentiyi güncelle",
+  "Enable plugin": "Eklentiyi etkinleştir",
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Zaten çalışan Claude Code oturumları, içlerinde /reload-plugins çalıştırdığınızda ya da onları yeniden başlattığınızda kullanır."
 }

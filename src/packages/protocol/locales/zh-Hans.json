@@ -1754,5 +1754,13 @@
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "{{name}} 的条款限制自动化或第三方使用，这样做可能算在其中。",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "这个 Antigravity 会话属于它的命令行（agy），命令行只在 Agent HUD 启动的会话里接收消息。",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "每个智能体有自己的页面：在这里开关它，查看 Agent HUD 找到了它的哪些部分。",
-  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code 里 Agent HUD 的插件被关掉了，所以发给 Claude Code 会话的消息送不到。请在 Claude Code 的插件里打开它。"
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code 里 Agent HUD 的插件被关掉了，所以发给 Claude Code 会话的消息送不到。请在 Claude Code 的插件里打开它。",
+  "Version {{version}}, turned off in Claude Code": "版本 {{version}}，已在 Claude Code 中关闭",
+  "Version {{version}}; this release brings {{shipped}}": "版本 {{version}}；这一版附带 {{shipped}}",
+  "Version {{version}}, not turned on": "版本 {{version}}，未启用",
+  "Version {{version}}": "版本 {{version}}",
+  "Install plugin": "安装插件",
+  "Update plugin": "更新插件",
+  "Enable plugin": "启用插件",
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "已在运行的 Claude Code 会话，要在会话里执行一次 /reload-plugins 或重启会话才会用上。"
 }

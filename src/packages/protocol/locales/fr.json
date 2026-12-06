@@ -1788,5 +1788,13 @@
   "{{name}}'s terms limit automated or third-party use, and this may count as that.": "Les conditions de {{name}} limitent l’usage automatisé ou par des tiers, et ceci pourrait en relever.",
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Cette session Antigravity appartient à sa ligne de commande (agy), qui n’accepte de message que dans une session démarrée par Agent HUD.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Chaque agent a sa propre page : activez-le ou désactivez-le ici, et voyez ce qu'Agent HUD en a trouvé.",
-  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code a désactivé le plugin d’Agent HUD : les messages aux sessions Claude Code n’arrivent pas. Activez-le dans les plugins de Claude Code."
+  "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code a désactivé le plugin d’Agent HUD : les messages aux sessions Claude Code n’arrivent pas. Activez-le dans les plugins de Claude Code.",
+  "Version {{version}}, turned off in Claude Code": "Version {{version}}, désactivé dans Claude Code",
+  "Version {{version}}; this release brings {{shipped}}": "Version {{version}} ; cette version apporte la {{shipped}}",
+  "Version {{version}}, not turned on": "Version {{version}}, non activé",
+  "Version {{version}}": "Version {{version}}",
+  "Install plugin": "Installer le plugin",
+  "Update plugin": "Mettre à jour le plugin",
+  "Enable plugin": "Activer le plugin",
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Les sessions Claude Code déjà ouvertes l'utiliseront une fois que vous y aurez lancé /reload-plugins, ou après les avoir redémarrées."
 }
