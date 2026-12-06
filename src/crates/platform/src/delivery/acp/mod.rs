@@ -7,6 +7,7 @@
 //! `LocalClients` is (`LocalClients::with_acp`); the clients' permission
 //! requests become the HUD's cards (`Cards`).
 mod cards;
+mod found;
 mod left;
 mod modes;
 mod own;
@@ -61,6 +62,8 @@ pub struct AcpDriver {
     /// Each session's permission mode: the one it was started or last sent
     /// in, and one the person changed it to that the next send sets first.
     modes: Arc<Mutex<Modes>>,
+    /// Each client's command line as last looked up (`found`).
+    found: Arc<Mutex<found::Found>>,
 }
 
 use modes::Modes;
@@ -115,6 +118,7 @@ impl AcpDriver {
             old: Arc::default(),
             live: Arc::default(),
             modes: Arc::default(),
+            found: Arc::default(),
         };
         driver.send_when_idle();
         driver
@@ -146,14 +150,14 @@ impl AcpDriver {
         let executable = match (&self.executable, self.named(provider)) {
             (Some(executable), _) => executable.clone(),
             (None, Some(named)) => named,
-            (None, None) => {
+            (None, None) => self.found(provider, || {
                 let lookup = std::env::vars()
                     .filter(|(key, _)| !super::host::is_path_key(key))
                     .chain(environment.clone())
                     .collect();
                 let found = crate::os::find_engines(&self.config.home, &lookup, agent.program?);
-                (acp.command_line)(found, &super::starts::read_head)?
-            }
+                (acp.command_line)(found, &super::starts::read_head)
+            })?,
         };
         let own = |&(key, value): &(&str, &str)| (key.to_owned(), value.to_owned());
         environment.extend(acp.environment.iter().map(own));
