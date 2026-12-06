@@ -1744,7 +1744,7 @@
   "Launch check: everything Agent HUD adds to your agents is in place.": "Açılış denetimi: Agent HUD’un ajanlarınıza ekledikleri yerinde.",
   "Messages between agents": "Ajanlar arası mesajlar",
   "Approvals, messages and each agent's engines.": "Onaylar, mesajlar ve her ajanın motorları.",
-  "Where each agent's quota is read, and what the HUD shows.": "Her ajanın kotasının nereden okunduğu ve HUD’un ne gösterdiği.",
+  "Where each agent's quota is read from.": "Her ajanın kotasının nereden okunduğu.",
   "Messages between agents were off before this update and are still off.": "Ajanlar arası mesajlar bu güncellemeden önce kapalıydı ve hâlâ kapalı.",
   "Let other agents message Claude": "Diğer ajanların Claude’a mesaj göndermesine izin ver",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic’in koşulları aboneliğin otomatik kullanımını sınırlar; Claude Code’un eklenti belgeleri ise bunu anlatır. İzin verilip verilmediği net değil.",
@@ -1846,5 +1846,6 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Bunu yalnızca siz, Agent HUD'un kendi penceresinden yapabilirsiniz; diğer ajanlar yapamaz.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD araçları {{name}} içinden kaldırıldı. Siz yeniden ekleyene kadar Agent HUD onları geri koymaz.",
   "Removed": "Kaldırıldı",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD yalnızca komut satırını kullanır. Mesajlar Codex'in kuyruğuna girer; Codex uygulamasında konu açıksa onları uygulama çalıştırır."
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD yalnızca komut satırını kullanır. Mesajlar Codex'in kuyruğuna girer; Codex uygulamasında konu açıksa onları uygulama çalıştırır.",
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Ayarlar → Mesajlar'da {{client}} için seçilen motor bu oturumda mesaj alamaz."
 }

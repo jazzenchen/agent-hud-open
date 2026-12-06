@@ -1710,7 +1710,7 @@
   "Launch check: everything Agent HUD adds to your agents is in place.": "啟動檢查：各智慧體裡應裝的項目都已裝好。",
   "Messages between agents": "智慧體互傳訊息",
   "Approvals, messages and each agent's engines.": "核准、訊息，以及每個智慧體的引擎。",
-  "Where each agent's quota is read, and what the HUD shows.": "每個智慧體的額度從哪裡讀取，HUD 上顯示什麼。",
+  "Where each agent's quota is read from.": "每個智慧體的額度從哪裡讀取。",
   "Messages between agents were off before this update and are still off.": "更新前智慧體互傳訊息是關著的，現在仍保持關閉。",
   "Let other agents message Claude": "允許其他智慧體傳訊息給 Claude",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 的條款限制對訂閱的自動化使用，而 Claude Code 的外掛文件寫了這種用法；是否允許尚不明確。",
@@ -1812,5 +1812,6 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "只有你能在 Agent HUD 自己的視窗裡這樣做，其他智慧體不能。",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 工具已從 {{name}} 移除。在你重新加入之前，Agent HUD 不會再放回去。",
   "Removed": "已移除",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD 只用命令列。訊息進入 Codex 自己的佇列；如果 Codex 桌面版開著這個工作階段，就由桌面版來執行。"
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD 只用命令列。訊息進入 Codex 自己的佇列；如果 Codex 桌面版開著這個工作階段，就由桌面版來執行。",
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "在設定 → 訊息裡給 {{client}} 選的引擎，在這個工作階段裡收不了訊息。"
 }

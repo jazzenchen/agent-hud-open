@@ -1710,7 +1710,7 @@
   "Launch check: everything Agent HUD adds to your agents is in place.": "시작 시 확인: Agent HUD가 에이전트에 추가하는 항목이 모두 설치되어 있습니다.",
   "Messages between agents": "에이전트 간 메시지",
   "Approvals, messages and each agent's engines.": "승인, 메시지, 각 에이전트의 엔진.",
-  "Where each agent's quota is read, and what the HUD shows.": "각 에이전트의 할당량을 읽는 곳과 HUD에 표시할 내용.",
+  "Where each agent's quota is read from.": "각 에이전트의 한도를 어디에서 읽는지.",
   "Messages between agents were off before this update and are still off.": "에이전트 간 메시지는 이번 업데이트 전부터 꺼져 있었고 지금도 꺼져 있습니다.",
   "Let other agents message Claude": "다른 에이전트가 Claude에 메시지를 보내도록 허용",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropic 약관은 구독의 자동화된 사용을 제한하지만 Claude Code 플러그인 문서에는 이 사용법이 나와 있습니다. 허용 여부는 명확하지 않습니다.",
@@ -1812,5 +1812,6 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Agent HUD 창에서 본인만 할 수 있으며, 다른 에이전트는 할 수 없습니다.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 도구가 {{name}}에서 제거되었습니다. 다시 추가하기 전까지 Agent HUD는 되돌려 놓지 않습니다.",
   "Removed": "제거됨",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD는 명령줄만 씁니다. 메시지는 Codex 대기열로 들어가며, Codex 앱에서 그 스레드를 열어 두었다면 앱이 실행합니다."
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD는 명령줄만 씁니다. 메시지는 Codex 대기열로 들어가며, Codex 앱에서 그 스레드를 열어 두었다면 앱이 실행합니다.",
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "설정 → 메시지에서 {{client}}에 고른 엔진은 이 세션에서 메시지를 받을 수 없습니다."
 }

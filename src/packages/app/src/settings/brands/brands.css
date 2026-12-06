@@ -140,6 +140,10 @@
   flex-direction: column;
   gap: 8px;
 }
+/* Nothing in it: no slot in the page's spacing. */
+.brand-group:empty {
+  display: none;
+}
 /* What Agent HUD added to an agent, in a line. */
 .brand-fittings {
   display: flex;

@@ -57,6 +57,15 @@ export function BrandQuota({
     !brand?.engines.some(
       (engine) => engine.kind === pinned && engine.install?.found,
     );
+  // On the agent's own page, the notice worded for it, where the reader
+  // gives one (`noticeHere`): the panel's points at this page, by a path
+  // the person is already on.
+  const status = source.accountStatus as
+    | (NonNullable<typeof source.accountStatus> & {
+        noticeHere?: string | null;
+      })
+    | undefined;
+  const notice = status?.noticeHere ?? item.notice;
   const sourceSays =
     !sources?.engineChoices?.length &&
     sources?.ways.some(
@@ -72,9 +81,9 @@ export function BrandQuota({
           {t("The engine chosen above is not on this computer.")}
         </Notice>
       )}
-      {item.unread && item.notice && !sourceSays && !missing && (
+      {item.unread && notice && !sourceSays && !missing && (
         <Notice tone={item.unread === "nothing" ? "info" : "warning"}>
-          {item.notice}
+          {notice}
         </Notice>
       )}
       <AgentWebSignIn

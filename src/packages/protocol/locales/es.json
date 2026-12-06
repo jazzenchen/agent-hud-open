@@ -1744,7 +1744,7 @@
   "Launch check: everything Agent HUD adds to your agents is in place.": "Comprobación al iniciar: todo lo que Agent HUD añade a tus agentes está en su sitio.",
   "Messages between agents": "Mensajes entre agentes",
   "Approvals, messages and each agent's engines.": "Aprobaciones, mensajes y los motores de cada agente.",
-  "Where each agent's quota is read, and what the HUD shows.": "De dónde se lee la cuota de cada agente y qué muestra el HUD.",
+  "Where each agent's quota is read from.": "De dónde se lee la cuota de cada agente.",
   "Messages between agents were off before this update and are still off.": "Los mensajes entre agentes estaban desactivados antes de esta actualización y siguen así.",
   "Let other agents message Claude": "Permitir que otros agentes envíen mensajes a Claude",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Las condiciones de Anthropic limitan el uso automatizado de una suscripción, mientras que la documentación de plugins de Claude Code lo describe. No está claro si está permitido.",
@@ -1846,5 +1846,6 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Solo tú puedes hacerlo, desde la ventana de Agent HUD; otros agentes no.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Las herramientas del HUD se quitaron de {{name}}. Agent HUD no las vuelve a poner hasta que las añadas de nuevo.",
   "Removed": "Eliminado",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD usa solo la línea de comandos. Los mensajes entran por la cola de Codex; si la app de Codex tiene el hilo abierto, los ejecuta ella."
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD usa solo la línea de comandos. Los mensajes entran por la cola de Codex; si la app de Codex tiene el hilo abierto, los ejecuta ella.",
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "El motor elegido para {{client}} en Ajustes → Mensajes no puede recibir mensajes en esta sesión."
 }

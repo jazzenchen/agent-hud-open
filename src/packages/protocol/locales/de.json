@@ -1744,7 +1744,7 @@
   "Launch check: everything Agent HUD adds to your agents is in place.": "Startprüfung: Alles, was Agent HUD zu deinen Agenten hinzufügt, ist vorhanden.",
   "Messages between agents": "Nachrichten zwischen Agenten",
   "Approvals, messages and each agent's engines.": "Genehmigungen, Nachrichten und die Engines jedes Agenten.",
-  "Where each agent's quota is read, and what the HUD shows.": "Woher das Kontingent jedes Agenten gelesen wird und was das HUD zeigt.",
+  "Where each agent's quota is read from.": "Woher das Kontingent jedes Agenten gelesen wird.",
   "Messages between agents were off before this update and are still off.": "Nachrichten zwischen Agenten waren vor diesem Update aus und sind es weiterhin.",
   "Let other agents message Claude": "Andere Agenten dürfen Claude Nachrichten senden",
   "Anthropic's terms limit automated use of a subscription, while Claude Code's plugin documents describe this. Whether it is allowed is not settled.": "Anthropics Bedingungen schränken die automatisierte Nutzung eines Abos ein, während die Plugin-Dokumentation von Claude Code dies beschreibt. Ob es erlaubt ist, ist nicht geklärt.",
@@ -1846,5 +1846,6 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Nur Sie können das tun, im eigenen Fenster von Agent HUD; andere Agenten nicht.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "Die HUD-Tools wurden aus {{name}} entfernt. Agent HUD lässt sie draußen, bis du sie wieder hinzufügst.",
   "Removed": "Entfernt",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD nutzt nur die Befehlszeile. Nachrichten kommen in die Warteschlange von Codex; hat die Codex-App den Thread offen, führt sie sie aus."
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD nutzt nur die Befehlszeile. Nachrichten kommen in die Warteschlange von Codex; hat die Codex-App den Thread offen, führt sie sie aus.",
+  "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "Die für {{client}} unter Einstellungen → Nachrichten gewählte Engine kann in dieser Sitzung keine Nachrichten annehmen."
 }
