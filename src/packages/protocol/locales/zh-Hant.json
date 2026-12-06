@@ -1759,7 +1759,7 @@
   "Enabled": "已開啟",
   "Needs enabling": "待啟用",
   "Not with the engine chosen above.": "上面選的引擎做不到。",
-  "With another engine": "其他引擎可用",
+  "Works with another engine": "其他引擎可用",
   "Smart (default)": "智慧（預設）",
   "Desktop app only": "只用桌面版",
   "IDE only": "只用 IDE",

@@ -1759,7 +1759,7 @@
   "Enabled": "사용 중",
   "Needs enabling": "켜야 함",
   "Not with the engine chosen above.": "위에서 고른 엔진으로는 안 됩니다.",
-  "With another engine": "다른 엔진으로 가능",
+  "Works with another engine": "다른 엔진으로 가능",
   "Smart (default)": "스마트(기본)",
   "Desktop app only": "데스크톱 앱만",
   "IDE only": "IDE만",

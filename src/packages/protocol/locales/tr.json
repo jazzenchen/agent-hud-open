@@ -1793,7 +1793,7 @@
   "Enabled": "Etkin",
   "Needs enabling": "Etkinleştirilmeli",
   "Not with the engine chosen above.": "Yukarıda seçilen motorla olmaz.",
-  "With another engine": "Başka bir motorla",
+  "Works with another engine": "Başka motorla kullanılabilir",
   "Smart (default)": "Akıllı (varsayılan)",
   "Desktop app only": "Yalnızca masaüstü uygulaması",
   "IDE only": "Yalnızca IDE",

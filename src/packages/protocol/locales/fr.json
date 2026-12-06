@@ -1793,7 +1793,7 @@
   "Enabled": "Activé",
   "Needs enabling": "À activer",
   "Not with the engine chosen above.": "Pas avec le moteur choisi ci-dessus.",
-  "With another engine": "Avec un autre moteur",
+  "Works with another engine": "Disponible avec un autre moteur",
   "Smart (default)": "Intelligent (par défaut)",
   "Desktop app only": "App de bureau seulement",
   "IDE only": "IDE seulement",

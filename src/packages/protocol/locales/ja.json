@@ -1759,7 +1759,7 @@
   "Enabled": "有効",
   "Needs enabling": "有効化が必要",
   "Not with the engine chosen above.": "上で選んだエンジンではできません。",
-  "With another engine": "別のエンジンなら使える",
+  "Works with another engine": "他のエンジンで使える",
   "Smart (default)": "スマート（既定）",
   "Desktop app only": "デスクトップ版のみ",
   "IDE only": "IDE のみ",

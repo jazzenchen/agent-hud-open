@@ -140,7 +140,7 @@ export function BrandAbilities({ t, row }: { t: Translate; row: BrandRow }) {
     <div className="settings-card brand-abilities">
       {line("go", t("Enabled"))}
       {line("switch", t("Needs enabling"))}
-      {line("chosen", t("With another engine"))}
+      {line("chosen", t("Works with another engine"))}
       {line("no", t("Not supported"))}
     </div>
   );
