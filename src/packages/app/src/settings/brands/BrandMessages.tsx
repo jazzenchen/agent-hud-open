@@ -18,22 +18,13 @@ import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Footnote, Notice, Row, Section } from "../SettingsPrimitives";
 import {
   BrandAbilities,
+  choiceName,
   SWITCHES,
   type ChoosingRow,
-  type EngineChoice,
 } from "./BrandAbilities";
 import { BrandFittings } from "./BrandFittings";
 
 const ALL = "all";
-
-function choiceName(t: Translate, choice: EngineChoice) {
-  return {
-    smart: t("Smart (default)"),
-    desktop: t("Desktop app only"),
-    ide: t("IDE only"),
-    cli: t("Command line only"),
-  }[choice];
-}
 
 export function BrandMessages({
   t,

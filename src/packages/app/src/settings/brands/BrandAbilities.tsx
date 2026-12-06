@@ -47,6 +47,16 @@ export type ChoosingRow = BrandRow & {
   engineChoice?: EngineChoice;
 };
 
+/** An engine choice in a word or two. */
+export function choiceName(t: Translate, choice: EngineChoice) {
+  return {
+    smart: t("Smart (default)"),
+    desktop: t("Desktop app only"),
+    ide: t("IDE only"),
+    cli: t("Command line only"),
+  }[choice];
+}
+
 /** A thing the chosen engine has no way for, or a session that belongs to
  * an engine not chosen: so with this choice, not for good. */
 function notChosen(receipt: BrandReceipt) {
