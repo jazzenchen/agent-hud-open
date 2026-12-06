@@ -27,6 +27,12 @@ ring = "=0.17.14"
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+# The content revision is a SHA-256 over every record a reader is sent,
+# made again after each change: the CPU's own SHA instructions make it
+# about six times quicker (2026-12-07: 0.5 of a core while a page was open).
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+sha2 = { workspace = true, features = ["asm"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "=3.7.0"
 security-framework-sys = "=2.17.0"
