@@ -117,6 +117,7 @@ pub fn run_with_options(
                 appearance::window_appearance,
                 appearance::glass_available,
                 glass_lab::glass_lab_apply,
+                glass_lab::open_glass_lab,
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
                 claude_plugin::native_claude_plugin,

@@ -25,8 +25,20 @@ pub(crate) fn asked() -> bool {
 }
 
 pub(crate) fn open_if_asked(app: &tauri::AppHandle) {
-    if !asked() {
-        return;
+    if asked() {
+        if let Err(error) = open(app) {
+            eprintln!("Agent HUD glass lab: {error}");
+        }
+    }
+}
+
+/// Opens the lab, or brings it forward when it is open already.
+fn open(app: &tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window(LAB) {
+        window.unminimize().map_err(|e| e.to_string())?;
+        window.show().map_err(|e| e.to_string())?;
+        return window.set_focus().map_err(|e| e.to_string());
     }
     // A plain title bar, to drag it by: the lab's page draws no drag area
     // of its own.
@@ -37,13 +49,18 @@ pub(crate) fn open_if_asked(app: &tauri::AppHandle) {
     )
     .title("Glass lab · 玻璃实验室") // l10n-ignore
     .inner_size(1100., 760.)
-    .position(60., 60.);
-    let built = crate::appearance::build(app, crate::shell::see_through(builder))
-        .and_then(|window| window.show().map_err(|e| e.to_string()));
-    if let Err(error) = built {
-        eprintln!("Agent HUD glass lab: {error}");
-    }
+    .center();
+    let window = crate::appearance::build(app, crate::shell::see_through(builder))?;
+    window.show().map_err(|e| e.to_string())?;
     host::watch(app);
+    window.set_focus().map_err(|e| e.to_string())
+}
+
+/// Settings → Experimental: open the lab. Async, so the window is not made
+/// inside a command that holds the main thread (which deadlocks on Windows).
+#[tauri::command]
+pub(crate) async fn open_glass_lab(app: tauri::AppHandle) -> Result<(), String> {
+    open(&app)
 }
 
 /// What the lab's controls ask of the native window.
