@@ -154,6 +154,12 @@ fn make(
     window.setIgnoresMouseEvents(true);
     window.setLevel(parent.level());
     window.setCollectionBehavior(parent.collectionBehavior());
+    // Nothing to read or press: kept out of the accessibility tree, so
+    // VoiceOver and other clients reach the app's own windows.
+    // SAFETY: NSWindow and NSView answer -setAccessibilityElement:, a BOOL.
+    unsafe {
+        let _: () = msg_send![&*window, setAccessibilityElement: false];
+    }
     // SAFETY: +[NSColor clearColor] returns a colour; -setBackgroundColor:
     // takes one. NSGlassEffectView is an NSView; `new` returns one retained,
     // and -setStyle:, -setCornerRadius:, -setAppearance: take an
@@ -177,6 +183,7 @@ fn make(
             let appearance: *mut AnyObject = msg_send![appearances, appearanceNamed: &*name];
             let _: () = msg_send![&*view, setAppearance: appearance];
         }
+        let _: () = msg_send![&*view, setAccessibilityElement: false];
         window.setContentView(Some(&view));
     }
     // SAFETY: both windows are alive on the main thread; the child is
