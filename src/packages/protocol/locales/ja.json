@@ -1752,7 +1752,6 @@
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "この Antigravity セッションはコマンドライン (agy) のもので、Agent HUD が開始したセッションでしかメッセージを受け取りません。",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "エージェントごとにページがあります。ここでオン・オフを切り替え、Agent HUD が検出した内容を確認できます。",
   "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code で Agent HUD のプラグインがオフになっているため、Claude Code のセッションへのメッセージが届きません。Claude Code のプラグインでオンにしてください。",
-  "Version {{version}}": "バージョン {{version}}",
   "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "実行中の Claude Code セッションでは、セッション内で /reload-plugins を実行するか、セッションを開き直すと使われます。",
   "Not on this system": "このシステムでは使えません",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} には Agent HUD が使える手段がありません。",
@@ -1764,7 +1763,6 @@
   "Desktop app only": "デスクトップ版のみ",
   "IDE only": "IDE のみ",
   "Command line only": "コマンドラインのみ",
-  "{{version}} installed; this build has {{shipped}}": "{{version}} がインストール済み（このビルドは {{shipped}}）",
   "In place": "導入済み",
   "Missing": "未導入",
   "Older version": "古いバージョン",
@@ -1780,5 +1778,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} で HUD ツールがオフになっています。オンにするまで Agent HUD はオフのままにします。",
   "Agent HUD's hooks are not running": "Agent HUD のフックが動作していません",
   "The hooks are not in its settings": "フックがその設定にありません",
-  "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません"
+  "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません",
+  "Launch check: {{what}}": "起動時チェック：{{what}}"
 }

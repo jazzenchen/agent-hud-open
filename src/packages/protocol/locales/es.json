@@ -1786,7 +1786,6 @@
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "Esta sesión de Antigravity pertenece a su línea de comandos (agy), que solo acepta mensajes en sesiones iniciadas por Agent HUD.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "Cada agente tiene su propia página: actívalo o desactívalo aquí y mira qué ha encontrado Agent HUD de él.",
   "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code tiene desactivado el plugin de Agent HUD, así que los mensajes a las sesiones de Claude Code no llegan. Actívalo en los plugins de Claude Code.",
-  "Version {{version}}": "Versión {{version}}",
   "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Las sesiones de Claude Code ya abiertas lo usarán cuando ejecutes /reload-plugins en ellas o las vuelvas a iniciar.",
   "Not on this system": "No disponible en este sistema",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} no ofrece ninguna vía para esto que Agent HUD pueda usar.",
@@ -1798,7 +1797,6 @@
   "Desktop app only": "Solo app de escritorio",
   "IDE only": "Solo IDE",
   "Command line only": "Solo línea de comandos",
-  "{{version}} installed; this build has {{shipped}}": "{{version}} instalada; esta versión trae la {{shipped}}",
   "In place": "Instalado",
   "Missing": "Falta",
   "Older version": "Versión anterior",
@@ -1814,5 +1812,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "Las herramientas del HUD están desactivadas en {{name}}. Agent HUD las deja así hasta que las actives.",
   "Agent HUD's hooks are not running": "Los hooks de Agent HUD no están en ejecución",
   "The hooks are not in its settings": "Los hooks no están en su configuración",
-  "Agent HUD has no plugin for this agent": "Agent HUD no tiene plugin para este agente"
+  "Agent HUD has no plugin for this agent": "Agent HUD no tiene plugin para este agente",
+  "Launch check: {{what}}": "Comprobación al iniciar: {{what}}"
 }

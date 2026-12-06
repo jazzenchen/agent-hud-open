@@ -1752,7 +1752,6 @@
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "这个 Antigravity 会话属于它的命令行（agy），命令行只在 Agent HUD 启动的会话里接收消息。",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "每个智能体有自己的页面：在这里开关它，查看 Agent HUD 找到了它的哪些部分。",
   "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code 里 Agent HUD 的插件被关掉了，所以发给 Claude Code 会话的消息送不到。请在 Claude Code 的插件里打开它。",
-  "Version {{version}}": "版本 {{version}}",
   "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "已在运行的 Claude Code 会话，要在会话里执行一次 /reload-plugins 或重启会话才会用上。",
   "Not on this system": "这个系统上没有",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} 没有 Agent HUD 能用来做这件事的途径。",
@@ -1764,7 +1763,6 @@
   "Desktop app only": "只用桌面版",
   "IDE only": "只用 IDE",
   "Command line only": "只用命令行",
-  "{{version}} installed; this build has {{shipped}}": "已装 {{version}}，这一版是 {{shipped}}",
   "In place": "已装好",
   "Missing": "缺失",
   "Older version": "版本较旧",
@@ -1780,5 +1778,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} 里的 HUD 工具已被关闭。在你打开之前，Agent HUD 不会打开它们。",
   "Agent HUD's hooks are not running": "Agent HUD 的钩子没有在运行",
   "The hooks are not in its settings": "钩子不在它的设置里",
-  "Agent HUD has no plugin for this agent": "Agent HUD 没有这个智能体的插件"
+  "Agent HUD has no plugin for this agent": "Agent HUD 没有这个智能体的插件",
+  "Launch check: {{what}}": "启动检查：{{what}}"
 }

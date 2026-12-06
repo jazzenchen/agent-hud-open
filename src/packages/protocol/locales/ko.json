@@ -1752,7 +1752,6 @@
   "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.": "이 Antigravity 세션은 명령줄(agy)의 세션이며, Agent HUD가 시작한 세션에서만 메시지를 받습니다.",
   "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.": "에이전트마다 페이지가 있습니다. 여기서 켜고 끄며, Agent HUD가 찾은 내용을 볼 수 있습니다.",
   "Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.": "Claude Code에서 Agent HUD 플러그인이 꺼져 있어 Claude Code 세션으로 메시지가 전달되지 않습니다. Claude Code의 플러그인에서 켜 주세요.",
-  "Version {{version}}": "버전 {{version}}",
   "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "이미 실행 중인 Claude Code 세션은 세션에서 /reload-plugins를 실행하거나 다시 시작하면 사용합니다.",
   "Not on this system": "이 시스템에서는 지원되지 않음",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}}에는 Agent HUD가 쓸 수 있는 방법이 없습니다.",
@@ -1764,7 +1763,6 @@
   "Desktop app only": "데스크톱 앱만",
   "IDE only": "IDE만",
   "Command line only": "명령줄만",
-  "{{version}} installed; this build has {{shipped}}": "{{version}} 설치됨, 이 빌드는 {{shipped}}",
   "In place": "설치됨",
   "Missing": "없음",
   "Older version": "이전 버전",
@@ -1780,5 +1778,6 @@
   "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}}에서 HUD 도구가 꺼져 있습니다. 직접 켜기 전까지 Agent HUD는 꺼 둔 채로 둡니다.",
   "Agent HUD's hooks are not running": "Agent HUD 훅이 실행되고 있지 않습니다",
   "The hooks are not in its settings": "훅이 설정에 없습니다",
-  "Agent HUD has no plugin for this agent": "Agent HUD에는 이 에이전트용 플러그인이 없습니다"
+  "Agent HUD has no plugin for this agent": "Agent HUD에는 이 에이전트용 플러그인이 없습니다",
+  "Launch check: {{what}}": "시작 점검: {{what}}"
 }

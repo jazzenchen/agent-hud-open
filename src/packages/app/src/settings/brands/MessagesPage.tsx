@@ -34,10 +34,15 @@ export function brandOn(snapshot: Snapshot, row: BrandRow) {
   return clients.length ? clients.some((one) => one.enabled) : true;
 }
 
-/** A brand's fittings the launch check could not add. */
-export function failedFittings(check: LaunchCheck | null, brand: string) {
-  return (check?.rows ?? []).filter(
-    (row) => row.brand === brand && row.state === "failed",
+/** What is wrong with a brand's fittings, in the one row its page shows:
+ * none where everything is in place. */
+export function brandProblem(check: LaunchCheck | null, brand: string) {
+  const listed = check?.brands?.find((row) => row.brand === brand);
+  if (listed) return listed;
+  return (
+    (check?.rows ?? []).find(
+      (row) => row.brand === brand && row.state === "failed",
+    ) ?? null
   );
 }
 
@@ -71,7 +76,7 @@ export function MessagesPage({
   const rows = (found.rows ?? []).filter((row) => row.engines.length > 0);
   const items: BrandListItem[] = rows.map((row) => {
     const on = brandOn(snapshot, row);
-    const failed = failedFittings(launch.check, row.id).length > 0;
+    const failed = brandProblem(launch.check, row.id) !== null;
     return {
       id: row.id,
       name: row.name,
@@ -93,13 +98,14 @@ export function MessagesPage({
       for (const engine of row?.engines ?? [])
         await action("set_provider", { id: engine.id, enabled: on });
     });
-  const failing = [
-    ...new Set(
-      (launch.check?.rows ?? [])
-        .filter((row) => row.state === "failed")
-        .map((row) => row.name),
-    ),
-  ];
+  // Each brand with something wrong, once; one alone says what, in its
+  // own words.
+  const problems = rows.flatMap((row) => {
+    const problem = brandProblem(launch.check, row.id);
+    return problem ? [problem] : [];
+  });
+  const failing = problems.map((problem) => problem.name);
+  const only = problems.length === 1 ? problems[0].note : null;
   const approval = t("When an agent needs approval");
   const above = (
     <>
@@ -112,13 +118,18 @@ export function MessagesPage({
         <span>
           {!launch.check
             ? t("Checking what Agent HUD adds to your agents…")
-            : failing.length
-              ? t("Launch check: something could not be added to {{agents}}.", {
-                  agents: failing.join(", "),
-                })
-              : t(
-                  "Launch check: everything Agent HUD adds to your agents is in place.",
-                )}
+            : only
+              ? t("Launch check: {{what}}", { what: only })
+              : failing.length
+                ? t(
+                    "Launch check: something could not be added to {{agents}}.",
+                    {
+                      agents: failing.join(", "),
+                    },
+                  )
+                : t(
+                    "Launch check: everything Agent HUD adds to your agents is in place.",
+                  )}
         </span>
         <button
           type="button"
@@ -225,6 +236,7 @@ export function MessagesPage({
               snapshot={snapshot}
               row={row}
               check={launch.check}
+              fix={launch.fix}
               action={action}
               reload={found.reload}
             />
