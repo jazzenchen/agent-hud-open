@@ -1811,5 +1811,6 @@
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "设置里这个智能体只选了一个应用，而这个会话属于另一个。",
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "只有你能在 Agent HUD 自己的窗口里这样做，其他智能体不能。",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 工具已从 {{name}} 里移除。在你重新添加之前，Agent HUD 不会再放回去。",
-  "Removed": "已移除"
+  "Removed": "已移除",
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD 只用命令行。消息进入 Codex 自己的队列；如果 Codex 桌面版开着这个会话，就由桌面版来执行。"
 }

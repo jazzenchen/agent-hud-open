@@ -1811,5 +1811,6 @@
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "設定でこのエージェントはひとつのアプリのみに指定されていますが、このセッションは別のアプリのものです。",
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Agent HUD のウィンドウからあなただけが行えます。他のエージェントはできません。",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD ツールは {{name}} から取り除かれました。もう一度追加するまで、Agent HUD は戻しません。",
-  "Removed": "削除済み"
+  "Removed": "削除済み",
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD はコマンドラインだけを使います。メッセージは Codex のキューに入り、Codex アプリがそのスレッドを開いていればアプリが実行します。"
 }
