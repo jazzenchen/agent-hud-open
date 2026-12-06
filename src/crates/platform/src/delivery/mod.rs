@@ -8,6 +8,9 @@ mod asked;
 mod choices;
 mod claude;
 mod codex;
+/// Codex with one engine alone chosen (agents `brand::Choice`).
+#[path = "codex/chosen.rs"]
+mod codex_chosen;
 mod deepseek;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]

@@ -15,6 +15,9 @@ export type BrandCan =
   | "model"
   | "startModel";
 export type BrandFitting = "hooks" | "plugin" | "observer" | "tools";
+/** Which of an agent's engines Agent HUD uses: its own order, or one
+ * kind alone (agents `brand::Choice`). */
+export type EngineChoice = "smart" | "desktop" | "ide" | "cli";
 export type BrandWayState =
   "ready" | "absent" | "off" | "tooOld" | "otherOs" | "notOurs";
 /** Which way one thing goes now, or why it does not go. */
@@ -30,11 +33,19 @@ export interface BrandReceipt {
     | "nothingReady"
     | "notOurs"
     | "ownerUnknown"
-    | "cannotDo";
+    | "cannotDo"
+    /** One engine alone is chosen, and it cannot do this. */
+    | "chosenCannot"
+    /** One engine alone is chosen, and the session belongs to another
+     * whose sessions it cannot reach. */
+    | "notChosen";
   /** The reason as a sentence, in English: its key in the catalogs. */
   words: string;
   degraded: boolean;
   passed: { engine: string; means: string; why: BrandWayState }[];
+  /** The engine kind chosen alone for the agent, where one was and it
+   * governed this (reading what sessions do never is). */
+  chosen: "desktop" | "ide" | "cli" | null;
 }
 export interface BrandEngine {
   /** Its id in `Snapshot.clients`: its switch and its path go under it. */
@@ -60,6 +71,12 @@ export interface BrandRow {
   /** An engine of it is on this computer. */
   here: boolean;
   engines: BrandEngine[];
+  /** The choices of engine it offers (`set_agent_engine`): empty where
+   * fewer than two of its engines do anything; else "smart", then each
+   * kind of engine in its order. */
+  engineChoices: EngineChoice[];
+  /** The engine the person chose: "smart" unless one alone is. */
+  engineChoice: EngineChoice;
   abilities: {
     can: BrandCan;
     /** The engine whose session it is; null for a new session. */

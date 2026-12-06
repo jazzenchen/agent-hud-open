@@ -6,7 +6,7 @@ use super::Here;
 use crate::installs::Install;
 use agent_hud_agents::brand::install::line;
 use agent_hud_agents::brand::pick::Receipt;
-use agent_hud_agents::brand::{self as model, Ask, Brand, Can, Fitting, Kind};
+use agent_hud_agents::brand::{self as model, Ask, Brand, Can, Choice, Fitting, Kind};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -17,6 +17,11 @@ pub struct Row {
     /// An engine of it is on this computer.
     pub here: bool,
     pub engines: Vec<EngineRow>,
+    /// The choices of engine it offers: none where fewer than two of its
+    /// engines do anything; else smart, then each kind in its order.
+    pub engine_choices: Vec<Choice>,
+    /// The engine the person chose: smart unless one alone is.
+    pub engine_choice: Choice,
     /// What Agent HUD does with it, each with the way it goes now.
     pub abilities: Vec<Ability>,
     pub switches: Vec<SwitchRow>,
@@ -141,6 +146,8 @@ fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
         name: brand.name,
         here: engines.iter().any(|engine| engine.here),
         engines,
+        engine_choices: model::choice::offered(brand, here.os),
+        engine_choice: (here.chosen)(brand),
         abilities,
         switches: brand
             .switches()

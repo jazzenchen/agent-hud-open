@@ -77,6 +77,13 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_switch(&app, &params);
         }
+        if method == "set_agent_engine" {
+            if !in_settings {
+                return Err("An agent's engine is chosen in Settings".into());
+            }
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.set_agent_engine(&app, &params);
+        }
         if method == "brand_rows" {
             if !in_settings {
                 return Err("Where a client is installed is shown and set in Settings".into());

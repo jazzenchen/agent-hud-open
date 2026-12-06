@@ -131,6 +131,10 @@ export interface AppSettings {
   /** The ways a vendor does not allow other programs, which the person
    * turned on: a switch's id to `true`. Saved by `set_agent_switch` alone. */
   agentSwitches?: Record<string, boolean>;
+  /** The engine the person chose alone for an agent, by the agent's id; one
+   * not named goes by its own order ("smart"). Saved by `set_agent_engine`
+   * alone. */
+  agentEngines?: Record<string, "desktop" | "ide" | "cli">;
   /** Sessions Agent HUD starts ask before they act, where the way they
    * start takes that (`BrandRow.startsAsk` "told"): on unless turned off,
    * for every agent. A start that names a permission level keeps its own. */
