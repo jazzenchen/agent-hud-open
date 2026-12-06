@@ -1808,5 +1808,6 @@
   "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "设置里这个智能体只选了命令行，它没有安装或版本太旧。",
   "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "设置里这个智能体只选了命令行，它只能在 Agent HUD 自己开的会话里做这件事。",
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "设置里这个智能体只选了一个应用，它做不到这件事。",
-  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "设置里这个智能体只选了一个应用，而这个会话属于另一个。"
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "设置里这个智能体只选了一个应用，而这个会话属于另一个。",
+  "Only you can do this, from Agent HUD's own window; other agents cannot.": "只有你能在 Agent HUD 自己的窗口里这样做，其他智能体不能。"
 }

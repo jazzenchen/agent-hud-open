@@ -90,7 +90,8 @@ export function QuotaPage({
     <Page>
       <BrandSplit items={items} first={open} quietTitle={t("No quota to read")}>
         {(id) => {
-          const item = rows.find(({ row }) => row.id === id)?.item;
+          const pair = rows.find(({ row }) => row.id === id);
+          const item = pair?.item;
           return item ? (
             <BrandQuota
               key={id}
@@ -98,6 +99,7 @@ export function QuotaPage({
               snapshot={snapshot}
               action={action}
               item={item}
+              brand={pair?.row}
             />
           ) : (
             <Notice>

@@ -107,6 +107,9 @@ export function SettingsWindow({
   const [page, setPage] = useState<Page>("display");
   // On Agents, the client whose page a link opened ("agents/claude").
   const [agent, setAgent] = useState<string | null>(null);
+  // Each visit to a page starts it afresh: choosing the page shown again
+  // (Quota, from one agent's quota) goes back to its list.
+  const [visit, setVisit] = useState(0);
   // A page by id, or one agent's page; a product page that takes a built-in
   // page's place answers for it.
   const go = (id: string) => {
@@ -117,6 +120,7 @@ export function SettingsWindow({
     if (!allPages.some((item) => item.id === target)) return;
     setPage(target);
     setAgent(rest.join("/") || null);
+    setVisit((count) => count + 1);
   };
   // The running app's own version: a release is stamped with its version when
   // it is built (0.6.0-beta.1), which a product's front end cannot know.
@@ -233,7 +237,7 @@ export function SettingsWindow({
                 ) : (
                   // A page that fails to draw shows its error under its own
                   // header; the sidebar stays, and another page clears it.
-                  <ViewErrorBoundary key={page}>
+                  <ViewErrorBoundary key={`${page}:${visit}`}>
                     <Suspense fallback={null}>
                       {extensionPages
                         .find((item) => item.id === page)
