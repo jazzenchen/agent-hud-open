@@ -512,7 +512,6 @@
   "Hermes's config.yaml is not YAML Agent HUD can read; it was not changed": "Hermes 的 config.yaml 不是 Agent HUD 能读懂的 YAML，未作改动",
   "Hide HUD": "隐藏 HUD",
   "Hide in full screen": "全屏时隐藏",
-  "Hide notch glow": "隐藏灵动岛光晕",
   "Highest {{window}}: {{share}}%": "{{window}} 当天最高 {{share}}%",
   "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "按住 Option，把鼠标移到 HUD 上，停一会儿，额度面板就会展开。智能体的新消息、等你点头的请求，也会出现在这里。",
   "Hook receiver": "回调接收器",
@@ -882,7 +881,6 @@
   "Recorded usage from the shared ledger": "本机账本记录的用量",
   "Recorded usage is partial · {{count}} files pending._other": "已记录用量尚不完整 · {{count, number}} 个文件待解析。",
   "Recorded usage is partial.": "已记录用量尚不完整。",
-  "Refresh data": "刷新数据",
   "Refresh failed: {{error}}": "刷新失败：{{error}}",
   "Relay multipliers": "中转站倍率",
   "Relay's list": "中转站价格表",
@@ -982,7 +980,6 @@
   "Show me": "看看",
   "Show menu bar icon": "显示菜单栏图标",
   "Show model {{name}}": "显示模型 {{name}}",
-  "Show notch glow": "显示灵动岛光晕",
   "Show numbers": "显示数字",
   "Show session details": "查看会话详情",
   "Show sessions": "查看会话列表",
@@ -1825,5 +1822,10 @@
   "Window lab": "窗口实验室",
   "Glass": "玻璃",
   "Open": "打开",
-  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "在一个窗口背后试系统的玻璃：种类、染色、透明度，看看有什么变化。"
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "在一个窗口背后试系统的玻璃：种类、染色、透明度，看看有什么变化。",
+  "Open web workbench": "打开网页工作台",
+  "Remote link": "远程链接",
+  "Not connected": "未连接",
+  "Needs a seat": "需要名额",
+  "Replaces the browser connected now": "会替换正在连接的浏览器"
 }

@@ -512,7 +512,6 @@
   "Hermes's config.yaml is not YAML Agent HUD can read; it was not changed": "Hermes の config.yaml は Agent HUD が読み取れる YAML ではないため、変更していません",
   "Hide HUD": "HUD を隠す",
   "Hide in full screen": "フルスクリーン中は隠す",
-  "Hide notch glow": "ノッチのグローを隠す",
   "Highest {{window}}: {{share}}%": "{{window}} の最大: {{share}}%",
   "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Option キーを押しながらポインタを HUD に置くと、使用上限パネルが開きます。エージェントからの新しいメッセージや、あなたの対応を待つリクエストもここに表示されます。",
   "Hook receiver": "フックの受信機",
@@ -882,7 +881,6 @@
   "Recorded usage from the shared ledger": "共有の記録データから取得した使用量",
   "Recorded usage is partial · {{count}} files pending._other": "記録された使用量は一部のみです · 残り {{count, number}} 個のファイルを処理中。",
   "Recorded usage is partial.": "記録された使用量は一部のみです。",
-  "Refresh data": "データを更新",
   "Refresh failed: {{error}}": "更新に失敗しました: {{error}}",
   "Relay multipliers": "リレーの倍率",
   "Relay's list": "リレーの価格表",
@@ -982,7 +980,6 @@
   "Show me": "見てみる",
   "Show menu bar icon": "メニューバーにアイコンを表示",
   "Show model {{name}}": "モデル {{name}} を表示",
-  "Show notch glow": "ノッチのグローを表示",
   "Show numbers": "数値を表示",
   "Show session details": "セッションの詳細を表示",
   "Show sessions": "セッションを表示",
@@ -1825,5 +1822,10 @@
   "Window lab": "ウィンドウラボ",
   "Glass": "ガラス",
   "Open": "開く",
-  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "ウィンドウの背後でシステムのガラスを試せます。種類、色合い、透明度を変えて違いを確かめます。"
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "ウィンドウの背後でシステムのガラスを試せます。種類、色合い、透明度を変えて違いを確かめます。",
+  "Open web workbench": "Web ワークベンチを開く",
+  "Remote link": "リモートリンク",
+  "Not connected": "未接続",
+  "Needs a seat": "席が必要",
+  "Replaces the browser connected now": "いま接続中のブラウザと入れ替わります"
 }

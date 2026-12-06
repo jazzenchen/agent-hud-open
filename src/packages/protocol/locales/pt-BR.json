@@ -515,7 +515,6 @@
   "Hermes's config.yaml is not YAML Agent HUD can read; it was not changed": "O config.yaml do Hermes não é um YAML que o Agent HUD consiga ler; ele não foi alterado",
   "Hide HUD": "Ocultar HUD",
   "Hide in full screen": "Ocultar em tela cheia",
-  "Hide notch glow": "Ocultar brilho do entalhe",
   "Highest {{window}}: {{share}}%": "Máximo de {{window}}: {{share}}%",
   "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Mantenha a tecla Option pressionada e deixe o ponteiro sobre o HUD para abrir o painel de cotas. Novas mensagens dos seus agentes e solicitações aguardando você também aparecem aqui.",
   "Hook receiver": "Receptor de hooks",
@@ -892,7 +891,6 @@
   "Recorded usage is partial · {{count}} files pending._one": "O uso registrado está incompleto · {{count, number}} arquivo pendente.",
   "Recorded usage is partial · {{count}} files pending._other": "O uso registrado está incompleto · {{count, number}} arquivos pendentes.",
   "Recorded usage is partial.": "O uso registrado está incompleto.",
-  "Refresh data": "Atualizar dados",
   "Refresh failed: {{error}}": "Falha ao atualizar: {{error}}",
   "Relay multipliers": "Multiplicadores de relay",
   "Relay's list": "Tabela do relay",
@@ -992,7 +990,6 @@
   "Show me": "Mostrar",
   "Show menu bar icon": "Mostrar ícone na barra de menus",
   "Show model {{name}}": "Mostrar o modelo {{name}}",
-  "Show notch glow": "Mostrar brilho do entalhe",
   "Show numbers": "Mostrar números",
   "Show session details": "Mostrar detalhes da sessão",
   "Show sessions": "Mostrar sessões",
@@ -1859,5 +1856,10 @@
   "Window lab": "Laboratório de janelas",
   "Glass": "Vidro",
   "Open": "Abrir",
-  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "Teste o vidro do sistema atrás de uma janela: tipo, tom e transparência, e veja o que muda."
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "Teste o vidro do sistema atrás de uma janela: tipo, tom e transparência, e veja o que muda.",
+  "Open web workbench": "Abrir o espaço de trabalho web",
+  "Remote link": "Link remoto",
+  "Not connected": "Não conectado",
+  "Needs a seat": "Precisa de uma vaga",
+  "Replaces the browser connected now": "Substitui o navegador conectado agora"
 }

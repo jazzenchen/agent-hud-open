@@ -1,6 +1,6 @@
 //! The window worker: it waits for what changed, then measures the screens,
 //! moves the Bots, plans each HUD window and redraws the menu bar item.
-use super::{current_notice, Coordinator, CLOCK, DISPLAY, SCREENS, SNAPSHOT, UPDATE};
+use super::{current_notice, current_web, Coordinator, CLOCK, DISPLAY, SCREENS, SNAPSHOT, UPDATE};
 use crate::{activity, bots, hud, presentation::Presentation, screens, tray, vendors};
 use serde_json::Value;
 use std::{
@@ -150,11 +150,11 @@ pub(super) fn run(app: &tauri::AppHandle) {
                 view["appDraft"]["showMenuBarIcon"]
                     .as_bool()
                     .unwrap_or(snapshot["settings"]["showMenuBarIcon"] != false),
-                view["glowHidden"] == true,
                 appearance == "light" || appearance == "system" && light,
                 notice.as_ref().map(|notice| notice.version.as_str()),
                 now_ms,
-            );
+            )
+            .with_web(current_web(app));
             if let Err(error) = tray::apply(app, state) {
                 eprintln!("Agent HUD menu bar: {error}");
             }

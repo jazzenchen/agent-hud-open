@@ -1,8 +1,7 @@
 //! The auxiliary windows, Settings and Statistics, built again each time they
-//! open, with the page or tab they open on; and the menus' Quit and Refresh.
-use crate::{activity, service::Service, shell};
+//! open, with the page or tab they open on; and the menus' Quit.
+use crate::{activity, shell};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::sync::{Mutex, PoisonError};
 use tauri::{Emitter, Manager};
 
@@ -107,23 +106,6 @@ pub(crate) async fn hud_show_main(
 #[tauri::command]
 pub(crate) fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
-}
-
-/// The menu bar's Refresh data: a collection pass that reads accounts again.
-pub(crate) fn refresh_data(app: &tauri::AppHandle) {
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let service = app.state::<Service>();
-        let _turn = service
-            .collection
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let _ = service
-            .backend
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .request(&app, "refresh", Value::Null);
-    });
 }
 
 #[tauri::command]

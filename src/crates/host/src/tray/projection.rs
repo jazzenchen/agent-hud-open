@@ -1,5 +1,6 @@
 //! What the menu bar item shows, projected from a snapshot: the highest
 //! usage, each agent's level for the gradient, and the menu's entries.
+use crate::extension::WebRoutes;
 use crate::vendors::Vendor;
 use agent_hud_runtime::l10n::{self, tr_in, Language};
 use serde_json::Value;
@@ -8,7 +9,6 @@ use serde_json::Value;
 pub(crate) struct Presentation {
     pub(super) language: Language,
     pub(super) visible: bool,
-    pub(super) glow_hidden: bool,
     pub(super) light: bool,
     pub(super) used_percent: Option<f64>,
     pub(super) remaining: bool,
@@ -16,6 +16,8 @@ pub(crate) struct Presentation {
     pub(super) entries: Vec<Entry>,
     /// The product's newer version, for New Version….
     pub(super) update: Option<String>,
+    /// Open web workbench's routes; none hides it.
+    pub(super) web: WebRoutes,
 }
 
 impl Default for Presentation {
@@ -23,13 +25,13 @@ impl Default for Presentation {
         Self {
             language: l10n::current(),
             visible: true,
-            glow_hidden: false,
             light: false,
             used_percent: None,
             remaining: false,
             levels: vec![],
             entries: vec![],
             update: None,
+            web: vec![],
         }
     }
 }
@@ -99,7 +101,6 @@ pub(crate) fn project(
     snapshot: &Value,
     vendors: &[Vendor],
     visible: bool,
-    glow_hidden: bool,
     light: bool,
     update: Option<&str>,
     now_ms: i64,
@@ -180,7 +181,6 @@ pub(crate) fn project(
     Presentation {
         language,
         visible,
-        glow_hidden,
         light,
         used_percent,
         remaining,
@@ -194,5 +194,14 @@ pub(crate) fn project(
         },
         entries,
         update: update.map(str::to_owned),
+        web: vec![],
+    }
+}
+
+impl Presentation {
+    /// With the product's web routes, for Open web workbench.
+    pub(crate) fn with_web(mut self, web: WebRoutes) -> Self {
+        self.web = web;
+        self
     }
 }

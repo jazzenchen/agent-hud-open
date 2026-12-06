@@ -512,7 +512,6 @@
   "Hermes's config.yaml is not YAML Agent HUD can read; it was not changed": "Hermes 的 config.yaml 不是 Agent HUD 能讀懂的 YAML，未作改動",
   "Hide HUD": "隱藏 HUD",
   "Hide in full screen": "全螢幕時隱藏",
-  "Hide notch glow": "隱藏瀏海光暈",
   "Highest {{window}}: {{share}}%": "{{window}} 當天最高 {{share}}%",
   "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "按住 Option，把滑鼠移到 HUD 上，停一會兒，額度面板就會展開。Agent 的新訊息、等你點頭的請求，也會出現在這裡。",
   "Hook receiver": "回呼接收器",
@@ -882,7 +881,6 @@
   "Recorded usage from the shared ledger": "共享帳本記錄的用量",
   "Recorded usage is partial · {{count}} files pending._other": "已記錄用量尚不完整 · {{count, number}} 個檔案待解析。",
   "Recorded usage is partial.": "已記錄用量尚不完整。",
-  "Refresh data": "重新整理資料",
   "Refresh failed: {{error}}": "重新整理失敗：{{error}}",
   "Relay multipliers": "中轉站倍率",
   "Relay's list": "中轉站價格表",
@@ -982,7 +980,6 @@
   "Show me": "看看",
   "Show menu bar icon": "顯示選單列圖示",
   "Show model {{name}}": "顯示模型 {{name}}",
-  "Show notch glow": "顯示瀏海光暈",
   "Show numbers": "顯示數字",
   "Show session details": "檢視工作階段詳情",
   "Show sessions": "檢視工作階段列表",
@@ -1825,5 +1822,10 @@
   "Window lab": "視窗實驗室",
   "Glass": "玻璃",
   "Open": "打開",
-  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "在一個視窗背後試系統的玻璃：種類、染色、透明度，看看有什麼變化。"
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "在一個視窗背後試系統的玻璃：種類、染色、透明度，看看有什麼變化。",
+  "Open web workbench": "打開網頁工作台",
+  "Remote link": "遠端連結",
+  "Not connected": "未連線",
+  "Needs a seat": "需要名額",
+  "Replaces the browser connected now": "會取代正在連線的瀏覽器"
 }

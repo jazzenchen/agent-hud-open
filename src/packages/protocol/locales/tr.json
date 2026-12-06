@@ -515,7 +515,6 @@
   "Hermes's config.yaml is not YAML Agent HUD can read; it was not changed": "Hermes'in config.yaml dosyası Agent HUD'un okuyabileceği bir YAML değil; dosya değiştirilmedi",
   "Hide HUD": "HUD'u gizle",
   "Hide in full screen": "Tam ekranda gizle",
-  "Hide notch glow": "Çentik parlamasını gizle",
   "Highest {{window}}: {{share}}%": "En yüksek {{window}}: %{{share}}",
   "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Option tuşunu basılı tutup imleci HUD'un üzerinde bekletin; kota paneli açılır. Ajanlarınızdan gelen yeni mesajlar ve sizi bekleyen istekler de burada görünür.",
   "Hook receiver": "Hook alıcısı",
@@ -892,7 +891,6 @@
   "Recorded usage is partial · {{count}} files pending._one": "Kaydedilen kullanım kısmi · {{count, number}} dosya bekliyor.",
   "Recorded usage is partial · {{count}} files pending._other": "Kaydedilen kullanım kısmi · {{count, number}} dosya bekliyor.",
   "Recorded usage is partial.": "Kaydedilen kullanım kısmi.",
-  "Refresh data": "Verileri yenile",
   "Refresh failed: {{error}}": "Yenileme başarısız: {{error}}",
   "Relay multipliers": "Aktarma sunucusu çarpanları",
   "Relay's list": "Aktarma sunucusunun listesi",
@@ -992,7 +990,6 @@
   "Show me": "Göster",
   "Show menu bar icon": "Menü çubuğu simgesini göster",
   "Show model {{name}}": "{{name}} modelini göster",
-  "Show notch glow": "Çentik parıltısını göster",
   "Show numbers": "Sayıları göster",
   "Show session details": "Oturum ayrıntılarını göster",
   "Show sessions": "Oturumları göster",
@@ -1859,5 +1856,10 @@
   "Window lab": "Pencere laboratuvarı",
   "Glass": "Cam",
   "Open": "Aç",
-  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "Sistemin camını bir pencerenin arkasında deneyin: türünü, tonunu ve saydamlığını değiştirip farkı görün."
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "Sistemin camını bir pencerenin arkasında deneyin: türünü, tonunu ve saydamlığını değiştirip farkı görün.",
+  "Open web workbench": "Web çalışma alanını aç",
+  "Remote link": "Uzak bağlantı",
+  "Not connected": "Bağlı değil",
+  "Needs a seat": "Koltuk gerekli",
+  "Replaces the browser connected now": "Şu an bağlı tarayıcının yerini alır"
 }

@@ -515,7 +515,6 @@
   "Hermes's config.yaml is not YAML Agent HUD can read; it was not changed": "Le config.yaml de Hermes n’est pas un YAML lisible par Agent HUD ; il n’a pas été modifié",
   "Hide HUD": "Masquer le HUD",
   "Hide in full screen": "Masquer en plein écran",
-  "Hide notch glow": "Masquer le halo de l’encoche",
   "Highest {{window}}: {{share}}%": "Maximum {{window}} : {{share}} %",
   "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Maintenez Option et laissez le pointeur sur le HUD : son panneau de quotas s’ouvre. Les nouveaux messages de vos agents et les demandes qui vous attendent s’affichent aussi ici.",
   "Hook receiver": "Récepteur de hooks",
@@ -892,7 +891,6 @@
   "Recorded usage is partial · {{count}} files pending._one": "Usage enregistré partiel · {{count, number}} fichier en attente.",
   "Recorded usage is partial · {{count}} files pending._other": "Usage enregistré partiel · {{count, number}} fichiers en attente.",
   "Recorded usage is partial.": "Usage enregistré partiel.",
-  "Refresh data": "Actualiser les données",
   "Refresh failed: {{error}}": "Échec de l’actualisation : {{error}}",
   "Relay multipliers": "Multiplicateurs des relais",
   "Relay's list": "Liste du relais",
@@ -992,7 +990,6 @@
   "Show me": "Voir",
   "Show menu bar icon": "Afficher l’icône dans la barre des menus",
   "Show model {{name}}": "Afficher le modèle {{name}}",
-  "Show notch glow": "Afficher le halo de l’encoche",
   "Show numbers": "Afficher les nombres",
   "Show session details": "Afficher les détails de la session",
   "Show sessions": "Afficher les sessions",
@@ -1859,5 +1856,10 @@
   "Window lab": "Labo de fenêtre",
   "Glass": "Verre",
   "Open": "Ouvrir",
-  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "Essayez le verre du système derrière une fenêtre : son type, sa teinte et sa transparence, et voyez ce qui change."
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "Essayez le verre du système derrière une fenêtre : son type, sa teinte et sa transparence, et voyez ce qui change.",
+  "Open web workbench": "Ouvrir l’espace de travail web",
+  "Remote link": "Lien à distance",
+  "Not connected": "Non connecté",
+  "Needs a seat": "Nécessite une place",
+  "Replaces the browser connected now": "Remplace le navigateur connecté"
 }

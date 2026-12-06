@@ -1,10 +1,14 @@
 //! What the hidden Settings page used to run for every window, run by the app
-//! itself so Settings can close: the HUD windows' plans, the menu bar item, the
-//! notch glow switch and the Bots' directions. One worker does it all, woken by
-//! a collection pass, a display preference, a display change, the system
-//! appearance, a Bot looked at, the product's update notice, or the next moment
-//! a Bot's direction changes.
-use crate::{activity, extension::UpdateNotice, presentation::Presentation};
+//! itself so Settings can close: the HUD windows' plans, the menu bar item and
+//! the Bots' directions. One worker does it all, woken by a collection pass, a
+//! display preference, a display change, the system appearance, a Bot looked
+//! at, the product's update notice or web routes, or the next moment a Bot's
+//! direction changes.
+use crate::{
+    activity,
+    extension::{UpdateNotice, WebRoutes},
+    presentation::Presentation,
+};
 use serde_json::{json, Value};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use tauri::Manager;
@@ -24,6 +28,8 @@ const SCREENS: u8 = 8;
 const APPEARANCE: u8 = 16;
 /// The product's update notice.
 const UPDATE: u8 = 32;
+/// The routes the product's web workbench opens by.
+const WEB: u8 = 64;
 
 #[derive(Default)]
 struct Pending {
@@ -41,6 +47,8 @@ pub(crate) struct Coordinator {
     directions: Mutex<Value>,
     /// The product's update notice, for the menu bar and every HUD.
     notice: Mutex<Option<UpdateNotice>>,
+    /// The product's web routes, for the menu bar.
+    web: Mutex<WebRoutes>,
 }
 
 impl Default for Coordinator {
@@ -53,6 +61,7 @@ impl Default for Coordinator {
             wake: Condvar::new(),
             directions: Mutex::new(json!({"startedAt": 0, "directions": {}})),
             notice: Mutex::new(None),
+            web: Mutex::new(vec![]),
         }
     }
 }
@@ -96,6 +105,17 @@ impl Coordinator {
         }
         self.wake(UPDATE, |_| {});
     }
+
+    fn web_routes(&self, routes: WebRoutes) {
+        {
+            let mut shown = self.web.lock().unwrap_or_else(PoisonError::into_inner);
+            if *shown == routes {
+                return;
+            }
+            *shown = routes;
+        }
+        self.wake(WEB, |_| {});
+    }
 }
 
 /// A collection pass: a new projection, or the same one at a later time.
@@ -132,15 +152,6 @@ pub(crate) fn presentation_changed(app: &tauri::AppHandle, view: &Value) {
     wake(app, DISPLAY, |_| {});
 }
 
-/// The menu bar's or ⌥⌘H's Hide/Show notch glow.
-pub(crate) fn toggle_glow(app: &tauri::AppHandle) {
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let view = app.state::<Presentation>().toggle_glow();
-        presentation_changed(&app, &view);
-    });
-}
-
 /// A HUD dropped at a new place keeps it. Its mode stays the one chosen: a
 /// Simple dock dropped at the notch rests there and draws as the notch
 /// (`hud::Screen::mode`), and dragged out it is Simple again.
@@ -164,6 +175,25 @@ pub(crate) fn update_notice(app: &tauri::AppHandle, notice: Option<UpdateNotice>
         return;
     };
     owner.update_notice(notice);
+}
+
+/// The product's web routes changed.
+pub(crate) fn web_routes(app: &tauri::AppHandle, routes: WebRoutes) {
+    if let Some(owner) = app.try_state::<Coordinator>() {
+        owner.web_routes(routes);
+    }
+}
+
+fn current_web(app: &tauri::AppHandle) -> WebRoutes {
+    app.try_state::<Coordinator>()
+        .map(|owner| {
+            owner
+                .web
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        })
+        .unwrap_or_default()
 }
 
 fn current_notice(app: &tauri::AppHandle) -> Option<UpdateNotice> {

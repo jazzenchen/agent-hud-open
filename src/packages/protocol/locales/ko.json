@@ -512,7 +512,6 @@
   "Hermes's config.yaml is not YAML Agent HUD can read; it was not changed": "Hermes의 config.yaml이 Agent HUD가 읽을 수 있는 YAML이 아니어서 변경하지 않았습니다",
   "Hide HUD": "HUD 가리기",
   "Hide in full screen": "전체 화면에서 숨기기",
-  "Hide notch glow": "노치 글로우 가리기",
   "Highest {{window}}: {{share}}%": "{{window}} 최고: {{share}}%",
   "Hold Option and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Option 키를 누른 채 포인터를 HUD 위에 잠시 두면 사용량 한도 패널이 열립니다. 에이전트의 새 메시지와 응답을 기다리는 요청도 여기에 표시됩니다.",
   "Hook receiver": "훅 수신기",
@@ -882,7 +881,6 @@
   "Recorded usage from the shared ledger": "공유 원장에 기록된 사용량",
   "Recorded usage is partial · {{count}} files pending._other": "기록된 사용량이 일부입니다 · 파일 {{count, number}}개 대기 중.",
   "Recorded usage is partial.": "기록된 사용량이 일부입니다.",
-  "Refresh data": "데이터 새로 고침",
   "Refresh failed: {{error}}": "새로 고침 실패: {{error}}",
   "Relay multipliers": "릴레이 배율",
   "Relay's list": "릴레이 가격표",
@@ -982,7 +980,6 @@
   "Show me": "보기",
   "Show menu bar icon": "메뉴 막대 아이콘 표시",
   "Show model {{name}}": "{{name}} 모델 표시",
-  "Show notch glow": "노치 글로우 보기",
   "Show numbers": "숫자 표시",
   "Show session details": "세션 세부사항 보기",
   "Show sessions": "세션 보기",
@@ -1825,5 +1822,10 @@
   "Window lab": "창 실험실",
   "Glass": "유리",
   "Open": "열기",
-  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "창 뒤에 시스템 유리를 깔아 봅니다. 종류, 색조, 투명도를 바꿔 차이를 확인합니다."
+  "Try the system's glass behind a window, its kind, tint and transparency, and see what changes.": "창 뒤에 시스템 유리를 깔아 봅니다. 종류, 색조, 투명도를 바꿔 차이를 확인합니다.",
+  "Open web workbench": "웹 작업 공간 열기",
+  "Remote link": "원격 링크",
+  "Not connected": "연결 안 됨",
+  "Needs a seat": "좌석 필요",
+  "Replaces the browser connected now": "지금 연결된 브라우저를 대체함"
 }
