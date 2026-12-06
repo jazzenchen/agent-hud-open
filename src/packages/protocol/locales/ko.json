@@ -1810,7 +1810,7 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Agent HUD 창에서 본인만 할 수 있으며, 다른 에이전트는 할 수 없습니다.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 도구가 {{name}}에서 제거되었습니다. 다시 추가하기 전까지 Agent HUD는 되돌려 놓지 않습니다.",
   "Removed": "제거됨",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD는 명령줄만 씁니다. 메시지는 Codex 대기열로 들어가며, Codex 앱에서 그 스레드를 열어 두었다면 앱이 실행합니다.",
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them after its current turn.": "Agent HUD는 명령줄만 씁니다. 메시지는 Codex 대기열로 들어가며, Codex 앱에서 그 스레드를 열어 두었다면 지금 턴이 끝난 뒤 실행합니다.",
   "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "설정 → 메시지에서 {{client}}에 고른 엔진은 이 세션에서 메시지를 받을 수 없습니다.",
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Antigravity 사용량을 자동으로 읽으려면 설정 → 메시지 → Antigravity에서 언어 서버를 켜세요. 지금 한 번 읽으려면 새로고침을 누르세요. agy /usage가 실행됩니다.",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "시작 점검: 고칠 것은 없습니다. {{agents}}에서 일부가 꺼져 있습니다.",

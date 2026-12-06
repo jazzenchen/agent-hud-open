@@ -1810,7 +1810,7 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "只有你能在 Agent HUD 自己的視窗裡這樣做，其他智慧體不能。",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD 工具已從 {{name}} 移除。在你重新加入之前，Agent HUD 不會再放回去。",
   "Removed": "已移除",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "Agent HUD 只用命令列。訊息進入 Codex 自己的佇列；如果 Codex 桌面版開著這個工作階段，就由桌面版來執行。",
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them after its current turn.": "Agent HUD 只用命令列。訊息進入 Codex 自己的佇列；如果 Codex 桌面版開著這個工作階段，會在目前這一輪結束後執行。",
   "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "在設定 → 訊息裡給 {{client}} 選的引擎，在這個工作階段裡收不了訊息。",
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "要自動讀取 Antigravity 的額度，請在 設定 → 訊息 → Antigravity 裡開啟它的語言服務。想現在讀一次，就點重新整理：會執行 agy /usage。",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "啟動檢查：沒有要修的。{{agents}} 裡有些東西被關掉了。",
