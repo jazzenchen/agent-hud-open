@@ -19,7 +19,7 @@ use objc2_app_kit::{
     NSWindowDidChangeOcclusionStateNotification, NSWindowOcclusionState, NSWorkspace,
     NSWorkspaceActiveSpaceDidChangeNotification,
 };
-use objc2_foundation::{NSNotification, NSNotificationCenter};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::ptr::NonNull;
@@ -96,16 +96,29 @@ pub(super) fn watch(native: &NSWindow, _marker: MainThreadMarker) {
     std::mem::forget(token);
 }
 
-/// Takes a HUD meant for every desktop back onto all of them: its collection
-/// behaviour is cleared and set back, which re-registers it where setting the
-/// same one would not.
+/// Takes a HUD meant for every desktop back onto all of them. Its collection
+/// behaviour is cleared, and set back on the main queue's next turn: set back
+/// in the same turn, or the same one set again, the window server leaves the
+/// window where it was (tried on macOS 26.6).
 pub(super) fn rejoin(native: &NSWindow) {
     let wanted = native.collectionBehavior();
     if !wanted.contains(NSWindowCollectionBehavior::CanJoinAllSpaces) {
         return;
     }
     native.setCollectionBehavior(NSWindowCollectionBehavior::empty());
-    native.setCollectionBehavior(wanted);
+    let number = native.windowNumber();
+    let set_back = RcBlock::new(move || {
+        let Some(marker) = MainThreadMarker::new() else {
+            return;
+        };
+        let app = NSApplication::sharedApplication(marker);
+        if let Some(window) = app.windowWithWindowNumber(number) {
+            window.setCollectionBehavior(wanted);
+        }
+    });
+    // SAFETY: the block holds only plain values and finds the window again on
+    // the main thread, where the main queue runs it.
+    unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&set_back) };
 }
 
 fn fade_in(window: &NSWindow) {
