@@ -84,6 +84,27 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_engine(&app, &params);
         }
+        // Codex's shared CLI daemon, which Codex's command line runs its
+        // starts, steers and choices through: whether it answers, and
+        // starting it with the person's own Codex when they press Start in
+        // Settings. Codex's remote control is never turned here.
+        if method == "codex_daemon" || method == "start_codex_daemon" {
+            if !in_settings {
+                return Err("Codex's background service is started from Settings".into());
+            }
+            let messages = crate::held::messages(&app)?;
+            if method == "start_codex_daemon" {
+                let codex = agent_hud_runtime::codex_command_line()
+                    .ok_or("Codex's command line was not found on this computer")?;
+                messages.start_codex_daemon(&codex)?;
+            }
+            let codex = agent_hud_runtime::codex_command_line();
+            return Ok(serde_json::json!({
+                "available": messages.codex_daemon().is_some(),
+                "running": messages.codex_daemon() == Some(true),
+                "commandLine": codex,
+            }));
+        }
         if method == "brand_rows" {
             if !in_settings {
                 return Err("Where a client is installed is shown and set in Settings".into());

@@ -11,6 +11,8 @@ mod daemon;
 mod pinned;
 mod release;
 pub(crate) use release::release_queue;
+mod service;
+pub(crate) use service::{daemon_answers, start_daemon, SHARED_DAEMON};
 mod tui;
 mod turns;
 

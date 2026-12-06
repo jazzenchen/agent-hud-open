@@ -75,6 +75,18 @@ impl AgentMessages {
         self.clients.acp_status(provider)
     }
 
+    /// Whether Codex's shared CLI daemon answers here; none where Codex has
+    /// none on this system.
+    pub(crate) fn codex_daemon(&self) -> Option<bool> {
+        self.clients.codex_daemon()
+    }
+
+    /// Starts Codex's shared CLI daemon with `executable`, as the person
+    /// asked in Settings.
+    pub(crate) fn start_codex_daemon(&self, executable: &std::path::Path) -> Result<(), String> {
+        self.clients.start_codex_daemon(executable)
+    }
+
     /// Agent messages over the product's senders, else the host's own in
     /// `data` (the app's data folder; the demo's own folder in the demo),
     /// which put the permission requests of what they drive over ACP to the

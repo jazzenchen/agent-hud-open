@@ -1610,7 +1610,7 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}}, kullanıcının ajanların oturum başlatabileceği klasörler listesinde, ama artık yok.",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}}, kullanıcının ajanların oturum başlatabileceği klasörler listesinde, ama {{client}} ona henüz güvenmiyor, bu yüzden orada oturum başlatılamaz. Kullanıcı {{client}}'i o klasörde bir kez açıp güvenmeyi kabul edince {{client}} klasöre güvenir.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Şunlardan birini seçin: {{list}}; ya da kendi görev klasörü için boş bir klasör verin.",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Oturum başlatılmadı: Codex bu bilgisayarda çalışmıyor. Codex ilk açıldığında arka plan hizmetini başlatır (bir terminalde codex çalıştırın); sonrasında oturumlar buradan başlatılabilir.",
+  "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.": "Oturum başlatılmadı: Codex arka plan hizmeti bu bilgisayarda çalışmıyor. Ayarlar → Mesajlar → Codex'ten başlatın veya bir terminalde codex çalıştırın; ardından oturumlar buradan başlayabilir.",
   "The user cancelled it in Agent HUD, so it was not delivered.": "Kullanıcı Agent HUD'da iptal etti, bu yüzden teslim edilmedi.",
   "Press Alt to open": "Açmak için Alt'a basın",
   "Startup & tray": "Başlangıç ve sistem tepsisi",
@@ -1863,5 +1863,9 @@
   "{{mode}} (never asks)": "{{mode}} (hiç sormaz)",
   "Never asks: it runs every command and edit on its own.": "Hiç sormaz: her komutu ve düzenlemeyi kendi başına yapar.",
   "Keep as it is": "Olduğu gibi bırak",
-  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD, {{program}} programını {{path}} konumunda da buldu. Onu kullanmak için yolunu aşağıya girin."
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD, {{program}} programını {{path}} konumunda da buldu. Onu kullanmak için yolunu aşağıya girin.",
+  "Codex's background service": "Codex arka plan hizmeti",
+  "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex komut satırı oturum başlatma, müdahale ve mod değiştirmeyi bu hizmet üzerinden yapar. Burada başlatmak Codex'in uzaktan denetimini olduğu gibi bırakır.",
+  "Running": "Çalışıyor",
+  "Start": "Başlat"
 }

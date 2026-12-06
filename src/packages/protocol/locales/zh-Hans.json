@@ -1578,7 +1578,7 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} 在用户允许代理新开会话的文件夹列表里，但这个文件夹已经不存在了。",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} 在用户允许代理新开会话的文件夹列表里，但 {{client}} 还没有信任它，所以不能在那里新开会话。用户在那个文件夹里打开一次 {{client}} 并同意信任，就可以了。",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "可选：{{list}}；或传空字符串，开在它自己的任务文件夹里。",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "没有新开会话：这台电脑上的 Codex 没在运行。Codex 第一次打开时会启动它的后台服务（在终端里运行 codex）；之后就能在这里新开会话。",
+  "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.": "没有开始会话：这台电脑上 Codex 的后台服务没有运行。请在 设置 → 消息 → Codex 里启动它，或在终端里运行 codex；之后就能在这里开始会话。",
   "The user cancelled it in Agent HUD, so it was not delivered.": "用户在 Agent HUD 里取消了它，所以没有送达。",
   "Press Alt to open": "按 Alt 才展开",
   "Startup & tray": "启动与托盘",
@@ -1829,5 +1829,9 @@
   "{{mode}} (never asks)": "{{mode}}（不请求批准）",
   "Never asks: it runs every command and edit on its own.": "不请求批准：所有命令和更改均由其自行执行。",
   "Keep as it is": "保持不变",
-  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD 还在 {{path}} 找到了 {{program}}。要使用那一个，请在下方填写它的路径。"
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD 还在 {{path}} 找到了 {{program}}。要使用那一个，请在下方填写它的路径。",
+  "Codex's background service": "Codex 后台服务",
+  "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex 命令行通过这个服务开始会话、介入和切换模式。在这里启动不会改变 Codex 的远程控制设置。",
+  "Running": "运行中",
+  "Start": "启动"
 }

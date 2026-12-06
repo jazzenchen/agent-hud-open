@@ -6,6 +6,18 @@ use super::*;
 
 /// Agent HUD sends to Codex on this host.
 pub(crate) const SUPPORTED: bool = true;
+/// No shared CLI daemon runs on Windows.
+pub(crate) const SHARED_DAEMON: bool = false;
+
+/// Never answers here: Windows has no shared daemon.
+pub(crate) fn daemon_answers(_data: &Path) -> bool {
+    false
+}
+
+/// Nothing to start here.
+pub(crate) fn start_daemon(_codex: &Path) -> std::result::Result<(), String> {
+    Err("Codex has no shared background service on Windows".into())
+}
 /// A new thread's first message goes through Codex's queue here, which the
 /// app that opens the thread runs in its own model: none can be named.
 pub(crate) const MODEL_AT_START: bool = false;

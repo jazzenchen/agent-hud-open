@@ -1612,7 +1612,7 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} está na lista de pastas em que o usuário permite que agentes iniciem sessões, mas não existe mais.",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} está na lista de pastas em que o usuário permite que agentes iniciem sessões, mas o {{client}} ainda não confia nela, então nenhuma sessão pode começar lá. O {{client}} confia em uma pasta depois que o usuário o abre lá e aceita confiar nela.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Escolha uma destas: {{list}}; ou passe uma pasta vazia para usar a pasta de tarefas própria dele.",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Nenhuma sessão foi iniciada: o Codex não está rodando neste computador. O Codex inicia seu serviço em segundo plano na primeira vez que é aberto (execute codex em um terminal); depois disso, sessões podem começar aqui.",
+  "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.": "Nenhuma sessão foi iniciada: o serviço em segundo plano do Codex não está em execução neste computador. Inicie-o em Ajustes → Mensagens → Codex ou execute codex em um terminal; depois disso, as sessões podem começar aqui.",
   "The user cancelled it in Agent HUD, so it was not delivered.": "O usuário cancelou no Agent HUD, então não foi entregue.",
   "Press Alt to open": "Pressionar Alt para abrir",
   "Startup & tray": "Inicialização e bandeja do sistema",
@@ -1863,5 +1863,9 @@
   "{{mode}} (never asks)": "{{mode}} (nunca pergunta)",
   "Never asks: it runs every command and edit on its own.": "Nunca pergunta: executa cada comando e alteração por conta própria.",
   "Keep as it is": "Manter como está",
-  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "O Agent HUD também encontrou {{program}} em {{path}}. Para usar essa cópia, digite o caminho abaixo."
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "O Agent HUD também encontrou {{program}} em {{path}}. Para usar essa cópia, digite o caminho abaixo.",
+  "Codex's background service": "Serviço em segundo plano do Codex",
+  "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "A linha de comando do Codex inicia sessões, intervém e troca de modo por este serviço. Iniciá-lo aqui mantém o controle remoto do Codex como está.",
+  "Running": "Em execução",
+  "Start": "Iniciar"
 }

@@ -1612,7 +1612,7 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} figure dans la liste des dossiers où l’utilisateur autorise les agents à démarrer des sessions, mais il n’existe plus.",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} figure dans la liste des dossiers où l’utilisateur autorise les agents à démarrer des sessions, mais {{client}} ne lui fait pas encore confiance, donc aucune session ne peut y démarrer. {{client}} fait confiance à un dossier une fois que l’utilisateur l’y ouvre et accepte de lui faire confiance.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "Choisissez parmi : {{list}} ; ou passez un dossier vide pour son propre dossier de tâches.",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "Aucune session n’a été démarrée : Codex ne tourne pas sur cet ordinateur. Codex lance son service en arrière-plan la première fois qu’il est ouvert (exécutez codex dans un terminal) ; ensuite, des sessions peuvent démarrer ici.",
+  "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.": "Aucune session n’a démarré : le service d’arrière-plan de Codex ne tourne pas sur cet ordinateur. Démarrez-le dans Réglages → Messages → Codex, ou lancez codex dans un terminal ; ensuite, les sessions pourront démarrer ici.",
   "The user cancelled it in Agent HUD, so it was not delivered.": "L’utilisateur l’a annulé dans Agent HUD, donc il n’a pas été remis.",
   "Press Alt to open": "Appuyer sur Alt pour ouvrir",
   "Startup & tray": "Démarrage et zone de notification",
@@ -1863,5 +1863,9 @@
   "{{mode}} (never asks)": "{{mode}} (ne demande jamais)",
   "Never asks: it runs every command and edit on its own.": "Ne demande jamais : exécute chaque commande et modification seul.",
   "Keep as it is": "Laisser tel quel",
-  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD a aussi trouvé {{program}} dans {{path}}. Pour utiliser celle-ci, saisissez son chemin ci-dessous."
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD a aussi trouvé {{program}} dans {{path}}. Pour utiliser celle-ci, saisissez son chemin ci-dessous.",
+  "Codex's background service": "Service d’arrière-plan de Codex",
+  "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "La ligne de commande de Codex démarre les sessions, intervient et change de mode par ce service. Le démarrer ici laisse le contrôle à distance de Codex tel quel.",
+  "Running": "En cours",
+  "Start": "Démarrer"
 }

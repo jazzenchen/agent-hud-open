@@ -1578,7 +1578,7 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但這個資料夾已經不存在了。",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} 在使用者允許代理新開工作階段的資料夾清單裡，但 {{client}} 還沒有信任它，所以不能在那裡新開工作階段。使用者在那個資料夾裡打開一次 {{client}} 並同意信任，就可以了。",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "可選：{{list}}；或傳空字串，開在它自己的任務資料夾裡。",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "沒有新開工作階段：這台電腦上的 Codex 沒在執行。Codex 第一次打開時會啟動它的背景服務（在終端機裡執行 codex）；之後就能在這裡新開工作階段。",
+  "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.": "沒有開始工作階段：這台電腦上 Codex 的背景服務沒有執行。請在 設定 → 訊息 → Codex 裡啟動它，或在終端機裡執行 codex；之後就能在這裡開始工作階段。",
   "The user cancelled it in Agent HUD, so it was not delivered.": "使用者在 Agent HUD 裡取消了它，所以沒有送達。",
   "Press Alt to open": "按住 Alt 才展開",
   "Startup & tray": "啟動與系統匣",
@@ -1829,5 +1829,9 @@
   "{{mode}} (never asks)": "{{mode}}（不請求批准）",
   "Never asks: it runs every command and edit on its own.": "不請求批准：所有指令和變更均由其自行執行。",
   "Keep as it is": "保持不變",
-  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD 也在 {{path}} 找到了 {{program}}。要使用那一個，請在下方填入它的路徑。"
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD 也在 {{path}} 找到了 {{program}}。要使用那一個，請在下方填入它的路徑。",
+  "Codex's background service": "Codex 背景服務",
+  "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex 命令列透過這個服務開始工作階段、介入和切換模式。在這裡啟動不會改變 Codex 的遠端控制設定。",
+  "Running": "執行中",
+  "Start": "啟動"
 }

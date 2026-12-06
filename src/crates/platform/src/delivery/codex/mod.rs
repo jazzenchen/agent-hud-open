@@ -12,7 +12,10 @@ mod transport;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod transport;
-pub(super) use transport::{queue_created, start_in_daemon, MODEL_AT_START, OPERATIONS, SUPPORTED};
+pub(super) use transport::{
+    daemon_answers, queue_created, start_daemon, start_in_daemon, MODEL_AT_START, OPERATIONS,
+    SHARED_DAEMON, SUPPORTED,
+};
 mod model_list;
 #[cfg(windows)]
 mod projects;

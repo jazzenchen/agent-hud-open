@@ -32,6 +32,14 @@ pub fn install_record(params: &Value) -> Result<Value, String> {
     serde_json::to_value(installs::record(&home, &env, false)).map_err(|error| error.to_string())
 }
 
+/// The Codex command line Agent HUD takes: the person's own before the
+/// copies the apps carry (`installs::command_line`).
+pub fn codex_command_line() -> Option<std::path::PathBuf> {
+    let home = crate::home_directory().ok()?;
+    let env = std::env::vars().collect();
+    installs::command_line(&home, &env, "codex", &["codex"], false).path
+}
+
 /// Settings → Agents' rows by the brands (`brand::rows`): each brand's
 /// engines with the install record's line for each, the way each thing
 /// goes now, its switches and what Agent HUD puts into it. `versions`,

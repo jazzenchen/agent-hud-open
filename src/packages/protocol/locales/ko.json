@@ -1578,7 +1578,7 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}}은(는) 에이전트가 세션을 시작할 수 있는 폴더 목록에 있지만, 더 이상 존재하지 않습니다.",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}}은(는) 에이전트가 세션을 시작할 수 있는 폴더 목록에 있지만, {{client}}이(가) 아직 신뢰하지 않아 그곳에서 세션을 시작할 수 없습니다. 사용자가 그 폴더에서 {{client}}을(를) 한 번 열고 신뢰에 동의하면 됩니다.",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "다음 중 하나를 선택하세요: {{list}}. 또는 빈 폴더를 전달하면 자체 작업 폴더를 사용합니다.",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "세션을 시작하지 않았습니다: 이 컴퓨터에서 Codex가 실행 중이 아닙니다. Codex는 처음 열 때 백그라운드 서비스를 시작합니다(터미널에서 codex 실행). 그 뒤에는 여기서 세션을 시작할 수 있습니다.",
+  "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.": "세션을 시작하지 않았습니다. 이 컴퓨터에서 Codex 백그라운드 서비스가 실행 중이 아닙니다. 설정 → 메시지 → Codex에서 시작하거나 터미널에서 codex를 실행하세요. 그 뒤에는 여기서 세션을 시작할 수 있습니다.",
   "The user cancelled it in Agent HUD, so it was not delivered.": "사용자가 Agent HUD에서 취소해서 전달되지 않았습니다.",
   "Press Alt to open": "Alt 키를 눌러 열기",
   "Startup & tray": "시동 및 트레이",
@@ -1829,5 +1829,9 @@
   "{{mode}} (never asks)": "{{mode}} (묻지 않음)",
   "Never asks: it runs every command and edit on its own.": "묻지 않음: 모든 명령과 변경을 스스로 실행합니다.",
   "Keep as it is": "그대로 두기",
-  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD가 {{path}}에서도 {{program}}을(를) 찾았습니다. 그것을 쓰려면 아래에 경로를 입력하세요."
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD가 {{path}}에서도 {{program}}을(를) 찾았습니다. 그것을 쓰려면 아래에 경로를 입력하세요.",
+  "Codex's background service": "Codex 백그라운드 서비스",
+  "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex 명령줄은 이 서비스를 통해 세션 시작, 개입, 모드 변경을 합니다. 여기서 시작해도 Codex의 원격 제어는 그대로입니다.",
+  "Running": "실행 중",
+  "Start": "시작"
 }

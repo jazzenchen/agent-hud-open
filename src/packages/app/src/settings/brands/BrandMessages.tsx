@@ -18,6 +18,7 @@ import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
 import { BrandAbilities, choiceName, SWITCHES } from "./BrandAbilities";
 import { BrandFittings } from "./BrandFittings";
+import { CodexService } from "./CodexService";
 
 const ALL = "all";
 
@@ -119,6 +120,7 @@ export function BrandMessages({
           />
         ))}
       </Section>
+      {row.id === "codex" && row.here && <CodexService t={t} action={action} />}
       {(row.switches.length > 0 || row.agents) && (
         <Section anchor={SWITCHES}>
           {[...row.switches, ...(row.agents ? [row.agents] : [])].map((one) => (

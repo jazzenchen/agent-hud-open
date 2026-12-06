@@ -168,6 +168,8 @@ export type NativeMethod =
   | "brand_rows"
   | "set_agent_switch"
   | "set_agent_engine"
+  | "codex_daemon"
+  | "start_codex_daemon"
   | "set_api_profile"
   | "set_provider"
   | "answer_request"

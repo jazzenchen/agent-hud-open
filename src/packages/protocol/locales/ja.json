@@ -1578,7 +1578,7 @@
   "{{folder}} is in the user's list of folders agents may start sessions in, but it no longer exists.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、もう存在しません。",
   "{{folder}} is in the user's list of folders agents may start sessions in, but {{client}} hasn't trusted it yet, so no session can start there. {{client}} trusts a folder once the user opens it there and agrees to trust it.": "{{folder}} はエージェントがセッションを開始できるフォルダとしてユーザーが登録していますが、{{client}} がまだ信頼していないため、そこではセッションを開始できません。ユーザーがそのフォルダで一度 {{client}} を開き、信頼に同意すれば使えます。",
   "Choose one of: {{list}}; or pass an empty folder for its own task folder.": "次のいずれかを選んでください: {{list}}。または空のフォルダを渡すと、クライアント独自のタスクフォルダで開始します。",
-  "No session was started: Codex isn't running on this computer. Codex starts its background service the first time it is opened (run codex in a terminal); after that, sessions can start here.": "セッションは開始されませんでした: このコンピュータで Codex が動いていません。Codex は初めて開いたときにバックグラウンドサービスを起動します（ターミナルで codex を実行）。その後はここでセッションを開始できます。",
+  "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.": "セッションは開始されませんでした。このコンピュータで Codex のバックグラウンドサービスが動いていません。設定 → メッセージ → Codex で起動するか、ターミナルで codex を実行してください。その後はここからセッションを開始できます。",
   "The user cancelled it in Agent HUD, so it was not delivered.": "ユーザーが Agent HUD で取り消したため、届けられませんでした。",
   "Press Alt to open": "Alt キーで開く",
   "Startup & tray": "起動と通知領域",
@@ -1829,5 +1829,9 @@
   "{{mode}} (never asks)": "{{mode}}（確認しません）",
   "Never asks: it runs every command and edit on its own.": "確認しません：すべてのコマンドと変更を自分で実行します。",
   "Keep as it is": "そのまま",
-  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD は {{path}} にも {{program}} を見つけました。そちらを使うには、下にそのパスを入力してください。"
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD は {{path}} にも {{program}} を見つけました。そちらを使うには、下にそのパスを入力してください。",
+  "Codex's background service": "Codex のバックグラウンドサービス",
+  "Codex's command line starts sessions, steers and changes modes through this service. Starting it here leaves Codex's remote control as it is.": "Codex のコマンドラインは、このサービスを通じてセッションの開始、介入、モードの切り替えを行います。ここで起動しても Codex のリモートコントロールはそのままです。",
+  "Running": "実行中",
+  "Start": "起動"
 }
