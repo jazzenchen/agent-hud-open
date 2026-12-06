@@ -77,7 +77,7 @@ export function BrandMessages({
               // which its app runs where it has the thread open.
               row.id === "codex" && choice === "cli"
               ? t(
-                  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.",
+                  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them after its current turn.",
                 )
               : t(
                   "Agent HUD uses only this engine. What it cannot do is not done another way.",

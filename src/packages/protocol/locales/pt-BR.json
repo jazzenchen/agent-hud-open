@@ -1844,7 +1844,7 @@
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Só você pode fazer isso, pela janela do Agent HUD; outros agentes não.",
   "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "As ferramentas do HUD foram removidas do {{name}}. O Agent HUD não as coloca de volta até você adicioná-las de novo.",
   "Removed": "Removido",
-  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them.": "O Agent HUD usa só a linha de comando. As mensagens entram pela fila do Codex; se o app do Codex estiver com a conversa aberta, é ele que as executa.",
+  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them after its current turn.": "O Agent HUD usa só a linha de comando. As mensagens entram pela fila do Codex; se o app do Codex estiver com a conversa aberta, ele as executa depois do turno atual.",
   "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.": "O motor escolhido para {{client}} em Ajustes → Mensagens não pode receber mensagens nesta sessão.",
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Para ler a cota do Antigravity sozinho, ligue o servidor de linguagem em Ajustes → Mensagens → Antigravity. Para ler uma vez agora, toque em atualizar: isso roda agy /usage.",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "Verificação ao iniciar: nada a corrigir. Parte está desativada em {{agents}}.",
