@@ -284,6 +284,11 @@ impl LocalClients {
                 "A message to {name} cannot name a model"
             )));
         }
+        // A mode the person changed the session to: these words, or the
+        // first that go after the turn running now, set it first.
+        if let Some(mode) = &request.permission {
+            acp.want_mode(request.provider, &request.session_id, mode);
+        }
         // One prompt at a time: while a turn Agent HUD sent runs there, this
         // one waits for its end (`acp::queue`).
         let (provider, session) = (request.provider, request.session_id.as_str());

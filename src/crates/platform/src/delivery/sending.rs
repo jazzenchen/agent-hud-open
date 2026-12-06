@@ -56,8 +56,13 @@ impl LocalClients {
         };
         check_open(self.access, request.provider, Use::Messages, asked)?;
         // A thinking or permission level goes only where its route applies
-        // one: Codex's, which says itself when it cannot.
-        if request.sets_session() && request.provider != Provider::Codex {
+        // one: Codex's, which says itself when it cannot; and a permission
+        // mode alone into a session reached through its client's ACP server,
+        // which the next words set first (`acp::AcpDriver::want_mode`).
+        let acp_mode = request.reasoning_effort.is_none()
+            && request.permission.is_some()
+            && self.to_server(request.provider, &request.session_id);
+        if request.sets_session() && request.provider != Provider::Codex && !acp_mode {
             return Err(Failure::Unsupported(format!(
                 "A message to {} cannot set a thinking or permission level",
                 request.provider.as_str()
@@ -194,7 +199,16 @@ impl LocalClients {
             }
         };
         match sent {
-            Ok(value) => receipt = value,
+            Ok(value) => {
+                // The level the message set, where it went (Codex's turn; an
+                // ACP session's driver keeps its own).
+                if let Some(level) = &request.permission {
+                    if request.provider == Provider::Codex {
+                        self.note_mode(request.provider, &request.session_id, level);
+                    }
+                }
+                receipt = value
+            }
             Err(error) => {
                 receipt.state = if error == Failure::AcceptanceUncertain {
                     DeliveryState::Uncertain

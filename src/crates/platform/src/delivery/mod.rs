@@ -265,6 +265,9 @@ pub struct LocalClients {
     kap: Option<kap::KapDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
+    /// Each session's permission level as Agent HUD set it, by client and
+    /// session: at its start, or with a message since (`permission_mode`).
+    modes: Mutex<HashMap<(Provider, String), String>>,
 }
 
 pub(crate) fn valid_name(value: &str) -> bool {

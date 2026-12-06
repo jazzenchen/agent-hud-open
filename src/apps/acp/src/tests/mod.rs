@@ -195,6 +195,7 @@ fn sending(session: &str, text: &str) -> impl FnOnce(u64) -> Order {
         session,
         folder: std::env::temp_dir(),
         text,
+        options: Vec::new(),
     }
 }
 

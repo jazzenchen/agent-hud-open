@@ -56,9 +56,10 @@ pub fn serve(
                 session,
                 folder,
                 text,
+                options,
             }) => {
                 let reply = replies.expect(id, &command.client);
-                agents.send(command, session, folder, text, reply);
+                agents.send(command, session, folder, text, options, reply);
             }
             Ok(Order::Steer {
                 id,

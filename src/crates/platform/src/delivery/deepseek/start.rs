@@ -88,6 +88,7 @@ impl DeepSeekChannel {
             reason,
             job_id: None,
             handoff_pending: false,
+            permission: None,
         };
         let refused = last.as_ref().and_then(|last| last.refused.as_deref());
         if refused.is_some_and(|reason| reason.contains(NO_SELECTOR)) {

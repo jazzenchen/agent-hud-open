@@ -87,8 +87,9 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
                 session,
                 folder,
                 text,
+                options,
                 reply,
-            } => peer.spawn(send(peer.clone(), session, folder, text, reply))?,
+            } => peer.spawn(send(peer.clone(), session, folder, text, options, reply))?,
             Job::Halt {
                 session,
                 folder,
@@ -144,15 +145,24 @@ async fn send<P: Peer>(
     session: String,
     folder: PathBuf,
     text: String,
+    options: Vec<SessionOption>,
     reply: Reply,
 ) -> Result<(), Error> {
     match peer.open(&session, &folder).await {
-        Ok(()) => {
-            if say(&peer, &session, &folder, &text, reply, None).await {
-                return Ok(());
+        // A mode the person changed the session to goes on before the words;
+        // one the agent turns down keeps the words from going in another.
+        Ok(()) => match peer.configure(&session, &options).await {
+            Ok(()) => {
+                if say(&peer, &session, &folder, &text, reply, None).await {
+                    return Ok(());
+                }
+                close(&peer, &session).await;
             }
-            close(&peer, &session).await;
-        }
+            Err(error) => {
+                reply.send(Err(error));
+                close(&peer, &session).await;
+            }
+        },
         Err(error) => reply.send(Err(error)),
     }
     peer.link().over(&session);

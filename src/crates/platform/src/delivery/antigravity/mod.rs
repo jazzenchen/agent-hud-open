@@ -176,6 +176,7 @@ fn start_on(
         reason: sent.err().map(|e| e.to_string()),
         job_id: None,
         handoff_pending: false,
+        permission: None,
     })
 }
 

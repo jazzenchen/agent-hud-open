@@ -248,8 +248,14 @@ impl Fake {
                     command,
                     session,
                     text,
+                    options,
                     ..
-                } => (id, command.client, Some(session), text),
+                } => {
+                    for option in options {
+                        self.note(format!("set {} {}", option.id, option.value));
+                    }
+                    (id, command.client, Some(session), text)
+                }
             };
             let stall = || {
                 let stalls = self.stalls.lock().unwrap();

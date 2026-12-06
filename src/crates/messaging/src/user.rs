@@ -25,7 +25,14 @@ pub fn offers(client: &str) -> bool {
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum UserTarget {
     #[serde(rename_all = "camelCase")]
-    Session { client: String, session_id: String },
+    Session {
+        client: String,
+        session_id: String,
+        /// A permission mode the person changed the session to, one of the
+        /// row's `permissions`; none leaves it as it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        permission: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
     New {
         client: String,
@@ -74,6 +81,14 @@ impl Messaging {
                 }
                 let folder =
                     started_in(session).or_else(|| session["cwd"].as_str().map(Into::into));
+                // Its permission mode where Agent HUD set one, and the levels
+                // a message from here may change it to now.
+                let kind = Provider::parse(client);
+                let mode = kind.and_then(|kind| self.clients.permission_mode(kind, id));
+                let modes = kind
+                    .filter(|kind| self.clients.message_choices(*kind, id, By::Here).permission)
+                    .map(|kind| self.starts.permission_levels(kind, false))
+                    .unwrap_or_default();
                 Some(json!({
                     "id": id,
                     "client": client,
@@ -88,6 +103,8 @@ impl Messaging {
                     "reachable": reachable,
                     "reason": reason,
                     "updatedAt": session["updatedAt"],
+                    "permission": mode,
+                    "permissions": modes,
                 }))
             })
             .collect::<Vec<_>>();
@@ -151,9 +168,19 @@ impl Messaging {
         }
         let surface = Surface::new(Category::Desktop, AGENT_HUD);
         match target {
-            UserTarget::Session { client, session_id } => {
-                self.user_into(client, session_id, text, &surface, host, now)
-            }
+            UserTarget::Session {
+                client,
+                session_id,
+                permission,
+            } => self.user_into(
+                client,
+                session_id,
+                permission.as_deref(),
+                text,
+                &surface,
+                host,
+                now,
+            ),
             UserTarget::New {
                 client,
                 folder,
@@ -170,10 +197,12 @@ impl Messaging {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn user_into(
         &mut self,
         client: &str,
         session_id: &str,
+        permission: Option<&str>,
         text: &str,
         surface: &Surface,
         host: &Host<'_>,
@@ -216,7 +245,7 @@ impl Messaging {
             expected_turn_id: None,
             model: None,
             images: Vec::new(),
-            permission: None,
+            permission: permission.map(str::to_owned),
             reasoning_effort: None,
         };
         let asked = Asked {
@@ -286,7 +315,8 @@ mod user_tests {
             session,
             UserTarget::Session {
                 client: "codex".into(),
-                session_id: "abc".into()
+                session_id: "abc".into(),
+                permission: None,
             }
         );
         let new: UserTarget =

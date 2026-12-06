@@ -87,4 +87,8 @@ pub struct StartReceipt {
     pub reason: Option<String>,
     pub job_id: Option<String>,
     pub handoff_pending: bool,
+    /// The permission level the session was started in, where the start
+    /// named one (`StartRequest::permission`, the client's default filled in).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<String>,
 }

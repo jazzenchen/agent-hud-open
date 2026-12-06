@@ -43,6 +43,10 @@ pub enum Order {
         session: String,
         folder: PathBuf,
         text: String,
+        /// Set on the session first, in this order, as for `Start`: a mode
+        /// the person changed it to since (`session/set_config_option`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<SessionOption>,
     },
     /// `text` into the turn Agent HUD sent that runs in `session`, which is
     /// open: a second prompt, which an agent that takes one goes on with in

@@ -8,6 +8,7 @@
 //! requests become the HUD's cards (`Cards`).
 mod cards;
 mod left;
+mod modes;
 mod own;
 mod queue;
 mod server;
@@ -57,7 +58,12 @@ pub struct AcpDriver {
     old: Arc<Mutex<Old>>,
     /// The sessions a turn of this run runs in (`left`).
     live: Arc<Mutex<Live>>,
+    /// Each session's permission mode: the one it was started or last sent
+    /// in, and one the person changed it to that the next send sets first.
+    modes: Arc<Mutex<Modes>>,
 }
+
+use modes::Modes;
 
 /// By client and the server's session.
 type Live = std::collections::HashSet<(Provider, String)>;
@@ -108,6 +114,7 @@ impl AcpDriver {
             waiting: queue::Waiting::default(),
             old: Arc::default(),
             live: Arc::default(),
+            modes: Arc::default(),
         };
         driver.send_when_idle();
         driver
@@ -184,7 +191,8 @@ impl AcpDriver {
             .is_some_and(|(agent, acp)| self.acp.running(agent.id, (acp.server_session)(session)))
     }
 
-    /// `text` into the HUD's session `session`, opened in `folder` for it.
+    /// `text` into the HUD's session `session`, opened in `folder` for it,
+    /// in the mode the person changed it to since, if they did (`want_mode`).
     pub(crate) fn send(
         &self,
         provider: Provider,
@@ -195,22 +203,11 @@ impl AcpDriver {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
         let session = (acp.server_session)(session);
-        let sent = self.acp.send(&command, session, folder, text);
-        sent.map_err(|error| self.told(provider, error))
-    }
-
-    /// `text` into the turn Agent HUD sent that runs in the HUD's session
-    /// `session`, as a second prompt.
-    pub(crate) fn steer(
-        &self,
-        provider: Provider,
-        session: &str,
-        text: &str,
-    ) -> Result<(), AcpError> {
-        let (acp, command) = self.installed(provider)?;
-        no_command(text)?;
-        let session = (acp.server_session)(session);
-        let sent = self.acp.steer(&command, session, text);
+        let (wanted, options) = self.wanted_options(provider, acp, session);
+        let sent = self.acp.send(&command, session, folder, text, &options);
+        if sent.is_ok() {
+            self.mode_set(provider, session, wanted);
+        }
         sent.map_err(|error| self.told(provider, error))
     }
 
@@ -240,6 +237,7 @@ impl AcpDriver {
         let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
         let started = self.acp.start(&command, folder, text, &options);
         let session = started.map_err(|error| self.told(provider, error))?;
+        self.mode_set(provider, &session, asked.permission.map(str::to_owned));
         let noted = match noted {
             true => {
                 self.turn_began(provider, &session, folder, None);

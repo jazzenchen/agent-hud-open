@@ -65,7 +65,14 @@ export interface InspectView {
 /** Where the words go: a session there is, or a new one in `folder`
  * (empty: a task folder of its own). */
 export type InspectTarget =
-  | { kind: "session"; client: string; sessionId: string }
+  | {
+      kind: "session";
+      client: string;
+      sessionId: string;
+      /** A mode the person changed the session to, one of the row's
+       * `permissions`; absent leaves it as it is. */
+      permission?: string;
+    }
   | {
       kind: "new";
       client: string;
@@ -87,6 +94,10 @@ export interface InspectSessionRow {
   reachable: boolean | null;
   reason: string;
   updatedAt: string;
+  /** The mode it runs in, where Agent HUD set one. */
+  permission?: string | null;
+  /** The modes a message from here may change it to now; empty where none. */
+  permissions?: { id: string; name: string; neverAsks?: boolean }[];
 }
 
 /** A permission level a new session may start in, by the agent's own

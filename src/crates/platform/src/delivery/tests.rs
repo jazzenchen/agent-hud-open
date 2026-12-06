@@ -357,9 +357,30 @@ fn with_both_routes_on_each_session_goes_to_what_has_it() {
     assert_eq!(sent.state, DeliveryState::Started);
     assert_eq!(fake.count(&format!("open {SESSION}")), 1);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
-    // It takes words alone, so a message to it names nothing.
+    // A mode the person changed it to goes on before the next words, and
+    // is the session's mode from then on.
+    let mut changed = request(Provider::Antigravity);
+    changed.permission = Some("plan".into());
+    changed.request_id = "22222222-2222-4222-8222-222222222222".into();
+    let sent = service.send(changed).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started, "{sent:?}");
+    assert_eq!(fake.count("set mode plan"), 1);
+    assert_eq!(
+        service
+            .permission_mode(Provider::Antigravity, SESSION)
+            .as_deref(),
+        Some("plan")
+    );
+    // It takes words, and a permission mode the next words set first;
+    // no model or thinking level.
     let choices = service.message_choices(Provider::Antigravity, SESSION, By::Here);
-    assert_eq!(choices, MessageChoices::default());
+    assert_eq!(
+        choices,
+        MessageChoices {
+            permission: true,
+            ..MessageChoices::default()
+        }
+    );
     service.stop();
     // One the apps have: the language server, and the server is not asked.
     let theirs = Fixture::new();
@@ -368,7 +389,8 @@ fn with_both_routes_on_each_session_goes_to_what_has_it() {
     let sent = service.send(request(Provider::Antigravity)).unwrap();
     assert_eq!(sent.state, DeliveryState::Started);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    assert_eq!(fake.count(&format!("open {SESSION}")), 1);
+    // Still the two opens of the session ours sent to, none more.
+    assert_eq!(fake.count(&format!("open {SESSION}")), 2);
     // The language server's route alone never asks the server for its own.
     let alone = theirs
         .service(Provider::Antigravity)

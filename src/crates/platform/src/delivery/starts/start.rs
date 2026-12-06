@@ -160,6 +160,7 @@ impl SessionStarts {
             reason: Some("Creation attempt recorded; no client identity confirmed".into()),
             job_id: None,
             handoff_pending: false,
+            permission: None,
         };
         let intent = json!({"fingerprint":fingerprint,"receipt":receipt});
         {
@@ -235,7 +236,17 @@ impl SessionStarts {
             ))),
         };
         match result {
-            Ok(value) => receipt = value,
+            // The level it was started in, which the session's mode shows
+            // until a message changes it (`LocalClients::permission_mode`).
+            Ok(value) => {
+                receipt = StartReceipt {
+                    permission: value
+                        .permission
+                        .clone()
+                        .or_else(|| request.permission.clone()),
+                    ..value
+                }
+            }
             Err(error) => {
                 receipt.state =
                     if matches!(error, Failure::AcceptanceUncertain | Failure::TimedOut) {

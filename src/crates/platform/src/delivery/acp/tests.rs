@@ -503,6 +503,7 @@ mod wake {
             reason: None,
             job_id: None,
             handoff_pending: false,
+            permission: None,
         };
         let surface = agent_hud_core::naming::surfaces::Surface::parse("mcp:codex").unwrap();
         for (state, expected) in [("uncertain", false), ("started", true)] {

@@ -44,6 +44,7 @@ impl AcpDriver {
         let (config, executable) = (self.config.clone(), self.executable.clone());
         let (kept, waiting) = (self.kept.clone(), self.waiting.clone());
         let (old, live) = (self.old.clone(), self.live.clone());
+        let modes = self.modes.clone();
         self.acp.on_idle(Arc::new(move |client, session| {
             let (Some(acp), Some(provider)) = (acp.upgrade(), Provider::parse(client)) else {
                 return;
@@ -56,6 +57,7 @@ impl AcpDriver {
                 waiting: waiting.clone(),
                 old: old.clone(),
                 live: live.clone(),
+                modes: modes.clone(),
             };
             driver.turn_over(provider, session);
             driver.send_next(provider, session);

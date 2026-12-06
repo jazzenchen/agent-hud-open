@@ -48,6 +48,7 @@ pub enum Job {
         session: String,
         folder: PathBuf,
         text: String,
+        options: Vec<SessionOption>,
         reply: Reply,
     },
     /// Open this session, cancel the turn another run left in it, and
@@ -180,6 +181,7 @@ impl Agents {
         session: String,
         folder: PathBuf,
         text: String,
+        options: Vec<SessionOption>,
         reply: Reply,
     ) {
         let mut state = self.lock();
@@ -192,6 +194,7 @@ impl Agents {
             session,
             folder,
             text,
+            options,
             reply,
         };
         let _ = process.jobs.unbounded_send(job);

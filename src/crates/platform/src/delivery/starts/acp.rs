@@ -84,6 +84,7 @@ impl SessionStarts {
             reason: unnoted,
             job_id: None,
             handoff_pending: false,
+            permission: None,
         })
     }
 }

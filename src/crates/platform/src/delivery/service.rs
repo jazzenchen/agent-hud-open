@@ -3,6 +3,7 @@
 use super::*;
 use agent_hud_agents::acp::standing::Event;
 use agent_hud_core::naming::surfaces::Surface;
+use std::sync::PoisonError;
 
 impl LocalClients {
     pub fn new(paths: LocalClientPaths, targets: Vec<SessionTarget>) -> Result<Self> {
@@ -42,6 +43,7 @@ impl LocalClients {
             acp: None,
             kap: None,
             access: Access::BUILT_IN,
+            modes: Mutex::new(HashMap::new()),
         })
     }
     /// Which uses of a client Agent HUD has closed.
@@ -103,12 +105,39 @@ impl LocalClients {
     pub fn started(&self, receipt: &StartReceipt, surface: &Surface, at_ms: i64) {
         if matches!(receipt.state.as_str(), "started" | "uncertain") {
             if let Some(session) = receipt.session_id.as_deref() {
+                if let Some(level) = &receipt.permission {
+                    self.note_mode(receipt.provider, session, level);
+                }
                 self.note(receipt.provider, session, surface, at_ms);
                 if receipt.state == "started" {
                     self.note_acp(receipt.provider, session, Event::Started);
                 }
             }
         }
+    }
+    pub(super) fn note_mode(&self, provider: Provider, session: &str, level: &str) {
+        self.modes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert((provider, session.to_owned()), level.to_owned());
+    }
+    /// `session`'s permission level as Agent HUD knows it: the one it
+    /// started in, or a message set since; a change waiting for the next
+    /// words into an ACP session counts already. None where Agent HUD set
+    /// none (a session the person started elsewhere).
+    pub fn permission_mode(&self, provider: Provider, session: &str) -> Option<String> {
+        if let Some(mode) = self
+            .acp
+            .as_ref()
+            .and_then(|acp| acp.mode(provider, session))
+        {
+            return Some(mode);
+        }
+        self.modes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&(provider, session.to_owned()))
+            .cloned()
     }
     fn note(&self, provider: Provider, session: &str, surface: &Surface, at_ms: i64) {
         let Some(data) = &self.deliveries else {
