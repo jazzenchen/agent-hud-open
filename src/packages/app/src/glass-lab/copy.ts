@@ -7,6 +7,9 @@ export const COPY = {
     "点下面的预设，一个一个比。背后糊成一片 = 有玻璃；字和边缘清清楚楚 = 没有模糊。", // l10n-ignore
   step3: "不对的那个，再勾「隐藏网页自带的模糊层」，看会不会变好。", // l10n-ignore
   step4: "告诉我哪几个糊、哪几个清楚。", // l10n-ignore
+  variants: "打开 6 个对照窗口", // l10n-ignore
+  variantsHint:
+    "每个只比第 1 个多改一处，看哪个不糊了。点一下某个窗口让它成为当前窗口，看其他的会不会变实。", // l10n-ignore
   hideWeb: "隐藏网页自带的模糊层", // l10n-ignore
   tune: "细调", // l10n-ignore
   glass: "玻璃", // l10n-ignore

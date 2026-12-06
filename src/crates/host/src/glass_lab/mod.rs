@@ -17,6 +17,7 @@ mod host;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod host;
+mod variants;
 
 pub(crate) const LAB: &str = "glass-lab";
 
@@ -61,6 +62,13 @@ fn open(app: &tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub(crate) async fn open_glass_lab(app: tauri::AppHandle) -> Result<(), String> {
     open(&app)
+}
+
+/// The lab's 「打开 4 个对照窗口」: four windows, each one step from the window
+/// that drew its glass, to find the step that loses it.
+#[tauri::command]
+pub(crate) async fn open_glass_variants(app: tauri::AppHandle) -> Result<(), String> {
+    variants::open(&app)
 }
 
 /// What the lab's controls ask of the native window.

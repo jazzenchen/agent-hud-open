@@ -42,3 +42,11 @@ pub(super) fn apply(window: &tauri::WebviewWindow, options: LabOptions) -> Resul
 
 /// Nothing to write down here: the effects are the whole window's.
 pub(super) fn watch(_app: &tauri::AppHandle) {}
+
+/// Comparison window 5 is a Mac's question only.
+pub(super) fn nest(_window: &tauri::WebviewWindow) -> Result<(), String> {
+    Ok(())
+}
+
+/// The glass the comparison windows lay: Acrylic.
+pub(super) const COMPARED_GLASS: &str = "acrylic";

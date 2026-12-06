@@ -105,6 +105,25 @@ export default function GlassLab() {
           <li>{COPY.step3}</li>
           <li>{COPY.step4}</li>
         </ol>
+        <button
+          onClick={() =>
+            void invoke("open_glass_variants").catch((reason) =>
+              setError(String(reason)),
+            )
+          }
+          style={{
+            padding: "8px 10px",
+            borderRadius: 8,
+            border: "1px solid rgba(80,140,255,0.8)",
+            background: "rgba(80,140,255,0.35)",
+            color: "inherit",
+            font: "inherit",
+            fontWeight: 600,
+          }}
+        >
+          {COPY.variants}
+        </button>
+        <div style={{ opacity: 0.7, fontSize: 12 }}>{COPY.variantsHint}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {PRESETS.map(([name, asked, laid]) => (
             <button

@@ -7,3 +7,11 @@ pub(super) fn apply(
 }
 
 pub(super) fn watch(_app: &tauri::AppHandle) {}
+
+/// Comparison window 5 is a Mac's question only.
+pub(super) fn nest(_window: &tauri::WebviewWindow) -> Result<(), String> {
+    Ok(())
+}
+
+/// The glass the comparison windows lay: none.
+pub(super) const COMPARED_GLASS: &str = "none";

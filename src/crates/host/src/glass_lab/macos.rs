@@ -176,3 +176,40 @@ pub(super) fn watch(app: &tauri::AppHandle) {
         });
     });
 }
+
+/// Comparison window 5: the window's page inside the glass's own content
+/// view (the one place AppKit promises glass and z-order for) instead of
+/// beside it. Only on the main thread through `window`.
+pub(super) fn nest(window: &tauri::WebviewWindow) -> Result<(), String> {
+    let held = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let (Some(_), Ok(pointer), Some(class)) = (
+                MainThreadMarker::new(),
+                held.ns_window(),
+                AnyClass::get(c"NSGlassEffectView"),
+            ) else {
+                return;
+            };
+            // SAFETY: the window lives while Tauri runs this; the page's
+            // parent view is retained across the swap, so taking it out of
+            // the window does not free it.
+            unsafe {
+                let native = &*pointer.cast::<NSWindow>();
+                let parent: *mut NSView = msg_send![native, contentView];
+                let Some(parent) = Retained::retain(parent) else {
+                    return;
+                };
+                let glass: Retained<NSView> = msg_send![class, new];
+                let _: () = msg_send![&*glass, setStyle: 0isize];
+                glass.setFrame(parent.frame());
+                native.setContentView(Some(&glass));
+                let _: () = msg_send![&*glass, setContentView: &*parent];
+                native.setOpaque(false);
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+/// The glass the comparison windows lay: Liquid Glass.
+pub(super) const COMPARED_GLASS: &str = "glass";
