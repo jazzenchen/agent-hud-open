@@ -1796,5 +1796,13 @@
   "Install plugin": "Plug-in installieren",
   "Update plugin": "Plug-in aktualisieren",
   "Enable plugin": "Plug-in einschalten",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Bereits laufende Claude-Code-Sitzungen nutzen es, sobald Sie darin /reload-plugins ausführen oder sie neu starten."
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Bereits laufende Claude-Code-Sitzungen nutzen es, sobald Sie darin /reload-plugins ausführen oder sie neu starten.",
+  "Restart DeepSeek Harness to load it.": "Starte DeepSeek Harness neu, um es zu laden.",
+  "Sessions already running take it after they restart.": "Bereits laufende Sitzungen übernehmen es nach einem Neustart.",
+  "Agent HUD's hooks in {{name}} are from an older version. Updating them makes {{name}} ask you to review them again before it runs them.": "Die Hooks von Agent HUD in {{name}} stammen aus einer älteren Version. Nach dem Aktualisieren bittet {{name}} dich, sie erneut zu prüfen, bevor es sie ausführt.",
+  "Claude Code runs an older Agent HUD plugin than this version's.": "Claude Code führt ein älteres Agent-HUD-Plugin aus als das dieser Version.",
+  "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "Die HUD-Tools sind in {{name}} ausgeschaltet. Agent HUD lässt sie aus, bis du sie einschaltest.",
+  "Agent HUD's hooks are not running": "Die Hooks von Agent HUD laufen nicht",
+  "The hooks are not in its settings": "Die Hooks stehen nicht in seinen Einstellungen",
+  "Agent HUD has no plugin for this agent": "Agent HUD hat kein Plugin für diesen Agenten"
 }

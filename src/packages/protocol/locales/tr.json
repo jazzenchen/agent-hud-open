@@ -1796,5 +1796,13 @@
   "Install plugin": "Eklentiyi yükle",
   "Update plugin": "Eklentiyi güncelle",
   "Enable plugin": "Eklentiyi etkinleştir",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Zaten çalışan Claude Code oturumları, içlerinde /reload-plugins çalıştırdığınızda ya da onları yeniden başlattığınızda kullanır."
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Zaten çalışan Claude Code oturumları, içlerinde /reload-plugins çalıştırdığınızda ya da onları yeniden başlattığınızda kullanır.",
+  "Restart DeepSeek Harness to load it.": "Yüklemek için DeepSeek Harness'ı yeniden başlatın.",
+  "Sessions already running take it after they restart.": "Zaten çalışan oturumlar bunu yeniden başladıktan sonra kullanır.",
+  "Agent HUD's hooks in {{name}} are from an older version. Updating them makes {{name}} ask you to review them again before it runs them.": "{{name}} içindeki Agent HUD kancaları eski bir sürüme ait. Güncellerseniz {{name}}, onları çalıştırmadan önce yeniden incelemenizi ister.",
+  "Claude Code runs an older Agent HUD plugin than this version's.": "Claude Code, bu sürümdekinden daha eski bir Agent HUD eklentisi çalıştırıyor.",
+  "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} içinde HUD araçları kapalı. Siz açana kadar Agent HUD onları kapalı bırakır.",
+  "Agent HUD's hooks are not running": "Agent HUD kancaları çalışmıyor",
+  "The hooks are not in its settings": "Kancalar onun ayarlarında yok",
+  "Agent HUD has no plugin for this agent": "Agent HUD'ın bu ajan için eklentisi yok"
 }

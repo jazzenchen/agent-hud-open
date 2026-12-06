@@ -196,10 +196,22 @@ pub struct Setup {
     pub clients: &'static [&'static str],
     /// What to tell the user, given the client's name.
     pub step: fn(&str) -> String,
+    /// Whether the client stops running hooks that changed until the user
+    /// reviews them again (Codex): Agent HUD then rewrites its hooks there
+    /// only when they are missing, or when the user asks.
+    pub asks_again: bool,
 }
 
 /// Every client that needs such a step.
 pub static SETUPS: &[&Setup] = &[&crate::trae::SETUP, &crate::codex::SETUP];
+
+/// Whether the client with this id stops running changed hooks until the
+/// user reviews them again (`Setup::asks_again`).
+pub fn asks_again(id: &str) -> bool {
+    SETUPS
+        .iter()
+        .any(|setup| setup.asks_again && setup.clients.contains(&id))
+}
 
 /// What the user does in the client with this id before its hooks run.
 pub fn setup_step(id: &str) -> Option<String> {

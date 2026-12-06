@@ -1762,5 +1762,13 @@
   "Install plugin": "安装插件",
   "Update plugin": "更新插件",
   "Enable plugin": "启用插件",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "已在运行的 Claude Code 会话，要在会话里执行一次 /reload-plugins 或重启会话才会用上。"
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "已在运行的 Claude Code 会话，要在会话里执行一次 /reload-plugins 或重启会话才会用上。",
+  "Restart DeepSeek Harness to load it.": "重启 DeepSeek Harness 才会载入它。",
+  "Sessions already running take it after they restart.": "正在运行的会话重启后才会用上它。",
+  "Agent HUD's hooks in {{name}} are from an older version. Updating them makes {{name}} ask you to review them again before it runs them.": "{{name}} 里 Agent HUD 的钩子是旧版本的。更新后，{{name}} 会要求你重新审核这些钩子，审核前不会运行它们。",
+  "Claude Code runs an older Agent HUD plugin than this version's.": "Claude Code 运行的 Agent HUD 插件比这个版本的旧。",
+  "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} 里的 HUD 工具已被关闭。在你打开之前，Agent HUD 不会打开它们。",
+  "Agent HUD's hooks are not running": "Agent HUD 的钩子没有在运行",
+  "The hooks are not in its settings": "钩子不在它的设置里",
+  "Agent HUD has no plugin for this agent": "Agent HUD 没有这个智能体的插件"
 }

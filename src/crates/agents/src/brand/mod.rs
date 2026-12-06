@@ -150,7 +150,7 @@ pub enum Sessions {
 }
 
 /// One thing Agent HUD puts into an engine.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Fitting {
     /// Its hooks in the client's settings.
