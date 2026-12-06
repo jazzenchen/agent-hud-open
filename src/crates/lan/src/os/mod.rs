@@ -5,6 +5,7 @@
 //!   addresses                             this device's LAN IPv4 addresses and its
 //!                                         Tailscale-style tunnel ones, from one read
 //!   nearby                                whether a caller is on this device's own network or Tailscale
+//!   blocked                               what keeps a phone out on its network (Windows only)
 //!   create_directory, protect_directory,  owner-only credentials on disk
 //!     private_file
 #[cfg(unix)]

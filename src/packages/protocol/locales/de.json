@@ -1863,5 +1863,7 @@
   "Never asks: it runs every command and edit on its own.": "Fragt nie: führt jeden Befehl und jede Änderung selbst aus.",
   "Scan it with Agent HUD on an iPhone on this Wi-Fi.": "Mit Agent HUD auf einem iPhone im selben WLAN scannen.",
   "Older iPhone app? Show the full code": "Ältere iPhone-App? Vollständigen Code zeigen",
-  "Show the short code": "Kurzen Code zeigen"
+  "Show the short code": "Kurzen Code zeigen",
+  "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "Dieses WLAN ist als öffentliches Netzwerk eingestellt, daher erreicht ein Telefon diesen Computer nicht. Öffne in den Windows-Einstellungen → Netzwerk und Internet → WLAN dieses Netzwerk und wähle „Privates Netzwerk“.",
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Die Windows-Firewall lässt Agent HUD nicht zu, daher erreicht ein Telefon diesen Computer nicht. Setze unter Windows-Sicherheit → Firewall- & Netzwerkschutz → Zugriff von App durch Firewall zulassen das Häkchen bei „Privat“ für Agent HUD."
 }

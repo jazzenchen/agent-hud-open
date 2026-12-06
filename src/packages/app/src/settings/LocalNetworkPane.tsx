@@ -44,6 +44,9 @@ interface Invitation {
   image: string;
   invitation: { expiresAtMs: number };
   short: { uri: string; image: string } | null;
+  /** What keeps a phone out on this network, where the system tells
+   * (Windows): a Public network, or the firewall. */
+  blocked: "public" | "firewall" | null;
 }
 
 /** A clock time in the app's language, not the system's. */
@@ -267,6 +270,17 @@ export function LocalNetworkPane({ action, active = true }: SettingsPaneProps) {
         )}
       </Section>
       {problem && <Notice tone="error">{problem}</Notice>}
+      {invitation?.blocked && (
+        <Notice tone="warning">
+          {invitation.blocked === "public"
+            ? t(
+                "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.",
+              )
+            : t(
+                "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.",
+              )}
+        </Notice>
+      )}
     </Page>
   );
 }

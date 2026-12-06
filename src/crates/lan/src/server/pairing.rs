@@ -98,7 +98,13 @@ impl<R: Record + Send + 'static> LanServer<R> {
         };
         drop(credentials);
         let image = picture(&uri)?;
-        Ok(json!({"invitation":invitation,"uri":uri,"image":image,"short":short}))
+        // What may keep a phone out here, said beside the code (Windows).
+        let blocked = endpoint
+            .strip_prefix("https://")
+            .and_then(|at| at.rsplit_once(':'))
+            .and_then(|(ip, port)| Some((ip.parse().ok()?, port.parse().ok()?)))
+            .and_then(|(ip, port)| crate::os::blocked(ip, port));
+        Ok(json!({"invitation":invitation,"uri":uri,"image":image,"short":short,"blocked":blocked}))
     }
     /// Whose credential `token` is, for a host that was handed it some other
     /// way than this listener.

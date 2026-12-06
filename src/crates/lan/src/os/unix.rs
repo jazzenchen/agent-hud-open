@@ -116,6 +116,13 @@ fn interfaces() -> Vec<(String, std::net::Ipv4Addr)> {
     }
 }
 
+/// What keeps a phone out on this computer's network: nothing this system
+/// tells (macOS lets an app's listener in unless its firewall was set to
+/// refuse, and says nothing of it; Linux has no one firewall to ask).
+pub(crate) fn blocked(_ip: std::net::Ipv4Addr, _port: u16) -> Option<crate::Blocked> {
+    None
+}
+
 pub(crate) fn create_directory(path: &Path) -> Result<()> {
     fs::create_dir_all(path).map_err(|e| e.to_string())
 }
