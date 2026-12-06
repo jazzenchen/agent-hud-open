@@ -27,10 +27,16 @@ export function CodexService({
   const [service, setService] = useState<Service | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Looked at again while the page is open: the service can stop, or be
+  // started in a terminal, at any time.
   useEffect(() => {
-    void action("codex_daemon")
-      .then((value) => setService(value as Service))
-      .catch(() => {});
+    const read = () =>
+      void action("codex_daemon")
+        .then((value) => setService(value as Service))
+        .catch(() => {});
+    read();
+    const timer = window.setInterval(read, 5_000);
+    return () => window.clearInterval(timer);
   }, []);
   if (!service?.available) return null;
   const start = () => {
