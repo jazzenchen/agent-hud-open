@@ -56,9 +56,8 @@ pub(super) fn watch_page(
     Ok(())
 }
 
-/// Takes the HUD's place on all desktops again: its collection behaviour is
-/// cleared and set back, which re-registers it where setting the same one
-/// would not. Later on the main thread; nothing waits for it.
+/// Takes the HUD's place on all desktops again, as `fade::rejoin` does it.
+/// Later on the main thread; nothing waits for it.
 pub(super) fn rejoin_desktops(window: &tauri::WebviewWindow) {
     let held = window.clone();
     let rejoin = move || {
