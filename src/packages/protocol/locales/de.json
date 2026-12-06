@@ -1821,5 +1821,6 @@
   "This agent has no quota that Agent HUD can read.": "Dieser Agent hat kein Kontingent, das Agent HUD lesen kann.",
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die Desktop-App gewählt, und sie hat nichts gelesen: {{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die IDE gewählt, und sie hat nichts gelesen: {{why}}",
-  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die Befehlszeile gewählt, und sie hat nichts gelesen: {{why}}"
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die Befehlszeile gewählt, und sie hat nichts gelesen: {{why}}",
+  "The engine chosen above is not on this computer.": "Die oben gewählte Engine ist auf diesem Computer nicht vorhanden."
 }

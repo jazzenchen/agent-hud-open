@@ -56,13 +56,20 @@ export function choiceName(t: Translate, choice: EngineChoice) {
 /** A thing the chosen engine has no way for, or a session that belongs to
  * an engine not chosen: so with this choice, not for good. */
 function notChosen(receipt: BrandReceipt) {
-  return receipt.reason === "chosenCannot" || receipt.reason === "notChosen";
+  return (
+    receipt.reason === "chosenCannot" ||
+    receipt.reason === "notChosen" ||
+    // Any refusal under a chosen engine, as when it is not installed.
+    (receipt.chosen !== null && receipt.chosen !== undefined && !receipt.means)
+  );
 }
 
 /** Why a thing does not go, in a line. */
 function why(t: Translate, agent: string, receipt: BrandReceipt | null) {
   if (receipt && notChosen(receipt))
-    return t("Not with the engine chosen above.");
+    return receipt.passed.some((one) => one.why === "absent")
+      ? t("The engine chosen above is not on this computer.")
+      : t("Not with the engine chosen above.");
   const passed = (state: string) =>
     receipt?.passed.some((one) => one.why === state);
   if (receipt?.reason === "nothingReady") {
@@ -88,7 +95,14 @@ export function abilityStates(row: BrandRow) {
         : ways.some((one) => notChosen(one.receipt))
           ? "chosen"
           : "no";
-    return { can, state, receipt: ways[0]?.receipt ?? null };
+    // The receipt that says why: the one behind the state shown.
+    const behind =
+      state === "chosen"
+        ? ways.find((one) => notChosen(one.receipt))
+        : state === "switch"
+          ? ways.find((one) => one.receipt.reason === "off")
+          : ways[0];
+    return { can, state, receipt: behind?.receipt ?? null };
   });
 }
 

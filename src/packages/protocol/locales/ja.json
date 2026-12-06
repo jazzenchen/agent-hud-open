@@ -1787,5 +1787,6 @@
   "This agent has no quota that Agent HUD can read.": "このエージェントには Agent HUD が読み取れる利用枠がありません。",
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "設定でこのクォータはデスクトップアプリのみに指定されていますが、読み取れませんでした：{{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "設定でこのクォータは IDE のみに指定されていますが、読み取れませんでした：{{why}}",
-  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "設定でこのクォータはコマンドラインのみに指定されていますが、読み取れませんでした：{{why}}"
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "設定でこのクォータはコマンドラインのみに指定されていますが、読み取れませんでした：{{why}}",
+  "The engine chosen above is not on this computer.": "上で選んだエンジンはこのコンピュータにありません。"
 }
