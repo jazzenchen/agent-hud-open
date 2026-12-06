@@ -1718,7 +1718,7 @@
   "Antigravity's running language servers": "Antigravity'nin çalışan dil sunucuları",
   "The Antigravity CLI's /usage": "Antigravity CLI'ın /usage komutu",
   "This source needs Antigravity's language server turned on in Settings → Messages → Antigravity.": "Bu kaynak, Antigravity'nin dil sunucusunun Ayarlar → Mesajlar → Antigravity'de açık olmasını gerektirir.",
-  "The Antigravity CLI's status line has reported no quota yet. Connect the Antigravity CLI in Settings → Quota → Antigravity and use agy in a terminal.": "Antigravity CLI durum satırı henüz kota bildirmedi. Ayarlar → Kota → Antigravity'da Antigravity CLI'ı bağlayın ve bir terminalde agy kullanın.",
+  "The Antigravity CLI's status line has reported no quota yet: use agy in a terminal, or press refresh to run its /usage.": "Antigravity CLI durum satırı henüz kota bildirmedi: bir terminalde agy kullanın veya /usage çalıştırmak için yenileyin.",
   "Claude Code (claude -p)": "Claude Code (claude -p)",
   "The Claude desktop app's sign-in": "Claude masaüstü uygulamasının oturum açma bilgisi",
   "The Claude desktop app has no sign-in to read on this computer.": "Claude masaüstü uygulamasının bu bilgisayarda okunacak bir oturum açma bilgisi yok.",

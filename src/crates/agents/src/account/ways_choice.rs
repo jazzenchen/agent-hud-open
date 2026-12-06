@@ -69,8 +69,9 @@ pub fn kept(setting: &Value, provider: &Provider) -> Option<String> {
 }
 
 /// The setting with each way an earlier build saved turned into the engine
-/// it reads for, where the provider offers that choice; a way that reads
-/// for none (Pi's sign-in for Codex) stays as it was.
+/// it reads for, where the provider offers that choice and the way is all
+/// that engine reads by; any other way (Pi's sign-in for Codex, one of two
+/// ways of an engine) stays as it was, so it reads as before.
 pub fn migrate(setting: &Value, providers: &[&Provider]) -> Value {
     let mut next = setting.clone();
     let Some(saved) = next.as_object_mut() else {
@@ -87,10 +88,17 @@ pub fn migrate(setting: &Value, providers: &[&Provider]) -> Value {
         // The first engine it reads for, in the order the choices are
         // offered: where it reads for two (Antigravity's language server,
         // for its app and its IDE), both read the same.
+        // Only where that way is all the engine reads by: an engine with
+        // more ways would read otherwise than the way the person chose
+        // (Antigravity's command line: its status line besides `/usage`).
+        let alone = |kind: crate::brand::Kind| {
+            let reads = |other: &&&Way| other.engines.contains(&kind);
+            provider.ways.iter().filter(reads).count() == 1
+        };
         let first = engine_choices(provider).into_iter().find(|choice| {
             choice
                 .kind()
-                .is_some_and(|kind| way.engines.contains(&kind))
+                .is_some_and(|kind| way.engines.contains(&kind) && alone(kind))
         });
         if let Some(choice) = first {
             saved.insert(provider.id.to_owned(), json!(choice.id()));

@@ -1718,7 +1718,7 @@
   "Antigravity's running language servers": "Laufende Sprachserver von Antigravity",
   "The Antigravity CLI's /usage": "/usage der Antigravity CLI",
   "This source needs Antigravity's language server turned on in Settings → Messages → Antigravity.": "Diese Quelle braucht den Sprachserver von Antigravity, eingeschaltet unter Einstellungen → Nachrichten → Antigravity.",
-  "The Antigravity CLI's status line has reported no quota yet. Connect the Antigravity CLI in Settings → Quota → Antigravity and use agy in a terminal.": "Die Statuszeile der Antigravity CLI hat noch kein Kontingent gemeldet. Die Antigravity CLI unter Einstellungen → Kontingent → Antigravity verbinden und agy in einem Terminal verwenden.",
+  "The Antigravity CLI's status line has reported no quota yet: use agy in a terminal, or press refresh to run its /usage.": "Die Statuszeile der Antigravity-CLI hat noch kein Kontingent gemeldet: Nutze agy in einem Terminal oder tippe auf Aktualisieren, um /usage auszuführen.",
   "Claude Code (claude -p)": "Claude Code (claude -p)",
   "The Claude desktop app's sign-in": "Anmeldung der Claude Desktop-App",
   "The Claude desktop app has no sign-in to read on this computer.": "Die Claude Desktop-App hat auf diesem Computer keine lesbare Anmeldung.",

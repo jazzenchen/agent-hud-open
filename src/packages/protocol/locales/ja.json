@@ -1684,7 +1684,7 @@
   "Antigravity's running language servers": "実行中の Antigravity 言語サーバー",
   "The Antigravity CLI's /usage": "Antigravity CLI の /usage",
   "This source needs Antigravity's language server turned on in Settings → Messages → Antigravity.": "このソースには、「設定 → メッセージ → Antigravity」で Antigravity の言語サーバーをオンにする必要があります。",
-  "The Antigravity CLI's status line has reported no quota yet. Connect the Antigravity CLI in Settings → Quota → Antigravity and use agy in a terminal.": "Antigravity CLI のステータスラインはまだ使用上限を報告していません。設定 → 使用上限 → Antigravityで Antigravity CLI を接続し、ターミナルで agy を使用してください。",
+  "The Antigravity CLI's status line has reported no quota yet: use agy in a terminal, or press refresh to run its /usage.": "Antigravity CLI のステータスラインはまだ使用上限を報告していません。ターミナルで agy を使うか、更新を押して /usage を実行してください。",
   "Claude Code (claude -p)": "Claude Code（claude -p）",
   "The Claude desktop app's sign-in": "Claude デスクトップアプリのサインイン",
   "The Claude desktop app has no sign-in to read on this computer.": "このコンピュータには、読み取れる Claude デスクトップアプリのサインインがありません。",

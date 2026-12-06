@@ -64,7 +64,7 @@ fn status_line(host: &dyn Host) -> Result<Reading, Unread> {
     }
     if reading.account.is_none() {
         return Err(Unread::Failed(tr!(
-            "The Antigravity CLI's status line has reported no quota yet. Connect the Antigravity CLI in Settings → Quota → Antigravity and use agy in a terminal."
+            "The Antigravity CLI's status line has reported no quota yet: use agy in a terminal, or press refresh to run its /usage."
         )));
     }
     Ok(reading)

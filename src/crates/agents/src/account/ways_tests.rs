@@ -292,7 +292,8 @@ fn a_saved_way_becomes_its_engine() {
 }
 
 /// Claude, Codex and Antigravity offer the choice, in their brands' order;
-/// each earlier saved way maps to its engine, and Pi's sign-in to none.
+/// an earlier saved way maps to its engine where it is all that engine
+/// reads by, and Pi's sign-in to none.
 #[test]
 fn the_three_brands_quota_choices() {
     use crate::brand::Choice::*;
@@ -309,9 +310,11 @@ fn the_three_brands_quota_choices() {
         migrate(&saved, &providers),
         json!({"claude": "desktop", "codex": "pi", "antigravity": "desktop"})
     );
+    // `/usage` is one of two ways of Antigravity's command line: it stays
+    // the way it was, so it reads as before (not the status line too).
     let saved = json!({"codex": "cli", "antigravity": "usage"});
     assert_eq!(
         migrate(&saved, &providers),
-        json!({"codex": "cli", "antigravity": "cli"})
+        json!({"codex": "cli", "antigravity": "usage"})
     );
 }
