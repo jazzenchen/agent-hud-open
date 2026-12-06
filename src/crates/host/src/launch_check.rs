@@ -62,12 +62,13 @@ impl Outcome {
             Self::Added => ("added", None, None),
             Self::Older(note) => ("older", Some(note), Some("update")),
             Self::Off(note) => ("off", Some(note), Some("enable")),
-            Self::Removed(note) => ("off", Some(note), Some("install")),
+            Self::Removed(note) => ("removed", Some(note), Some("install")),
             Self::Failed(error) => ("failed", Some(error), Some("install")),
             Self::Cut(note) => ("cut", Some(note), None),
         };
         // What running sessions need to take it, once it went in or changed.
-        let after = (!matches!(state, "there" | "cut")).then(|| after(brand.id, fitting));
+        let after = (!matches!(state, "there" | "cut" | "off" | "removed"))
+            .then(|| after(brand.id, fitting));
         json!({"brand": brand.id, "name": brand.name, "fitting": fitting,
             "state": state, "note": note, "fix": fix, "after": after})
     }
@@ -151,13 +152,15 @@ fn check(app: &tauri::AppHandle) -> Value {
     json!({"at": chrono::Utc::now().to_rfc3339(), "rows": all, "brands": brands})
 }
 
-/// For each brand with something off, the one row its page shows, with the
-/// one button: turned off first, then older, then failed; last a note
-/// that running sessions cannot use one, which has no button.
+/// For each brand with something wrong, the one row its page shows, with
+/// the one button: older first, then failed; last a note that running
+/// sessions cannot use one, which has no button. A fitting the person
+/// turned off or took out is not wrong.
 fn summary(rows: &[Value]) -> Vec<Value> {
     let mut brands: Vec<Value> = Vec::new();
+    // What the person turned off or took out is their choice, not a
+    // problem: its row keeps its button, and the brand is not flagged.
     let rank = |state: &Value| match state.as_str() {
-        Some("off") => 0,
         Some("older") => 1,
         Some("failed") => 2,
         Some("cut") => 3,
@@ -307,7 +310,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_brand_shows_its_one_row_off_first_then_older_then_failed() {
+    fn a_brand_shows_its_one_row_older_first_and_what_the_person_turned_off_is_no_problem() {
         let row = |brand: &str, state: &str| json!({"brand": brand, "state": state});
         let rows = [
             row("codex", "there"),
@@ -318,8 +321,8 @@ mod tests {
             row("kimi", "there"),
         ];
         let brands = summary(&rows);
-        assert_eq!(brands.len(), 2);
+        // Claude's plugin, turned off by the person, is not flagged.
+        assert_eq!(brands.len(), 1);
         assert_eq!(brands[0]["state"], "older");
-        assert_eq!(brands[1]["state"], "off");
     }
 }
