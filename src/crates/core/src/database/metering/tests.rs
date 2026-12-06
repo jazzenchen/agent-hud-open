@@ -944,7 +944,7 @@ fn the_meter_view_matches_its_queries_and_reads_a_changed_log_alone() {
         );
     }
 
-    // Another selection reads every log.
+    // Another selection reads the log it adds, and drops the one it lets go.
     let all = vec![
         "/logs/a.jsonl".to_string(),
         "/logs/b.jsonl".to_string(),
@@ -954,6 +954,11 @@ fn the_meter_view_matches_its_queries_and_reads_a_changed_log_alone() {
     view.update(&db, &all, &HashSet::new(), then, &regions)
         .unwrap();
     assert_eq!(kept(&view), queried(&db, &all, then));
+    let two = vec!["/logs/c.jsonl".to_string(), "/logs/a.jsonl".to_string()];
+    view.update(&db, &two, &HashSet::new(), then, &regions)
+        .unwrap();
+    assert_eq!(kept(&view), queried(&db, &two, then));
+    assert_eq!(view.parts.len(), 2);
 }
 
 #[test]
