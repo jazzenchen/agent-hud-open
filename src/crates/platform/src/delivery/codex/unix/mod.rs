@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 mod daemon;
-mod owner;
+mod pinned;
 mod release;
 pub(crate) use release::release_queue;
 mod tui;
@@ -82,9 +82,9 @@ pub(super) fn deliver(
             }
         }
         // A Codex in a terminal holds it: the queue would run it there.
-        let app = owner::app_has_open(data, thread, timeout);
-        if !app && tui::attached(data, thread, Duration::from_millis(1500)) {
-            return Err(owner::held_in_a_terminal());
+        // (Codex in ChatGPT.app 158 no longer says which threads it has open.)
+        if tui::attached(data, thread, Duration::from_millis(1500)) {
+            return Err(pinned::held_in_a_terminal());
         }
         return enqueue(data, target, request, thread, timeout, queue);
     }
