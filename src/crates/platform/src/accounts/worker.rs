@@ -212,9 +212,12 @@ pub(super) fn run(
                 (attempted, attempted_ms),
                 spread,
             );
-            let copy = saved
-                .is_none_or(|at| at.elapsed() >= restart_copy::SAVE_INTERVAL)
-                .then(|| restart_copy::copy(&state.entries, &state.account_homes));
+            // A reading the person asked for is kept at once, so a restart
+            // right after it does not fall back to what was there before.
+            let asked = selected.3;
+            let copy = (asked
+                || saved.is_none_or(|at| at.elapsed() >= restart_copy::SAVE_INTERVAL))
+            .then(|| restart_copy::copy(&state.entries, &state.account_homes));
             (state.waker.clone(), copy)
         };
         if let Some(copy) = copy {
