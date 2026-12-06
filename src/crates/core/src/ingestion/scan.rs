@@ -20,7 +20,7 @@ impl AgentHudCore {
     pub(crate) fn scan(&mut self, only: Option<HashSet<PathBuf>>) -> Result<(), String> {
         let reminder_only = only.is_some();
         let mut errors = self.storage_issue.iter().cloned().collect::<Vec<_>>();
-        let mut budget = self.reads.budget();
+        let (mut budget, began) = (self.reads.budget(), Instant::now());
         let handovers = if let Some(paths) = &only {
             for path in paths {
                 let Some((_, source)) = self
@@ -165,7 +165,7 @@ impl AgentHudCore {
         }
         for (path, metadata) in found {
             let path = log_files::native_path(&path);
-            if budget == 0 {
+            if budget == 0 || began.elapsed() > self.reads.time() {
                 break;
             }
             let source = metadata.source;

@@ -9,10 +9,21 @@ const PASS_BUDGET: u64 = 16 * 1024 * 1024;
 /// What a pass reads at most while logs wait to be read.
 const WAITING_BUDGET: u64 = 128 * 1024 * 1024;
 
+/// How long a pass reads logs at most before it lets the snapshot out: the
+/// core lock is held meanwhile, and the app's worker, its windows and the
+/// phones wait for it. What is left is read in the next pass, 2 s later
+/// while logs wait (2026-12-07: reading Antigravity's databases held it for
+/// seconds a pass, for minutes after a launch).
+const PASS_TIME: Duration = Duration::from_millis(400);
+
 impl super::Reads {
     /// How many bytes this pass may read.
     pub(crate) fn budget(&self) -> u64 {
         self.budget.unwrap_or(PASS_BUDGET)
+    }
+    /// How long this pass may read.
+    pub(crate) fn time(&self) -> Duration {
+        PASS_TIME
     }
 }
 
