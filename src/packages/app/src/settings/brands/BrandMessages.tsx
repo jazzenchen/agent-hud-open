@@ -3,8 +3,6 @@
  * where its vendor does not allow a way by default, how its approvals are
  * handled, and, to read only, what Agent HUD added to it. */
 import type {
-  BrandCan,
-  BrandReceipt,
   BrandRow,
   LaunchCheck,
   NativeMethod,
@@ -21,37 +19,11 @@ import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, ToggleRow } from "../SettingsControls";
 import { Footnote, Notice, Row, Section } from "../SettingsPrimitives";
+import { BrandAbilities, SWITCHES } from "./BrandAbilities";
 import { ClaudePlugin } from "./ClaudePlugin";
 import { failedFittings } from "./MessagesPage";
 
 const ALL = "all";
-
-function canName(t: Translate, can: BrandCan) {
-  return {
-    status: t("Show what its sessions are doing"),
-    start: t("Start a session"),
-    idle: t("Message a session"),
-    turnEnd: t("Message a session when its turn ends"),
-    answer: t("Answer approvals"),
-    steer: t("Message a turn in progress"),
-    stop: t("Stop a turn"),
-    model: t("Choose the model for a message"),
-    startModel: t("Choose the model for a new session"),
-  }[can];
-}
-
-/** Why a thing does not go now, where the person can change that. */
-function blocked(t: Translate, receipt: BrandReceipt) {
-  const why = (state: string) =>
-    receipt.passed.some((passed) => passed.why === state);
-  if (receipt.reason === "off") return t("Turn on its switch below first");
-  if (receipt.reason !== "nothingReady") return null;
-  return why("tooOld")
-    ? t("Needs a newer version")
-    : why("absent")
-      ? t("Needs an app that is not installed")
-      : null;
-}
 
 export function fittingName(t: Translate, fitting: string) {
   const names: Record<string, string> = {
@@ -94,16 +66,6 @@ export function BrandMessages({
       await reload();
     });
   const failed = failedFittings(check, row.id);
-  // The things that do not go now for a reason the person can change,
-  // each once.
-  const stuck = new Map<string, string>();
-  for (const ability of row.abilities) {
-    const why = ability.receipt.means ? null : blocked(t, ability.receipt);
-    const others = row.abilities.some(
-      (one) => one.can === ability.can && one.receipt.means,
-    );
-    if (why && !others) stuck.set(canName(t, ability.can), why);
-  }
   const answers = row.abilities.some((ability) => ability.can === "answer");
   const own = ownSwitch(settings, "autoApprove", ids);
   const all = forAll(settings, "autoApprove")
@@ -132,10 +94,7 @@ export function BrandMessages({
           })}
         </Notice>
       ))}
-      {row.here &&
-        [...stuck].map(([what, why]) => (
-          <Notice key={what}>{t("{{what}}: {{why}}", { what, why })}</Notice>
-        ))}
+      <BrandAbilities t={t} row={row} />
       {row.here && row.acp && !row.acp.ready && (
         <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
       )}
@@ -157,7 +116,7 @@ export function BrandMessages({
       </Section>
       {row.id === "claude" && row.here && <ClaudePlugin t={t} />}
       {(row.switches.length > 0 || row.agents) && (
-        <Section>
+        <Section anchor={SWITCHES}>
           {[...row.switches, ...(row.agents ? [row.agents] : [])].map((one) => (
             <ToggleRow
               key={one.id}

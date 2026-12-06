@@ -1699,7 +1699,6 @@
   "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Agent HUD での {{site}} のサインインが切れました。設定 > エージェント > 使用上限 の該当行、または HUD パネルの使用上限の下から再度サインインしてください。",
   "Show what its sessions are doing": "セッションの状態を表示",
   "Stop a turn": "ターンを停止",
-  "Turn on its switch below first": "先に下のスイッチをオンにしてください",
   "{{what}}: {{why}}": "{{what}}：{{why}}",
   "Engines": "エンジン",
   "Needs attention": "要確認",
@@ -1762,5 +1761,9 @@
   "Install plugin": "プラグインをインストール",
   "Update plugin": "プラグインを更新",
   "Enable plugin": "プラグインを有効にする",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "実行中の Claude Code セッションでは、セッション内で /reload-plugins を実行するか、セッションを開き直すと使われます。"
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "実行中の Claude Code セッションでは、セッション内で /reload-plugins を実行するか、セッションを開き直すと使われます。",
+  "Not on this system": "このシステムでは使えません",
+  "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} には Agent HUD が使える手段がありません。",
+  "Works now": "使える",
+  "With a switch below": "下のスイッチで使える"
 }

@@ -1699,7 +1699,6 @@
   "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Agent HUD에서의 {{site}} 로그인이 만료되었습니다. 설정 > 에이전트 > 사용량 한도의 해당 행이나 HUD 패널의 사용량 한도 아래에서 다시 로그인하세요.",
   "Show what its sessions are doing": "세션 상태 표시",
   "Stop a turn": "턴 중지",
-  "Turn on its switch below first": "먼저 아래 스위치를 켜세요",
   "{{what}}: {{why}}": "{{what}}: {{why}}",
   "Engines": "엔진",
   "Needs attention": "확인 필요",
@@ -1762,5 +1761,9 @@
   "Install plugin": "플러그인 설치",
   "Update plugin": "플러그인 업데이트",
   "Enable plugin": "플러그인 켜기",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "이미 실행 중인 Claude Code 세션은 세션에서 /reload-plugins를 실행하거나 다시 시작하면 사용합니다."
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "이미 실행 중인 Claude Code 세션은 세션에서 /reload-plugins를 실행하거나 다시 시작하면 사용합니다.",
+  "Not on this system": "이 시스템에서는 지원되지 않음",
+  "{{agent}} has no way for this that Agent HUD can use.": "{{agent}}에는 Agent HUD가 쓸 수 있는 방법이 없습니다.",
+  "Works now": "지금 가능",
+  "With a switch below": "아래 스위치를 켜면 가능"
 }

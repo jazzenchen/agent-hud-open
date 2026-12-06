@@ -181,3 +181,70 @@
   flex: 0 0 auto;
   width: auto;
 }
+/* What Agent HUD can do with an agent: three lines that read as sentences,
+   each a label and the things as chips that wrap. */
+.brand-abilities {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+.brand-abilities > * + *::before {
+  display: none;
+}
+.brand-can-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.brand-can-label {
+  flex: 0 0 auto;
+  min-width: 92px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.brand-cans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.brand-can {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  border: 1px solid transparent;
+}
+.brand-can.is-go {
+  background: color-mix(in srgb, #34c759 16%, transparent);
+  color: var(--foreground);
+}
+.brand-can.is-switch {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.brand-can.is-switch:hover {
+  background: var(--accent);
+}
+.brand-can.is-no {
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+/* The switches a chip led to, for a moment. */
+.settings-section.is-flash .settings-card {
+  animation: brand-flash 1.6s ease-out;
+}
+@keyframes brand-flash {
+  0%,
+  30% {
+    box-shadow: 0 0 0 2px var(--primary);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}

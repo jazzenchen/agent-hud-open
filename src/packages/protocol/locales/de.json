@@ -1733,7 +1733,6 @@
   "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Die Anmeldung von {{site}} in Agent HUD ist abgelaufen. Melden Sie sich in seiner Zeile unter Einstellungen > Agenten > Kontingent oder unter seinem Kontingent im HUD-Bereich erneut an.",
   "Show what its sessions are doing": "Zeigen, was seine Sitzungen tun",
   "Stop a turn": "Einen Durchgang stoppen",
-  "Turn on its switch below first": "Zuerst den Schalter unten einschalten",
   "{{what}}: {{why}}": "{{what}}: {{why}}",
   "Engines": "Engines",
   "Needs attention": "Benötigt Aufmerksamkeit",
@@ -1796,5 +1795,9 @@
   "Install plugin": "Plug-in installieren",
   "Update plugin": "Plug-in aktualisieren",
   "Enable plugin": "Plug-in einschalten",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Bereits laufende Claude-Code-Sitzungen nutzen es, sobald Sie darin /reload-plugins ausführen oder sie neu starten."
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Bereits laufende Claude-Code-Sitzungen nutzen es, sobald Sie darin /reload-plugins ausführen oder sie neu starten.",
+  "Not on this system": "Nicht auf diesem System",
+  "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} bietet dafür keinen Weg, den Agent HUD nutzen kann.",
+  "Works now": "Geht jetzt",
+  "With a switch below": "Mit einem Schalter unten"
 }

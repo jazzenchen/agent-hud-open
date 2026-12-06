@@ -1733,7 +1733,6 @@
   "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "{{site}} için Agent HUD'daki oturum sona erdi. Ayarlar > Ajanlar > Kota'daki satırından veya HUD panelinde kotasının altından yeniden oturum açın.",
   "Show what its sessions are doing": "Oturumlarının ne yaptığını göster",
   "Stop a turn": "Bir turu durdur",
-  "Turn on its switch below first": "Önce aşağıdaki anahtarı açın",
   "{{what}}: {{why}}": "{{what}}: {{why}}",
   "Engines": "Motorlar",
   "Needs attention": "İlgi gerekiyor",
@@ -1796,5 +1795,9 @@
   "Install plugin": "Eklentiyi yükle",
   "Update plugin": "Eklentiyi güncelle",
   "Enable plugin": "Eklentiyi etkinleştir",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Zaten çalışan Claude Code oturumları, içlerinde /reload-plugins çalıştırdığınızda ya da onları yeniden başlattığınızda kullanır."
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "Zaten çalışan Claude Code oturumları, içlerinde /reload-plugins çalıştırdığınızda ya da onları yeniden başlattığınızda kullanır.",
+  "Not on this system": "Bu sistemde yok",
+  "{{agent}} has no way for this that Agent HUD can use.": "{{agent}}, Agent HUD'un bunun için kullanabileceği bir yol sunmuyor.",
+  "Works now": "Şu an çalışıyor",
+  "With a switch below": "Aşağıdaki anahtarla"
 }

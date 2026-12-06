@@ -1699,7 +1699,6 @@
   "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "{{site}} 在 Agent HUD 中的登入已失效。請到「設定 > Agent > 額度」裡展開它那一列重新登入，或在 HUD 面板裡它的額度下方點「登入」",
   "Show what its sessions are doing": "顯示工作階段狀態",
   "Stop a turn": "停止目前這一輪",
-  "Turn on its switch below first": "請先開啟下方的開關",
   "{{what}}: {{why}}": "{{what}}：{{why}}",
   "Engines": "智慧體引擎",
   "Needs attention": "需要處理",
@@ -1762,5 +1761,9 @@
   "Install plugin": "安裝外掛",
   "Update plugin": "更新外掛",
   "Enable plugin": "啟用外掛",
-  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "已在執行的 Claude Code 工作階段，要在工作階段裡執行一次 /reload-plugins 或重新啟動才會用上。"
+  "Claude Code sessions already running use it once you run /reload-plugins in them, or start them again.": "已在執行的 Claude Code 工作階段，要在工作階段裡執行一次 /reload-plugins 或重新啟動才會用上。",
+  "Not on this system": "這個系統上沒有",
+  "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} 沒有 Agent HUD 能用來做這件事的途徑。",
+  "Works now": "能用",
+  "With a switch below": "打開下面的開關後能用"
 }
