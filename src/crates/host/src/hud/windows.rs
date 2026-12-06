@@ -5,6 +5,8 @@ pub(super) use super::generic::{
     global_pointer, panel_builder, place, set_drag_cursor, set_ignore_cursor, shown,
 };
 use super::PointerKeys;
+#[path = "windows/backdrop.rs"]
+mod backdrop;
 #[path = "windows/displays.rs"]
 mod displays;
 #[path = "windows/page.rs"]
@@ -42,15 +44,29 @@ pub(super) fn live_pointer_origin() -> bool {
 /// Nothing to rejoin: a HUD here is on every desktop as it is.
 pub(super) fn rejoin_desktops(_window: &tauri::WebviewWindow) {}
 
-/// No glass behind the HUD here.
+/// Frosted glass (Acrylic) under a piece of the HUD, in a window of its own
+/// just below the HUD's. Answers that the system has it.
 pub(super) fn lay_glass(
-    _window: &tauri::WebviewWindow,
-    _key: String,
-    _shape: Option<super::glass::GlassShape>,
-    _dark: bool,
+    window: &tauri::WebviewWindow,
+    key: String,
+    shape: Option<super::glass::GlassShape>,
+    dark: bool,
     _clear: bool,
 ) -> bool {
-    false
+    let Ok(hud) = hwnd(window) else {
+        return false;
+    };
+    let raw = hud.0 as isize;
+    let scale = window.scale_factor().unwrap_or(1.);
+    let lay = move || {
+        let hud = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
+        backdrop::lay(hud, &key, shape, dark, scale);
+    };
+    if let Err(error) = window.run_on_main_thread(lay) {
+        eprintln!("Agent HUD glass: {error}");
+        return false;
+    }
+    true
 }
 
 pub(super) fn edge_hud_unsupported() -> Option<&'static str> {

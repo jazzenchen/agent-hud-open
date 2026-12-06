@@ -195,12 +195,15 @@ pub(crate) fn window_appearance(
         false,
         if laid { 1. } else { transparency },
     )?;
-    Ok(ground(transparency, laid, crate::shell::glass_available()))
+    let glass = clear.unwrap_or(false) && crate::shell::glass_available().is_some();
+    Ok(ground(transparency, laid, glass))
 }
 
-/// Whether this computer has Liquid Glass, for Settings to offer Clear glass.
+/// The glass this computer draws behind see-through windows and HUD pieces,
+/// for Settings to offer its switch: "liquid" (Liquid Glass, macOS 26 and
+/// later), "frosted" (Acrylic, Windows), or none.
 #[tauri::command]
-pub(crate) fn glass_available() -> bool {
+pub(crate) fn glass_available() -> Option<&'static str> {
     crate::shell::glass_available()
 }
 

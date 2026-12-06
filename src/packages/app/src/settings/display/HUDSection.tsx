@@ -213,9 +213,9 @@ export function HUDSection({
       {glass &&
         toggle(
           "clearGlass",
-          t("Clear glass"),
+          glass === "liquid" ? t("Liquid glass") : t("Frosted glass"),
           t(
-            "More of the desktop through the glass, in light and dark. Text over a busy wallpaper can be harder to read.",
+            "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
           ),
         )}
     </Section>
