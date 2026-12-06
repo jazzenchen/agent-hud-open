@@ -37,27 +37,30 @@ export function QuotaPage({
     const item = read.find((one) => row.quota.includes(one.id));
     return item ? [{ row, item }] : [];
   });
-  // An agent that is not on this computer and was never read is listed all
-  // the same, under "Not installed", as on the Messages page.
-  const away = (found.rows ?? []).filter(
-    (row) =>
-      !row.here &&
-      row.quota.length > 0 &&
-      !rows.some((one) => one.row.id === row.id),
+  // An agent with a quota and nothing read of it is listed all the same:
+  // under "Not installed" where it is not on this computer, as on the
+  // Messages page, else with the others, as not read yet.
+  const unread = (found.rows ?? []).filter(
+    (row) => row.quota.length > 0 && !rows.some((one) => one.row.id === row.id),
   );
   const present: BrandListItem[] = rows.map(({ row, item }) => {
-    const failed = item.unread === "signedOut" || item.unread === "failed";
+    // A sign-in that ended keeps its last reading: said, not shown as now.
+    const ended = item.source.accountStatus?.failure === "signedOut";
+    const failed =
+      ended || item.unread === "signedOut" || item.unread === "failed";
     return {
       id: row.id,
       name: row.name,
       absent: !row.here && Boolean(item.unread),
-      value: summary(snapshot, item),
+      value: ended ? t("Sign-in ended") : summary(snapshot, item),
       dot: failed ? "orange" : item.unread ? "gray" : "green",
-      dotLabel: failed
-        ? t("Could not be read")
-        : item.unread
-          ? t("Nothing read yet")
-          : t("Ready"),
+      dotLabel: ended
+        ? t("Sign-in ended")
+        : failed
+          ? t("Could not be read")
+          : item.unread
+            ? t("Nothing read yet")
+            : t("Ready"),
     };
   });
   // In the order of the Messages page's list.
@@ -65,12 +68,12 @@ export function QuotaPage({
     (found.rows ?? []).findIndex((row) => row.id === id);
   const items: BrandListItem[] = [
     ...present,
-    ...away.map((row) => ({
+    ...unread.map((row) => ({
       id: row.id,
       name: row.name,
-      absent: true,
+      absent: !row.here,
       dot: "gray" as const,
-      dotLabel: t("Not installed"),
+      dotLabel: row.here ? t("Nothing read yet") : t("Not installed"),
     })),
   ].sort((one, other) => place(one.id) - place(other.id));
   return (
@@ -88,9 +91,11 @@ export function QuotaPage({
             />
           ) : (
             <Notice>
-              {t(
-                "Not on this computer, so there is nothing of it to read yet.",
-              )}
+              {found.rows?.find((row) => row.id === id)?.here
+                ? t("Nothing read yet")
+                : t(
+                    "Not on this computer, so there is nothing of it to read yet.",
+                  )}
             </Notice>
           );
         }}

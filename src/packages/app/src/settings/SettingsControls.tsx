@@ -1,6 +1,6 @@
 /* The controls that sit at a Settings row's right: switches, segments, menus,
  * sliders and buttons, and the disabled state that says why. */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@agent-hud/ui/components/button";
 import { Slider } from "@agent-hud/ui/components/slider";
@@ -138,8 +138,25 @@ export function Menu({
   width?: number | "auto";
   placeholder?: string;
 }) {
+  // While the menu is open its rows keep the order they opened in: a list
+  // sorted by what changes (the latest activity) would move a row from
+  // under the pointer. One that came since goes last; one gone, away.
+  const [frozen, setFrozen] = useState<string[] | null>(null);
+  const shown = frozen
+    ? [
+        ...frozen.flatMap((key) => options.filter(([one]) => one === key)),
+        ...options.filter(([key]) => !frozen.includes(key)),
+      ]
+    : options;
   const control = (
-    <Select value={value} onValueChange={change} disabled={disabled}>
+    <Select
+      value={value}
+      onValueChange={change}
+      disabled={disabled}
+      onOpenChange={(open) =>
+        setFrozen(open ? options.map(([key]) => key) : null)
+      }
+    >
       <SelectTrigger
         aria-label={label}
         className="settings-select"
@@ -149,7 +166,7 @@ export function Menu({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {options.map(([key, name]) => (
+        {shown.map(([key, name]) => (
           <SelectItem key={key} value={key} className="settings-select-item">
             {name}
           </SelectItem>
