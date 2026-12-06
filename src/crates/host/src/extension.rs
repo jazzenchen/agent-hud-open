@@ -64,6 +64,9 @@ pub enum WebState {
     Replaces,
     /// Turned off in Settings.
     Off,
+    /// Turned on, but the page cannot be served here now (this build
+    /// carries none, or it failed to start).
+    Unavailable,
     /// Tailscale is not running or this computer has no address there.
     NotConnected,
     /// This computer has no seat for the relay.

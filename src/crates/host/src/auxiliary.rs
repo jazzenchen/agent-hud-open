@@ -68,12 +68,16 @@ pub(crate) fn show_settings_page(app: &tauri::AppHandle, page: String) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner) = Some(page.clone());
     let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || match show_settings(&app) {
-        Ok(()) => {
-            use tauri::Emitter;
-            let _ = app.emit_to("main", "settings:page", page);
+    tauri::async_runtime::spawn_blocking(move || {
+        // The page is asked for even where bringing Settings forward failed
+        // (another app taking focus at that moment): an open Settings still
+        // turns to it, and one that opens later takes it (`take_settings_page`).
+        if let Err(error) = show_settings(&app) {
+            eprintln!("Agent HUD Settings, showing it for {page}: {error}");
         }
-        Err(error) => eprintln!("Agent HUD Settings: {error}"),
+        if let Err(error) = app.emit_to("main", "settings:page", &page) {
+            eprintln!("Agent HUD Settings, turning to {page}: {error}");
+        }
     });
 }
 

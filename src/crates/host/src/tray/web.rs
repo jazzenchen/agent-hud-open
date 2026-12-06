@@ -23,6 +23,7 @@ pub(super) fn title(language: Language, route: WebRoute, state: WebState) -> Str
         WebState::Ready => return name,
         WebState::Replaces => tr_in(language, "Replaces the browser connected now"),
         WebState::Off => tr_in(language, "Off"),
+        WebState::Unavailable => tr_in(language, "Unavailable"),
         WebState::NotConnected => tr_in(language, "Not connected"),
         WebState::NeedsSeat => tr_in(language, "Needs a seat"),
     };
