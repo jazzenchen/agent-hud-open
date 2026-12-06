@@ -1,6 +1,8 @@
 //! Windows: the app keeps its taskbar entry, and the global shortcut is not
 //! implemented yet (macOS uses ⌘⌥H to show Settings; the tray menu does here).
 
+#[path = "windows/caption.rs"]
+mod caption;
 #[path = "windows/frame.rs"]
 mod frame;
 #[path = "windows/session.rs"]
@@ -57,6 +59,7 @@ pub(crate) fn window_ground(
     if let Err(error) = window.set_theme(Some(theme)) {
         eprintln!("Agent HUD window theme: {error}");
     }
+    caption::paint(window, dark);
     frame::lay(window, see_through);
     see_through
 }
