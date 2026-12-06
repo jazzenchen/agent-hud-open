@@ -1810,5 +1810,6 @@
   "Only one app of this agent is chosen in Settings, and it cannot do this.": "設定でこのエージェントはひとつのアプリのみに指定されていますが、それではこの操作はできません。",
   "Only one app of this agent is chosen in Settings, and this session belongs to another.": "設定でこのエージェントはひとつのアプリのみに指定されていますが、このセッションは別のアプリのものです。",
   "Only you can do this, from Agent HUD's own window; other agents cannot.": "Agent HUD のウィンドウからあなただけが行えます。他のエージェントはできません。",
-  "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD ツールは {{name}} から取り除かれました。もう一度追加するまで、Agent HUD は戻しません。"
+  "The HUD tools were taken out of {{name}}. Agent HUD leaves them out until you add them again.": "HUD ツールは {{name}} から取り除かれました。もう一度追加するまで、Agent HUD は戻しません。",
+  "Removed": "削除済み"
 }
