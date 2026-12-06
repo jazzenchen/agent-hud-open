@@ -1822,5 +1822,22 @@
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "Nos Ajustes, só o app para desktop está escolhido para esta cota, e ele não leu nada: {{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "Nos Ajustes, só o IDE está escolhido para esta cota, e ele não leu nada: {{why}}",
   "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "Nos Ajustes, só a linha de comando está escolhida para esta cota, e ela não leu nada: {{why}}",
-  "The engine chosen above is not on this computer.": "O motor escolhido acima não está neste computador."
+  "The engine chosen above is not on this computer.": "O motor escolhido acima não está neste computador.",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "Nos Ajustes, só o app para desktop está escolhido para este agente, e com isso não dá para fazer.",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "Nos Ajustes, só o app para desktop está escolhido para este agente, e esta sessão pertence a outro app dele.",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Nos Ajustes, só o app para desktop está escolhido para este agente, e o caminho para fazer isso ainda não foi ativado.",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "Nos Ajustes, só o app para desktop está escolhido para este agente, e não está instalado ou não está em execução.",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Nos Ajustes, só o app para desktop está escolhido para este agente, e isso só é possível numa sessão que o próprio Agent HUD iniciou.",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "Nos Ajustes, só o IDE está escolhido para este agente, e com isso não dá para fazer.",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "Nos Ajustes, só o IDE está escolhido para este agente, e esta sessão pertence a outro app dele.",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Nos Ajustes, só o IDE está escolhido para este agente, e o caminho para fazer isso ainda não foi ativado.",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "Nos Ajustes, só o IDE está escolhido para este agente, e não está instalado ou não está em execução.",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Nos Ajustes, só o IDE está escolhido para este agente, e isso só é possível numa sessão que o próprio Agent HUD iniciou.",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e com isso não dá para fazer.",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e esta sessão pertence a outro app dele.",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e o caminho para fazer isso ainda não foi ativado.",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e não está instalada ou é antiga demais.",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Nos Ajustes, só a linha de comando está escolhida para este agente, e isso só é possível numa sessão que o próprio Agent HUD iniciou.",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "Nos Ajustes, só um app deste agente está escolhido, e com ele não dá para fazer.",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Nos Ajustes, só um app deste agente está escolhido, e esta sessão pertence a outro."
 }

@@ -1788,5 +1788,22 @@
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "設定裡這份額度只選了桌面版，它沒有讀到：{{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "設定裡這份額度只選了 IDE，它沒有讀到：{{why}}",
   "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "設定裡這份額度只選了命令列，它沒有讀到：{{why}}",
-  "The engine chosen above is not on this computer.": "上面選的引擎不在這台電腦上。"
+  "The engine chosen above is not on this computer.": "上面選的引擎不在這台電腦上。",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "設定裡這個智慧體只選了桌面版，它做不到這件事。",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "設定裡這個智慧體只選了桌面版，而這個工作階段屬於它的另一個應用程式。",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "設定裡這個智慧體只選了桌面版，它做這件事的途徑你還沒有開啟。",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "設定裡這個智慧體只選了桌面版，它沒有安裝或沒有在執行。",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "設定裡這個智慧體只選了桌面版，它只能在 Agent HUD 自己開的工作階段裡做這件事。",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "設定裡這個智慧體只選了IDE，它做不到這件事。",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "設定裡這個智慧體只選了IDE，而這個工作階段屬於它的另一個應用程式。",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "設定裡這個智慧體只選了IDE，它做這件事的途徑你還沒有開啟。",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "設定裡這個智慧體只選了IDE，它沒有安裝或沒有在執行。",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "設定裡這個智慧體只選了IDE，它只能在 Agent HUD 自己開的工作階段裡做這件事。",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "設定裡這個智慧體只選了命令列，它做不到這件事。",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "設定裡這個智慧體只選了命令列，而這個工作階段屬於它的另一個應用程式。",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "設定裡這個智慧體只選了命令列，它做這件事的途徑你還沒有開啟。",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "設定裡這個智慧體只選了命令列，它沒有安裝或版本太舊。",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "設定裡這個智慧體只選了命令列，它只能在 Agent HUD 自己開的工作階段裡做這件事。",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "設定裡這個智慧體只選了一個應用程式，它做不到這件事。",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "設定裡這個智慧體只選了一個應用程式，而這個工作階段屬於另一個。"
 }

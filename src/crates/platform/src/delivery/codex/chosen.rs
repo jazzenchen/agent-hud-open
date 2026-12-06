@@ -11,7 +11,7 @@ pub(in crate::delivery) fn pinned() -> Option<Kind> {
 
 /// Why a message does not go where only `kind` is chosen and it has none.
 pub(in crate::delivery) fn not_on_chosen(kind: Kind) -> Failure {
-    Failure::Unsupported(Reason::NothingReady.words_for(Some(kind)).into())
+    Failure::Unsupported(Reason::NothingReady.told(Some(kind)))
 }
 
 /// Whether a new thread starts in the desktop app: as the start names, or,

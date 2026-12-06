@@ -1788,5 +1788,22 @@
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "設定でこのクォータはデスクトップアプリのみに指定されていますが、読み取れませんでした：{{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "設定でこのクォータは IDE のみに指定されていますが、読み取れませんでした：{{why}}",
   "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "設定でこのクォータはコマンドラインのみに指定されていますが、読み取れませんでした：{{why}}",
-  "The engine chosen above is not on this computer.": "上で選んだエンジンはこのコンピュータにありません。"
+  "The engine chosen above is not on this computer.": "上で選んだエンジンはこのコンピュータにありません。",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "設定でこのエージェントはデスクトップアプリのみに指定されていますが、それではこの操作はできません。",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "設定でこのエージェントはデスクトップアプリのみに指定されていますが、このセッションは別のアプリのものです。",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "設定でこのエージェントはデスクトップアプリのみに指定されていますが、その方法がまだオンになっていません。",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "設定でこのエージェントはデスクトップアプリのみに指定されていますが、インストールされていないか、起動していません。",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "設定でこのエージェントはデスクトップアプリのみに指定されていますが、Agent HUD が自分で開始したセッションでのみ可能です。",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "設定でこのエージェントはIDEのみに指定されていますが、それではこの操作はできません。",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "設定でこのエージェントはIDEのみに指定されていますが、このセッションは別のアプリのものです。",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "設定でこのエージェントはIDEのみに指定されていますが、その方法がまだオンになっていません。",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "設定でこのエージェントはIDEのみに指定されていますが、インストールされていないか、起動していません。",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "設定でこのエージェントはIDEのみに指定されていますが、Agent HUD が自分で開始したセッションでのみ可能です。",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "設定でこのエージェントはコマンドラインのみに指定されていますが、それではこの操作はできません。",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "設定でこのエージェントはコマンドラインのみに指定されていますが、このセッションは別のアプリのものです。",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "設定でこのエージェントはコマンドラインのみに指定されていますが、その方法がまだオンになっていません。",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "設定でこのエージェントはコマンドラインのみに指定されていますが、インストールされていないか、バージョンが古すぎます。",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "設定でこのエージェントはコマンドラインのみに指定されていますが、Agent HUD が自分で開始したセッションでのみ可能です。",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "設定でこのエージェントはひとつのアプリのみに指定されていますが、それではこの操作はできません。",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "設定でこのエージェントはひとつのアプリのみに指定されていますが、このセッションは別のアプリのものです。"
 }

@@ -8,7 +8,7 @@ pub(super) fn way_of(
     request: &SendRequest,
     ours: bool,
     on: &dyn Fn(&agent_hud_agents::brand::Switch) -> bool,
-) -> Option<std::result::Result<Means, &'static str>> {
+) -> Option<std::result::Result<Means, String>> {
     let named = request.model.is_some();
     way_for(request.provider, request.operation, named, ours, on)
 }
@@ -19,7 +19,7 @@ fn way_for(
     named: bool,
     ours: bool,
     on: &dyn Fn(&agent_hud_agents::brand::Switch) -> bool,
-) -> Option<std::result::Result<Means, &'static str>> {
+) -> Option<std::result::Result<Means, String>> {
     use agent_hud_agents::brand::Can;
     let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
     let mut what = vec![match operation {
@@ -32,7 +32,7 @@ fn way_for(
         what.push(Can::Model);
     }
     let pick = crate::brand::for_session_with(brand, &what, None, ours, on, &|_, _| true);
-    Some(pick.means().ok_or(pick.words()))
+    Some(pick.means().ok_or_else(|| pick.told()))
 }
 
 /// Whether `operation` is offered for `provider`'s sessions on this system,

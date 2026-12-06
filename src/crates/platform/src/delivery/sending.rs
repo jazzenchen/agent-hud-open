@@ -138,13 +138,13 @@ impl LocalClients {
                         receipt.reason = None;
                         receipt.clone()
                     }),
-                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => Err(Failure::Unsupported("Claude has no such way".into())),
             },
             // Codex's own transport proves which of the brand's ways has
             // the thread; it is asked only where the brand has a way.
             Provider::Codex => match way {
-                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => self
                     .codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout),
@@ -156,11 +156,11 @@ impl LocalClients {
                 Some(Ok(Means::LanguageServer)) => {
                     self.antigravity.deliver(&target, &request, self.timeout)
                 }
-                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
             },
             Provider::DeepSeek => match way {
-                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => self.deepseek(),
             }
             .and_then(|channel| channel.leave(&request, now))
