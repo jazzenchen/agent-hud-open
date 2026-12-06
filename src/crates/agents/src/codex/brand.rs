@@ -22,10 +22,11 @@ use crate::brand::{
 use crate::l10n::tr;
 use crate::Discovery;
 
-/// The desktop app's own channel, for a thread it has open: its owner
-/// socket (a pipe on Windows) takes a message, a start and a steer, and its
-/// IPC the answers to its requests. It stops no turn.
-static DESKTOP_APP: Way = Way::new(Means::DesktopApp, &[TurnEnd, Idle, Start, Steer, Answer]);
+/// The desktop app's own channel, for a thread it has open: it takes a
+/// message and a start, and its IPC the answers to its requests. Nothing
+/// outside the app steers or stops a turn it runs (tried 2026-12-03: no
+/// route while the app holds the thread; a message runs after the turn).
+static DESKTOP_APP: Way = Way::new(Means::DesktopApp, &[TurnEnd, Idle, Start, Answer]);
 /// A Codex in a terminal that has the thread loaded: the only one that
 /// takes a model with a message, and that stops a turn.
 static TERMINAL: Way =
