@@ -15,6 +15,12 @@ pub(in crate::delivery) fn not_on_chosen(kind: Kind) -> Failure {
     Failure::Unsupported(Reason::ChosenCannot.told(Some(kind)))
 }
 
+/// Why a message does not go where only `kind` is chosen and the thread is
+/// held by the other engine now, which would run it.
+pub(in crate::delivery) fn held_by_the_other(kind: Kind) -> Failure {
+    Failure::Unsupported(Reason::NotChosen.told(Some(kind)))
+}
+
 /// Whether a new thread starts in the desktop app, by the engine chosen
 /// alone (`pinned`), the app the start names and the client's usual app
 /// (`usual`). A pin decides where nothing is named; a start naming the

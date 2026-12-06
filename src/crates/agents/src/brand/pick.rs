@@ -82,60 +82,6 @@ impl Reason {
     pub fn degraded(self) -> bool {
         matches!(self, Self::FellBack | Self::StoodIn)
     }
-    /// The sentence for the person, in English: its key in the translations.
-    pub fn words(self) -> &'static str {
-        match self {
-            Self::First => "Sent the usual way.",
-            Self::FellBack => "The usual way was not available, so Agent HUD used the next one.",
-            Self::StoodIn => "Another app of this agent, which shares its sessions, handled this.",
-            Self::Off => "The only way to do this is one you have not turned on in Settings.",
-            Self::NothingReady => "No app of this agent that can do this is installed and running.",
-            Self::NotOurs => "Agent HUD can do this only in a session it started itself.",
-            Self::OwnerUnknown => {
-                "Agent HUD cannot tell which app this session belongs to, and not all of them can do this."
-            }
-            Self::CannotDo => "Agent HUD cannot do this with this agent.",
-            Self::ChosenCannot => tr("Only one app of this agent is chosen in Settings, and it cannot do this."),
-            Self::NotChosen => tr("Only one app of this agent is chosen in Settings, and this session belongs to another."),
-        }
-    }
-    /// As [`Self::words_for`], in the language the app is written in now.
-    pub fn told(self, chosen: Option<Kind>) -> String {
-        crate::l10n::tr(self.words_for(chosen))
-    }
-    /// The sentence for the person where one engine alone is chosen
-    /// (`chosen`): a thing that does not go names the choice. As `words`
-    /// where it went or nothing is chosen.
-    pub fn words_for(self, chosen: Option<Kind>) -> &'static str {
-        use Kind::*;
-        let Some(kind) = chosen.filter(|_| !self.went()) else {
-            return self.words();
-        };
-        match (self, kind) {
-            (Self::ChosenCannot, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and it cannot do this."),
-            (Self::ChosenCannot, Ide) => tr("Only the IDE is chosen for this agent in Settings, and it cannot do this."),
-            (Self::ChosenCannot, Cli) => tr("Only the command line is chosen for this agent in Settings, and it cannot do this."),
-            (Self::NotChosen, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it."),
-            (Self::NotChosen, Ide) => tr("Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it."),
-            (Self::NotChosen, Cli) => tr("Only the command line is chosen for this agent in Settings, and this session belongs to another app of it."),
-            (Self::Off, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on."),
-            (Self::Off, Ide) => tr("Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on."),
-            (Self::Off, Cli) => tr("Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on."),
-            (Self::NothingReady, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and it is not installed or not running."),
-            (Self::NothingReady, Ide) => tr("Only the IDE is chosen for this agent in Settings, and it is not installed or not running."),
-            (Self::NothingReady, Cli) => tr("Only the command line is chosen for this agent in Settings, and it is not installed or too old."),
-            (Self::NotOurs, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
-            (Self::NotOurs, Ide) => tr("Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
-            (Self::NotOurs, Cli) => tr("Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
-            _ => self.words(),
-        }
-    }
-}
-
-/// Marks an English sentence as a key of the catalogs, which `told`
-/// translates; the sentence itself is what a receipt carries.
-const fn tr(key: &'static str) -> &'static str {
-    key
 }
 
 /// A way that does the thing and was passed over.
@@ -221,6 +167,11 @@ fn order(brand: &'static Brand, new: bool, own: Option<&'static Engine>) -> Vec<
     }
 }
 
+/// Whether `way` is one of `ways`.
+fn shares(ways: &[&Way], way: &Way) -> bool {
+    ways.iter().any(|one| std::ptr::eq(*one, way))
+}
+
 /// The way `ask` goes through, by the brand's own order. `now` says whether
 /// a way can be used at this moment, for the engine asked about: a way two
 /// engines share is asked of each.
@@ -247,6 +198,9 @@ pub fn pick_chosen(
     let new = ask.what.contains(&Can::Start);
     let own = ask.engine.filter(|_| !new).and_then(|id| brand.engine(id));
     let mut engines = order(brand, new, own);
+    // The ways of the session's own engine, where one engine alone is
+    // chosen and the session is another's: none of them is used.
+    let mut unshared: &[&Way] = &[];
     // A session nobody can place, of a brand whose engines keep theirs
     // apart: it goes only where every engine it may belong to does this.
     let able = |engine: &&Engine| engine.ways.iter().any(|way| does(way));
@@ -267,18 +221,34 @@ pub fn pick_chosen(
             chosen,
         };
         // A session of another engine, which the chosen one cannot reach.
-        let elsewhere = own.is_some_and(|own| own.kind != kind);
-        if elsewhere && brand.sessions == Sessions::Apart {
+        let elsewhere = own.filter(|own| own.kind != kind);
+        if elsewhere.is_some() && brand.sessions == Sessions::Apart {
             return refused(Reason::NotChosen);
         }
         engines.retain(|engine| engine.kind == kind);
         if !engines.iter().any(able) {
             return refused(Reason::ChosenCannot);
         }
+        // Where the engines share their sessions, the chosen one reaches
+        // another's session only through a way of its own: a way both
+        // have runs in the session's own engine (Claude's plugin).
+        if let Some(own) = elsewhere {
+            unshared = own.ways;
+            let reaches = |engine: &&Engine| {
+                engine
+                    .ways
+                    .iter()
+                    .any(|way| does(way) && !shares(unshared, way))
+            };
+            if !engines.iter().any(reaches) {
+                return refused(Reason::NotChosen);
+            }
+        }
     }
     let mut passed: Vec<Passed> = Vec::new();
     for engine in &engines {
-        for way in engine.ways.iter().copied().filter(|way| does(way)) {
+        let usable = |way: &&&Way| does(way) && !shares(unshared, way);
+        for way in engine.ways.iter().copied().filter(|way| usable(&way)) {
             let state = if way.own && !new && !ask.ours {
                 State::NotOurs
             } else {

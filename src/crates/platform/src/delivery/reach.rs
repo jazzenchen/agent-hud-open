@@ -9,16 +9,22 @@ impl LocalClients {
     /// its key in the translations); none where nothing is chosen or the
     /// chosen engine can. Whether its program runs now is for each client's
     /// own check.
-    pub fn refused_by_choice(&self, provider: Provider, session_id: &str) -> Option<&'static str> {
+    /// `engine` is the engine the session belongs to (its row's
+    /// `clientId`), where it is known.
+    pub fn refused_by_choice(
+        &self,
+        provider: Provider,
+        session_id: &str,
+        engine: Option<&str>,
+    ) -> Option<&'static str> {
         let on = crate::brand::switched_on;
-        self.refused_by(provider, session_id, &on, &crate::brand::chosen)
+        self.refused_by((provider, session_id, engine), &on, &crate::brand::chosen)
     }
     /// As [`Self::refused_by_choice`], with the switches on said by `on` and
     /// the choice by `chosen`.
     pub(super) fn refused_by(
         &self,
-        provider: Provider,
-        session_id: &str,
+        (provider, session_id, engine): (Provider, &str, Option<&str>),
         on: &dyn Fn(&agent_hud_agents::brand::Switch) -> bool,
         chosen: &dyn Fn(&agent_hud_agents::brand::Brand) -> agent_hud_agents::brand::Choice,
     ) -> Option<&'static str> {
@@ -33,7 +39,7 @@ impl LocalClients {
         };
         let ask = Ask {
             what: &[Can::TurnEnd],
-            engine: None,
+            engine,
             ours: self.to_server(provider, session_id),
         };
         let pick = here.pick(brand, ask, &|_, _| true);
