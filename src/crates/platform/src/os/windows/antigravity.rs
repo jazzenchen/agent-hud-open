@@ -118,7 +118,7 @@ fn same_user_process_with_filter(
 }
 
 /// TOKEN_USER in a u64 buffer so the struct and the SID after it stay aligned.
-fn token_user(process: HANDLE) -> Option<Vec<u64>> {
+pub(super) fn token_user(process: HANDLE) -> Option<Vec<u64>> {
     let mut token: HANDLE = std::ptr::null_mut();
     if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) } == 0 {
         return None;
@@ -142,11 +142,11 @@ fn token_user(process: HANDLE) -> Option<Vec<u64>> {
     (ok != 0).then_some(buffer)
 }
 
-fn sid(token_user: &[u64]) -> *mut c_void {
+pub(super) fn sid(token_user: &[u64]) -> *mut c_void {
     unsafe { (*token_user.as_ptr().cast::<TOKEN_USER>()).User.Sid }
 }
 
-fn image_path(process: HANDLE) -> Option<String> {
+pub(super) fn image_path(process: HANDLE) -> Option<String> {
     let mut buffer = vec![0u16; 32 * 1024];
     let mut len = buffer.len() as u32;
     let ok = unsafe {
@@ -175,7 +175,7 @@ struct UnicodeString {
 
 /// ProcessCommandLineInformation (Windows 8.1+) needs only limited query
 /// access and never reads the target's memory or environment.
-fn command_line(process: HANDLE) -> Option<String> {
+pub(super) fn command_line(process: HANDLE) -> Option<String> {
     const PROCESS_COMMAND_LINE_INFORMATION: u32 = 60;
     let mut bytes = 0u32;
     unsafe {
