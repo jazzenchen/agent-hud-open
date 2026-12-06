@@ -274,9 +274,14 @@ pub(super) fn stamp(path: &Path, source: &'static str, metadata: &fs::Metadata) 
             .modified()
             .ok()
             .into_iter()
+            // An empty write-ahead log holds no writes: a reader opening the
+            // database makes one, and its time would make the database look
+            // changed at every read after (Antigravity's, read again whole
+            // after every launch, 2026-12-07).
             .chain(if super::source_db::accepts(path, source) {
                 fs::metadata(format!("{}-wal", path.to_string_lossy()))
                     .ok()
+                    .filter(|m| m.len() > 0)
                     .and_then(|m| m.modified().ok())
             } else {
                 None

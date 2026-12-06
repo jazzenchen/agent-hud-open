@@ -80,3 +80,22 @@ fn claude_lists_sessions_and_subagents_but_not_workflow_journals() {
         &roots
     ));
 }
+
+/// A reader opening a database leaves an empty write-ahead log beside it:
+/// that is no change to the database, so the next read does not start over.
+/// A write-ahead log with writes in it is one.
+#[test]
+fn an_empty_write_ahead_log_is_no_change_to_its_database() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("antigravity/conversations/a.db");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, b"db").unwrap();
+    let modified = |path: &Path| stamp(path, "antigravity", &fs::metadata(path).unwrap()).modified;
+    let before = modified(&path);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let wal = path.with_extension("db-wal");
+    fs::write(&wal, b"").unwrap();
+    assert_eq!(modified(&path), before);
+    fs::write(&wal, b"writes").unwrap();
+    assert_ne!(modified(&path), before);
+}
