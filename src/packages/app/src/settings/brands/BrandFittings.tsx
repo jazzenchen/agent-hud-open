@@ -18,7 +18,7 @@ import { Notice } from "../SettingsPrimitives";
 /** Where the card is: the page's top points here. */
 export const FITTINGS = "brand-fittings";
 
-type Badge = "ok" | "missing" | "old" | "off" | "failed" | "cut" | "checking";
+type Badge = "ok" | "old" | "off" | "failed" | "cut" | "checking";
 
 export function fittingName(t: Translate, fitting: string) {
   const names: Record<string, string> = {
@@ -58,12 +58,15 @@ export function BrandFittings({
   const [after, setAfter] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!row.here || row.fittings.length === 0) return null;
-  const entries: Entry[] = row.fittings.map((fitting) => {
-    if (!check) return { fitting, badge: "checking", detail: null, fix: null };
+  // A thing the check does not look at (an opt-in hook, say) is left out:
+  // nothing is known of it, so nothing is said.
+  const entries: Entry[] = row.fittings.flatMap((fitting): Entry[] => {
+    if (!check)
+      return [{ fitting, badge: "checking", detail: null, fix: null }];
     const found = check.rows.find(
       (one) => one.brand === row.id && one.fitting === fitting,
     );
-    if (!found) return { fitting, badge: "missing", detail: null, fix: null };
+    if (!found) return [];
     const badge: Badge =
       found.state === "older"
         ? "old"
@@ -74,17 +77,19 @@ export function BrandFittings({
             : found.state === "cut"
               ? "cut"
               : "ok";
-    return {
-      fitting,
-      badge,
-      // Anything not simply in place says why, "cut" included.
-      detail: badge === "ok" ? null : found.note,
-      fix: found.fix ?? null,
-    };
+    return [
+      {
+        fitting,
+        badge,
+        // Anything not simply in place says why, "cut" included.
+        detail: badge === "ok" ? null : found.note,
+        fix: found.fix ?? null,
+      },
+    ];
   });
+  if (entries.length === 0) return null;
   const badges: Record<Badge, string> = {
     ok: t("In place"),
-    missing: t("Missing"),
     old: t("Older version"),
     off: t("Turned off"),
     failed: t("Could not be added"),
