@@ -77,8 +77,8 @@ export function BrandFittings({
     return {
       fitting,
       badge,
-      // In place but cut off from running sessions ("cut") still says why.
-      detail: badge === "ok" && found.state !== "cut" ? null : found.note,
+      // Anything not simply in place says why, "cut" included.
+      detail: badge === "ok" ? null : found.note,
       fix: found.fix ?? null,
     };
   });
