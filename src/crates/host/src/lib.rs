@@ -16,6 +16,7 @@ mod coordinator;
 mod deepseek_plugin;
 mod demo;
 pub mod extension;
+mod glass_lab;
 mod held;
 mod hud;
 mod inspect;
@@ -115,6 +116,7 @@ pub fn run_with_options(
                 startup_mode,
                 appearance::window_appearance,
                 appearance::glass_available,
+                glass_lab::glass_lab_apply,
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
                 claude_plugin::native_claude_plugin,
@@ -160,6 +162,7 @@ pub fn run_with_options(
         })
         .setup(move |app| {
             appearance::open_initial(app.handle(), initial_window.as_ref())?;
+            glass_lab::open_if_asked(app.handle());
             // Hear about the system's shutdown before any background reading
             // starts. Without it the app still runs; helpers just are not held
             // back while Windows ends the session.

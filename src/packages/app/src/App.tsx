@@ -1,5 +1,5 @@
 import { FormatProvider } from "@agent-hud/ui/format-context";
-import { lazy, useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { toast } from "sonner";
@@ -54,10 +54,17 @@ export interface AppProps {
 }
 const PictureView = lazy(() => import("./HUDPicture"));
 const MarkWindow = lazy(() => import("./mark/MarkWindow"));
+const GlassLab = lazy(() => import("./glass-lab/GlassLab"));
 const noFooterActions = (): FooterAction[] => [];
 export default function App(props: AppProps = {}) {
-  if (new URLSearchParams(location.search).get("surface") === "picture")
-    return <PictureView />;
+  const parameters = new URLSearchParams(location.search);
+  if (parameters.get("surface") === "picture") return <PictureView />;
+  if (parameters.get("window") === "glass-lab")
+    return (
+      <Suspense fallback={null}>
+        <GlassLab />
+      </Suspense>
+    );
   return <AppContent {...props} />;
 }
 function AppContent({
