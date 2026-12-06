@@ -1799,5 +1799,11 @@
   "Not on this system": "Bu sistemde yok",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}}, Agent HUD'un bunun için kullanabileceği bir yol sunmuyor.",
   "Works now": "Şu an çalışıyor",
-  "With a switch below": "Aşağıdaki anahtarla"
+  "With a switch below": "Aşağıdaki anahtarla",
+  "Not with the engine chosen above.": "Yukarıda seçilen motorla olmaz.",
+  "With another engine": "Başka bir motorla",
+  "Smart (default)": "Akıllı (varsayılan)",
+  "Desktop app only": "Yalnızca masaüstü uygulaması",
+  "IDE only": "Yalnızca IDE",
+  "Command line only": "Yalnızca komut satırı"
 }

@@ -231,6 +231,11 @@
 .brand-can.is-switch:hover {
   background: var(--accent);
 }
+.brand-can.is-chosen {
+  border-color: var(--border);
+  border-style: dashed;
+  color: var(--muted-foreground);
+}
 .brand-can.is-no {
   color: var(--muted-foreground);
   opacity: 0.7;

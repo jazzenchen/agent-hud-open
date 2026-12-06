@@ -38,8 +38,26 @@ export function canName(t: Translate, can: BrandCan) {
   }[can];
 }
 
+/** Which engines a brand's things may go through (the engine-choice
+ * fields, typed here until the protocol has them): "smart" lets Agent HUD
+ * pick. */
+export type EngineChoice = "smart" | "desktop" | "ide" | "cli";
+export type ChoosingRow = BrandRow & {
+  engineChoices?: EngineChoice[];
+  engineChoice?: EngineChoice;
+};
+
+/** A thing the chosen engine has no way for, or a session that belongs to
+ * an engine not chosen: so with this choice, not for good. */
+function notChosen(receipt: BrandReceipt) {
+  const reason: string = receipt.reason;
+  return reason === "chosenCannot" || reason === "notChosen";
+}
+
 /** Why a thing does not go, in a line. */
 function why(t: Translate, agent: string, receipt: BrandReceipt | null) {
+  if (receipt && notChosen(receipt))
+    return t("Not with the engine chosen above.");
   const passed = (state: string) =>
     receipt?.passed.some((one) => one.why === state);
   if (receipt?.reason === "nothingReady") {
@@ -52,7 +70,7 @@ function why(t: Translate, agent: string, receipt: BrandReceipt | null) {
   });
 }
 
-type State = "go" | "switch" | "no";
+type State = "go" | "switch" | "chosen" | "no";
 
 /** Each thing the agent has, by the best way any engine has for it. */
 export function abilityStates(row: BrandRow) {
@@ -62,7 +80,9 @@ export function abilityStates(row: BrandRow) {
       ? "go"
       : ways.some((one) => one.receipt.reason === "off")
         ? "switch"
-        : "no";
+        : ways.some((one) => notChosen(one.receipt))
+          ? "chosen"
+          : "no";
     return { can, state, receipt: ways[0]?.receipt ?? null };
   });
 }
@@ -106,7 +126,9 @@ export function BrandAbilities({ t, row }: { t: Translate; row: BrandRow }) {
               </button>
             ) : (
               <Unavailable key={can} reason={why(t, row.name, receipt)}>
-                <span className="brand-can is-no">{canName(t, can)}</span>
+                <span className={`brand-can is-${state}`}>
+                  {canName(t, can)}
+                </span>
               </Unavailable>
             ),
           )}
@@ -118,6 +140,7 @@ export function BrandAbilities({ t, row }: { t: Translate; row: BrandRow }) {
     <div className="settings-card brand-abilities">
       {line("go", t("Works now"))}
       {line("switch", t("With a switch below"))}
+      {line("chosen", t("With another engine"))}
       {line("no", t("Not supported"))}
     </div>
   );

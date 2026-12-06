@@ -17,13 +17,27 @@ import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
 import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
-import { Menu, ToggleRow } from "../SettingsControls";
+import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Footnote, Notice, Row, Section } from "../SettingsPrimitives";
-import { BrandAbilities, SWITCHES } from "./BrandAbilities";
+import {
+  BrandAbilities,
+  SWITCHES,
+  type ChoosingRow,
+  type EngineChoice,
+} from "./BrandAbilities";
 import { ClaudePlugin } from "./ClaudePlugin";
 import { failedFittings } from "./MessagesPage";
 
 const ALL = "all";
+
+function choiceName(t: Translate, choice: EngineChoice) {
+  return {
+    smart: t("Smart (default)"),
+    desktop: t("Desktop app only"),
+    ide: t("IDE only"),
+    cli: t("Command line only"),
+  }[choice];
+}
 
 export function fittingName(t: Translate, fitting: string) {
   const names: Record<string, string> = {
@@ -66,6 +80,10 @@ export function BrandMessages({
       await reload();
     });
   const failed = failedFittings(check, row.id);
+  // Which engines its things may go through, where it has a choice.
+  const choosing = row as ChoosingRow;
+  const choices = choosing.engineChoices ?? [];
+  const choice = choosing.engineChoice ?? "smart";
   const answers = row.abilities.some((ability) => ability.can === "answer");
   const own = ownSwitch(settings, "autoApprove", ids);
   const all = forAll(settings, "autoApprove")
@@ -98,7 +116,28 @@ export function BrandMessages({
       {row.here && row.acp && !row.acp.ready && (
         <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
       )}
-      <Section title={t("Engines")}>
+      <Section
+        title={t("Engines")}
+        action={
+          choices.length > 0 && (
+            <Segments
+              label={t("Engines")}
+              value={choice}
+              options={choices.map((one) => [one, choiceName(t, one)])}
+              disabled={pending}
+              change={(value) =>
+                void perform(async () => {
+                  await action("set_agent_engine" as NativeMethod, {
+                    brand: row.id,
+                    choice: value,
+                  });
+                  await reload();
+                })
+              }
+            />
+          )
+        }
+      >
         {row.engines.map((engine) => (
           <ClientLine
             key={`${engine.id}:${engine.kind}`}

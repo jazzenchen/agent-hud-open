@@ -1799,5 +1799,11 @@
   "Not on this system": "Nicht auf diesem System",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} bietet dafür keinen Weg, den Agent HUD nutzen kann.",
   "Works now": "Geht jetzt",
-  "With a switch below": "Mit einem Schalter unten"
+  "With a switch below": "Mit einem Schalter unten",
+  "Not with the engine chosen above.": "Nicht mit der oben gewählten Engine.",
+  "With another engine": "Mit einer anderen Engine",
+  "Smart (default)": "Automatisch (Standard)",
+  "Desktop app only": "Nur Desktop-App",
+  "IDE only": "Nur IDE",
+  "Command line only": "Nur Befehlszeile"
 }

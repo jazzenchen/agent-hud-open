@@ -1765,5 +1765,11 @@
   "Not on this system": "このシステムでは使えません",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} には Agent HUD が使える手段がありません。",
   "Works now": "使える",
-  "With a switch below": "下のスイッチで使える"
+  "With a switch below": "下のスイッチで使える",
+  "Not with the engine chosen above.": "上で選んだエンジンではできません。",
+  "With another engine": "別のエンジンなら使える",
+  "Smart (default)": "スマート（既定）",
+  "Desktop app only": "デスクトップ版のみ",
+  "IDE only": "IDE のみ",
+  "Command line only": "コマンドラインのみ"
 }

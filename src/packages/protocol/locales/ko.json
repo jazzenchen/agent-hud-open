@@ -1765,5 +1765,11 @@
   "Not on this system": "이 시스템에서는 지원되지 않음",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}}에는 Agent HUD가 쓸 수 있는 방법이 없습니다.",
   "Works now": "지금 가능",
-  "With a switch below": "아래 스위치를 켜면 가능"
+  "With a switch below": "아래 스위치를 켜면 가능",
+  "Not with the engine chosen above.": "위에서 고른 엔진으로는 안 됩니다.",
+  "With another engine": "다른 엔진으로 가능",
+  "Smart (default)": "스마트(기본)",
+  "Desktop app only": "데스크톱 앱만",
+  "IDE only": "IDE만",
+  "Command line only": "명령줄만"
 }

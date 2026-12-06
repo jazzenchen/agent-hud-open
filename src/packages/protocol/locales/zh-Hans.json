@@ -1765,5 +1765,11 @@
   "Not on this system": "这个系统上没有",
   "{{agent}} has no way for this that Agent HUD can use.": "{{agent}} 没有 Agent HUD 能用来做这件事的途径。",
   "Works now": "能用",
-  "With a switch below": "打开下面的开关后能用"
+  "With a switch below": "打开下面的开关后能用",
+  "Not with the engine chosen above.": "上面选的引擎做不到。",
+  "With another engine": "换个引擎能用",
+  "Smart (default)": "智能（默认）",
+  "Desktop app only": "只用桌面版",
+  "IDE only": "只用 IDE",
+  "Command line only": "只用命令行"
 }
