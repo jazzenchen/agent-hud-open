@@ -80,7 +80,19 @@ pub(super) fn deliver(
                 return Ok(receipt);
             }
         }
+        // A Codex in a terminal holds it: the queue would run it there.
+        let app = super::desktop::owns(data, thread, timeout);
+        if !app && tui::attached(data, thread, Duration::from_millis(1500)) {
+            return Err(crate::delivery::codex_chosen::held_by_the_other(
+                Kind::Desktop,
+            ));
+        }
         return enqueue(data, target, request, thread, timeout, queue);
+    }
+    // Only the command line chosen: the desktop app is not asked, and a
+    // thread it holds now is refused, since its queue would run there.
+    if pinned == Some(Kind::Cli) && super::desktop::owns(data, thread, timeout) {
+        return Err(crate::delivery::codex_chosen::held_by_the_other(Kind::Cli));
     }
     // A model, thinking level or permission level goes only into a thread a
     // Codex in a terminal has loaded, whose turn takes them; the desktop app

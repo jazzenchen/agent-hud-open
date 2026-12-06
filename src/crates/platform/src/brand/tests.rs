@@ -205,16 +205,29 @@ fn claude_under_each_choice_of_engine() {
         refused.receipt().words,
         "Only the desktop app is chosen for this agent in Settings, and it cannot do this."
     );
-    // A command-line session's message, with the desktop app alone chosen:
-    // the desktop app takes it through the plugin both load.
+    // A command-line session, with the desktop app alone chosen: refused,
+    // naming the choice. The plugin both engines load would run it in the
+    // command line itself.
     let ask = message_ask(&[Can::Idle], Some("claude"), false);
+    let other = for_message(claude, &desktop, ask, &|_, _| true);
+    assert_eq!(took(&other), (None, None, Reason::NotChosen));
+    assert_eq!(
+        other.words(),
+        "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it."
+    );
+    // Its own engine's session goes as before; so do approvals.
+    let ask = message_ask(&[Can::Idle], Some("claude-desktop"), false);
     assert_eq!(
         took(&for_message(claude, &desktop, ask, &|_, _| true)),
         (Some("claude-desktop"), Some(Means::Plugin), Reason::First)
     );
     assert_eq!(
-        took(&for_answer(claude, &cli, Some("claude-desktop"), false)),
+        took(&for_answer(claude, &cli, Some("claude"), false)),
         (Some("claude"), Some(Means::Hooks), Reason::First)
+    );
+    assert_eq!(
+        for_answer(claude, &cli, Some("claude-desktop"), false).reason,
+        Reason::NotChosen
     );
     // Reading what sessions do is never governed by the choice.
     let status = message_ask(&[Can::Status], Some("claude"), false);
@@ -260,6 +273,23 @@ fn codex_under_each_choice_of_engine() {
     assert_eq!(
         took(&for_message(codex, &smart, ask(&idle), &gone)),
         (Some("codex"), Some(Means::Terminal), Reason::FellBack)
+    );
+    // A thread of the other engine: reached through the chosen engine's
+    // own way (the app's channel, a terminal's Codex), never a shared one.
+    let of = |engine| message_ask(&[Can::Idle], Some(engine), false);
+    assert_eq!(
+        took(&for_message(codex, &desktop, of("codex"), &|_, _| true)).1,
+        Some(Means::DesktopApp)
+    );
+    assert_eq!(
+        took(&for_message(codex, &cli, of("codex-desktop"), &|_, _| true)).1,
+        Some(Means::Terminal)
+    );
+    let answer = for_answer(codex, &cli, Some("codex-desktop"), false);
+    assert_eq!(
+        answer.reason,
+        Reason::NotChosen,
+        "only the hooks both share answer"
     );
     let stop = for_message(codex, &desktop, ask(&[Can::Stop]), &|_, _| true);
     assert_eq!(took(&stop), (None, None, Reason::ChosenCannot));

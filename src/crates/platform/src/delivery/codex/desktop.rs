@@ -17,6 +17,35 @@ impl From<IpcError> for Failure {
     }
 }
 
+/// Whether the desktop app has `thread` open now, asked of its owner
+/// channel and nothing written; false where it does not answer.
+pub(super) fn owns(data: &Path, thread: &str, timeout: Duration) -> bool {
+    let endpoint = crate::clients::codex::desktop_io::endpoint(data);
+    let Ok(mut connection) = DesktopIpc::connect(&endpoint, timeout) else {
+        return false;
+    };
+    let hello = json!({"clientType":"agent-hud"});
+    let Ok(initialized) =
+        connection.request("initialize", 0, "initializing-client", None, hello, None)
+    else {
+        return false;
+    };
+    let Some(client) = initialized["result"]["clientId"]
+        .as_str()
+        .filter(|v| !v.is_empty())
+    else {
+        return false;
+    };
+    let ask = json!({"hostId":"local","conversationId":thread});
+    connection
+        .request("thread-owner-discovery", 1, client, None, ask, None)
+        .is_ok_and(|found| {
+            found["handledByClientId"]
+                .as_str()
+                .is_some_and(|v| !v.is_empty())
+        })
+}
+
 pub(super) fn base_receipt(
     target: &SessionTarget,
     request: &SendRequest,

@@ -1845,7 +1845,7 @@ fn reach_follows_the_engine_chosen_alone() {
     let off = |_: &Switch| false;
     let on = |_: &Switch| true;
     let antigravity = |on: &dyn Fn(&Switch) -> bool, chosen: &dyn Fn(&Brand) -> Choice| {
-        clients.refused_by(Provider::Antigravity, SESSION, on, chosen)
+        clients.refused_by((Provider::Antigravity, SESSION, None), on, chosen)
     };
     assert_eq!(
         antigravity(&off, &desktop),
@@ -1854,7 +1854,15 @@ fn reach_follows_the_engine_chosen_alone() {
     assert_eq!(antigravity(&on, &desktop), None);
     assert_eq!(antigravity(&off, &smart), None);
     assert_eq!(
-        clients.refused_by(Provider::Codex, THREAD, &off, &desktop),
+        clients.refused_by((Provider::Codex, THREAD, None), &off, &desktop),
         None
     );
+    // A Claude session of its command line, with the desktop app alone.
+    let cli_session = (Provider::Claude, SESSION, Some("claude"));
+    assert_eq!(
+        clients.refused_by(cli_session, &off, &desktop),
+        Some("Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.")
+    );
+    let desktop_session = (Provider::Claude, SESSION, Some("claude-desktop"));
+    assert_eq!(clients.refused_by(desktop_session, &off, &desktop), None);
 }

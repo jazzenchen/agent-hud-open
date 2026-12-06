@@ -159,7 +159,9 @@ impl Messaging {
             return (json!(false), reason);
         }
         // One engine alone chosen, which cannot take it: as a send says.
-        let chosen = Provider::parse(client).and_then(|p| self.clients.refused_by_choice(p, id));
+        let engine = rows.0["clientId"].as_str();
+        let chosen =
+            Provider::parse(client).and_then(|p| self.clients.refused_by_choice(p, id, engine));
         if let Some(why) = chosen {
             return (json!(false), agent_hud_core::l10n::tr_in(language, why));
         }

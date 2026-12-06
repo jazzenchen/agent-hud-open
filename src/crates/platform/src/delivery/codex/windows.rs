@@ -65,6 +65,10 @@ pub(super) fn deliver(
     {
         return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Cli));
     }
+    // A thread the desktop app holds now: the queue would run it there.
+    if pinned == Some(Kind::Cli) && super::desktop::owns(data, thread, timeout) {
+        return Err(crate::delivery::codex_chosen::held_by_the_other(Kind::Cli));
+    }
     if request.operation != Operation::Enqueue && pinned != Some(Kind::Cli) {
         // Only a proven absence before anything was written lets a message go
         // another way, as on macOS and Linux. The current desktop app no
