@@ -54,6 +54,7 @@ pub static TRAE_CN: Hooks = hooks(&[".trae-cn"]);
 pub static SETUP: Setup = Setup {
     clients: &["trae", "trae-cn"],
     step,
+    asks_again: false,
 };
 
 fn step(name: &str) -> String {

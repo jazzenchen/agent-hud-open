@@ -1772,5 +1772,13 @@
   "Could not be added": "追加できません",
   "Update": "更新",
   "Enable": "有効にする",
-  "What Agent HUD added": "Agent HUD が追加したもの"
+  "What Agent HUD added": "Agent HUD が追加したもの",
+  "Restart DeepSeek Harness to load it.": "読み込むには DeepSeek Harness を再起動してください。",
+  "Sessions already running take it after they restart.": "実行中のセッションは再起動の後に使えるようになります。",
+  "Agent HUD's hooks in {{name}} are from an older version. Updating them makes {{name}} ask you to review them again before it runs them.": "{{name}} にある Agent HUD のフックは古いバージョンです。更新すると、{{name}} はフックを実行する前にもう一度確認を求めます。",
+  "Claude Code runs an older Agent HUD plugin than this version's.": "Claude Code が実行している Agent HUD プラグインはこのバージョンのものより古いです。",
+  "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} で HUD ツールがオフになっています。オンにするまで Agent HUD はオフのままにします。",
+  "Agent HUD's hooks are not running": "Agent HUD のフックが動作していません",
+  "The hooks are not in its settings": "フックがその設定にありません",
+  "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません"
 }

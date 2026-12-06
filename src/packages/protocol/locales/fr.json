@@ -1806,5 +1806,13 @@
   "Could not be added": "Impossible d'ajouter",
   "Update": "Mettre à jour",
   "Enable": "Activer",
-  "What Agent HUD added": "Ce qu'Agent HUD a ajouté"
+  "What Agent HUD added": "Ce qu'Agent HUD a ajouté",
+  "Restart DeepSeek Harness to load it.": "Redémarrez DeepSeek Harness pour le charger.",
+  "Sessions already running take it after they restart.": "Les sessions déjà en cours le prennent après leur redémarrage.",
+  "Agent HUD's hooks in {{name}} are from an older version. Updating them makes {{name}} ask you to review them again before it runs them.": "Les hooks d'Agent HUD dans {{name}} viennent d'une version antérieure. Après la mise à jour, {{name}} vous demande de les vérifier à nouveau avant de les exécuter.",
+  "Claude Code runs an older Agent HUD plugin than this version's.": "Claude Code exécute un plugin Agent HUD plus ancien que celui de cette version.",
+  "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "Les outils HUD sont désactivés dans {{name}}. Agent HUD les laisse désactivés jusqu'à ce que vous les activiez.",
+  "Agent HUD's hooks are not running": "Les hooks d'Agent HUD ne fonctionnent pas",
+  "The hooks are not in its settings": "Les hooks ne sont pas dans ses réglages",
+  "Agent HUD has no plugin for this agent": "Agent HUD n'a pas de plugin pour cet agent"
 }

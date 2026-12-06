@@ -35,6 +35,35 @@ pub(super) fn repoint(original: &str, executable: &Path, args: &[String]) -> Opt
     Some(document.to_string())
 }
 
+/// Whether the person turned Agent HUD's entry off (`enabled = false`).
+pub(super) fn turned_off(original: &str) -> bool {
+    let Ok(document) = original.parse::<DocumentMut>() else {
+        return false;
+    };
+    let server = document
+        .get("mcp_servers")
+        .and_then(Item::as_table_like)
+        .and_then(|servers| servers.get(SERVER_NAME))
+        .and_then(Item::as_table_like);
+    server
+        .and_then(|server| server.get("enabled"))
+        .and_then(Item::as_bool)
+        == Some(false)
+}
+
+/// The file's new text with Agent HUD's entry turned on again: its
+/// `enabled = false` taken out. None when there is no such entry.
+pub(super) fn turn_on(original: &str) -> Option<String> {
+    let mut document = original.parse::<DocumentMut>().ok()?;
+    let server = document
+        .get_mut("mcp_servers")
+        .and_then(Item::as_table_like_mut)?
+        .get_mut(SERVER_NAME)
+        .and_then(Item::as_table_like_mut)?;
+    server.remove("enabled");
+    Some(document.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +118,16 @@ mod tests {
         let inline = "mcp_servers = { agent-hud = { command = \"/old\", args = [\"--mcp\"] } }\n";
         let updated = repoint(inline, Path::new(APP), &ours()).unwrap();
         assert!(updated.contains("--client=codex"), "{updated}");
+    }
+
+    #[test]
+    fn an_entry_the_person_turned_off_is_read_and_turned_on_only_when_asked() {
+        let off = "[mcp_servers.agent-hud]\ncommand = \"x\"\nenabled = false\n";
+        assert!(turned_off(off));
+        let on = turn_on(off).unwrap();
+        assert!(!turned_off(&on));
+        assert!(on.contains("command = \"x\""), "{on}");
+        assert!(!turned_off("[mcp_servers.agent-hud]\ncommand = \"x\"\n"));
+        assert!(turn_on("[mcp_servers.other]\n").is_none());
     }
 }

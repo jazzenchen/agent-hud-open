@@ -1772,5 +1772,13 @@
   "Could not be added": "裝不上",
   "Update": "更新",
   "Enable": "啟用",
-  "What Agent HUD added": "Agent HUD 裝上的"
+  "What Agent HUD added": "Agent HUD 裝上的",
+  "Restart DeepSeek Harness to load it.": "重新啟動 DeepSeek Harness 才會載入它。",
+  "Sessions already running take it after they restart.": "正在執行的工作階段重新啟動後才會用上它。",
+  "Agent HUD's hooks in {{name}} are from an older version. Updating them makes {{name}} ask you to review them again before it runs them.": "{{name}} 裡 Agent HUD 的掛鉤是舊版本的。更新後，{{name}} 會要求你重新審核這些掛鉤，審核前不會執行它們。",
+  "Claude Code runs an older Agent HUD plugin than this version's.": "Claude Code 執行的 Agent HUD 外掛比這個版本的舊。",
+  "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}} 裡的 HUD 工具已被關閉。在你開啟之前，Agent HUD 不會開啟它們。",
+  "Agent HUD's hooks are not running": "Agent HUD 的掛鉤沒有在執行",
+  "The hooks are not in its settings": "掛鉤不在它的設定裡",
+  "Agent HUD has no plugin for this agent": "Agent HUD 沒有這個智慧體的外掛"
 }

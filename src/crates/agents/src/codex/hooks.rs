@@ -42,6 +42,7 @@ pub static HOOKS: Hooks = Hooks {
 pub static SETUP: Setup = Setup {
     clients: &["codex"],
     step,
+    asks_again: true,
 };
 
 fn step(name: &str) -> String {

@@ -1772,5 +1772,13 @@
   "Could not be added": "추가할 수 없음",
   "Update": "업데이트",
   "Enable": "켜기",
-  "What Agent HUD added": "Agent HUD가 설치한 것"
+  "What Agent HUD added": "Agent HUD가 설치한 것",
+  "Restart DeepSeek Harness to load it.": "불러오려면 DeepSeek Harness를 재시작하세요.",
+  "Sessions already running take it after they restart.": "실행 중인 세션은 재시작한 후에 사용합니다.",
+  "Agent HUD's hooks in {{name}} are from an older version. Updating them makes {{name}} ask you to review them again before it runs them.": "{{name}}에 있는 Agent HUD 훅이 이전 버전입니다. 업데이트하면 {{name}}이(가) 훅을 실행하기 전에 다시 검토하라고 요청합니다.",
+  "Claude Code runs an older Agent HUD plugin than this version's.": "Claude Code가 실행하는 Agent HUD 플러그인이 이 버전보다 오래되었습니다.",
+  "The HUD tools are turned off in {{name}}. Agent HUD leaves them off until you turn them on.": "{{name}}에서 HUD 도구가 꺼져 있습니다. 직접 켜기 전까지 Agent HUD는 꺼 둔 채로 둡니다.",
+  "Agent HUD's hooks are not running": "Agent HUD 훅이 실행되고 있지 않습니다",
+  "The hooks are not in its settings": "훅이 설정에 없습니다",
+  "Agent HUD has no plugin for this agent": "Agent HUD에는 이 에이전트용 플러그인이 없습니다"
 }
