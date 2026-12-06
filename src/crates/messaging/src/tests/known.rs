@@ -79,7 +79,13 @@ fn an_older_session_of_a_closed_client_is_refused_with_why() {
         json!({"to": OLD_CASCADE, "text": "Build finished"}),
     );
     assert_eq!(sent["delivered"], false, "{sent}");
-    assert!(sent["reason"].as_str().unwrap().contains("turns on a route"), "{sent}");
+    assert!(
+        sent["reason"]
+            .as_str()
+            .unwrap()
+            .contains("turns on a route"),
+        "{sent}"
+    );
     assert!(world.newest().is_none(), "nothing is held for the person");
 }
 
