@@ -1824,5 +1824,8 @@
   "Remote link": "遠端連結",
   "Not connected": "未連線",
   "Needs a seat": "需要名額",
-  "Replaces the browser connected now": "將取代目前連線的瀏覽器"
+  "Replaces the browser connected now": "將取代目前連線的瀏覽器",
+  "Permission mode": "權限模式",
+  "{{mode}} (never asks)": "{{mode}}（從不詢問）",
+  "Never asks: it runs every command and edit on its own.": "從不詢問：所有命令和改動都自己執行。"
 }

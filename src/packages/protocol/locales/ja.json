@@ -1824,5 +1824,8 @@
   "Remote link": "リモートリンク",
   "Not connected": "未接続",
   "Needs a seat": "席が必要",
-  "Replaces the browser connected now": "いま接続中のブラウザと入れ替わります"
+  "Replaces the browser connected now": "いま接続中のブラウザと入れ替わります",
+  "Permission mode": "権限モード",
+  "{{mode}} (never asks)": "{{mode}}（確認なし）",
+  "Never asks: it runs every command and edit on its own.": "確認しません。すべてのコマンドと編集を自分で実行します。"
 }

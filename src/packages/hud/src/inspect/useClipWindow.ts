@@ -12,6 +12,18 @@ export interface ClipOutcome {
   reason?: string | null;
 }
 
+/** `target` with a permission mode its start no longer offers left out:
+ * it then starts in the agent's own default. */
+function stillOffered(target: InspectTarget | null, list: InspectTargets) {
+  if (target?.kind !== "new" || target.permission === undefined) return target;
+  const levels =
+    list.starts.find((start) => start.client === target.client)?.permissions ??
+    [];
+  if (levels.some((level) => level.id === target.permission)) return target;
+  const { permission: _gone, ...rest } = target;
+  return rest;
+}
+
 /** Whether `target` is still among the places `list` offers. */
 function offered(target: InspectTarget | null, list: InspectTargets) {
   if (!target) return false;
@@ -67,7 +79,9 @@ export function useClipWindow(
         if (!live) return;
         setTargets(list);
         setTarget((current) =>
-          offered(current, list) ? current : (list.chosen ?? newest(list)),
+          offered(current, list)
+            ? stillOffered(current, list)
+            : (list.chosen ?? newest(list)),
         );
       },
       () => {},
@@ -118,7 +132,15 @@ export function useClipWindow(
     targets,
     target,
     choose: (next: InspectTarget) => {
-      setTarget(next);
+      // Another folder of the same client keeps the mode chosen for it.
+      setTarget(
+        next.kind === "new" &&
+          next.permission === undefined &&
+          target?.kind === "new" &&
+          target.client === next.client
+          ? { ...next, permission: target.permission }
+          : next,
+      );
       setPicking(false);
     },
     picking,

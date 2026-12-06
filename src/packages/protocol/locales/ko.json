@@ -1824,5 +1824,8 @@
   "Remote link": "원격 링크",
   "Not connected": "연결 안 됨",
   "Needs a seat": "좌석 필요",
-  "Replaces the browser connected now": "지금 연결된 브라우저를 대체함"
+  "Replaces the browser connected now": "지금 연결된 브라우저를 대체함",
+  "Permission mode": "권한 모드",
+  "{{mode}} (never asks)": "{{mode}} (묻지 않음)",
+  "Never asks: it runs every command and edit on its own.": "묻지 않음: 모든 명령과 편집을 스스로 실행합니다."
 }

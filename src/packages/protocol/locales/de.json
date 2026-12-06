@@ -1858,5 +1858,8 @@
   "Remote link": "Fernlink",
   "Not connected": "Nicht verbunden",
   "Needs a seat": "Braucht einen Platz",
-  "Replaces the browser connected now": "Ersetzt den jetzt verbundenen Browser"
+  "Replaces the browser connected now": "Ersetzt den jetzt verbundenen Browser",
+  "Permission mode": "Berechtigungsmodus",
+  "{{mode}} (never asks)": "{{mode}} (fragt nie)",
+  "Never asks: it runs every command and edit on its own.": "Fragt nie: Es führt jeden Befehl und jede Änderung selbst aus."
 }
