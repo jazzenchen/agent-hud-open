@@ -4,6 +4,41 @@
 use super::*;
 
 impl LocalClients {
+    /// Why a session of `provider` takes no message where the person chose
+    /// one engine alone for it and that engine cannot take one (in English,
+    /// its key in the translations); none where nothing is chosen or the
+    /// chosen engine can. Whether its program runs now is for each client's
+    /// own check.
+    pub fn refused_by_choice(&self, provider: Provider, session_id: &str) -> Option<&'static str> {
+        let on = crate::brand::switched_on;
+        self.refused_by(provider, session_id, &on, &crate::brand::chosen)
+    }
+    /// As [`Self::refused_by_choice`], with the switches on said by `on` and
+    /// the choice by `chosen`.
+    pub(super) fn refused_by(
+        &self,
+        provider: Provider,
+        session_id: &str,
+        on: &dyn Fn(&agent_hud_agents::brand::Switch) -> bool,
+        chosen: &dyn Fn(&agent_hud_agents::brand::Brand) -> agent_hud_agents::brand::Choice,
+    ) -> Option<&'static str> {
+        use agent_hud_agents::brand::{Ask, Can};
+        let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
+        let here = crate::brand::Here {
+            os: crate::brand::OS,
+            record: &[],
+            on,
+            known: &|_| true,
+            chosen,
+        };
+        let ask = Ask {
+            what: &[Can::TurnEnd],
+            engine: None,
+            ours: self.to_server(provider, session_id),
+        };
+        let pick = here.pick(brand, ask, &|_, _| true);
+        (pick.chosen.is_some() && !pick.reason.went()).then(|| pick.words())
+    }
     /// Runs the next message Codex keeps queued for `thread`, whose last
     /// turn was stopped; false where nothing was started.
     pub fn codex_release_queue(&self, thread: &str) -> bool {

@@ -1829,3 +1829,32 @@ fn codex_open_threads_and_active_checks_exclude_archived_deleted_and_subagents()
     assert!(codex_thread_archived(&data, "t-subagent"));
     assert!(!codex_thread_active(&data, "t-missing-file"));
 }
+
+/// A session reads as out of reach, with the choice named, where the person
+/// chose one engine alone and it cannot take a message: Antigravity's
+/// desktop app alone while the language server's switch is off. With the
+/// switch on it can; Codex's desktop app alone takes one; nothing chosen
+/// refuses nothing here (each client then says for itself).
+#[test]
+fn reach_follows_the_engine_chosen_alone() {
+    use agent_hud_agents::brand::{Brand, Choice, Switch};
+    let fixture = Fixture::new();
+    let clients = fixture.service(Provider::Antigravity);
+    let desktop = |_: &Brand| Choice::Desktop;
+    let smart = |_: &Brand| Choice::Smart;
+    let off = |_: &Switch| false;
+    let on = |_: &Switch| true;
+    let antigravity = |on: &dyn Fn(&Switch) -> bool, chosen: &dyn Fn(&Brand) -> Choice| {
+        clients.refused_by(Provider::Antigravity, SESSION, on, chosen)
+    };
+    assert_eq!(
+        antigravity(&off, &desktop),
+        Some("Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.")
+    );
+    assert_eq!(antigravity(&on, &desktop), None);
+    assert_eq!(antigravity(&off, &smart), None);
+    assert_eq!(
+        clients.refused_by(Provider::Codex, THREAD, &off, &desktop),
+        None
+    );
+}

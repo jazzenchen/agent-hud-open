@@ -158,6 +158,11 @@ impl Messaging {
         if let Some(reason) = self.closed(client, Use::Messages, by, language) {
             return (json!(false), reason);
         }
+        // One engine alone chosen, which cannot take it: as a send says.
+        let chosen = Provider::parse(client).and_then(|p| self.clients.refused_by_choice(p, id));
+        if let Some(why) = chosen {
+            return (json!(false), agent_hud_core::l10n::tr_in(language, why));
+        }
         match client {
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
@@ -230,24 +235,8 @@ impl Messaging {
                     _ => (reachable, reason),
                 }
             }
-            // With neither a command line nor the shared daemon, nothing
-            // can queue it, even into a thread an app has open.
-            _ if !self.places.codex_command
-                && !self
-                    .places
-                    .codex_data
-                    .join("app-server-control/app-server-control.sock")
-                    .exists() =>
-            {
-                (json!(false), words::codex_no_command(language))
-            }
-            _ if delivery::codex_thread_open(&self.places.codex_data, id) => {
-                (json!(true), words::codex_open(language))
-            }
-            _ if delivery::codex_desktop_installed(&self.places.applications) => {
-                (json!(true), words::codex_wakes(language))
-            }
-            _ => (Value::Null, words::codex_waits(language)),
+            // Codex.
+            _ => self.codex_reachable(id, language),
         }
     }
 }
