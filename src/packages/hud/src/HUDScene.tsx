@@ -26,6 +26,7 @@ import {
   type HUDNativePointer,
 } from "./scene/useHUDInteraction";
 import { useHUDLayout } from "./scene/useHUDLayout";
+import { useSceneConfig } from "./scene/useSceneConfig";
 import { usePanelCommand } from "./scene/usePanelCommand";
 import { useDomTyping } from "./scene/useDomTyping";
 import { useEditHold } from "./scene/useEditHold";
@@ -49,8 +50,6 @@ import { usePanelServices } from "./PanelContext";
 import type { HUDRect } from "./geometry";
 import { useHoverMachine } from "./hover";
 import {
-  defaultHUDConfig,
-  drawnConfig,
   HUD_METRICS,
   configuredVendors,
   type HUDConfig,
@@ -147,20 +146,11 @@ export function HUDScene({
   flights,
   guide,
 }: HUDSceneProps) {
-  // What the HUD draws (`sourceConfig`): a Simple dock resting in the notch
-  // draws as the notch. `chosen` keeps the mode the person chose.
-  const chosen = useMemo(
-    () => ({ ...defaultHUDConfig, ...supplied }),
-    [supplied],
+  const { sourceConfig, config, movable } = useSceneConfig(
+    supplied,
+    dragPreview,
+    onDragStart,
   );
-  const sourceConfig = useMemo(() => drawnConfig(chosen), [chosen]);
-  const config = useMemo(
-    () => ({ ...sourceConfig, ...dragPreview }),
-    [sourceConfig, dragPreview],
-  );
-  // Only a Simple dock moves: a Notch HUD stays in the notch, and dragging
-  // never switches the mode.
-  const movable = chosen.mode === "notch" ? undefined : onDragStart;
   const reduced = useReducedMotion();
   const reduceMotion = Boolean(
     reduced || !config.animations || !snapshot.settings.animations,
