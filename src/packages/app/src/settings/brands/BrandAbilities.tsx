@@ -66,6 +66,9 @@ function notChosen(receipt: BrandReceipt) {
 
 /** Why a thing does not go, in a line. */
 function why(t: Translate, agent: string, receipt: BrandReceipt | null) {
+  // A way the installed app no longer has, chosen alone or the only one.
+  if (receipt?.reason === "unoffered")
+    return t("This version of the app does not offer it");
   if (receipt && notChosen(receipt))
     return receipt.passed.some((one) => one.why === "absent")
       ? t("The engine chosen above is not on this computer.")

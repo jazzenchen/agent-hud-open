@@ -1815,5 +1815,10 @@
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "要自動讀取 Antigravity 的額度，請在 設定 → 訊息 → Antigravity 裡開啟它的語言服務。想現在讀一次，就點重新整理：會執行 agy /usage。",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "啟動檢查：沒有要修的。{{agents}} 裡有些東西被關掉了。",
   "Refresh": "重新整理",
-  "Refreshing…": "正在重新整理…"
+  "Refreshing…": "正在重新整理…",
+  "The installed version of this agent's app does not offer this.": "已安裝的這個智慧體的應用程式版本不提供這項功能。",
+  "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定裡這個智慧體只選了桌面版，而已安裝的桌面版不提供這項功能。",
+  "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定裡這個智慧體只選了 IDE，而已安裝的 IDE 不提供這項功能。",
+  "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定裡這個智慧體只選了命令列，而已安裝的命令列不提供這項功能。",
+  "This version of the app does not offer it": "這個版本的應用程式不提供"
 }

@@ -19,7 +19,14 @@ export type BrandFitting = "hooks" | "plugin" | "observer" | "tools";
  * kind alone (agents `brand::Choice`). */
 export type EngineChoice = "smart" | "desktop" | "ide" | "cli";
 export type BrandWayState =
-  "ready" | "absent" | "off" | "tooOld" | "otherOs" | "notOurs";
+  | "ready"
+  | "absent"
+  | "off"
+  | "tooOld"
+  /** The installed version of its engine does not offer this way. */
+  | "unoffered"
+  | "otherOs"
+  | "notOurs";
 /** Which way one thing goes now, or why it does not go. */
 export interface BrandReceipt {
   engine: string | null;
@@ -34,6 +41,9 @@ export interface BrandReceipt {
     | "notOurs"
     | "ownerUnknown"
     | "cannotDo"
+    /** The only way is one the installed version of its app does not
+     * offer. */
+    | "unoffered"
     /** One engine alone is chosen, and it cannot do this. */
     | "chosenCannot"
     /** One engine alone is chosen, and the session belongs to another

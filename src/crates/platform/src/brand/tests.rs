@@ -84,7 +84,7 @@ fn a_desktop_session_goes_through_the_plugin_it_shares() {
 #[test]
 fn a_row_lists_each_engine_and_what_goes_which_way() {
     let record = [found("claude", Kind::Cli)];
-    let rows = rows::rows(&here(&record));
+    let rows = rows::rows(&here(&record), &|_, _| true);
     let claude = rows.iter().find(|row| row.id == "claude").unwrap();
     assert!(claude.here);
     let engines: Vec<_> = claude
@@ -134,7 +134,7 @@ fn only_a_saved_true_turns_a_way_on_and_agents_go_by_their_own_rule() {
 #[test]
 fn a_row_tells_agent_huds_own_sessions_from_the_rest() {
     let record = [found("antigravity-cli", Kind::Cli)];
-    let rows = rows::rows(&here(&record));
+    let rows = rows::rows(&here(&record), &|_, _| true);
     let row = rows.iter().find(|row| row.id == "antigravity").unwrap();
     let message = |ours| {
         let mut all = row.abilities.iter();
@@ -386,13 +386,16 @@ fn a_saved_choice_is_read_and_shown_in_the_row() {
     let ide = serde_json::json!({"claude": "ide"});
     assert_eq!(brand::choice::saved(claude, &ide, Os::MacOs), Choice::Smart);
     let record = [found("claude", Kind::Cli)];
-    let rows = rows::rows(&chosen_here(&record, &|brand| {
-        if brand.id == "claude" {
-            Choice::Desktop
-        } else {
-            Choice::Smart
-        }
-    }));
+    let rows = rows::rows(
+        &chosen_here(&record, &|brand| {
+            if brand.id == "claude" {
+                Choice::Desktop
+            } else {
+                Choice::Smart
+            }
+        }),
+        &|_, _| true,
+    );
     let row = rows.iter().find(|row| row.id == "claude").unwrap();
     assert_eq!(row.engine_choice, Choice::Desktop);
     assert_eq!(
@@ -408,4 +411,62 @@ fn a_saved_choice_is_read_and_shown_in_the_row() {
     // One engine only: nothing offered.
     let pi = rows.iter().find(|row| row.id == "pi").unwrap();
     assert!(pi.engine_choices.is_empty());
+}
+
+/// Codex's desktop channel where the installed app no longer opens it
+/// (ChatGPT.app 158): the card passes it over as not offered. Smart goes
+/// the command line's way; the desktop app alone says the version lacks it.
+#[test]
+fn a_way_the_installed_app_does_not_offer_is_passed_over_as_such() {
+    let record = [
+        found("codex-desktop", Kind::Desktop),
+        found("codex", Kind::Cli),
+    ];
+    let no_channel =
+        |_: &'static brand::Engine, way: &'static brand::Way| way.means != Means::DesktopApp;
+    let ability = |rows: &[rows::Row], can: Can, engine: Option<&str>| {
+        let row = rows.iter().find(|row| row.id == "codex").unwrap();
+        let one = row
+            .abilities
+            .iter()
+            .find(|one| one.can == can && one.engine == engine);
+        one.unwrap().receipt.clone()
+    };
+    let smart = rows::rows(&here(&record), &no_channel);
+    let start = ability(&smart, Can::Start, None);
+    assert_ne!(start.means, Some(Means::DesktopApp));
+    assert!(start.passed.iter().any(|one| one.why == State::Unoffered));
+    let desktop = rows::rows(
+        &chosen_here(&record, &|brand| {
+            if brand.id == "codex" {
+                Choice::Desktop
+            } else {
+                Choice::Smart
+            }
+        }),
+        &no_channel,
+    );
+    for can in [Can::Start, Can::Steer] {
+        let receipt = ability(
+            &desktop,
+            can,
+            if can == Can::Start {
+                None
+            } else {
+                Some("codex-desktop")
+            },
+        );
+        assert_eq!(
+            (receipt.means, receipt.reason),
+            (None, Reason::Unoffered),
+            "{can:?}"
+        );
+        assert!(receipt.words.contains("installed version"));
+    }
+    // Where the app answers, it is the first way again.
+    let answers = rows::rows(&here(&record), &|_, _| true);
+    assert_eq!(
+        ability(&answers, Can::Start, None).means,
+        Some(Means::DesktopApp)
+    );
 }

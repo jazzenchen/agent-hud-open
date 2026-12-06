@@ -61,7 +61,8 @@ pub fn brand_rows(params: &Value) -> Result<Value, String> {
         known: &|id| known.contains(&id),
         chosen: &brand::chosen,
     };
-    serde_json::to_value(brand::rows::rows(&here)).map_err(|error| error.to_string())
+    serde_json::to_value(brand::rows::rows(&here, &brand::rows::offered_now))
+        .map_err(|error| error.to_string())
 }
 
 /// What Agent HUD puts into `brand`'s engines on this system.

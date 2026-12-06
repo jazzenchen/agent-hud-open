@@ -1815,5 +1815,10 @@
   "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.": "Antigravity の使用上限を自動で読むには、「設定 → メッセージ → Antigravity」で言語サーバーをオンにしてください。今すぐ一度読むには更新を押してください（agy /usage を実行します）。",
   "Launch check: nothing to fix. Some of it is turned off in {{agents}}.": "起動時チェック：直すものはありません。{{agents}} では一部がオフになっています。",
   "Refresh": "更新",
-  "Refreshing…": "更新中…"
+  "Refreshing…": "更新中…",
+  "The installed version of this agent's app does not offer this.": "インストールされているこのエージェントのアプリのバージョンは、これに対応していません。",
+  "Only the desktop app is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定でこのエージェントはデスクトップアプリのみに指定されていますが、インストールされているバージョンはこれに対応していません。",
+  "Only the IDE is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定でこのエージェントはIDEのみに指定されていますが、インストールされているバージョンはこれに対応していません。",
+  "Only the command line is chosen for this agent in Settings, and the installed version of it does not offer this.": "設定でこのエージェントはコマンドラインのみに指定されていますが、インストールされているバージョンはこれに対応していません。",
+  "This version of the app does not offer it": "このバージョンのアプリは対応していません"
 }
