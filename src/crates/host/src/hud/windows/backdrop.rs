@@ -8,10 +8,10 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use windows::core::w;
+use windows::core::{s, w};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateRoundRectRgn, SetWindowRgn};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindow, RegisterClassW, SetWindowPos,
     ShowWindow, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WNDCLASSW, WS_EX_NOACTIVATE,
@@ -77,10 +77,9 @@ struct CompositionData {
 }
 
 fn acrylic(hwnd: HWND, dark: bool) {
-    #[link(name = "user32")]
-    unsafe extern "system" {
-        fn SetWindowCompositionAttribute(hwnd: HWND, data: *mut CompositionData) -> i32;
-    }
+    let Some(set) = composition() else {
+        return;
+    };
     // ACCENT_ENABLE_ACRYLICBLURBEHIND with a faint tint of the look: the
     // page lays the look's own colour over it, as solid as its transparency.
     let mut accent = Accent {
@@ -97,8 +96,24 @@ fn acrylic(hwnd: HWND, dark: bool) {
     };
     // SAFETY: both structures live through the call.
     unsafe {
-        SetWindowCompositionAttribute(hwnd, &mut data);
+        set(hwnd, &mut data);
     }
+}
+
+type SetComposition = unsafe extern "system" fn(HWND, *mut CompositionData) -> i32;
+
+/// SetWindowCompositionAttribute, found in user32.dll at run time: it is in
+/// no import library, so linking it by name fails. None leaves the piece
+/// without Acrylic, plainly see-through.
+fn composition() -> Option<SetComposition> {
+    static FOUND: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    let found = *FOUND.get_or_init(|| unsafe {
+        let module = GetModuleHandleW(w!("user32.dll")).ok()?;
+        GetProcAddress(module, s!("SetWindowCompositionAttribute")).map(|f| f as usize)
+    });
+    // SAFETY: the address is user32's SetWindowCompositionAttribute, whose
+    // signature this type carries.
+    found.map(|address| unsafe { std::mem::transmute::<usize, SetComposition>(address) })
 }
 
 /// Lays the backdrop `key` under `hud` at `shape` (the page's CSS pixels
