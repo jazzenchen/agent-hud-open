@@ -1814,5 +1814,8 @@
   "The hooks are not in its settings": "Kancalar onun ayarlarında yok",
   "Agent HUD has no plugin for this agent": "Agent HUD'ın bu ajan için eklentisi yok",
   "Launch check: {{what}}": "Açılış denetimi: {{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD yalnızca bu motoru kullanır. Onun yapamadığı başka bir yolla yapılmaz."
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD yalnızca bu motoru kullanır. Onun yapamadığı başka bir yolla yapılmaz.",
+  "Not usable now": "Şu an kullanılamıyor",
+  "No quota to read": "Okunacak kota yok",
+  "This agent has no quota that Agent HUD can read.": "Bu ajanın Agent HUD'un okuyabileceği bir kotası yok."
 }

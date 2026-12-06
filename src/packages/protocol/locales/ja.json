@@ -1780,5 +1780,8 @@
   "The hooks are not in its settings": "フックがその設定にありません",
   "Agent HUD has no plugin for this agent": "Agent HUD にはこのエージェント用のプラグインがありません",
   "Launch check: {{what}}": "起動時チェック：{{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD はこのエンジンだけを使います。できないことは別の方法では行いません。"
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD はこのエンジンだけを使います。できないことは別の方法では行いません。",
+  "Not usable now": "現在使えません",
+  "No quota to read": "読み取れる利用枠なし",
+  "This agent has no quota that Agent HUD can read.": "このエージェントには Agent HUD が読み取れる利用枠がありません。"
 }

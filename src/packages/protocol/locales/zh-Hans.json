@@ -1780,5 +1780,8 @@
   "The hooks are not in its settings": "钩子不在它的设置里",
   "Agent HUD has no plugin for this agent": "Agent HUD 没有这个智能体的插件",
   "Launch check: {{what}}": "启动检查：{{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用这个引擎。它做不到的事，不会换别的方式去做。"
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用这个引擎。它做不到的事，不会换别的方式去做。",
+  "Not usable now": "会话暂时用不上",
+  "No quota to read": "没有可读的额度",
+  "This agent has no quota that Agent HUD can read.": "这一家没有 Agent HUD 能读取的额度。"
 }

@@ -1780,5 +1780,8 @@
   "The hooks are not in its settings": "掛鉤不在它的設定裡",
   "Agent HUD has no plugin for this agent": "Agent HUD 沒有這個智慧體的外掛",
   "Launch check: {{what}}": "啟動檢查：{{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用這個引擎。它做不到的事，不會換別的方式去做。"
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用這個引擎。它做不到的事，不會換別的方式去做。",
+  "Not usable now": "工作階段暫時用不上",
+  "No quota to read": "沒有可讀的額度",
+  "This agent has no quota that Agent HUD can read.": "這一家沒有 Agent HUD 能讀取的額度。"
 }

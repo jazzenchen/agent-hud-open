@@ -1814,5 +1814,8 @@
   "The hooks are not in its settings": "Les hooks ne sont pas dans ses réglages",
   "Agent HUD has no plugin for this agent": "Agent HUD n'a pas de plugin pour cet agent",
   "Launch check: {{what}}": "Vérification au lancement : {{what}}",
-  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD n'utilise que ce moteur. Ce qu'il ne sait pas faire n'est pas fait autrement."
+  "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD n'utilise que ce moteur. Ce qu'il ne sait pas faire n'est pas fait autrement.",
+  "Not usable now": "Inutilisable pour l'instant",
+  "No quota to read": "Aucun quota à lire",
+  "This agent has no quota that Agent HUD can read.": "Cet agent n'a pas de quota qu'Agent HUD puisse lire."
 }
