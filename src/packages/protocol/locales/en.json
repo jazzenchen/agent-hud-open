@@ -97,5 +97,22 @@
   "{{count}} found_other": "{{count, number}} found",
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}",
-  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}"
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "Only the desktop app is chosen for this agent in Settings, and it cannot do this.",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "Only the IDE is chosen for this agent in Settings, and it cannot do this.",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "Only the command line is chosen for this agent in Settings, and it cannot do this.",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "Only the command line is chosen for this agent in Settings, and it is not installed or too old.",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "Only one app of this agent is chosen in Settings, and it cannot do this.",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Only one app of this agent is chosen in Settings, and this session belongs to another."
 }

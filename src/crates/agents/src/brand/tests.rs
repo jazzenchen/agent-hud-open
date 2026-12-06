@@ -211,3 +211,30 @@ mod between_agents {
         assert!(allowed("claude", &one) && !allowed("cursor", &one));
     }
 }
+
+/// Every sentence a choice of engine gives is in the catalogs: a send, a
+/// start and list_sessions tell it in the person's language.
+#[test]
+fn every_reason_naming_a_choice_is_translated() {
+    use crate::brand::{Kind, Reason};
+    use crate::l10n::{tr_in, Language};
+    let reasons = [
+        Reason::ChosenCannot,
+        Reason::NotChosen,
+        Reason::Off,
+        Reason::NothingReady,
+        Reason::NotOurs,
+    ];
+    for kind in [Kind::Desktop, Kind::Ide, Kind::Cli] {
+        for reason in reasons {
+            let words = reason.words_for(Some(kind));
+            assert!(words.starts_with("Only the"), "{words}");
+            for language in [Language::ZhHans, Language::Ja] {
+                assert_ne!(tr_in(language, words), words, "{language:?}: {words}");
+            }
+        }
+    }
+    for reason in [Reason::ChosenCannot, Reason::NotChosen] {
+        assert_ne!(tr_in(Language::ZhHant, reason.words()), reason.words());
+    }
+}

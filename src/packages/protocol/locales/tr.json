@@ -1822,5 +1822,22 @@
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "Ayarlar'da bu kota için yalnızca masaüstü uygulaması seçili ve hiçbir şey okuyamadı: {{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "Ayarlar'da bu kota için yalnızca IDE seçili ve hiçbir şey okuyamadı: {{why}}",
   "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "Ayarlar'da bu kota için yalnızca komut satırı seçili ve hiçbir şey okuyamadı: {{why}}",
-  "The engine chosen above is not on this computer.": "Yukarıda seçilen motor bu bilgisayarda yok."
+  "The engine chosen above is not on this computer.": "Yukarıda seçilen motor bu bilgisayarda yok.",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "Ayarlar'da bu ajan için yalnızca masaüstü uygulaması seçili; bununla bu yapılamaz.",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "Ayarlar'da bu ajan için yalnızca masaüstü uygulaması seçili; bu oturum onun başka bir uygulamasına ait.",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Ayarlar'da bu ajan için yalnızca masaüstü uygulaması seçili; bunu yapmanın yolu henüz açılmadı.",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "Ayarlar'da bu ajan için yalnızca masaüstü uygulaması seçili; kurulu değil veya çalışmıyor.",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Ayarlar'da bu ajan için yalnızca masaüstü uygulaması seçili; bu yalnızca Agent HUD'un kendi başlattığı bir oturumda yapılabilir.",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "Ayarlar'da bu ajan için yalnızca IDE seçili; bununla bu yapılamaz.",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "Ayarlar'da bu ajan için yalnızca IDE seçili; bu oturum onun başka bir uygulamasına ait.",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Ayarlar'da bu ajan için yalnızca IDE seçili; bunu yapmanın yolu henüz açılmadı.",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "Ayarlar'da bu ajan için yalnızca IDE seçili; kurulu değil veya çalışmıyor.",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Ayarlar'da bu ajan için yalnızca IDE seçili; bu yalnızca Agent HUD'un kendi başlattığı bir oturumda yapılabilir.",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "Ayarlar'da bu ajan için yalnızca komut satırı seçili; bununla bu yapılamaz.",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "Ayarlar'da bu ajan için yalnızca komut satırı seçili; bu oturum onun başka bir uygulamasına ait.",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "Ayarlar'da bu ajan için yalnızca komut satırı seçili; bunu yapmanın yolu henüz açılmadı.",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "Ayarlar'da bu ajan için yalnızca komut satırı seçili; kurulu değil veya sürümü çok eski.",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "Ayarlar'da bu ajan için yalnızca komut satırı seçili; bu yalnızca Agent HUD'un kendi başlattığı bir oturumda yapılabilir.",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "Ayarlar'da bu ajan için yalnızca bir uygulama seçili; bununla bu yapılamaz.",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "Ayarlar'da bu ajan için yalnızca bir uygulama seçili; bu oturum başka birine ait."
 }

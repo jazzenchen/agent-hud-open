@@ -1788,5 +1788,22 @@
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "설정에서 이 한도는 데스크톱 앱만 쓰도록 선택되어 있으며, 읽지 못했습니다: {{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "설정에서 이 한도는 IDE만 쓰도록 선택되어 있으며, 읽지 못했습니다: {{why}}",
   "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "설정에서 이 한도는 명령줄만 쓰도록 선택되어 있으며, 읽지 못했습니다: {{why}}",
-  "The engine chosen above is not on this computer.": "위에서 고른 엔진이 이 컴퓨터에 없습니다."
+  "The engine chosen above is not on this computer.": "위에서 고른 엔진이 이 컴퓨터에 없습니다.",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "설정에서 이 에이전트는 데스크톱 앱만 쓰도록 선택되어 있으며, 그것으로는 이 작업을 할 수 없습니다.",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "설정에서 이 에이전트는 데스크톱 앱만 쓰도록 선택되어 있으며, 이 세션은 다른 앱의 것입니다.",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "설정에서 이 에이전트는 데스크톱 앱만 쓰도록 선택되어 있으며, 그 방법이 아직 켜져 있지 않습니다.",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "설정에서 이 에이전트는 데스크톱 앱만 쓰도록 선택되어 있으며, 설치되어 있지 않거나 실행 중이 아닙니다.",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "설정에서 이 에이전트는 데스크톱 앱만 쓰도록 선택되어 있으며, Agent HUD가 직접 시작한 세션에서만 할 수 있습니다.",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "설정에서 이 에이전트는 IDE만 쓰도록 선택되어 있으며, 그것으로는 이 작업을 할 수 없습니다.",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "설정에서 이 에이전트는 IDE만 쓰도록 선택되어 있으며, 이 세션은 다른 앱의 것입니다.",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "설정에서 이 에이전트는 IDE만 쓰도록 선택되어 있으며, 그 방법이 아직 켜져 있지 않습니다.",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "설정에서 이 에이전트는 IDE만 쓰도록 선택되어 있으며, 설치되어 있지 않거나 실행 중이 아닙니다.",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "설정에서 이 에이전트는 IDE만 쓰도록 선택되어 있으며, Agent HUD가 직접 시작한 세션에서만 할 수 있습니다.",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "설정에서 이 에이전트는 명령줄만 쓰도록 선택되어 있으며, 그것으로는 이 작업을 할 수 없습니다.",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "설정에서 이 에이전트는 명령줄만 쓰도록 선택되어 있으며, 이 세션은 다른 앱의 것입니다.",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "설정에서 이 에이전트는 명령줄만 쓰도록 선택되어 있으며, 그 방법이 아직 켜져 있지 않습니다.",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "설정에서 이 에이전트는 명령줄만 쓰도록 선택되어 있으며, 설치되어 있지 않거나 버전이 너무 오래되었습니다.",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "설정에서 이 에이전트는 명령줄만 쓰도록 선택되어 있으며, Agent HUD가 직접 시작한 세션에서만 할 수 있습니다.",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "설정에서 이 에이전트는 앱 하나만 쓰도록 선택되어 있으며, 그것으로는 이 작업을 할 수 없습니다.",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "설정에서 이 에이전트는 앱 하나만 쓰도록 선택되어 있으며, 이 세션은 다른 앱의 것입니다."
 }

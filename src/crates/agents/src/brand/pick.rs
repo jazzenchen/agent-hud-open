@@ -95,9 +95,13 @@ impl Reason {
                 "Agent HUD cannot tell which app this session belongs to, and not all of them can do this."
             }
             Self::CannotDo => "Agent HUD cannot do this with this agent.",
-            Self::ChosenCannot => "Only one app of this agent is chosen in Settings, and it cannot do this.",
-            Self::NotChosen => "Only one app of this agent is chosen in Settings, and this session belongs to another.",
+            Self::ChosenCannot => tr("Only one app of this agent is chosen in Settings, and it cannot do this."),
+            Self::NotChosen => tr("Only one app of this agent is chosen in Settings, and this session belongs to another."),
         }
+    }
+    /// As [`Self::words_for`], in the language the app is written in now.
+    pub fn told(self, chosen: Option<Kind>) -> String {
+        crate::l10n::tr(self.words_for(chosen))
     }
     /// The sentence for the person where one engine alone is chosen
     /// (`chosen`): a thing that does not go names the choice. As `words`
@@ -108,24 +112,30 @@ impl Reason {
             return self.words();
         };
         match (self, kind) {
-            (Self::ChosenCannot, Desktop) => "Only the desktop app is chosen for this agent in Settings, and it cannot do this.",
-            (Self::ChosenCannot, Ide) => "Only the IDE is chosen for this agent in Settings, and it cannot do this.",
-            (Self::ChosenCannot, Cli) => "Only the command line is chosen for this agent in Settings, and it cannot do this.",
-            (Self::NotChosen, Desktop) => "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.",
-            (Self::NotChosen, Ide) => "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.",
-            (Self::NotChosen, Cli) => "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.",
-            (Self::Off, Desktop) => "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
-            (Self::Off, Ide) => "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
-            (Self::Off, Cli) => "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.",
-            (Self::NothingReady, Desktop) => "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.",
-            (Self::NothingReady, Ide) => "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.",
-            (Self::NothingReady, Cli) => "Only the command line is chosen for this agent in Settings, and it is not installed or too old.",
-            (Self::NotOurs, Desktop) => "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
-            (Self::NotOurs, Ide) => "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
-            (Self::NotOurs, Cli) => "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.",
+            (Self::ChosenCannot, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and it cannot do this."),
+            (Self::ChosenCannot, Ide) => tr("Only the IDE is chosen for this agent in Settings, and it cannot do this."),
+            (Self::ChosenCannot, Cli) => tr("Only the command line is chosen for this agent in Settings, and it cannot do this."),
+            (Self::NotChosen, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it."),
+            (Self::NotChosen, Ide) => tr("Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it."),
+            (Self::NotChosen, Cli) => tr("Only the command line is chosen for this agent in Settings, and this session belongs to another app of it."),
+            (Self::Off, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on."),
+            (Self::Off, Ide) => tr("Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on."),
+            (Self::Off, Cli) => tr("Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on."),
+            (Self::NothingReady, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and it is not installed or not running."),
+            (Self::NothingReady, Ide) => tr("Only the IDE is chosen for this agent in Settings, and it is not installed or not running."),
+            (Self::NothingReady, Cli) => tr("Only the command line is chosen for this agent in Settings, and it is not installed or too old."),
+            (Self::NotOurs, Desktop) => tr("Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
+            (Self::NotOurs, Ide) => tr("Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
+            (Self::NotOurs, Cli) => tr("Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself."),
             _ => self.words(),
         }
     }
+}
+
+/// Marks an English sentence as a key of the catalogs, which `told`
+/// translates; the sentence itself is what a receipt carries.
+const fn tr(key: &'static str) -> &'static str {
+    key
 }
 
 /// A way that does the thing and was passed over.
@@ -154,6 +164,10 @@ impl Pick {
     /// Why it does not go, or how it went, for the person (in English).
     pub fn words(&self) -> &'static str {
         self.reason.words_for(self.chosen)
+    }
+    /// As [`Self::words`], in the language the app is written in now.
+    pub fn told(&self) -> String {
+        self.reason.told(self.chosen)
     }
     pub fn means(&self) -> Option<Means> {
         self.took.map(|(_, way)| way.means)

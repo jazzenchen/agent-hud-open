@@ -1822,5 +1822,22 @@
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die Desktop-App gewählt, und sie hat nichts gelesen: {{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die IDE gewählt, und sie hat nichts gelesen: {{why}}",
   "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die Befehlszeile gewählt, und sie hat nichts gelesen: {{why}}",
-  "The engine chosen above is not on this computer.": "Die oben gewählte Engine ist auf diesem Computer nicht vorhanden."
+  "The engine chosen above is not on this computer.": "Die oben gewählte Engine ist auf diesem Computer nicht vorhanden.",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "In den Einstellungen ist für diesen Agenten nur die Desktop-App gewählt, und damit geht das nicht.",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "In den Einstellungen ist für diesen Agenten nur die Desktop-App gewählt, und diese Sitzung gehört zu einer anderen App davon.",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "In den Einstellungen ist für diesen Agenten nur die Desktop-App gewählt, und der Weg dafür ist noch nicht eingeschaltet.",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "In den Einstellungen ist für diesen Agenten nur die Desktop-App gewählt, und sie ist nicht installiert oder läuft nicht.",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "In den Einstellungen ist für diesen Agenten nur die Desktop-App gewählt, und das geht nur in einer Sitzung, die Agent HUD selbst gestartet hat.",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "In den Einstellungen ist für diesen Agenten nur die IDE gewählt, und damit geht das nicht.",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "In den Einstellungen ist für diesen Agenten nur die IDE gewählt, und diese Sitzung gehört zu einer anderen App davon.",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "In den Einstellungen ist für diesen Agenten nur die IDE gewählt, und der Weg dafür ist noch nicht eingeschaltet.",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "In den Einstellungen ist für diesen Agenten nur die IDE gewählt, und sie ist nicht installiert oder läuft nicht.",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "In den Einstellungen ist für diesen Agenten nur die IDE gewählt, und das geht nur in einer Sitzung, die Agent HUD selbst gestartet hat.",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "In den Einstellungen ist für diesen Agenten nur die Befehlszeile gewählt, und damit geht das nicht.",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "In den Einstellungen ist für diesen Agenten nur die Befehlszeile gewählt, und diese Sitzung gehört zu einer anderen App davon.",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "In den Einstellungen ist für diesen Agenten nur die Befehlszeile gewählt, und der Weg dafür ist noch nicht eingeschaltet.",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "In den Einstellungen ist für diesen Agenten nur die Befehlszeile gewählt, und sie ist nicht installiert oder zu alt.",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "In den Einstellungen ist für diesen Agenten nur die Befehlszeile gewählt, und das geht nur in einer Sitzung, die Agent HUD selbst gestartet hat.",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "In den Einstellungen ist für diesen Agenten nur eine App gewählt, und damit geht das nicht.",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "In den Einstellungen ist für diesen Agenten nur eine App gewählt, und diese Sitzung gehört zu einer anderen."
 }

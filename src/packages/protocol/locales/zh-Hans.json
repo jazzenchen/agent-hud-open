@@ -1788,5 +1788,22 @@
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "设置里这份额度只选了桌面版，它没有读到：{{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "设置里这份额度只选了 IDE，它没有读到：{{why}}",
   "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "设置里这份额度只选了命令行，它没有读到：{{why}}",
-  "The engine chosen above is not on this computer.": "上面选的引擎不在这台电脑上。"
+  "The engine chosen above is not on this computer.": "上面选的引擎不在这台电脑上。",
+  "Only the desktop app is chosen for this agent in Settings, and it cannot do this.": "设置里这个智能体只选了桌面版，它做不到这件事。",
+  "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.": "设置里这个智能体只选了桌面版，而这个会话属于它的另一个应用。",
+  "Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "设置里这个智能体只选了桌面版，它做这件事的途径你还没有打开。",
+  "Only the desktop app is chosen for this agent in Settings, and it is not installed or not running.": "设置里这个智能体只选了桌面版，它没有安装或没有在运行。",
+  "Only the desktop app is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "设置里这个智能体只选了桌面版，它只能在 Agent HUD 自己开的会话里做这件事。",
+  "Only the IDE is chosen for this agent in Settings, and it cannot do this.": "设置里这个智能体只选了IDE，它做不到这件事。",
+  "Only the IDE is chosen for this agent in Settings, and this session belongs to another app of it.": "设置里这个智能体只选了IDE，而这个会话属于它的另一个应用。",
+  "Only the IDE is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "设置里这个智能体只选了IDE，它做这件事的途径你还没有打开。",
+  "Only the IDE is chosen for this agent in Settings, and it is not installed or not running.": "设置里这个智能体只选了IDE，它没有安装或没有在运行。",
+  "Only the IDE is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "设置里这个智能体只选了IDE，它只能在 Agent HUD 自己开的会话里做这件事。",
+  "Only the command line is chosen for this agent in Settings, and it cannot do this.": "设置里这个智能体只选了命令行，它做不到这件事。",
+  "Only the command line is chosen for this agent in Settings, and this session belongs to another app of it.": "设置里这个智能体只选了命令行，而这个会话属于它的另一个应用。",
+  "Only the command line is chosen for this agent in Settings, and its way to do this is one you have not turned on.": "设置里这个智能体只选了命令行，它做这件事的途径你还没有打开。",
+  "Only the command line is chosen for this agent in Settings, and it is not installed or too old.": "设置里这个智能体只选了命令行，它没有安装或版本太旧。",
+  "Only the command line is chosen for this agent in Settings, and it can do this only in a session Agent HUD started itself.": "设置里这个智能体只选了命令行，它只能在 Agent HUD 自己开的会话里做这件事。",
+  "Only one app of this agent is chosen in Settings, and it cannot do this.": "设置里这个智能体只选了一个应用，它做不到这件事。",
+  "Only one app of this agent is chosen in Settings, and this session belongs to another.": "设置里这个智能体只选了一个应用，而这个会话属于另一个。"
 }

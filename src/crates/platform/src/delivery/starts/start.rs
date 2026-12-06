@@ -192,7 +192,7 @@ impl SessionStarts {
         // refused with the choice named, never started another way.
         let refused = refused_by_choice(request.provider, request.model.is_some());
         let result = match request.provider {
-            _ if refused.is_some() => Err(Failure::Unsupported(refused.unwrap().into())),
+            _ if refused.is_some() => Err(Failure::Unsupported(refused.unwrap())),
             // Claude starts the way its brand says: a run of its command
             // line, the first way that starts a session.
             Provider::Claude => match start_way(request.provider, request.model.is_some()) {
@@ -273,7 +273,7 @@ pub(super) fn save_receipt(receipts: &Path, receipt: &StartReceipt) -> Result<()
 /// Why a new session of `provider` is not started, where the person chose
 /// one engine alone for it and that engine cannot start it here; none
 /// otherwise. Whether its program is here is for the start itself to find.
-fn refused_by_choice(provider: Provider, model: bool) -> Option<&'static str> {
+fn refused_by_choice(provider: Provider, model: bool) -> Option<String> {
     let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
     let here = crate::brand::Here {
         os: crate::brand::OS,
@@ -283,7 +283,7 @@ fn refused_by_choice(provider: Provider, model: bool) -> Option<&'static str> {
         chosen: &crate::brand::chosen,
     };
     let pick = crate::brand::for_start(brand, &here, model, &|_, _| true);
-    (pick.chosen.is_some() && !pick.reason.went()).then(|| pick.words())
+    (pick.chosen.is_some() && !pick.reason.went()).then(|| pick.told())
 }
 
 /// The way a new session of `provider` starts by its brand, among the ways
