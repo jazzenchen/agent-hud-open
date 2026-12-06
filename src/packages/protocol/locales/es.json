@@ -1821,5 +1821,6 @@
   "This agent has no quota that Agent HUD can read.": "Este agente no tiene una cuota que Agent HUD pueda leer.",
   "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "En Ajustes solo está elegida la app de escritorio para esta cuota, y no ha leído nada: {{why}}",
   "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "En Ajustes solo está elegido el IDE para esta cuota, y no ha leído nada: {{why}}",
-  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "En Ajustes solo está elegida la línea de comandos para esta cuota, y no ha leído nada: {{why}}"
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "En Ajustes solo está elegida la línea de comandos para esta cuota, y no ha leído nada: {{why}}",
+  "The engine chosen above is not on this computer.": "El motor elegido arriba no está en este ordenador."
 }
