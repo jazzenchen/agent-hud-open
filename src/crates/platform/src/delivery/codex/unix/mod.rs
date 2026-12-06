@@ -65,20 +65,26 @@ pub(super) fn deliver(
     if !valid_uuid(thread) {
         return Err(Failure::InvalidInput("Codex thread identity".into()));
     }
+    use agent_hud_agents::brand::Kind;
+    let pinned = crate::delivery::codex_chosen::pinned();
+    // Only the desktop app chosen: its own channel for a thread it has
+    // open, else Codex's queue, which wakes the thread in the app; never a
+    // terminal's Codex, the only one that takes a model or settings.
+    if pinned == Some(Kind::Desktop) {
+        let steers = matches!(request.operation, Operation::Steer | Operation::Interrupt);
+        if steers || request.model.is_some() || request.sets_session() {
+            return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
+        }
+        if request.operation != Operation::Enqueue {
+            if let Some(receipt) = desktop(data, target, request, thread, timeout)? {
+                return Ok(receipt);
+            }
+        }
+        return enqueue(data, target, request, thread, timeout, queue);
+    }
     // A model, thinking level or permission level goes only into a thread a
     // Codex in a terminal has loaded, whose turn takes them; the desktop app
     // and the queue would run the words in their own.
-    use agent_hud_agents::brand::Kind;
-    let pinned = crate::delivery::codex_chosen::pinned();
-    // Only the desktop app chosen: its own channel alone, never a terminal
-    // or the queue.
-    if pinned == Some(Kind::Desktop) {
-        if request.model.is_some() || request.sets_session() {
-            return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
-        }
-        return desktop(data, target, request, thread, timeout)?
-            .ok_or_else(|| crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
-    }
     if request.model.is_some() || request.sets_session() {
         return match tui::cli(data, target, request, thread, timeout) {
             Err(Failure::Unavailable(_)) => Err(Failure::Unsupported(CHOICES_IN_A_TERMINAL.into())),

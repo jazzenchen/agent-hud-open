@@ -51,10 +51,12 @@ pub(super) fn deliver(
     }
     use agent_hud_agents::brand::Kind;
     let pinned = crate::delivery::codex_chosen::pinned();
-    // Only the desktop app chosen: its pipe alone, never the queue.
-    if pinned == Some(Kind::Desktop) {
-        return super::desktop::deliver(data, target, request, thread, timeout)?
-            .ok_or_else(|| crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
+    // Only the desktop app chosen: its pipe, else Codex's queue as below,
+    // which the app runs; both are the app's. Neither steers nor stops.
+    if pinned == Some(Kind::Desktop)
+        && matches!(request.operation, Operation::Steer | Operation::Interrupt)
+    {
+        return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
     }
     // Only the command line chosen: Codex's queue alone, which neither
     // steers nor stops a turn.

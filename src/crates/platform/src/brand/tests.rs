@@ -248,6 +248,8 @@ fn codex_under_each_choice_of_engine() {
         (Some("codex"), Some(Means::Terminal), Reason::First)
     );
     // The desktop app, not running: refused, not handed to the terminal.
+    // (A thread it does not have open goes into Codex's queue, which
+    // wakes it in the app: that is the transport's, `delivery::codex`.)
     let gone = |_: &'static Engine, way: &'static Way| way.means != Means::DesktopApp;
     let refused = for_message(codex, &desktop, ask(&idle), &gone);
     assert_eq!(took(&refused), (None, None, Reason::NothingReady));

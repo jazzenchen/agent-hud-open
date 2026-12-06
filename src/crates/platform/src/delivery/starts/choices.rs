@@ -76,6 +76,16 @@ impl SessionStarts {
     /// where the client has it, else the client's usual way.
     pub(super) fn runs_in_desktop(&self, request: &StartRequest) -> Result<bool> {
         let usual = self.desktop(request.provider);
+        // Codex with one engine chosen alone: the choice decides, before
+        // the usual app does (`codex_chosen`).
+        if request.provider == Provider::Codex {
+            let pinned = super::super::codex_chosen::pinned();
+            if let Some(decided) =
+                super::super::codex_chosen::start_in_desktop(pinned, request.app, usual)
+            {
+                return decided;
+            }
+        }
         match request.app {
             None => Ok(usual),
             Some(app) if (app == StartApp::Desktop) == usual => Ok(usual),
