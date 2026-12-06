@@ -6,11 +6,18 @@
 //! turns clear, seen again it fades in, so the jump and the stray frame are
 //! drawn clear. The same goes for a HUD hidden for a full-screen app and
 //! shown again, or a screen that sleeps and wakes.
+//!
+//! macOS also drops a HUD from desktops it was set to join, all but one
+//! (seen after full-screen apps came and went, and without them). So on each
+//! desktop switch a HUD meant for every desktop that is not on the new one
+//! takes its place there again.
 use block2::RcBlock;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{msg_send, MainThreadMarker};
 use objc2_app_kit::{
-    NSWindow, NSWindowDidChangeOcclusionStateNotification, NSWindowOcclusionState,
+    NSApplication, NSWindow, NSWindowCollectionBehavior,
+    NSWindowDidChangeOcclusionStateNotification, NSWindowOcclusionState, NSWorkspace,
+    NSWorkspaceActiveSpaceDidChangeNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter};
 use std::cell::RefCell;
@@ -63,6 +70,42 @@ pub(super) fn watch(native: &NSWindow, _marker: MainThreadMarker) {
     };
     // Kept while the app runs: a screen's HUD window is reused, not rebuilt.
     std::mem::forget(token);
+    // The desktop switch is told on the workspace's own center, on the main
+    // thread; the window is found again by its number each time.
+    let switched = RcBlock::new(move |_: NonNull<NSNotification>| {
+        let Some(marker) = MainThreadMarker::new() else {
+            return;
+        };
+        let app = NSApplication::sharedApplication(marker);
+        if let Some(window) = app.windowWithWindowNumber(number) {
+            if !window.isOnActiveSpace() {
+                rejoin(&window);
+            }
+        }
+    });
+    let workspace = NSWorkspace::sharedWorkspace().notificationCenter();
+    // SAFETY: a block observer on the workspace's desktop switches.
+    let token = unsafe {
+        workspace.addObserverForName_object_queue_usingBlock(
+            Some(NSWorkspaceActiveSpaceDidChangeNotification),
+            None,
+            None,
+            &switched,
+        )
+    };
+    std::mem::forget(token);
+}
+
+/// Takes a HUD meant for every desktop back onto all of them: its collection
+/// behaviour is cleared and set back, which re-registers it where setting the
+/// same one would not.
+pub(super) fn rejoin(native: &NSWindow) {
+    let wanted = native.collectionBehavior();
+    if !wanted.contains(NSWindowCollectionBehavior::CanJoinAllSpaces) {
+        return;
+    }
+    native.setCollectionBehavior(NSWindowCollectionBehavior::empty());
+    native.setCollectionBehavior(wanted);
 }
 
 fn fade_in(window: &NSWindow) {

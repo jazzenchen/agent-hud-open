@@ -70,13 +70,7 @@ pub(super) fn rejoin_desktops(window: &tauri::WebviewWindow) {
         }
         // SAFETY: the cloned Tauri window keeps its native window alive for
         // this main-thread call; only its collection behaviour changes.
-        let native = unsafe { &*pointer.cast::<NSWindow>() };
-        let wanted = native.collectionBehavior();
-        if !wanted.contains(NSWindowCollectionBehavior::CanJoinAllSpaces) {
-            return;
-        }
-        native.setCollectionBehavior(NSWindowCollectionBehavior::empty());
-        native.setCollectionBehavior(wanted);
+        fade::rejoin(unsafe { &*pointer.cast::<NSWindow>() });
     };
     if let Err(error) = window.run_on_main_thread(rejoin) {
         eprintln!("Agent HUD desktops: {error}");
