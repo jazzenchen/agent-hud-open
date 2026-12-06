@@ -10,6 +10,15 @@ use agent_hud_agents::access::{route, Why};
 pub const PROGRAM_PATHS: &str = "programPaths";
 pub const APPLICATION_PATHS: &str = "applicationPaths";
 
+/// The quota choices in `settings` as saved, with a way an earlier build
+/// saved turned into the engine it reads for (agents `account::ways::migrate`).
+pub(crate) fn engine_settings(settings: &mut Value) {
+    let sources = agent_hud_agents::account::ways::SETTING;
+    let ways =
+        agent_hud_agents::account::ways::migrate(&settings[sources], agent_hud_agents::ACCOUNTS);
+    settings[sources] = ways;
+}
+
 impl crate::AgentHudCore {
     /// The routes on, by the saved switches (agents `access::route`).
     pub fn agent_routes(&self) -> Vec<&'static route::Route> {

@@ -1818,5 +1818,8 @@
   "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD nutzt nur diese Engine. Was sie nicht kann, wird nicht auf anderem Weg erledigt.",
   "Not usable now": "Gerade nicht nutzbar",
   "No quota to read": "Kein Kontingent zu lesen",
-  "This agent has no quota that Agent HUD can read.": "Dieser Agent hat kein Kontingent, das Agent HUD lesen kann."
+  "This agent has no quota that Agent HUD can read.": "Dieser Agent hat kein Kontingent, das Agent HUD lesen kann.",
+  "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die Desktop-App gewählt, und sie hat nichts gelesen: {{why}}",
+  "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die IDE gewählt, und sie hat nichts gelesen: {{why}}",
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "In den Einstellungen ist für dieses Kontingent nur die Befehlszeile gewählt, und sie hat nichts gelesen: {{why}}"
 }

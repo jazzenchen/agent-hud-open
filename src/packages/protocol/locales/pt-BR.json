@@ -1818,5 +1818,8 @@
   "Agent HUD uses only this engine. What it cannot do is not done another way.": "O Agent HUD usa só este motor. O que ele não puder fazer não é feito de outro jeito.",
   "Not usable now": "Indisponível agora",
   "No quota to read": "Sem cota para ler",
-  "This agent has no quota that Agent HUD can read.": "Este agente não tem uma cota que o Agent HUD consiga ler."
+  "This agent has no quota that Agent HUD can read.": "Este agente não tem uma cota que o Agent HUD consiga ler.",
+  "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "Nos Ajustes, só o app para desktop está escolhido para esta cota, e ele não leu nada: {{why}}",
+  "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "Nos Ajustes, só o IDE está escolhido para esta cota, e ele não leu nada: {{why}}",
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "Nos Ajustes, só a linha de comando está escolhida para esta cota, e ela não leu nada: {{why}}"
 }
