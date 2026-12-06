@@ -94,5 +94,8 @@
   "{{count}} messages not delivered_one": "{{count, number}} message not delivered",
   "{{count}} messages not delivered_other": "{{count, number}} messages not delivered",
   "{{count}} found_one": "{{count, number}} found",
-  "{{count}} found_other": "{{count, number}} found"
+  "{{count}} found_other": "{{count, number}} found",
+  "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}",
+  "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}",
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}"
 }

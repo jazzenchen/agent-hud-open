@@ -195,7 +195,8 @@ impl AccountService {
         self.shared.wake.notify_all();
     }
 
-    /// Takes the way chosen for each provider's quota (`ways::SETTING`) and
+    /// Takes the engine or way chosen for each provider's quota
+    /// (`ways::SETTING`) and
     /// the providers whose accounts show as one (`together::SETTING`). A
     /// provider whose way changed is read again at once, what the other way
     /// read dropped: none of it is shown under the new choice.
@@ -216,8 +217,8 @@ impl AccountService {
         let chosen: HashMap<String, String> = agents::ACCOUNTS
             .iter()
             .filter_map(|facts| {
-                let way = ways::chosen(&settings[ways::SETTING], facts)?;
-                Some((facts.id.to_owned(), way.id.to_owned()))
+                let kept = ways::kept(&settings[ways::SETTING], facts)?;
+                Some((facts.id.to_owned(), kept))
             })
             .collect();
         let changed: Vec<String> = {

@@ -1784,5 +1784,8 @@
   "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD는 이 엔진만 씁니다. 이 엔진이 못 하는 일은 다른 방법으로 하지 않습니다.",
   "Not usable now": "지금 사용할 수 없음",
   "No quota to read": "읽을 한도 없음",
-  "This agent has no quota that Agent HUD can read.": "이 에이전트에는 Agent HUD가 읽을 수 있는 한도가 없습니다."
+  "This agent has no quota that Agent HUD can read.": "이 에이전트에는 Agent HUD가 읽을 수 있는 한도가 없습니다.",
+  "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "설정에서 이 한도는 데스크톱 앱만 쓰도록 선택되어 있으며, 읽지 못했습니다: {{why}}",
+  "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "설정에서 이 한도는 IDE만 쓰도록 선택되어 있으며, 읽지 못했습니다: {{why}}",
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "설정에서 이 한도는 명령줄만 쓰도록 선택되어 있으며, 읽지 못했습니다: {{why}}"
 }

@@ -8,6 +8,7 @@ use super::{ACCOUNT_SERVICE, AGENT};
 use crate::access::{Access, Use};
 use crate::account::ways::{Kind, Way};
 use crate::account::{read_by, Host, QuotaReading, Reading, Unread};
+use crate::brand::Kind as Engine;
 use crate::l10n::tr;
 use crate::split::ANTIGRAVITY_CLI;
 
@@ -20,6 +21,7 @@ pub(super) static STATUS_LINE: Way = Way {
     name: || tr!("What the Antigravity CLI's status line reports"),
     read: status_line,
     pool: None,
+    engines: &[Engine::Cli],
 };
 /// The language server each running app, IDE or command line keeps.
 pub(super) static LANGUAGE_SERVER: Way = Way {
@@ -30,6 +32,8 @@ pub(super) static LANGUAGE_SERVER: Way = Way {
     name: || tr!("Antigravity's running language servers"),
     read: language_server,
     pool: None,
+    // What the apps already have; Agent HUD cannot tell whose it asks.
+    engines: &[Engine::Desktop, Engine::Ide],
 };
 /// `agy /usage`, run only when the person refreshes (`usage`).
 pub(super) static USAGE: Way = Way {
@@ -40,6 +44,7 @@ pub(super) static USAGE: Way = Way {
     name: || tr!("The Antigravity CLI's /usage"),
     read: usage_command,
     pool: None,
+    engines: &[Engine::Cli],
 };
 
 /// Why a way whose route is off reads nothing.

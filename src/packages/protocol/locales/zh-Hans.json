@@ -1784,5 +1784,8 @@
   "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD 只用这个引擎。它做不到的事，不会换别的方式去做。",
   "Not usable now": "会话暂时用不上",
   "No quota to read": "没有可读的额度",
-  "This agent has no quota that Agent HUD can read.": "这一家没有 Agent HUD 能读取的额度。"
+  "This agent has no quota that Agent HUD can read.": "这一家没有 Agent HUD 能读取的额度。",
+  "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "设置里这份额度只选了桌面版，它没有读到：{{why}}",
+  "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "设置里这份额度只选了 IDE，它没有读到：{{why}}",
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "设置里这份额度只选了命令行，它没有读到：{{why}}"
 }

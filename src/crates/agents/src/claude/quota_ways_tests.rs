@@ -100,7 +100,8 @@ fn the_desktop_sign_in_alone_says_when_there_is_none() {
     let reading = ways_read(&host);
     assert_eq!(
         reading.failure.as_ref().unwrap(),
-        "The Claude desktop app has no sign-in to read on this computer."
+        "Only the desktop app is chosen for this quota in Settings, and it read nothing: \
+         The Claude desktop app has no sign-in to read on this computer."
     );
     assert_eq!(tried(&reading, "cli")["state"], "read");
     // The level that keeps to Claude Code's own client leaves it out.

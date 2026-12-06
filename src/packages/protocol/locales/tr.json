@@ -1818,5 +1818,8 @@
   "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD yalnızca bu motoru kullanır. Onun yapamadığı başka bir yolla yapılmaz.",
   "Not usable now": "Şu an kullanılamıyor",
   "No quota to read": "Okunacak kota yok",
-  "This agent has no quota that Agent HUD can read.": "Bu ajanın Agent HUD'un okuyabileceği bir kotası yok."
+  "This agent has no quota that Agent HUD can read.": "Bu ajanın Agent HUD'un okuyabileceği bir kotası yok.",
+  "Only the desktop app is chosen for this quota in Settings, and it read nothing: {{why}}": "Ayarlar'da bu kota için yalnızca masaüstü uygulaması seçili ve hiçbir şey okuyamadı: {{why}}",
+  "Only the IDE is chosen for this quota in Settings, and it read nothing: {{why}}": "Ayarlar'da bu kota için yalnızca IDE seçili ve hiçbir şey okuyamadı: {{why}}",
+  "Only the command line is chosen for this quota in Settings, and it read nothing: {{why}}": "Ayarlar'da bu kota için yalnızca komut satırı seçili ve hiçbir şey okuyamadı: {{why}}"
 }

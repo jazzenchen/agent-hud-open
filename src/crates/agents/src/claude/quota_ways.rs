@@ -4,6 +4,7 @@ use super::account::{folders, read_folders};
 use super::desktop_usage::from_desktop;
 use crate::account::ways::{Kind, Way};
 use crate::account::{read_by, Host, QuotaReading, Reading, Unread};
+use crate::brand::Kind as Engine;
 use crate::l10n::tr;
 use crate::split::CLAUDE_DESKTOP;
 
@@ -18,6 +19,7 @@ pub(super) static CLI: Way = Way {
     name: || tr!("Claude Code (claude -p)"),
     read: cli,
     pool: None,
+    engines: &[Engine::Cli],
 };
 /// The sign-in the Claude desktop app keeps, asked at its own pace
 /// (`desktop_pace`).
@@ -29,6 +31,7 @@ pub(super) static DESKTOP: Way = Way {
     name: || tr!("The Claude desktop app's sign-in"),
     read: desktop,
     pool: None,
+    engines: &[Engine::Desktop],
 };
 
 fn cli(host: &dyn Host) -> Result<Reading, Unread> {

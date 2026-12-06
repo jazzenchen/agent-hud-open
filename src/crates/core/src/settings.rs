@@ -413,6 +413,21 @@ mod tests {
         assert_eq!(core.settings["quotaAccounts"], accounts);
     }
 
+    /// A quota way an earlier build saved is read back as the engine it
+    /// reads for; one that reads for none is kept as it was.
+    #[test]
+    fn a_saved_quota_way_comes_back_as_its_engine() {
+        let home = tempfile::tempdir().unwrap();
+        let saved = json!({"settings": {"quotaSource":
+            {"antigravity": "usage", "codex": "pi", "claude": "smart"}}, "providers": {}});
+        std::fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
+        let core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(
+            core.settings["quotaSource"],
+            json!({"antigravity": "cli", "codex": "pi", "claude": "smart"})
+        );
+    }
+
     #[test]
     fn each_agent_is_offered_the_quota_reading_levels_that_read_differently_for_it() {
         let home = tempfile::tempdir().unwrap();

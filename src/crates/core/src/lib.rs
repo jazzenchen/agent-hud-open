@@ -190,8 +190,6 @@ impl AgentHudCore {
         // The ways a vendor does not allow other programs, which the
         // person turned on (agents `brand::SWITCHES`).
         settings[agent_hud_agents::brand::SWITCHES] = json!({});
-        // The engine the person chose alone for a brand; a brand not in it
-        // goes by its own order (agents `brand::ENGINES`).
         settings[agent_hud_agents::brand::ENGINES] = json!({});
         // Sessions Agent HUD starts ask before they act.
         settings[agent_hud_agents::brand::STARTS_ASK] = json!(true);
@@ -237,6 +235,7 @@ impl AgentHudCore {
                 settings[earlier] = json!(was);
             }
         }
+        agent_routes::engine_settings(&mut settings);
         if !guide::valid(&settings["guide"]) {
             settings["guide"] = guide::unseen(stored.is_null());
         }
