@@ -62,9 +62,13 @@ function steerer({ service, write, now, quietly, roots, waiting }) {
   /**
    * Stops the session's turn in progress, a waiting one included: Harness's
    * `cancel` ends it as the user's own stop does, and keeps the messages
-   * queued after it. With no turn running nothing is asked of Harness.
+   * queued after it. With no turn running nothing is asked of Harness. A
+   * stop that names a turn (the one the app saw) ends only that one: it is
+   * refused when another turn runs, so a stop never ends a turn its sender
+   * did not see. A waiting turn, whose number Harness does not show, is
+   * stopped whatever the stop names.
    */
-  const stop = (sessionId, file) => {
+  const stop = (sessionId, file, prompt) => {
     const controller = service("sessionController");
     const takenAt = now();
     write(file, { takenAt });
@@ -75,6 +79,9 @@ function steerer({ service, write, now, quietly, roots, waiting }) {
     const turn = runningTurn(agent);
     if (turn === undefined && !waiting?.(sessionId))
       return became({ refused: NO_TURN_TO_STOP });
+    const named = typeof prompt?.turn === "string" && prompt.turn !== "" ? prompt.turn : undefined;
+    if (named !== undefined && turn !== undefined && String(turn) !== named)
+      return became({ refused: `Turn ${named} has ended; turn ${turn} is in progress now and was not stopped` });
     return Promise.resolve()
       .then(() => controller.cancel({ sessionId }))
       .then(

@@ -19,13 +19,16 @@ impl DeepSeekChannel {
     pub(crate) fn takes_stop(&self, session: &str) -> bool {
         self.0.channel_version(bare(session)) >= STOP_VERSION
     }
-    /// A stop names no turn ahead (the plugin finds the one in progress) and
-    /// no model, and needs a plugin new enough to take it.
+    /// A stop names no model, and needs a plugin new enough to take it. It
+    /// may name the turn it is for (the send box names the one it saw); the
+    /// plugin then stops only that one, or else the one in progress.
     pub(super) fn check_stop(&self, request: &SendRequest) -> Result<()> {
-        if request.expected_turn_id.is_some() {
-            return Err(Failure::Unsupported(
-                "DeepSeek Harness's plugin stops the turn in progress and takes no turn named ahead".into(),
-            ));
+        if request
+            .expected_turn_id
+            .as_deref()
+            .is_some_and(|turn| turn.trim().is_empty())
+        {
+            return Err(Failure::InvalidInput("expectedTurnId".into()));
         }
         if request.model.is_some() {
             return Err(Failure::Unsupported("A stop names no model".into()));
@@ -43,9 +46,12 @@ impl DeepSeekChannel {
         &self,
         session: &str,
         request: &str,
+        turn: Option<&str>,
         now: SystemTime,
     ) -> Result<(DeliveryState, Option<String>)> {
-        self.0.leave_stop(session, request, now).map_err(failure)?;
+        self.0
+            .leave_stop(session, request, turn, now)
+            .map_err(failure)?;
         let deadline = Instant::now() + STEER_LIFETIME + STOP_SLACK;
         loop {
             let outcome = self.0.outcome(session, request).map_err(failure)?;

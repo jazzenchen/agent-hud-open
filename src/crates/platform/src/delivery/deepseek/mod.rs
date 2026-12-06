@@ -107,7 +107,8 @@ impl DeepSeekChannel {
     ) -> Result<(DeliveryState, Option<String>)> {
         let session = bare(&request.session_id);
         if request.operation == Operation::Interrupt {
-            return self.stop(session, &request.request_id, now);
+            let turn = request.expected_turn_id.as_deref();
+            return self.stop(session, &request.request_id, turn, now);
         }
         if request.operation == Operation::Steer {
             self.0
