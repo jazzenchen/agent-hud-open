@@ -55,11 +55,10 @@ impl SecretStore for Secrets {
     }
 }
 
-#[test]
-fn connection_projection_follows_address_and_account_without_stale_cache() {
+fn fixture_server(device: &str, name: &str) -> LanServer<Item> {
     let directory = std::env::temp_dir().join(format!("lan-address-{}", uuid::Uuid::new_v4()));
     let credentials =
-        Credentials::new("fixture", directory.clone(), Arc::new(Secrets::default())).unwrap();
+        Credentials::new(device, directory.clone(), Arc::new(Secrets::default())).unwrap();
     let tls = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))
@@ -72,21 +71,22 @@ fn connection_projection_follows_address_and_account_without_stale_cache() {
         fingerprint: "fixture-certificate".into(),
         tls: Arc::new(tls),
     };
-    let server = LanServer::new(
-        "fixture".into(),
-        "Fixture".into(),
+    LanServer::new(
+        device.into(),
+        name.into(),
         credentials,
         Arc::new(Mutex::new(
-            SnapshotCache::<Item>::new(
-                "fixture".into(),
-                "Fixture".into(),
-                directory.join("cursor.json"),
-            )
-            .unwrap(),
+            SnapshotCache::<Item>::new(device.into(), name.into(), directory.join("cursor.json"))
+                .unwrap(),
         )),
         identity,
         Arc::new(|_, _| Ok(None)),
-    );
+    )
+}
+
+#[test]
+fn connection_projection_follows_address_and_account_without_stale_cache() {
+    let server = fixture_server("fixture", "Fixture");
     assert!(server.set_account(Some("first-account")).unwrap().is_none());
     assert!(server.set_endpoints(Some("https://192.0.2.1:1234".into()), vec![]));
     let first = server.local_connection().unwrap();
@@ -146,6 +146,13 @@ fn the_lan_address_leads_and_overlay_addresses_follow_once() {
         (Some("https://100.64.0.1:52724".into()), vec![])
     );
     assert_eq!(endpoints(&lan, &[], 52724).1, Vec::<String>::new());
+    // A self-assigned address (a cable to a display) is passed over.
+    let cabled = vec!["169.254.114.7".to_string(), "192.168.50.220".to_string()];
+    assert_eq!(
+        endpoints(&cabled, &[], 52724).0,
+        Some("https://192.168.50.220:52724".into())
+    );
+    assert_eq!(endpoints(&cabled[..1], &[], 52724), (None, vec![]));
     assert_eq!(endpoints(&[], &[], 52724), (None, vec![]));
 }
 
@@ -662,4 +669,52 @@ fn a_request_may_carry_a_megabyte_and_no_more() {
         Request::parse(request(1024 * 1024 + 32 * 1024).as_bytes()),
         Parse::Invalid
     ));
+}
+
+/// The pairing QR code of a computer with a LAN and a Tailscale address that
+/// also names its relay, the densest code there is: a 128-bit token, and the
+/// code at error correction L, at most 97 modules across (version 20; a
+/// longer computer name can tip it there) where it was 113 (version 24) with
+/// a 256-bit token at M. The picture keeps a four-module white margin.
+#[test]
+fn the_pairing_code_stays_scannable() {
+    use base64::Engine;
+    let server = fixture_server(
+        "8C1F3E2A-5B7D-4E9F-A0B1-C2D3E4F5A6B7",
+        "Someone's MacBook Pro",
+    );
+    // As if started, without opening a port.
+    server.shared.stop.store(false, Ordering::Release);
+    server.set_endpoints(
+        Some("https://192.168.50.220:52486".into()),
+        vec!["https://100.69.88.16:52486".into()],
+    );
+    let hex = |n: usize| "ab".repeat(n);
+    let relay =
+        json!({"relay":{"relay":"wss://relay.agenthud.app","channel":hex(32),"host":hex(32)}});
+    let mut scanned = relay.clone();
+    scanned["relay"]["scan"] = json!(hex(16));
+    let made = server
+        .invitation_with(1_765_100_000_000, Some(scanned), Some(relay))
+        .unwrap();
+    let token = made["invitation"]["token"].as_str().unwrap();
+    assert_eq!(token.len(), 32);
+    assert!(token.bytes().all(|b| b.is_ascii_hexdigit()));
+    let svg = made["image"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("data:image/svg+xml;base64,")
+        .and_then(|b64| base64::engine::general_purpose::STANDARD.decode(b64).ok())
+        .map(|bytes| String::from_utf8(bytes).unwrap())
+        .unwrap();
+    let side: u32 = svg
+        .split("viewBox=\"0 0 ")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|side| side.parse().ok())
+        .unwrap();
+    // Four pixels a module, four modules of margin on each side.
+    let modules = side / 4 - 8;
+    assert!(modules <= 97, "{modules} modules across");
+    assert!(svg.contains(r#"<rect x="0" y="0" width="#));
 }

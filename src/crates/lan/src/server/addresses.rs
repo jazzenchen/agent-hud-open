@@ -44,13 +44,24 @@ impl<R: Record + Send + 'static> LanServer<R> {
     }
 }
 /// The LAN address leads; overlay addresses follow it, or lead when the Mac has
-/// no LAN address. Each address appears once.
+/// no LAN address. Each address appears once. A self-assigned address
+/// (169.254/16: a cable to a display or a phone, a network without DHCP) is
+/// never the LAN address: a phone on Wi-Fi cannot reach it, and it would only
+/// make the pairing code longer.
 pub(super) fn endpoints(
     lan: &[String],
     overlay: &[String],
     port: u16,
 ) -> (Option<String>, Vec<String>) {
-    let mut hosts: Vec<&String> = lan.iter().take(1).collect();
+    let mut hosts: Vec<&String> = lan
+        .iter()
+        .filter(|host| {
+            !host
+                .parse::<std::net::Ipv4Addr>()
+                .is_ok_and(|ip| ip.is_link_local())
+        })
+        .take(1)
+        .collect();
     for host in overlay {
         if !hosts.contains(&host) {
             hosts.push(host);
