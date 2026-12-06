@@ -81,7 +81,7 @@ pub(super) fn deliver(
             }
         }
         // A Codex in a terminal holds it: the queue would run it there.
-        let app = owns(data, thread, timeout);
+        let app = super::desktop::owner_of(data, thread, timeout).is_some();
         if !app && tui::attached(data, thread, Duration::from_millis(1500)) {
             return Err(crate::delivery::codex_chosen::held_by_the_other(
                 Kind::Desktop,
@@ -328,10 +328,4 @@ fn queue_in_daemon(data: &Path, params: Value, timeout: Duration) -> Result<Valu
         }
         result => result,
     }
-}
-
-/// Whether the desktop app has `thread` open now; false where it does not
-/// answer. Asked where a terminal's Codex may hold it instead.
-fn owns(data: &Path, thread: &str, timeout: std::time::Duration) -> bool {
-    super::desktop::owner_of(data, thread, timeout).is_some()
 }
