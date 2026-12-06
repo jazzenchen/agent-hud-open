@@ -1734,7 +1734,7 @@
   "Could not be read": "Não foi possível ler",
   "No key saved yet": "Nenhuma chave salva ainda",
   "Nothing read yet": "Nada lido ainda",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "O login de {{site}} no Agent HUD expirou. Faça login novamente na linha dele em Ajustes > Agentes > Cota, ou abaixo da cota no painel do HUD.",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.": "O login do {{site}} no Agent HUD expirou. Entre de novo na página do agente em Ajustes > Cota ou abaixo da cota dele no painel do HUD.",
   "Show what its sessions are doing": "Mostrar o que as sessões estão fazendo",
   "Stop a turn": "Parar um turno",
   "Engines": "Motores",

@@ -1734,7 +1734,7 @@
   "Could not be read": "Konnte nicht gelesen werden",
   "No key saved yet": "Noch kein Schlüssel gespeichert",
   "Nothing read yet": "Noch nichts gelesen",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Die Anmeldung von {{site}} in Agent HUD ist abgelaufen. Melden Sie sich in seiner Zeile unter Einstellungen > Agenten > Kontingent oder unter seinem Kontingent im HUD-Bereich erneut an.",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.": "Die Anmeldung bei {{site}} in Agent HUD ist abgelaufen. Melde dich auf der Seite des Agenten unter Einstellungen > Kontingent erneut an oder unter seinem Kontingent im HUD-Panel.",
   "Show what its sessions are doing": "Zeigen, was seine Sitzungen tun",
   "Stop a turn": "Einen Durchgang stoppen",
   "Engines": "Engines",

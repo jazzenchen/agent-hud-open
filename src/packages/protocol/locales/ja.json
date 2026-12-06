@@ -1700,7 +1700,7 @@
   "Could not be read": "読み取れませんでした",
   "No key saved yet": "キーが未保存",
   "Nothing read yet": "まだ読み取りなし",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Agent HUD での {{site}} のサインインが切れました。設定 > エージェント > 使用上限 の該当行、または HUD パネルの使用上限の下から再度サインインしてください。",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.": "Agent HUD での {{site}} のサインインが切れました。「設定 > 使用上限」でこのエージェントのページを開いてサインインし直すか、HUD パネルの使用上限の下からサインインしてください。",
   "Show what its sessions are doing": "セッションの状態を表示",
   "Stop a turn": "ターンを停止",
   "Engines": "エンジン",

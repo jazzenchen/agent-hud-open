@@ -1700,7 +1700,7 @@
   "Could not be read": "읽지 못함",
   "No key saved yet": "저장된 키 없음",
   "Nothing read yet": "아직 읽은 내용 없음",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "Agent HUD에서의 {{site}} 로그인이 만료되었습니다. 설정 > 에이전트 > 사용량 한도의 해당 행이나 HUD 패널의 사용량 한도 아래에서 다시 로그인하세요.",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.": "Agent HUD의 {{site}} 로그인이 만료되었습니다. 설정 > 사용량 한도에서 이 에이전트의 페이지를 열어 다시 로그인하거나, HUD 패널의 사용량 아래에서 로그인하세요.",
   "Show what its sessions are doing": "세션 상태 표시",
   "Stop a turn": "턴 중지",
   "Engines": "엔진",

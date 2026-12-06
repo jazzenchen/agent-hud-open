@@ -1734,7 +1734,7 @@
   "Could not be read": "Okunamadı",
   "No key saved yet": "Henüz anahtar kaydedilmedi",
   "Nothing read yet": "Henüz bir şey okunmadı",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "{{site}} için Agent HUD'daki oturum sona erdi. Ayarlar > Ajanlar > Kota'daki satırından veya HUD panelinde kotasının altından yeniden oturum açın.",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.": "{{site}} için Agent HUD'daki oturum sona erdi. Ayarlar > Kota altında ajanın sayfasından yeniden oturum açın veya HUD panelinde kotasının altından açın.",
   "Show what its sessions are doing": "Oturumlarının ne yaptığını göster",
   "Stop a turn": "Bir turu durdur",
   "Engines": "Motorlar",

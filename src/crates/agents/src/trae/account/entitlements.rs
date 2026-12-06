@@ -282,7 +282,7 @@ fn local_signed_out(name: &str) -> Unread {
 
 fn web_signed_out(site: &str) -> Unread {
     Unread::SignedOut(tr!(
-        "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.",
+        "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.",
         site = site
     ))
 }

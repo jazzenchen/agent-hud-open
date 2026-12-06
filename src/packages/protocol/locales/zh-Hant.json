@@ -1700,7 +1700,7 @@
   "Could not be read": "未能讀取",
   "No key saved yet": "尚未儲存金鑰",
   "Nothing read yet": "尚未讀到",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "{{site}} 在 Agent HUD 中的登入已失效。請到「設定 > Agent > 額度」裡展開它那一列重新登入，或在 HUD 面板裡它的額度下方點「登入」",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.": "{{site}} 在 Agent HUD 中的登入已失效。請到「設定 > 額度」裡打開這一家的頁面重新登入，或在 HUD 面板裡它的額度下方點「登入」。",
   "Show what its sessions are doing": "顯示工作階段狀態",
   "Stop a turn": "停止目前這一輪",
   "Engines": "智慧體引擎",

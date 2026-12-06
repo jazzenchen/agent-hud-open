@@ -1700,7 +1700,7 @@
   "Could not be read": "未能读取",
   "No key saved yet": "尚未保存密钥",
   "Nothing read yet": "尚未读到",
-  "{{site}}'s sign-in in Agent HUD has ended. Sign in again in its row under Settings > Agents > Quota, or below its quota in the HUD panel.": "{{site}} 在 Agent HUD 中的登录已失效。请到“设置 > 智能体 > 额度”里展开它那一行重新登录，或在 HUD 面板里它的额度下方点「登录」",
+  "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.": "{{site}} 在 Agent HUD 中的登录已失效。请到“设置 > 额度”里打开这一家的页面重新登录，或在 HUD 面板里它的额度下方点「登录」。",
   "Show what its sessions are doing": "显示会话状态",
   "Stop a turn": "停止当前一轮",
   "Engines": "智能体引擎",
