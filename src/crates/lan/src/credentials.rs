@@ -102,9 +102,13 @@ impl Credentials {
                 client_id_hash: id.clone(),
             })
     }
+    /// A new pairing invitation, replacing any earlier one. Its token is half
+    /// a credential's length: it pairs once within five minutes, and it rides
+    /// in a QR code where every character makes the code denser to scan. A
+    /// phone takes any token of 16 characters or more.
     pub fn invite(&mut self, now: i64) -> (String, i64) {
         self.invitations.clear();
-        let token = random_token();
+        let token = random_hex::<16>();
         let expiry = now + 300_000;
         self.invitations.insert(digest(&token), expiry);
         (token, expiry)
@@ -172,7 +176,10 @@ pub fn client_hash(client: &str) -> String {
     )
 }
 pub fn random_token() -> String {
-    let mut bytes = [0u8; 32];
+    random_hex::<32>()
+}
+fn random_hex<const N: usize>() -> String {
+    let mut bytes = [0u8; N];
     rustls::crypto::ring::default_provider()
         .secure_random
         .fill(&mut bytes)

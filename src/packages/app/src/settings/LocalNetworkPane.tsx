@@ -145,14 +145,16 @@ export function LocalNetworkPane({ action, active = true }: SettingsPaneProps) {
           }
           below={
             invitation && (
-              // A white ground whatever the theme, so a phone camera reads it.
+              // A white ground whatever the theme, so a phone camera reads it. The
+              // code brings its own white margin; at 256 points each module is
+              // over two points wide, which a phone reads from arm's length.
               <div style={{ display: "grid", justifyItems: "center" }}>
                 <img
                   src={invitation.image}
-                  width={200}
-                  height={200}
+                  width={256}
+                  height={256}
                   alt={t("Single-use Agent HUD pairing invitation")}
-                  style={{ background: "white", padding: 10, borderRadius: 8 }}
+                  style={{ background: "white", borderRadius: 8 }}
                 />
               </div>
             )

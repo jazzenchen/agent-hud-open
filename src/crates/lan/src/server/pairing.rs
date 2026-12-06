@@ -104,16 +104,7 @@ impl<R: Record + Send + 'static> LanServer<R> {
             )
         };
         let (code, uri) = (with(scanned), with(copied));
-        let svg = qrcode::QrCode::new(code.as_bytes())
-            .map_err(|_| "Pairing QR is too large")?
-            .render::<qrcode::render::svg::Color>()
-            .min_dimensions(256, 256)
-            .quiet_zone(true)
-            .build();
-        let image = format!(
-            "data:image/svg+xml;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(svg)
-        );
+        let image = picture(&code)?;
         Ok(json!({"invitation":invitation,"uri":uri,"image":image}))
     }
     /// `POST /v1/pair` for a host that carried the request here some other
@@ -202,4 +193,29 @@ pub(super) fn pair<R>(
         shared,
     );
     Ok(Paired::Done(body, token))
+}
+
+/// The pairing QR code for `link`. It is drawn on a screen, never printed, so
+/// the lowest error correction (L, 7%) is enough and makes the code the
+/// fewest modules across, each the largest at a given size: the link is about
+/// 800 characters, version 20 (97 modules) at L against 24 (113) at M. The
+/// link is base64url, which only byte mode holds, so `QrCode` picks it. The
+/// picture keeps the four-module white margin a camera needs.
+pub(super) fn code(link: &str) -> Result<qrcode::QrCode> {
+    Ok(
+        qrcode::QrCode::with_error_correction_level(link.as_bytes(), qrcode::EcLevel::L)
+            .map_err(|_| "Pairing QR is too large")?,
+    )
+}
+fn picture(link: &str) -> Result<String> {
+    use base64::Engine;
+    let svg = code(link)?
+        .render::<qrcode::render::svg::Color>()
+        .module_dimensions(4, 4)
+        .quiet_zone(true)
+        .build();
+    Ok(format!(
+        "data:image/svg+xml;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(svg)
+    ))
 }
