@@ -1,169 +1,106 @@
-//! Windows process ancestry through the local Win32_Process provider. Read only
-//! this user's parents, stop at a reused PID, and never read process environments.
+//! Windows process ancestry through the tool-help snapshot and the limited
+//! information a process handle gives, as Antigravity's discovery reads it
+//! (`antigravity.rs`): a PowerShell/CIM probe took seconds on some machines,
+//! longer than a client's hook may wait. Read only this user's parents, stop at
+//! a reused PID, and never read process environments.
 use super::super::ProcessAncestor;
-use serde::Deserialize;
+use super::antigravity::{command_line, image_path, sid, token_user};
 use std::{
-    collections::HashMap,
-    io::Read,
+    collections::{HashMap, HashSet},
     path::PathBuf,
-    process::{Command, Stdio},
-    time::{Duration, Instant},
+};
+use windows_sys::Win32::{
+    Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+    Security::EqualSid,
+    System::{
+        Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+            TH32CS_SNAPPROCESS,
+        },
+        Threading::{GetCurrentProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    },
 };
 
-#[derive(Deserialize)]
-struct Parent {
-    executable: PathBuf,
-    command: String,
-}
-
-const MAX_OUTPUT_BYTES: u64 = 1024 * 1024;
-
+/// The hook's parent processes, nearest first, up to 16 or the first one that
+/// is not this user's, cannot be opened, started after its child (a reused
+/// PID) or whose image path or command line cannot be read.
 pub(crate) fn parent_processes() -> Vec<ProcessAncestor> {
-    #[cfg(test)]
-    let started = Instant::now();
-    let Some(system) = std::env::var_os("SystemRoot") else {
+    let Some(me) = token_user(unsafe { GetCurrentProcess() }) else {
         return Vec::new();
     };
-    let mut command =
-        Command::new(PathBuf::from(system).join("System32/WindowsPowerShell/v1.0/powershell.exe"));
-    super::configure_command(&mut command);
-    command
-        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
-        .arg(include_str!(
-            "../../../scripts/windows/parent-processes.ps1"
-        ))
-        .env("AGENT_HUD_CALLER_PID", std::process::id().to_string())
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    #[cfg(test)]
-    command
-        .env("AGENT_HUD_ANCESTRY_DIAGNOSTICS", "1")
-        .stderr(Stdio::piped());
-    let Ok(mut child) = super::spawn(&mut command) else {
-        #[cfg(test)]
-        eprintln!(
-            "ancestry: spawn failed after {}ms",
-            started.elapsed().as_millis()
-        );
+    let Some(mut child_started) = i32::try_from(std::process::id())
+        .ok()
+        .and_then(process_start)
+    else {
         return Vec::new();
     };
-    #[cfg(test)]
-    let diagnostics = {
-        let stderr = child.stderr.take().unwrap();
-        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
-        std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = stderr.take(16 * 1024).read_to_end(&mut bytes);
-            let _ = sender.send(bytes);
+    let mut parents = HashMap::new();
+    // SAFETY: a process snapshot takes no pointers; the handle is closed below.
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    if snapshot == INVALID_HANDLE_VALUE || snapshot.is_null() {
+        return Vec::new();
+    }
+    // SAFETY: PROCESSENTRY32W is plain data; dwSize is set before first use.
+    let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
+    entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+    // SAFETY: `entry` is a valid, sized PROCESSENTRY32W for the snapshot.
+    let mut more = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
+    while more {
+        parents.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+        // SAFETY: as above.
+        more = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
+    }
+    // SAFETY: the snapshot handle is owned here and closed once.
+    unsafe { CloseHandle(snapshot) };
+    let mut child = std::process::id();
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    while result.len() < 16 {
+        let Some(&parent) = parents.get(&child) else {
+            break;
+        };
+        if parent == 0 || !seen.insert(parent) {
+            break;
+        }
+        // SAFETY: OpenProcess only requests limited query access to `parent`.
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, parent) };
+        if handle.is_null() {
+            break;
+        }
+        let handle = ProcessHandle(handle);
+        let Some(started) = creation_unix_seconds(handle.0) else {
+            break;
+        };
+        // A parent that started after its child is a reused PID, not its parent.
+        if started > child_started {
+            break;
+        }
+        let Some(owner) = token_user(handle.0) else {
+            break;
+        };
+        // SAFETY: each call points at a SID inside a TOKEN_USER buffer it owns.
+        if unsafe { EqualSid(sid(&owner), sid(&me)) } == 0 {
+            break;
+        }
+        let Some(executable) = image_path(handle.0).filter(|path| !path.is_empty()) else {
+            break;
+        };
+        let Some(command) = command_line(handle.0).filter(|line| !line.is_empty()) else {
+            break;
+        };
+        let Some(arguments) = arguments(&command) else {
+            break;
+        };
+        result.push(ProcessAncestor {
+            pid: Some(parent),
+            executable: PathBuf::from(executable),
+            arguments,
+            bundle: None,
         });
-        eprintln!(
-            "ancestry: spawned after {}ms",
-            started.elapsed().as_millis()
-        );
-        receiver
-    };
-    let stdout = child.stdout.take().unwrap();
-    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let _read = stdout.take(MAX_OUTPUT_BYTES).read_to_end(&mut bytes);
-        #[cfg(test)]
-        eprintln!(
-            "ancestry: stdout read {:?}",
-            _read.map_err(|error| error.kind())
-        );
-        let _ = sender.send(bytes);
-    });
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_status)) => {
-                #[cfg(test)]
-                eprintln!(
-                    "ancestry: child exit {_status} after {}ms",
-                    started.elapsed().as_millis()
-                );
-                break;
-            }
-            Ok(None) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            _state => {
-                #[cfg(test)]
-                eprintln!(
-                    "ancestry: stop state={_state:?} after {}ms",
-                    started.elapsed().as_millis()
-                );
-                let _ = child.kill();
-                let _ = child.wait();
-                break;
-            }
-        }
+        child = parent;
+        child_started = started;
     }
-    let output = receiver.recv_timeout(Duration::from_millis(100));
-    #[cfg(test)]
-    {
-        match &output {
-            Ok(bytes) => eprintln!(
-                "ancestry: stdout bytes={} complete-records={} after {}ms",
-                bytes.len(),
-                parents(bytes).count(),
-                started.elapsed().as_millis()
-            ),
-            Err(error) => eprintln!("ancestry: stdout receive {error:?}"),
-        }
-        match diagnostics.recv_timeout(Duration::from_millis(100)) {
-            Ok(bytes) => {
-                for line in String::from_utf8_lossy(&bytes).lines() {
-                    // Never relay a PowerShell exception, command line or path.
-                    // Only the script's fixed stage names and numeric timing
-                    // records belong in the native test's failure output.
-                    if let Some(report) =
-                        line.strip_prefix("agent-hud-ancestry: ").filter(|report| {
-                            report.len() <= 160
-                                && report.bytes().all(|byte| {
-                                    byte.is_ascii_lowercase()
-                                        || byte.is_ascii_digit()
-                                        || matches!(byte, b' ' | b'-' | b'=')
-                                })
-                        })
-                    {
-                        eprintln!("ancestry: {report}");
-                    }
-                }
-            }
-            Err(error) => eprintln!("ancestry: diagnostic receive {error:?}"),
-        }
-    }
-    let Ok(bytes) = output else {
-        return Vec::new();
-    };
-    parents(&bytes)
-        .map_while(|parent| {
-            Some(ProcessAncestor {
-                pid: None,
-                executable: parent.executable,
-                arguments: arguments(&parent.command)?,
-                bundle: None,
-            })
-        })
-        .collect()
-}
-
-/// Each completed record was checked for same-user ownership and PID reuse by
-/// the script before it was emitted. Keep that prefix even if a later query
-/// fails or times out; a partial or malformed record ends the trusted chain.
-fn parents(bytes: &[u8]) -> impl Iterator<Item = Parent> + '_ {
-    bytes
-        .split_inclusive(|byte| *byte == b'\n')
-        .take(16)
-        .map_while(|line| {
-            if line.last() != Some(&b'\n') {
-                return None;
-            }
-            serde_json::from_slice(line).ok()
-        })
+    result
 }
 
 /// Decode the command line using Windows' native quoting rules.
@@ -333,36 +270,7 @@ pub(crate) fn terminal_io(_pid: i32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn ancestry_keeps_complete_records_before_a_partial_record() {
-        let first = br#"{"executable":"C:\\first.exe","command":"first.exe"}"#;
-        let second = br#"{"executable":"C:\\second.exe","command":"second.exe"}"#;
-        let mut bytes = first.to_vec();
-        bytes.extend_from_slice(b"\r\n");
-        bytes.extend_from_slice(second);
-        bytes.push(b'\n');
-        // A syntactically valid JSON object without its line terminator is
-        // still incomplete: the query may have been cut off during output.
-        bytes.extend_from_slice(first);
-        let parsed = parents(&bytes).collect::<Vec<_>>();
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].executable, PathBuf::from(r"C:\first.exe"));
-        assert_eq!(parsed[1].command, "second.exe");
-        assert_eq!(parents(&bytes[..bytes.len() - 5]).count(), 2);
-    }
-
-    #[test]
-    fn ancestry_stops_at_invalid_json_or_utf8_without_skipping_ancestors() {
-        let valid = b"{\"executable\":\"parent.exe\",\"command\":\"parent.exe\"}\n";
-        for invalid in [b"{broken}\n".as_slice(), b"\xff\n"] {
-            let mut bytes = valid.to_vec();
-            bytes.extend_from_slice(invalid);
-            bytes.extend_from_slice(valid);
-            assert_eq!(parents(&bytes).count(), 1);
-        }
-        assert_eq!(parents(&valid.repeat(17)).count(), 16);
-    }
+    use std::process::{Command, Stdio};
 
     #[test]
     fn native_argv_preserves_unicode_spaces_empty_values_and_backslashes() {
@@ -382,35 +290,19 @@ mod tests {
         assert!(arguments("codex\0daemon").is_none());
     }
 
-    #[test]
-    fn ancestry_json_strings_preserve_windows_paths_quotes_and_control_characters() {
-        // Execute the probe's own encoder without CIM or another module. The
-        // native ancestry test below covers the complete bounded process read.
-        let script = include_str!("../../../scripts/windows/parent-processes.ps1");
-        let functions = script.split_once("\ntrap {").unwrap().0;
-        let input = "C:\\用户\\my project\\agent.exe \"quoted\"\r\n\t\u{1}"; // l10n-ignore: test data
-        let system = std::env::var_os("SystemRoot").unwrap();
-        let output = Command::new(
-            PathBuf::from(system).join("System32/WindowsPowerShell/v1.0/powershell.exe"),
-        )
-        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
-        .arg(format!(
-            "{functions}\n[Console]::Out.WriteLine((Json-String $env:AGENT_HUD_TEST_JSON_STRING))"
-        ))
-        .env("AGENT_HUD_TEST_JSON_STRING", input)
-        .output()
-        .unwrap();
-        assert!(output.status.success());
-        assert_eq!(
-            serde_json::from_slice::<String>(&output.stdout).unwrap(),
-            input
-        );
-    }
-
+    /// The chain is read without a shell: the child test process finds the
+    /// test binary that started it, with its pid, and stops where its own
+    /// user's processes end.
     #[test]
     fn ancestry_reads_the_same_user_parent_in_a_real_windows_process() {
         if std::env::var_os("AGENT_HUD_TEST_ANCESTRY_CHILD").is_some() {
+            let started = std::time::Instant::now();
             let parents = parent_processes();
+            eprintln!(
+                "ancestry: read {} parents in {}ms",
+                parents.len(),
+                started.elapsed().as_millis()
+            );
             let parent = parents
                 .first()
                 .expect("the same-user test parent must be visible");
@@ -418,6 +310,7 @@ mod tests {
                 parent.executable.canonicalize().unwrap(),
                 std::env::current_exe().unwrap().canonicalize().unwrap()
             );
+            assert!(parent.pid.is_some_and(|pid| pid > 0));
             assert!(!parent.arguments.is_empty());
             return;
         }
