@@ -119,7 +119,7 @@ export function BrandFittings({
     <section className="settings-section" data-guide={FITTINGS}>
       <header className="settings-section-header">
         <div>
-          <h2>{t("What Agent HUD added")}</h2>
+          <h2>{t("Agent HUD components")}</h2>
         </div>
       </header>
       {error && <Notice tone="error">{error}</Notice>}
