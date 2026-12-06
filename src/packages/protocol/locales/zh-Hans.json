@@ -1828,5 +1828,6 @@
   "Permission mode": "权限模式",
   "{{mode}} (never asks)": "{{mode}}（不请求批准）",
   "Never asks: it runs every command and edit on its own.": "不请求批准：所有命令和更改均由其自行执行。",
-  "Keep as it is": "保持不变"
+  "Keep as it is": "保持不变",
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD 还在 {{path}} 找到了 {{program}}。要使用那一个，请在下方填写它的路径。"
 }

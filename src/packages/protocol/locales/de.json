@@ -1862,5 +1862,6 @@
   "Permission mode": "Berechtigungsmodus",
   "{{mode}} (never asks)": "{{mode}} (fragt nie)",
   "Never asks: it runs every command and edit on its own.": "Fragt nie: führt jeden Befehl und jede Änderung selbst aus.",
-  "Keep as it is": "Unverändert lassen"
+  "Keep as it is": "Unverändert lassen",
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD hat {{program}} auch unter {{path}} gefunden. Um diese Kopie zu verwenden, gib ihren Pfad unten ein."
 }

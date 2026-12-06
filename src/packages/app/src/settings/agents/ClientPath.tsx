@@ -6,7 +6,7 @@ import type { Translate } from "@agent-hud/ui/format";
 import { SmallButton } from "../SettingsControls";
 import { Steps } from "../SettingsSteps";
 import type { AgentClient } from "./agent-rows";
-import { pathProblem, programName } from "./install-words";
+import { pathProblem, programName, shownPath } from "./install-words";
 
 export type SavePath = (client: AgentClient, path: string | null) => void;
 
@@ -47,6 +47,15 @@ export function ClientPath({
           )}
         </p>
       )}
+      {!install.written &&
+        (install.also ?? []).map((path) => (
+          <p key={path}>
+            {t(
+              "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.",
+              { program, path: shownPath(path) },
+            )}
+          </p>
+        ))}
       {!install.found && (install.looked ?? []).length > 0 && (
         <details>
           <summary>{t("Where Agent HUD looked")}</summary>

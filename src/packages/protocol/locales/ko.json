@@ -1828,5 +1828,6 @@
   "Permission mode": "권한 모드",
   "{{mode}} (never asks)": "{{mode}} (묻지 않음)",
   "Never asks: it runs every command and edit on its own.": "묻지 않음: 모든 명령과 변경을 스스로 실행합니다.",
-  "Keep as it is": "그대로 두기"
+  "Keep as it is": "그대로 두기",
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD가 {{path}}에서도 {{program}}을(를) 찾았습니다. 그것을 쓰려면 아래에 경로를 입력하세요."
 }

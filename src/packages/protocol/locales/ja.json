@@ -1828,5 +1828,6 @@
   "Permission mode": "権限モード",
   "{{mode}} (never asks)": "{{mode}}（確認しません）",
   "Never asks: it runs every command and edit on its own.": "確認しません：すべてのコマンドと変更を自分で実行します。",
-  "Keep as it is": "そのまま"
+  "Keep as it is": "そのまま",
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD は {{path}} にも {{program}} を見つけました。そちらを使うには、下にそのパスを入力してください。"
 }

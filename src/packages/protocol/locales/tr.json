@@ -1862,5 +1862,6 @@
   "Permission mode": "İzin modu",
   "{{mode}} (never asks)": "{{mode}} (hiç sormaz)",
   "Never asks: it runs every command and edit on its own.": "Hiç sormaz: her komutu ve düzenlemeyi kendi başına yapar.",
-  "Keep as it is": "Olduğu gibi bırak"
+  "Keep as it is": "Olduğu gibi bırak",
+  "Agent HUD also found {{program}} at {{path}}. To use that one, enter its path below.": "Agent HUD, {{program}} programını {{path}} konumunda da buldu. Onu kullanmak için yolunu aşağıya girin."
 }

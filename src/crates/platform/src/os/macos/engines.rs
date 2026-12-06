@@ -36,7 +36,12 @@ pub(crate) fn engine_places(
         }
         return (paths.clone(), paths);
     }
+    // The copies Codex's and ChatGPT's apps carry come after the person's
+    // own command line (`~/.bun/bin`, Homebrew, PATH): one they installed is
+    // the one they mean, and runs as their terminal's does.
+    let mut codex_apps = Vec::new();
     if name == "codex" {
+        let paths = &mut codex_apps;
         let engines = |app: PathBuf| {
             [
                 "Contents/Resources/codex-cli/bin/codex",
@@ -70,6 +75,7 @@ pub(crate) fn engine_places(
         paths.extend(unix::newest(&home.join(".local/share/claude/versions")));
     }
     paths.extend(path_entries(env).into_iter().map(|dir| dir.join(name)));
+    paths.extend(codex_apps);
     if name == "opencode" {
         // OpenCode's install script's folder, then the copy of the command
         // line its desktop app carries: `Resources/opencode-cli` in the

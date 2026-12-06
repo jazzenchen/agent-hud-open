@@ -204,6 +204,8 @@ export interface AgentRouteProgram {
    * place. */
   elsewhere?: string | null;
   elsewhereSource?: AgentRouteProgram["source"];
+  /** Other copies of the command line found, after the one used. */
+  also?: string[];
 }
 /** One client as Settings lists it. A command line and a desktop app are
  * separate clients, so one agent's data (`agent`, a provider's id) can hold
