@@ -21,9 +21,7 @@ export function useBrandRows(
   latest.current = action;
   const known = knownClients(snapshot).join(",");
   // A switch or an engine chosen changes how each thing goes: read again.
-  const settings = snapshot.settings as typeof snapshot.settings & {
-    agentEngines?: Record<string, string>;
-  };
+  const settings = snapshot.settings;
   const switches = JSON.stringify([
     settings.agentSwitches ?? {},
     settings.agentEngines ?? {},

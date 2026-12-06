@@ -16,12 +16,7 @@ import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Footnote, Notice, Row, Section } from "../SettingsPrimitives";
-import {
-  BrandAbilities,
-  choiceName,
-  SWITCHES,
-  type ChoosingRow,
-} from "./BrandAbilities";
+import { BrandAbilities, choiceName, SWITCHES } from "./BrandAbilities";
 import { BrandFittings } from "./BrandFittings";
 
 const ALL = "all";
@@ -59,9 +54,8 @@ export function BrandMessages({
       await reload();
     });
   // Which engines its things may go through, where it has a choice.
-  const choosing = row as ChoosingRow;
-  const choices = choosing.engineChoices ?? [];
-  const choice = choosing.engineChoice ?? "smart";
+  const choices = row.engineChoices ?? [];
+  const choice = row.engineChoice ?? "smart";
   const answers = row.abilities.some((ability) => ability.can === "answer");
   const own = ownSwitch(settings, "autoApprove", ids);
   const all = forAll(settings, "autoApprove")
@@ -93,7 +87,7 @@ export function BrandMessages({
               disabled={pending}
               change={(value) =>
                 void perform(async () => {
-                  await action("set_agent_engine" as NativeMethod, {
+                  await action("set_agent_engine", {
                     brand: row.id,
                     choice: value,
                   });

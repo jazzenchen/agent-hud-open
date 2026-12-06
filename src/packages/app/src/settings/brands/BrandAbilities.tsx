@@ -3,7 +3,12 @@
  * what it does not support here, each with why on hover. Read from the
  * brand's abilities and the way each takes now; a thing is counted once,
  * by the best way any engine has for it. */
-import type { BrandCan, BrandReceipt, BrandRow } from "@agent-hud/protocol";
+import type {
+  BrandCan,
+  BrandReceipt,
+  BrandRow,
+  EngineChoice,
+} from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import { ToggleRight } from "lucide-react";
 import { Unavailable } from "../SettingsControls";
@@ -38,15 +43,6 @@ export function canName(t: Translate, can: BrandCan) {
   }[can];
 }
 
-/** Which engines a brand's things may go through (the engine-choice
- * fields, typed here until the protocol has them): "smart" lets Agent HUD
- * pick. */
-export type EngineChoice = "smart" | "desktop" | "ide" | "cli";
-export type ChoosingRow = BrandRow & {
-  engineChoices?: EngineChoice[];
-  engineChoice?: EngineChoice;
-};
-
 /** An engine choice in a word or two. */
 export function choiceName(t: Translate, choice: EngineChoice) {
   return {
@@ -60,8 +56,7 @@ export function choiceName(t: Translate, choice: EngineChoice) {
 /** A thing the chosen engine has no way for, or a session that belongs to
  * an engine not chosen: so with this choice, not for good. */
 function notChosen(receipt: BrandReceipt) {
-  const reason: string = receipt.reason;
-  return reason === "chosenCannot" || reason === "notChosen";
+  return receipt.reason === "chosenCannot" || receipt.reason === "notChosen";
 }
 
 /** Why a thing does not go, in a line. */

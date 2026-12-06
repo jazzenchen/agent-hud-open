@@ -26,7 +26,7 @@ import {
   Section,
 } from "../SettingsPrimitives";
 import { useOpenSettingsPage } from "../SettingsNavigation";
-import { choiceName, type EngineChoice } from "../brands/BrandAbilities";
+import { choiceName } from "../brands/BrandAbilities";
 import type { QuotaItem } from "./quota-rows";
 import type { Perform } from "./use-perform";
 
@@ -84,18 +84,14 @@ export function QuotaSource({
     );
   // Where the agent has more than one engine, the source is chosen by
   // engine, as on its Messages page, but apart from it.
-  const engines = sources as typeof sources & {
-    engineChoices?: EngineChoice[];
-    engineChoice?: EngineChoice;
-  };
-  if (engines.engineChoices?.length)
+  if (sources.engineChoices?.length)
     return (
       <Card>
         <Row title={t("Source")}>
           <Segments
             label={t("Source")}
-            value={engines.engineChoice ?? "smart"}
-            options={engines.engineChoices.map((one) => [
+            value={sources.engineChoice ?? "smart"}
+            options={sources.engineChoices.map((one) => [
               one,
               choiceName(t, one),
             ])}
