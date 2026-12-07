@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.4</title>
-      <pubDate>Fri, 04 Dec 2026 01:48:48 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.4</link>
-      <sparkle:version>520</sparkle:version>
-      <sparkle:shortVersionString>0.7.4</sparkle:shortVersionString>
+      <title>0.7.5</title>
+      <pubDate>Mon, 07 Dec 2026 10:07:37 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.5</link>
+      <sparkle:version>521</sparkle:version>
+      <sparkle:shortVersionString>0.7.5</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.4
+      <description sparkle:format="markdown"># Agent HUD 0.7.5
 
 ## Compatibility
 
@@ -64,39 +64,37 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### Messaging
+### Web Remote and iPhone
 
-- Kimi Code: agents can now start a Kimi Code session and wake an idle one, through Kimi Code's own KAP server in the Kimi Code app or `kimi web` you already have open. The session runs in your Kimi window. Agent HUD never starts Kimi itself; with Kimi Code closed it says "Open Kimi Code first", and a message waits for the session's next turn as before. It's on by default; turn it off in Settings → Agents → Kimi Code (#208, #210).
-- "Steer into a running turn" is now a choice of three: only when you ask, let agents decide, or always. An old "Let agents decide when to steer" that was on reads as "Let agents decide".
-- `send_message` reaches an older session too: any main session `hud_sessions` lists, not only those active in the last 24 hours. One that can't take a message now is refused with the reason (#232).
-- A reply that asks for an answer is followed up when none comes, like any message that asks (#226).
-- Codex: after a Codex update Agent HUD finds Codex again, without a restart. On Windows every update moves it (#231).
-- Codex on Windows: when the desktop app's pipe is gone, a message is queued in Codex as on macOS and Linux, instead of being refused.
-- A DeepSeek Harness turn takes a phone's message as a steer when you tapped Steer on the phone.
-- `start_session` opens the folder the client knows however it's spelled: a Windows directory junction, a symbolic link, letter case or a trailing separator. A link or `..` that leads outside the offered folders is still refused (#227, #228).
-- Antigravity's `agy` route finds `agy` when it's needed, so an `agy` installed after Agent HUD started works without a restart, and the IDE's own launcher of the same name no longer hides it. Settings says when `agy` isn't found, with Google's install link.
+- Actions from the web page and the iPhone no longer wait in line behind the computer's own work. Starting a session, sending, stopping and answering go through at once, also right after Agent HUD starts.
+- Stop and Steer from the web page and the iPhone: stop a running turn with one tap, or put a message into it, wherever the agent takes that. Stop works on macOS and Linux; on Windows it isn't offered yet for Claude Code or Codex.
+- A running session's permission mode shows on the page and the phone, and can be changed where the agent allows it. A new session starts in one of its agent's own permission modes; modes that never ask come last, with a warning.
+- DeepSeek and Kimi Code are in the lists for starting a new session, from Settings, the web page and the phone.
+- New pairing QR code: shorter and easier to scan, for a phone on the same Wi-Fi. Older iPhone apps can still scan the full code. Pairing through the relay is gone.
+- The page gets the session list as soon as it is ready, before quotas and conversations.
 
-### Web Remote and timelines
+### Codex
 
-- The message box picks the model, thinking level and permission level, and attaches pictures and files, where the session takes them. A new session can also pick where it runs.
-- The session list folds away the sessions started from another under it. The label on the right stays at the row's end.
-- A session's timeline shows its family: the session it came from, and the sessions and side chats it started, each on its own line. Past two branches, the rightmost line folds the rest into one dashed line with "+N"; tap it to open every line.
-- A message you send from the page no longer stays at the bottom as "Sent to your computer" once the session has taken it.
-- A background task's notice in the middle of a turn no longer shows as your words.
+- Agent HUD finds the Codex command line you installed yourself first, and lists the other copies it found (in ChatGPT, VS Code, Cursor) on Codex's card.
+- Settings → Agents → Codex has a button to start Codex's background service. Agent HUD never starts it by itself.
+- A Codex turn with no terminal on it can be stopped and steered, and a message queued behind a stopped turn is sent.
 
-### Quotas and sign-in
+### Faster
 
-- Antigravity: a quota read while its service is still starting is retried within minutes, instead of turning grey for up to 15 minutes (#229, #230).
-- Antigravity: Carbon and Argon windows are told apart (#223).
-- Claude: a Claude desktop sign-in that can't be used right now no longer reads as signed out (#213).
+- Agent HUD starts much faster and stays responsive while agents work: it reads only the logs that changed, no longer reads Antigravity's databases again at every launch, and keeps each pass short.
 
-### Other
+### Settings
 
-- The Simple HUD goes down to 12 pt.
-- Linux: the Statistics window scrolls with the mouse wheel and the keyboard, and a long tray menu folds into submenus so Settings and Quit stay reachable (#197).
-- iPhone 1.7.17 and earlier: a PC answered their purchases through the relay with an error, so a phone could stop bringing a seat until it restarted. Now that answer is closed quietly and the phone brings the seat directly.
+- Settings has new Agents pages: one row per agent, with what it can do, what Agent HUD added to it, and the one fix it needs. Each agent has a Messages page and a Quota page.
+- Antigravity is reached through `agy acp` by default; its language server is one switch.
+- The HUD tools go into Cursor, WorkBuddy, ZCode, TRAE, Qoder, Pi and OpenCode by default.
+- Open the web workbench from the menu bar.
+
+### Experimental
+
+- Glass: Settings → Experimental → Glass lays Liquid Glass behind the HUD and Statistics on a Mac. It is off by default.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.4/Agent-HUD-0.7.4-arm64.dmg" length="58426045" type="application/octet-stream" sparkle:edSignature="lwR6vlmZtiC46KLkLvbP9w/g/jnIVeLsHioMvLsCqHyZoL5D+5ikHq6BdWZwCAUckYFmHvbsrJtWNaMZ16WOBg==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.5/Agent-HUD-0.7.5-arm64.dmg" length="61551477" type="application/octet-stream" sparkle:edSignature="7RwJi5PPxn5lQNnJnQm1q4Z0ye09yBalNJmaqHJORxUcWPnr3VvIZFkA/Fb93pGUm7vf8yo+utHo+10aLPZ2DA==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
