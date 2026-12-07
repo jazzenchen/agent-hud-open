@@ -26,15 +26,19 @@ impl Project {
     }
 }
 
+/// Cold `codex app-server` startup and `project/list` on Windows can exceed
+/// 5s under load (Open #242), so allow 90s before timing out.
+const PROJECTS_TIMEOUT: Duration = Duration::from_secs(90);
+
 pub(crate) fn projects(config: &StartConfig) -> Result<Vec<Project>> {
-    let route = config
-        .codex_queue()
+    let executable = config
+        .codex()
         .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
     let mut server = process::StdioServer::open(
-        &route.program()?,
+        &executable,
         &config.codex_data,
-        &route.environment,
-        Duration::from_secs(5),
+        &starts::environment(config),
+        PROJECTS_TIMEOUT,
     )?;
     let result = read_projects(|cursor| {
         server.request("project/list", json!({"cursor":cursor,"limit":100}))
@@ -137,5 +141,39 @@ mod tests {
         });
         assert_eq!(offset, 5);
         assert!(matches!(result, Err(Failure::Unavailable(_))));
+    }
+
+    #[test]
+    fn projects_timeout_allows_slow_windows_cold_start() {
+        assert!(PROJECTS_TIMEOUT >= Duration::from_secs(60));
+    }
+
+    #[test]
+    fn read_projects_collects_multiple_pages_until_null_cursor() {
+        let mut page = 0;
+        let result = read_projects(|cursor| {
+            page += 1;
+            match page {
+                1 => {
+                    assert_eq!(cursor, None);
+                    Ok(json!({
+                        "data": [{"id": "p1", "roots": [{"path": "C:\\work\\a"}]}],
+                        "nextCursor": "c2"
+                    }))
+                }
+                2 => {
+                    assert_eq!(cursor, Some("c2"));
+                    Ok(json!({
+                        "data": [{"id": "p2", "roots": [{"path": "C:\\work\\b"}]}],
+                        "nextCursor": null
+                    }))
+                }
+                _ => unreachable!("unexpected page {page}"),
+            }
+        })
+        .unwrap();
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0].id, "p1");
+        assert_eq!(result[1].id, "p2");
     }
 }

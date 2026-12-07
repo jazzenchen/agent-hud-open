@@ -106,7 +106,7 @@ impl SessionStarts {
             &executable,
             &self.config.codex_data,
             &environment(&self.config),
-            Duration::from_secs(20),
+            Duration::from_secs(90),
         )?;
         let mut params = codex::thread_start(folder, request);
         if let Some(project) = project {
@@ -143,7 +143,7 @@ impl SessionStarts {
                 &id,
                 &request.text,
                 &message_id,
-                Duration::from_secs(20),
+                Duration::from_secs(90),
             )?;
             self.runner.open(&format!("codex://threads/wake/{id}"))?;
             Ok(())
