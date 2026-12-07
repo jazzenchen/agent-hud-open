@@ -71,7 +71,7 @@ pub(crate) fn models(config: &StartConfig) -> Result<models::Models> {
         &route.program()?,
         &config.codex_data,
         &route.environment,
-        Duration::from_secs(20),
+        Duration::from_secs(90),
     )?;
     let settings = server.request("config/read", json!({})).ok();
     let mut pages = Vec::new();

@@ -26,19 +26,21 @@ impl Project {
     }
 }
 
+pub(crate) fn read_on(server: &mut process::StdioServer) -> Result<Vec<Project>> {
+    read_projects(|cursor| server.request("project/list", json!({"cursor":cursor,"limit":100})))
+}
+
 pub(crate) fn projects(config: &StartConfig) -> Result<Vec<Project>> {
-    let route = config
-        .codex_queue()
+    let executable = config
+        .codex()
         .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
     let mut server = process::StdioServer::open(
-        &route.program()?,
+        &executable,
         &config.codex_data,
-        &route.environment,
-        Duration::from_secs(5),
+        &super::super::starts::environment(config),
+        Duration::from_secs(90),
     )?;
-    let result = read_projects(|cursor| {
-        server.request("project/list", json!({"cursor":cursor,"limit":100}))
-    });
+    let result = read_on(&mut server);
     server.end();
     result
 }

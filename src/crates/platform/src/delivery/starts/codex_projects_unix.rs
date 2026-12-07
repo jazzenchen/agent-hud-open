@@ -26,4 +26,14 @@ impl SessionStarts {
     ) -> Result<Option<String>> {
         Ok(None)
     }
+
+    pub(super) fn resolve_codex_project_on(
+        &self,
+        _server: &mut super::super::process::StdioServer,
+        _folder: &Path,
+        _request: &StartRequest,
+        prefetched: Option<&str>,
+    ) -> Result<Option<String>> {
+        Ok(prefetched.map(str::to_owned))
+    }
 }

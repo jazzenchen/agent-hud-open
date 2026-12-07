@@ -19,8 +19,9 @@ mod projects;
 pub(super) use model_list::{models, persist_started_thread, thread_start};
 mod route;
 #[cfg(windows)]
-pub(super) use projects::{project_for_folder, projects, Project};
+pub(super) use projects::{project_for_folder, projects, read_on as read_projects_on, Project};
 pub use route::QueueRoute;
+pub(super) use route::enqueue_stdio;
 
 /// Host injection point for isolated fixtures or a shared native state adapter.
 pub trait CodexTransport: Send + Sync {
@@ -63,30 +64,6 @@ impl CodexTransport for NativeCodexTransport {
     }
     fn takes_choices(&self, data: &Path, thread: &str) -> bool {
         transport::takes_choices(data, thread)
-    }
-}
-
-/// Adds a message to Codex's queue through a short-lived app-server.
-fn enqueue_stdio(
-    route: &QueueRoute,
-    data: &Path,
-    thread: &str,
-    text: &str,
-    message_id: &str,
-    timeout: Duration,
-) -> Result<()> {
-    let mut server =
-        process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
-    let value = server.mutation(
-        "thread/queue/add",
-        serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
-        "input":[{"type":"text","text":text,"text_elements":[]}]}),
-    )?;
-    server.finish();
-    if value["queuedSubmission"].is_object() {
-        Ok(())
-    } else {
-        Err(Failure::AcceptanceUncertain)
     }
 }
 

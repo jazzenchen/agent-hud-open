@@ -26,3 +26,27 @@ impl QueueRoute {
         .ok_or_else(|| Failure::Unavailable("Codex executable".into()))
     }
 }
+
+/// Adds a message to Codex's queue through a short-lived app-server.
+pub(in super::super) fn enqueue_stdio(
+    route: &QueueRoute,
+    data: &std::path::Path,
+    thread: &str,
+    text: &str,
+    message_id: &str,
+    timeout: Duration,
+) -> Result<()> {
+    let mut server =
+        process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
+    let value = server.mutation(
+        "thread/queue/add",
+        serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
+        "input":[{"type":"text","text":text,"text_elements":[]}]}),
+    )?;
+    server.finish();
+    if value["queuedSubmission"].is_object() {
+        Ok(())
+    } else {
+        Err(Failure::AcceptanceUncertain)
+    }
+}

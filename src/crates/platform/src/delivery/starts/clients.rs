@@ -105,10 +105,11 @@ impl SessionStarts {
             &executable,
             &self.config.codex_data,
             &environment(&self.config),
-            Duration::from_secs(20),
+            Duration::from_secs(90),
         )?;
+        let project = self.resolve_codex_project_on(&mut server, folder, request, project)?;
         let mut params = codex::thread_start(folder, request);
-        if let Some(project) = project {
+        if let Some(project) = project.as_deref() {
             params["projectId"] = serde_json::json!(project);
         }
         let value = server.mutation("thread/start", params)?;
@@ -142,7 +143,7 @@ impl SessionStarts {
                 &id,
                 &request.text,
                 &message_id,
-                Duration::from_secs(20),
+                Duration::from_secs(90),
             )?;
             self.runner.open(&format!("codex://threads/wake/{id}"))?;
             Ok(())

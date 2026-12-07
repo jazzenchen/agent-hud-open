@@ -33,7 +33,7 @@ pub(super) fn own_delivery(
         Arc::new(NativeCodexTransport {
             queue: config.codex_queue(),
         }),
-        Duration::from_secs(15),
+        Duration::from_secs(90),
     )
     .map_err(|error| error.to_string())?
     .recording_deliveries(Some(data.clone()))

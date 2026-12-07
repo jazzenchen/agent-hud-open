@@ -218,3 +218,193 @@ fn a_folder_two_projects_cover_alike_is_not_offered_to_codex() {
         .unwrap();
     assert!(offer.folders.is_empty());
 }
+
+fn write_mock_codex_launcher(fixture: &StartFixture, delay_ms: u64, thread_id: &str) -> PathBuf {
+    let bin = fixture.root.join("bin");
+    crate::os::private_directory(&bin).unwrap();
+    let script = bin.join("mock_codex.mjs");
+    fs::write(
+        &script,
+        format!(
+            r#"import {{ appendFileSync }} from "node:fs";
+import {{ createInterface }} from "node:readline";
+const delayMs = {delay_ms};
+const threadId = {thread_id:?};
+const logPath = process.env.AGENT_HUD_TEST_CODEX_LOG;
+const rootPath = process.env.AGENT_HUD_TEST_CODEX_ROOT;
+const rl = createInterface({{ input: process.stdin, crlfDelay: Infinity }});
+for await (const line of rl) {{
+  if (!line.trim()) continue;
+  const msg = JSON.parse(line);
+  appendFileSync(logPath, JSON.stringify(msg) + "\n");
+  if (!("id" in msg)) continue;
+  if (delayMs > 0 && msg.method === "initialize") {{
+    await new Promise((r) => setTimeout(r, delayMs));
+  }}
+  let reply;
+  if (msg.method === "initialize") reply = {{ id: msg.id, result: {{}} }};
+  else if (msg.method === "project/list")
+    reply = {{ id: msg.id, result: {{ data: [{{ id: "proj-codex-1", roots: [{{ path: rootPath }}] }}], nextCursor: null }} }};
+  else if (msg.method === "thread/start")
+    reply = {{ id: msg.id, result: {{ thread: {{ id: threadId }} }} }};
+  else if (msg.method === "thread/name/set" || msg.method === "thread/settings/update")
+    reply = {{ id: msg.id, result: {{}} }};
+  else if (msg.method === "thread/queue/add")
+    reply = {{ id: msg.id, result: {{ queuedSubmission: {{ id: "sub-1" }} }} }};
+  else reply = {{ id: msg.id, error: {{ message: "unexpected: " + msg.method }} }};
+  process.stdout.write(JSON.stringify(reply) + "\n");
+}}
+"#
+        ),
+    )
+    .unwrap();
+    let launcher = bin.join("codex.cmd");
+    fs::write(
+        &launcher,
+        "@echo off\r\nnode \"%~dp0mock_codex.mjs\" %*\r\n",
+    )
+    .unwrap();
+    launcher
+}
+
+#[test]
+fn a_codex_start_reuses_one_app_server_for_projects_start_and_queue() {
+    const THREAD_ID: &str = "11111111-2222-4333-8444-555555555555";
+    let fixture = StartFixture::new();
+    fixture.install("ChatGPT.app", false, true);
+    let log = fixture.root.join("codex-calls.jsonl");
+    let project = fixture.home().join("project");
+    let launcher = write_mock_codex_launcher(&fixture, 0, THREAD_ID);
+    let mut config = fixture.config();
+    config.codex_executable = Some(launcher);
+    config.environment.insert(
+        "AGENT_HUD_TEST_CODEX_LOG".into(),
+        log.to_string_lossy().into_owned(),
+    );
+    config.environment.insert(
+        "AGENT_HUD_TEST_CODEX_ROOT".into(),
+        project.to_string_lossy().into_owned(),
+    );
+    let mut starts =
+        SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone()).unwrap();
+    starts.set_application_folders(vec![
+        fixture.root.join("Applications"),
+        fixture.home().join("Applications"),
+    ]);
+    let offers = vec![StartOffer {
+        provider: Provider::Codex,
+        app: "desktop".into(),
+        folders: vec!["~/project".into()],
+        without_folder: true,
+        apps: vec!["desktop".into()],
+    }];
+    let request = StartRequest {
+        provider: Provider::Codex,
+        folder: "~/project".into(),
+        title: Some("Reuse check".into()),
+        ..fixture.request()
+    };
+    let receipt = starts.start_with(request, &offers).unwrap();
+    assert_eq!(receipt.state, "started", "{receipt:?}");
+    assert_eq!(receipt.thread_id.as_deref(), Some(THREAD_ID));
+    assert_eq!(
+        fixture.fake.opened(),
+        vec![format!("codex://threads/wake/{THREAD_ID}")]
+    );
+
+    let recorded: Vec<Value> = fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect();
+    let methods: Vec<&str> = recorded
+        .iter()
+        .filter_map(|item| item["method"].as_str())
+        .collect();
+    assert_eq!(
+        methods,
+        [
+            "initialize",
+            "initialized",
+            "project/list",
+            "thread/start",
+            "thread/name/set",
+            // Queuing must happen on a fresh app-server after the thread/start
+            // process has exited; otherwise the creating server still holds the
+            // new thread, pops the queued turn itself, and aborts it on exit.
+            "initialize",
+            "initialized",
+            "thread/queue/add",
+        ]
+    );
+    let started = recorded
+        .iter()
+        .find(|item| item["method"] == "thread/start")
+        .unwrap();
+    assert_eq!(started["params"]["projectId"], "proj-codex-1");
+}
+
+#[test]
+fn offer_folders_refreshes_codex_projects_without_blocking() {
+    let fixture = StartFixture::new();
+    fixture.install("ChatGPT.app", false, true);
+    let log = fixture.root.join("async-projects.jsonl");
+    let extra = fixture.home().join("fresh-project");
+    crate::os::private_directory(&extra).unwrap();
+    let launcher =
+        write_mock_codex_launcher(&fixture, 3000, "22222222-3333-4444-8555-666666666666");
+    let mut config = fixture.config();
+    config.codex_executable = Some(launcher);
+    config.environment.insert(
+        "AGENT_HUD_TEST_CODEX_LOG".into(),
+        log.to_string_lossy().into_owned(),
+    );
+    config.environment.insert(
+        "AGENT_HUD_TEST_CODEX_ROOT".into(),
+        extra.to_string_lossy().into_owned(),
+    );
+    let mut starts =
+        SessionStarts::with_runner(config, fixture.receipts(), fixture.fake.clone()).unwrap();
+    starts.set_application_folders(vec![
+        fixture.root.join("Applications"),
+        fixture.home().join("Applications"),
+    ]);
+
+    let began = std::time::Instant::now();
+    let initial = starts.offers_for(&[]);
+    assert!(
+        began.elapsed() < Duration::from_millis(2500),
+        "offer_folders must return before 3s mock app-server: {:?}",
+        began.elapsed()
+    );
+    let initial_codex = initial
+        .iter()
+        .find(|offer| offer.provider == Provider::Codex)
+        .unwrap();
+    assert!(initial_codex.folders.is_empty());
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let mut populated = false;
+    while std::time::Instant::now() < deadline {
+        let offers = starts.offers_for(&[]);
+        if offers
+            .iter()
+            .find(|offer| offer.provider == Provider::Codex)
+            .is_some_and(|offer| {
+                offer
+                    .folders
+                    .iter()
+                    .any(|folder| folder == "~/fresh-project")
+            })
+        {
+            populated = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        populated,
+        "background refresh should populate ~/fresh-project within 10s; log={:?}",
+        fs::read_to_string(&log)
+    );
+}
