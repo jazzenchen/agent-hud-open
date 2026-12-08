@@ -9,7 +9,7 @@ export const COPY = {
     "选「单独一个玻璃窗口」时，拖窗口边缘改大小、换几个预设，看是不是一直糊。", // l10n-ignore
   step4: "告诉我两种放法各自糊不糊。", // l10n-ignore
   attach: "玻璃放在哪", // l10n-ignore
-  attachWindow: "单独一个玻璃窗口，垫在下面（新做法）", // l10n-ignore
+  attachWindow: "单独一个玻璃窗口，垫在下面（旧做法，对照用）", // l10n-ignore
   attachInside: "窗口里面，网页下面（现在的做法）", // l10n-ignore
   hideWeb: "隐藏网页自带的模糊层", // l10n-ignore
   tune: "细调", // l10n-ignore

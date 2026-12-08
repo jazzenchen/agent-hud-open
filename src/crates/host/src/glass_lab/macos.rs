@@ -66,8 +66,8 @@ unsafe fn lay(native: &NSWindow, options: &LabOptions, marker: MainThreadMarker)
         }
     }
     hide_web_backdrops(content, options.hide_web_backdrops);
-    // The new way, as Statistics and the HUD lay it: a glass window of its
-    // own under the lab, made anew on every change (glass_window.rs).
+    // The 12-07 way, kept to compare: a glass window of its own under the
+    // lab, made anew on every change (glass_window.rs).
     if options.attach == "window" && options.kind == "glass" {
         let frame = native.frame();
         let inset = options.inset.max(0.);
@@ -78,7 +78,7 @@ unsafe fn lay(native: &NSWindow, options: &LabOptions, marker: MainThreadMarker)
                 (frame.size.height - 2. * inset).max(1.),
             ),
         );
-        crate::glass_window::lay(
+        crate::glass_window::lay_own_window(
             native,
             LAB_GLASS,
             crate::glass_window::Glass {

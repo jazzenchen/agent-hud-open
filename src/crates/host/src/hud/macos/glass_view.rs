@@ -1,6 +1,6 @@
 //! The system's glass under the HUD's pieces (the panel, the dock, its ends):
-//! a glass window of its own under each, made where the page names it
-//! (glass_window.rs). The page measures each piece in its points from the web
+//! a glass view inside the HUD's window behind the page, made where the page
+//! names it (glass_window.rs). The page measures each piece in its points from the web
 //! view, which the window holds where its canvas is (canvas.rs).
 use objc2::runtime::NSObjectProtocol;
 use objc2::{msg_send, ClassType, MainThreadMarker};

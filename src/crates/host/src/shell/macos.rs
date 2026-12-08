@@ -63,7 +63,7 @@ pub(crate) fn windows_changed(app: &tauri::AppHandle) {
     } else {
         tauri::ActivationPolicy::Accessory
     });
-    // A closed or hidden window's glass, a window of its own, goes with it.
+    // A closed or hidden window's glass is forgotten with it.
     let _ = app.run_on_main_thread(|| {
         if let Some(marker) = objc2::MainThreadMarker::new() {
             glass::prune(marker);
@@ -72,8 +72,7 @@ pub(crate) fn windows_changed(app: &tauri::AppHandle) {
 }
 
 /// Statistics was resized: once its size has stayed put a moment, its glass
-/// is laid again at the new size (a glass window is made anew, never
-/// stretched, or it draws no blur).
+/// is laid again at the new size (a glass is made anew, never stretched).
 pub(crate) fn window_resized(window: &tauri::WebviewWindow) {
     use std::sync::atomic::{AtomicU64, Ordering};
     static LATEST: AtomicU64 = AtomicU64::new(0);

@@ -1,5 +1,5 @@
-//! Liquid Glass under a window's page (macOS 26 and later): a glass window of
-//! its own just under it (glass_window.rs). The page lays its ground's colour
+//! Liquid Glass under a window's page (macOS 26 and later): a glass view
+//! inside the window, behind the page (glass_window.rs). The page lays its ground's colour
 //! over it, as solid as the look's transparency leaves it, so ink and cards
 //! read the same over any desktop.
 use objc2::runtime::Sel;
