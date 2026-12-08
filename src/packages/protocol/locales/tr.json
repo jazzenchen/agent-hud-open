@@ -1871,5 +1871,8 @@
   "Older iPhone app? Show the full code": "iPhone uygulaması eski mi? Tam kodu göster",
   "Show the short code": "Kısa kodu göster",
   "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "Bu Wi-Fi ortak ağ olarak ayarlı, bu yüzden telefon bu bilgisayara ulaşamıyor. Windows Ayarları → Ağ ve internet → Wi-Fi bölümünde bu ağı açıp Özel ağ'ı seçin.",
-  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows Güvenlik Duvarı Agent HUD'a izin vermiyor, bu yüzden telefon bu bilgisayara ulaşamıyor. Windows Güvenliği → Güvenlik duvarı ve ağ koruması → Bir uygulamaya güvenlik duvarı üzerinden izin ver bölümünde Agent HUD için Özel'i işaretleyin."
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows Güvenlik Duvarı Agent HUD'a izin vermiyor, bu yüzden telefon bu bilgisayara ulaşamıyor. Windows Güvenliği → Güvenlik duvarı ve ağ koruması → Bir uygulamaya güvenlik duvarı üzerinden izin ver bölümünde Agent HUD için Özel'i işaretleyin.",
+  "Off [glass]": "Kapalı",
+  "Regular [glass]": "Normal",
+  "Clear [glass]": "Şeffaf"
 }

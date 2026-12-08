@@ -38,6 +38,7 @@ pub(crate) fn window_ground(
     _see_through: bool,
     _dark: bool,
     _clear: bool,
+    _regular: bool,
 ) -> bool {
     false
 }

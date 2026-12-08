@@ -1871,5 +1871,8 @@
   "Older iPhone app? Show the full code": "Ancienne app iPhone ? Afficher le code complet",
   "Show the short code": "Afficher le code court",
   "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "Ce Wi-Fi est défini comme réseau public : un téléphone ne peut pas joindre cet ordinateur. Dans Paramètres Windows → Réseau et Internet → Wi-Fi, ouvrez ce réseau et choisissez Réseau privé.",
-  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Le pare-feu Windows n’autorise pas Agent HUD : un téléphone ne peut pas joindre cet ordinateur. Dans Sécurité Windows → Pare-feu et protection du réseau → Autoriser une application via le pare-feu, cochez Privé pour Agent HUD."
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Le pare-feu Windows n’autorise pas Agent HUD : un téléphone ne peut pas joindre cet ordinateur. Dans Sécurité Windows → Pare-feu et protection du réseau → Autoriser une application via le pare-feu, cochez Privé pour Agent HUD.",
+  "Off [glass]": "Désactivé",
+  "Regular [glass]": "Normal",
+  "Clear [glass]": "Transparent"
 }

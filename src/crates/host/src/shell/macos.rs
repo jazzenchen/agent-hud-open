@@ -134,7 +134,7 @@ pub(crate) fn see_through<'a>(
 /// its pixels carry (only a screenshot, composed again from the pixels,
 /// shows them see-through), so the window is told, as the HUD's is. With
 /// Clear glass on, where the system has Liquid Glass (macOS 26 and later),
-/// the clear glass goes behind the page. Answers whether the glass is there,
+/// the glass goes behind the page: the clear one, or the regular one. Answers whether the glass is there,
 /// so the page lays its ground's colour over it; without it the native
 /// ground carries the colour.
 pub(crate) fn window_ground(
@@ -142,6 +142,7 @@ pub(crate) fn window_ground(
     see_through: bool,
     dark: bool,
     clear: bool,
+    regular: bool,
 ) -> bool {
     // Glass only with Clear glass on; without it the window is simply
     // see-through, its ground as solid as the transparency leaves it.
@@ -158,7 +159,7 @@ pub(crate) fn window_ground(
         // this main-thread call; only its opacity and its glass change.
         let native = unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() };
         native.setOpaque(!see_through);
-        glass::set(native, glassed, dark, clear, marker);
+        glass::set(native, glassed, dark, !regular, marker);
         native.invalidateShadow();
     };
     if objc2::MainThreadMarker::new().is_some() {

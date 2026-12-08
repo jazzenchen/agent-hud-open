@@ -27,3 +27,13 @@ test("a screen's own earlier glass choice gives way to the one switch", () => {
   const restored = parseHUDConfigStore(JSON.parse(JSON.stringify(earlier)))!;
   assert.equal(getScreenHUDConfig(restored, screen).clearGlass, false);
 });
+
+test("a Mac's glass style is the clear one until chosen, and one for every screen", () => {
+  assert.equal(getScreenHUDConfig(saved, screen).glassStyle, "clear");
+  const regular = updateScreenHUDConfig(saved, screen.id, {
+    clearGlass: true,
+    glassStyle: "regular",
+  });
+  const restored = parseHUDConfigStore(JSON.parse(JSON.stringify(regular)))!;
+  assert.equal(getScreenHUDConfig(restored, second).glassStyle, "regular");
+});

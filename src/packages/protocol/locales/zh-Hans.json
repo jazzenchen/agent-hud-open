@@ -1837,5 +1837,8 @@
   "Older iPhone app? Show the full code": "手机应用是旧版？显示完整二维码",
   "Show the short code": "显示短码",
   "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "这个 Wi-Fi 被设成了公用网络，手机连不进这台电脑。在 Windows 设置 → 网络和 Internet → WLAN 里打开这个网络，选「专用网络」。",
-  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows 防火墙没有放行 Agent HUD，手机连不进这台电脑。在 Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙 里，给 Agent HUD 勾上「专用」。"
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows 防火墙没有放行 Agent HUD，手机连不进这台电脑。在 Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙 里，给 Agent HUD 勾上「专用」。",
+  "Off [glass]": "关",
+  "Regular [glass]": "常规",
+  "Clear [glass]": "通透"
 }

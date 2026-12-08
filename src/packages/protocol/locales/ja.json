@@ -1837,5 +1837,8 @@
   "Older iPhone app? Show the full code": "iPhone アプリが古い場合：完全なコードを表示",
   "Show the short code": "短いコードを表示",
   "This Wi-Fi is set as a public network, so a phone can’t reach this computer. In Windows Settings → Network & internet → Wi-Fi, open this network and choose Private network.": "この Wi-Fi はパブリック ネットワークに設定されているため、iPhone からこのコンピューターに接続できません。Windows の設定 → ネットワークとインターネット → Wi-Fi でこのネットワークを開き、「プライベート ネットワーク」を選んでください。",
-  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows ファイアウォールが Agent HUD を許可していないため、iPhone からこのコンピューターに接続できません。Windows セキュリティ → ファイアウォールとネットワーク保護 → ファイアウォールによるアプリケーションの許可 で、Agent HUD の「プライベート」にチェックを入れてください。"
+  "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows ファイアウォールが Agent HUD を許可していないため、iPhone からこのコンピューターに接続できません。Windows セキュリティ → ファイアウォールとネットワーク保護 → ファイアウォールによるアプリケーションの許可 で、Agent HUD の「プライベート」にチェックを入れてください。",
+  "Off [glass]": "オフ",
+  "Regular [glass]": "標準",
+  "Clear [glass]": "クリア"
 }

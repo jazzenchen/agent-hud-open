@@ -167,6 +167,7 @@ pub(crate) fn window_appearance(
     theme: String,
     transparency: Option<f64>,
     clear: Option<bool>,
+    style: Option<String>,
 ) -> Result<Ground, String> {
     if !matches!(
         window.label(),
@@ -180,12 +181,20 @@ pub(crate) fn window_appearance(
         return Err("A resolved light or dark appearance is required".into());
     }
     let transparency = window_transparency(window.label(), transparency);
+    // The glass's style on a Mac: the regular glass, or the clear one (the
+    // default). Windows has only Acrylic.
+    let regular = match style.as_deref() {
+        None | Some("clear") => false,
+        Some("regular") => true,
+        Some(_) => return Err("A glass style is regular or clear".into()),
+    };
     let laid = window.label() == "statistics"
         && crate::shell::window_ground(
             &window,
             transparency > 0.,
             theme == "dark",
             clear.unwrap_or(false),
+            regular,
         );
     // Where the page lays the colour, over glass or not, the native ground
     // is clear.

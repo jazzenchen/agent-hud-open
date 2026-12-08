@@ -27,6 +27,7 @@ const globalKeys = [
   // The glass switch, on trial under Settings → Experimental: one for every
   // screen while glass is tried through.
   "clearGlass",
+  "glassStyle",
 ] as const satisfies readonly (keyof HUDConfig)[];
 const oldSharedPanelKeys = [
   "sessionList",

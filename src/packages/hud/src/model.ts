@@ -96,10 +96,13 @@ export interface HUDConfig {
    * its ends, its rest bar), 0 to 1. A screen saved before it existed takes
    * the panel's. */
   dockTransparency: number;
-  /** Where the system has Liquid Glass (macOS 26): the clear glass, which
-   * lets more of the desktop through in light and dark, instead of the
-   * frosted one. */
+  /** Glass behind the see-through HUD pieces and Statistics window, where
+   * the system has it (Liquid Glass on macOS 26, Acrylic on Windows); off,
+   * they are plainly see-through. */
   clearGlass: boolean;
+  /** Which Liquid Glass a Mac lays: the regular one, frosted and darker, or
+   * the clear one, which lets more of the desktop through. */
+  glassStyle: "regular" | "clear";
   /** In the notch, the dock's ends join the notch, which widens to hold
    * them; apart, each stays a bubble of its own beside it. */
   mergesBubbles: boolean;

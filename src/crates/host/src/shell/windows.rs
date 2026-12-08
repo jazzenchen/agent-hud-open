@@ -52,6 +52,7 @@ pub(crate) fn window_ground(
     see_through: bool,
     dark: bool,
     glass: bool,
+    _regular: bool,
 ) -> bool {
     let theme = if dark {
         tauri::Theme::Dark
