@@ -362,18 +362,23 @@ html[data-see-through] .statistics-window {
   --statistics-ground: transparent;
   --statistics-bar: transparent;
 }
-/* Controls and the selected segment are tinted the same way as the cards,
-   never a solid box on the glass. The active tab is drawn on --background. */
+/* The cards carry the look themselves: light grey in light, dark grey in
+   dark, solid enough that ink reads over any desktop, clear glass or none.
+   Only the ground between them lets the desktop through. A thin white wash
+   (as before) turned a muddy grey over a dark desktop. Controls and the
+   selected segment are tinted the same way, never a solid box. The active
+   tab is drawn on --background. */
 html[data-see-through][data-theme="light"] .statistics-window {
-  --statistics-card: rgba(255, 255, 255, 0.3);
-  --statistics-selected: rgba(255, 255, 255, 0.55);
-  --statistics-control: rgba(255, 255, 255, 0.3);
-  --statistics-surface: rgba(255, 255, 255, 0.45);
-  --background: rgba(255, 255, 255, 0.55);
+  --statistics-card: rgba(242, 242, 247, 0.82);
+  --statistics-selected: rgba(255, 255, 255, 0.9);
+  --statistics-control: rgba(229, 229, 234, 0.82);
+  --statistics-surface: rgba(255, 255, 255, 0.6);
+  --background: rgba(255, 255, 255, 0.9);
 }
 html[data-see-through][data-theme="dark"] .statistics-window {
-  --statistics-control: rgba(255, 255, 255, 0.06);
-  --statistics-surface: rgba(255, 255, 255, 0.08);
+  --statistics-card: rgba(44, 44, 46, 0.72);
+  --statistics-control: rgba(58, 58, 60, 0.75);
+  --statistics-surface: rgba(58, 58, 60, 0.7);
 }
 /* With no glass behind them nothing evens out the desktop under the tabs,
    the filter chips and the list controls, so they stand on a plate of the
