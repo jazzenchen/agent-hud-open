@@ -8,8 +8,7 @@ import type { NativeHUDMonitor } from "./use-hud-geometry";
 /** The window's look: the Appearance setting, the system's while that says
  * System, or with Match screen on, the look of the screen the window is on.
  * The document is marked with it. A window whose ground follows its screen
- * (Statistics) always takes that screen's light or dark, and its
- * transparency: where the host can
+ * (Statistics) also takes that screen's transparency: where the host can
  * draw it, the native window becomes the ground and the document is marked
  * see-through ("clear"), so the page draws none of its own. Where the system
  * has Liquid Glass (and Clear glass is on) the mark is "glass": the glass is
@@ -71,10 +70,8 @@ export function useWindowTheme(
         hasNotch: false,
       })
     : null;
-  // Statistics takes its screen's light or dark with its transparency, so
-  // the glass and ground under it match the HUD on that screen.
   const appearance =
-    (lookFollowsScreen || groundFollowsScreen) && screenLook
+    lookFollowsScreen && screenLook
       ? screenLook.appearance
       : fallbackAppearance;
   const theme =
