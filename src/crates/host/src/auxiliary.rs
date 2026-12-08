@@ -173,7 +173,7 @@ pub(crate) fn show_statistics(app: &tauri::AppHandle) -> Result<(), String> {
             )
             .title(format!("{} — Statistics", app.package_info().name))
             // A wide dashboard that re-flows down to a narrow column.
-            .inner_size(1280.0, 820.0)
+            .inner_size(1080.0, 776.0)
             .min_inner_size(720.0, 560.0)
             .center();
             // Built hidden; shown below, on the screen under the pointer.
