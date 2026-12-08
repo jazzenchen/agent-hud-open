@@ -19,6 +19,24 @@ pub struct Way {
     pub switch: Option<&'static Switch>,
     /// It serves only the sessions Agent HUD started through it.
     pub own: bool,
+    /// Whether a session started this way asks before it acts.
+    pub asks: Asks,
+    /// It takes the person's own request alone: another agent's does not go
+    /// this way (a new Pi or OpenCode session is the person's to start).
+    pub person: bool,
+}
+
+/// Whether a session a way starts asks the person before it acts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Asks {
+    /// As the client's own settings say: the way carries no such choice.
+    Own,
+    /// As the permission level the start names: the person's choice, or
+    /// the client's own default (platform `SessionStarts::permission_levels`).
+    Told,
+    /// Always: the way has every request shown, whatever is set.
+    Always,
 }
 
 /// What a way is made of. Its id names the way in a receipt.
@@ -140,7 +158,17 @@ impl Way {
             oldest: None,
             switch: None,
             own: false,
+            asks: Asks::Own,
+            person: false,
         }
+    }
+    pub const fn for_the_person(mut self) -> Self {
+        self.person = true;
+        self
+    }
+    pub const fn asks(mut self, asks: Asks) -> Self {
+        self.asks = asks;
+        self
     }
     pub const fn on(mut self, os: &'static [Os]) -> Self {
         self.os = os;

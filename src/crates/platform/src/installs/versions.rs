@@ -54,7 +54,7 @@ pub fn version(program: &Path) -> Option<String> {
 
 // Comparing versions is the agents crate's, where a provider's channel
 // says the oldest one it needs: one comparison for both.
-pub use agent_hud_agents::provider::install::{older, version_numbers};
+pub use agent_hud_agents::brand::install::{older, version_numbers};
 
 fn run_version(program: &Path) -> Option<String> {
     use std::io::Read;

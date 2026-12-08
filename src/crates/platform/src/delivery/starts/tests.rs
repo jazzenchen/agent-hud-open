@@ -128,7 +128,13 @@ fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     assert!(receipt.handoff_pending);
     assert_eq!(
         fixture.fake.calls.lock().unwrap()[0],
-        vec!["--bg", "--", "Look at the failing test"]
+        vec![
+            "--permission-mode",
+            "default",
+            "--bg",
+            "--",
+            "Look at the failing test"
+        ]
     );
     // The receipt is on disk, so a relaunch finds the move it still owes.
     let relaunched = fixture.starts();
@@ -315,7 +321,7 @@ fn the_first_claude_task_with_no_project_trusts_the_task_folder() {
     assert!(root.join(REQUEST).is_dir());
     assert_eq!(
         fixture.fake.calls.lock().unwrap()[0],
-        vec!["--bg", "--", "Plan a trip"]
+        vec!["--permission-mode", "default", "--bg", "--", "Plan a trip"]
     );
     let after = settings(&fixture);
     assert_eq!(after["projects"][&key]["hasTrustDialogAccepted"], true);
@@ -414,12 +420,8 @@ fn settings_that_do_not_read_are_left_alone() {
 #[test]
 fn launch_trusts_the_task_folder_only_where_claude_code_is_set_up() {
     let fixture = StartFixture::new();
-    let key = fixture
-        .root
-        .join("tasks")
-        .join("claude")
-        .to_string_lossy()
-        .into_owned();
+    // As Claude Code looks it up: with forward slashes on Windows.
+    let key = super::claude_key(&fixture.root.join("tasks").join("claude"));
     fixture.starts().trust_task_folder().unwrap();
     assert_eq!(
         settings(&fixture)["projects"][&key]["hasTrustDialogAccepted"],
@@ -1062,6 +1064,7 @@ fn a_closed_client_starts_nothing_and_lists_no_models() {
         without_folder: true,
         app: "cli".into(),
         apps: Vec::new(),
+        permissions: Vec::new(),
     };
     assert!(matches!(
         starts.start_with(request, &[offer]),
@@ -1169,7 +1172,8 @@ mod link_test;
 
 /// With both Claude's command line and its desktop app, a start names
 /// where it runs: on the command line it keeps a named model and permission
-/// level and moves nowhere; in the app it can take neither, and moves.
+/// level and moves nowhere; in the app it keeps a permission level, which
+/// the app keeps when it takes the session in, but no model, and moves.
 #[test]
 fn a_claude_start_on_the_command_line_keeps_its_model_and_permission_level() {
     let fixture = StartFixture::new();
@@ -1192,8 +1196,25 @@ fn a_claude_start_on_the_command_line_keeps_its_model_and_permission_level() {
         .iter()
         .map(|l| l.id.as_str())
         .collect();
-    assert_eq!(levels, ["default", "acceptEdits", "plan"]);
-    assert!(!choices.apps[1].model_at_start && choices.apps[1].permissions.is_empty());
+    assert_eq!(
+        levels,
+        [
+            "default",
+            "acceptEdits",
+            "plan",
+            "auto",
+            "bypassPermissions"
+        ]
+    );
+    let unasked: Vec<_> = choices.apps[0]
+        .permissions
+        .iter()
+        .filter(|l| l.never_asks)
+        .map(|l| l.id.as_str())
+        .collect();
+    assert_eq!(unasked, ["auto", "bypassPermissions"]);
+    assert!(!choices.apps[1].model_at_start);
+    assert_eq!(choices.apps[1].permissions, choices.apps[0].permissions);
 
     let receipt = starts
         .start(StartRequest {
@@ -1217,10 +1238,26 @@ fn a_claude_start_on_the_command_line_keeps_its_model_and_permission_level() {
         ]
     );
 
-    // A level that asks for nothing is never taken, nor one in the app.
+    // In the app the job starts in the level: the app keeps the mode the
+    // session started in when it takes it in.
+    starts
+        .start(StartRequest {
+            permission: Some("default".into()),
+            app: Some(StartApp::Desktop),
+            ..without_project("44444444-4444-4444-8444-444444444444")
+        })
+        .unwrap();
+    let calls = fixture.fake.calls.lock().unwrap().clone();
+    let call = calls
+        .iter()
+        .rev()
+        .find(|call| call.iter().any(|a| a == "--bg"));
+    assert_eq!(call.unwrap()[..3], ["--permission-mode", "default", "--bg"]);
+
+    // A level the client does not offer is refused, on either way.
     for (permission, app) in [
-        ("bypassPermissions", StartApp::Cli),
-        ("plan", StartApp::Desktop),
+        ("dangerously-everything", StartApp::Cli),
+        ("dontAsk", StartApp::Desktop),
     ] {
         let request = StartRequest {
             permission: Some(permission.into()),
@@ -1266,4 +1303,30 @@ fn codex_permission_levels_are_its_own_presets() {
     assert_eq!(params["sandbox"], "read-only");
     let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("danger"));
     assert!(params.get("sandbox").is_none());
+}
+
+/// A start that names no level runs in the client's own default, one of the
+/// levels it offers: Claude Code's `default` (also when the desktop app
+/// takes the session in, which keeps the mode), Codex's daemon `auto` (on
+/// request, in the workspace), not Codex's app, which runs the first message
+/// in its own, nor an agent whose start carries no level. The default is
+/// what the person's picker preselects.
+#[test]
+fn a_start_that_names_no_level_runs_in_the_clients_own_default() {
+    let fixture = StartFixture::new();
+    let starts = fixture.starts();
+    let level = |provider, desktop| starts.default_level(provider, desktop);
+    assert_eq!(level(Provider::Claude, false).as_deref(), Some("default"));
+    assert_eq!(level(Provider::Claude, true).as_deref(), Some("default"));
+    let codex = crate::delivery::codex::MODEL_AT_START.then(|| "auto".to_owned());
+    assert_eq!(level(Provider::Codex, false), codex);
+    assert_eq!(level(Provider::Codex, true), None);
+    assert_eq!(level(Provider::DeepSeek, false), None);
+    for provider in [Provider::Claude, Provider::Codex] {
+        let levels = starts.permission_levels(provider, false);
+        let preselected = level(provider, false);
+        assert!(
+            preselected.is_none() || levels.iter().any(|l| Some(&l.id) == preselected.as_ref())
+        );
+    }
 }

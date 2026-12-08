@@ -38,9 +38,17 @@ export interface ClaudePluginStatus {
   found: boolean;
   installed: boolean;
   sessions: number;
+  /** Claude's plugin only: the version Claude has installed (null: none),
+   * the one this release brings, whether Claude's settings have it on
+   * (false: the person turned it off; null: not named, so off), and the
+   * one thing that would set it right (null: nothing). */
+  version?: string | null;
+  shipped?: string;
+  enabled?: boolean | null;
+  fix?: "install" | "update" | "enable" | null;
 }
 export type ClaudePluginService = (
-  action: "status" | "install" | "remove",
+  action: "status" | "install" | "remove" | "update" | "enable",
 ) => Promise<ClaudePluginStatus>;
 
 export const nativePlugin: ClaudePluginService = async (action) => {

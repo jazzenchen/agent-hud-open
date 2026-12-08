@@ -32,6 +32,7 @@ mod request;
 mod runs;
 mod start;
 mod trust;
+#[cfg(any(test, feature = "fixtures"))]
 pub(in crate::delivery) use trust::claude_key;
 mod workspaces;
 pub use antigravity_cli::installed_agy;
@@ -43,7 +44,7 @@ pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
 pub use offers::KeptRefusal;
-pub use request::{StartApp, StartOffer, StartReceipt, StartRequest};
+pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,12 +73,14 @@ pub struct StartConfig {
     pub environment: BTreeMap<String, String>,
 }
 impl StartConfig {
-    /// How a message reaches Codex's queue when no shared daemon runs: the
-    /// Codex this computer starts sessions with, in the environment it starts
-    /// them in.
+    /// How a message reaches Codex's queue when no shared daemon runs: a
+    /// Codex looked for at each use, the apps' own copies first
+    /// (`QueueRoute::programs`), in the environment it starts sessions in.
+    /// None when no Codex is here now.
     pub fn codex_queue(&self) -> Option<QueueRoute> {
+        self.codex()?;
         Some(QueueRoute {
-            executable: self.codex()?,
+            executable: self.codex_executable.clone(),
             environment: environment(self),
             applications: self.codex_applications(),
         })

@@ -26,6 +26,7 @@ import {
   type HUDNativePointer,
 } from "./scene/useHUDInteraction";
 import { useHUDLayout } from "./scene/useHUDLayout";
+import { useSceneConfig } from "./scene/useSceneConfig";
 import { usePanelCommand } from "./scene/usePanelCommand";
 import { useDomTyping } from "./scene/useDomTyping";
 import { useEditHold } from "./scene/useEditHold";
@@ -49,7 +50,6 @@ import { usePanelServices } from "./PanelContext";
 import type { HUDRect } from "./geometry";
 import { useHoverMachine } from "./hover";
 import {
-  defaultHUDConfig,
   HUD_METRICS,
   configuredVendors,
   type HUDConfig,
@@ -146,13 +146,10 @@ export function HUDScene({
   flights,
   guide,
 }: HUDSceneProps) {
-  const sourceConfig = useMemo(
-    () => ({ ...defaultHUDConfig, ...supplied }),
-    [supplied],
-  );
-  const config = useMemo(
-    () => ({ ...sourceConfig, ...dragPreview }),
-    [sourceConfig, dragPreview],
+  const { sourceConfig, config, movable } = useSceneConfig(
+    supplied,
+    dragPreview,
+    onDragStart,
   );
   const reduced = useReducedMotion();
   const reduceMotion = Boolean(
@@ -219,10 +216,10 @@ export function HUDScene({
     notchFrame,
     screen,
     scene,
-    onDragStart: onDragStart
+    onDragStart: movable
       ? (args: HUDDragStartArgs) => {
           endHold();
-          return onDragStart(args);
+          return movable(args);
         }
       : undefined,
     dragPreview,
@@ -522,7 +519,7 @@ export function HUDScene({
           <RestingStrip
             strip={strip}
             grab={grab}
-            draggable={Boolean(onDragStart)}
+            draggable={Boolean(movable)}
             dragVisual={dragVisual}
             considerDrag={considerDrag}
             suppressDragClick={suppressDragClick}
@@ -545,8 +542,6 @@ export function HUDScene({
               vendors={vendors}
               cardVisible={cardVisible}
               light={light}
-              fill={fill}
-              outline={outline}
               marginStyle={marginStyle}
               dragVisual={dragVisual}
               hovered={hovered}
@@ -578,8 +573,6 @@ export function HUDScene({
             showing={Boolean(endView)}
             dragging={dragging}
             light={light}
-            fill={fill}
-            outline={outline}
             reduceMotion={reduceMotion}
             nativePointer={nativePointer}
             scene={scene}

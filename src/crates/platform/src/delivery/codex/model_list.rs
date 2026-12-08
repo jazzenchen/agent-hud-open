@@ -13,15 +13,16 @@ pub(crate) fn thread_start(folder: &Path, request: &StartRequest) -> Value {
         params["model"] = json!(model);
     }
     // Codex's own presets (`/permissions`): read-only, or edits in the
-    // folder, each asking before anything more. Its full access is never
-    // offered (`SessionStarts::permission_levels`).
-    let sandbox = match request.permission.as_deref() {
-        Some("read-only") => Some("read-only"),
-        Some("auto") => Some("workspace-write"),
+    // folder, each asking before anything more; or full access, which asks
+    // for nothing (`SessionStarts::permission_levels`).
+    let chosen = match request.permission.as_deref() {
+        Some("read-only") => Some(("on-request", "read-only")),
+        Some("auto") => Some(("on-request", "workspace-write")),
+        Some("full-access") => Some(("never", "danger-full-access")),
         _ => None,
     };
-    if let Some(sandbox) = sandbox {
-        params["approvalPolicy"] = json!("on-request");
+    if let Some((approval, sandbox)) = chosen {
+        params["approvalPolicy"] = json!(approval);
         params["sandbox"] = json!(sandbox);
     }
     params

@@ -5,9 +5,11 @@
 use super::{
     helper::{Helper, Launch},
     wire::{Event, Order, Outcome, PROTOCOL},
-    AcpError, ChoiceKind, PermissionAsk, PermissionChoice, TurnEnd,
+    AcpError, TurnEnd,
 };
-use serde_json::json;
+#[path = "fake_cards.rs"]
+mod cards;
+use cards::question;
 use std::{
     collections::HashMap,
     io::{pipe, BufRead, BufReader, PipeWriter, Write},
@@ -191,6 +193,15 @@ impl Fake {
                     tell(Event::Reply { id, outcome });
                     continue;
                 }
+                // A second prompt: taken, and the turn runs on.
+                Order::Steer { id, session, .. } => {
+                    self.note(format!("steer {session}"));
+                    tell(Event::Reply {
+                        id,
+                        outcome: Outcome::Ok(None),
+                    });
+                    continue;
+                }
                 Order::Cancel { client, session } => {
                     self.note(format!("cancel {session}"));
                     let asked = asking
@@ -237,8 +248,14 @@ impl Fake {
                     command,
                     session,
                     text,
+                    options,
                     ..
-                } => (id, command.client, Some(session), text),
+                } => {
+                    for option in options {
+                        self.note(format!("set {} {}", option.id, option.value));
+                    }
+                    (id, command.client, Some(session), text)
+                }
             };
             let stall = || {
                 let stalls = self.stalls.lock().unwrap();
@@ -306,25 +323,5 @@ fn turn(client: &str, session: &str, running: bool) -> Event {
         client: client.into(),
         session: session.into(),
         running,
-    }
-}
-
-fn question(session: &str) -> PermissionAsk {
-    let choice = |id: &str, name: &str, kind| PermissionChoice {
-        id: id.into(),
-        name: name.into(),
-        kind,
-    };
-    PermissionAsk {
-        client: "kimi".into(),
-        session: session.into(),
-        title: "Run ls".into(),
-        kind: Some("execute".into()),
-        input: json!({ "command": "ls" }),
-        options: vec![
-            choice("allow_once", "Allow", ChoiceKind::AllowOnce),
-            choice("reject_once", "Reject", ChoiceKind::RejectOnce),
-        ],
-        call: None,
     }
 }

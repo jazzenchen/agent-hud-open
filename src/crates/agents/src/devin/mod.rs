@@ -3,6 +3,7 @@
 //! `sessions.db`, read the same hooks and cache the same account status, so
 //! they are one agent whose sessions say which client drives them.
 pub mod account;
+pub mod brand;
 mod hooks;
 pub mod process;
 pub mod transcript;

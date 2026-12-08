@@ -65,16 +65,6 @@ pub(crate) struct AgentMessages {
 }
 
 impl AgentMessages {
-    /// How things stand with `client`'s ACP server, where Agent HUD drives
-    /// one for it, for Settings.
-    pub(crate) fn acp_status(
-        &self,
-        client: &str,
-    ) -> Option<agent_hud_runtime::delivery::acp::AcpStatus> {
-        let provider = agent_hud_runtime::delivery::Provider::parse(client)?;
-        self.clients.acp_status(provider)
-    }
-
     /// Agent messages over the product's senders, else the host's own in
     /// `data` (the app's data folder; the demo's own folder in the demo),
     /// which put the permission requests of what they drive over ACP to the

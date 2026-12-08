@@ -91,27 +91,13 @@ pub fn compose(
     if form == PromptForm::Own {
         return text.to_owned();
     }
-    let title = from
-        .title
-        .as_deref()
-        .map(|title| {
-            title
-                .chars()
-                .map(|c| match c {
-                    '\n' | '\r' => ' ',
-                    ']' => ')',
-                    '[' => '(',
-                    c => c,
-                })
-                .take(60)
-                .collect::<String>()
-        })
-        .filter(|title| !title.trim().is_empty())
-        .map(|title| format!(" · {}", title.trim()))
-        .unwrap_or_default();
+    // The sender's agent alone names it. Its session's title is not carried:
+    // a title is often the opening of the sender's own prompt, and a
+    // recipient that read it in this line took it for an instruction to
+    // itself (Windows test, 2026-12-06; owner, 2026-12-06).
+    let title = "";
     let tool = reply_tool(language, to_client);
     let sender = client(&from.client);
-    // The title last: it is the sender's text, and may hold braces.
     let label = match reply_to {
         None => tr_in(language, "[Agent HUD · from {{client}}{{title}} · {{id}}]"),
         Some(_) => tr_in(
@@ -168,7 +154,7 @@ pub fn compose(
 pub fn off(language: Language) -> String {
     tr_in(
         language,
-        "Agent messages are off; the user can turn them on in Settings → Agents.",
+        "Agent messages are off; the user can turn them on in Settings → Messages.",
     )
 }
 /// Why another agent's message does not go to `client`: its own switch,
@@ -177,7 +163,7 @@ pub fn agents_off(language: Language, client: &str) -> String {
     fill(
         &tr_in(
             language,
-            "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Agents → Messages.",
+            "Messages from other agents to {{client}} are off; the user can turn them on in Settings → Messages.",
         ),
         &[("client", &client_name(client))],
     )
@@ -267,7 +253,7 @@ pub fn client_off(language: Language, which: &str) -> String {
     fill(
         &tr_in(
             language,
-            "{{client}} is turned off in Agent HUD (Settings → Agents).",
+            "{{client}} is turned off in Agent HUD (Settings → Messages).",
         ),
         &[("client", &client(which))],
     )
@@ -292,5 +278,5 @@ pub fn folder(language: Language, folder: &str, folders: &[String]) -> String {
 /// Harness has no command line that starts a session: Agent HUD's plugin in
 /// a running Harness does it.
 pub fn deepseek_cannot_start(language: Language) -> String {
-    tr_in(language, "Agent HUD cannot start a DeepSeek Harness session now: install Agent HUD's DeepSeek Harness plugin in Settings → Agents, and open DeepSeek Harness.")
+    tr_in(language, "Agent HUD cannot start a DeepSeek Harness session now: install Agent HUD's DeepSeek Harness plugin in Settings → Messages, and open DeepSeek Harness.")
 }

@@ -26,8 +26,16 @@ use std::{
 type Unshown = Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>;
 
 /// What the agent wrote since its last tool call in each session a turn of
-/// Agent HUD's runs in.
-type Said = Arc<Mutex<HashMap<String, String>>>;
+/// Agent HUD's runs in, with how many prompts there have not ended. A second
+/// prompt goes on in the turn of the first (`steer`), which ends at once:
+/// what was written is kept until the last of them ends.
+type Said = Arc<Mutex<HashMap<String, Kept>>>;
+
+#[derive(Default)]
+struct Kept {
+    prompts: usize,
+    words: String,
+}
 
 /// How much of what an agent wrote is kept: its end.
 const SAID: usize = 2_000;
@@ -143,7 +151,7 @@ fn shown(unshown: &Unshown, session: &str) {
 /// runs there: its words are added, and anything else it does begins anew.
 fn note(said: &Said, session: &str, update: &schema::SessionUpdate) {
     let mut said = lock(said);
-    let Some(kept) = said.get_mut(session) else {
+    let Some(Kept { words: kept, .. }) = said.get_mut(session) else {
         return;
     };
     match update {
@@ -162,9 +170,7 @@ fn note(said: &Said, session: &str, update: &schema::SessionUpdate) {
 
 /// How a turn ended, by the answer to its prompt and what the agent wrote.
 fn end(answer: Result<schema::PromptResponse, Error>, said: &Said, session: &str) -> TurnEnd {
-    let words = lock(said)
-        .remove(session)
-        .filter(|words| !words.trim().is_empty());
+    let words = said_last(said, session).filter(|words| !words.trim().is_empty());
     match answer {
         Ok(answer) => TurnEnd {
             stop: wire_name(&answer.stop_reason),
@@ -176,6 +182,18 @@ fn end(answer: Result<schema::PromptResponse, Error>, said: &Said, session: &str
             error: Some(error.to_string()),
             words,
         },
+    }
+}
+
+/// What the agent wrote in `session`, as a prompt there ends; it is
+/// forgotten once none is left.
+fn said_last(said: &Said, session: &str) -> Option<String> {
+    let mut said = lock(said);
+    let kept = said.get_mut(session)?;
+    kept.prompts = kept.prompts.saturating_sub(1);
+    match kept.prompts {
+        0 => said.remove(session).map(|kept| kept.words),
+        _ => Some(kept.words.clone()),
     }
 }
 
@@ -266,7 +284,10 @@ impl turns::Peer for Peer {
         // not from before that: a history replayed meanwhile is no turn.
         let (show, shown) = oneshot::channel();
         lock(&self.unshown).insert(session.to_owned(), show);
-        lock(&self.said).insert(session.to_owned(), String::new());
+        lock(&self.said)
+            .entry(session.to_owned())
+            .or_default()
+            .prompts += 1;
         let (said, name) = (self.said.clone(), session.to_owned());
         let prompt = schema::PromptRequest::new(session.to_owned(), vec![text.into()]);
         // Kept until it ends: dropped, it would cancel the prompt.
@@ -277,7 +298,7 @@ impl turns::Peer for Peer {
         let unshown = lock(&self.unshown).remove(session).is_some();
         match answer {
             Either::Left((Err(error), _)) if unshown => {
-                lock(&said).remove(&name);
+                said_last(&said, &name);
                 Err(error)
             }
             Either::Left((answer, _)) => Ok(future::ready(end(answer, &said, &name)).boxed()),

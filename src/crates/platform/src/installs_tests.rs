@@ -284,6 +284,7 @@ fn an_old_version_and_a_signed_out_client_are_reminded_of() {
         written: None,
         elsewhere: None,
         elsewhere_source: None,
+        also: Vec::new(),
     };
     let mut install = found("zz-client", Some("1.5.21"));
     reminders::remind(&mut install, "zzold", true);

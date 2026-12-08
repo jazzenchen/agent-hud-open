@@ -40,6 +40,7 @@ mod transport;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod transport;
+pub use agent_hud_agents::hooks::{asks_again, setup_step};
 pub use agent_hud_agents::windows_hook_handler;
 use callback::wait_for_answer;
 
@@ -130,6 +131,11 @@ impl Hooks {
     /// changed.
     pub fn set_opted_in(&mut self, sources: Vec<String>) -> Result<(), String> {
         self.clients.set_opted_in(sources)
+    }
+    /// Brings one client's hooks up to this copy when the user asks, the
+    /// ones its client keeps until they are reviewed included.
+    pub fn update_client(&mut self, source: &str) -> Result<(), String> {
+        self.clients.update(source)
     }
     pub fn status(&self, desired: bool) -> serde_json::Value {
         self.clients.status(self.is_listening(), desired)

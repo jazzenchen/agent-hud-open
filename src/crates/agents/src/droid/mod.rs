@@ -5,6 +5,7 @@
 //! docs.factory.com, not yet from a machine that runs it: every OS's entry
 //! is unverified.
 pub mod account;
+pub mod brand;
 mod hooks;
 mod rules;
 pub mod transcript;

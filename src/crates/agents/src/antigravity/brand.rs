@@ -17,7 +17,7 @@
 //! Messages from other agents have a switch of Antigravity's own, since
 //! Google's answer is about one person using it interactively.
 use crate::brand::{
-    Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
+    Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
 };
 use crate::l10n::tr;
 use crate::{Discovery, Location};
@@ -30,7 +30,7 @@ pub static LANGUAGE_SERVER: Switch = Switch {
     id: "antigravity.languageServer",
     name: || tr!("Use Antigravity's local language server"),
     line: || {
-        tr!("Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps.")
+        tr!("Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.")
     },
     source: Some(ANSWER),
 };
@@ -46,19 +46,25 @@ pub static AGENTS: Switch = Switch {
 };
 
 /// `agy acp`: sessions Agent HUD starts with it, messages to them, their
-/// permission requests, and stopping their turn. A server older than the
-/// oldest measured is refused.
+/// permission requests, stopping their turn, and a message into their turn
+/// in progress: a second prompt, which the server takes while a turn runs.
+/// It ends the first prompt at once and goes on to the second when the
+/// answer it is writing is done; it does not cut that answer short (macOS,
+/// agy 1.5.25, 2026-12-06, through Agent HUD's helper). A server older than
+/// the oldest measured is refused.
 static ACP: Way = Way::new(
     Means::Acp,
-    &[TurnEnd, Idle, Start, Answer, Stop, StartModel],
+    &[TurnEnd, Idle, Start, Steer, Answer, Stop, StartModel],
 )
 .from_version(super::acp::OLDEST)
-.own_sessions();
+.own_sessions()
+.asks(Asks::Always);
 /// The language server: every session its apps have, a new one, its model
-/// with each message, its requests, and stopping a turn.
+/// with each message, a message into a turn in progress, its requests, and
+/// stopping a turn.
 static SERVICE: Way = Way::new(
     Means::LanguageServer,
-    &[TurnEnd, Idle, Start, Answer, Stop, Model, StartModel],
+    &[TurnEnd, Idle, Start, Steer, Answer, Stop, Model, StartModel],
 )
 .behind(&LANGUAGE_SERVER);
 /// A run of `agy`, where its server cannot be used: a new session of one

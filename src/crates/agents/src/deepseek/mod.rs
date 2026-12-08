@@ -1,6 +1,7 @@
 //! DeepSeek.
 pub mod account;
 mod balance;
+pub mod brand;
 mod hooks;
 mod platform;
 pub mod routes;

@@ -9,6 +9,8 @@ import { blockRows, quotaRowKey, vendorKey, type HUDConfig } from "../model";
 import { pickedAgents } from "../resting-agents";
 import { SourceProviderBlock } from "./QuotaSection";
 import { SourceBalances } from "./SourceBalances";
+import { apiLines } from "../api-lines";
+import { SourceApiLines } from "./SourceApiLines";
 import { blockLines, COMPACT_LEAST } from "./block-lines";
 import {
   card,
@@ -163,47 +165,60 @@ export function usePanelBlocks({
       picked.has(vendorKey(vendor)) &&
       !config.panelLayout.blocks?.[vendor]?.hidden,
   );
+  // The API blocks on show, each vendor's with its layout: an agent names
+  // an API whose account is drawn there and shows the rest itself.
+  const apiVendors = [...new Set(billing.map((account) => account.vendor))];
+  const shownApis = new Map(
+    apiVendors
+      .filter(
+        (vendor) =>
+          picked.has(vendorKey(vendor)) &&
+          !config.panelLayout.blocks?.[`api:${vendor}`]?.hidden,
+      )
+      .map((vendor) => [vendor, config.panelLayout.blocks?.[`api:${vendor}`]]),
+  );
   const blocks = inPanelOrder<{ key: string; content: ReactNode }>(
     [
       ...vendorNames.map((vendor) => ({
         key: vendor,
         content: (
-          <SourceProviderBlock
-            vendor={vendor}
-            rows={blockRows(
-              rowsByVendor.get(vendor) ?? [],
-              config.panelLayout.blocks?.[vendor],
-            ).map((row) => ({ ...row, key: quotaRowKey(row) }))}
-            layout={config.panelLayout.blocks?.[vendor]}
-            snapshot={snapshot}
-            active={active}
-            now={Date.parse(snapshot.generatedAt)}
+          <>
+            <SourceProviderBlock
+              vendor={vendor}
+              rows={blockRows(
+                rowsByVendor.get(vendor) ?? [],
+                config.panelLayout.blocks?.[vendor],
+              ).map((row) => ({ ...row, key: quotaRowKey(row) }))}
+              layout={config.panelLayout.blocks?.[vendor]}
+              snapshot={snapshot}
+              active={active}
+              now={Date.parse(snapshot.generatedAt)}
+              light={light}
+              Logo={Logo}
+              showReset={config.resetCountdown}
+              accountInfo={snapshot.accounts}
+              onStats={onStats}
+            />
+            <SourceApiLines
+              lines={apiLines(snapshot, vendor, shownApis)}
+              light={light}
+              Logo={Logo}
+            />
+          </>
+        ),
+      })),
+      ...[...shownApis.keys()].map((vendor) => ({
+        key: `api:${vendor}`,
+        content: (
+          <SourceBalances
+            billing={billing.filter((account) => account.vendor === vendor)}
+            layout={config.panelLayout.blocks?.[`api:${vendor}`]}
             light={light}
             Logo={Logo}
-            showReset={config.resetCountdown}
-            accountInfo={snapshot.accounts}
             onStats={onStats}
           />
         ),
       })),
-      ...[...new Set(billing.map((account) => account.vendor))]
-        .filter(
-          (vendor) =>
-            picked.has(vendorKey(vendor)) &&
-            !config.panelLayout.blocks?.[`api:${vendor}`]?.hidden,
-        )
-        .map((vendor) => ({
-          key: `api:${vendor}`,
-          content: (
-            <SourceBalances
-              billing={billing.filter((account) => account.vendor === vendor)}
-              layout={config.panelLayout.blocks?.[`api:${vendor}`]}
-              light={light}
-              Logo={Logo}
-              onStats={onStats}
-            />
-          ),
-        })),
       ...(config.panelOrder ?? [])
         .filter((key) => custom[key] && custom[key].hidden !== true)
         .map((key) => ({ key, content: customAt(key) })),

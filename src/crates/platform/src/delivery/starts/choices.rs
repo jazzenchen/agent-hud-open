@@ -9,10 +9,15 @@ use crate::delivery::models;
 /// One permission level a client offers a new session, by the client's own
 /// name for it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PermissionLevel {
     pub id: String,
     /// What the client's own picker calls it.
     pub name: String,
+    /// A level that asks for nothing: listed last, never preselected, and
+    /// shown with a line saying so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub never_asks: bool,
 }
 
 /// What one way of starting a client (`StartApp`) takes.
@@ -24,6 +29,10 @@ pub struct AppChoices {
     pub reasoning_effort_at_start: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<PermissionLevel>,
+    /// The level the client itself starts a session in, one of
+    /// `permissions`: preselected, and the one a start that names none gets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_permission: Option<String>,
 }
 
 /// What a person may choose for one client: for each way it starts, and for
@@ -76,6 +85,16 @@ impl SessionStarts {
     /// where the client has it, else the client's usual way.
     pub(super) fn runs_in_desktop(&self, request: &StartRequest) -> Result<bool> {
         let usual = self.desktop(request.provider);
+        // Codex with one engine chosen alone: the choice decides, before
+        // the usual app does (`codex_chosen`).
+        if request.provider == Provider::Codex {
+            let pinned = super::super::codex_chosen::pinned();
+            if let Some(decided) =
+                super::super::codex_chosen::start_in_desktop(pinned, request.app, usual)
+            {
+                return decided;
+            }
+        }
         match request.app {
             None => Ok(usual),
             Some(app) if (app == StartApp::Desktop) == usual => Ok(usual),
@@ -99,7 +118,8 @@ impl SessionStarts {
         match provider {
             Provider::Codex => codex::MODEL_AT_START && !desktop,
             Provider::Claude => !desktop,
-            Provider::Antigravity | Provider::DeepSeek => true,
+            Provider::Antigravity => true,
+            Provider::DeepSeek => !crate::delivery::deepseek::no_session_selector(),
             // Its ACP server takes a model before the first prompt; over KAP
             // it starts in its own.
             Provider::Kimi => self.kap_drives(provider).is_none() && provider.over_acp(),
@@ -110,42 +130,83 @@ impl SessionStarts {
     /// independent thinking level.
     pub fn effort_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
         match provider {
-            Provider::DeepSeek => true,
-            Provider::Codex | Provider::Kimi => self.model_at_start_in(provider, desktop),
+            Provider::Codex | Provider::Kimi | Provider::DeepSeek => {
+                self.model_at_start_in(provider, desktop)
+            }
             _ => false,
         }
     }
     /// The permission levels a new session of `provider` started this way
     /// may name, by the client's own names. Claude Code's `--permission-mode`
-    /// holds for its background job, and only while it stays one: the
-    /// desktop app runs a session it takes in in its own. Codex's shared
+    /// holds for its background job and after the desktop app takes the
+    /// session in: the app keeps the mode the session recorded (tried with
+    /// Claude Code 2.1.335 and the app on 2026-12-06: a job started in
+    /// `default` ran its turn in the app in `default`, one started with no
+    /// mode ran there in `auto`, Claude Code's own default). Codex's shared
     /// daemon takes an approval policy and sandbox with `thread/start`; its
     /// desktop app runs the first message in the app's own. Kimi Code's ACP
-    /// server takes a mode before the first prompt. Levels that ask for
-    /// nothing (Claude's bypass and auto, Codex's full access, Kimi's YOLO)
-    /// are not offered.
+    /// server takes a mode before the first prompt, and so does `agy acp`
+    /// (`default`, `accept-edits`, `plan`; it turns down any other, YOLO
+    /// too). Each client's levels that ask for nothing come last, marked
+    /// (Claude's auto and bypass, Codex's full access, Kimi's YOLO): the
+    /// person's to choose, never preselected (owner, 2026-12-07).
     pub fn permission_levels(&self, provider: Provider, desktop: bool) -> Vec<PermissionLevel> {
         let level = |id: &str, name: &str| PermissionLevel {
             id: id.into(),
             name: name.into(),
+            never_asks: false,
+        };
+        let unasked = |id: &str, name: &str| PermissionLevel {
+            never_asks: true,
+            ..level(id, name)
         };
         match provider {
-            Provider::Claude if !desktop => vec![
+            Provider::Claude => vec![
                 level("default", "Ask before edits"),
                 level("acceptEdits", "Accept edits"),
                 level("plan", "Plan mode"),
+                unasked("auto", "Auto mode"),
+                unasked("bypassPermissions", "Bypass permissions"),
             ],
-            Provider::Codex if !desktop && codex::MODEL_AT_START => {
-                vec![level("read-only", "Read Only"), level("auto", "Auto")]
-            }
+            Provider::Codex if !desktop && codex::MODEL_AT_START => vec![
+                level("read-only", "Read Only"),
+                level("auto", "Auto"),
+                unasked("full-access", "Full Access"),
+            ],
             // Kimi Code's modes over ACP; YOLO approves everything.
             Provider::Kimi if self.kap_drives(provider).is_none() && provider.over_acp() => vec![
                 level("default", "Default"),
                 level("plan", "Plan"),
                 level("auto", "Auto"),
+                unasked("yolo", "YOLO"),
             ],
+            Provider::Antigravity
+                if self.agy_starts() && self.starts_over_acp(Provider::Antigravity) =>
+            {
+                vec![
+                    level("default", "Default"),
+                    level("accept-edits", "Accept edits"),
+                    level("plan", "Plan"),
+                ]
+            }
             _ => Vec::new(),
         }
+    }
+    /// The level a new session of `provider` started this way runs in when
+    /// the client is left to itself: its own default, one of
+    /// `permission_levels`. A start that names none gets it, so the session
+    /// runs as the person would see it preselected. None where no level is
+    /// offered; the client's own settings hold then.
+    pub fn default_level(&self, provider: Provider, desktop: bool) -> Option<String> {
+        let own = match provider {
+            // Codex's own: on request, in the workspace.
+            Provider::Codex => "auto",
+            _ => "default",
+        };
+        self.permission_levels(provider, desktop)
+            .into_iter()
+            .find(|level| level.id == own)
+            .map(|level| level.id)
     }
     /// What a person may choose for `provider`: `offer` is what it offers
     /// them now (none where they may start none), `per_message` whether
@@ -179,6 +240,7 @@ impl SessionStarts {
                     model_at_start: self.model_at_start_in(provider, desktop),
                     reasoning_effort_at_start: self.effort_at_start_in(provider, desktop),
                     permissions: self.permission_levels(provider, desktop),
+                    default_permission: self.default_level(provider, desktop),
                 }
             })
             .collect();

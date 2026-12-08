@@ -46,8 +46,7 @@ pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
 pub use open::{open_cached_session, CachedOpen};
 pub use routes::{
-    agent_rows, brand_fittings, brand_rows, install_record as client_installs,
-    notice_detail as agent_route_notice_detail, program_detail as agent_route_program_detail,
+    brand_fittings, brand_rows, codex_command_line, install_record as client_installs,
 };
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,
@@ -105,7 +104,7 @@ impl Runtime {
             .observe_local_clients()?;
         core.set_platform(platform.name());
         // Before anything looks for a client: the paths written in Settings.
-        agent_hud_platform::provider_rows::declare_versions();
+        agent_hud_platform::brand::declare_versions();
         agent_hud_platform::installs::set_program_paths(core.program_paths());
         agent_hud_platform::installs::set_application_paths(core.application_paths());
         core.set_provider_discovery(platform.discover_providers());

@@ -130,13 +130,24 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
     return model;
   };
   /**
-   * Whether a session-only selector can exist before a session is made. This
-   * is a host-interface check, separate from checking the live model catalog:
-   * `resolveAgent` and `agents.get` are the two known DSH entry points, and
-   * neither requires an existing same-model session.
+   * Whether a session's model can be chosen once it is made: known before a
+   * session is made, so a start that names a model never leaves an empty
+   * session behind. Two selectors exist. The agent's own `model.select`
+   * (Harness 0.2.2-alpha.2 on), reached through `resolveAgent` or
+   * `agents.get`, touches nothing else. The controller's `selectModel` (every
+   * 0.2 build, the only one in 0.2.1) also saves the choice as the model new
+   * sessions start in, so `choose` puts the one before back; Harness saves
+   * defaults one after another, so the one put back is the one that stays.
    */
+  // A Harness whose sessions turned out to have neither (no `selectModel`,
+  // and the agent's `model.select` missing): known only once a session was
+  // made for it, and remembered while this Harness runs, so that no second
+  // empty session is made.
+  let selectorMissing = false;
   const hasSessionSelector = () => {
     const controller = service("sessionController");
+    if (typeof controller?.selectModel === "function") return true;
+    if (selectorMissing) return false;
     return (
       typeof controller?.resolveAgent === "function" ||
       typeof service("agents")?.get === "function"
@@ -155,9 +166,11 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
   };
   const selectSession = async (sessionId, chosen) => {
     const agent = await resolveAgent(sessionId);
-    if (typeof agent?.model?.select !== "function")
-      throw new Error("This DeepSeek Harness exposes no session-only model selector");
-    agent.model.select(chosen);
+    if (typeof agent?.model?.select === "function") return agent.model.select(chosen);
+    if (typeof service("sessionController")?.selectModel === "function")
+      return choose(sessionId, chosen);
+    selectorMissing = true;
+    throw new Error("This DeepSeek Harness exposes no session-only model selector");
   };
   /**
    * Switches `sessionId` to `model` before the app's words go in. Harness
@@ -186,9 +199,10 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
   };
 
   // ---- Words the app leaves for a session ----
-  const steer = steerer({ service, write, now, quietly, roots, waiting });
+  const { steer, stop } = steerer({ service, write, now, quietly, roots, waiting });
   const submit = (sessionId, file, prompt) => {
     if (prompt.mode === "steer") return steer(sessionId, file, prompt);
+    if (prompt.mode === "stop") return stop(sessionId, file, prompt);
     const controller = service("sessionController");
     if (typeof controller?.prompt !== "function") return;
     const takenAt = now();

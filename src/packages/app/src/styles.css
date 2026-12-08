@@ -2,6 +2,9 @@
    app's windows use. A product built on the app imports this one. */
 @import "@agent-hud/ui/global.css";
 @import "./settings/settings.css";
+/* The agent pages' own: rows, handles, dialogs and the dimmed off state.
+   It was loaded by the earlier Agents page, gone since. */
+@import "./settings/agents/agents.css";
 @source "../../hud/src";
 @source ".";
 

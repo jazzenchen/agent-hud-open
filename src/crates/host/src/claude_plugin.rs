@@ -6,7 +6,7 @@
 //! channel it shares with the app and the HUD's answers live in
 //! `agent_hud_runtime::claude_plugin`.
 use agent_hud_runtime::claude_plugin::{self as plugin, ClaudeChannel, ClaudeReplies};
-use agent_hud_runtime::l10n::{self, Language};
+use agent_hud_runtime::l10n::{self, tr, Language};
 use agent_hud_runtime::replies::SessionReplies;
 use serde_json::{json, Value};
 use std::{
@@ -15,6 +15,9 @@ use std::{
     time::{Duration, SystemTime},
 };
 use tauri::Manager;
+#[path = "claude_plugin/actions.rs"]
+mod actions;
+pub(crate) use actions::{act, standing};
 
 /// Claude Code fetches nothing to install a local plugin, but may take a while.
 const COMMAND_TIME: Duration = Duration::from_secs(60);
@@ -67,11 +70,29 @@ fn status(
     claude_config: &Path,
 ) -> Value {
     let installed = plugin::installed(claude_config);
+    let ours = installed && plugin::installed_from(claude_config, folder);
+    let (version, files) = plugin::installed_version(claude_config).unzip();
+    let enabled = plugin::enabled(claude_config);
+    // What the person's one button does: bring the plugin up to this
+    // build's, or turn it on, which nothing else does once they turned it
+    // off. None while all is in order (owner, 2026-12-06).
+    let behind = version.as_deref() != Some(plugin::PLUGIN_VERSION) || files == Some(false);
+    let fix = match (executable.is_some(), installed) {
+        (false, _) => None,
+        (true, false) => Some("install"),
+        (true, true) if !ours || behind => Some("update"),
+        (true, true) if enabled != Some(true) => Some("enable"),
+        _ => None,
+    };
     json!({
         "found": executable.is_some(),
         "installed": installed,
-        "elsewhere": installed && !plugin::installed_from(claude_config, folder),
+        "elsewhere": installed && !ours,
         "sessions": channel.loaded(SystemTime::now()).len(),
+        "version": version,
+        "shipped": plugin::PLUGIN_VERSION,
+        "enabled": enabled,
+        "fix": fix,
     })
 }
 
@@ -193,7 +214,7 @@ pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
     let config = plugin::claude_config_directory(&home);
     if plugin::installed_from(&config, &state.folder) {
         state.channel.prepare_plugin(&state.folder)?;
-        return Ok(false);
+        return enable(executable.as_deref(), &config, &home);
     }
     install(
         &state.channel,
@@ -203,6 +224,23 @@ pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
         &home,
     )
     .map(|()| true)
+}
+
+/// Has Claude Code turn the installed plugin on where its settings do not
+/// name it, as after an upgrade from a version that kept it off (Linux,
+/// 12-06): it was in place and never loaded. One the person turned off
+/// stays off, and the check says so. Whether it was turned on now.
+fn enable(executable: Option<&Path>, config: &Path, home: &Path) -> Result<bool, String> {
+    match plugin::enabled(config) {
+        Some(true) => Ok(false),
+        Some(false) => Err(tr!("Claude Code has Agent HUD's plugin turned off, so messages to Claude Code sessions do not arrive. Turn it on in Claude Code's plugins.")),
+        None => {
+            let executable = executable.ok_or("Claude Code's command line is not installed")?;
+            let arguments = plugin::enable_arguments();
+            super::client_cli::run_client(executable, &arguments, home, COMMAND_TIME)?;
+            Ok(true)
+        }
+    }
 }
 
 /// Forgets every check-in and word left, then has Claude Code remove the
@@ -241,34 +279,13 @@ pub async fn native_claude_plugin(
         return Err("The Claude Code plugin is set up in Settings".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<ClaudePlugin>();
-        let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
-        let home = agent_hud_runtime::home_directory()?;
-        let program = super::client_cli::program("claudeCode");
-        let executable = program.as_ref().map(|program| program.path.clone());
-        let config = plugin::claude_config_directory(&home);
-        match action.as_str() {
-            "status" => {}
-            "install" => install(
-                &state.channel,
-                &state.folder,
-                executable.as_deref(),
-                &config,
-                &home,
-            )?,
-            "remove" => remove(&state.channel, executable.as_deref(), &config, &home)?,
-            _ => return Err("Unknown plugin action".into()),
+        let answer = act(&app, &action);
+        // The check's notice follows what the button changed, without
+        // Check again.
+        if action != "status" {
+            super::launch_check::run(&app);
         }
-        let mut answer = status(
-            &state.channel,
-            &state.folder,
-            executable.as_deref(),
-            &config,
-        );
-        // Where the Claude Code it runs came from: "app" for the copy the
-        // Claude desktop app carries, when no other is installed.
-        answer["source"] = json!(program.map(|program| program.source));
-        Ok(answer)
+        answer
     })
     .await
     .map_err(|e| e.to_string())?
@@ -387,6 +404,16 @@ mod tests {
         ]
     }
 
+    /// What the tests below compare: the status as it was before the
+    /// plugin's version and switch joined it.
+    fn basic(status: Value) -> Value {
+        let keys = ["found", "installed", "elsewhere", "sessions"];
+        let kept = keys
+            .iter()
+            .map(|key| (key.to_string(), status[key].clone()));
+        Value::Object(kept.collect())
+    }
+
     #[test]
     fn install_and_remove_go_through_claude_code_and_status_follows() {
         let temp = tempfile::tempdir().unwrap();
@@ -397,7 +424,7 @@ mod tests {
         let claude = fake_claude(root, &config);
 
         assert_eq!(
-            status(&channel, &folder, None, &config),
+            basic(status(&channel, &folder, None, &config)),
             json!({"found":false,"installed":false,"elsewhere":false,"sessions":0})
         );
         assert!(
@@ -425,13 +452,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            status(&channel, &folder, Some(&claude), &config),
+            basic(status(&channel, &folder, Some(&claude), &config)),
             json!({"found":true,"installed":true,"elsewhere":false,"sessions":1})
         );
 
         remove(&channel, Some(&claude), &config, root).unwrap();
         assert_eq!(
-            status(&channel, &folder, Some(&claude), &config),
+            basic(status(&channel, &folder, Some(&claude), &config)),
             json!({"found":true,"installed":false,"elsewhere":false,"sessions":0})
         );
         assert!(!channel.directory().join("sessions").exists());
@@ -453,7 +480,7 @@ mod tests {
         // The Swift app's copy, which talks to its own channel.
         listed_from(&config, &root.join("swift-plugin"));
         assert_eq!(
-            status(&channel, &folder, Some(&claude), &config),
+            basic(status(&channel, &folder, Some(&claude), &config)),
             json!({"found":true,"installed":true,"elsewhere":true,"sessions":0})
         );
 

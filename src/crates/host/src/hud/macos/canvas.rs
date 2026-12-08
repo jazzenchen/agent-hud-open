@@ -30,11 +30,22 @@ pub(super) fn hold_page(native: &NSWindow, canvas: LogicalRect, content: Logical
         ),
         NSSize::new(canvas.width, canvas.height),
     );
+    let mut moved = (0., 0.);
     for view in parent.subviews().iter() {
         if view.isKindOfClass(WKWebView::class()) {
+            let before = view.frame();
             view.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
             view.setFrame(frame);
+            moved = (
+                frame.origin.x - before.origin.x,
+                frame.origin.y - before.origin.y,
+            );
         }
+    }
+    // The glass behind the page keeps its place on the page, and so on the
+    // screen, when the window grows or shrinks round it.
+    if moved != (0., 0.) {
+        super::glass_view::follow_page(native);
     }
 }
 

@@ -37,9 +37,15 @@ export function Donut({
   let angle = 0;
   return (
     <svg
-      width={SIZE}
-      height={SIZE}
-      style={{ display: "block", flex: "none", overflow: "visible" }}
+      viewBox={`0 0 ${SIZE} ${SIZE}`}
+      style={{
+        display: "block",
+        flex: "none",
+        overflow: "visible",
+        width: "100%",
+        maxWidth: SIZE,
+        height: "auto",
+      }}
       onMouseLeave={() => setHovered(null)}
       aria-hidden
     >
@@ -133,7 +139,7 @@ export function LegendRow({
         columnGap: 8,
         rowGap: 1,
         alignItems: "center",
-        padding: "5px 6px",
+        padding: "3px 6px",
         borderRadius: 6,
         background:
           hovered === id

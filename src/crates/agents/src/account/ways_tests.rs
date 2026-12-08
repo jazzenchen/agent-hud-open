@@ -17,6 +17,7 @@ static FIRST: Way = Way {
     name: || "First".into(),
     read: |_| Ok(account("a@example.com")),
     pool: None,
+    engines: &[crate::brand::Kind::Cli],
 };
 static SECOND: Way = Way {
     id: "second",
@@ -26,6 +27,7 @@ static SECOND: Way = Way {
     name: || "Second".into(),
     read: |_| Err(Unread::SignedOut("Sign in again".into())),
     pool: None,
+    engines: &[crate::brand::Kind::Desktop],
 };
 static APART: Way = Way {
     id: "apart",
@@ -35,6 +37,7 @@ static APART: Way = Way {
     name: || "Apart".into(),
     read: |_| Ok(account("a@example.com")),
     pool: Some("desktop"),
+    engines: &[crate::brand::Kind::Desktop],
 };
 static FIXTURE: Provider = Provider {
     ways: &[&FIRST, &SECOND],
@@ -168,6 +171,7 @@ fn a_chosen_ways_old_record_is_no_reading() {
             Ok(reading)
         },
         pool: None,
+        engines: &[],
     };
     static KEPT: Provider = Provider {
         ways: &[&RECORD, &FIRST],
@@ -230,4 +234,87 @@ fn every_readers_ways_can_be_named() {
         assert_eq!(ids.len(), facts.ways.len(), "{}", facts.id);
     }
     assert_eq!(split, ["claude", "codex", "antigravity"]);
+}
+
+/// One engine alone: only its ways are shown, a failure names the choice
+/// and keeps its kind, and the other engine's reading is never shown.
+#[test]
+fn an_engine_chosen_alone_reads_through_its_ways_and_never_falls_back() {
+    use crate::brand::Choice;
+    assert_eq!(
+        engine_choices(&FIXTURE),
+        [Choice::Smart, Choice::Desktop, Choice::Cli]
+    );
+    let mut host = FakeHost::new("/u");
+    host.quota_sources.insert("fixture".into(), "cli".into());
+    let reading = read(&FIXTURE, &host).unwrap();
+    assert!(reading.failure.is_none());
+    assert_eq!(reading.account.unwrap()["label"], "a@example.com");
+    host.quota_sources
+        .insert("fixture".into(), "desktop".into());
+    let reading = read(&FIXTURE, &host).unwrap();
+    assert!(reading.account.is_none() && reading.quotas.is_empty());
+    let failure = reading.failure.unwrap();
+    assert_eq!(failure.kind(), "signedOut");
+    assert_eq!(
+        failure.reason(),
+        "Only the desktop app is chosen for this quota in Settings, and it read nothing: Sign in again"
+    );
+    // The command line was asked only to say what it reads.
+    let first = reading
+        .tried
+        .iter()
+        .find(|row| row["id"] == "first")
+        .unwrap();
+    assert_eq!(first["state"], "read");
+    // "smart", "auto" and a choice not offered are the provider's own order.
+    for saved in ["smart", "auto", "ide"] {
+        assert!(matches!(chosen_of(Some(saved), &FIXTURE), Chosen::Smart));
+    }
+}
+
+/// A way an earlier build saved becomes the engine it reads for; one that
+/// reads for none stays as it was.
+#[test]
+fn a_saved_way_becomes_its_engine() {
+    let saved = json!({"fixture": "second", "kept": "record", "other": "x"});
+    let migrated = migrate(&saved, &[&FIXTURE]);
+    assert_eq!(
+        migrated,
+        json!({"fixture": "desktop", "kept": "record", "other": "x"})
+    );
+    assert_eq!(kept(&migrated, &FIXTURE).as_deref(), Some("desktop"));
+    assert_eq!(kept(&json!({"fixture": "smart"}), &FIXTURE), None);
+    assert_eq!(
+        kept(&json!({"fixture": "first"}), &FIXTURE).as_deref(),
+        Some("first")
+    );
+}
+
+/// Claude, Codex and Antigravity offer the choice, in their brands' order;
+/// an earlier saved way maps to its engine where it is all that engine
+/// reads by, and Pi's sign-in to none.
+#[test]
+fn the_three_brands_quota_choices() {
+    use crate::brand::Choice::*;
+    let by = |id: &str| *crate::ACCOUNTS.iter().find(|one| one.id == id).unwrap();
+    assert_eq!(engine_choices(by("claude")), [Smart, Desktop, Cli]);
+    assert_eq!(engine_choices(by("codex")), [Smart, Desktop, Cli]);
+    assert_eq!(
+        engine_choices(by("antigravity")),
+        [Smart, Cli, Desktop, Ide]
+    );
+    let saved = json!({"claude": "desktop", "codex": "pi", "antigravity": "languageServer"});
+    let providers = [by("claude"), by("codex"), by("antigravity")];
+    assert_eq!(
+        migrate(&saved, &providers),
+        json!({"claude": "desktop", "codex": "pi", "antigravity": "desktop"})
+    );
+    // `/usage` is one of two ways of Antigravity's command line: it stays
+    // the way it was, so it reads as before (not the status line too).
+    let saved = json!({"codex": "cli", "antigravity": "usage"});
+    assert_eq!(
+        migrate(&saved, &providers),
+        json!({"codex": "cli", "antigravity": "usage"})
+    );
 }

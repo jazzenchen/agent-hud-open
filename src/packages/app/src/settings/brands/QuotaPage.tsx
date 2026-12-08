@@ -7,8 +7,8 @@ import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import { quotaItems } from "../agents/quota-rows";
 import { summary } from "../agents/QuotaList";
-import { Page } from "../SettingsPrimitives";
-import { BrandQuota } from "./BrandQuota";
+import { Notice, Page } from "../SettingsPrimitives";
+import { BrandQuota, RefreshButton } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
 import { useBrandRows } from "./use-brand-rows";
 
@@ -37,26 +37,69 @@ export function QuotaPage({
     const item = read.find((one) => row.quota.includes(one.id));
     return item ? [{ row, item }] : [];
   });
-  const items: BrandListItem[] = rows.map(({ row, item }) => {
-    const failed = item.unread === "signedOut" || item.unread === "failed";
+  // An agent with a quota and nothing read of it is listed all the same:
+  // under "Not installed" where it is not on this computer, as on the
+  // Messages page, else with the others, as not read yet.
+  const unread = (found.rows ?? []).filter(
+    (row) => row.quota.length > 0 && !rows.some((one) => one.row.id === row.id),
+  );
+  const present: BrandListItem[] = rows.map(({ row, item }) => {
+    // A sign-in that ended keeps its last reading: said, not shown as now.
+    const ended = item.source.accountStatus?.failure === "signedOut";
+    const failed =
+      ended || item.unread === "signedOut" || item.unread === "failed";
     return {
       id: row.id,
       name: row.name,
       absent: !row.here && Boolean(item.unread),
-      value: summary(snapshot, item),
+      value: ended ? t("Sign-in ended") : summary(snapshot, item),
       dot: failed ? "orange" : item.unread ? "gray" : "green",
-      dotLabel: failed
-        ? t("Could not be read")
-        : item.unread
-          ? t("Nothing read yet")
-          : t("Ready"),
+      dotLabel: ended
+        ? t("Sign-in ended")
+        : failed
+          ? t("Could not be read")
+          : item.unread
+            ? t("Nothing read yet")
+            : t("Ready"),
     };
   });
+  // In the order of the Messages page's list.
+  const place = (id: string) =>
+    (found.rows ?? []).findIndex((row) => row.id === id);
+  const items: BrandListItem[] = [
+    ...present,
+    ...unread.map((row) => ({
+      id: row.id,
+      name: row.name,
+      absent: !row.here,
+      dot: "gray" as const,
+      dotLabel: row.here ? t("Nothing read yet") : t("Not installed"),
+    })),
+    // Installed, with no quota to read: listed all the same, quietly.
+    ...(found.rows ?? [])
+      .filter((row) => row.here && row.quota.length === 0)
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        quiet: true,
+        dot: "gray" as const,
+        dotLabel: t("No quota to read"),
+      })),
+  ].sort((one, other) => place(one.id) - place(other.id));
   return (
     <Page>
-      <BrandSplit items={items} first={open}>
+      <BrandSplit
+        items={items}
+        loading={found.loading}
+        first={open}
+        quietTitle={t("No quota to read")}
+        headerAction={() => (
+          <RefreshButton t={t} refresh={() => action("refresh")} />
+        )}
+      >
         {(id) => {
-          const item = rows.find(({ row }) => row.id === id)?.item;
+          const pair = rows.find(({ row }) => row.id === id);
+          const item = pair?.item;
           return item ? (
             <BrandQuota
               key={id}
@@ -64,8 +107,19 @@ export function QuotaPage({
               snapshot={snapshot}
               action={action}
               item={item}
+              brand={pair?.row}
             />
-          ) : null;
+          ) : (
+            <Notice>
+              {found.rows?.find((row) => row.id === id)?.quota.length === 0
+                ? t("This agent has no quota that Agent HUD can read.")
+                : found.rows?.find((row) => row.id === id)?.here
+                  ? t("Nothing read yet")
+                  : t(
+                      "Not on this computer, so there is nothing of it to read yet.",
+                    )}
+            </Notice>
+          );
         }}
       </BrandSplit>
     </Page>

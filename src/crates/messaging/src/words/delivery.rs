@@ -15,7 +15,7 @@ pub fn deepseek_ready(language: Language) -> String {
     tr_in(language, "Agent HUD's plugin checked in; the message joins the session's queue and goes in once it is idle.")
 }
 pub fn deepseek_not_loaded(language: Language) -> String {
-    tr_in(language, "Agent HUD's DeepSeek Harness plugin is not running in this session (install it in Settings → Agents), or the session is closed.")
+    tr_in(language, "Agent HUD's DeepSeek Harness plugin is not running in this session (install it in Settings → Messages), or the session is closed.")
 }
 pub fn codex_open(language: Language) -> String {
     tr_in(
@@ -45,6 +45,13 @@ pub fn antigravity_waits(language: Language) -> String {
     tr_in(
         language,
         "Antigravity delivers the message through its running local service when sent.",
+    )
+}
+/// A conversation of agy's own that Agent HUD did not start.
+pub fn antigravity_command_line(language: Language) -> String {
+    tr_in(
+        language,
+        "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.",
     )
 }
 pub fn antigravity_started(language: Language) -> String {

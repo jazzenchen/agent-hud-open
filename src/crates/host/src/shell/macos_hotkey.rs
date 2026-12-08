@@ -1,5 +1,5 @@
-//! Global shortcuts through Carbon's RegisterEventHotKey: ⌘⌥H, and the one
-//! that calls the clipboard window up (⌥Z unless Settings names another).
+//! Global shortcuts through Carbon's RegisterEventHotKey: the one that calls
+//! the clipboard window up (⌥Z unless Settings names another).
 use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
@@ -50,13 +50,10 @@ unsafe extern "C" {
 
 static APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
 const SIGNATURE: u32 = 0x4148_5544; // 'AHUD'
-const KEY_H: u32 = 4; // kVK_ANSI_H
-const CMD_OPTION: u32 = (1 << 8) | (1 << 11); // cmdKey | optionKey
 const K_EVENT_CLASS_KEYBOARD: u32 = 0x6B65_7962; // 'keyb'
 const K_EVENT_HOT_KEY_PRESSED: u32 = 5;
 const K_EVENT_PARAM_DIRECT_OBJECT: u32 = 0x2D2D_2D2D; // '----'
 const TYPE_EVENT_HOT_KEY_ID: u32 = 0x686B_6964; // 'hkid'
-const GLOW: u32 = 1;
 const CLIP: u32 = 2;
 /// The clipboard window's hot key while it is held, as an address.
 static CLIP_KEY: Mutex<usize> = Mutex::new(0);
@@ -80,10 +77,8 @@ unsafe extern "C" fn hotkey_callback(
     };
     if status == 0 {
         if let Some(app) = APP_HANDLE.get() {
-            match hk_id.id {
-                GLOW => crate::coordinator::toggle_glow(app),
-                CLIP => crate::inspect::summon(app),
-                _ => {}
+            if hk_id.id == CLIP {
+                crate::inspect::summon(app);
             }
         }
     }
@@ -99,11 +94,6 @@ pub fn install(app: &tauri::AppHandle) {
         event_kind: K_EVENT_HOT_KEY_PRESSED,
     };
     let mut handler_ref: *mut c_void = std::ptr::null_mut();
-    let mut hotkey_ref: *mut c_void = std::ptr::null_mut();
-    let hk_id = EventHotKeyID {
-        signature: SIGNATURE,
-        id: GLOW,
-    };
     unsafe {
         let target = GetApplicationEventTarget();
         let _ = InstallEventHandler(
@@ -114,7 +104,6 @@ pub fn install(app: &tauri::AppHandle) {
             std::ptr::null_mut(),
             &mut handler_ref,
         );
-        let _ = RegisterEventHotKey(KEY_H, CMD_OPTION, hk_id, target, 0, &mut hotkey_ref);
     }
 }
 

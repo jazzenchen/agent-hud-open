@@ -347,35 +347,24 @@ fn a_wake_that_finds_its_session_gone_elsewhere_is_no_try() {
     world.clients.stop();
 }
 
-/// The person's own window neither lists nor takes Kimi Code, for a session
-/// there is or a new one. Its own list of clients sees to that: Agent HUD's
-/// rules close neither to the person, and here nothing is closed at all.
+/// The person's own window takes Kimi Code like the other agents that take
+/// words at a turn's end and while idle and start a session (owner,
+/// 2026-12-06): its stop hook runs where hooks do, and its KAP server
+/// wakes and starts everywhere. Agent HUD's rules close none of it to the
+/// person.
 #[test]
-fn the_persons_window_neither_offers_nor_takes_kimi_code() {
+fn the_persons_window_takes_kimi_code_where_its_hooks_run() {
     for access in [Access::BUILT_IN, Access::OPEN] {
-        let person = access.closed("kimi", Use::Starts, By::Here);
-        assert!(person.is_none());
-        window_leaves_kimi_out(access);
+        assert!(access.closed("kimi", Use::Starts, By::Here).is_none());
     }
-}
-
-fn window_leaves_kimi_out(access: Access) {
-    let (mut world, fake) = world_by(Offers::default(), access);
-    let offered = world.user_sessions();
-    let named = |rows: &Value| {
-        let mut rows = rows.as_array().unwrap().iter();
-        rows.any(|row| row["client"] == "kimi")
-    };
-    assert!(!named(&offered["sessions"]) && !named(&offered["starts"]));
-    let session = json!({"kind":"session","client":"kimi","sessionId":KIMI});
-    let new = json!({"kind":"new","client":"kimi","folder":"~/project"});
-    for target in [session, new] {
-        let answer = world.user_send(target.clone(), "Look at the tests");
-        assert_eq!(answer["state"], "refused", "{target}: {answer}");
-    }
-    assert!(fake.log().is_empty(), "{:?}", fake.log());
-    assert_eq!(world.stop_hook_takes(), None);
-    world.clients.stop();
+    // Where its stop hook runs: every way its brand names must run here.
+    use agent_hud_agents::brand::{by_id, Can};
+    let brand = by_id("kimi").unwrap();
+    let here = [Can::TurnEnd, Can::Idle, Can::Start]
+        .iter()
+        .all(|can| brand.can_on(*can, agent_hud_platform::brand::OS));
+    let takes = agent_hud_platform::brand::takes_the_persons_words("kimi");
+    assert_eq!(takes, Some(here));
 }
 
 /// A look while a wake runs reads its message as taken; how often its

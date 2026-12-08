@@ -7,10 +7,13 @@
 //! `LocalClients` is (`LocalClients::with_acp`); the clients' permission
 //! requests become the HUD's cards (`Cards`).
 mod cards;
+mod found;
 mod left;
+mod modes;
 mod own;
 mod queue;
 mod server;
+mod steer;
 #[cfg(test)]
 mod tests;
 mod wake;
@@ -56,7 +59,14 @@ pub struct AcpDriver {
     old: Arc<Mutex<Old>>,
     /// The sessions a turn of this run runs in (`left`).
     live: Arc<Mutex<Live>>,
+    /// Each session's permission mode: the one it was started or last sent
+    /// in, and one the person changed it to that the next send sets first.
+    modes: Arc<Mutex<Modes>>,
+    /// Each client's command line as last looked up (`found`).
+    found: Arc<Mutex<found::Found>>,
 }
+
+use modes::Modes;
 
 /// By client and the server's session.
 type Live = std::collections::HashSet<(Provider, String)>;
@@ -107,6 +117,8 @@ impl AcpDriver {
             waiting: queue::Waiting::default(),
             old: Arc::default(),
             live: Arc::default(),
+            modes: Arc::default(),
+            found: Arc::default(),
         };
         driver.send_when_idle();
         driver
@@ -138,14 +150,14 @@ impl AcpDriver {
         let executable = match (&self.executable, self.named(provider)) {
             (Some(executable), _) => executable.clone(),
             (None, Some(named)) => named,
-            (None, None) => {
+            (None, None) => self.found(provider, || {
                 let lookup = std::env::vars()
                     .filter(|(key, _)| !super::host::is_path_key(key))
                     .chain(environment.clone())
                     .collect();
                 let found = crate::os::find_engines(&self.config.home, &lookup, agent.program?);
-                (acp.command_line)(found, &super::starts::read_head)?
-            }
+                (acp.command_line)(found, &super::starts::read_head)
+            })?,
         };
         let own = |&(key, value): &(&str, &str)| (key.to_owned(), value.to_owned());
         environment.extend(acp.environment.iter().map(own));
@@ -183,7 +195,8 @@ impl AcpDriver {
             .is_some_and(|(agent, acp)| self.acp.running(agent.id, (acp.server_session)(session)))
     }
 
-    /// `text` into the HUD's session `session`, opened in `folder` for it.
+    /// `text` into the HUD's session `session`, opened in `folder` for it,
+    /// in the mode the person changed it to since, if they did (`want_mode`).
     pub(crate) fn send(
         &self,
         provider: Provider,
@@ -194,7 +207,11 @@ impl AcpDriver {
         let (acp, command) = self.installed(provider)?;
         no_command(text)?;
         let session = (acp.server_session)(session);
-        let sent = self.acp.send(&command, session, folder, text);
+        let (wanted, options) = self.wanted_options(provider, acp, session);
+        let sent = self.acp.send(&command, session, folder, text, &options);
+        if sent.is_ok() {
+            self.mode_set(provider, session, wanted);
+        }
         sent.map_err(|error| self.told(provider, error))
     }
 
@@ -224,6 +241,7 @@ impl AcpDriver {
         let options: Vec<_> = (acp.options)(asked).into_iter().map(option).collect();
         let started = self.acp.start(&command, folder, text, &options);
         let session = started.map_err(|error| self.told(provider, error))?;
+        self.mode_set(provider, &session, asked.permission.map(str::to_owned));
         let noted = match noted {
             true => {
                 self.turn_began(provider, &session, folder, None);

@@ -5,6 +5,7 @@ import { useGround } from "../ground";
 import { alertInk } from "../tokens";
 import { AgentTabs, tabClients } from "./AgentTabs";
 import { FolderGroups } from "./FolderGroups";
+import { PermissionPick } from "./PermissionPick";
 import { Place } from "./Place";
 import type { ClipPanel } from "./useClipWindow";
 
@@ -74,6 +75,14 @@ export function TargetPicker({
           </span>
           {chevron}
         </button>
+      )}
+      {!picking && (
+        <PermissionPick
+          target={target}
+          targets={targets}
+          choose={panel.setMode}
+          light={light}
+        />
       )}
       {picking && targets && client && (
         <div

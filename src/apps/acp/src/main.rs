@@ -13,6 +13,7 @@ mod events;
 mod link;
 mod lock;
 mod serve;
+mod steer;
 #[cfg(test)]
 mod tests;
 mod turns;

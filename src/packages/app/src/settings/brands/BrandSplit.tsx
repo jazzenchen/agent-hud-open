@@ -7,6 +7,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Switch } from "@agent-hud/ui/components/switch";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentLogo } from "../AgentLogo";
+import { Collapsible } from "../SettingsPrimitives";
+import { SkeletonPage, SkeletonRows } from "./BrandSkeleton";
 import "./brands.css";
 
 export type Dot = "green" | "orange" | "gray";
@@ -21,6 +23,9 @@ export interface BrandListItem {
   on?: boolean;
   /** Under "Not installed", at the list's end. */
   absent?: boolean;
+  /** In a quiet group of its own before "Not installed": installed, with
+   * nothing for this page. */
+  quiet?: boolean;
   /** A short reading at the row's end, where it has no switch. */
   value?: string | null;
 }
@@ -45,6 +50,9 @@ export function BrandSplit({
   pending,
   toggle,
   switchLabel,
+  quietTitle,
+  loading,
+  headerAction,
   children,
 }: {
   items: BrandListItem[];
@@ -56,19 +64,26 @@ export function BrandSplit({
   /** What a row's switch does; none on a list whose rows have none. */
   toggle?: (item: BrandListItem, on: boolean) => void;
   switchLabel?: (item: BrandListItem) => string;
+  /** A control at the end of an agent's page heading. */
+  headerAction?: (id: string) => ReactNode;
+  /** The list is still being read: its shapes stand in for it. */
+  loading?: boolean;
+  /** The heading of the quiet group. */
+  quietTitle?: string;
   /** The page of the agent with this id. */
   children: (id: string) => ReactNode;
 }) {
   const t = useT();
   const wide = useWide();
   const [chosen, setChosen] = useState<string | null>(first ?? null);
-  const present = items.filter((item) => !item.absent);
+  const present = items.filter((item) => !item.absent && !item.quiet);
+  const quiet = items.filter((item) => item.quiet && !item.absent);
   const absent = items.filter((item) => item.absent);
   // Side by side, some agent's page always shows: the first, until one is
   // chosen.
   const shown =
     items.find((item) => item.id === chosen)?.id ??
-    (wide ? (present[0] ?? absent[0])?.id : undefined) ??
+    (wide ? (present[0] ?? quiet[0] ?? absent[0])?.id : undefined) ??
     null;
   const row = (item: BrandListItem) => (
     <div
@@ -105,33 +120,52 @@ export function BrandSplit({
   const list = (
     <div className="brand-list">
       {above}
-      <div className="settings-card brand-rows">{present.map(row)}</div>
-      {absent.length > 0 && (
+      {loading ? (
+        <SkeletonRows />
+      ) : (
+        <div className="settings-card brand-rows" data-guide="agents-list">
+          {present.map(row)}
+        </div>
+      )}
+      {quiet.length > 0 && quietTitle && (
         <section className="settings-section">
           <header className="settings-section-header">
             <div>
-              <h2>{t("Not installed")}</h2>
+              <h2>{quietTitle}</h2>
             </div>
           </header>
           <div className="settings-card brand-rows is-absent">
-            {absent.map(row)}
+            {quiet.map(row)}
           </div>
         </section>
       )}
-      <div className="settings-footnote">
-        {t("Agents not listed here yet are under Earlier settings.")}
-      </div>
+      {absent.length > 0 && (
+        // Most agents are not on any one computer: folded, unless the page
+        // shown is one of theirs.
+        <Collapsible
+          key={absent.some((item) => item.id === shown) ? "open" : "closed"}
+          title={t("Not installed")}
+          summary={String(absent.length)}
+          defaultOpen={absent.some((item) => item.id === shown)}
+        >
+          <div className="brand-rows is-absent">{absent.map(row)}</div>
+        </Collapsible>
+      )}
     </div>
   );
   if (wide)
     return (
       <div className="brand-split is-wide">
         {list}
-        <div className="brand-page" key={shown ?? ""}>
+        {loading && <SkeletonPage />}
+        <div className="brand-page" key={shown ?? ""} hidden={loading}>
           {shown && (
             <header className="brand-page-header">
               <AgentLogo source={shown} size={22} />
               <h2>{items.find((one) => one.id === shown)?.name}</h2>
+              {headerAction && (
+                <div className="brand-page-action">{headerAction(shown)}</div>
+              )}
             </header>
           )}
           {shown && children(shown)}
@@ -154,6 +188,9 @@ export function BrandSplit({
         <header className="brand-page-header">
           <AgentLogo source={shown} size={22} />
           <h2>{item?.name}</h2>
+          {headerAction && (
+            <div className="brand-page-action">{headerAction(shown)}</div>
+          )}
         </header>
         {children(shown)}
       </div>

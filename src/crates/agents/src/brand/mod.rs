@@ -26,12 +26,17 @@ use crate::{Discovery, Os};
 use serde::{Deserialize, Serialize};
 
 pub mod agents;
+pub mod choice;
+pub mod hooked;
 pub mod install;
 pub mod pick;
+pub mod read;
+mod reason_words;
 mod way;
 
-pub use pick::{pick, Ask, Pick, Reason, State};
-pub use way::{Can, Means, Switch, Way, POSIX, SWITCHES};
+pub use choice::{Choice, ENGINES};
+pub use pick::{pick, pick_chosen, Ask, Pick, Reason, State};
+pub use way::{Asks, Can, Means, Switch, Way, POSIX, SWITCHES};
 
 /// Every brand that has moved here, in the order Settings lists them. An
 /// agent not listed yet still goes by the tables it had before.
@@ -39,6 +44,39 @@ pub static ALL: &[&Brand] = &[
     &crate::claude::brand::BRAND,
     &crate::codex::brand::BRAND,
     &crate::antigravity::brand::BRAND,
+    &crate::deepseek::brand::BRAND,
+    &crate::kimi::brand::BRAND,
+    &crate::cursor::brand::BRAND,
+    &crate::zcode::brand::BRAND,
+    &crate::buddy::brand::CODEBUDDY,
+    &crate::buddy::brand::CODEBUDDY_CN,
+    &crate::buddy::brand::WORKBUDDY,
+    &crate::qoder::brand::BRAND,
+    &crate::qoder::brand::BRAND_CN,
+    &crate::qoder::brand::BRAND_WORK,
+    &crate::trae::brand::BRAND,
+    &crate::trae::brand::BRAND_CN,
+    &crate::pi::brand::BRAND,
+    &crate::opencode::brand::BRAND,
+    &crate::pi::brand::OH_MY_PI,
+    &crate::opencode::brand::KILO,
+    &crate::opencode::brand::MIMO_CODE,
+    &crate::opencode::brand::TELEAGENT,
+    &crate::copilot::brand::BRAND,
+    &crate::qwen::brand::BRAND,
+    &crate::devin::brand::BRAND,
+    &crate::droid::brand::BRAND,
+    &crate::hermes::brand::BRAND,
+    &crate::goose::brand::BRAND,
+    &crate::grok::brand::CLI,
+    &crate::grok::brand::BOT,
+    &crate::openclaw::brand::BRAND,
+    &crate::cline::brand::CLINE,
+    &crate::cline::brand::ROO,
+    &crate::glm::brand::BRAND,
+    &crate::minimax::brand::BRAND,
+    &crate::minimax_code::brand::BRAND,
+    &crate::ark::brand::BRAND,
 ];
 
 /// The brand with this id.
@@ -115,7 +153,7 @@ pub enum Sessions {
 }
 
 /// One thing Agent HUD puts into an engine.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Fitting {
     /// Its hooks in the client's settings.

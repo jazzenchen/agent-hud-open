@@ -8,6 +8,7 @@ use super::{ACCOUNT_SERVICE, AGENT};
 use crate::access::{Access, Use};
 use crate::account::ways::{Kind, Way};
 use crate::account::{read_by, Host, QuotaReading, Reading, Unread};
+use crate::brand::Kind as Engine;
 use crate::l10n::tr;
 use crate::split::ANTIGRAVITY_CLI;
 
@@ -20,6 +21,7 @@ pub(super) static STATUS_LINE: Way = Way {
     name: || tr!("What the Antigravity CLI's status line reports"),
     read: status_line,
     pool: None,
+    engines: &[Engine::Cli],
 };
 /// The language server each running app, IDE or command line keeps.
 pub(super) static LANGUAGE_SERVER: Way = Way {
@@ -30,6 +32,8 @@ pub(super) static LANGUAGE_SERVER: Way = Way {
     name: || tr!("Antigravity's running language servers"),
     read: language_server,
     pool: None,
+    // What the apps already have; Agent HUD cannot tell whose it asks.
+    engines: &[Engine::Desktop, Engine::Ide],
 };
 /// `agy /usage`, run only when the person refreshes (`usage`).
 pub(super) static USAGE: Way = Way {
@@ -40,12 +44,13 @@ pub(super) static USAGE: Way = Way {
     name: || tr!("The Antigravity CLI's /usage"),
     read: usage_command,
     pool: None,
+    engines: &[Engine::Cli],
 };
 
 /// Why a way whose route is off reads nothing.
 fn route_off() -> Unread {
     Unread::Failed(tr!(
-        "This source needs its route to Antigravity turned on in Settings → Agents."
+        "This source needs Antigravity's language server turned on in Settings → Messages → Antigravity."
     ))
 }
 
@@ -59,7 +64,7 @@ fn status_line(host: &dyn Host) -> Result<Reading, Unread> {
     }
     if reading.account.is_none() {
         return Err(Unread::Failed(tr!(
-            "The Antigravity CLI's status line has reported no quota yet. Connect the Antigravity CLI in Settings → Agents and use agy in a terminal."
+            "The Antigravity CLI's status line has reported no quota yet: use agy in a terminal, or press refresh to run its /usage."
         )));
     }
     Ok(reading)
@@ -113,7 +118,7 @@ fn usage_command(host: &dyn Host) -> Result<Reading, Unread> {
     };
     usage(host, &executable).unwrap_or_else(|| {
         Err(Unread::Failed(tr!(
-            "Refresh in Agent HUD to read Antigravity's quota."
+            "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage."
         )))
     })
 }

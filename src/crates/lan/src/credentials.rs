@@ -23,6 +23,8 @@ pub struct Credentials {
     file: PathBuf,
     clients: BTreeMap<String, String>,
     invitations: BTreeMap<String, i64>,
+    /// The open invitation, sealed for the phone that scans the short code.
+    handoff: Option<crate::handoff::Offer>,
     automatic: Option<Automatic>,
     secrets: std::sync::Arc<dyn SecretStore>,
 }
@@ -52,6 +54,7 @@ impl Credentials {
             file,
             clients,
             invitations: BTreeMap::new(),
+            handoff: None,
             automatic: None,
             secrets,
         })
@@ -102,9 +105,13 @@ impl Credentials {
                 client_id_hash: id.clone(),
             })
     }
+    /// A new pairing invitation, replacing any earlier one. Its token is half
+    /// a credential's length: it pairs once within five minutes, and it rides
+    /// in a QR code where every character makes the code denser to scan. A
+    /// phone takes any token of 16 characters or more.
     pub fn invite(&mut self, now: i64) -> (String, i64) {
-        self.invitations.clear();
-        let token = random_token();
+        self.discard_invitations();
+        let token = random_hex::<16>();
         let expiry = now + 300_000;
         self.invitations.insert(digest(&token), expiry);
         (token, expiry)
@@ -119,6 +126,8 @@ impl Credentials {
         let Some(expiry) = self.invitations.remove(&hash) else {
             return Ok(None);
         };
+        // The invitation is spent: nothing is left to hand over.
+        self.handoff = None;
         if expiry <= now
             || !(self.clients.contains_key(&canonical)
                 || self.clients.contains_key(&legacy)
@@ -137,7 +146,7 @@ impl Credentials {
     pub fn revoke(&mut self) -> Result<()> {
         Self::clear_file(&self.file)?;
         self.clients.clear();
-        self.invitations.clear();
+        self.discard_invitations();
         Ok(())
     }
     pub fn revoke_saved(directory: &Path) -> Result<()> {
@@ -158,6 +167,18 @@ impl Credentials {
     }
     pub fn discard_invitations(&mut self) {
         self.invitations.clear();
+        self.handoff = None;
+    }
+    /// Keeps `offer` as the open invitation's hand-off, after `invite`.
+    pub(crate) fn offer(&mut self, offer: crate::handoff::Offer) {
+        self.handoff = Some(offer);
+    }
+    /// The sealed invitation named `name` (hex), given out once.
+    pub(crate) fn hand_off(&mut self, name: &str, now: i64) -> Option<Vec<u8>> {
+        if !self.handoff.as_ref()?.answers(name, now) {
+            return None;
+        }
+        self.handoff.take().map(crate::handoff::Offer::into_sealed)
     }
     pub fn count(&self) -> usize {
         self.clients.len()
@@ -172,7 +193,10 @@ pub fn client_hash(client: &str) -> String {
     )
 }
 pub fn random_token() -> String {
-    let mut bytes = [0u8; 32];
+    random_hex::<32>()
+}
+fn random_hex<const N: usize>() -> String {
+    let mut bytes = [0u8; N];
     rustls::crypto::ring::default_provider()
         .secure_random
         .fill(&mut bytes)
@@ -188,7 +212,7 @@ pub fn valid_token(token: &str) -> bool {
 pub fn digest(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
-fn constant_eq(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn constant_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }

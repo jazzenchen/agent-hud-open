@@ -91,6 +91,24 @@ const FIELDS: &[Field] = &[
         modes: ALL,
         range: Some((0., 1.)),
     },
+    Field {
+        name: "clearGlass",
+        stored: "clearGlass",
+        modes: ALL,
+        range: None,
+    },
+    Field {
+        name: "mergeBubbles",
+        stored: "mergesBubbles",
+        modes: &["notch"],
+        range: None,
+    },
+    Field {
+        name: "dockTransparency",
+        stored: "dockTransparency",
+        modes: &["simple"],
+        range: Some((0., 1.)),
+    },
 ];
 
 /// A glow field: its name under `hud.glow`, the setting it writes, its range and the

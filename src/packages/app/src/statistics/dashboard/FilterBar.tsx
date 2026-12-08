@@ -11,6 +11,7 @@ import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { StatisticsTokenKind } from "@agent-hud/protocol";
 import { locale } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { useClipUnderBar } from "../../lib/use-clip-under-bar";
 import {
   freshKinds,
   kindLabel,
@@ -32,7 +33,10 @@ const chip = (theme: StatsTheme, selected: boolean) => ({
   borderRadius: 14,
   fontSize: 12,
   fontWeight: selected ? 500 : 400,
-  background: selected ? theme.selected : "transparent",
+  // Over a see-through window with no glass, a plate (global.css).
+  background: selected
+    ? theme.selected
+    : "var(--statistics-plate, transparent)",
   boxShadow: selected
     ? theme.light
       ? "0 0 0 1px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.06)"
@@ -69,6 +73,7 @@ export function FilterBar({
 }) {
   const t = useT();
   const { language } = useFormat();
+  const bar = useClipUnderBar<HTMLDivElement>();
   const ranges: { value: RangeId; label: string }[] = [
     { value: "today", label: t("Today") },
     { value: "7d", label: t("7 days") },
@@ -78,6 +83,7 @@ export function FilterBar({
   ];
   return (
     <div
+      ref={bar}
       className="stats-filter-bar"
       style={{
         ...row,
@@ -86,7 +92,7 @@ export function FilterBar({
         zIndex: 15,
         gap: 12,
         padding: "6px 0 12px",
-        background: `var(--statistics-ground, ${theme.ground})`,
+        background: `var(--statistics-bar, var(--statistics-ground, ${theme.ground}))`,
         borderBottom: `1px solid ${theme.divider}`,
         flexWrap: "wrap",
       }}

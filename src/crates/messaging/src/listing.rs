@@ -61,10 +61,15 @@ impl Messaging {
             .into_iter()
             .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {
-                (
-                    offer.provider.as_str().to_owned(),
-                    json!({"folders":offer.folders,"withoutFolder":offer.without_folder,"app":offer.app}),
-                )
+                let desktop = offer.app == "desktop";
+                let levels = self.starts.permission_levels(offer.provider, desktop);
+                let mut start = json!({"folders":offer.folders,"withoutFolder":offer.without_folder,"app":offer.app});
+                if !levels.is_empty() {
+                    start["permissions"] = json!(levels);
+                    start["defaultPermission"] =
+                        json!(self.starts.default_level(offer.provider, desktop));
+                }
+                (offer.provider.as_str().to_owned(), start)
             })
             .collect::<serde_json::Map<_, _>>();
         json!({"sessions":rows,"startFolders":starts,"passLimit":self.preferences.limit,"sendsAs":if self.preferences.as_user {"user"} else {"labelled"}})
@@ -74,7 +79,8 @@ impl Messaging {
     /// `id` in progress now: only a client that takes one
     /// (`Provider::takes_steer`), while a turn runs and waits on nothing, in
     /// a Codex that has the thread open and whose desktop app (or CLI daemon)
-    /// answers, or a DeepSeek Harness session whose
+    /// answers, an Antigravity session while its language server's switch is
+    /// on, or a DeepSeek Harness session whose
     /// plugin checked in and is new enough to take one. Read from the
     /// snapshot, so a send still finds out for itself (a headless Harness,
     /// for one, refuses it then).
@@ -104,6 +110,7 @@ impl Messaging {
                     true
                 }
             }
+            Provider::Antigravity => self.clients.antigravity_takes_steer(id),
             _ => {
                 self.preferences.deepseek
                     && loaded.contains(id)
@@ -156,6 +163,13 @@ impl Messaging {
         if let Some(reason) = self.closed(client, Use::Messages, by, language) {
             return (json!(false), reason);
         }
+        // One engine alone chosen, which cannot take it: as a send says.
+        let engine = rows.0["clientId"].as_str();
+        let chosen =
+            Provider::parse(client).and_then(|p| self.clients.refused_by_choice(p, id, engine));
+        if let Some(why) = chosen {
+            return (json!(false), agent_hud_core::l10n::tr_in(language, why));
+        }
         match client {
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
@@ -165,6 +179,14 @@ impl Messaging {
             }
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),
+            "antigravity" if self.clients.antigravity_out_of_reach(id) => {
+                (json!(false), words::antigravity_command_line(language))
+            }
+            // One Agent HUD started goes to its agy server, whatever the
+            // language server's switch says.
+            "antigravity" if self.clients.to_server(Provider::Antigravity, id) => {
+                (Value::Null, words::antigravity_started(language))
+            }
             // On its command line's route only its ACP server can say
             // whether it started the session.
             "antigravity" if self.clients.to_started_alone(Provider::Antigravity) => {
@@ -220,24 +242,8 @@ impl Messaging {
                     _ => (reachable, reason),
                 }
             }
-            // With neither a command line nor the shared daemon, nothing
-            // can queue it, even into a thread an app has open.
-            _ if !self.places.codex_command
-                && !self
-                    .places
-                    .codex_data
-                    .join("app-server-control/app-server-control.sock")
-                    .exists() =>
-            {
-                (json!(false), words::codex_no_command(language))
-            }
-            _ if delivery::codex_thread_open(&self.places.codex_data, id) => {
-                (json!(true), words::codex_open(language))
-            }
-            _ if delivery::codex_desktop_installed(&self.places.applications) => {
-                (json!(true), words::codex_wakes(language))
-            }
-            _ => (Value::Null, words::codex_waits(language)),
+            // Codex.
+            _ => self.codex_reachable(id, language),
         }
     }
 }

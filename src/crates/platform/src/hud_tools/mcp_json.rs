@@ -19,6 +19,16 @@ pub(super) fn listed(text: Option<&str>) -> bool {
         .is_some_and(|value| value["mcpServers"][SERVER_NAME].is_object())
 }
 
+/// Whether the person turned Agent HUD's server off in the client:
+/// Antigravity's `disabled`, OpenCode's `enabled: false`.
+pub(super) fn turned_off(text: Option<&str>) -> bool {
+    let Some(value) = text.and_then(|text| serde_json::from_str::<Value>(text).ok()) else {
+        return false;
+    };
+    value["mcpServers"][SERVER_NAME]["disabled"] == true
+        || value["mcp"][SERVER_NAME]["enabled"] == false
+}
+
 /// The file's new text with Agent HUD's server added (`Some` executable and
 /// its arguments) or removed; the original when nothing changes.
 pub(super) fn edit(

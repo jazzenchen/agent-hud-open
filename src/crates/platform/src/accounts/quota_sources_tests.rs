@@ -102,6 +102,9 @@ fn the_app_is_shown_the_ways_and_each_windows_kind() {
     let sources = &status["quotaSources"];
     assert_eq!(sources["choice"], "cli");
     assert_eq!(sources["choices"], json!(["auto", "cli", "desktop"]));
+    assert_eq!(sources["engineChoice"], "cli");
+    assert_eq!(sources["engineChoices"], json!(["smart", "desktop", "cli"]));
+    assert_eq!(sources["ways"][0]["engines"], json!(["cli"]));
     assert_eq!(sources["ways"][0]["state"], "read");
     assert_eq!(sources["ways"][0]["kind"], "clientAsks");
     assert_eq!(

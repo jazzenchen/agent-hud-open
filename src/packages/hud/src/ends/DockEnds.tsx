@@ -8,6 +8,9 @@ import { EndFlights } from "./EndFlights";
 import { EndPill } from "./EndPill";
 import type { DockEndsState } from "./useDockEnds";
 import type { EndFade } from "./useParkedEnds";
+import { HUDGroundProvider } from "../ground";
+import { dockGround, dockTransparency } from "../scene/hud-ground";
+import { usePanelServices } from "../PanelContext";
 
 const inside = (rect: HUDRect, point: { x: number; y: number }, pad = 0) =>
   point.x >= rect.x - pad &&
@@ -33,8 +36,6 @@ export function DockEnds({
   showing,
   dragging,
   light,
-  fill,
-  outline,
   reduceMotion,
   nativePointer,
   scene,
@@ -58,8 +59,6 @@ export function DockEnds({
   showing: boolean;
   dragging: boolean;
   light: boolean;
-  fill: string;
-  outline: string;
   reduceMotion: boolean;
   nativePointer?: HUDNativePointer;
   scene: RefObject<HTMLElement | null>;
@@ -107,8 +106,23 @@ export function DockEnds({
   }, [collapsed, pointerInside]);
 
   const rowDark = notch && config.hasNotch;
+  // Beside a notch whose bubbles don't merge, each end is a bubble of its
+  // own, as black as the notch it stands by.
+  const apart = notch && !config.mergesBubbles;
+  // The ends stand on the dock's ground and read their greys from it; on a
+  // Simple dock with Clear glass each end has glass of its own behind it,
+  // once still.
+  const ground = dockGround(config, rowDark && apart ? false : light);
+  const fill = rowDark && apart ? "#000" : ground.fill;
+  const { outline } = ground;
+  const services = usePanelServices();
+  const see = dockTransparency(config);
+  const lay =
+    config.mode === "simple" && see > 0 && config.clearGlass
+      ? services?.glass
+      : undefined;
   return (
-    <>
+    <HUDGroundProvider look={{ solidTransparency: dockTransparency(config) }}>
       <AnimatePresence>
         {!hidden &&
           END_SIDES.filter((side) => counts[side] > 0).map((side) => (
@@ -117,10 +131,13 @@ export function DockEnds({
               side={side}
               rect={geometry[side]}
               count={side === "clip" ? clip.count : counts[side]}
-              mode={config.mode}
+              grounded={config.mode === "simple" || apart}
               light={rowDark ? false : light}
               fill={fill}
               outline={outline}
+              glass={lay}
+              transparency={see}
+              clearGlass={config.glassStyle !== "regular"}
               fade={side === "clip" ? clip.fade : fade}
               reduceMotion={reduceMotion}
               onEnter={(altKey) => {
@@ -145,6 +162,6 @@ export function DockEnds({
         light={rowDark ? false : light}
         land={ends.land}
       />
-    </>
+    </HUDGroundProvider>
   );
 }

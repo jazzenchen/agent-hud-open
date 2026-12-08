@@ -8,6 +8,15 @@ mod asked;
 mod choices;
 mod claude;
 mod codex;
+mod controls;
+pub use controls::TurnControls;
+/// Codex with one engine alone chosen (agents `brand::Choice`).
+#[path = "codex/chosen.rs"]
+mod codex_chosen;
+/// The engine the person chose alone for Codex, where one is.
+pub fn codex_pinned() -> Option<agent_hud_agents::brand::Kind> {
+    codex_chosen::pinned()
+}
 mod deepseek;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
@@ -18,6 +27,7 @@ pub mod kap;
 pub mod models;
 pub mod process;
 mod provider;
+mod reach;
 mod sending;
 mod way;
 /// Whether a phone may continue an agent's sessions, by its brand.
@@ -112,10 +122,11 @@ impl From<std::io::Error> for Failure {
 
 /// Why a message does not go into a Claude Code session: the "Send
 /// messages" switch on its Agent HUD plugin's row is off.
-pub const CLAUDE_MESSAGES_OFF: &str = "Sending messages to Claude Code is off (Settings → Agents)";
+pub const CLAUDE_MESSAGES_OFF: &str =
+    "Sending messages to Claude Code is off (Settings → Messages)";
 /// The same, for a DeepSeek Harness session.
 pub const DEEPSEEK_MESSAGES_OFF: &str =
-    "Sending messages to DeepSeek Harness is off (Settings → Agents)";
+    "Sending messages to DeepSeek Harness is off (Settings → Messages)";
 
 /// Why a steer that names no turn was refused: the session has no turn in
 /// progress, so nothing was sent.
@@ -256,6 +267,12 @@ pub struct LocalClients {
     kap: Option<kap::KapDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
+    /// Each session's permission level as Agent HUD set it, by client and
+    /// session: at its start, or with a message since (`permission_mode`).
+    modes: Mutex<HashMap<(Provider, String), String>>,
+    /// The receipt files read so far, as they stood when read: each is read
+    /// again only once it changed (`journal::Known`).
+    known: Mutex<journal::Known>,
 }
 
 pub(crate) fn valid_name(value: &str) -> bool {

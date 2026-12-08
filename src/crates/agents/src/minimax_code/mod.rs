@@ -1,6 +1,7 @@
 //! MiniMax Code (`id: "minimax-code"`), MiniMax's standalone desktop coding
 //! client. Kept separate from the API-key MiniMax Coding Plan (`minimax`).
 pub mod account;
+pub mod brand;
 
 use crate::{Agent, Discovery, Location};
 

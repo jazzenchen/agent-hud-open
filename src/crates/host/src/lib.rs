@@ -16,6 +16,9 @@ mod coordinator;
 mod deepseek_plugin;
 mod demo;
 pub mod extension;
+mod glass_lab;
+#[cfg(target_os = "macos")]
+mod glass_window;
 mod held;
 mod hud;
 mod inspect;
@@ -114,6 +117,9 @@ pub fn run_with_options(
                 backend::cached_snapshot,
                 startup_mode,
                 appearance::window_appearance,
+                appearance::glass_available,
+                glass_lab::glass_lab_apply,
+                glass_lab::open_glass_lab,
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
                 claude_plugin::native_claude_plugin,
@@ -129,6 +135,7 @@ pub fn run_with_options(
                 hud::hud_geometry,
                 hud::hud_report_regions,
                 hud::hud_set_depth,
+                hud::hud_glass,
                 hud::hud_drag_start,
                 hud::hud_text_focus,
                 inspect::inspect_request,
@@ -158,6 +165,7 @@ pub fn run_with_options(
         })
         .setup(move |app| {
             appearance::open_initial(app.handle(), initial_window.as_ref())?;
+            glass_lab::open_if_asked(app.handle());
             // Hear about the system's shutdown before any background reading
             // starts. Without it the app still runs; helpers just are not held
             // back while Windows ends the session.

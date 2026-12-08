@@ -272,19 +272,22 @@ impl LocalClients {
                     ..receipt.clone()
                 }),
                 false => Err(Failure::Unavailable(format!(
-                    "No turn Agent HUD sent runs in this {name} session"
+                    "No turn Agent HUD sent runs in this {name} session."
                 ))),
             };
         }
         if request.operation == Operation::Steer {
-            return Err(Failure::Unsupported(format!(
-                "Agent HUD cannot steer a turn of {name} yet"
-            )));
+            return super::steer::second_prompt(acp, request, name, receipt);
         }
         if request.model.is_some() {
             return Err(Failure::Unsupported(format!(
                 "A message to {name} cannot name a model"
             )));
+        }
+        // A mode the person changed the session to: these words, or the
+        // first that go after the turn running now, set it first.
+        if let Some(mode) = &request.permission {
+            acp.want_mode(request.provider, &request.session_id, mode);
         }
         // One prompt at a time: while a turn Agent HUD sent runs there, this
         // one waits for its end (`acp::queue`).

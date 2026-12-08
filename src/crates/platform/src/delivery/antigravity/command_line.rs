@@ -1,0 +1,16 @@
+//! Conversations of Antigravity's command line, which its language server
+//! does not have.
+/// Why a message did not go to a conversation of the command line's: the
+/// language server has the apps' conversations and none of `agy`'s, and
+/// answers "trajectory not found" for one (Windows, 2026-12-06).
+pub(super) const WHY: &str = "This Antigravity session belongs to its command line (agy), which takes a message only in a session Agent HUD started.";
+
+/// Whether the conversation `id` is kept by the command line alone: in its
+/// folder, and in neither app's.
+pub(super) fn only_its(id: &str) -> bool {
+    let Some(home) = super::gemini_home() else {
+        return false;
+    };
+    let kept = |folder: &str| home.join(folder).join("brain").join(id).is_dir();
+    kept("antigravity-cli") && !kept("antigravity") && !kept("antigravity-ide")
+}

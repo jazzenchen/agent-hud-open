@@ -121,8 +121,8 @@ impl Messaging {
         if same_identity((client, to), (&caller.client, &caller.session_id)) {
             return Ok(refused_as(reason::INVALID, &words::to_self(language)).into());
         }
-        if Provider::parse(client).is_none() {
-            return Ok(refused_as(reason::UNSUPPORTED, &words::other_client(language)).into());
+        if let Some(why) = self.never_reached(client, to, language) {
+            return Ok(refused_as(reason::UNSUPPORTED, &why).into());
         }
         if !target["parentId"].is_null() {
             return Ok(refused_as(reason::SUB_AGENT, &words::child(language)).into());
@@ -139,7 +139,7 @@ impl Messaging {
         // sender's turn waits for it), and a session waiting on
         // an approval or a question would not read one until it is answered.
         if steer {
-            if !Provider::parse(client).is_some_and(Provider::takes_steer) {
+            if !self.takes_steer(client, to) {
                 return Ok(refused_as(
                     reason::UNSUPPORTED,
                     &words::steer_unsupported(language, client),
@@ -297,7 +297,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
-            pick_up: ask && !own_steer && !self.takes_replies(&caller.client),
+            pick_up: ask && !own_steer && !self.takes_replies(&caller.client, &caller.session_id),
         };
         if let Some((code, why)) = barrier {
             message.code = Some(code.into());

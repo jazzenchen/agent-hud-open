@@ -56,9 +56,19 @@ pub fn serve(
                 session,
                 folder,
                 text,
+                options,
             }) => {
                 let reply = replies.expect(id, &command.client);
-                agents.send(command, session, folder, text, reply);
+                agents.send(command, session, folder, text, options, reply);
+            }
+            Ok(Order::Steer {
+                id,
+                command,
+                session,
+                text,
+            }) => {
+                let reply = replies.expect(id, &command.client);
+                agents.steer(command, session, text, reply);
             }
             Ok(Order::GiveUp { id }) => {
                 if let Some(client) = replies.give_up(id) {

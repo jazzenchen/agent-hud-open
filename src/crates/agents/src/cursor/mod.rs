@@ -1,5 +1,6 @@
 //! Cursor: sessions from its own database, tokens from its `stop` hook.
 pub mod account;
+pub mod brand;
 mod hooks;
 mod periods;
 pub mod plans;

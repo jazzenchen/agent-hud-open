@@ -105,7 +105,10 @@ fn the_helper_starts_with_the_first_order_and_tells_where_its_turns_run() {
     assert!(!acp.running("codex", "session_1"));
     *person.answer.lock().unwrap() = Some(Some("allow_once".into()));
     until("the turn's end", || !acp.running("kimi", "session_1"));
-    assert_eq!(acp.send(&kimi(), "session_1", &folder(), "two"), Ok(()));
+    assert_eq!(
+        acp.send(&kimi(), "session_1", &folder(), "two", &[]),
+        Ok(())
+    );
     let begins = [
         "launch",
         "hello 120000",
@@ -146,12 +149,28 @@ fn an_agents_refusal_keeps_its_kind_and_words() {
         ..Offers::default()
     });
     let (acp, _) = drive(&fake);
-    let refused = acp.send(&kimi(), "session_old", &folder(), "hi");
+    let refused = acp.send(&kimi(), "session_old", &folder(), "hi", &[]);
     let Err(AcpError::InUse(words)) = refused else {
         panic!("{refused:?}");
     };
     assert!(words.contains("another Kimi Code CLI instance"), "{words}");
     assert!(!acp.running("kimi", "session_old"));
+    acp.stop();
+}
+
+/// A turn stopped while it waits on a question takes the question with it,
+/// though the agent never says that it withdrew it.
+#[test]
+fn a_stopped_turn_withdraws_the_question_it_waited_on() {
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let (acp, person) = drive(&fake);
+    acp.start(&kimi(), &folder(), "one", &[]).unwrap();
+    until("the question", || person.asked.lock().unwrap().len() == 1);
+    assert!(acp.cancel("kimi", "session_1"));
+    until("the withdrawal", || *person.withdrawn.lock().unwrap() == 1);
     acp.stop();
 }
 
@@ -165,7 +184,7 @@ fn a_helper_that_dies_leaves_its_orders_uncertain_and_starts_once_more() {
     acp.start(&kimi(), &folder(), "one", &[]).unwrap();
     until("the question", || person.asked.lock().unwrap().len() == 1);
     fake.die_at_the_next_order();
-    let unknown = acp.send(&kimi(), "session_old", &folder(), "hi");
+    let unknown = acp.send(&kimi(), "session_old", &folder(), "hi", &[]);
     assert!(uncertain(&unknown), "{unknown:?}");
     // Its turn is over with it, and nobody waits for an answer any more.
     assert!(!acp.running("kimi", "session_1"));
@@ -267,15 +286,18 @@ fn an_order_that_takes_too_long_is_given_up_and_the_helper_says_if_its_words_lef
     let acp = hurried(&fake);
     fake.stall("session_old", Stall::Opening);
     let began = Instant::now();
-    let failed = acp.send(&kimi(), "session_old", &folder(), "hi");
+    let failed = acp.send(&kimi(), "session_old", &folder(), "hi", &[]);
     assert_eq!(failed, Err(AcpError::Failed("not opened in time".into())));
     fake.stall("session_old", Stall::Prompting);
-    let unknown = acp.send(&kimi(), "session_old", &folder(), "hi");
+    let unknown = acp.send(&kimi(), "session_old", &folder(), "hi", &[]);
     assert!(uncertain(&unknown), "{unknown:?}");
     assert!(began.elapsed() < Duration::from_secs(5));
     // The helper is well: the next order goes through it.
     fake.go_on("session_old");
-    assert_eq!(acp.send(&kimi(), "session_old", &folder(), "hi"), Ok(()));
+    assert_eq!(
+        acp.send(&kimi(), "session_old", &folder(), "hi", &[]),
+        Ok(())
+    );
     assert_eq!((fake.count("launch"), fake.count("give up")), (1, 2));
     acp.stop();
 }
@@ -290,12 +312,15 @@ fn a_helper_that_hangs_is_ended_and_another_starts() {
     acp.start(&kimi(), &folder(), "hello", &[]).unwrap();
     assert!(acp.running("kimi", "session_1"));
     fake.stall("session_old", Stall::Hanging);
-    let unknown = acp.send(&kimi(), "session_old", &folder(), "hi");
+    let unknown = acp.send(&kimi(), "session_old", &folder(), "hi", &[]);
     assert!(uncertain(&unknown), "{unknown:?}");
     until("the helper's end", || fake.count("gone") == 1);
     assert!(!acp.running("kimi", "session_1"));
     fake.go_on("session_old");
-    assert_eq!(acp.send(&kimi(), "session_old", &folder(), "hi"), Ok(()));
+    assert_eq!(
+        acp.send(&kimi(), "session_old", &folder(), "hi", &[]),
+        Ok(())
+    );
     assert_eq!(fake.count("launch"), 2);
     acp.stop();
 }
@@ -332,7 +357,7 @@ fn a_helper_that_reads_nothing_holds_no_order_past_its_deadline() {
     std::thread::spawn(move || {
         // More than a pipe holds.
         let text = "x".repeat(1024 * 1024);
-        let _ = done.send(acp.send(&kimi(), "session_old", &folder(), &text));
+        let _ = done.send(acp.send(&kimi(), "session_old", &folder(), &text, &[]));
     });
     let answer = answered.recv_timeout(Duration::from_secs(10)).unwrap();
     assert!(uncertain(&answer), "{answer:?}");

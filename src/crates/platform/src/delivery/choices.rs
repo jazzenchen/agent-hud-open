@@ -15,16 +15,25 @@ impl LocalClients {
     /// What a message into `session` may name now: a model where its client
     /// takes one with each message (`models::per_message`); a model,
     /// thinking and permission level where it is a Codex thread a terminal
-    /// has loaded, whose next turn takes them. Nothing where Agent HUD has
-    /// closed messages to it, or sends words alone (`to_started_alone`).
+    /// has loaded, whose next turn takes them; a permission mode where it is
+    /// reached through its client's ACP server. Nothing where Agent HUD has
+    /// closed messages to it.
     pub fn message_choices(&self, provider: Provider, session: &str, by: By) -> MessageChoices {
         let asked = Asked {
             by,
             agent: Some(provider.as_str()),
         };
         let closed = closed(self.access, provider, Use::Messages, asked).is_some();
-        if closed || self.to_server(provider, session) {
+        if closed {
             return MessageChoices::default();
+        }
+        // A session reached through its client's ACP server takes words, and
+        // a permission mode the next words set first (`acp::AcpDriver`).
+        if self.to_server(provider, session) {
+            return MessageChoices {
+                permission: true,
+                ..MessageChoices::default()
+            };
         }
         if provider == Provider::Codex {
             let thread = self

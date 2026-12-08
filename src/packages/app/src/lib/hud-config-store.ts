@@ -24,6 +24,10 @@ const globalKeys = [
   "requiresOptionToOpen",
   "openImmediatelyAtTop",
   "animations",
+  // The glass switch, on trial under Settings → Experimental: one for every
+  // screen while glass is tried through.
+  "clearGlass",
+  "glassStyle",
 ] as const satisfies readonly (keyof HUDConfig)[];
 const oldSharedPanelKeys = [
   "sessionList",
@@ -117,6 +121,13 @@ function screenSettings(value: unknown): HUDScreenSettings {
   const mode: string | undefined = settings.mode;
   if (mode === "logos") settings.mode = "simple";
   else if (mode !== "notch" && mode !== "simple") delete settings.mode;
+  // A screen saved before the dock had a transparency of its own keeps the
+  // one it had for both.
+  if (
+    settings.solidTransparency !== undefined &&
+    settings.dockTransparency === undefined
+  )
+    settings.dockTransparency = settings.solidTransparency;
   // `simpleStyle` took over from `showsRings`: a screen saved with its rings
   // off draws the number alone (plans.rs reads it the same way).
   if (!usageStyle(settings.simpleStyle)) {

@@ -114,6 +114,7 @@ impl SessionStarts {
             reason,
             job_id: None,
             handoff_pending: false,
+            permission: None,
         };
         let began = std::time::Instant::now();
         loop {

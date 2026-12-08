@@ -87,13 +87,19 @@ pub async fn serve<P: Peer>(peer: P, jobs: &mut Jobs) -> Result<(), Error> {
                 session,
                 folder,
                 text,
+                options,
                 reply,
-            } => peer.spawn(send(peer.clone(), session, folder, text, reply))?,
+            } => peer.spawn(send(peer.clone(), session, folder, text, options, reply))?,
             Job::Halt {
                 session,
                 folder,
                 reply,
-            } => peer.spawn(halt(peer.clone(), session, folder, reply))?,
+            } => peer.spawn(crate::steer::halt(peer.clone(), session, folder, reply))?,
+            Job::Steer {
+                session,
+                text,
+                reply,
+            } => peer.spawn(crate::steer::steer(peer.clone(), session, text, reply))?,
             Job::Cancel(session) => peer.cancel(&session).await,
             Job::Stop(sessions) => {
                 future::join_all(sessions.iter().map(|session| peer.close(session))).await;
@@ -118,7 +124,11 @@ async fn start<P: Peer>(
             // An option the agent turned down: its words never go, rather
             // than go in a model or mode the person did not pick.
             match peer.configure(&session, &options).await {
-                Ok(()) => say(&peer, &session, &folder, &text, reply, Some(&session)).await,
+                Ok(()) => {
+                    if say(&peer, &session, &folder, &text, reply, Some(&session)).await {
+                        return Ok(());
+                    }
+                }
                 Err(error) => reply.send(Err(error)),
             }
             close(&peer, &session).await;
@@ -135,41 +145,24 @@ async fn send<P: Peer>(
     session: String,
     folder: PathBuf,
     text: String,
+    options: Vec<SessionOption>,
     reply: Reply,
 ) -> Result<(), Error> {
     match peer.open(&session, &folder).await {
-        Ok(()) => {
-            say(&peer, &session, &folder, &text, reply, None).await;
-            close(&peer, &session).await;
-        }
-        Err(error) => reply.send(Err(error)),
-    }
-    peer.link().over(&session);
-    peer.link().rest().await;
-    Ok(())
-}
-
-/// How long an agent has to begin a turn it goes on with by itself, once
-/// the session is open, before the turn is cancelled a second time.
-const RESUMED: Duration = Duration::from_millis(500);
-
-/// Opens `session`, cancels the turn in it and closes it. The agent is
-/// asked twice: one that goes on with the turn by itself may not have begun
-/// to when the session opened.
-async fn halt<P: Peer>(
-    peer: P,
-    session: String,
-    folder: PathBuf,
-    reply: Reply,
-) -> Result<(), Error> {
-    match peer.open(&session, &folder).await {
-        Ok(()) => {
-            peer.cancel(&session).await;
-            Timer::after(RESUMED).await;
-            peer.cancel(&session).await;
-            close(&peer, &session).await;
-            reply.send(Ok(None));
-        }
+        // A mode the person changed the session to goes on before the words;
+        // one the agent turns down keeps the words from going in another.
+        Ok(()) => match peer.configure(&session, &options).await {
+            Ok(()) => {
+                if say(&peer, &session, &folder, &text, reply, None).await {
+                    return Ok(());
+                }
+                close(&peer, &session).await;
+            }
+            Err(error) => {
+                reply.send(Err(error));
+                close(&peer, &session).await;
+            }
+        },
         Err(error) => reply.send(Err(error)),
     }
     peer.link().over(&session);
@@ -180,7 +173,8 @@ async fn halt<P: Peer>(
 /// Sends `text` into the open `session`, unless the app gave the order up,
 /// replies `made` once the agent took it, and waits for the turn's end. One
 /// turned down as stale was not taken: the session is closed and opened
-/// again, and the words sent once more.
+/// again, and the words sent once more. True when the turn went on under a
+/// second prompt (`steer`): the session is then that one's to close.
 async fn say(
     peer: &impl Peer,
     session: &str,
@@ -188,7 +182,7 @@ async fn say(
     text: &str,
     reply: Reply,
     made: Option<&str>,
-) {
+) -> bool {
     let mut reopened = false;
     while reply.leave() {
         peer.link().running(session, true);
@@ -196,22 +190,29 @@ async fn say(
             Ok(turn) => {
                 reply.send(Ok(made.map(str::to_owned)));
                 let end = turn.await;
-                return peer.link().ended(session, end);
+                if peer.link().steered(session) {
+                    return true;
+                }
+                peer.link().ended(session, end);
+                return false;
             }
             Err(error) => error,
         };
         peer.link().running(session, false);
         let command = peer.link().command();
         if reopened || !says(&error, &command.stale) {
-            return reply.send(Err(prompt_error(command, error)));
+            reply.send(Err(prompt_error(command, error)));
+            return false;
         }
         reply.came_back();
         close(peer, session).await;
         if let Err(error) = peer.open(session, folder).await {
-            return reply.send(Err(error));
+            reply.send(Err(error));
+            return false;
         }
         reopened = true;
     }
+    false
 }
 
 /// Why the agent's server is not driven, when it names itself `version` and
@@ -249,6 +250,7 @@ pub async fn refuse(link: &Link, jobs: &mut Jobs, error: AcpError) {
                 reply.send(Err(error.clone()));
                 link.over(&session);
             }
+            Job::Steer { reply, .. } => reply.send(Err(error.clone())),
             Job::Cancel(_) => {}
             Job::Stop(_) => break,
         }
@@ -257,7 +259,7 @@ pub async fn refuse(link: &Link, jobs: &mut Jobs, error: AcpError) {
 }
 
 /// Closes `session`; one the agent does not close in time counts as closed.
-async fn close(peer: &impl Peer, session: &str) {
+pub(crate) async fn close(peer: &impl Peer, session: &str) {
     let closing = pin!(peer.close(session));
     future::select(closing, Timer::after(CLOSE_WAIT)).await;
 }
@@ -307,7 +309,7 @@ pub fn open_error(command: &AgentCommand, error: Error) -> AcpError {
 /// own two, and the protocol's that say it was turned down before any work
 /// on it, mean it was not taken; after any other, as when the connection
 /// ended, it may have been.
-fn prompt_error(command: &AgentCommand, error: Error) -> AcpError {
+pub(crate) fn prompt_error(command: &AgentCommand, error: Error) -> AcpError {
     let words = error.to_string();
     let refused = [
         ErrorCode::INVALID_REQUEST,

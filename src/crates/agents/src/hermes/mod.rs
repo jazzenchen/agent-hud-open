@@ -1,5 +1,6 @@
 //! Hermes.
 pub mod account;
+pub mod brand;
 mod hooks;
 mod settings;
 pub mod transcript;

@@ -14,9 +14,9 @@ impl Client {
     /// Follows the helper's events until it ends.
     pub(super) fn read(&self, launch: u64, events: Box<dyn Read + Send>, orders: &Orders) {
         let mut lines = BufReader::new(events).lines().map_while(Result::ok);
-        // The questions asked, each with the mark that nobody waits for its
-        // answer any more.
-        let mut asked: HashMap<u64, Arc<AtomicBool>> = HashMap::new();
+        // The questions asked, each with its client and session and the
+        // mark that nobody waits for its answer any more.
+        let mut asked: HashMap<u64, (String, String, Arc<AtomicBool>)> = HashMap::new();
         let (off, error) = match lines.next().map(|line| serde_json::from_str(&line)) {
             // Its hello comes before it reads an order: it read none.
             None => (None, stopped()),
@@ -25,15 +25,40 @@ impl Client {
                     match serde_json::from_str(&line) {
                         Ok(Event::Ask { ask, question }) => {
                             // Only those still asked are kept.
-                            asked.retain(|_, gone| Arc::strong_count(gone) > 1);
+                            asked.retain(|_, (_, _, gone)| Arc::strong_count(gone) > 1);
                             let gone = Arc::new(AtomicBool::new(false));
-                            asked.insert(ask, gone.clone());
+                            let whose = (question.client.clone(), question.session.clone());
+                            asked.insert(ask, (whose.0, whose.1, gone.clone()));
                             self.ask(ask, question, gone, orders.clone());
                         }
                         Ok(Event::Withdrawn { ask }) => {
-                            if let Some(gone) = asked.remove(&ask) {
+                            if let Some((_, _, gone)) = asked.remove(&ask) {
                                 gone.store(true, Ordering::SeqCst);
                             }
+                        }
+                        // A turn that ended takes its questions with it: an
+                        // agent stopped while it waited on one need not say
+                        // that it withdrew it (agy acp, Windows, 12-06).
+                        Ok(Event::Ended {
+                            client,
+                            session,
+                            end,
+                        }) => {
+                            asked.retain(|_, (of, at, gone)| {
+                                let theirs = *of == client && *at == session;
+                                if theirs {
+                                    gone.store(true, Ordering::SeqCst);
+                                }
+                                !theirs
+                            });
+                            self.hear(
+                                launch,
+                                Event::Ended {
+                                    client,
+                                    session,
+                                    end,
+                                },
+                            );
                         }
                         Ok(event) => self.hear(launch, event),
                         Err(_) => {}
@@ -52,7 +77,7 @@ impl Client {
                 (Some(off), error)
             }
         };
-        for gone in asked.values() {
+        for (_, _, gone) in asked.values() {
             gone.store(true, Ordering::SeqCst);
         }
         self.ended(launch, off, error);

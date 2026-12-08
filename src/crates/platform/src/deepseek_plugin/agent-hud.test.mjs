@@ -118,7 +118,7 @@ test("open sessions check in, subagents do not, and ended sessions say so", (t) 
   assert.deepEqual(files("sessions"), [`${session}.json`]);
   const checkIn = json("sessions", `${session}.json`);
   assert.equal(checkIn.host, 4242);
-  assert.equal(checkIn.channelVersion, 4);
+  assert.equal(checkIn.channelVersion, 5);
   assert.equal(typeof checkIn.at, "number");
   h.agents.delete(session);
   plugin.tick();
@@ -254,6 +254,161 @@ test("a steer whose turn ended while Harness took it names no turn", async (t) =
   assert.equal(done.steeredInto, undefined, "it may have started a turn of its own");
 });
 
+/** Leaves a stop for `session`, as the app does (`leave_stop`). */
+function leaveStop(channel, id, turn) {
+  const dir = path.join(channel, "prompts", session);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, `${id}.json`),
+    JSON.stringify({
+      id, text: "", at: 1, expiresAt: Date.now() + 8_000, asUser: false, mode: "stop",
+      ...(turn === undefined ? {} : { turn }),
+    }),
+  );
+}
+
+test("a stop that names the turn in progress ends it; one naming an ended turn is refused", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  h.agents.set(session, { id: session, status: "running", phase: { kind: "running", turn: 4 } });
+  const cancelled = [];
+  h.ctx.controller = { cancel: (request) => (cancelled.push(request), { accepted: true }) };
+  const old = "aaaaaaaa-bbbb-4ccc-8ddd-000000000040";
+  leaveStop(channel, old, "3");
+  plugin.tick();
+  const refused = await until(() => json("prompts", session, `${old}.json`).refused && json("prompts", session, `${old}.json`));
+  assert.match(refused.refused, /Turn 3 has ended; turn 4 is in progress/);
+  assert.equal(cancelled.length, 0, "a turn the sender did not see is never stopped");
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000041";
+  leaveStop(channel, id, "4");
+  plugin.tick();
+  const done = await until(() => json("prompts", session, `${id}.json`).stoppedAt && json("prompts", session, `${id}.json`));
+  assert.equal(done.stopped, "4");
+  assert.deepEqual(cancelled, [{ sessionId: session }]);
+});
+
+test("a stop ends the turn in progress through the controller and names it", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  h.agents.set(session, { id: session, status: "running", phase: { kind: "running", turn: 9 } });
+  const cancelled = [];
+  const sent = [];
+  h.ctx.controller = {
+    cancel: (request) => (cancelled.push(request), { accepted: true }),
+    prompt: async (input) => (sent.push(input), { accepted: true }),
+  };
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000011";
+  leaveStop(channel, id);
+  plugin.tick();
+  const done = await until(() => json("prompts", session, `${id}.json`).stoppedAt && json("prompts", session, `${id}.json`));
+  assert.equal(done.stopped, "9");
+  assert.deepEqual(cancelled, [{ sessionId: session }]);
+  assert.equal(sent.length, 0, "a stop sends no words");
+  plugin.tick();
+  assert.equal(cancelled.length, 1, "a taken stop is never asked again");
+});
+
+test("a stop with no turn in progress is refused and Harness is not asked", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  h.agents.set(session, { id: session, status: "idle", phase: { kind: "idle", lastTurn: 9 } });
+  const cancelled = [];
+  h.ctx.controller = { cancel: (request) => (cancelled.push(request), { accepted: true }) };
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000012";
+  leaveStop(channel, id);
+  plugin.tick();
+  const done = await until(() => json("prompts", session, `${id}.json`).refused && json("prompts", session, `${id}.json`));
+  assert.equal(done.refused, "No turn is in progress to stop");
+  assert.equal(cancelled.length, 0);
+});
+
+test("a stop goes to a session that waits on a question, and Harness's refusal is written", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  h.agents.set(session, { id: session, status: "waiting" });
+  h.ctx.controller = {
+    cancel: () => {
+      throw new Error('session "x" not found (not attached)');
+    },
+  };
+  const request = question(new AbortController().signal);
+  h.waterfall("user-questions/request", request, () => new Promise(() => {}));
+  await until(() => fs.readdirSync(path.join(channel, "asks")).length > 0);
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000013";
+  leaveStop(channel, id);
+  plugin.tick();
+  const done = await until(() => json("prompts", session, `${id}.json`).refused && json("prompts", session, `${id}.json`));
+  assert.match(done.refused, /not attached/);
+});
+
+test("a stop to a host with no cancel is refused at once", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  h.agents.set(session, { id: session, status: "running", phase: { kind: "running", turn: 2 } });
+  h.ctx.controller = { prompt: async () => ({ accepted: true }) };
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000014";
+  leaveStop(channel, id);
+  plugin.tick();
+  const done = await until(() => json("prompts", session, `${id}.json`).refused && json("prompts", session, `${id}.json`));
+  assert.match(done.refused, /cannot stop a turn/);
+});
+
+test("on a Harness whose agents have no model.select, a start chooses through selectModel and puts the default back", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const calls = [];
+  let current = { provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" };
+  h.ctx.defaults = {
+    currentSelection: () => current,
+    saveSelection: async (selection) => {
+      calls.push(["default", selection.model, selection.reasoningEffort]);
+      current = selection;
+    },
+  };
+  const made = "session-0000000a-2222-4333-8444-555555555555";
+  h.ctx.controller = {
+    // Harness 0.2.1: the agent resolves, with no model.select on it.
+    resolveAgent: async () => ({ agent: { id: made } }),
+    modelCatalog: async () => ({
+      default: current,
+      groups: [{ id: "deepseek-official", name: "DeepSeek", models: [{ id: "deepseek-pro", name: "Pro", reasoning: { efforts: [{ id: "low", name: "Low" }] } }] }],
+    }),
+    selectModel: async (request) => {
+      calls.push(["select", request.sessionId, request.model, request.reasoningEffort]);
+      current = { provider: request.provider, model: request.model, reasoningEffort: request.reasoningEffort };
+      return { selected: current };
+    },
+    create: async () => (calls.push(["create"]), { sessionId: made }),
+    prompt: async (input) => (calls.push(["prompt", input.sessionId]), { accepted: true }),
+  };
+  const starts = path.join(channel, "starts", "4242");
+  fs.mkdirSync(starts, { recursive: true });
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000021";
+  fs.writeFileSync(path.join(starts, `${id}.json`), JSON.stringify({ id, cwd: path.join(channel, "work"), text: "hi", at: 1, expiresAt: Date.now() + 60_000, model: { provider: "deepseek-official", model: "deepseek-pro", reasoningEffort: "low" } }));
+  plugin.tick();
+  const done = await until(() => json("starts", "4242", `${id}.json`).startedAt && json("starts", "4242", `${id}.json`));
+  assert.equal(done.sessionId, made);
+  assert.deepEqual(calls, [
+    ["create"],
+    ["select", made, "deepseek-pro", "low"],
+    ["default", "deepseek-flash", "high"],
+    ["prompt", made],
+  ]);
+  assert.deepEqual(current, { provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" });
+});
+
+test("a start that names a model on a Harness with no selector is refused before any session is made", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  let created = 0;
+  h.ctx.controller = {
+    modelCatalog: async () => ({ groups: [{ id: "p", models: [{ id: "m" }] }] }),
+    create: async () => (created++, { sessionId: session }),
+    prompt: async () => ({ accepted: true }),
+  };
+  h.ctx.agents = undefined;
+  const starts = path.join(channel, "starts", "4242");
+  fs.mkdirSync(starts, { recursive: true });
+  const id = "aaaaaaaa-bbbb-4ccc-8ddd-000000000022";
+  fs.writeFileSync(path.join(starts, `${id}.json`), JSON.stringify({ id, cwd: path.join(channel, "work"), text: "hi", at: 1, expiresAt: Date.now() + 60_000, model: { provider: "p", model: "m" } }));
+  plugin.tick();
+  assert.match(await until(() => json("starts", "4242", `${id}.json`).refused), /no session-only model selector/);
+  assert.equal(created, 0);
+});
+
 test("a named start uses a session-only model and effort; the host lists available efforts", async (t) => {
   const { h, plugin, channel, json } = setup(t);
   h.agents.set(session, { id: session });
@@ -317,7 +472,7 @@ test("a named start uses a session-only model and effort; the host lists availab
     plugin.tick();
     return json("hosts", "4242.json").models;
   });
-  assert.equal(json("hosts", "4242.json").channelVersion, 4);
+  assert.equal(json("hosts", "4242.json").channelVersion, 5);
   assert.deepEqual(listed, {
     default: { provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" },
     groups: [{ id: "deepseek-official", name: "DeepSeek", models: [

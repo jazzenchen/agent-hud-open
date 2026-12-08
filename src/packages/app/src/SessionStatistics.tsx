@@ -249,7 +249,7 @@ export default function SessionStatistics({
     fontSize: 13,
     lineHeight: 1.35,
     minWidth: 0,
-    padding: "4px 22px 24px",
+    padding: "4px 14px 14px",
   };
   return (
     <SessionColumns

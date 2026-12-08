@@ -14,6 +14,21 @@ fn listed(claude_config: &Path) -> Option<Value> {
     value["plugins"].get_mut(PLUGIN_ID).map(Value::take)
 }
 
+/// The version Claude Code lists the plugin at, and whether the files it
+/// runs it from are still there. None when it lists none.
+pub fn installed_version(claude_config: &Path) -> Option<(String, bool)> {
+    let entries = listed(claude_config)?;
+    let entry = entries
+        .as_array()?
+        .iter()
+        .find(|entry| entry["scope"] == "user")?;
+    let version = entry["version"].as_str().unwrap_or_default().to_owned();
+    let here = entry["installPath"]
+        .as_str()
+        .is_some_and(|path| Path::new(path).is_dir());
+    Some((version, here))
+}
+
 /// Whether Claude Code lists the plugin as installed.
 pub fn installed(claude_config: &Path) -> bool {
     listed(claude_config).is_some()
@@ -72,6 +87,21 @@ pub fn install_arguments(folder: &Path) -> Vec<String> {
         "--scope".into(),
         "user".into(),
     ]
+}
+
+/// Whether Claude Code's user settings turn the plugin on: `Some(false)`
+/// where the person turned it off, `None` where they do not name it, which
+/// Claude Code takes as off too: an installed plugin it then never loads.
+pub fn enabled(claude_config: &Path) -> Option<bool> {
+    let bytes = fs::read(claude_config.join("settings.json")).ok()?;
+    let value = serde_json::from_slice::<Value>(&bytes).ok()?;
+    value["enabledPlugins"][PLUGIN_ID].as_bool()
+}
+
+/// Claude Code's arguments to turn the installed plugin on, for this user.
+pub fn enable_arguments() -> Vec<String> {
+    let enable = ["plugin", "enable", PLUGIN_ID, "--scope", "user"];
+    enable.into_iter().map(str::to_owned).collect()
 }
 
 /// Claude Code's arguments to remove the plugin, then its marketplace.

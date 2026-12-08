@@ -93,7 +93,7 @@ impl ClaudeChannel {
             ),
             (
                 ".claude-plugin/plugin.json",
-                json!({"name":"agent-hud","version":"1.1.0","description":"Delivers user-authorized Agent HUD input to this existing session.","author":{"name":"Agent HUD"}}).to_string(),
+                json!({"name":"agent-hud","version":super::PLUGIN_VERSION,"description":"Delivers user-authorized Agent HUD input to this existing session.","author":{"name":"Agent HUD"}}).to_string(),
             ),
             ("hooks/hooks.json", json!({"modules":["./register.ts"]}).to_string()),
             ("hooks/register.ts", SCRIPT.replace("__AGENT_HUD_CHANNEL_JSON__", &channel)),

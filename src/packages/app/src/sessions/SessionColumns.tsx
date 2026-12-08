@@ -41,13 +41,13 @@ export function SessionColumns({
       ? {
           ...scrolls,
           paddingRight: 16,
-          paddingBottom: 24,
+          paddingBottom: 14,
           borderRight: divider,
         }
       : {
           ...scrolls,
           // The page's own side stands left of the first column.
-          padding: index === 0 ? "4px 22px 24px 0" : "4px 22px 24px",
+          padding: index === 0 ? "4px 14px 14px 0" : "4px 14px 14px",
           borderLeft: name === "pick" ? divider : undefined,
         };
   return (
@@ -59,7 +59,7 @@ export function SessionColumns({
         split
           ? {
               ...style,
-              padding: "0 0 0 22px",
+              padding: "0 0 0 14px",
               display: "grid",
               gridTemplateColumns: tracks,
               flex: 1,
@@ -69,7 +69,7 @@ export function SessionColumns({
             }
           : {
               ...style,
-              padding: "0 22px 24px",
+              padding: "0 14px 14px",
               flex: 1,
               minHeight: 0,
               height: "100%",

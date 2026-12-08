@@ -48,6 +48,7 @@ pub enum Job {
         session: String,
         folder: PathBuf,
         text: String,
+        options: Vec<SessionOption>,
         reply: Reply,
     },
     /// Open this session, cancel the turn another run left in it, and
@@ -55,6 +56,13 @@ pub enum Job {
     Halt {
         session: String,
         folder: PathBuf,
+        reply: Reply,
+    },
+    /// `text` as a second prompt into the turn that runs in this open
+    /// session; replied to once the agent took it.
+    Steer {
+        session: String,
+        text: String,
         reply: Reply,
     },
     /// Stop the turn that runs in this session.
@@ -90,13 +98,20 @@ pub struct State {
 /// A running agent process.
 pub struct Process {
     pub id: u64,
-    jobs: mpsc::UnboundedSender<Job>,
+    pub(crate) jobs: mpsc::UnboundedSender<Job>,
     thread: JoinHandle<()>,
     /// Ends its connection at once, which kills the process.
     kill: oneshot::Sender<()>,
     /// The sessions with an order under way, by id, and whether its words
     /// have left, so that a turn runs there.
     pub turns: HashMap<String, bool>,
+    /// The sessions a second prompt went into, each with how many of those
+    /// have not ended: the order whose turn ends while one is under way
+    /// leaves the session open for it.
+    pub steers: HashMap<String, usize>,
+    /// The sessions whose turn ended and which are being closed: no second
+    /// prompt goes into them.
+    pub closing: HashSet<String>,
     /// `Start`s whose session the agent has not made yet.
     pub starting: usize,
     /// Counts the orders done with, so a grace period knows whether another
@@ -166,6 +181,7 @@ impl Agents {
         session: String,
         folder: PathBuf,
         text: String,
+        options: Vec<SessionOption>,
         reply: Reply,
     ) {
         let mut state = self.lock();
@@ -178,6 +194,7 @@ impl Agents {
             session,
             folder,
             text,
+            options,
             reply,
         };
         let _ = process.jobs.unbounded_send(job);
@@ -203,6 +220,8 @@ impl Agents {
                 thread: std::thread::spawn(move || run(agents, command, id, inbox, killed)),
                 kill,
                 turns: HashMap::new(),
+                steers: HashMap::new(),
+                closing: HashSet::new(),
                 starting: 0,
                 rests: 0,
             }
@@ -299,7 +318,11 @@ fn run(
     };
     let reason = AcpError::Failed(format!("{}: {error}", command.client));
     while let Ok(job) = jobs.try_recv() {
-        if let Job::Start { reply, .. } | Job::Send { reply, .. } | Job::Halt { reply, .. } = job {
+        if let Job::Start { reply, .. }
+        | Job::Send { reply, .. }
+        | Job::Steer { reply, .. }
+        | Job::Halt { reply, .. } = job
+        {
             reply.send(Err(reason.clone()));
         }
     }

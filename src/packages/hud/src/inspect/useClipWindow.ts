@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { stillOffered } from "./permission-levels";
 import type {
   InspectTarget,
   InspectTargets,
@@ -67,7 +68,9 @@ export function useClipWindow(
         if (!live) return;
         setTargets(list);
         setTarget((current) =>
-          offered(current, list) ? current : (list.chosen ?? newest(list)),
+          offered(current, list)
+            ? stillOffered(current, list)
+            : (list.chosen ?? newest(list)),
         );
       },
       () => {},
@@ -118,9 +121,19 @@ export function useClipWindow(
     targets,
     target,
     choose: (next: InspectTarget) => {
-      setTarget(next);
+      // Another folder of the same client keeps the mode chosen for it.
+      setTarget(
+        next.kind === "new" &&
+          next.permission === undefined &&
+          target?.kind === "new" &&
+          target.client === next.client
+          ? { ...next, permission: target.permission }
+          : next,
+      );
       setPicking(false);
     },
+    /** The same place with its permission mode changed. */
+    setMode: (next: InspectTarget) => setTarget(next),
     picking,
     /** Opens the list on the chosen place's client, or closes it. */
     togglePicking: () => {

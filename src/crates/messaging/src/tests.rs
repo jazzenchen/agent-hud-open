@@ -989,7 +989,7 @@ fn while_the_switch_is_off_every_call_is_refused_saying_where_to_turn_it_on() {
     assert!(answer["reason"]
         .as_str()
         .unwrap()
-        .contains("Settings → Agents"));
+        .contains("Settings → Messages"));
     assert!(world.codex.0.lock().unwrap().is_empty());
 }
 
@@ -1103,7 +1103,7 @@ fn a_labelled_message_names_its_sender_and_says_how_to_reply_and_waits_in_the_qu
     let first = sent.text.lines().next().unwrap();
     assert_eq!(
         first,
-        format!("[Agent HUD · from Claude Code · Fix the login · {id} · sender {CLAUDE}]")
+        format!("[Agent HUD · from Claude Code · {id} · sender {CLAUDE}]")
     );
     assert!(sent.text.contains(&text), "the text goes whole");
     // Codex names agent-hud's tool with an underscore.
@@ -1118,7 +1118,7 @@ fn chinese_labels_follow_the_app_language() {
     let id = answer["id"].as_str().unwrap();
     let sent = world.codex.0.lock().unwrap()[0].text.clone();
     assert!(sent.starts_with(&format!(
-        "[Agent HUD · 来自 Claude Code · Fix the login · {id} · 发送方 {CLAUDE}]"
+        "[Agent HUD · 来自 Claude Code · {id} · 发送方 {CLAUDE}]"
     )));
     assert!(sent.ends_with(&format!("做完后用 agent-hud 的 MCP 工具 mcp__agent_hud__send_message 回复，reply_to: {id}，只说一句“完成”也行；回复会作为一条消息送到发件方。")), "{sent}");
 }
@@ -1327,7 +1327,7 @@ fn a_claude_session_gets_it_through_the_plugin_folder() {
     assert!(left["text"]
         .as_str()
         .unwrap()
-        .starts_with("[Agent HUD · from Codex · Review · "));
+        .starts_with("[Agent HUD · from Codex · "));
     assert_eq!(left["asUser"], false);
     // "Send messages" off on the plugin's row: not sent, saying where.
     world.snapshot["settings"]["claudeMessages"] = json!(false);
@@ -1424,7 +1424,7 @@ fn a_deepseek_harness_session_takes_a_message_through_its_plugin_and_its_answer_
         serde_json::from_slice(&std::fs::read(world.harness_prompt(&id)).unwrap()).unwrap();
     let delivered = left["text"].as_str().unwrap().to_owned();
     assert!(delivered.starts_with(&format!(
-        "[Agent HUD · from Claude Code · Fix the login · {id} · sender {CLAUDE}]"
+        "[Agent HUD · from Claude Code · {id} · sender {CLAUDE}]"
     )));
     assert!(delivered.ends_with(&format!("When you finish, reply with agent-hud's MCP tool mcp__agent-hud__send_message, reply_to: {id}, even if only to say done: your reply reaches the sender as a message.")), "{delivered}");
     // Its compressed log's tail marks where it ended: the answer is after.
@@ -1489,7 +1489,7 @@ fn a_deepseek_harness_session_sends_under_its_own_id_and_the_passes_count() {
     .unwrap();
     let delivered = left["text"].as_str().unwrap().to_owned();
     assert!(delivered.starts_with(&format!(
-        "[Agent HUD · from DeepSeek Harness · Port the parser · {first_id} · sender {HARNESS}]"
+        "[Agent HUD · from DeepSeek Harness · {first_id} · sender {HARNESS}]"
     )));
     // Claude's turn began with it; its reply goes back to the Harness session.
     world.transcripts.prompt(QUIET, "q1", &delivered);
@@ -1828,7 +1828,7 @@ fn passes_count_while_messages_wake_each_other_and_stop_at_the_limit() {
     )
     .unwrap();
     assert!(left["text"].as_str().unwrap().starts_with(&format!(
-        "[Agent HUD · from Codex · Review · {second_id} · sender {CODEX} · re {first_id}]"
+        "[Agent HUD · from Codex · {second_id} · sender {CODEX} · re {first_id}]"
     )));
     // Claude's next turn began with Codex's reply: pass 3.
     world
@@ -2003,8 +2003,11 @@ fn start_session_opens_in_the_callers_project_and_its_first_answer_is_read_like_
     // The desktop app is not installed here: nothing to move into it.
     assert!(world.followed.lock().unwrap().is_empty());
     let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
+    // A start that names no level runs in Claude Code's own default.
+    assert_eq!(call[..2], ["--permission-mode", "default"]);
+    let call = call[2..].to_vec();
     assert_eq!(call[0], "--bg");
-    assert!(call[2].starts_with("[Agent HUD · from Claude Code · Fix the login · m-"));
+    assert!(call[2].starts_with("[Agent HUD · from Claude Code · m-"));
     assert!(call[2].contains("Run the whole suite"));
     let id = started["id"].clone();
     let first = call[2].clone();
@@ -2810,10 +2813,7 @@ fn a_message_from_grok_bot_pi_or_opencode_names_that_client_in_the_sender_label(
         );
         assert_eq!(
             message.lines().next(),
-            Some(
-                format!("[Agent HUD · from {name} · Paired · m-1 · sender {client}:paired]")
-                    .as_str()
-            )
+            Some(format!("[Agent HUD · from {name} · m-1 · sender {client}:paired]").as_str())
         );
     }
 }
@@ -3310,7 +3310,7 @@ fn a_steer_goes_into_the_codex_turn_in_progress_marked_as_such_and_counts_as_a_p
     );
     assert_eq!(
         sent.text.lines().next().unwrap(),
-        format!("[Agent HUD · from Claude Code · Fix the login · {id} · sender {CLAUDE} · into your current turn]")
+        format!("[Agent HUD · from Claude Code · {id} · sender {CLAUDE} · into your current turn]")
     );
     assert!(sent.text.contains("Stop: the API is v2 now, not v1."));
     // queue, or no delivery at all, is the queue as before.
@@ -4023,4 +4023,33 @@ fn start_session_takes_the_callers_spelling_of_an_offered_folder() {
     assert_eq!(started["state"], "started", "{started}");
     assert_eq!(started["sessionId"], STARTED);
     assert!(!world.fixture.fake.calls.lock().unwrap().is_empty());
+}
+
+/// list_sessions names each start target's permission levels by the
+/// client's own names and the one a session starts in; start_session takes
+/// one, and the client is started in it.
+#[test]
+fn start_session_takes_a_permission_level_list_sessions_names() {
+    let mut world = World::on();
+    world
+        .transcripts
+        .prompt(CLAUDE, "c1", "Hand a plan to a new session");
+    let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
+    let claude = &list["startFolders"]["claude"];
+    assert_eq!(claude["defaultPermission"], "default", "{list}");
+    let ids: Vec<&str> = claude["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|level| level["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"plan"), "{ids:?}");
+    let started = world.call(
+        Some(("claude", CLAUDE)),
+        "start_session",
+        json!({"client":"claude","text":"Plan the release","permission":"plan"}),
+    );
+    assert_eq!(started["state"], "started", "{started}");
+    let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
+    assert_eq!(call[..3], ["--permission-mode", "plan", "--bg"]);
 }

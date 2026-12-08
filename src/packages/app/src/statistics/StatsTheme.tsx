@@ -141,7 +141,8 @@ export function themeFor(light: boolean, lang: Language = "en"): StatsTheme {
         divider: "rgba(0,0,0,.08)",
         track: "rgba(0,0,0,.10)",
         segment: "rgba(0,0,0,.08)",
-        selected: "#fff",
+        // A see-through window lightens it (global.css).
+        selected: "var(--statistics-selected, #fff)",
       }
     : {
         light,
@@ -155,7 +156,8 @@ export function themeFor(light: boolean, lang: Language = "en"): StatsTheme {
         divider: "rgba(255,255,255,.10)",
         track: "rgba(255,255,255,.12)",
         segment: "rgba(255,255,255,.08)",
-        selected: "rgba(255,255,255,.24)",
+        // A see-through window with no glass lifts it (global.css).
+        selected: "var(--statistics-selected, rgba(255,255,255,.24))",
       };
 }
 

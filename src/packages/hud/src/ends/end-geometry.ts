@@ -16,8 +16,12 @@ export interface DockEndsGeometry {
   tail: HUDRect;
   clip: HUDRect;
   /** How far the notch grows on each side to hold the ends that show: the
-   * held end grows the head's side, the clipboard's end the tail's. */
+   * held end grows the head's side, the clipboard's end the tail's. None
+   * when the ends stay bubbles of their own beside it. */
   wings: { head: number; tail: number };
+  /** How far the ends that show reach past the strip on each side, merged
+   * into the notch or not: the robots of a flight stand outside them. */
+  reach: { head: number; tail: number };
   /** The pill's short side. */
   thick: number;
 }
@@ -26,6 +30,9 @@ export interface DockEndsGeometry {
 const GAP = 6;
 /** Room around an end inside the notch's wing. */
 const WING_PADDING = 7;
+/** The notch's shoulders, where it flares into the screen's top: a bubble
+ * of its own stands this much further out (the notch's own `flare`). */
+const NOTCH_SHOULDER = 8;
 
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
@@ -51,16 +58,19 @@ export function endBadge(thick: number, count: number) {
  * room on one side, they all go to the other: the head outward of the tail
  * before the dock, and before it after the dock. In notch mode they
  * sit inside the notch, which grows sideways (`wings`) for the ones that
- * show. */
+ * show, when its bubbles merge; otherwise each is a bubble of its own
+ * beside the notch's shoulders. */
 export function dockEnds(
   strip: HUDRect,
   edge: HUDEdge,
-  config: Pick<HUDConfig, "mode" | "simpleSize">,
+  config: Pick<HUDConfig, "mode" | "simpleSize"> &
+    Partial<Pick<HUDConfig, "mergesBubbles">>,
   metrics: Pick<StripMetrics, "mark" | "padding">,
   screen: { width: number; height: number },
   counts: { head: number; tail: number; clip?: number; held?: number },
 ): DockEndsGeometry {
   const notch = config.mode === "notch";
+  const merged = notch && Boolean(config.mergesBubbles);
   const across = notch || edge === "top" || edge === "bottom";
   const band =
     config.mode === "simple" ? simplePanelRect(strip, edge) : { ...strip };
@@ -89,13 +99,21 @@ export function dockEnds(
   const wing = (ends: number) =>
     ends ? ends * thick + (ends - 1) * GAP + WING_PADDING * 2 : 0;
   const wings = { head: wing(onHeadSide), tail: wing(onTailSide) };
+  // Apart from the notch, a bubble stands clear of its shoulder.
+  const apart = (ends: number) =>
+    ends ? NOTCH_SHOULDER + GAP + ends * thick + (ends - 1) * GAP : 0;
   // The head keeps its place while it is empty.
   const headRoom = Math.max(1, onHeadSide) * (thick + GAP);
   let along: Record<"head" | "tail", number>;
-  if (notch) {
+  if (merged) {
     along = {
       head: start - WING_PADDING - length.head,
       tail: end + WING_PADDING,
+    };
+  } else if (notch) {
+    along = {
+      head: start - NOTCH_SHOULDER - GAP - length.head,
+      tail: end + NOTCH_SHOULDER + GAP,
     };
   } else if (start - headRoom < 0) {
     along = { head: end + GAP, tail: end + GAP + headRoom };
@@ -132,7 +150,12 @@ export function dockEnds(
     held: rect("held"),
     tail: rect("tail"),
     clip: rect("clip"),
-    wings: notch ? wings : { head: 0, tail: 0 },
+    wings: merged ? wings : { head: 0, tail: 0 },
+    reach: merged
+      ? wings
+      : notch
+        ? { head: apart(onHeadSide), tail: apart(onTailSide) }
+        : { head: 0, tail: 0 },
     thick,
   };
 }

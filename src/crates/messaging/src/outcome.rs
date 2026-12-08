@@ -198,10 +198,12 @@ mod tests {
         let daemon = format!("Unavailable({:?})", delivery::NO_CODEX_DAEMON);
         let said = start_reason(&daemon, Language::En);
         assert!(
-            said.starts_with("No session was started: Codex isn't running"),
+            said.starts_with("No session was started: Codex's background service isn't running"),
             "{said}"
         );
         assert!(!said.contains("socket"), "{said}");
+        // It says where to start it.
+        assert!(said.contains("Settings → Messages → Codex"), "{said}");
         let other = start_reason("Rejected(\"Claude Code refused\")", Language::En);
         assert_eq!(other, "Claude Code refused");
     }

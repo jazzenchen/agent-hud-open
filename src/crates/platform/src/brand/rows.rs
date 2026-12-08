@@ -5,8 +5,8 @@
 use super::Here;
 use crate::installs::Install;
 use agent_hud_agents::brand::install::line;
-use agent_hud_agents::brand::pick::Receipt;
-use agent_hud_agents::brand::{self, Ask, Brand, Can, Fitting, Kind};
+use agent_hud_agents::brand::pick::{Pick, Receipt, State};
+use agent_hud_agents::brand::{self as model, Ask, Brand, Can, Choice, Engine, Fitting, Kind, Way};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -17,6 +17,11 @@ pub struct Row {
     /// An engine of it is on this computer.
     pub here: bool,
     pub engines: Vec<EngineRow>,
+    /// The choices of engine it offers: none where fewer than two of its
+    /// engines do anything; else smart, then each kind in its order.
+    pub engine_choices: Vec<Choice>,
+    /// The engine the person chose: smart unless one alone is.
+    pub engine_choice: Choice,
     /// What Agent HUD does with it, each with the way it goes now.
     pub abilities: Vec<Ability>,
     pub switches: Vec<SwitchRow>,
@@ -67,12 +72,39 @@ pub struct SwitchRow {
     pub on: bool,
 }
 
-/// Every brand's row.
-pub fn rows(here: &Here<'_>) -> Vec<Row> {
-    brand::ALL.iter().map(|brand| row(brand, here)).collect()
+/// Whether the installed version of an engine offers a way of it: false
+/// for one it no longer has (Codex's desktop channel in ChatGPT.app 158).
+pub type Offers<'a> = &'a dyn Fn(&'static Engine, &'static Way) -> bool;
+
+/// As `offers` in a window on this computer: Codex's desktop channel goes
+/// only where the installed app still opens it (`desktop_answers`).
+pub fn offered_now(engine: &'static Engine, way: &'static Way) -> bool {
+    engine.id != agent_hud_agents::split::CODEX_DESKTOP
+        || way.means != model::Means::DesktopApp
+        || crate::clients::codex::data_directory()
+            .is_ok_and(|data| crate::clients::codex::desktop_answers(&data))
 }
 
-fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
+/// The way `ask` goes, where a way that stands ready but that the installed
+/// version of its engine does not offer is passed over as such.
+fn pick(here: &Here<'_>, brand: &'static Brand, ask: Ask<'_>, offers: Offers<'_>) -> Pick {
+    model::pick_chosen(brand, ask, (here.chosen)(brand), &|engine, way| match here
+        .standing(engine, way)
+    {
+        State::Ready if !offers(engine, way) => State::Unoffered,
+        state => state,
+    })
+}
+
+/// Every brand's row.
+pub fn rows(here: &Here<'_>, offers: Offers<'_>) -> Vec<Row> {
+    model::ALL
+        .iter()
+        .map(|brand| row(brand, here, offers))
+        .collect()
+}
+
+fn row(brand: &'static Brand, here: &Here<'_>, offers: Offers<'_>) -> Row {
     let engines: Vec<EngineRow> = brand
         .engines
         .iter()
@@ -100,7 +132,7 @@ fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
                 engine: None,
                 ours: true,
             };
-            let receipt = here.pick(brand, ask, &|_, _| true).receipt();
+            let receipt = pick(here, brand, ask, offers).receipt();
             abilities.push(Ability {
                 can,
                 engine: None,
@@ -122,7 +154,7 @@ fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
                     engine: Some(engine.id),
                     ours,
                 };
-                let receipt = here.pick(brand, ask, &|_, _| true).receipt();
+                let receipt = pick(here, brand, ask, offers).receipt();
                 abilities.push(Ability {
                     can,
                     engine: Some(engine.id),
@@ -137,6 +169,8 @@ fn row(brand: &'static Brand, here: &Here<'_>) -> Row {
         name: brand.name,
         here: engines.iter().any(|engine| engine.here),
         engines,
+        engine_choices: model::choice::offered(brand, here.os),
+        engine_choice: (here.chosen)(brand),
         abilities,
         switches: brand
             .switches()

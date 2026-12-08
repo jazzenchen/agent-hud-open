@@ -43,6 +43,20 @@ pub enum Order {
         session: String,
         folder: PathBuf,
         text: String,
+        /// Set on the session first, in this order, as for `Start`: a mode
+        /// the person changed it to since (`session/set_config_option`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<SessionOption>,
+    },
+    /// `text` into the turn Agent HUD sent that runs in `session`, which is
+    /// open: a second prompt, which an agent that takes one goes on with in
+    /// place of the first (Antigravity). Replied to once the agent took it;
+    /// `Failed` where no such turn runs.
+    Steer {
+        id: u64,
+        command: AgentCommand,
+        session: String,
+        text: String,
     },
     /// The app waits no longer for the order `id`, which gets its reply at
     /// once. `Failed` when its words had not left for the agent, or it had

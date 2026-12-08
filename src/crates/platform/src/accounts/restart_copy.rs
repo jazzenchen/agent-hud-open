@@ -5,9 +5,9 @@
 //! is due again at once, and is replaced by the first reading of this run, or
 //! kept and marked stale if that reading fails.
 //!
-//! The copy is rewritten at most every five minutes, as Open does, and once
-//! more when the service stops, so the next launch starts from the readings
-//! the app last showed.
+//! The copy is rewritten at most every five minutes, as Open does, at once
+//! after a reading the person asked for, and once more when the service
+//! stops, so the next launch starts from the readings the app last showed.
 use super::{AccountReading, Entry, Providers};
 use serde_json::{json, Value};
 use std::{

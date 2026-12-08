@@ -22,6 +22,35 @@ pub(crate) fn pointer_monitor(app: &tauri::AppHandle) -> Option<tauri::Monitor> 
     app.monitor_from_point(pointer.x, pointer.y).ok().flatten()
 }
 
+/// Not on Linux: whether a window can be clear depends on the compositor, so
+/// Statistics keeps its opaque ground there.
+pub(crate) const SEE_THROUGH: bool = false;
+
+pub(crate) fn see_through<'a>(
+    builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
+    builder
+}
+
+/// Nothing to tell the window, and no glass ground here.
+pub(crate) fn window_ground(
+    _window: &tauri::WebviewWindow,
+    _see_through: bool,
+    _dark: bool,
+    _clear: bool,
+    _regular: bool,
+) -> bool {
+    false
+}
+
+/// No glass here.
+pub(crate) fn glass_available() -> Option<&'static str> {
+    None
+}
+
+/// No glass here.
+pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {

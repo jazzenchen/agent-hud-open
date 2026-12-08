@@ -67,6 +67,7 @@ impl SessionStarts {
                     reason: None,
                     job_id: Some(job.into()),
                     handoff_pending: request.app == Some(StartApp::Desktop),
+                    permission: None,
                 });
             }
             std::thread::sleep(Duration::from_millis(250));
@@ -161,6 +162,7 @@ impl SessionStarts {
             reason: result.err().map(|error: Failure| error.to_string()),
             job_id: None,
             handoff_pending: false,
+            permission: None,
         })
     }
     pub(super) fn start_antigravity(
@@ -198,6 +200,10 @@ impl SessionStarts {
                 Err(Failure::Unavailable(format!(
                     "{reason}; a model can be named only while Antigravity runs"
                 )))
+            }
+            // One of its apps alone chosen: its command line is not run.
+            Err(Failure::Unavailable(reason)) if super::antigravity_cli::antigravity_pinned() => {
+                Err(Failure::Unavailable(reason))
             }
             Err(Failure::Unavailable(reason)) => {
                 // Closed on the language server's own route.
@@ -242,6 +248,7 @@ impl SessionStarts {
                     reason: None,
                     job_id: None,
                     handoff_pending: false,
+                    permission: None,
                 })
             }
             Err(error) => Err(error),

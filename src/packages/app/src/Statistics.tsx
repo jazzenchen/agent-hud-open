@@ -233,7 +233,7 @@ export default function Statistics({
             setProviders={setProviders}
             theme={theme}
             light={light}
-            chartHeight={196}
+            chartHeight={150}
           />
         </div>
         <AgentBreakdown

@@ -290,6 +290,7 @@ fn each_agent_tells_its_own_errors() {
             session: "session_old".into(),
             folder: std::env::temp_dir(),
             text: "hi".into(),
+            options: Vec::new(),
         });
         let got = match &answer {
             Ok(None) => "again",
@@ -584,6 +585,43 @@ fn a_new_sessions_options_are_set_before_its_first_prompt() {
         .any(|line| line.starts_with("prompt session_2")));
 }
 
+/// A mode the person changed a session to goes on before the next words
+/// into it; one the agent turns down keeps those words from going.
+#[test]
+fn a_changed_mode_is_set_before_the_next_prompt_into_a_session() {
+    use crate::wire::SessionOption;
+    let fake = agent(false);
+    let app = drive(&fake, LONG);
+    let send = |text: &str, mode: &str| {
+        app.order(|id| Order::Send {
+            id,
+            command: kimi(),
+            session: "session_old".into(),
+            folder: std::env::temp_dir(),
+            text: text.into(),
+            options: vec![SessionOption {
+                id: "mode".into(),
+                value: mode.into(),
+            }],
+        })
+    };
+    assert_eq!(send("hi", "plan"), Ok(None));
+    until("the turn's end", || !app.running("session_old"));
+    let log = asked(&fake);
+    let set = log
+        .iter()
+        .position(|line| *line == "set session_old mode plan");
+    let prompt = log
+        .iter()
+        .position(|line| line.starts_with("prompt session_old"));
+    assert!(set.is_some() && prompt.is_some() && set < prompt, "{log:?}");
+
+    let refused = send("again", "refused");
+    assert!(matches!(refused, Err(AcpError::Failed(_))), "{refused:?}");
+    assert!(!asked(&fake).iter().any(|line| line.contains("again")));
+    app.stop().unwrap();
+}
+
 /// A server older than its command asks for, or one that does not say, is
 /// told nothing after `initialize`: no session is made or opened.
 #[test]
@@ -616,6 +654,7 @@ fn a_server_older_than_its_command_asks_for_is_told_nothing_more() {
             session: "session_old".into(),
             folder: std::env::temp_dir(),
             text: "hi".into(),
+            options: Vec::new(),
         });
         if driven {
             assert_eq!(started, Ok(Some("session_1".into())), "{version:?}");

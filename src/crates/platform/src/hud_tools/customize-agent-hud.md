@@ -11,8 +11,8 @@ Agent HUD adds its tools to this client as an MCP server named `agent-hud`. This
 
 ## When the tools are missing or refuse
 
-- **No `get_hud` or `draft_hud` tool:** HUD tools have not been added to this client. Ask the person to open Agent HUD, go to **Settings → Agents**, turn on **Let agents arrange the HUD**, then open this client and add **HUD tools**. For a client not in the list, **Other agents → Copy settings** at the bottom of that page gives the settings to paste into its MCP configuration. Then they start a new session, because tools load when a session starts. Do not edit the client's configuration files yourself unless the person asks you to.
-- **"Open Agent HUD … turn on Let agents arrange the HUD …"** or **"Local tools are disabled":** either the app is not running or its switch is off. Pass that same instruction on to the person.
+- **No `get_hud` or `draft_hud` tool:** HUD tools have not been added to this client. Ask the person to open Agent HUD, go to **Settings → Messages**, turn on **Let agents arrange the HUD**, then open this client and add **HUD tools**. For a client not in the list, **Other agents → Copy settings** at the bottom of that page gives the settings to paste into its MCP configuration. Then they start a new session, because tools load when a session starts. Do not edit the client's configuration files yourself unless the person asks you to.
+- **"Agent HUD is not answering …"** or **"Local tools are disabled":** the app is not running, or this session's tools are older than the app (after an update). Pass that same instruction on to the person: open Agent HUD, then start a new session.
 - **"Application data is loading":** wait a few seconds and retry once.
 
 ## What you can change
@@ -98,10 +98,12 @@ The same style name can mean the resting HUD or the panel. When the person talks
 **HUD style (display key only), under `hud`:**
 
 - **Every mode:**
-  - `mode`: `notch` (only on a display with a notch) or `simple`. Dynamic mode (动态) was retired; a screen saved in it shows as `simple`.
+  - `mode`: `notch` (only on a display with a notch) or `simple`. Dynamic mode (动态) was retired; a screen saved in it shows as `simple`. Dragging the HUD never changes the mode: a `simple` dock the person drops on the notch rests there and draws as the notch until they drag it out, and a `notch` HUD stays in the notch.
   - `appearance`: `dark`, `light` or `system`
-  - `transparency`: 0–1
-- **`simple` only:** `edge` (top, right, bottom or left), `position` (0–1), `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` and `showNumbers`. `simpleStyle` is how each logo shows its usage: `rings` (concentric rings round it), `segments` (one ring split per window, the default), `bars` (bars beside it) or `numbers` (the most used window's percentage alone). `ringWidth` is also the bars' thickness, and `showNumbers` adds the percentage beside rings, segments or bars.
+  - `transparency`: 0–1, how much of the desktop shows through the panel, its cards and the Statistics window
+  - `clearGlass`: true or false. On a Mac with Liquid Glass (macOS 26), Liquid Glass (the clear kind) behind the see-through panel, dock and Statistics window, in light and dark; off, they are simply see-through, with no glass. Elsewhere it changes nothing
+- **`notch` only:** `mergeBubbles`: true or false. The dock's ends (the requests, messages, undelivered messages and the clipboard's copy) join the notch, which widens to hold them; false, the default, keeps each a bubble of its own beside the notch
+- **`simple` only:** `dockTransparency` (0–1, the dock's own ground: its row of logos, its ends and its rest bar; a screen that never set it uses `transparency`), `edge` (top, right, bottom or left), `position` (0–1), `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` and `showNumbers`. `simpleStyle` is how each logo shows its usage: `rings` (concentric rings round it), `segments` (one ring split per window, the default), `bars` (bars beside it) or `numbers` (the most used window's percentage alone). `ringWidth` is also the bars' thickness, and `showNumbers` adds the percentage beside rings, segments or bars.
 - **`reset: true`:** restores the default look. Send it alone, with no other style field.
 - **`glow`:** round the notch in `notch`. In `simple`, only round the bar a Simple HUD leaves when it auto-hides (the person turns that on in Settings): there it is always the soft glow, so `style` and the `grid*` fields do not apply.
   - `enabled`: true or false; false leaves the notch and the bar without a glow

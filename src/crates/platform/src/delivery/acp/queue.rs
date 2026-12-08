@@ -44,6 +44,8 @@ impl AcpDriver {
         let (config, executable) = (self.config.clone(), self.executable.clone());
         let (kept, waiting) = (self.kept.clone(), self.waiting.clone());
         let (old, live) = (self.old.clone(), self.live.clone());
+        let modes = self.modes.clone();
+        let found = self.found.clone();
         self.acp.on_idle(Arc::new(move |client, session| {
             let (Some(acp), Some(provider)) = (acp.upgrade(), Provider::parse(client)) else {
                 return;
@@ -56,6 +58,8 @@ impl AcpDriver {
                 waiting: waiting.clone(),
                 old: old.clone(),
                 live: live.clone(),
+                modes: modes.clone(),
+                found: found.clone(),
             };
             driver.turn_over(provider, session);
             driver.send_next(provider, session);
@@ -102,12 +106,6 @@ impl AcpDriver {
         let waiting = lines.waiting.entry(line).or_default();
         let ours = waiting.iter().position(|kept| kept.request == request);
         ours.and_then(|ours| waiting.remove(ours)).is_none()
-    }
-
-    /// Drops what waits for the HUD's session `session`: their records then
-    /// say that they never went (`LocalClients::refresh_receipt`).
-    pub(super) fn forget_waiting(&self, provider: Provider, session: &str) {
-        self.lines().waiting.remove(&Self::line(provider, session));
     }
 
     /// Whether the message `request` still waits, or is on its way in.

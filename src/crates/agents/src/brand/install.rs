@@ -86,6 +86,10 @@ pub struct Install {
     /// came from. Never used in the set path's place; the person decides.
     pub elsewhere: Option<PathBuf>,
     pub elsewhere_source: Option<Source>,
+    /// Other copies of the command line found, after the one used: shown,
+    /// so the person sees the one they installed and may set it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<PathBuf>,
 }
 
 impl Install {
@@ -106,6 +110,7 @@ impl Install {
             written: None,
             elsewhere: None,
             elsewhere_source: None,
+            also: Vec::new(),
         }
     }
 }

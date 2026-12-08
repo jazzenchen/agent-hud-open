@@ -8,7 +8,8 @@ use agent_hud_agents::{split, switches};
 /// What used to be switches and is now always on (owner, 2026-12-05):
 /// Agent HUD's hooks in every client, the HUD tools, and answering requests
 /// in the HUD and on a phone, for every client, live status, and Claude
-/// Code's own two switches for answers and messages. Messages between
+/// Code's own two switches for answers and messages and DeepSeek Harness's
+/// for messages. Messages between
 /// agents go by each brand's own rule (agents `brand::agents`). A saved or newly set `false` is kept nowhere: whatever reads the
 /// settings reads these as on.
 pub(crate) fn always_on(settings: &mut Value) {
@@ -19,6 +20,7 @@ pub(crate) fn always_on(settings: &mut Value) {
         "liveStatus",
         "claudeAnswers",
         "claudeMessages",
+        "deepseekMessages",
     ] {
         settings[key] = Value::Bool(true);
     }

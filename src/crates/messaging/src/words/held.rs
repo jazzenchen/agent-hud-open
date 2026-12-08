@@ -96,9 +96,31 @@ pub fn held_code(language: Language, reason: Option<&str>) -> Option<&'static st
         Some(shown::NO_TURN)
     } else if reason == super::steer_codex_unanswered(language) {
         Some(shown::NO_STEER)
+    } else if pinned(language, reason) {
+        Some(shown::NOT_CHOSEN)
     } else {
         None
     }
+}
+
+/// Whether `reason` begins with a sentence a choice of one engine gives
+/// (`pick::Reason::words_for`): the person's own setting kept it out.
+fn pinned(language: Language, reason: &str) -> bool {
+    use agent_hud_platform::brand::model::{pick::Reason, Kind};
+    let reasons = [
+        Reason::ChosenCannot,
+        Reason::NotChosen,
+        Reason::Off,
+        Reason::NothingReady,
+        Reason::NotOurs,
+    ];
+    let kinds = [Kind::Desktop, Kind::Ide, Kind::Cli];
+    reasons.iter().any(|why| {
+        kinds.iter().any(|kind| {
+            let said = tr_in(language, why.words_for(Some(*kind)));
+            reason.starts_with(said.as_str())
+        })
+    })
 }
 
 /// What a sender is told once the person decided: each message's id, where
@@ -135,4 +157,19 @@ pub fn told(language: Language, id: &str, told: &[(&str, &Party, Outcome)]) -> S
         "Do not send any of them again unless the user asks. This notice needs no reply.",
     ));
     format!("{label}\n\n{}", lines.join("\n"))
+}
+
+#[cfg(test)]
+mod pin_tests {
+    use super::*;
+
+    /// A refusal that names the person's choice of one engine shows as
+    /// that choice in the bubble, in any language it was told in.
+    #[test]
+    fn a_refusal_by_the_chosen_engine_shows_as_the_choice() {
+        let told = "Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it. Nothing was sent.";
+        assert_eq!(held_code(Language::En, Some(told)), Some("notChosen"));
+        let other = "Claude can't take messages in this session right now.";
+        assert_eq!(held_code(Language::En, Some(other)), None);
+    }
 }

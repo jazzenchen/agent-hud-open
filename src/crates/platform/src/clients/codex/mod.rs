@@ -1,7 +1,9 @@
 //! Codex's native channel: the desktop app's IPC (`agents::codex::DESKTOP`).
 // The same observer runs over a Unix socket or, on Windows, a named pipe.
 pub mod desktop;
+mod desktop_answers;
 pub mod desktop_io;
+pub use desktop_answers::desktop_answers;
 
 use serde_json::Value;
 use std::{

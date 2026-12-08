@@ -338,6 +338,7 @@ fn the_ides_launcher_is_never_run_as_the_command_line() {
         folders: vec!["~/project".into()],
         without_folder: true,
         apps: Vec::new(),
+        permissions: Vec::new(),
     };
     let refused = starts.start_with(request(&fixture), &[older]).unwrap();
     assert_eq!(refused.state, "rejected");

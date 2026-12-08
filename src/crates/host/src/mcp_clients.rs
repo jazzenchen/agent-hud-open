@@ -14,6 +14,10 @@ use std::{
 use tauri::Manager;
 #[path = "mcp_clients/entry.rs"]
 mod entry;
+#[path = "mcp_clients/turned_off.rs"]
+mod turned_off;
+use turned_off::off;
+pub(crate) use turned_off::{listed, turn_on, turned_off};
 #[derive(Default)]
 pub struct Clients(Mutex<()>);
 fn client(id: &str) -> Result<Client, String> {
@@ -190,12 +194,16 @@ fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String>
 }
 /// For the check at launch: the HUD tools in the brand `agent`'s client,
 /// added where they are missing. Returns whether they went in now.
+fn of_agent(agent: &str) -> Result<Client, String> {
+    match agent {
+        "claude" => Ok(Client::ClaudeCode),
+        "trae-cn" => Ok(Client::TraeCn),
+        id => Client::from_id(id).ok_or_else(|| "Agent HUD has no HUD tools for this agent".into()),
+    }
+}
+
 pub(crate) fn ensure(app: &tauri::AppHandle, agent: &str) -> Result<bool, String> {
-    let client = match agent {
-        "claude" => Client::ClaudeCode,
-        "trae-cn" => Client::TraeCn,
-        id => Client::from_id(id).ok_or("Agent HUD has no HUD tools for this agent")?,
-    };
+    let client = of_agent(agent)?;
     let owner = app.state::<Clients>();
     let _guard = owner.0.lock().unwrap_or_else(PoisonError::into_inner);
     let home = agent_hud_runtime::home_directory()?;
@@ -228,7 +236,8 @@ pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
             .clone();
         let places = Places::current(&home);
         for client in CLIENTS {
-            if !installed(client, &places) {
+            // One the person turned off stays off.
+            if !installed(client, &places) || off(client, &places) {
                 continue;
             }
             if let Some(path) = canonical.as_deref() {

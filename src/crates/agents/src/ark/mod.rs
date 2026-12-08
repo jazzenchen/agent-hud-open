@@ -3,6 +3,7 @@
 //! their calls to Ark, and the plans' quota is read through Volcengine's own
 //! command-line program, `arkcli`, which owns the sign-in.
 pub mod account;
+pub mod brand;
 
 use crate::Agent;
 use crate::Discovery;

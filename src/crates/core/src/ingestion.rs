@@ -191,7 +191,13 @@ impl AgentHudCore {
                 // hold the log open, and macOS then reports the writes tens of
                 // seconds late (a VS Code Codex rollout, 2026-10-26), so its
                 // last write stands in for an event until one is read.
-                let begun = (log.waiting_for_more || !log.observed)
+                // Not a database container (Antigravity's conversations):
+                // its sessions are observed, never the container, and a
+                // client rewriting hundreds of them would push out every
+                // session at work (2026-12-06, a Codex rollout under 453
+                // of Antigravity's).
+                let container = source_db::accepts(&log.path, &log.source);
+                let begun = (!container && (log.waiting_for_more || !log.observed))
                     .then_some(log.modified)
                     .flatten()
                     .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())

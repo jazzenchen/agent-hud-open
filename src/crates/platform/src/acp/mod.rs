@@ -106,7 +106,8 @@ impl Acp {
     }
 
     /// `text` into the existing session `session`, opened in `folder` for
-    /// it. Returns once the agent took the prompt; the turn runs on. While a
+    /// it, `options` set on it first (a mode the person changed it to).
+    /// Returns once the agent took the prompt; the turn runs on. While a
     /// turn Agent HUD sent still runs there it refuses, so the caller can
     /// queue the text instead.
     pub(crate) fn send(
@@ -115,12 +116,31 @@ impl Acp {
         session: &str,
         folder: &Path,
         text: &str,
+        options: &[SessionOption],
     ) -> Result<(), AcpError> {
         let sent = self.client.order(|id| Order::Send {
             id,
             command: command.clone(),
             session: session.into(),
             folder: folder.into(),
+            text: text.into(),
+            options: options.to_vec(),
+        });
+        sent.map(drop)
+    }
+
+    /// `text` as a second prompt into the turn Agent HUD sent that runs in
+    /// `session`. Returns once the agent took it.
+    pub(crate) fn steer(
+        &self,
+        command: &AgentCommand,
+        session: &str,
+        text: &str,
+    ) -> Result<(), AcpError> {
+        let sent = self.client.order(|id| Order::Steer {
+            id,
+            command: command.clone(),
+            session: session.into(),
             text: text.into(),
         });
         sent.map(drop)

@@ -56,8 +56,13 @@ impl LocalClients {
         };
         check_open(self.access, request.provider, Use::Messages, asked)?;
         // A thinking or permission level goes only where its route applies
-        // one: Codex's, which says itself when it cannot.
-        if request.sets_session() && request.provider != Provider::Codex {
+        // one: Codex's, which says itself when it cannot; and a permission
+        // mode alone into a session reached through its client's ACP server,
+        // which the next words set first (`acp::AcpDriver::want_mode`).
+        let acp_mode = request.reasoning_effort.is_none()
+            && request.permission.is_some()
+            && self.to_server(request.provider, &request.session_id);
+        if request.sets_session() && request.provider != Provider::Codex && !acp_mode {
             return Err(Failure::Unsupported(format!(
                 "A message to {} cannot set a thinking or permission level",
                 request.provider.as_str()
@@ -138,13 +143,13 @@ impl LocalClients {
                         receipt.reason = None;
                         receipt.clone()
                     }),
-                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => Err(Failure::Unsupported("Claude has no such way".into())),
             },
             // Codex's own transport proves which of the brand's ways has
             // the thread; it is asked only where the brand has a way.
             Provider::Codex => match way {
-                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => self
                     .codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout),
@@ -156,18 +161,20 @@ impl LocalClients {
                 Some(Ok(Means::LanguageServer)) => {
                     self.antigravity.deliver(&target, &request, self.timeout)
                 }
-                Some(Err(why)) => Err(Failure::Unsupported(why.into())),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
             },
-            Provider::DeepSeek => self
-                .deepseek()
-                .and_then(|channel| channel.leave(&request, now))
-                .map(|(state, turn)| {
-                    receipt.state = state;
-                    receipt.turn_id = turn;
-                    receipt.reason = None;
-                    receipt.clone()
-                }),
+            Provider::DeepSeek => match way {
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
+                _ => self.deepseek(),
+            }
+            .and_then(|channel| channel.leave(&request, now))
+            .map(|(state, turn)| {
+                receipt.state = state;
+                receipt.turn_id = turn;
+                receipt.reason = None;
+                receipt.clone()
+            }),
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy
@@ -192,7 +199,16 @@ impl LocalClients {
             }
         };
         match sent {
-            Ok(value) => receipt = value,
+            Ok(value) => {
+                // The level the message set, where it went (Codex's turn; an
+                // ACP session's driver keeps its own).
+                if let Some(level) = &request.permission {
+                    if request.provider == Provider::Codex {
+                        self.note_mode(request.provider, &request.session_id, level);
+                    }
+                }
+                receipt = value
+            }
             Err(error) => {
                 receipt.state = if error == Failure::AcceptanceUncertain {
                     DeliveryState::Uncertain

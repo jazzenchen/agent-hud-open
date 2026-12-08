@@ -2,7 +2,7 @@
  * own rows, then its look. */
 import { modePatch } from "../../lib/mode-patch";
 import type { Snapshot } from "@agent-hud/protocol";
-import type { HUDConfig } from "@agent-hud/hud/model";
+import { restsInNotch, type HUDConfig } from "@agent-hud/hud/model";
 import { Row, Section } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
@@ -39,19 +39,28 @@ export function HUDSection({
     t,
   });
 
+  // A Simple dock dropped on the notch rests there and draws as the notch,
+  // until it is dragged out: the mode stays the one chosen here.
+  const inNotch = config.mode === "simple" && restsInNotch(config);
   const modeSubtitle =
     config.mode === "simple"
-      ? t("A small floating panel, with no glow.")
+      ? inNotch
+        ? t(
+            "Resting in the notch, so it draws as the notch. Drag it out and it's Simple again.",
+          )
+        : t("A small floating panel, with no glow.")
       : config.hasNotch
         ? t("Uses this screen's notch.")
         : t("No notch here, so it draws a stand-in bar.");
 
   const dragHint =
     config.mode === "notch"
-      ? t(
-          "Drag the HUD on screen to move it. Dragging the notch switches to Simple.",
-        )
-      : t("Drag the HUD on screen to move it.");
+      ? t("The notch HUD stays in the notch. Choose Simple to move it.")
+      : config.hasNotch
+        ? t(
+            "Drag the HUD on screen to move it. Dropped on the notch, it draws as the notch until you drag it out.",
+          )
+        : t("Drag the HUD on screen to move it.");
 
   return (
     <Section title="HUD" footer={dragHint}>
@@ -69,6 +78,14 @@ export function HUDSection({
           }
         />
       </Row>
+      {(config.mode === "notch" || inNotch) &&
+        toggle(
+          "mergesBubbles",
+          t("Merge bubbles"),
+          t(
+            "Requests, messages and copies join the notch, which widens to hold them. Off, each stays a bubble beside it.",
+          ),
+        )}
       {config.mode === "simple" && (
         <>
           {slider("simpleSize", t("Size"), 12, 60, 1, pt)}
@@ -169,7 +186,28 @@ export function HUDSection({
           }
         />
       </Row>
-      {slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)}
+      {config.mode === "simple" ? (
+        <>
+          {slider(
+            "dockTransparency",
+            t("Dock transparency"),
+            0,
+            1,
+            0.05,
+            percent,
+          )}
+          {slider(
+            "solidTransparency",
+            t("Panel and window transparency"),
+            0,
+            1,
+            0.05,
+            percent,
+          )}
+        </>
+      ) : (
+        slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)
+      )}
     </Section>
   );
 }

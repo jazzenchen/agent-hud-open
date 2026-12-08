@@ -7,7 +7,11 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+#[cfg(unix)]
+mod codex_queue;
+mod known;
 mod take_back;
+mod turn_controls;
 
 const SESSION: &str = "00000000-0000-4000-8000-000000000001";
 const THREAD: &str = "00000000-0000-4000-8000-000000000002";
@@ -307,7 +311,11 @@ fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its()
             .unwrap()
     };
     assert!(row(&agy).supported && !row(&alone).supported);
-    assert_eq!(row(&agy).operations, [Operation::Automatic]);
+    // Its server takes a second prompt into a turn it runs, and stops it.
+    assert_eq!(
+        row(&agy).operations,
+        [Operation::Automatic, Operation::Steer, Operation::Interrupt]
+    );
     assert!(row(&server).supported && row(&server).operations.len() > 1);
     for by in [By::Here, By::Remote, By::Agent] {
         let mut request = request(Provider::Antigravity);
@@ -353,9 +361,30 @@ fn with_both_routes_on_each_session_goes_to_what_has_it() {
     assert_eq!(sent.state, DeliveryState::Started);
     assert_eq!(fake.count(&format!("open {SESSION}")), 1);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
-    // It takes words alone, so a message to it names nothing.
+    // A mode the person changed it to goes on before the next words, and
+    // is the session's mode from then on.
+    let mut changed = request(Provider::Antigravity);
+    changed.permission = Some("plan".into());
+    changed.request_id = "22222222-2222-4222-8222-222222222222".into();
+    let sent = service.send(changed).unwrap();
+    assert_eq!(sent.state, DeliveryState::Started, "{sent:?}");
+    assert_eq!(fake.count("set mode plan"), 1);
+    assert_eq!(
+        service
+            .permission_mode(Provider::Antigravity, SESSION)
+            .as_deref(),
+        Some("plan")
+    );
+    // It takes words, and a permission mode the next words set first;
+    // no model or thinking level.
     let choices = service.message_choices(Provider::Antigravity, SESSION, By::Here);
-    assert_eq!(choices, MessageChoices::default());
+    assert_eq!(
+        choices,
+        MessageChoices {
+            permission: true,
+            ..MessageChoices::default()
+        }
+    );
     service.stop();
     // One the apps have: the language server, and the server is not asked.
     let theirs = Fixture::new();
@@ -364,7 +393,8 @@ fn with_both_routes_on_each_session_goes_to_what_has_it() {
     let sent = service.send(request(Provider::Antigravity)).unwrap();
     assert_eq!(sent.state, DeliveryState::Started);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    assert_eq!(fake.count(&format!("open {SESSION}")), 1);
+    // Still the two opens of the session ours sent to, none more.
+    assert_eq!(fake.count(&format!("open {SESSION}")), 2);
     // The language server's route alone never asks the server for its own.
     let alone = theirs
         .service(Provider::Antigravity)
@@ -420,15 +450,7 @@ fn antigravity_targets_and_delivery_preserve_durable_identity() {
         .find(|value| value.provider == Provider::Antigravity)
         .unwrap();
     assert!(capability.supported);
-    for operation in [
-        Operation::Automatic,
-        Operation::Start,
-        Operation::Steer,
-        Operation::Enqueue,
-        Operation::Interrupt,
-    ] {
-        assert!(capability.operations.contains(&operation));
-    }
+    // What its brand says of the language server, its switch on.
     assert_eq!(capability.operations, antigravity::OPERATIONS);
     assert!(!capability
         .notice
@@ -1307,7 +1329,7 @@ for line in sys.stdin:
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
         let route = QueueRoute {
-            executable: script,
+            executable: Some(script),
             environment: [
                 ("PATH".to_owned(), "/usr/bin:/bin".to_owned()),
                 ("QUEUE_LOG".to_owned(), log.to_string_lossy().into_owned()),
@@ -1476,7 +1498,7 @@ echo '{"id":2,"result":{"queuedSubmission":{"id":"q1"}}}'
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
         let route = QueueRoute {
-            executable: script,
+            executable: Some(script),
             environment: [
                 ("PATH".to_owned(), "/usr/bin:/bin".to_owned()),
                 ("QUEUE_LOG".to_owned(), log.to_string_lossy().into_owned()),
@@ -1499,6 +1521,60 @@ echo '{"id":2,"result":{"queuedSubmission":{"id":"q1"}}}'
         let queued: Value = serde_json::from_str(&fs::read_to_string(&log).unwrap()).unwrap();
         assert_eq!(queued["method"], "thread/queue/add");
         assert_eq!(queued["params"]["threadId"], THREAD);
+    }
+    /// A thread no app has loaded, on a computer with no desktop app: after
+    /// the message is queued the daemon is asked to load the thread, which
+    /// runs the queue, and the receipt has nothing left to explain.
+    #[test]
+    fn a_thread_nothing_has_loaded_is_loaded_by_the_daemon_after_queueing() {
+        let fixture = Fixture::new();
+        let path = fixture
+            .paths()
+            .codex_data
+            .join("app-server-control/app-server-control.sock");
+        fs::create_dir_all(path.parent().unwrap()).unwrap(); // plain directory
+        let listener = UnixListener::bind(path).unwrap();
+        let worker = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for _ in 0..2 {
+                let (socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let mut ws = tungstenite::accept(socket).unwrap();
+                let initialize = ws_read(&mut ws);
+                ws_reply(&mut ws, &initialize, json!({}));
+                assert_eq!(ws_read(&mut ws)["method"], "initialized");
+                let request = ws_read(&mut ws);
+                assert_eq!(request["params"]["threadId"], THREAD);
+                let method = request["method"].as_str().unwrap().to_owned();
+                let answer = match method.as_str() {
+                    "thread/queue/add" => json!({"queuedSubmission":{}}),
+                    _ => json!({"thread":{"id":THREAD}}),
+                };
+                ws_reply(&mut ws, &request, answer);
+                asked.push(method);
+            }
+            asked
+        });
+        let service = LocalClients::with_transport(
+            fixture.paths(),
+            vec![target(Provider::Codex)],
+            Arc::new(NativeCodexTransport { queue: None }),
+            Duration::from_secs(10),
+        )
+        .unwrap();
+        let mut send = request(Provider::Codex);
+        send.operation = Operation::Enqueue;
+        let receipt = service.send(send).unwrap();
+        assert_eq!(
+            worker.join().unwrap(),
+            ["thread/queue/add", "thread/resume"]
+        );
+        assert_eq!(
+            (receipt.state, receipt.reason),
+            (DeliveryState::Queued, None)
+        );
     }
     #[test]
     fn cli_existing_tui_start_steer_interrupt_and_enqueue() {
@@ -1659,6 +1735,59 @@ fn a_deepseek_steer_waits_for_the_plugin_and_names_the_turn_it_went_into() {
 }
 
 #[test]
+fn a_deepseek_stop_waits_for_the_plugin_and_names_the_turn_it_stopped() {
+    let fixture = Fixture::new();
+    let service = fixture.harness();
+    let folder = fixture.harness_channel().join("sessions");
+    let check_in = |version: u64| {
+        atomic_json(
+            &folder.join(format!("{HARNESS_OWN}.json")),
+            &json!({"at":millis(SystemTime::now()),"host":1,"channelVersion":version}),
+        )
+        .unwrap()
+    };
+    let mut stop = harness_request();
+    stop.operation = Operation::Interrupt;
+    stop.text = String::new();
+    // A plugin older than channel version 5 takes no stop.
+    check_in(4);
+    assert!(matches!(
+        service.send(stop.clone()),
+        Err(Failure::Unsupported(reason)) if reason.contains("cannot stop a turn")
+    ));
+    check_in(5);
+    let file = fixture.harness_prompt();
+    let plugin = std::thread::spawn(move || {
+        for _ in 0..400 {
+            if let Some(left) = fs::read(&file)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            {
+                atomic_json(&file, &json!({"takenAt":1,"stoppedAt":2,"stopped":"7"})).unwrap();
+                return left;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("no stop was left");
+    });
+    // The send box names the turn it saw; the plugin stops only that one.
+    stop.expected_turn_id = Some("7".into());
+    let receipt = service.send(stop);
+    let left = plugin.join().unwrap();
+    let receipt = receipt.unwrap();
+    assert_eq!(left["mode"], "stop");
+    assert_eq!(left["text"], "");
+    assert_eq!(left["turn"], "7");
+    assert_eq!(
+        receipt.state,
+        DeliveryState::Interrupted,
+        "{:?}",
+        receipt.reason
+    );
+    assert_eq!(receipt.turn_id.as_deref(), Some("7"));
+}
+
+#[test]
 fn codex_open_threads_and_active_checks_exclude_archived_deleted_and_subagents() {
     let temp = tempfile::tempdir().unwrap();
     let data = temp.path().join("codex");
@@ -1725,4 +1854,41 @@ fn codex_open_threads_and_active_checks_exclude_archived_deleted_and_subagents()
     assert!(!codex_thread_active(&data, "t-subagent"));
     assert!(codex_thread_archived(&data, "t-subagent"));
     assert!(!codex_thread_active(&data, "t-missing-file"));
+}
+
+/// A session reads as out of reach, with the choice named, where the person
+/// chose one engine alone and it cannot take a message: Antigravity's
+/// desktop app alone while the language server's switch is off. With the
+/// switch on it can; Codex's desktop app alone takes one; nothing chosen
+/// refuses nothing here (each client then says for itself).
+#[test]
+fn reach_follows_the_engine_chosen_alone() {
+    use agent_hud_agents::brand::{Brand, Choice, Switch};
+    let fixture = Fixture::new();
+    let clients = fixture.service(Provider::Antigravity);
+    let desktop = |_: &Brand| Choice::Desktop;
+    let smart = |_: &Brand| Choice::Smart;
+    let off = |_: &Switch| false;
+    let on = |_: &Switch| true;
+    let antigravity = |on: &dyn Fn(&Switch) -> bool, chosen: &dyn Fn(&Brand) -> Choice| {
+        clients.refused_by((Provider::Antigravity, SESSION, None), on, chosen)
+    };
+    assert_eq!(
+        antigravity(&off, &desktop),
+        Some("Only the desktop app is chosen for this agent in Settings, and its way to do this is one you have not turned on.")
+    );
+    assert_eq!(antigravity(&on, &desktop), None);
+    assert_eq!(antigravity(&off, &smart), None);
+    assert_eq!(
+        clients.refused_by((Provider::Codex, THREAD, None), &off, &desktop),
+        None
+    );
+    // A Claude session of its command line, with the desktop app alone.
+    let cli_session = (Provider::Claude, SESSION, Some("claude"));
+    assert_eq!(
+        clients.refused_by(cli_session, &off, &desktop),
+        Some("Only the desktop app is chosen for this agent in Settings, and this session belongs to another app of it.")
+    );
+    let desktop_session = (Provider::Claude, SESSION, Some("claude-desktop"));
+    assert_eq!(clients.refused_by(desktop_session, &off, &desktop), None);
 }

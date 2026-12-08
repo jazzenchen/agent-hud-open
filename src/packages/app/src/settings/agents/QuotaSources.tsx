@@ -26,6 +26,7 @@ import {
   Section,
 } from "../SettingsPrimitives";
 import { useOpenSettingsPage } from "../SettingsNavigation";
+import { choiceName } from "../brands/BrandAbilities";
 import type { QuotaItem } from "./quota-rows";
 import type { Perform } from "./use-perform";
 
@@ -80,6 +81,25 @@ export function QuotaSource({
         key: "quotaSource",
         value: { ...(snapshot.settings.quotaSource ?? {}), [item.id]: id },
       }),
+    );
+  // Where the agent has more than one engine, the source is chosen by
+  // engine, as on its Messages page, but apart from it.
+  if (sources.engineChoices?.length)
+    return (
+      <Card>
+        <Row title={t("Source")}>
+          <Segments
+            label={t("Source")}
+            value={sources.engineChoice ?? "smart"}
+            options={sources.engineChoices.map((one) => [
+              one,
+              choiceName(t, one),
+            ])}
+            disabled={pending}
+            change={set}
+          />
+        </Row>
+      </Card>
     );
   const chosen = sources.ways.find((way) => way.id === sources.choice);
   const other =

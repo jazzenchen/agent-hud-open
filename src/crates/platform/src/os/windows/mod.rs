@@ -178,6 +178,10 @@ pub(crate) fn legacy_quota_database(_home: &Path) -> Option<PathBuf> {
 pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     antigravity::processes()
 }
+/// This user's processes whose image file is one of `names` (lowercase).
+pub(crate) fn processes_named(names: &[&str]) -> Result<Vec<ProcessInfo>, String> {
+    antigravity::processes_named(names)
+}
 pub(crate) fn listening_ports(pid: u32) -> Result<Vec<u16>, String> {
     antigravity::listening_ports(pid)
 }
@@ -282,6 +286,25 @@ fn open_link(url: &str) -> Result<(), String> {
 /// Swift UserDefaults has no native source on this host.
 pub(crate) fn legacy_preferences() -> Option<serde_json::Value> {
     None
+}
+
+/// Whether Codex's server runs and none of Codex's tool servers does
+/// (`hud_tools::codex_tools_cut`). Only codex.exe and Agent HUD.exe are read.
+pub(crate) fn codex_tools_cut() -> bool {
+    let Ok(processes) = processes_named(&["codex.exe", "agent hud.exe"]) else {
+        return false;
+    };
+    let codex = processes.iter().any(|process| {
+        process
+            .executable
+            .to_ascii_lowercase()
+            .ends_with("codex.exe")
+            && process.command.contains("app-server")
+    });
+    let relay = processes.iter().any(|process| {
+        process.command.contains("--mcp") && process.command.contains("--client=codex")
+    });
+    codex && !relay
 }
 
 #[cfg(test)]

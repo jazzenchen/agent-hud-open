@@ -126,62 +126,64 @@ export const HourGrid = memo(function HourGrid({
       theme,
     );
   return (
-    <div className="stats-reveal" style={{ display: "grid", gap: 6 }}>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "28px repeat(24,minmax(0,1fr))",
-          columnGap: 3,
-          rowGap: 4,
-          alignItems: "center",
-          fontSize: 10,
-          color: theme.secondary,
-          ["--heatmap-outline" as string]: theme.light
-            ? "rgba(29,29,31,.6)"
-            : "rgba(245,245,247,.6)",
-        }}
-      >
-        <span />
-        {Array.from({ length: 24 }, (_, hour) => (
-          <span key={`hour-${hour}`} style={{ height: 12 }}>
-            {[0, 6, 12, 18, 23].includes(hour) ? hour : ""}
-          </span>
-        ))}
-        {days.map((day, dayIndex) => (
-          <HeatmapRow
-            key={day}
-            day={day}
-            index={dayIndex}
-            data={data}
-            available={available}
-            color={color}
-            theme={theme}
-          />
-        ))}
-      </div>
-      <div
-        style={{
-          ...row,
-          justifyContent: "flex-end",
-          color: theme.secondary,
-          fontSize: 10,
-          gap: 4,
-        }}
-      >
-        <span>{t("Less")}</span>
-        {[0, 0.2, 0.4, 0.7, 1].map((value) => (
-          <span
-            key={value}
-            aria-hidden
-            style={{
-              width: 12,
-              height: 10,
-              borderRadius: 2,
-              background: color(value),
-            }}
-          />
-        ))}
-        <span>{t("More [scale]")}</span>
+    <div className="stats-days stats-reveal">
+      <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "28px repeat(24,minmax(0,1fr))",
+            columnGap: 3,
+            rowGap: 4,
+            alignItems: "center",
+            fontSize: 10,
+            color: theme.secondary,
+            ["--heatmap-outline" as string]: theme.light
+              ? "rgba(29,29,31,.6)"
+              : "rgba(245,245,247,.6)",
+          }}
+        >
+          <span />
+          {Array.from({ length: 24 }, (_, hour) => (
+            <span key={`hour-${hour}`} style={{ height: 12 }}>
+              {[0, 6, 12, 18, 23].includes(hour) ? hour : ""}
+            </span>
+          ))}
+          {days.map((day, dayIndex) => (
+            <HeatmapRow
+              key={day}
+              day={day}
+              index={dayIndex}
+              data={data}
+              available={available}
+              color={color}
+              theme={theme}
+            />
+          ))}
+        </div>
+        <div
+          style={{
+            ...row,
+            justifyContent: "flex-end",
+            color: theme.secondary,
+            fontSize: 10,
+            gap: 4,
+          }}
+        >
+          <span>{t("Less")}</span>
+          {[0, 0.2, 0.4, 0.7, 1].map((value) => (
+            <span
+              key={value}
+              aria-hidden
+              style={{
+                width: 12,
+                height: 10,
+                borderRadius: 2,
+                background: color(value),
+              }}
+            />
+          ))}
+          <span>{t("More [scale]")}</span>
+        </div>
       </div>
       <HourFactList tokens={data.tokens} theme={theme} />
     </div>

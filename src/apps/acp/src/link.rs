@@ -121,14 +121,42 @@ impl Link {
         self.with(|_| self.agents.tell_about(&self.client, about));
     }
 
+    /// Whether a second prompt went into `session` and has not ended: the
+    /// turn is its now.
+    pub fn steered(&self, session: &str) -> bool {
+        let steers = self.with(|process| process.steers.get(session).copied());
+        steers.flatten().unwrap_or(0) > 0
+    }
+
+    /// A second prompt into `session` ended, or was turned down. True when
+    /// another is still under way, which the session is left to.
+    pub fn steer_over(&self, session: &str) -> bool {
+        let left = self.with(|process| {
+            let left = process
+                .steers
+                .get(session)
+                .map_or(0, |count| count.saturating_sub(1));
+            match left {
+                0 => process.steers.remove(session),
+                _ => process.steers.insert(session.to_owned(), left),
+            };
+            left
+        });
+        left.unwrap_or(0) > 0
+    }
+
     /// The turn Agent HUD sent into `session` ended so.
     pub fn ended(&self, session: &str, end: TurnEnd) {
-        self.with(|_| self.agents.tell_end(&self.client, session, end));
+        self.with(|process| {
+            process.closing.insert(session.to_owned());
+            self.agents.tell_end(&self.client, session, end);
+        });
     }
 
     /// The order for `session` is done with, and the session closed.
     pub fn over(&self, session: &str) {
         self.with(|process| {
+            process.closing.remove(session);
             if process.turns.remove(session) == Some(true) {
                 self.agents.tell(&self.client, session, false);
             }

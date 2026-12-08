@@ -2,6 +2,7 @@ import { ChevronLeft, X } from "lucide-react";
 import { clipped, plain, row, type Theme } from "./SessionTheme";
 import { NoSessionArt } from "./NoSessionArt";
 import { useT } from "@agent-hud/ui/format-context";
+import { useClipUnderBar } from "../lib/use-clip-under-bar";
 
 /** The way back above a session's detail: to its parent session, or to
  * the list. It sticks under the toolbar, or at the top of the detail's own
@@ -21,14 +22,17 @@ export function SessionBackBar({
   theme: Theme;
 }) {
   const t = useT();
+  const bar = useClipUnderBar<HTMLDivElement>();
   return (
     <div
+      ref={bar}
+      className="session-statistics-back"
       style={{
         ...row,
         position: "sticky",
         top,
         zIndex: 15,
-        background: `var(--statistics-ground, ${theme.ground})`,
+        background: `var(--statistics-bar, var(--statistics-ground, ${theme.ground}))`,
         minHeight: 28,
         paddingTop: 6,
         paddingBottom: 12,

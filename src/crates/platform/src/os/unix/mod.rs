@@ -44,11 +44,7 @@ pub(crate) fn engine_command<S: AsRef<OsStr>>(
 /// has neither, and one started before an install has the old one. Empty
 /// when the shell does not answer within a few seconds.
 pub(crate) fn shell_path() -> Vec<PathBuf> {
-    let shell = std::env::var_os("SHELL")
-        .map(PathBuf::from)
-        .filter(|shell| shell.is_absolute() && executable(shell))
-        .unwrap_or_else(|| PathBuf::from("/bin/sh"));
-    let fish = shell.file_name().is_some_and(|name| name == "fish");
+    let (shell, fish) = login_shell();
     let script = if fish {
         "printf '\\n__AGENTHUD_PATH__%s__\\n' (string join : $PATH)"
     } else {
@@ -81,6 +77,17 @@ pub(crate) fn shell_path() -> Vec<PathBuf> {
         .ok()
         .map(|printed| shell_path_in(&String::from_utf8_lossy(&printed)))
         .unwrap_or_default()
+}
+
+/// The person's shell, `$SHELL` or else `/bin/sh`, and whether it is fish,
+/// whose scripts are written its own way.
+pub(crate) fn login_shell() -> (PathBuf, bool) {
+    let shell = std::env::var_os("SHELL")
+        .map(PathBuf::from)
+        .filter(|shell| shell.is_absolute() && executable(shell))
+        .unwrap_or_else(|| PathBuf::from("/bin/sh"));
+    let fish = shell.file_name().is_some_and(|name| name == "fish");
+    (shell, fish)
 }
 
 /// The folders in what [`shell_path`]'s script printed, among whatever the

@@ -90,9 +90,6 @@ impl crate::AgentHudCore {
                     let level = quota_reading::level(&self.settings[quota_reading::SETTING], id);
                     row["quotaReading"] = json!({"choices":choices.iter().map(|c| c.as_str()).collect::<Vec<_>>(),"level":level.as_str()});
                 }
-                if let Some(route) = self.route_row(id) {
-                    row["route"] = route;
-                }
                 if let Some(account) = self.accounts.providers.get(id) {
                     row["accountStatus"] = account.clone();
                     row["notice"] = account["notice"].clone();

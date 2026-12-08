@@ -1,0 +1,63 @@
+/* Shapes that stand for the agents' rows and pages while they load: a soft
+   shimmer, still where motion is reduced. */
+.brand-skel {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--muted-foreground) 14%, transparent) 25%,
+    color-mix(in srgb, var(--muted-foreground) 24%, transparent) 50%,
+    color-mix(in srgb, var(--muted-foreground) 14%, transparent) 75%
+  );
+  background-size: 300% 100%;
+  animation: brand-shimmer 1.4s ease-in-out infinite;
+}
+.brand-skel.is-logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+.brand-skel.is-logo.is-large {
+  width: 22px;
+  height: 22px;
+}
+.brand-row.is-skeleton:hover {
+  background: none;
+}
+.brand-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+.brand-skel-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-skel-line.is-row {
+  justify-content: space-between;
+  min-height: 28px;
+}
+.brand-skel-card > * + *::before {
+  display: none;
+}
+.brand-skel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@keyframes brand-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-skel {
+    animation: none;
+  }
+}

@@ -6,6 +6,18 @@ use super::*;
 
 /// Agent HUD sends to Codex on this host.
 pub(crate) const SUPPORTED: bool = true;
+/// No shared CLI daemon runs on Windows.
+pub(crate) const SHARED_DAEMON: bool = false;
+
+/// Never answers here: Windows has no shared daemon.
+pub(crate) fn daemon_answers(_data: &Path) -> bool {
+    false
+}
+
+/// Nothing to start here.
+pub(crate) fn start_daemon(_codex: &Path) -> std::result::Result<(), String> {
+    Err("Codex has no shared background service on Windows".into())
+}
 /// A new thread's first message goes through Codex's queue here, which the
 /// app that opens the thread runs in its own model: none can be named.
 pub(crate) const MODEL_AT_START: bool = false;
@@ -30,6 +42,11 @@ pub(super) fn takes_choices(_data: &Path, _thread: &str) -> bool {
     false
 }
 
+/// Nor a daemon to hold a thread.
+pub(super) fn daemon_holds(_data: &Path, _thread: &str) -> bool {
+    false
+}
+
 pub(super) fn deliver(
     data: &Path,
     target: &SessionTarget,
@@ -49,7 +66,25 @@ pub(super) fn deliver(
             "Codex on Windows runs a message in the desktop app's own model and settings".into(),
         ));
     }
-    if request.operation != Operation::Enqueue {
+    use agent_hud_agents::brand::Kind;
+    let pinned = crate::delivery::codex_chosen::pinned();
+    // Only the desktop app chosen: its pipe, else Codex's queue as below,
+    // which the app runs; both are the app's. Neither steers nor stops.
+    if pinned == Some(Kind::Desktop)
+        && matches!(request.operation, Operation::Steer | Operation::Interrupt)
+    {
+        return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Desktop));
+    }
+    // Only the command line chosen: Codex's queue alone, which neither
+    // steers nor stops a turn.
+    if pinned == Some(Kind::Cli)
+        && matches!(request.operation, Operation::Steer | Operation::Interrupt)
+    {
+        return Err(crate::delivery::codex_chosen::not_on_chosen(Kind::Cli));
+    }
+    // Any thread goes into Codex's queue, as below; one the desktop app has
+    // open runs there after its current turn (owner, 「保持现状」).
+    if request.operation != Operation::Enqueue && pinned != Some(Kind::Cli) {
         // Only a proven absence before anything was written lets a message go
         // another way, as on macOS and Linux. The current desktop app no
         // longer opens its pipe (#178): a message or a start then goes into
@@ -109,4 +144,10 @@ pub(crate) fn queue_created(
     timeout: Duration,
 ) -> Result<()> {
     enqueue_stdio(route, data, thread, text, message_id, timeout)
+}
+
+/// Codex keeps what is queued after a turn that was stopped; with no shared
+/// daemon here nothing releases it.
+pub(crate) fn release_queue(_data: &Path, _thread: &str) -> bool {
+    false
 }

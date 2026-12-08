@@ -10,6 +10,7 @@ import {
 import { Input } from "@agent-hud/ui/components/input";
 import type { SessionsResponse } from "@agent-hud/protocol";
 import { Segments } from "../statistics/Segments";
+import { useClipUnderBar } from "../lib/use-clip-under-bar";
 import {
   ALL,
   numeric,
@@ -50,7 +51,7 @@ function SourceSelect({
           borderRadius: 6,
           borderColor: theme.border,
           color: theme.text,
-          background: theme.card,
+          background: `var(--statistics-control, ${theme.card})`,
           boxShadow: "none",
         }}
       >
@@ -91,18 +92,20 @@ export function SessionListControls({
 }) {
   const t = useT();
   const { language } = useFormat();
+  const bar = useClipUnderBar<HTMLDivElement>();
   const sources = page?.sources ?? [];
   const projects = (page?.projects ?? []).filter(
     (path): path is string => path !== null,
   );
   return (
     <div
+      ref={bar}
       className="session-statistics-controls"
       style={{
         position: "sticky",
         top: stickyTop,
         zIndex: 15,
-        background: `var(--statistics-ground, ${theme.ground})`,
+        background: `var(--statistics-bar, var(--statistics-ground, ${theme.ground}))`,
         display: "flex",
         flexDirection: "column",
         gap: 10,
@@ -179,7 +182,7 @@ export function SessionListControls({
             borderRadius: 6,
             padding: "0 8px",
             border: `1px solid ${theme.border}`,
-            background: theme.light ? "#fff" : "#1c1c1e",
+            background: `var(--statistics-control, ${theme.light ? "#fff" : "#1c1c1e"})`,
           }}
         >
           <Search size={12} color={theme.secondary} />

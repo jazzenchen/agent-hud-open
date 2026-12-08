@@ -3,70 +3,31 @@
  * where its vendor does not allow a way by default, how its approvals are
  * handled, and, to read only, what Agent HUD added to it. */
 import type {
-  BrandCan,
-  BrandReceipt,
   BrandRow,
   LaunchCheck,
   NativeMethod,
   Snapshot,
 } from "@agent-hud/protocol";
-import {
-  listSeparator,
-  snapshotLanguage,
-  type Translate,
-} from "@agent-hud/ui/format";
+import type { ComponentProps } from "react";
+import type { Translate } from "@agent-hud/ui/format";
 import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
 import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
-import { Menu, ToggleRow } from "../SettingsControls";
+import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
-import { failedFittings } from "./MessagesPage";
+import { BrandAbilities, choiceName, SWITCHES } from "./BrandAbilities";
+import { BrandFittings } from "./BrandFittings";
+import { CodexService } from "./CodexService";
 
 const ALL = "all";
-
-function canName(t: Translate, can: BrandCan) {
-  return {
-    status: t("Show what its sessions are doing"),
-    start: t("Start a session"),
-    idle: t("Message a session"),
-    turnEnd: t("Message a session when its turn ends"),
-    answer: t("Answer approvals"),
-    steer: t("Message a turn in progress"),
-    stop: t("Stop a turn"),
-    model: t("Choose the model for a message"),
-    startModel: t("Choose the model for a new session"),
-  }[can];
-}
-
-/** Why a thing does not go now, where the person can change that. */
-function blocked(t: Translate, receipt: BrandReceipt) {
-  const why = (state: string) =>
-    receipt.passed.some((passed) => passed.why === state);
-  if (receipt.reason === "off") return t("Turn on its switch below first");
-  if (receipt.reason !== "nothingReady") return null;
-  return why("tooOld")
-    ? t("Needs a newer version")
-    : why("absent")
-      ? t("Needs an app that is not installed")
-      : null;
-}
-
-export function fittingName(t: Translate, fitting: string) {
-  const names: Record<string, string> = {
-    hooks: t("Hooks"),
-    plugin: t("Agent HUD plugin"),
-    observer: t("Agent HUD observer"),
-    tools: t("HUD tools"),
-  };
-  return names[fitting] ?? fitting;
-}
 
 export function BrandMessages({
   t,
   snapshot,
   row,
   check,
+  fix,
   action,
   reload,
 }: {
@@ -74,6 +35,7 @@ export function BrandMessages({
   snapshot: Snapshot;
   row: BrandRow;
   check: LaunchCheck | null;
+  fix: ComponentProps<typeof BrandFittings>["fix"];
   action: (
     method: NativeMethod,
     params?: Record<string, unknown>,
@@ -92,50 +54,57 @@ export function BrandMessages({
       });
       await reload();
     });
-  const failed = failedFittings(check, row.id);
-  // The things that do not go now for a reason the person can change,
-  // each once.
-  const stuck = new Map<string, string>();
-  for (const ability of row.abilities) {
-    const why = ability.receipt.means ? null : blocked(t, ability.receipt);
-    const others = row.abilities.some(
-      (one) => one.can === ability.can && one.receipt.means,
-    );
-    if (why && !others) stuck.set(canName(t, ability.can), why);
-  }
+  // Which engines its things may go through, where it has a choice.
+  const choices = row.engineChoices ?? [];
+  const choice = row.engineChoice ?? "smart";
   const answers = row.abilities.some((ability) => ability.can === "answer");
   const own = ownSwitch(settings, "autoApprove", ids);
   const all = forAll(settings, "autoApprove")
     ? t("Allow automatically")
     : t("Ask every time");
-  // What the launch check found there; what it could not add is said at
-  // the page's top.
-  const inPlace = row.here
-    ? row.fittings.filter((fitting) =>
-        (check?.rows ?? []).some(
-          (one) =>
-            one.brand === row.id &&
-            one.fitting === fitting &&
-            one.state !== "failed",
-        ),
-      )
-    : [];
   return (
     <>
       {error && <Notice tone="error">{error}</Notice>}
-      {failed.map((one) => (
-        <Notice key={one.fitting} tone="warning">
-          {t("{{what}}: {{why}}", {
-            what: fittingName(t, one.fitting),
-            why: one.note ?? t("Not added"),
-          })}
-        </Notice>
-      ))}
-      {row.here &&
-        [...stuck].map(([what, why]) => (
-          <Notice key={what}>{t("{{what}}: {{why}}", { what, why })}</Notice>
-        ))}
-      <Section title={t("Engines")}>
+      <BrandAbilities t={t} row={row} />
+      <BrandFittings t={t} row={row} check={check} fix={fix} />
+      {row.here && row.acp && !row.acp.ready && (
+        <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
+      )}
+      <Section
+        title={t("Engines")}
+        footer={
+          choices.length > 0 && choice !== "smart"
+            ? // Codex's command line puts a message in Codex's own queue,
+              // which its app runs where it has the thread open.
+              row.id === "codex" && choice === "cli"
+              ? t(
+                  "Agent HUD uses only the command line. Messages go in through Codex's queue; if the Codex app has the thread open, it runs them after its current turn.",
+                )
+              : t(
+                  "Agent HUD uses only this engine. What it cannot do is not done another way.",
+                )
+            : undefined
+        }
+        action={
+          choices.length > 0 && (
+            <Segments
+              label={t("Engines")}
+              value={choice}
+              options={choices.map((one) => [one, choiceName(t, one)])}
+              disabled={pending}
+              change={(value) =>
+                void perform(async () => {
+                  await action("set_agent_engine", {
+                    brand: row.id,
+                    choice: value,
+                  });
+                  await reload();
+                })
+              }
+            />
+          )
+        }
+      >
         {row.engines.map((engine) => (
           <ClientLine
             key={`${engine.id}:${engine.kind}`}
@@ -151,8 +120,9 @@ export function BrandMessages({
           />
         ))}
       </Section>
+      {row.id === "codex" && row.here && <CodexService t={t} action={action} />}
       {(row.switches.length > 0 || row.agents) && (
-        <Section>
+        <Section anchor={SWITCHES}>
           {[...row.switches, ...(row.agents ? [row.agents] : [])].map((one) => (
             <ToggleRow
               key={one.id}
@@ -201,16 +171,6 @@ export function BrandMessages({
             />
           </Row>
         </Section>
-      )}
-      {inPlace.length > 0 && (
-        <div className="brand-fittings" role="status">
-          <span className="brand-dot is-green" />
-          {t("In place: {{things}}.", {
-            things: inPlace
-              .map((fitting) => fittingName(t, fitting))
-              .join(listSeparator(snapshotLanguage(snapshot))),
-          })}
-        </div>
       )}
     </>
   );

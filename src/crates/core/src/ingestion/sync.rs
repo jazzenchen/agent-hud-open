@@ -21,6 +21,7 @@ impl AgentHudCore {
         };
         let changes = checkpoints::sync_since(db, self.last_synced_at_ms, held)?;
         for (path, mut head) in changes.heads {
+            self.meter_changed(&path);
             // Turn text lives only in memory: a head read back takes it from
             // the one this run holds.
             if let Some(earlier) = self.logs.get(&path) {
@@ -34,9 +35,18 @@ impl AgentHudCore {
         self.last_synced_at_ms = changes.max_updated_at_ms;
         if changes.changed {
             self.usage_projection = None;
-            self.meters.view = None;
         }
         Ok(())
+    }
+
+    /// The meter view reads `path` again alone at the next snapshot, as for
+    /// a log synced from the database or found gone. Dropping the view for
+    /// them read the whole month again under the core lock, pass after pass
+    /// after a launch (2026-12-07).
+    pub(super) fn meter_changed(&mut self, path: &Path) {
+        self.meters
+            .changes
+            .insert(path.to_string_lossy().into_owned());
     }
 
     pub(super) fn adopt_mapped_session(

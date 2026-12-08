@@ -17,8 +17,11 @@ fn a_screen_reads_its_own_value_then_the_defaults() {
         json!({"hud": {}}),
     );
     let screen = Screen::new(&own, "a", true);
-    assert!(screen.mode() == Mode::Simple);
-    // A value of the wrong type falls back to the default.
+    assert!(screen.chosen_mode() == Mode::Simple);
+    // A value of the wrong type falls back to the default: the top's middle,
+    // where a Simple dock on a notched screen rests in the notch and draws as it.
+    assert!(screen.mode() == Mode::Notch);
+    assert!(Screen::new(&own, "a", false).mode() == Mode::Simple);
     assert_eq!(screen.number("offset"), 0.5);
     assert_eq!(screen.number("simpleSize"), 30.0);
     assert_eq!(screen.layout(), &json!({"hud": {}}));
@@ -89,4 +92,45 @@ fn shortest_window_first_counts_only_on_a_simple_dock_with_numbers() {
             "shortestWindowFirst": true}),
         false
     ));
+}
+
+#[test]
+fn a_simple_dock_draws_as_the_notch_only_while_it_rests_in_it() {
+    // (chosen Notch, drawn as the notch)
+    let mode = |own: Value, has_notch: bool| {
+        let view = view(own, json!({}));
+        let screen = Screen::new(&view, "a", has_notch);
+        (
+            screen.chosen_mode() == Mode::Notch,
+            screen.mode() == Mode::Notch,
+        )
+    };
+    // Dropped on the notch it stays Simple, drawn as the notch.
+    let rests = json!({"mode": "simple", "edge": "top", "offset": 0.5});
+    assert_eq!(mode(rests.clone(), true), (false, true));
+    // Dragged out again it is a Simple dock.
+    assert_eq!(
+        mode(
+            json!({"mode": "simple", "edge": "top", "offset": 0.2}),
+            true
+        ),
+        (false, false)
+    );
+    assert_eq!(
+        mode(
+            json!({"mode": "simple", "edge": "left", "offset": 0.5}),
+            true
+        ),
+        (false, false)
+    );
+    // Without a notch there is none to rest in.
+    assert_eq!(mode(rests, false), (false, false));
+    // A chosen Notch stays one, whatever place its dock had.
+    assert_eq!(
+        mode(
+            json!({"mode": "notch", "edge": "left", "offset": 0.1}),
+            true
+        ),
+        (true, true)
+    );
 }

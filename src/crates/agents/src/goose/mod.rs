@@ -4,6 +4,7 @@
 //! `crates/goose/src/config/paths.rs`). Goose places its folders the XDG way
 //! on macOS and Linux and under the roaming AppData folder on Windows;
 //! `GOOSE_PATH_ROOT` moves them all under one folder.
+pub mod brand;
 mod hooks;
 pub mod transcript;
 

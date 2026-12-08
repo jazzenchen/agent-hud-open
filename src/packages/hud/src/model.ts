@@ -89,7 +89,23 @@ export interface HUDConfig {
    * appearance, else a hex colour. */
   restBarColor: string;
   appearance: "dark" | "light" | "system";
+  /** How much of the desktop shows through the HUD's panel and cards and the
+   * Statistics window, 0 to 1. */
   solidTransparency: number;
+  /** How much shows through a Simple dock's own ground (its row of marks,
+   * its ends, its rest bar), 0 to 1. A screen saved before it existed takes
+   * the panel's. */
+  dockTransparency: number;
+  /** Glass behind the see-through HUD pieces and Statistics window, where
+   * the system has it (Liquid Glass on macOS 26, Acrylic on Windows); off,
+   * they are plainly see-through. */
+  clearGlass: boolean;
+  /** Which Liquid Glass a Mac lays: the regular one, frosted and darker, or
+   * the clear one, which lets more of the desktop through. */
+  glassStyle: "regular" | "clear";
+  /** In the notch, the dock's ends join the notch, which widens to hold
+   * them; apart, each stays a bubble of its own beside it. */
+  mergesBubbles: boolean;
   hoverDelayMs: number;
   collapseDelayMs: number;
   /** How often the dock's tail lets its oldest message go, in seconds;
@@ -123,6 +139,8 @@ export interface HUDConfig {
 }
 
 export const defaultHUDConfig: HUDConfig = hudDefaults as HUDConfig;
+
+export { drawnConfig, restsInNotch } from "./drawn-mode.ts";
 
 export { HUD_METRICS } from "./hud-metrics.ts";
 

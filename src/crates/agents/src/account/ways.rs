@@ -2,6 +2,11 @@
 //! person's choice among them (`quotaSource`): automatic, which is the
 //! provider's own order (`Provider::read`), or one way and no other.
 //!
+//! The person chooses by engine, as for messages (`brand::Choice`): smart
+//! (the provider's own order), or the desktop app, the IDE or the command
+//! line alone, which reads through that engine's ways only (`Way::engines`).
+//! A way's own id, which earlier builds saved, still names that way alone.
+//!
 //! A chosen way is the only one whose reading is shown. When it reads
 //! nothing the reading fails with its reason; the other ways are then asked
 //! once each, and what they read is told beside the failure
@@ -71,6 +76,10 @@ pub struct Way {
     /// keep apart under this name (`apart`). No provider is known to need
     /// it yet.
     pub pool: Option<&'static str>,
+    /// The engines whose sign-in or record it reads, which a choice of
+    /// engine reads it for; empty where it belongs to none (another
+    /// program's sign-in), read only in the provider's own order.
+    pub engines: &'static [crate::brand::Kind],
 }
 
 impl Provider {
@@ -210,51 +219,28 @@ fn one(way: &Way, host: &dyn Host, level: QuotaReading) -> Result<Reading, Unrea
 /// way chosen.
 pub fn read(facts: &'static Provider, host: &dyn Host) -> Result<Reading, Unread> {
     let level = host.quota_reading(facts.id);
-    let choice = host.quota_source(facts.id);
-    let Some(way) = choice.as_deref().and_then(|id| facts.way(id)) else {
-        let mut reading = (facts.read)(host)?;
-        tell_own_order(facts, level, &mut reading);
-        return Ok(reading);
-    };
-    // A reading that failed and brings what the agent last recorded
-    // (`Reading::failure`) is unread all the same.
-    let state = |way: &Way, result: &Result<Reading, Unread>| match result {
-        Ok(reading) => match &reading.failure {
-            Some(unread) => told(way, "unread", Some(unread), None),
-            None => told(way, "read", None, Some(reading)),
-        },
-        Err(_) if !level.allows(way.level) => told(way, "notAllowed", None, None),
-        Err(unread) => told(way, "unread", Some(unread), None),
-    };
-    let others = facts
-        .ways
-        .iter()
-        .copied()
-        .filter(|other| other.id != way.id);
-    let result = one(way, host, level);
-    let mut tried = vec![state(way, &result)];
-    let mut reading = match result {
-        Ok(reading) if reading.failure.is_none() => {
-            let mut reading = reading;
-            tried.extend(others.map(|other| told(other, "notAsked", None, None)));
-            reading.tried = tried;
+    let saved = host.quota_source(facts.id);
+    let (group, kind): (Vec<&'static Way>, _) = match chosen_of(saved.as_deref(), facts) {
+        Chosen::Smart => {
+            let mut reading = (facts.read)(host)?;
+            tell_own_order(facts, level, &mut reading);
             return Ok(reading);
         }
-        Ok(reading) => reading,
-        Err(unread) => {
-            let mut reading = Reading::empty(facts.id);
-            reading.failure = Some(unread);
-            reading
+        Chosen::Way(way) => (vec![way], None),
+        Chosen::Engine(kind) => {
+            let ways = facts.ways.iter().copied();
+            (
+                ways.filter(|way| way.engines.contains(&kind)).collect(),
+                Some(kind),
+            )
         }
     };
-    // Asked only to say what else reads: none of it is shown.
-    for other in others {
-        if host.cancelled() {
-            break;
-        }
-        tried.push(state(other, &one(other, host, level)));
+    let mut reading = read_chosen(facts, host, level, &group)?;
+    if let Some(kind) = kind {
+        reading.failure = reading
+            .failure
+            .map(|unread| naming_the_choice(kind, unread));
     }
-    reading.tried = tried;
     Ok(reading)
 }
 
@@ -312,6 +298,11 @@ pub fn unread(reading: &mut Reading, way: &Way, why: &Unread) {
     reading.tried.retain(|row| row["id"] != way.id);
     reading.tried.push(told(way, "unread", Some(why), None));
 }
+
+#[path = "ways_choice.rs"]
+mod choice;
+pub use choice::{chosen_of, engine_choices, kept, migrate, Chosen};
+use choice::{naming_the_choice, read_chosen};
 
 #[path = "ways_shown.rs"]
 mod shown;

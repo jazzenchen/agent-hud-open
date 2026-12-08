@@ -67,16 +67,14 @@ export default function NativeHUDSurface({
     nativePointer?.inside,
   );
   const [dragEndSequence, setDragEndSequence] = useState(0);
-  const lastPreview = useRef<Pick<
-    HUDConfig,
-    "mode" | "edge" | "offset"
-  > | null>(null);
+  const lastPreview = useRef<Pick<HUDConfig, "edge" | "offset"> | null>(null);
   // After a drop the saved placement reaches this window through Settings a moment later.
   // Keep showing the dropped placement until then, instead of jumping back to the old one.
-  const [held, setHeld] = useState<Pick<
-    HUDConfig,
-    "mode" | "edge" | "offset"
-  > | null>(null);
+  // A drop saves the place alone: the mode stays the one chosen, and a Simple
+  // dock resting in the notch draws as it (`drawnConfig`).
+  const [held, setHeld] = useState<Pick<HUDConfig, "edge" | "offset"> | null>(
+    null,
+  );
   const [dragPreview, setDragPreview] = useState<Pick<
     HUDConfig,
     "mode" | "edge" | "offset" | "monitorIndex"
@@ -84,7 +82,6 @@ export default function NativeHUDSurface({
   useEffect(() => {
     if (!held) return;
     if (
-      config.mode === held.mode &&
       config.edge === held.edge &&
       Math.abs(config.offset - held.offset) < 1e-6
     ) {
@@ -93,7 +90,7 @@ export default function NativeHUDSurface({
     }
     const timer = setTimeout(() => setHeld(null), 800);
     return () => clearTimeout(timer);
-  }, [held, config.mode, config.edge, config.offset]);
+  }, [held, config.edge, config.offset]);
   const shownConfig = held ? { ...config, ...held } : config;
   const configure = useCallback(() => {
     void invoke("hud_show_main");
@@ -198,7 +195,7 @@ export default function NativeHUDSurface({
     >("hud:drag-preview", (event) => {
       if (disposed || event.payload.screenId !== screenId) return;
       const { mode, edge, offset, monitorIndex } = event.payload;
-      lastPreview.current = { mode, edge, offset };
+      lastPreview.current = { edge, offset };
       setDragPreview({ mode, edge, offset, monitorIndex });
     });
     const subscription = listen<{ screenId: string; cancelled: boolean }>(

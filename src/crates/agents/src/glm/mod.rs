@@ -1,4 +1,5 @@
 //! GLM. GLM is a configured billing provider, not an installed execution client.
+pub mod brand;
 pub mod discovery;
 
 use crate::Agent;

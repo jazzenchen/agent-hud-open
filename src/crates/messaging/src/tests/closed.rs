@@ -5,7 +5,7 @@
 use super::*;
 use agent_hud_platform::delivery::{route, Route};
 
-const REASON: &str = "Antigravity is off until the user turns on a route to it in Agent HUD (Settings → Agents → Antigravity → Route), which explains its risks first.";
+const REASON: &str = "Antigravity is off until the user turns on a route to it in Agent HUD (Settings → Messages → Antigravity), which explains its risks first.";
 
 #[test]
 fn a_closed_client_says_why_and_takes_nothing_from_agents() {
@@ -107,7 +107,13 @@ fn the_agy_route_takes_messages_for_what_its_server_started() {
     let named = json!({"to":ANTIGRAVITY,"text":"Plan it","model":"gemini-4-neon-high"});
     let sent = world.raw(claude, "send_message", named);
     assert_eq!(sent["delivered"], false);
-    assert!(world.messaging.takes_replies("antigravity"));
+    // A session this server did not start, one of the apps', takes no
+    // reply on this route: one it asks for is kept for it to pick up
+    // (agent-hud-open#245).
+    assert!(!world.messaging.takes_replies("antigravity", ANTIGRAVITY));
+    let asked = json!({"to":CODEX,"text":"Review this"});
+    let sent = world.raw(Some(("antigravity", ANTIGRAVITY)), "send_message", asked);
+    assert_eq!(sent["replies"], "pickUp", "{sent}");
     for by in [By::Here, By::Remote, By::Agent] {
         for what in [Use::Starts, Use::Models] {
             let closed = world
@@ -163,7 +169,7 @@ fn the_language_servers_route_takes_messages_and_replies() {
         (&row["reachable"], &row["reason"]),
         (&Value::Null, &json!(words::antigravity_waits(Language::En)))
     );
-    assert!(world.messaging.takes_replies("antigravity"));
+    assert!(world.messaging.takes_replies("antigravity", ANTIGRAVITY));
     let models = world.raw(
         Some(("claude", CLAUDE)),
         "list_models",
@@ -260,7 +266,7 @@ fn an_agent_starts_no_kimi_session_and_still_sends_to_one() {
     );
     assert_eq!(
         started,
-        json!({"delivered": false, "reason": "Agent HUD starts Kimi Code sessions only once the user turns on Kimi Code's KAP server in Agent HUD (Settings → Agents → Kimi Code), which explains its risks first."})
+        json!({"delivered": false, "reason": "Agent HUD starts Kimi Code sessions only once the user turns on Kimi Code's KAP server in Agent HUD (Settings → Messages → Kimi Code), which explains its risks first."})
     );
     let waking = world
         .messaging

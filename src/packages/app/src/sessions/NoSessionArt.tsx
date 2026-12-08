@@ -37,7 +37,7 @@ export function NoSessionArt({ theme }: { theme: Theme }) {
         width={232}
         height={156}
         rx={12}
-        fill={theme.card}
+        style={{ fill: `var(--statistics-card, ${theme.card})` }}
         stroke={theme.border}
         opacity={0.7}
       />
@@ -48,7 +48,7 @@ export function NoSessionArt({ theme }: { theme: Theme }) {
           width={252}
           height={160}
           rx={12}
-          fill={theme.surface}
+          style={{ fill: `var(--statistics-surface, ${theme.surface})` }}
           stroke={theme.border}
         />
         <circle cx={44} cy={40} r={6} fill={theme.accent} opacity={0.75} />

@@ -82,7 +82,14 @@ impl FakeClaude {
             .lock()
             .unwrap()
             .iter()
-            .filter(|call| call.first().map(String::as_str) == Some(first))
+            .filter(|call| {
+                let skip = if call.first().map(String::as_str) == Some("--permission-mode") {
+                    2
+                } else {
+                    0
+                };
+                call.get(skip).map(String::as_str) == Some(first)
+            })
             .count()
     }
     pub fn opened(&self) -> Vec<String> {
@@ -98,12 +105,17 @@ impl ProcessRunner for FakeClaude {
             stderr: Vec::new(),
             timed_out: false,
         };
-        match plan.arguments.first().map(String::as_str) {
+        // A start names its permission level first, as Claude Code takes it.
+        let arguments = match plan.arguments.first().map(String::as_str) {
+            Some("--permission-mode") => &plan.arguments[2.min(plan.arguments.len())..],
+            _ => &plan.arguments[..],
+        };
+        match arguments.first().map(String::as_str) {
             Some("--bg") => {
                 self.set_turn("working", Some("busy"));
                 Ok(output(0, format!("backgrounded · {JOB} · phone-task\n")))
             }
-            Some("stop") if plan.arguments.get(1).map(String::as_str) == Some(JOB) => {
+            Some("stop") if arguments.get(1).map(String::as_str) == Some(JOB) => {
                 let _ = fs::remove_file(self.registry_file());
                 let mut state = fs::read(self.state_file())
                     .ok()

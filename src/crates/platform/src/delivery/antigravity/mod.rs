@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 mod cascade_config;
+mod command_line;
 mod model_list;
 mod picker;
 pub(super) use model_list::models;
@@ -48,6 +49,9 @@ impl AntigravityTransport for NativeAntigravityTransport {
         let cascade_id = super::antigravity_cascade_id(&target.session_id);
         if !valid_uuid(cascade_id) {
             return Err(Failure::InvalidInput("Antigravity session identity".into()));
+        }
+        if command_line::only_its(cascade_id) {
+            return Err(Failure::Unsupported(command_line::WHY.into()));
         }
         let message_id = format!("agent-hud:{}", request.request_id);
         match request.operation {
@@ -114,6 +118,12 @@ pub fn desktop_installed(applications: &[PathBuf]) -> bool {
     super::starts::desktop_in(applications, Provider::Antigravity)
 }
 
+/// Whether the HUD's session `session_id` is a conversation of the command
+/// line's alone, which the language server does not have.
+pub(super) fn of_command_line(session_id: &str) -> bool {
+    command_line::only_its(super::antigravity_cascade_id(session_id))
+}
+
 /// `GEMINI_CLI_HOME`, else `~/.gemini`: where Antigravity keeps its folders.
 pub(super) fn gemini_home() -> Option<PathBuf> {
     std::env::var_os("GEMINI_CLI_HOME")
@@ -166,6 +176,7 @@ fn start_on(
         reason: sent.err().map(|e| e.to_string()),
         job_id: None,
         handoff_pending: false,
+        permission: None,
     })
 }
 

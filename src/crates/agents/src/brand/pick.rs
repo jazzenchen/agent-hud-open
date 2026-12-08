@@ -9,7 +9,7 @@
 //!   and the answer says it did.
 //! - A way that cannot be used now is passed over and named with why, so a
 //!   thing that went another way than the first always says so.
-use super::{Brand, Can, Engine, Means, Sessions, Way};
+use super::{Brand, Can, Choice, Engine, Kind, Means, Sessions, Way};
 use serde::Serialize;
 
 /// What is asked.
@@ -38,6 +38,9 @@ pub enum State {
     Off,
     /// The engine is older than the way needs, or its version is unknown.
     TooOld,
+    /// The engine is here, but the version installed does not offer this
+    /// way at all (Codex in ChatGPT.app 158 has no owner channel).
+    Unoffered,
     /// It does not run on this operating system.
     OtherOs,
     /// It serves only sessions Agent HUD started, and this is none. `pick`
@@ -67,6 +70,14 @@ pub enum Reason {
     OwnerUnknown,
     /// No way of the brand does this.
     CannotDo,
+    /// The only way to do this is one the installed version of its app no
+    /// longer offers.
+    Unoffered,
+    /// One engine alone is chosen for the brand, and no way of it does this.
+    ChosenCannot,
+    /// One engine alone is chosen for the brand, the session belongs to
+    /// another, and the brand's engines keep their sessions apart.
+    NotChosen,
 }
 
 impl Reason {
@@ -76,21 +87,6 @@ impl Reason {
     /// It went, and not the first way: whoever shows it must say so.
     pub fn degraded(self) -> bool {
         matches!(self, Self::FellBack | Self::StoodIn)
-    }
-    /// The sentence for the person, in English: its key in the translations.
-    pub fn words(self) -> &'static str {
-        match self {
-            Self::First => "Sent the usual way.",
-            Self::FellBack => "The usual way was not available, so Agent HUD used the next one.",
-            Self::StoodIn => "Another app of this agent, which shares its sessions, handled this.",
-            Self::Off => "The only way to do this is one you have not turned on in Settings.",
-            Self::NothingReady => "No app of this agent that can do this is installed and running.",
-            Self::NotOurs => "Agent HUD can do this only in a session it started itself.",
-            Self::OwnerUnknown => {
-                "Agent HUD cannot tell which app this session belongs to, and not all of them can do this."
-            }
-            Self::CannotDo => "Agent HUD cannot do this with this agent.",
-        }
     }
 }
 
@@ -111,9 +107,20 @@ pub struct Pick {
     pub reason: Reason,
     /// The ways tried before, in order.
     pub passed: Vec<Passed>,
+    /// The engine kind chosen alone for the brand, where one was and it
+    /// governed this.
+    pub chosen: Option<Kind>,
 }
 
 impl Pick {
+    /// Why it does not go, or how it went, for the person (in English).
+    pub fn words(&self) -> &'static str {
+        self.reason.words_for(self.chosen)
+    }
+    /// As [`Self::words`], in the language the app is written in now.
+    pub fn told(&self) -> String {
+        self.reason.told(self.chosen)
+    }
     pub fn means(&self) -> Option<Means> {
         self.took.map(|(_, way)| way.means)
     }
@@ -123,9 +130,11 @@ impl Pick {
             engine: self.took.map(|(engine, _)| engine.id),
             means: self.means(),
             reason: self.reason,
-            words: self.reason.words(),
+            words: self.words(),
+            chosen: self.chosen,
             degraded: self.reason.degraded(),
             passed: self.passed.clone(),
+            person: self.took.is_some_and(|(_, way)| way.person),
         }
     }
 }
@@ -140,6 +149,11 @@ pub struct Receipt {
     pub words: &'static str,
     pub degraded: bool,
     pub passed: Vec<Passed>,
+    /// The engine kind chosen alone for the brand, where one was.
+    pub chosen: Option<Kind>,
+    /// The way it went is for the person alone, from Agent HUD's own
+    /// window: no agent can ask for it (`Way::for_the_person`).
+    pub person: bool,
 }
 
 /// The engines to try, in order.
@@ -159,18 +173,40 @@ fn order(brand: &'static Brand, new: bool, own: Option<&'static Engine>) -> Vec<
     }
 }
 
-/// The way `ask` goes through. `now` says whether a way can be used at this
-/// moment, for the engine asked about: a way two engines share is asked of
-/// each.
+/// Whether `way` is one of `ways`.
+fn shares(ways: &[&Way], way: &Way) -> bool {
+    ways.iter().any(|one| std::ptr::eq(*one, way))
+}
+
+/// The way `ask` goes through, by the brand's own order. `now` says whether
+/// a way can be used at this moment, for the engine asked about: a way two
+/// engines share is asked of each.
 pub fn pick(
     brand: &'static Brand,
     ask: Ask<'_>,
     now: &dyn Fn(&'static Engine, &'static Way) -> State,
 ) -> Pick {
+    pick_chosen(brand, ask, Choice::Smart, now)
+}
+
+/// The way `ask` goes through, by the person's `choice` of engine: smart
+/// goes by the brand's order; one engine alone is the only one tried, and
+/// what it cannot do is refused with the choice named, never handed to
+/// another engine. Reading what sessions do is not governed by it.
+pub fn pick_chosen(
+    brand: &'static Brand,
+    ask: Ask<'_>,
+    choice: Choice,
+    now: &dyn Fn(&'static Engine, &'static Way) -> State,
+) -> Pick {
+    let chosen = choice.kind().filter(|_| super::choice::governs(ask.what));
     let does = |way: &Way| ask.what.iter().all(|can| way.can(*can));
     let new = ask.what.contains(&Can::Start);
     let own = ask.engine.filter(|_| !new).and_then(|id| brand.engine(id));
-    let engines = order(brand, new, own);
+    let mut engines = order(brand, new, own);
+    // The ways of the session's own engine, where one engine alone is
+    // chosen and the session is another's: none of them is used.
+    let mut unshared: &[&Way] = &[];
     // A session nobody can place, of a brand whose engines keep theirs
     // apart: it goes only where every engine it may belong to does this.
     let able = |engine: &&Engine| engine.ways.iter().any(|way| does(way));
@@ -180,11 +216,45 @@ pub fn pick(
             took: None,
             reason: Reason::OwnerUnknown,
             passed: vec![],
+            chosen,
         };
+    }
+    if let Some(kind) = chosen {
+        let refused = |reason| Pick {
+            took: None,
+            reason,
+            passed: vec![],
+            chosen,
+        };
+        // A session of another engine, which the chosen one cannot reach.
+        let elsewhere = own.filter(|own| own.kind != kind);
+        if elsewhere.is_some() && brand.sessions == Sessions::Apart {
+            return refused(Reason::NotChosen);
+        }
+        engines.retain(|engine| engine.kind == kind);
+        if !engines.iter().any(able) {
+            return refused(Reason::ChosenCannot);
+        }
+        // Where the engines share their sessions, the chosen one reaches
+        // another's session only through a way of its own: a way both
+        // have runs in the session's own engine (Claude's plugin).
+        if let Some(own) = elsewhere {
+            unshared = own.ways;
+            let reaches = |engine: &&Engine| {
+                engine
+                    .ways
+                    .iter()
+                    .any(|way| does(way) && !shares(unshared, way))
+            };
+            if !engines.iter().any(reaches) {
+                return refused(Reason::NotChosen);
+            }
+        }
     }
     let mut passed: Vec<Passed> = Vec::new();
     for engine in &engines {
-        for way in engine.ways.iter().copied().filter(|way| does(way)) {
+        let usable = |way: &&&Way| does(way) && !shares(unshared, way);
+        for way in engine.ways.iter().copied().filter(|way| usable(&way)) {
             let state = if way.own && !new && !ask.ours {
                 State::NotOurs
             } else {
@@ -214,12 +284,15 @@ pub fn pick(
                 took: Some((engine, way)),
                 reason,
                 passed,
+                chosen,
             };
         }
     }
     let why = |state| passed.iter().any(|one: &Passed| one.why == state);
     let reason = if why(State::Off) {
         Reason::Off
+    } else if why(State::Unoffered) {
+        Reason::Unoffered
     } else if why(State::Absent) || why(State::TooOld) || why(State::OtherOs) {
         Reason::NothingReady
     } else if why(State::NotOurs) {
@@ -231,5 +304,6 @@ pub fn pick(
         took: None,
         reason,
         passed,
+        chosen,
     }
 }

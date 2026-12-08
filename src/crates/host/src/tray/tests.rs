@@ -32,7 +32,7 @@ fn the_menu_lists_windows_then_balances_as_use_tray_did() {
         "providers": [], "approvals": [], "sessions": []
     });
     let agents = crate::vendors::vendors(&snapshot, "simple", now);
-    let state = project(&snapshot, &agents, true, false, false, None, now);
+    let state = project(&snapshot, &agents, true, false, None, now);
     assert_eq!(
         titles(&state),
         [
@@ -54,9 +54,9 @@ fn the_menu_lists_windows_then_balances_as_use_tray_did() {
         "providers": [{"id": "kimi", "detected": true, "enabled": true}],
         "sessions": [{"id": "a", "source": "kimi", "state": "idle", "updatedAt": "2026-10-21T11:00:00Z"}]});
     let agents = crate::vendors::vendors(&paused, "simple", now);
-    let state = project(&paused, &agents, true, true, false, None, now);
+    let state = project(&paused, &agents, true, false, None, now);
     assert_eq!(titles(&state), ["Kimi", "No quota reading —"]);
-    assert!(state.levels.is_empty() && state.glow_hidden && state.used_percent.is_none());
+    assert!(state.levels.is_empty() && state.used_percent.is_none());
 }
 
 #[test]
@@ -71,10 +71,10 @@ fn remaining_display_changes_menu_figures_but_keeps_the_tightest_window_and_risk
         "billing":[], "providers":[], "approvals":[], "sessions":[]
     });
     let agents = crate::vendors::vendors(&snapshot, "simple", 0);
-    let consumed = project(&snapshot, &agents, true, false, false, None, 0);
+    let consumed = project(&snapshot, &agents, true, false, None, 0);
     let mut remaining_snapshot = snapshot.clone();
     remaining_snapshot["settings"]["quotaDisplay"] = json!("remaining");
-    let remaining = project(&remaining_snapshot, &agents, true, false, false, None, 0);
+    let remaining = project(&remaining_snapshot, &agents, true, false, None, 0);
     assert_eq!(
         titles(&remaining),
         ["Claude", "5h 100%", "Week 8%", "—", "OpenAI", "5h —"]
@@ -114,8 +114,8 @@ fn a_reset_within_a_day_counts_down() {
 fn an_update_notice_redraws_the_menu() {
     let snapshot =
         json!({"language": "en", "quotas": [], "billing": [], "providers": [], "sessions": []});
-    let none = project(&snapshot, &[], true, false, false, None, 0);
-    let offered = project(&snapshot, &[], true, false, false, Some("0.6.1"), 0);
+    let none = project(&snapshot, &[], true, false, None, 0);
+    let offered = project(&snapshot, &[], true, false, Some("0.6.1"), 0);
     assert_eq!(offered.update.as_deref(), Some("0.6.1"));
     // `apply` skips an unchanged presentation, so the notice must change it.
     assert!(none != offered);
@@ -238,4 +238,37 @@ fn compact_folds_tall_menus_into_submenus_and_caps_top_level_height() {
         }
         other => panic!("expected overflow submenu, got {other:?}"),
     }
+}
+
+#[test]
+fn web_routes_show_greyed_with_their_reason() {
+    use crate::extension::{WebRoute, WebState};
+    let snapshot =
+        json!({"language": "en", "quotas": [], "billing": [], "providers": [], "sessions": []});
+    let plain = project(&snapshot, &[], true, false, None, 0);
+    let offered = plain.clone().with_web(vec![
+        (WebRoute::Local, WebState::Ready),
+        (WebRoute::Tailscale, WebState::NotConnected),
+        (WebRoute::Remote, WebState::NeedsSeat),
+    ]);
+    // `apply` skips an unchanged presentation, so new routes must change it.
+    assert!(plain != offered);
+    let en = Language::from_tag("en").unwrap();
+    assert_eq!(
+        super::web::title(en, WebRoute::Local, WebState::Ready),
+        "Local"
+    );
+    assert_eq!(
+        super::web::title(en, WebRoute::Tailscale, WebState::NotConnected),
+        "Tailscale · Not connected"
+    );
+    assert_eq!(
+        super::web::title(en, WebRoute::Remote, WebState::Off),
+        "Remote link · Off"
+    );
+    assert_eq!(
+        super::web::title(en, WebRoute::Remote, WebState::Replaces),
+        "Remote link · Replaces the browser connected now"
+    );
+    assert!(WebState::Replaces.opens() && !WebState::NeedsSeat.opens());
 }

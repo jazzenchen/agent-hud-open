@@ -1,4 +1,5 @@
 // Agents, their signed-in accounts and their balances.
+import type { EngineChoice } from "./brand-rows.ts";
 import type { QuotaReadingLevel } from "./settings.ts";
 
 export interface Provider {
@@ -44,9 +45,17 @@ export interface Provider {
      * into several the person can choose between, and what each came to in
      * the last reading. Absent for an agent read one way. */
     quotaSources?: {
-      /** "auto", or the id of the way the person chose. */
+      /** What is saved: "auto", an engine's id (as `engineChoice`), or the
+       * id of a way an earlier build saved alone. */
       choice: string;
       choices: string[];
+      /** The choice by engine, as on the Messages page: "smart", then each
+       * engine its ways read through; empty where they reach fewer than two.
+       * Saved with set_setting `quotaSource` {[provider]: choice}. */
+      engineChoices: EngineChoice[];
+      /** "smart" unless one engine alone is chosen. Where it reads nothing,
+       * the provider's failure reason names the choice. */
+      engineChoice: EngineChoice;
       ways: QuotaWay[];
     };
     /** Whether its several accounts show apart or as one row. */
@@ -106,6 +115,9 @@ export interface QuotaWay extends QuotaOrigin {
   reason: string | null;
   accounts: string[];
   windows: number;
+  /** The engines whose sign-in or record it reads, which a choice of
+   * engine reads it for; empty for another program's. */
+  engines: ("desktop" | "ide" | "cli")[];
 }
 /** Another company's API or a relay an agent is set up to call, as a source
  * of its quota. */
@@ -121,6 +133,13 @@ export interface ThirdPartyApi {
   /** The agent whose own block shows its numbers, where it is another
    * agent's API. */
   shownUnder?: string | null;
+  /** For another agent's API (`shownUnder`): the account whose figures
+   * `balance` holds, which is the signed-in account the key's profile was
+   * merged into (`merged`) or the key's own; and the name the person knows
+   * it by. */
+  accountId?: string;
+  profile?: string | null;
+  merged?: boolean;
 }
 export interface AgentRouteChoice {
   choices: {
@@ -185,6 +204,8 @@ export interface AgentRouteProgram {
    * place. */
   elsewhere?: string | null;
   elsewhereSource?: AgentRouteProgram["source"];
+  /** Other copies of the command line found, after the one used. */
+  also?: string[];
 }
 /** One client as Settings lists it. A command line and a desktop app are
  * separate clients, so one agent's data (`agent`, a provider's id) can hold

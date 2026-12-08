@@ -46,7 +46,8 @@ export function SmallHUDPreview({
     sample.appearance === "light" ||
     (sample.appearance === "system" &&
       !matchMedia("(prefers-color-scheme: dark)").matches);
-  const alpha = 1 - sample.solidTransparency;
+  const alpha =
+    1 - (simple ? sample.dockTransparency : sample.solidTransparency);
   const surface = light ? `rgba(245,245,247,${alpha})` : `rgba(0,0,0,${alpha})`;
   const stage = useRef<HTMLDivElement>(null);
   const [stageWidth, setStageWidth] = useState(0);

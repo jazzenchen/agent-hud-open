@@ -4,7 +4,7 @@
 use agent_hud_runtime::l10n::{self, tr_in};
 use std::sync::{Mutex, PoisonError};
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
 };
 
@@ -18,6 +18,8 @@ mod platform_menu;
 #[path = "tray/flat.rs"]
 mod platform_menu;
 mod projection;
+mod web;
+use crate::extension::WebRoute;
 use icon::status_icon;
 pub(crate) use projection::project;
 use projection::Presentation;
@@ -39,8 +41,9 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "tray-settings" => crate::auxiliary::show(app),
             "tray-statistics" => statistics(app),
-            "tray-toggle-glow" => crate::coordinator::toggle_glow(app),
-            "tray-refresh" => crate::auxiliary::refresh_data(app),
+            "tray-web-local" => web::open(app, WebRoute::Local),
+            "tray-web-tailscale" => web::open(app, WebRoute::Tailscale),
+            "tray-web-remote" => web::open(app, WebRoute::Remote),
             "tray-update" => crate::coordinator::open_update_page(app),
             "tray-quit" => app.exit(0),
             id if id.starts_with("tray-data-") => statistics(app),
@@ -115,30 +118,24 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
     }
     platform_menu::append_entries(app, &menu, state)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-    let glow = if state.glow_hidden {
-        tr_in(language, "Show notch glow")
-    } else {
-        tr_in(language, "Hide notch glow")
-    };
-    menu.append(&MenuItem::with_id(
-        app,
-        "tray-toggle-glow",
-        glow,
-        true,
-        Some("Alt+CmdOrCtrl+H"),
-    )?)?;
-    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    if !state.web.is_empty() {
+        let workbench =
+            Submenu::with_id(app, "tray-web", tr_in(language, "Open web workbench"), true)?;
+        for (route, route_state) in &state.web {
+            workbench.append(&MenuItem::with_id(
+                app,
+                web::id(*route),
+                web::title(language, *route, *route_state),
+                route_state.opens(),
+                None::<&str>,
+            )?)?;
+        }
+        menu.append(&workbench)?;
+    }
     menu.append(&MenuItem::with_id(
         app,
         "tray-statistics",
         tr_in(language, "Statistics…"),
-        true,
-        None::<&str>,
-    )?)?;
-    menu.append(&MenuItem::with_id(
-        app,
-        "tray-refresh",
-        tr_in(language, "Refresh data"),
         true,
         None::<&str>,
     )?)?;

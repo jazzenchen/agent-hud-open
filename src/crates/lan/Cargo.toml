@@ -21,13 +21,17 @@ uuid = { version = "1", features = ["v4"] }
 flate2 = "=1.1.10"
 # The long connection a reader keeps (`/v1/link`); the version the platform crate uses.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
-
-[dev-dependencies]
-# A throwaway TLS key for the loopback stream test; the same ring rustls uses.
+# The short pairing code's hand-off (HKDF, ChaCha20-Poly1305); the same ring rustls uses.
 ring = "=0.17.14"
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+# The content revision is a SHA-256 over every record a reader is sent,
+# made again after each change: the CPU's own SHA instructions make it
+# about six times quicker (2026-12-07: 0.5 of a core while a page was open).
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+sha2 = { workspace = true, features = ["asm"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "=3.7.0"
@@ -35,4 +39,6 @@ security-framework-sys = "=2.17.0"
 core-foundation = "=0.10.1"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+# The network's category and the firewall's rules (`os::blocked`), COM only.
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_NetworkManagement_WindowsFirewall", "Win32_Networking_NetworkListManager", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"] }
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Threading"] }

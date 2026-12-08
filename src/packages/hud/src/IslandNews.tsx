@@ -221,7 +221,14 @@ export function useIslandNews(
     );
     return () => clearTimeout(timer);
   }, [current?.id, held]);
+  // A waiting request the person opened from its row. Every request has a
+  // row wherever requests are listed, and it may be neither a card in the
+  // queue nor parked at the end on show: it opens all the same.
+  const [chosen, setChosen] = useState<string | null>(null);
+  useEffect(() => setChosen(null), [parked.view, current?.id]);
+  const opened = requests.find((request) => request.id === chosen);
   const select = (id: string) => {
+    if (requests.some((request) => request.id === id)) setChosen(id);
     if (parked.view) return parked.pick(id);
     setQueue((previous) => {
       const at = previous.findIndex((card) => card.id === id);
@@ -241,12 +248,12 @@ export function useIslandNews(
   };
   const message = parked.message;
   return {
-    event: parked.view ? message?.event : fresh.event,
+    event: opened ? undefined : parked.view ? message?.event : fresh.event,
     inUsagePanel:
       !parked.view && current?.type === "news"
         ? Boolean(current.inUsagePanel)
         : false,
-    request: parked.view ? parked.request : fresh.request,
+    request: opened ?? (parked.view ? parked.request : fresh.request),
     fresh,
     queue,
     select,

@@ -198,3 +198,25 @@ fn a_record_a_phone_would_refuse_stays_out_and_is_listed() {
     assert!(!list.exists());
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+/// Whichever record changes, the revision does, and it stays the phone's
+/// hash of the whole snapshot.
+#[test]
+fn any_record_that_changes_changes_the_revision() {
+    let folder = std::env::temp_dir().join(format!("lan-revision-{}", std::process::id()));
+    crate::fs::private_dir(&folder).unwrap();
+    let mut cache =
+        SnapshotCache::<Item>::new("mac".into(), "Mac".into(), folder.join("cursor.json")).unwrap();
+    let mut records = vec![item("a", 1.0, 1), item("m", 2.0, 1), item("z", 3.0, 1)];
+    cache.update(&records, 1_000).unwrap();
+    let mut seen = vec![cache.head().unwrap().revision];
+    for index in 0..records.len() {
+        records[index].value += 10.0;
+        assert!(cache.update(&records, 2_000 + index as i64).unwrap());
+        let revision = cache.head().unwrap().revision;
+        assert_eq!(revision, whole(&cache));
+        assert!(!seen.contains(&revision), "record {index}");
+        seen.push(revision);
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}

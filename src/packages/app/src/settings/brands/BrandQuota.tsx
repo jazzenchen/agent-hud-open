@@ -4,7 +4,8 @@
  * credentials to read. This page is about the reading; what the panel
  * shows of it and in what order is on the Display page, which is also what
  * the HUD tools change. */
-import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
+import { useState } from "react";
+import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import AccountHomes from "../AccountHomes";
 import AntigravityAccounts from "../AntigravityAccounts";
@@ -17,7 +18,7 @@ import type { QuotaItem } from "../agents/quota-rows";
 import { origin } from "../agents/QuotaList";
 import { QuotaSource, ThirdPartyApis } from "../agents/QuotaSources";
 import { usePerform } from "../agents/use-perform";
-import { LinkButton } from "../SettingsControls";
+import { LinkButton, SmallButton } from "../SettingsControls";
 import { useOpenSettingsPage } from "../SettingsNavigation";
 import { Notice, Row, Section } from "../SettingsPrimitives";
 
@@ -26,6 +27,7 @@ export function BrandQuota({
   snapshot,
   action,
   item,
+  brand,
 }: {
   t: Translate;
   snapshot: Snapshot;
@@ -34,6 +36,8 @@ export function BrandQuota({
     params?: Record<string, unknown>,
   ) => Promise<unknown>;
   item: QuotaItem;
+  /** The agent as Messages lists it: its engines found here. */
+  brand?: BrandRow;
 }) {
   const { pending, perform } = usePerform();
   const source = item.source;
@@ -41,18 +45,46 @@ export function BrandQuota({
   // Each account once: one read through several clients is one row.
   const accounts = item.accounts.filter((account) => !account.mergedInto);
   const openPage = useOpenSettingsPage();
-  // The chosen source says why itself, under its menu.
+  // The chosen source says why itself, under its menu; chosen by engine
+  // there is no menu, and the notice names the choice.
   const sources = source.accountStatus?.quotaSources;
-  const sourceSays = sources?.ways.some(
-    (way) => way.id === sources.choice && way.state === "unread" && way.reason,
-  );
+  // An engine chosen alone that is not on this computer reads nothing,
+  // whatever its reader says: said so, plainly.
+  const pinned = sources?.engineChoice;
+  const missing =
+    Boolean(brand) &&
+    pinned !== undefined &&
+    pinned !== "smart" &&
+    !brand?.engines.some(
+      (engine) => engine.kind === pinned && engine.install?.found,
+    );
+  // On the agent's own page, the notice worded for it, where the reader
+  // gives one (`noticeHere`): the panel's points at this page, by a path
+  // the person is already on.
+  const status = source.accountStatus as
+    | (NonNullable<typeof source.accountStatus> & {
+        noticeHere?: string | null;
+      })
+    | undefined;
+  const notice = status?.noticeHere ?? item.notice;
+  const sourceSays =
+    !sources?.engineChoices?.length &&
+    sources?.ways.some(
+      (way) =>
+        way.id === sources.choice && way.state === "unread" && way.reason,
+    );
   const shared = { t, snapshot, item, action, perform, pending };
   const settings = snapshot.settings;
   return (
     <>
-      {item.unread && item.notice && !sourceSays && (
+      {missing && (
+        <Notice tone="warning">
+          {t("The engine chosen above is not on this computer.")}
+        </Notice>
+      )}
+      {item.unread && notice && !sourceSays && !missing && (
         <Notice tone={item.unread === "nothing" ? "info" : "warning"}>
-          {item.notice}
+          {notice}
         </Notice>
       )}
       <AgentWebSignIn
@@ -163,5 +195,31 @@ export function BrandQuota({
         />
       </div>
     </>
+  );
+}
+
+/** Reads every agent again now, as the panel's "Read all agents again"
+ * does: a read the person asked for, so a reader that runs only then
+ * (Antigravity's /usage) runs too. */
+export function RefreshButton({
+  t,
+  refresh,
+}: {
+  t: Translate;
+  refresh: () => Promise<unknown>;
+}) {
+  const [running, setRunning] = useState(false);
+  return (
+    <SmallButton
+      disabled={running}
+      onClick={() => {
+        setRunning(true);
+        void refresh()
+          .catch(() => undefined)
+          .finally(() => setRunning(false));
+      }}
+    >
+      {running ? t("Refreshing…") : t("Refresh")}
+    </SmallButton>
   );
 }

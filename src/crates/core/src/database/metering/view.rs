@@ -48,6 +48,7 @@ impl View {
         }
         let mut selection = paths.to_vec();
         selection.sort_unstable();
+        selection.dedup();
         let mut view = Self {
             loaded_at: now,
             selection,
@@ -100,7 +101,11 @@ impl View {
         Ok(view)
     }
 
-    /// Reads the changed logs again; another selection reads every log.
+    /// Reads the changed logs again, and the logs newly selected; a log no
+    /// longer selected is dropped. The whole month is never read again: while
+    /// logs are indexed after a launch the selection changes on nearly every
+    /// pass, and reading all of it each time held the core lock for seconds a
+    /// pass, for minutes (2026-12-07).
     pub fn update(
         &mut self,
         db: &Connection,
@@ -110,13 +115,22 @@ impl View {
         regions: &crate::pricing::PriceRegions,
     ) -> rusqlite::Result<()> {
         // The selection comes ordered by activity; the view holds it sorted.
-        let mut sorted = paths.iter().collect::<Vec<_>>();
+        let mut sorted = paths.to_vec();
         sorted.sort_unstable();
-        if !sorted.iter().copied().eq(self.selection.iter()) {
-            *self = Self::load(db, paths, now, regions)?;
-            return Ok(());
+        sorted.dedup();
+        let mut read = changed.clone();
+        if sorted != self.selection {
+            let kept = sorted.iter().collect::<HashSet<_>>();
+            self.parts.retain(|path, _| kept.contains(path));
+            read.extend(
+                sorted
+                    .iter()
+                    .filter(|path| self.selection.binary_search(path).is_err())
+                    .cloned(),
+            );
+            self.selection = sorted;
         }
-        for path in changed {
+        for path in &read {
             if self.selection.binary_search(path).is_err() {
                 continue;
             }

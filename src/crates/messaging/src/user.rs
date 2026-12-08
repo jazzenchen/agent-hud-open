@@ -14,14 +14,9 @@ use agent_hud_core::naming::surfaces::{Category, Surface, AGENT_HUD};
 
 mod start;
 
-/// The clients the clipboard window sends to that have no brand yet; one
-/// with a brand is offered by what its brand does (`offers`).
-const REST: [&str; 3] = ["deepseek", "pi", "opencode"];
-
-/// Whether the clipboard window sends to `client`.
+/// Whether the clipboard window sends to `client`: by what its brand does.
 pub fn offers(client: &str) -> bool {
-    agent_hud_platform::brand::takes_the_persons_words(client)
-        .unwrap_or_else(|| REST.contains(&client))
+    agent_hud_platform::brand::takes_the_persons_words(client).unwrap_or(false)
 }
 
 /// Where the person's words go: a session there is, or a new one of
@@ -30,9 +25,23 @@ pub fn offers(client: &str) -> bool {
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum UserTarget {
     #[serde(rename_all = "camelCase")]
-    Session { client: String, session_id: String },
+    Session {
+        client: String,
+        session_id: String,
+        /// A permission mode the person changed the session to, one of the
+        /// row's `permissions`; none leaves it as it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        permission: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
-    New { client: String, folder: String },
+    New {
+        client: String,
+        folder: String,
+        /// The permission level the person picked, one the start offers
+        /// (`starts[].permissions`); none runs in the client's own default.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        permission: Option<String>,
+    },
 }
 
 impl Messaging {
@@ -72,6 +81,14 @@ impl Messaging {
                 }
                 let folder =
                     started_in(session).or_else(|| session["cwd"].as_str().map(Into::into));
+                // Its permission mode where Agent HUD set one, and the levels
+                // a message from here may change it to now.
+                let kind = Provider::parse(client);
+                let mode = kind.and_then(|kind| self.clients.permission_mode(kind, id));
+                let modes = kind
+                    .filter(|kind| self.clients.message_choices(*kind, id, By::Here).permission)
+                    .map(|kind| self.starts.permission_levels(kind, false))
+                    .unwrap_or_default();
                 Some(json!({
                     "id": id,
                     "client": client,
@@ -86,6 +103,8 @@ impl Messaging {
                     "reachable": reachable,
                     "reason": reason,
                     "updatedAt": session["updatedAt"],
+                    "permission": mode,
+                    "permissions": modes,
                 }))
             })
             .collect::<Vec<_>>();
@@ -100,6 +119,8 @@ impl Messaging {
                     "client": offer.provider.as_str(),
                     "folders": offer.folders,
                     "withoutFolder": offer.without_folder,
+                    // Its levels, its default marked (`StartOffer::permissions`).
+                    "permissions": offer.permissions,
                 })
             })
             .collect::<Vec<_>>();
@@ -147,19 +168,41 @@ impl Messaging {
         }
         let surface = Surface::new(Category::Desktop, AGENT_HUD);
         match target {
-            UserTarget::Session { client, session_id } => {
-                self.user_into(client, session_id, text, &surface, host, now)
-            }
-            UserTarget::New { client, folder } => {
-                self.user_start(client, folder, text, &surface, host, now)
-            }
+            UserTarget::Session {
+                client,
+                session_id,
+                permission,
+            } => self.user_into(
+                client,
+                session_id,
+                permission.as_deref(),
+                text,
+                &surface,
+                host,
+                now,
+            ),
+            UserTarget::New {
+                client,
+                folder,
+                permission,
+            } => self.user_start(
+                client,
+                folder,
+                permission.as_deref(),
+                text,
+                &surface,
+                host,
+                now,
+            ),
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn user_into(
         &mut self,
         client: &str,
         session_id: &str,
+        permission: Option<&str>,
         text: &str,
         surface: &Surface,
         host: &Host<'_>,
@@ -202,7 +245,7 @@ impl Messaging {
             expected_turn_id: None,
             model: None,
             images: Vec::new(),
-            permission: None,
+            permission: permission.map(str::to_owned),
             reasoning_effort: None,
         };
         let asked = Asked {
@@ -272,7 +315,8 @@ mod user_tests {
             session,
             UserTarget::Session {
                 client: "codex".into(),
-                session_id: "abc".into()
+                session_id: "abc".into(),
+                permission: None,
             }
         );
         let new: UserTarget =
@@ -282,8 +326,17 @@ mod user_tests {
             new,
             UserTarget::New {
                 client: "claude".into(),
-                folder: String::new()
+                folder: String::new(),
+                permission: None,
             }
+        );
+        // A level the person picked rides along; an older window names none.
+        let picked: UserTarget = serde_json::from_value(
+            json!({"kind": "new", "client": "claude", "folder": "", "permission": "plan"}),
+        )
+        .unwrap();
+        assert!(
+            matches!(picked, UserTarget::New { permission: Some(ref level), .. } if level == "plan")
         );
     }
 

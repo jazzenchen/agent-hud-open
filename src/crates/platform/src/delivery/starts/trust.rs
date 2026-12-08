@@ -93,7 +93,7 @@ pub(super) fn trusts(settings: &Value, folder: &Path) -> bool {
 /// up; an entry written with backslashes is one it never finds.
 pub(in crate::delivery) fn claude_key(folder: &Path) -> String {
     let written = folder.to_string_lossy();
-    if cfg!(windows) {
+    if crate::os::OS == agent_hud_agents::Os::Windows {
         written.replace('\\', "/")
     } else {
         written.into_owned()

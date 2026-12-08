@@ -69,6 +69,16 @@ export interface FooterAction {
   icon: ReactNode;
   run(): Promise<unknown>;
 }
+/** Where the system's glass goes behind the open panel: a rectangle in the
+ * HUD page's points, with its corners' radius. */
+export interface GlassShape {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+}
+
 export interface PanelServices {
   /** The product's own footer buttons. */
   footerActions?: FooterAction[];
@@ -97,6 +107,15 @@ export interface PanelServices {
   inspect?: InspectServices;
   /** The messages between agents that wait for the person. */
   held?: HeldServices;
+  /** Lays the system's glass named `name` (the panel, the dock, one of its
+   * ends) behind that piece, clear or frosted, or takes it away (null);
+   * resolves whether it is there. Absent where the system has no glass. */
+  glass?(
+    name: string,
+    shape: GlassShape | null,
+    dark: boolean,
+    clear: boolean,
+  ): Promise<boolean>;
   draft?: {
     unsaved: boolean;
     /** What waits: this display's own layout or the shared one, a HUD style, the app's settings. */

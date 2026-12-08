@@ -62,7 +62,7 @@ const builtInPages = (
     label: t("Quota"),
     icon: Gauge,
     color: "#34c759",
-    description: t("Where each agent's quota is read, and what the HUD shows."),
+    description: t("Where each agent's quota is read from."),
     group: "agents",
   },
   {
@@ -83,16 +83,6 @@ const builtInPages = (
     icon: Coins,
     color: "#8e8e93",
     description: t("What each model costs. Set your own when it is wrong."),
-    group: "agents",
-  },
-  {
-    // The Agents page as it was, to compare with while agents move to
-    // Messages and Quota one at a time; it goes when the last has moved.
-    id: "agents",
-    label: t("Earlier settings"),
-    icon: Puzzle,
-    color: "#8e8e93",
-    description: t("Which agents Agent HUD follows, and their accounts."),
     group: "agents",
   },
   {
@@ -146,6 +136,9 @@ export interface AppExtensionPage {
   render(context: {
     snapshot: Snapshot | null;
     request: (method: string, params?: unknown) => Promise<unknown>;
+    /** The part of the page a link named ("remote/browser" gives
+     * "browser"), for the page to bring into view; null for the page's top. */
+    section?: string | null;
   }): ReactNode;
 }
 type SidebarPage = {

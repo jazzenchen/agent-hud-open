@@ -52,8 +52,21 @@ impl LocalClients {
                 // Its ACP server takes words alone, into what it started.
                 capability.supported = self.sends_to_started(capability.provider);
                 capability.operations = vec![Operation::Automatic];
-                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a turn is not stopped or steered this way.".into();
+                capability.notice = "Messages go only into sessions Agent HUD started with the client's ACP server; a second prompt goes into a turn it runs.".into();
             }
+            // Stopping and steering a turn are offered as the agent's brand
+            // says for this system and the switches that are on.
+            let brand_says = |operation| super::way::offered(self, capability.provider, operation);
+            for operation in [Operation::Steer, Operation::Interrupt] {
+                let (Some(offered), true) = (brand_says(operation), capability.supported) else {
+                    continue;
+                };
+                capability.operations.retain(|one| *one != operation);
+                if offered {
+                    capability.operations.push(operation);
+                }
+            }
+            capability.operations.sort_by_key(|one| *one as u8);
         }
         capabilities
     }

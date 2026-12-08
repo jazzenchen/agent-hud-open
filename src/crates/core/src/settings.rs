@@ -240,6 +240,7 @@ impl crate::AgentHudCore {
             // The one way a provider's quota is read through, by provider id
             // (agents `ways::SETTING`), and whether its accounts show apart
             // or as one (agents `together::SETTING`).
+            "apiProfiles" if crate::snapshot::apis::valid(value) => {}
             "quotaSource" if agent_hud_agents::account::ways::valid(value) => {}
             "quotaAccounts" if agent_hud_agents::account::together::valid(value) => {}
             // The relay addresses whose balance may be read with the key the
@@ -409,6 +410,22 @@ mod tests {
             .is_err());
         assert_eq!(core.settings["quotaSource"], ways);
         assert_eq!(core.settings["quotaAccounts"], accounts);
+    }
+
+    /// A quota way an earlier build saved is read back as the engine it
+    /// reads for where it is all that engine reads by; any other is kept as
+    /// it was.
+    #[test]
+    fn a_saved_quota_way_comes_back_as_its_engine() {
+        let home = tempfile::tempdir().unwrap();
+        let saved = json!({"settings": {"quotaSource":
+            {"antigravity": "languageServer", "codex": "pi", "claude": "smart"}}, "providers": {}});
+        std::fs::write(home.path().join("settings.json"), saved.to_string()).unwrap();
+        let core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(
+            core.settings["quotaSource"],
+            json!({"antigravity": "desktop", "codex": "pi", "claude": "smart"})
+        );
     }
 
     #[test]

@@ -77,6 +77,13 @@ fn unsupported_notice(source: &str) -> String {
 fn observed(source: &str) -> bool {
     agent_hud_agents::by_id(source).is_some_and(|agent| agent.observer.is_some())
 }
+/// Whether Agent HUD's `flag` hook is in one of `source`'s settings files
+/// now, current or not: taking it out would change one.
+fn ours_in(context: &InstallContext, source: &str, flag: &str) -> bool {
+    install::install_plans(context, source, flag, false)
+        .into_iter()
+        .any(|plan| plan.is_ok_and(|plan| plan.changed))
+}
 /// The clients found on this computer, whose settings the hooks go into.
 fn found(context: &InstallContext) -> Vec<String> {
     crate::discovery::discover_at(&context.home, &context.environment)
@@ -127,9 +134,16 @@ impl Clients {
             // and an opt-in hook only once the user turned it on.
             let hooked = !enabled || launches(&source, crate::os::OS);
             let opted_in = self.opted_in.contains(&source);
+            // A client that stops running changed hooks until the user
+            // reviews them (Codex) keeps ours as they are; only a missing
+            // one goes in, and an older one when the user asks (`update`).
+            let kept = enabled && agent_hud_agents::hooks::asks_again(&source);
             // Every settings file, one per profile where the client keeps
             // them: a file that cannot be changed leaves the others to go in.
             for (flag, wanted) in flags(&source, opted_in).into_iter().filter(|_| hooked) {
+                if kept && wanted && ours_in(context, &source, flag) {
+                    continue;
+                }
                 for plan in install::install_plans(context, &source, flag, enabled && wanted) {
                     if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
                         errors.push(format!("{source}: {error}"));
@@ -139,6 +153,31 @@ impl Clients {
         }
         self.refresh((!errors.is_empty()).then(|| errors.join("; ")));
         Ok(())
+    }
+    /// Brings `source`'s hooks up to this copy, the ones a client keeps
+    /// until the user reviews them included: only when the user asks.
+    pub fn update(&mut self, source: &str) -> Result<(), String> {
+        let context = self.context.as_ref().ok_or_else(|| tr!("No fixed hook-owner executable has been delegated; no client configuration was changed"))?;
+        install::canonical(context)?;
+        if !launches(source, crate::os::OS) {
+            return Err(unsupported_notice(source));
+        }
+        let mut errors = Vec::new();
+        let opted_in = self.opted_in.iter().any(|kept| kept == source);
+        for (flag, wanted) in flags(source, opted_in) {
+            for plan in install::install_plans(context, source, flag, wanted) {
+                if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
+                    errors.push(error);
+                }
+            }
+        }
+        let notice = self.notice.take();
+        self.refresh(notice);
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("; "))
+        }
     }
     pub fn opted_in(&self) -> &[String] {
         &self.opted_in
@@ -212,6 +251,8 @@ impl Clients {
         for source in found(context) {
             let mut known = false;
             let mut installed = true;
+            // Ours is there but not as this copy writes it.
+            let mut older = false;
             let mut error = None;
             if observed(&source) {
                 known = true;
@@ -229,9 +270,13 @@ impl Clients {
                 .filter(|(_, wanted)| *wanted && hooked);
             for (flag, _) in wanted {
                 known = true;
+                let ours = ours_in(context, &source, flag);
                 for plan in install::install_plans(context, &source, flag, true) {
                     match plan {
-                        Ok(plan) => installed &= !plan.changed,
+                        Ok(plan) => {
+                            installed &= !plan.changed;
+                            older |= plan.changed && ours;
+                        }
                         Err(e) => {
                             installed = false;
                             error = Some(e);
@@ -255,8 +300,14 @@ impl Clients {
                         .then(|| agent_hud_agents::hooks::setup_step(&source))
                         .flatten()
                 });
-                self.rows
-                    .push(json!({"source":source,"installed":installed,"notice":notice}));
+                // there, missing, or ours but older than this copy's.
+                let state = match (installed, older) {
+                    (true, _) => "there",
+                    (false, true) => "older",
+                    (false, false) => "missing",
+                };
+                self.rows.push(json!({"source":source,"installed":installed,
+                    "state":state,"notice":notice}));
             }
         }
     }
@@ -318,6 +369,62 @@ mod tests {
         assert_eq!(on(Os::MacOs), clients);
         // None is checked on Windows yet; each joins once it is (Open #89).
         assert!(on(Os::Windows).is_empty());
+    }
+
+    /// Codex stops running hooks that changed until the user reviews them:
+    /// at launch its older hooks stay as they are and only its button
+    /// (`update`) brings them up to this copy; other clients' go in at once.
+    #[test]
+    fn codex_keeps_its_older_hooks_until_the_user_updates_them() {
+        use super::{Clients, InstallContext};
+        use std::{collections::HashMap, fs};
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        fs::create_dir_all(home.join(".codex")).unwrap(); // plain directory
+        fs::write(home.join(".codex/config.toml"), "").unwrap();
+        let clients_with = |name: &str| {
+            // A regular file passes the fixed-owner check; it is never launched.
+            let executable = temp.path().join(name);
+            fs::write(&executable, "fixture only").unwrap();
+            let mut clients = Clients::default();
+            clients
+                .delegate(InstallContext {
+                    home: home.clone(),
+                    environment: HashMap::new(),
+                    canonical_executable: Some(executable.clone()),
+                    executable,
+                })
+                .unwrap();
+            clients
+        };
+        let file = home.join(".codex/hooks.json");
+        let state = |clients: &Clients| {
+            let status = clients.status(true, true);
+            let rows = status["clients"].as_array().unwrap().clone();
+            let row = rows.into_iter().find(|row| row["source"] == "codex");
+            row.unwrap()["state"].clone()
+        };
+
+        let mut first = clients_with("first owner");
+        first.install(true).unwrap();
+        let written = fs::read(&file).unwrap();
+        assert_eq!(state(&first), "there");
+
+        let mut later = clients_with("later owner");
+        assert_eq!(state(&later), "older");
+        later.install(true).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), written, "left as they were");
+        assert_eq!(state(&later), "older");
+        later.update("codex").unwrap();
+        assert_ne!(fs::read(&file).unwrap(), written);
+        assert_eq!(state(&later), "there");
+
+        // Missing, they go in at launch.
+        fs::remove_file(&file).unwrap();
+        let mut again = clients_with("later owner");
+        assert_eq!(state(&again), "missing");
+        again.install(true).unwrap();
+        assert_eq!(state(&again), "there");
     }
 
     #[test]

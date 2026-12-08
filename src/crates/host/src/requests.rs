@@ -70,13 +70,6 @@ pub(crate) async fn native_request(
                     params.get("params").cloned().unwrap_or(Value::Null),
                 );
         }
-        if method == "set_agent_route" {
-            if !in_settings {
-                return Err("A route to an agent is chosen in Settings".into());
-            }
-            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
-            return backend.set_agent_route(&app, &params);
-        }
         if method == "set_agent_switch" {
             if !in_settings {
                 return Err("An agent's switch is turned in Settings".into());
@@ -84,38 +77,57 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_switch(&app, &params);
         }
+        if method == "set_agent_engine" {
+            if !in_settings {
+                return Err("An agent's engine is chosen in Settings".into());
+            }
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.set_agent_engine(&app, &params);
+        }
+        // Codex's shared CLI daemon, which Codex's command line runs its
+        // starts, steers and choices through: whether it answers, and
+        // starting it with the person's own Codex when they press Start in
+        // Settings. Codex's remote control is never turned here.
+        if method == "codex_daemon" || method == "start_codex_daemon" {
+            if !in_settings {
+                return Err("Codex's background service is started from Settings".into());
+            }
+            let messages = crate::held::messages(&app)?;
+            if method == "start_codex_daemon" {
+                let codex = agent_hud_runtime::codex_command_line()
+                    .ok_or("Codex's command line was not found on this computer")?;
+                messages.start_codex_daemon(&codex)?;
+            }
+            let codex = agent_hud_runtime::codex_command_line();
+            return Ok(serde_json::json!({
+                "available": messages.codex_daemon().is_some(),
+                "running": messages.codex_daemon() == Some(true),
+                "commandLine": codex,
+            }));
+        }
         if method == "brand_rows" {
             if !in_settings {
                 return Err("Where a client is installed is shown and set in Settings".into());
             }
-            return agent_hud_runtime::brand_rows(&params);
+            // With how each agent's ACP server stands, which only the
+            // senders in this app know; none where Agent HUD drives none.
+            let mut rows = agent_hud_runtime::brand_rows(&params)?;
+            if let Ok(messages) = crate::held::messages(&app) {
+                for row in rows.as_array_mut().into_iter().flatten() {
+                    let id = row["id"].as_str().unwrap_or_default().to_owned();
+                    if let Some(status) = messages.acp_status(&id) {
+                        row["acp"] = serde_json::json!(status);
+                    }
+                }
+            }
+            return Ok(rows);
         }
         // Where a client's program is names the person's folders, and the
         // path they write for one is run: both belong to Settings on this
         // computer. Any other window gets the plain answer below.
-        if in_settings && method == "agent_route_program" {
-            return agent_hud_runtime::agent_route_program_detail(&params);
-        }
-        if in_settings && method == "agent_route_notice" {
-            return agent_hud_runtime::agent_route_notice_detail(&params);
-        }
-        if matches!(method.as_str(), "client_installs" | "agent_rows" | "set_program_path") {
+        if matches!(method.as_str(), "client_installs" | "set_program_path") {
             if !in_settings {
                 return Err("Where a client is installed is shown and set in Settings".into());
-            }
-            if method == "agent_rows" {
-                // With how each agent's ACP server stands, which only the
-                // senders in this app know.
-                let mut rows = agent_hud_runtime::agent_rows(&params)?;
-                if let Ok(messages) = crate::held::messages(&app) {
-                    for row in rows.as_array_mut().into_iter().flatten() {
-                        let id = row["id"].as_str().unwrap_or_default().to_owned();
-                        if row["overAcp"] == true {
-                            row["acp"] = serde_json::json!(messages.acp_status(&id));
-                        }
-                    }
-                }
-                return Ok(rows);
             }
             if method == "client_installs" {
                 return agent_hud_runtime::client_installs(&params);

@@ -600,7 +600,9 @@ fn a_box_the_claude_app_drew_itself_is_a_card_while_it_stands_under_the_latest_a
         "local_33333333-3333-4333-8333-333333333333",
         &answer(3),
         Some(
-            json!({"sessionId": answered, "entrypoint": "claude-desktop", "timestamp": Utc::now().to_rfc3339(),
+            // A second on: Windows' clock can give the same instant twice.
+            json!({"sessionId": answered, "entrypoint": "claude-desktop",
+                   "timestamp": (Utc::now() + chrono::Duration::seconds(1)).to_rfc3339(),
                    "type": "user", "uuid": "u-next", "message": {"role": "user", "content": "Cut it"}}),
         ),
         asks(&answer(3)),

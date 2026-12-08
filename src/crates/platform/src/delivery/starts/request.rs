@@ -56,6 +56,25 @@ pub struct StartOffer {
     pub apps: Vec<String>,
     pub folders: Vec<String>,
     pub without_folder: bool,
+    /// The permission levels a start that runs as `app` takes, in the
+    /// client's own order and by its own names, its default marked: what a
+    /// phone's picker offers and preselects. Empty where it takes none; a
+    /// start then names none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub permissions: Vec<OfferedLevel>,
+}
+/// One permission level as an offer lists it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OfferedLevel {
+    pub id: String,
+    pub name: String,
+    /// The level the client starts in when none is named; one per list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
+    /// A level that skips every request, never preselected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub never_asks: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,4 +87,8 @@ pub struct StartReceipt {
     pub reason: Option<String>,
     pub job_id: Option<String>,
     pub handoff_pending: bool,
+    /// The permission level the session was started in, where the start
+    /// named one (`StartRequest::permission`, the client's default filled in).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<String>,
 }

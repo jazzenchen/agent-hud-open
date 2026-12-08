@@ -36,6 +36,13 @@ impl SessionStarts {
     /// server's route alone nothing changes: it starts them.
     pub fn agy_starts(&self) -> bool {
         use agent_hud_agents::brand::{by_id, Kind};
+        // One engine alone chosen: the command line starts it, or nothing
+        // of the command line does.
+        match pinned_kind() {
+            Some(Kind::Cli) => return true,
+            Some(_) => return false,
+            None => {}
+        }
         if !self.antigravity_service() {
             return true;
         }
@@ -107,6 +114,7 @@ impl SessionStarts {
                 reason,
                 job_id: None,
                 handoff_pending: false,
+                permission: None,
             });
         }
     }
@@ -260,4 +268,14 @@ fn valid_slug(name: &str) -> bool {
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"-_./:".contains(&b))
+}
+
+/// The kind of engine the person chose alone for Antigravity, where one is.
+fn pinned_kind() -> Option<agent_hud_agents::brand::Kind> {
+    crate::brand::chosen(&agent_hud_agents::antigravity::brand::BRAND).kind()
+}
+
+/// Whether one engine alone is chosen for Antigravity.
+pub(super) fn antigravity_pinned() -> bool {
+    pinned_kind().is_some()
 }

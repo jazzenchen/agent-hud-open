@@ -135,11 +135,20 @@ impl Models {
         let model_id = model
             .clone()
             .ok_or_else(|| "A reasoning effort needs a model".to_string())?;
-        let row = self
-            .models
-            .iter()
-            .find(|row| row.id == model_id)
-            .ok_or_else(|| format!("No offered model is named {model_id}"))?;
+        let Some(row) = self.models.iter().find(|row| row.id == model_id) else {
+            // The client's own default is a model its list does not offer
+            // (Codex with a provider of the person's own): the session keeps
+            // that model, and the client is given the effort as it was
+            // asked, to take or refuse itself.
+            let plain = effort.bytes().all(|b| b.is_ascii_alphanumeric());
+            if asked_model.map(str::trim).is_none_or(str::is_empty) && plain {
+                return Ok(Selection {
+                    model: None,
+                    reasoning_effort: Some(effort.to_ascii_lowercase()),
+                });
+            }
+            return Err(format!("No offered model is named {model_id}"));
+        };
         let supported = row.supported_reasoning_efforts.as_ref().ok_or_else(|| {
             format!(
                 "{} offers no independent reasoning effort for {model_id}",
@@ -272,6 +281,14 @@ mod tests {
             .select(Some("no-such-model"), Some("high"))
             .unwrap_err()
             .contains("No offered model is named no-such-model"));
+        // A default the list does not offer keeps the session's own model.
+        list.default = Some("deepseek-chat".into());
+        let own = list.select(None, Some("Low")).unwrap();
+        assert_eq!(
+            (own.model, own.reasoning_effort),
+            (None, Some("low".into()))
+        );
+        assert!(list.select(None, Some("lo w")).is_err());
         list.default = None;
         assert!(list
             .select(None, Some("high"))

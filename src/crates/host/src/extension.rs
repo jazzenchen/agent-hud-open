@@ -41,6 +41,46 @@ pub struct UpdateNotice {
 }
 /// Shows the product's update notice, or takes it away (None).
 pub type ShowUpdate = Arc<dyn Fn(Option<UpdateNotice>) + Send + Sync>;
+/// A way the product's web workbench opens in this computer's browser, for
+/// the menu bar's Open web workbench.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WebRoute {
+    /// The page this computer serves, at its own address.
+    Local,
+    /// The page this computer serves, at its Tailscale address.
+    Tailscale,
+    /// The page through Agent HUD's relay.
+    Remote,
+}
+/// What a route's item says now. Off, NotConnected and NeedsSeat cannot
+/// open the page: the item shows greyed with that reason.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WebState {
+    /// Opens the page.
+    Ready,
+    /// Opens the page, in place of the browser connected by it now.
+    Replaces,
+    /// Turned off in Settings.
+    Off,
+    /// Turned on, but the page cannot be served here now (this build
+    /// carries none, or it failed to start).
+    Unavailable,
+    /// Tailscale is not running or this computer has no address there.
+    NotConnected,
+    /// This computer has no seat for the relay.
+    NeedsSeat,
+}
+impl WebState {
+    pub fn opens(self) -> bool {
+        matches!(self, Self::Ready | Self::Replaces)
+    }
+}
+/// Each route with what its item says now.
+pub type WebRoutes = Vec<(WebRoute, WebState)>;
+/// Shows the routes the product offers now; an empty list hides the menu item.
+pub type ShowWebRoutes = Arc<dyn Fn(WebRoutes) + Send + Sync>;
 #[derive(Clone)]
 pub struct HostContext {
     pub snapshot: ReadSnapshot,
@@ -48,6 +88,7 @@ pub struct HostContext {
     pub answer: Answer,
     pub publish: Publish,
     pub update: ShowUpdate,
+    pub web_routes: ShowWebRoutes,
     /// Puts a product's own requests to the person, as cards: those of the
     /// clients its senders drive over ACP (`delivery::acp::AcpDriver::new`).
     pub requests: agent_hud_runtime::Requests,
@@ -60,6 +101,12 @@ pub trait ProductExtension: Send + Sync + 'static {
     fn start(&self, host: HostContext) -> Result<(), String>;
     /// The product's requests, from its settings pages.
     fn request(&self, method: &str, params: Value) -> Result<Value, String>;
+    /// Opens the web workbench in this computer's browser by `route`, from
+    /// the menu bar. Some(page): the Settings page to show beside it, where
+    /// the browser is then allowed.
+    fn open_web(&self, _route: WebRoute) -> Result<Option<String>, String> {
+        Err("No web workbench here".into())
+    }
     fn observe_snapshot(&self, _snapshot: Arc<Value>) {}
     /// Whether the product runs its own sharing with paired phones. While it
     /// does, the host's own (quota readings and token usage) stays off and

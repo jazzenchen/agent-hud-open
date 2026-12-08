@@ -31,6 +31,25 @@ impl Drop for Handle {
 }
 
 pub(super) fn processes() -> Result<Vec<ProcessInfo>, String> {
+    processes_where(is_wanted, is_antigravity_image)
+}
+
+/// This user's processes whose image file is one of `names` (lowercase,
+/// with `.exe`), each with its command line. The file name is matched
+/// before anything else of a process is read.
+pub(super) fn processes_named(names: &[&str]) -> Result<Vec<ProcessInfo>, String> {
+    let named = |file: &[u16]| {
+        let len = file.iter().position(|c| *c == 0).unwrap_or(file.len());
+        let file = String::from_utf16_lossy(&file[..len]).to_ascii_lowercase();
+        names.contains(&file.as_str())
+    };
+    processes_where(named, |_| true)
+}
+
+fn processes_where(
+    wanted: impl Fn(&[u16]) -> bool,
+    allow_image: fn(&str) -> bool,
+) -> Result<Vec<ProcessInfo>, String> {
     let me = token_user(unsafe { GetCurrentProcess() })
         .ok_or("Antigravity process discovery unavailable")?;
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
@@ -43,8 +62,10 @@ pub(super) fn processes() -> Result<Vec<ProcessInfo>, String> {
     let mut found = Vec::new();
     let mut more = unsafe { Process32FirstW(snapshot.0, &mut entry) } != 0;
     while more {
-        if entry.th32ProcessID != 0 && is_wanted(&entry.szExeFile) {
-            if let Some(process) = same_user_process(entry.th32ProcessID, &me) {
+        if entry.th32ProcessID != 0 && wanted(&entry.szExeFile) {
+            if let Some(process) =
+                same_user_process_with_filter(entry.th32ProcessID, &me, allow_image)
+            {
                 found.push(process);
             }
         }
@@ -87,6 +108,7 @@ fn is_antigravity_image(executable: &str) -> bool {
 
 /// Holds one handle while reading owner, image and command line, so all three
 /// describe the same process even if its PID is reused right after.
+#[cfg(test)]
 fn same_user_process(pid: u32, me: &[u64]) -> Option<ProcessInfo> {
     same_user_process_with_filter(pid, me, is_antigravity_image)
 }

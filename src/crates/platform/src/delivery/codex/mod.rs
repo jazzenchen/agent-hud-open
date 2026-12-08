@@ -4,6 +4,7 @@ use super::*;
 use std::path::Path;
 
 mod desktop;
+pub use desktop::current_desktop_turn;
 // How a send reaches Codex: the desktop app's socket and the shared CLI
 // daemon on macOS and Linux; the desktop app's pipe and the queue on Windows.
 #[cfg(unix)]
@@ -12,7 +13,10 @@ mod transport;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod transport;
-pub(super) use transport::{queue_created, start_in_daemon, MODEL_AT_START, OPERATIONS, SUPPORTED};
+pub(super) use transport::{
+    daemon_answers, queue_created, start_daemon, start_in_daemon, MODEL_AT_START, OPERATIONS,
+    SHARED_DAEMON, SUPPORTED,
+};
 mod model_list;
 #[cfg(windows)]
 mod projects;
@@ -20,6 +24,8 @@ pub(super) use model_list::{models, persist_started_thread, thread_start};
 mod route;
 #[cfg(windows)]
 pub(super) use projects::{project_for_folder, projects, Project};
+#[cfg(all(test, unix))]
+pub(super) use route::queue_order;
 pub use route::QueueRoute;
 
 /// Host injection point for isolated fixtures or a shared native state adapter.
@@ -31,14 +37,22 @@ pub trait CodexTransport: Send + Sync {
         request: &SendRequest,
         timeout: Duration,
     ) -> Result<Receipt>;
-    /// Whether something that takes a steer answers in `data` now. A
-    /// fixture always does.
+    /// Whether something that takes a steer answers in `data` now.
     fn steer_owner(&self, _data: &Path) -> bool {
         true
     }
     /// Whether a message to `thread` may name a model, thinking and permission
     /// level now: a terminal's Codex has it loaded. A fixture never does.
     fn takes_choices(&self, _data: &Path, _thread: &str) -> bool {
+        false
+    }
+    /// Runs what Codex keeps queued after a stopped turn (`release.rs`).
+    fn release_queue(&self, _data: &Path, _thread: &str) -> bool {
+        false
+    }
+    /// Whether the shared daemon has `thread` loaded now, with or without a
+    /// terminal on it: its turn in progress then takes a stop.
+    fn daemon_holds(&self, _data: &Path, _thread: &str) -> bool {
         false
     }
 }
@@ -64,6 +78,12 @@ impl CodexTransport for NativeCodexTransport {
     fn takes_choices(&self, data: &Path, thread: &str) -> bool {
         transport::takes_choices(data, thread)
     }
+    fn release_queue(&self, data: &Path, thread: &str) -> bool {
+        transport::release_queue(data, thread)
+    }
+    fn daemon_holds(&self, data: &Path, thread: &str) -> bool {
+        transport::daemon_holds(data, thread)
+    }
 }
 
 /// Adds a message to Codex's queue through a short-lived app-server.
@@ -75,19 +95,41 @@ fn enqueue_stdio(
     message_id: &str,
     timeout: Duration,
 ) -> Result<()> {
-    let mut server =
-        process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
-    let value = server.mutation(
-        "thread/queue/add",
-        serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
-        "input":[{"type":"text","text":text,"text_elements":[]}]}),
-    )?;
-    server.finish();
-    if value["queuedSubmission"].is_object() {
-        Ok(())
-    } else {
-        Err(Failure::AcceptanceUncertain)
+    let params = serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
+        "input":[{"type":"text","text":text,"text_elements":[]}]});
+    enqueue_through(&route.programs(), &route.environment, data, params, timeout)
+}
+/// [`enqueue_stdio`] with `programs` tried in turn ([`route::queue_order`]):
+/// one whose Codex has no queue gives way to the next.
+pub(super) fn enqueue_through(
+    programs: &[std::path::PathBuf],
+    environment: &std::collections::BTreeMap<String, String>,
+    data: &Path,
+    params: serde_json::Value,
+    timeout: Duration,
+) -> Result<()> {
+    let mut without_queue = Vec::new();
+    for program in programs {
+        let mut server = process::StdioServer::open(program, data, environment, timeout)?;
+        let answer = server.mutation("thread/queue/add", params.clone());
+        server.finish();
+        match answer {
+            Err(failure) if route::lacks_queue(&failure) => {
+                without_queue.push(program.display().to_string());
+            }
+            Err(failure) => return Err(failure),
+            Ok(value) if value["queuedSubmission"].is_object() => return Ok(()),
+            Ok(_) => return Err(Failure::AcceptanceUncertain),
+        }
     }
+    Err(if without_queue.is_empty() {
+        Failure::Unavailable("Codex executable".into())
+    } else {
+        Failure::Unsupported(format!(
+            "This Codex is too old to take a queued message ({}); update Codex or set a newer copy in Settings",
+            without_queue.join(", ")
+        ))
+    })
 }
 
 /// Whether an app has the thread open now: Codex holds the thread's writer
@@ -250,78 +292,5 @@ pub(super) fn queued_reason(
             "Queued until Codex opens the thread"
         }
         .into(),
-    )
-}
-
-/// Desktop's current-turn selector, including canonical history with empty turns.
-pub fn current_desktop_turn(state: &serde_json::Value) -> Result<Option<(String, String)>> {
-    use serde_json::Value;
-    fn current(turns: Vec<&Value>) -> Result<Option<(String, String)>> {
-        for turn in turns.into_iter().rev() {
-            let status = turn["status"]
-                .as_str()
-                .ok_or_else(|| Failure::Protocol("Desktop turn status".into()))?;
-            let id = turn
-                .get("turnId")
-                .filter(|v| !v.is_null())
-                .or_else(|| turn.get("id"));
-            if turn.get("turnId").is_some_and(|v| !v.is_null())
-                || !matches!(status, "completed" | "failed")
-            {
-                let id = id
-                    .and_then(Value::as_str)
-                    .filter(|id| !id.is_empty())
-                    .ok_or_else(|| Failure::Protocol("Desktop current turn identity".into()))?;
-                return Ok(Some((id.into(), status.into())));
-            }
-        }
-        Ok(None)
-    }
-    let Some(history) = state
-        .get("turnHistory")
-        .filter(|v| v["kind"] == "canonical")
-    else {
-        let turns = state["turns"]
-            .as_array()
-            .ok_or_else(|| Failure::Protocol("Desktop turns".into()))?;
-        return current(turns.iter().collect());
-    };
-    let islands = history["history"]["islands"]
-        .as_array()
-        .ok_or_else(|| Failure::Protocol("Desktop history islands".into()))?;
-    let entities = history["history"]["entitiesByKey"]
-        .as_object()
-        .ok_or_else(|| Failure::Protocol("Desktop history entities".into()))?;
-    let turns = |island: &Value| -> Result<Vec<&Value>> {
-        island["entries"]
-            .as_array()
-            .ok_or_else(|| Failure::Protocol("Desktop history entries".into()))?
-            .iter()
-            .map(|entry| {
-                let key = entry["value"]
-                    .as_str()
-                    .ok_or_else(|| Failure::Protocol("Desktop history key".into()))?;
-                entities
-                    .get(key)
-                    .ok_or_else(|| Failure::Protocol("Desktop history entity".into()))
-            })
-            .collect()
-    };
-    if let Some(island) = islands
-        .last()
-        .filter(|v| v["newerBoundary"]["status"] == "exhausted")
-    {
-        if let Some(value) = current(turns(island)?)? {
-            return Ok(Some(value));
-        }
-    }
-    current(
-        islands
-            .iter()
-            .map(turns)
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .collect(),
     )
 }

@@ -1,8 +1,7 @@
 //! The auxiliary windows, Settings and Statistics, built again each time they
-//! open, with the page or tab they open on; and the menus' Quit and Refresh.
-use crate::{activity, service::Service, shell};
+//! open, with the page or tab they open on; and the menus' Quit.
+use crate::{activity, shell};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::sync::{Mutex, PoisonError};
 use tauri::{Emitter, Manager};
 
@@ -69,12 +68,16 @@ pub(crate) fn show_settings_page(app: &tauri::AppHandle, page: String) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner) = Some(page.clone());
     let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || match show_settings(&app) {
-        Ok(()) => {
-            use tauri::Emitter;
-            let _ = app.emit_to("main", "settings:page", page);
+    tauri::async_runtime::spawn_blocking(move || {
+        // The page is asked for even where bringing Settings forward failed
+        // (another app taking focus at that moment): an open Settings still
+        // turns to it, and one that opens later takes it (`take_settings_page`).
+        if let Err(error) = show_settings(&app) {
+            eprintln!("Agent HUD Settings, showing it for {page}: {error}");
         }
-        Err(error) => eprintln!("Agent HUD Settings: {error}"),
+        if let Err(error) = app.emit_to("main", "settings:page", &page) {
+            eprintln!("Agent HUD Settings, turning to {page}: {error}");
+        }
     });
 }
 
@@ -107,23 +110,6 @@ pub(crate) async fn hud_show_main(
 #[tauri::command]
 pub(crate) fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
-}
-
-/// The menu bar's Refresh data: a collection pass that reads accounts again.
-pub(crate) fn refresh_data(app: &tauri::AppHandle) {
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let service = app.state::<Service>();
-        let _turn = service
-            .collection
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let _ = service
-            .backend
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .request(&app, "refresh", Value::Null);
-    });
 }
 
 #[tauri::command]
@@ -187,12 +173,21 @@ pub(crate) fn show_statistics(app: &tauri::AppHandle) -> Result<(), String> {
             )
             .title(format!("{} — Statistics", app.package_info().name))
             // A wide dashboard that re-flows down to a narrow column.
-            .inner_size(1280.0, 820.0)
+            .inner_size(1080.0, 776.0)
             .min_inner_size(720.0, 560.0)
             .center();
             // Built hidden; shown below, on the screen under the pointer.
-            crate::appearance::build(app, shell::toolbar_chrome(builder))
-                .map_err(|error| format!("Could not create the Statistics window: {error}"))?
+            let window =
+                crate::appearance::build(app, shell::see_through(shell::toolbar_chrome(builder)))
+                    .map_err(|error| format!("Could not create the Statistics window: {error}"))?;
+            // Its glass, where it has one, follows its size.
+            let resized = window.clone();
+            window.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Resized(_)) {
+                    shell::window_resized(&resized);
+                }
+            });
+            window
         }
     };
     shell::window_opened(&window);

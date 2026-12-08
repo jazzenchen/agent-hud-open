@@ -30,7 +30,18 @@ impl AgentHudCore {
         let id = params["id"].as_str().ok_or("Session ID is required")?;
         let now = Utc::now().timestamp_millis();
         self.refresh_sessions_revision(now);
-        let logs = self.listed_sessions();
+        // The selected logs once: the listed ones are among them. Each look
+        // maps every selected path, thousands of them (2026-12-07: most of
+        // the product worker's pass).
+        let every = self.selected();
+        let logs = match &self.usage_projection {
+            Some(projection) => every
+                .iter()
+                .copied()
+                .filter(|head| projection.lists(head))
+                .collect(),
+            None => self.listed_sessions(),
+        };
         let selected = logs.iter().copied().find(|log| log.id == id);
         let Some(selected) = selected else {
             if let Some(detail) = self.claude_project_detail(id, now) {
@@ -58,7 +69,6 @@ impl AgentHudCore {
         let child_activity = Self::active_subagents(&logs, now);
         let source = selected.source.clone();
         let path = selected.path.clone();
-        let every = self.selected();
         let family = session_breakdown::Family::new(&every);
         let currency = self.deepseek_account_currency();
         let subagents = family.descendants(&source, id);

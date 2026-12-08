@@ -15,7 +15,17 @@ pub fn status(
     if facts.ways.is_empty() {
         return None;
     }
-    let choice = choice.and_then(|id| facts.way(id));
+    let chosen = super::chosen_of(choice, facts);
+    let engine_choices = super::engine_choices(facts);
+    let engine_choice = match chosen {
+        super::Chosen::Engine(kind) => crate::brand::Choice::only(kind),
+        _ => crate::brand::Choice::Smart,
+    };
+    let choice = match chosen {
+        super::Chosen::Way(way) => way.id,
+        super::Chosen::Engine(kind) => crate::brand::Choice::only(kind).id(),
+        super::Chosen::Smart => AUTO,
+    };
     let ways: Vec<Value> = facts
         .ways
         .iter()
@@ -24,6 +34,7 @@ pub fn status(
             let mut row = origin(way);
             row["level"] = json!(way.level.as_str());
             row["allowed"] = json!(level != QuotaReading::Off && level.allows(way.level));
+            row["engines"] = json!(way.engines);
             let said = tried.iter().find(|row| row["id"] == way.id);
             for key in ["state", "failure", "reason", "accounts", "windows"] {
                 row[key] = said.map_or(Value::Null, |said| said[key].clone());
@@ -35,8 +46,12 @@ pub fn status(
         .chain(facts.ways.iter().map(|way| way.id))
         .collect();
     Some(json!({
-        "choice": choice.map_or(AUTO, |way| way.id),
+        "choice": choice,
         "choices": choices,
+        // The choice by engine (`brand::Choice`), as on the brand's Messages
+        // page: none offered where its ways reach fewer than two engines.
+        "engineChoices": engine_choices,
+        "engineChoice": engine_choice,
         "ways": ways,
     }))
 }

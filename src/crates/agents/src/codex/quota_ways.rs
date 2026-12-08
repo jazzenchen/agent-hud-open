@@ -5,6 +5,7 @@ use super::pi_usage::read_pi;
 use super::session_limits::readings;
 use crate::account::ways::{Kind, Way};
 use crate::account::{merge, names_none, read_by, Host, QuotaReading, Reading, Unread};
+use crate::brand::Kind as Engine;
 use crate::l10n::tr;
 
 /// `codex app-server`, which reads the sign-in the command line keeps.
@@ -16,6 +17,7 @@ pub(super) static CLI: Way = Way {
     name: || tr!("Codex CLI (codex app-server)"),
     read: cli,
     pool: None,
+    engines: &[Engine::Cli],
 };
 /// The windows Codex's own sessions recorded: the desktop app's account,
 /// which no engine Agent HUD starts is signed in to, and the command
@@ -28,6 +30,8 @@ pub(super) static SESSIONS: Way = Way {
     name: || tr!("What Codex's sessions recorded"),
     read: sessions,
     pool: None,
+    // Both engines write them.
+    engines: &[Engine::Desktop, Engine::Cli],
 };
 /// Pi's ChatGPT sign-in, which spends the same plan.
 pub(super) static PI: Way = Way {
@@ -38,6 +42,8 @@ pub(super) static PI: Way = Way {
     name: || tr!("Pi's ChatGPT sign-in"),
     read: pi,
     pool: None,
+    // Another program's: read only in Codex's own order.
+    engines: &[],
 };
 
 fn cli(host: &dyn Host) -> Result<Reading, Unread> {

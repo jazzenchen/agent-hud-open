@@ -3,7 +3,8 @@
 //! check-ins and the HUD's answers). The plugin queues the words as the
 //! session's next message (Harness's own queue: it never interrupts a turn),
 //! or, for a steer, puts them into the turn in progress (Harness's steer:
-//! the turn's next step reads them), which it refuses when no turn runs.
+//! the turn's next step reads them), which it refuses when no turn runs. A
+//! stop ends the turn in progress through Harness's own `cancel` (`stop`).
 //! Here a message goes into an existing session: a send is checked before it
 //! is journaled, left in the folder the plugin shares with the app, and read
 //! back for how it went. A new session is asked of a running Harness host the
@@ -15,7 +16,7 @@
 use super::claude::delivery;
 use super::*;
 use crate::claude_plugin::Refusal;
-use crate::deepseek_plugin::{DeepSeekChannel as Plugin, Started, START_LIFETIME};
+use crate::deepseek_plugin::DeepSeekChannel as Plugin;
 use catalog::{listed, selection};
 use std::{
     collections::HashSet,
@@ -24,16 +25,12 @@ use std::{
 };
 
 mod catalog;
+mod start;
 mod steer;
+mod stop;
 
 pub(super) const UNAVAILABLE_REASON: &str =
     "DeepSeek Harness plugin check-in is missing or expired";
-/// The link that opens the Desktop app, whose host then loads the plugin.
-const OPEN_APP: &str = "dsh://open";
-/// How long the Desktop app may take to open and its host to check in.
-const HOST_WAIT: Duration = Duration::from_secs(30);
-/// How long a host may take to create the session and queue its message.
-const START_WAIT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(250);
 
 /// The session's id as the plugin names it: without the snapshot's prefix.
@@ -68,12 +65,18 @@ impl DeepSeekChannel {
     /// Reject input that cannot be handed over before the caller journals a send.
     pub(super) fn check_request(&self, request: &SendRequest, now: SystemTime) -> Result<()> {
         let steer = request.operation == Operation::Steer;
+        if request.operation == Operation::Interrupt {
+            if !self.runs(&request.session_id, now) {
+                return Err(Failure::Unavailable(UNAVAILABLE_REASON.into()));
+            }
+            return self.check_stop(request);
+        }
         if !steer
             && request.operation != Operation::Automatic
             && request.operation != Operation::Enqueue
         {
             return Err(Failure::Unsupported(
-                "DeepSeek Harness's plugin queues a message as the session's next one, or steers it into the turn in progress".into(),
+                "DeepSeek Harness's plugin queues a message as the session's next one, steers it into the turn in progress, or stops that turn".into(),
             ));
         }
         if request.text.starts_with('/') {
@@ -103,6 +106,10 @@ impl DeepSeekChannel {
         now: SystemTime,
     ) -> Result<(DeliveryState, Option<String>)> {
         let session = bare(&request.session_id);
+        if request.operation == Operation::Interrupt {
+            let turn = request.expected_turn_id.as_deref();
+            return self.stop(session, &request.request_id, turn, now);
+        }
         if request.operation == Operation::Steer {
             self.0
                 .leave_steer(session, &request.request_id, &request.text, now)
@@ -183,123 +190,6 @@ impl DeepSeekChannel {
     pub fn hosted(&self, now: SystemTime) -> bool {
         !self.0.hosts(now).is_empty()
     }
-    /// Starts a session in `folder` with `request`'s text as its first
-    /// message, in the Desktop app's host when it runs, else another running
-    /// host. With no host and `open` given, opens the Desktop app first and
-    /// waits for its host. The receipt carries the session as the snapshot
-    /// will name it (`deepseek:session-<uuid>`), which is the id its pages
-    /// are read under.
-    pub(super) fn start(
-        &self,
-        folder: &Path,
-        request: &StartRequest,
-        open: Option<&dyn Fn(&str) -> Result<()>>,
-    ) -> Result<StartReceipt> {
-        let mut host = self.0.hosts(SystemTime::now()).first().copied();
-        if host.is_none() {
-            let open = open.ok_or_else(|| {
-                Failure::Unavailable(
-                    "No DeepSeek Harness is running with Agent HUD's plugin; open DeepSeek Harness first".into(),
-                )
-            })?;
-            open(OPEN_APP)?;
-            let deadline = Instant::now() + HOST_WAIT;
-            while host.is_none() && Instant::now() < deadline {
-                std::thread::sleep(POLL);
-                host = self.0.hosts(SystemTime::now()).first().copied();
-            }
-        }
-        let host = host.ok_or_else(|| {
-            Failure::Unavailable(
-                "DeepSeek Harness opened, but Agent HUD's plugin did not check in".into(),
-            )
-        })?;
-        if request.model.is_some() && host.version < MODEL_VERSION {
-            return Err(Failure::Unsupported(OLD_PLUGIN.into()));
-        }
-        if request.reasoning_effort.is_some() && host.version < START_REASONING_VERSION {
-            return Err(Failure::Unsupported("DeepSeek Harness must load the updated Agent HUD plugin to choose a reasoning effort at start".into()));
-        }
-        self.0
-            .ask_start(
-                host.process,
-                &request.request_id,
-                folder,
-                &request.text,
-                selection(
-                    request.model.as_deref(),
-                    request.reasoning_effort.as_deref(),
-                )?
-                .as_ref(),
-                SystemTime::now(),
-            )
-            .map_err(failure)?;
-        let deadline = Instant::now() + START_WAIT.min(START_LIFETIME);
-        let mut last = None;
-        while Instant::now() < deadline {
-            std::thread::sleep(POLL);
-            last = self
-                .0
-                .started(host.process, &request.request_id, SystemTime::now())
-                .map_err(failure)?;
-            if last
-                .as_ref()
-                .is_some_and(|state| state.queued || state.refused.is_some() || state.expired)
-            {
-                break;
-            }
-        }
-        let receipt = |session: Option<String>, state: &str, reason: Option<String>| StartReceipt {
-            provider: Provider::DeepSeek,
-            request_id: request.request_id.clone(),
-            session_id: session.map(|session| format!("deepseek:{session}")),
-            thread_id: None,
-            state: state.into(),
-            reason,
-            job_id: None,
-            handoff_pending: false,
-        };
-        match last {
-            Some(Started {
-                session: Some(session),
-                queued: true,
-                ..
-            }) => Ok(receipt(Some(session), "started", None)),
-            // The session exists but its first message was refused: say so,
-            // and name the session so the caller can send to it.
-            Some(Started {
-                session: Some(session),
-                refused: Some(reason),
-                ..
-            }) => Ok(receipt(
-                Some(session),
-                "uncertain",
-                Some(format!(
-                    "DeepSeek Harness created the session but refused its first message: {reason}"
-                )),
-            )),
-            Some(Started {
-                refused: Some(reason),
-                ..
-            }) => Err(Failure::Rejected(format!(
-                "DeepSeek Harness refused to start a session: {reason}"
-            ))),
-            Some(Started { expired: true, .. }) => Err(Failure::Unavailable(
-                "The DeepSeek Harness host did not take the request in time".into(),
-            )),
-            // Created, with the message still on its way; or nothing written
-            // yet, and the request may still be taken until it expires.
-            Some(Started {
-                session: Some(session),
-                ..
-            }) => Ok(receipt(
-                Some(session),
-                "uncertain",
-                Some("The first message was not confirmed in time".into()),
-            )),
-            _ => Err(Failure::AcceptanceUncertain),
-        }
-    }
 }
 
 /// The plugin's channel version that chooses a model.
@@ -312,4 +202,16 @@ fn failure(refusal: Refusal) -> Failure {
         Refusal::NotLoaded => Failure::Unavailable(UNAVAILABLE_REASON.into()),
         other => other.into(),
     }
+}
+
+/// What the plugin says where its Harness has no model selector for one
+/// session (`deepseek_plugin/agent-hud-inbox.mjs`).
+const NO_SELECTOR: &str = "no session-only model selector";
+static NO_SELECTOR_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether a start that named a model or a thinking level was refused for
+/// want of that selector since the app started: such a start is then not
+/// offered. Only a start tells, as the plugin learns it from a session.
+pub fn no_session_selector() -> bool {
+    NO_SELECTOR_SEEN.load(std::sync::atomic::Ordering::Relaxed)
 }

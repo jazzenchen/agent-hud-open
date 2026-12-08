@@ -42,10 +42,10 @@ pub use versions::{older, version, version_numbers};
 use applications::{application_version, IDES};
 
 // The record's own types are the agents crate's, where a provider reads
-// them (`provider::install`): one structure for an installation, and one
+// them (`brand::install`): one structure for an installation, and one
 // enum for "desktop app, IDE or command line".
-pub use agent_hud_agents::provider::install::{Install, Problem, Source};
-pub use agent_hud_agents::provider::Kind as Surface;
+pub use agent_hud_agents::brand::install::{Install, Problem, Source};
+pub use agent_hud_agents::brand::Kind as Surface;
 
 /// One copy of a command line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,6 +151,7 @@ pub fn record(home: &Path, env: &Environment, versions: bool) -> Vec<Install> {
                 needs: None,
                 written: app.written,
                 elsewhere_source: app.elsewhere.as_ref().map(|_| Source::App),
+                also: Vec::new(),
                 elsewhere: app.elsewhere,
             });
         }
@@ -180,6 +181,7 @@ pub fn command_line(
         written: None,
         elsewhere: None,
         elsewhere_source: None,
+        also: Vec::new(),
     };
     for name in commands {
         let look = programs(home, env, name);
@@ -193,7 +195,10 @@ pub fn command_line(
             install.elsewhere = Some(other.path);
             install.elsewhere_source = Some(other.source);
         }
-        if let Some(found) = look.found.into_iter().next() {
+        let mut found = look.found.into_iter();
+        if let Some(found_first) = found.next() {
+            install.also = found.map(|other| other.path).collect();
+            let found = found_first;
             install.found = true;
             install.version = with_version.then(|| version(&found.path)).flatten();
             install.path = Some(found.path);
