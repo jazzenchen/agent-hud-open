@@ -8,6 +8,10 @@
 //! it) drew a heavy, even blur that looked like the old frosted material.
 //! The lab can still lay that one, to compare (`lay_own_window`).
 //!
+//! The window holding a glass answers that it looks main (main_look.rs):
+//! without that, the glass in a window not in front (the HUD's panel always)
+//! falls back to that same heavy blur.
+//!
 //! A glass is never changed once laid: when its shape or style changes it is
 //! taken away and a new one made.
 use std::cell::RefCell;
@@ -20,6 +24,9 @@ use objc2_app_kit::{
     NSBackingStoreType, NSView, NSWindow, NSWindowOrderingMode, NSWindowStyleMask,
 };
 use objc2_foundation::{NSRect, NSString};
+
+#[path = "glass_window/main_look.rs"]
+mod main_look;
 
 /// How a glass is drawn: what makes a new one when it differs.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,6 +86,9 @@ pub(crate) fn lay(parent: &NSWindow, key: &str, glass: Glass, _marker: MainThrea
     let Some(content) = (unsafe { content.as_ref() }) else {
         return;
     };
+    // The window answers that it looks main, so the glass draws clear
+    // whether or not it is in front (main_look.rs).
+    main_look::hold(id(parent), true);
     let view = glass_view(class, glass);
     view.setFrame(inside(parent, content, glass.frame));
     // Below every other view of the content: behind the web page.
@@ -120,6 +130,15 @@ pub(crate) fn remove(parent: &NSWindow, key: &str) {
     if let Some(laid) = LAID.with(|laid| laid.borrow_mut().remove(&slot)) {
         take_away(laid.holder);
     }
+    release_if_bare(id(parent));
+}
+
+/// The window looks main again only when it is: once it holds no glass.
+fn release_if_bare(owner: usize) {
+    let bare = LAID.with(|laid| laid.borrow().keys().all(|(o, _)| *o != owner));
+    if bare {
+        main_look::hold(owner, false);
+    }
 }
 
 /// Forgets the glass of windows that are no longer on screen (a closed
@@ -132,7 +151,7 @@ pub(crate) fn prune(marker: MainThreadMarker) {
         .filter(|window| window.isVisible())
         .map(|window| &*window as *const NSWindow as usize)
         .collect();
-    let gone: Vec<Laid> = LAID.with(|laid| {
+    let gone: Vec<(usize, Laid)> = LAID.with(|laid| {
         let mut laid = laid.borrow_mut();
         let keys: Vec<_> = laid
             .keys()
@@ -140,11 +159,12 @@ pub(crate) fn prune(marker: MainThreadMarker) {
             .cloned()
             .collect();
         keys.into_iter()
-            .filter_map(|key| laid.remove(&key))
+            .filter_map(|key| laid.remove(&key).map(|laid| (key.0, laid)))
             .collect()
     });
-    for laid in gone {
+    for (owner, laid) in gone {
         take_away(laid.holder);
+        release_if_bare(owner);
     }
 }
 
