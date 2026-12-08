@@ -40,6 +40,7 @@ impl LocalClients {
             deepseek: None,
             timeout,
             hook_steer: Default::default(),
+            codex_messages: Default::default(),
             deliveries: None,
             acp: None,
             kap: None,

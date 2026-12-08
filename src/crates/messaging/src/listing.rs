@@ -128,19 +128,6 @@ impl Messaging {
         }
     }
 
-    /// Why nothing takes a steer into a Codex turn in progress.
-    pub(crate) fn codex_unanswered(&self, id: &str, language: Language) -> String {
-        if !self.preferences.codex_hook_steer {
-            words::steer_codex_unanswered(language)
-        } else if !self.clients.codex_lists_read() {
-            words::steer_codex_no_tool(language)
-        } else if self.clients.codex_reads_steers(id) {
-            words::steer_codex_hooks_silent(language)
-        } else {
-            words::steer_codex_reopen(language)
-        }
-    }
-
     /// Why Agent HUD does not use `client` for `what` when `by` asks, where
     /// it has closed that (`delivery::Access`). `client` is the session's own
     /// source, so TRAE and TRAE CN are told apart.

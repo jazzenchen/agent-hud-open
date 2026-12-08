@@ -21,20 +21,25 @@ impl LocalClients {
         asked: Asked<'_>,
         now: SystemTime,
     ) -> Result<Receipt> {
-        self.send_with(request, asked, now, true)
+        self.send_with(request, asked, now, None)
     }
-    /// `send_as`, but a steer is never left for a Codex turn's hooks: for one
-    /// the caller queues itself should no turn take it, such as a reply
-    /// steered into the turn that waits for it.
-    pub fn send_past_hooks(&self, request: SendRequest, asked: Asked<'_>) -> Result<Receipt> {
-        self.send_with(request, asked, SystemTime::now(), false)
+    /// `send_as` for a steer whose words (`queue`) are queued should no turn
+    /// take it: one left for a Codex turn's hooks keeps them, and is queued
+    /// if that turn ends without reading it (`hook_steer_now`).
+    pub fn send_or_queue(
+        &self,
+        request: SendRequest,
+        queue: &str,
+        asked: Asked<'_>,
+    ) -> Result<Receipt> {
+        self.send_with(request, asked, SystemTime::now(), Some(queue))
     }
     fn send_with(
         &self,
         request: SendRequest,
         asked: Asked<'_>,
         now: SystemTime,
-        hooks: bool,
+        queue: Option<&str>,
     ) -> Result<Receipt> {
         validate(&request)?;
         let gate = self.gate(request.provider, &request.session_id);
@@ -168,10 +173,7 @@ impl LocalClients {
                 _ => self
                     .codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout)
-                    .or_else(|error| match hooks {
-                        true => self.leave_steer(&target, &request, error, now),
-                        false => Err(error),
-                    }),
+                    .or_else(|error| self.leave_steer(&target, &request, (error, queue), now)),
             },
             // Its ACP server for the sessions Agent HUD started with it;
             // its language server, while that switch is on, for the rest.
@@ -265,50 +267,6 @@ impl LocalClients {
         read_attempt(&file)?
             .map(|attempt| self.refresh_receipt(attempt, &file, SystemTime::now()))
             .transpose()
-    }
-    pub fn cancel(
-        &self,
-        provider: Provider,
-        session_id: &str,
-        request_id: &str,
-    ) -> Result<Receipt> {
-        if !(valid_name(session_id) || valid_session_id(provider, session_id))
-            || !valid_name(request_id)
-        {
-            return Err(Failure::InvalidInput("identity".into()));
-        }
-        let gate = self.gate(provider, session_id);
-        let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
-        let file = self.attempt_path(provider, session_id, request_id);
-        let mut attempt =
-            read_attempt(&file)?.ok_or_else(|| Failure::Unavailable("Unknown request".into()))?;
-        if let Some(state) = self.cancel_hook_steer(&attempt.receipt) {
-            attempt.receipt.state = state?;
-            write_attempt(&file, &attempt, false)?;
-            return Ok(attempt.receipt);
-        }
-        attempt.receipt.state = match provider {
-            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
-                .cancel(session_id, request_id)?,
-            Provider::DeepSeek => self.deepseek()?.cancel(session_id, request_id)?,
-            Provider::Cursor
-            | Provider::Trae
-            | Provider::WorkBuddy
-            | Provider::ZCode
-            | Provider::Qoder
-            | Provider::Kimi
-            | Provider::Pi
-            | Provider::OpenCode => {
-                let key = hook_session_key(provider, session_id)
-                    .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
-                self.hook_channel().cancel(&key, request_id)?
-            }
-            Provider::Codex | Provider::Antigravity => {
-                return Err(Failure::Unsupported("Accepted Codex input cannot be withdrawn; interrupt its exact current turn with a new request identity".into()));
-            }
-        };
-        write_attempt(&file, &attempt, false)?;
-        Ok(attempt.receipt)
     }
     /// The session's gate: sends, reads and withdrawals of one session go
     /// one at a time, in order.

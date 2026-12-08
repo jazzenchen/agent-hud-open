@@ -173,7 +173,11 @@ impl Messaging {
                     DeliveryState::Waiting if message.steer_waits => continue,
                     other => delivered(other),
                 };
-                if state != message.state {
+                // A steer its Codex turn left unread, now queued instead,
+                // is a queued message like any other from here on.
+                let queued_instead = message.steer_waits && receipt.state == DeliveryState::Queued;
+                if state != message.state || queued_instead {
+                    message.steer_waits &= !queued_instead;
                     message.state = state.to_owned();
                     message.reason = receipt.reason.clone();
                     message.code = delivery::undelivered::code(&receipt).map(str::to_owned);

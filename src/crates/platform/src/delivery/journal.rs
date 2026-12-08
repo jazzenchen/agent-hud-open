@@ -103,10 +103,12 @@ impl LocalClients {
         file: &Path,
         now: SystemTime,
     ) -> Result<Receipt> {
-        if let Some((state, reason)) = self.hook_steer_state(&attempt.receipt, now) {
-            if attempt.receipt.state != state || attempt.receipt.reason != reason {
-                attempt.receipt.state = state;
-                attempt.receipt.reason = reason;
+        if let Some(receipt) = self.hook_steer_now(&attempt.receipt, now) {
+            let was = &attempt.receipt;
+            if (was.state, &was.reason, &was.turn_id)
+                != (receipt.state, &receipt.reason, &receipt.turn_id)
+            {
+                attempt.receipt = receipt;
                 write_attempt(file, &attempt, false)?;
             }
             return Ok(attempt.receipt);

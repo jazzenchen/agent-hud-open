@@ -30,6 +30,7 @@ mod provider;
 mod reach;
 mod sending;
 mod way;
+mod withdraw;
 /// Whether a phone may continue an agent's sessions, by its brand.
 pub use crate::brand::phone_continues as brand_phone_continues;
 mod service;
@@ -259,6 +260,9 @@ pub struct LocalClients {
     timeout: Duration,
     /// Whether a steer may go through Codex's own hooks (`set_hook_steer`).
     hook_steer: std::sync::atomic::AtomicBool,
+    /// Whether other agents may message Codex's sessions now, so a steer its
+    /// turn left unread may be queued (`set_hook_steer`).
+    codex_messages: std::sync::atomic::AtomicBool,
     /// The folder whose hook inbox records which of Agent HUD's surfaces
     /// sent each prompt (`delivered`); none records nothing.
     deliveries: Option<PathBuf>,

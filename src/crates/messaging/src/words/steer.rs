@@ -91,6 +91,11 @@ pub fn steer_codex_no_tool(language: Language) -> String {
 pub fn steer_waits(language: Language) -> String {
     tr_in(language, "The session's turn is told that this waits and reads it at its next step. If that turn is stopped first, this does not go in and is not queued: list_sent_messages then shows it as expired.")
 }
+/// The same for one queued should that turn not read it ("always", or a
+/// reply into the turn that waits for it).
+pub fn steer_waits_then_queued(language: Language) -> String {
+    tr_in(language, "The session's turn is told that this waits and reads it at its next step. If that turn ends first, this is queued for the session's next turn instead.")
+}
 /// read_message with nothing to read.
 pub fn nothing_to_read(language: Language) -> String {
     tr_in(

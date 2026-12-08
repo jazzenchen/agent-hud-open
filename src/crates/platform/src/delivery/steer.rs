@@ -2,15 +2,26 @@
 //! in the hook channel for the turn's own hooks (`crate::steers`), which tell
 //! it that a message waits. Only with "Steer Codex through its hooks" on, and
 //! only when neither the desktop app nor the CLI daemon answered. Its receipt
-//! is kept current by the journal's refresh, as a stop hook's is.
+//! is kept current by the journal's refresh, as a stop hook's is. One left
+//! with words to queue (`send_or_queue`) is queued by the refresh that finds
+//! its turn ended without reading it.
 use super::*;
 use crate::steers::{Reading, Steered, Steers};
 use std::sync::atomic::Ordering;
 
 impl LocalClients {
-    /// Whether the user lets a steer go through Codex's hooks.
-    pub fn set_hook_steer(&self, on: bool) {
+    /// Steering through Codex's hooks as the settings say now: `setting`
+    /// ("Steer Codex through its hooks", with client hooks on) and
+    /// `messages` (other agents may message Codex's sessions). The hooks
+    /// steer only with both: while messages are off they return at once and
+    /// write nothing (`turns/on.json` is gone), and turning messages back on
+    /// counts as turning steering on, so a session opened meanwhile, which
+    /// has no `read_message`, is not told of what it cannot read.
+    pub fn set_hook_steer(&self, setting: bool, messages: bool) {
+        let on = setting && messages;
         self.hook_steer.store(on, Ordering::Release);
+        self.codex_messages.store(messages, Ordering::Release);
+        self.steers().turned(on, millis(SystemTime::now()) as i64);
     }
 
     fn steers(&self) -> Steers {
@@ -55,21 +66,73 @@ impl LocalClients {
     }
 
     /// The receipt of a steer left for a Codex turn's hooks, as its file in
-    /// the hook channel says now; None for any other receipt.
-    pub(super) fn hook_steer_state(
-        &self,
-        receipt: &Receipt,
-        now: SystemTime,
-    ) -> Option<(DeliveryState, Option<String>)> {
+    /// the hook channel says now; None for any other receipt. One whose turn
+    /// ended without reading it, left with words to queue, is queued here by
+    /// the one refresh that ended it.
+    pub(super) fn hook_steer_now(&self, receipt: &Receipt, now: SystemTime) -> Option<Receipt> {
         let thread = waits_for_hooks(receipt)?;
-        Some(
-            match self.steers().state(thread, &receipt.request_id, now) {
-                Steered::Waiting => (DeliveryState::Waiting, receipt.reason.clone()),
-                Steered::Read(_) => (DeliveryState::Steered, None),
-                Steered::Withdrawn => (DeliveryState::Cancelled, None),
-                Steered::Missed => (DeliveryState::Expired, Some(STEER_MISSED.into())),
-            },
-        )
+        let mut now_is = receipt.clone();
+        let (state, reason) = match self.steers().state(thread, &receipt.request_id, now) {
+            Steered::Waiting => (DeliveryState::Waiting, receipt.reason.clone()),
+            Steered::Read(_) => (DeliveryState::Steered, None),
+            Steered::Withdrawn => (DeliveryState::Cancelled, None),
+            Steered::Missed => (DeliveryState::Expired, Some(STEER_MISSED.into())),
+            Steered::Unread(words) => return Some(self.queue_unread(receipt, thread, words)),
+        };
+        now_is.state = state;
+        now_is.reason = reason;
+        Some(now_is)
+    }
+
+    /// Queues the words of a steer its turn never read, as "Steer into a
+    /// running turn: always" promises: the receipt then says how the queue
+    /// went. Not while other agents may not message Codex.
+    fn queue_unread(&self, receipt: &Receipt, thread: &str, words: String) -> Receipt {
+        let mut queued = receipt.clone();
+        queued.turn_id = None;
+        if !self.codex_messages.load(Ordering::Acquire) {
+            queued.state = DeliveryState::Expired;
+            queued.reason = Some(STEER_MISSED.into());
+            return queued;
+        }
+        let request = SendRequest {
+            provider: Provider::Codex,
+            session_id: receipt.session_id.clone(),
+            // An id of its own: Codex has seen the steer's.
+            request_id: format!("{}-queued", receipt.request_id),
+            text: words,
+            form: PromptForm::Labelled,
+            operation: Operation::Enqueue,
+            expected_turn_id: None,
+            model: None,
+            reasoning_effort: None,
+            permission: None,
+            images: Vec::new(),
+        };
+        let target = SessionTarget {
+            provider: Provider::Codex,
+            session_id: receipt.session_id.clone(),
+            thread_id: Some(thread.to_owned()),
+            parent_id: None,
+        };
+        let sent = self
+            .codex
+            .deliver(&self.paths.codex_data, &target, &request, self.timeout);
+        (queued.state, queued.reason) = match sent {
+            Ok(sent) if sent.state == DeliveryState::Queued => {
+                (DeliveryState::Queued, Some(STEER_QUEUED.into()))
+            }
+            Ok(sent) => (sent.state, sent.reason),
+            Err(Failure::AcceptanceUncertain) => (
+                DeliveryState::Uncertain,
+                Some(Failure::AcceptanceUncertain.to_string()),
+            ),
+            Err(error) => (
+                DeliveryState::Expired,
+                Some(format!("{STEER_MISSED}: {error}")),
+            ),
+        };
+        queued
     }
 
     /// Asks that a steer left for a Codex turn's hooks not be read.
@@ -81,7 +144,7 @@ impl LocalClients {
                 .map(|steered| match steered {
                     Steered::Withdrawn => DeliveryState::Cancelled,
                     Steered::Read(_) => DeliveryState::Steered,
-                    Steered::Missed => DeliveryState::Expired,
+                    Steered::Missed | Steered::Unread(_) => DeliveryState::Expired,
                     Steered::Waiting => DeliveryState::CancelRequested,
                 }),
         )
@@ -93,7 +156,7 @@ impl LocalClients {
         &self,
         target: &SessionTarget,
         request: &SendRequest,
-        error: Failure,
+        (error, queue): (Failure, Option<&str>),
         now: SystemTime,
     ) -> Result<Receipt> {
         let (true, Failure::Unavailable(_), Some(thread)) = (
@@ -108,9 +171,9 @@ impl LocalClients {
         if !self.codex_hooks_take_steer(thread) {
             return Err(error);
         }
-        let left = self
-            .steers()
-            .leave(thread, &request.request_id, &request.text, now)?;
+        let left =
+            self.steers()
+                .leave_queueing(thread, &request.request_id, &request.text, queue, now)?;
         let Some(turn) = left else {
             return Err(error);
         };
@@ -132,6 +195,10 @@ impl LocalClients {
 /// Why a steer left for a turn's hooks never went in (`list_sent_messages`).
 pub const STEER_MISSED: &str =
     "The turn ended before it read this, so it did not go in and was not queued";
+/// What became of a steer left for a turn's hooks that its turn did not
+/// read, with words to queue (`list_sent_messages`).
+pub const STEER_QUEUED: &str =
+    "The turn ended before it read this, so it was queued for the session's next turn";
 
 /// Whether a receipt is a steer that waits for a Codex turn's hooks, read
 /// from the receipt alone.

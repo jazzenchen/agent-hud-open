@@ -20,7 +20,6 @@ mod turn;
 mod waiting;
 
 use crate::claude_plugin::{millis, valid_name, write_json, ClaudeChannel, PromptState};
-use crate::hooks::rewake::Process;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use std::{
@@ -41,6 +40,10 @@ pub enum Steered {
     Withdrawn,
     /// Its turn ended, or it is gone, without reading it.
     Missed,
+    /// Its turn ended without reading it, and this caller ended it: the
+    /// words it was left with to queue instead (`leave_queueing`). Told to
+    /// that one caller only, so they are queued once.
+    Unread(String),
 }
 
 /// A message its turn now reads.
@@ -92,7 +95,7 @@ impl Steers {
     /// A turn whose hooks this test process runs.
     #[cfg(any(test, feature = "fixtures"))]
     pub fn begin_here(&self, session: &str, turn: &str) {
-        let me = Process::of(std::process::id() as i32);
+        let me = crate::hooks::rewake::Process::of(std::process::id() as i32);
         assert!(self.begin(session, turn, (me, me), i64::MAX));
     }
 
@@ -105,6 +108,19 @@ impl Steers {
         text: &str,
         now: SystemTime,
     ) -> Result<Option<String>, crate::delivery::Failure> {
+        self.leave_queueing(session, id, text, None, now)
+    }
+
+    /// `leave`, with the words (`queue`) to queue should its turn end
+    /// without reading it, kept in its file until then.
+    pub fn leave_queueing(
+        &self,
+        session: &str,
+        id: &str,
+        text: &str,
+        queue: Option<&str>,
+        now: SystemTime,
+    ) -> Result<Option<String>, crate::delivery::Failure> {
         let (Some(key), Some(turn)) = (Self::key(session), self.in_progress(session)) else {
             return Ok(None);
         };
@@ -114,10 +130,11 @@ impl Steers {
         }
         let at = millis(now);
         let lifetime = crate::claude_plugin::PROMPT_LIFETIME.as_millis() as u64;
-        write_json(
-            &file,
-            &json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(lifetime),"asUser":false,"turn":turn}),
-        )?;
+        let mut left = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(lifetime),"asUser":false,"turn":turn});
+        if let Some(queue) = queue {
+            left["queue"] = json!(queue);
+        }
+        write_json(&file, &left)?;
         Ok(Some(turn))
     }
 
@@ -170,7 +187,8 @@ impl Steers {
     }
 
     /// How the message stands. One whose turn is over unread is now expired
-    /// in its file, as the folder's other messages are once their time ends.
+    /// in its file, as the folder's other messages are once their time ends;
+    /// the caller that expired it gets the words to queue, if it has any.
     pub fn state(&self, session: &str, id: &str, now: SystemTime) -> Steered {
         let Some(key) = Self::key(session) else {
             return Steered::Missed;
@@ -188,7 +206,9 @@ impl Steers {
                 match self.settle(&key, id, "expiredAt", now) {
                     // The turn took it first.
                     false => self.state_now(&key, id, now),
-                    true => Steered::Missed,
+                    true => self
+                        .queue_of(&key, id)
+                        .map_or(Steered::Missed, Steered::Unread),
                 }
             }
             _ => self.state_now(&key, id, now),
@@ -210,6 +230,12 @@ impl Steers {
         let value = read::<Value>(&self.channel.prompt(key, id).ok()?)?;
         let turn = value["turn"].as_str()?.to_owned();
         Some((self.channel.state(key, id, now).ok()??.0, turn))
+    }
+
+    /// The words a message was left with to queue should its turn not read it.
+    fn queue_of(&self, key: &str, id: &str) -> Option<String> {
+        let value = read::<Value>(&self.channel.prompt(key, id).ok()?)?;
+        value["queue"].as_str().map(str::to_owned)
     }
 
     /// How the message stands with nothing more written.

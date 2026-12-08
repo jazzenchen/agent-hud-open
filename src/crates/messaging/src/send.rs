@@ -177,6 +177,9 @@ impl Messaging {
         // A message the agent left queued that Agent HUD steers itself
         // (`steers_itself`), and queues after all should that turn end first.
         let itself = !steer && self.steers_itself(client, to, target, replied.as_ref(), language);
+        // Under "always", a steer the agent chose is queued too should no
+        // turn take it, or its turn end without reading it.
+        let then_queue = itself || (steer && self.preferences.steering == Steering::Always);
         let steer = steer || itself;
         // Another agent's words never read as the user's in the middle of a
         // turn: a steer carries Agent HUD's label even under "Send as me".
@@ -199,7 +202,7 @@ impl Messaging {
         // What is queued should the waiting turn end before it is steered,
         // or should the person send it later.
         let plain = delivered.clone();
-        let queued = itself.then(|| delivered.clone());
+        let queued = then_queue.then(|| delivered.clone());
         let delivered = match (steer, own_steer) {
             (true, true) => {
                 words::steer_last_line(language, client, &id, words::steered(language, delivered))

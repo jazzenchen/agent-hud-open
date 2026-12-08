@@ -1,4 +1,5 @@
 use super::*;
+use crate::hooks::rewake::Process;
 
 /// `ms` after a moment fixed for the whole test run.
 pub(crate) fn at(ms: u64) -> SystemTime {
@@ -296,4 +297,42 @@ fn an_end_that_read_the_record_first_never_writes_over_a_turn_begun_meanwhile() 
     assert!(beginning.join().unwrap());
     let turn = steers.turn("s1").unwrap();
     assert_eq!((turn.id.as_str(), turn.ended), (T2, None));
+}
+
+/// A message left with words to queue: the one call that ends it unread
+/// gets them, so they are queued once; a later call, or one whose turn read
+/// it or that was withdrawn, gets none.
+#[test]
+fn only_the_call_that_ends_a_message_unread_gets_its_words_to_queue() {
+    let data = tempfile::tempdir().unwrap();
+    let steers = Steers::new(&data.path().join("data"));
+    steers.turn_on(1);
+    steers.begin("s1", "t1", (me(), me()), 1);
+    let leave = |id| {
+        steers
+            .leave_queueing("s1", id, "words", Some("queued words"), at(0))
+            .unwrap()
+    };
+    leave("m-read");
+    assert_eq!(steers.read("s1", Some("t1"), None).len(), 1);
+    leave("m-withdrawn");
+    steers.cancel("s1", "m-withdrawn").unwrap();
+    leave("m-unread");
+    assert_eq!(steers.state("s1", "m-unread", at(1)), Steered::Waiting);
+    // The turn ends: the next one began.
+    steers.begin("s1", "t2", (me(), me()), 2);
+    assert_eq!(
+        steers.state("s1", "m-unread", at(3)),
+        Steered::Unread("queued words".into())
+    );
+    assert_eq!(steers.state("s1", "m-unread", at(4)), Steered::Missed);
+    assert_eq!(
+        steers.state("s1", "m-read", at(4)),
+        Steered::Read("t1".into())
+    );
+    assert_eq!(steers.state("s1", "m-withdrawn", at(4)), Steered::Withdrawn);
+    // One left with no words to queue is missed as before.
+    steers.leave("s1", "m-plain", "words", at(5)).unwrap();
+    steers.begin("s1", "t3", (me(), me()), 6);
+    assert_eq!(steers.state("s1", "m-plain", at(7)), Steered::Missed);
 }

@@ -39,6 +39,30 @@ fn notice(ids: &[String], again: bool) -> String {
     format!("[Agent HUD] {what} {when} ({ids}). Read {it} with mcp__agent_hud__read_message before you go on, and tell the user in one line what came in.")
 }
 
+/// The steer hooks' own setting.
+impl super::Hooks {
+    /// Whether "Steer Codex through its hooks" is on.
+    pub fn steer(&self) -> bool {
+        self.clients.steer()
+    }
+    /// "Steer Codex through its hooks" (`codexHookSteer`), changed as an
+    /// opt-in approval hook is: its hooks go in or come out at once while
+    /// client hooks are in, and on an error nothing changed.
+    /// Refused where the steer hooks were not checked (`steers_here`).
+    pub fn set_steer(&mut self, on: bool) -> Result<(), String> {
+        if on && !super::clients::steers_here("codex") {
+            return Err("Steering Codex through its hooks is not available on this system".into());
+        }
+        self.clients.set_steer(on)?;
+        // Turned on, the hooks steer once other agents may message Codex
+        // too (`LocalClients::set_hook_steer`); turned off, at once.
+        if !on {
+            crate::steers::Steers::new(&self.data).turned(false, super::now_ms());
+        }
+        Ok(())
+    }
+}
+
 /// Runs `source`'s steer hook for `payload`.
 pub(super) fn run(data: &Path, source: &str, payload: &Value, output: &mut dyn Write) -> i32 {
     let Some(call) = call(source, payload) else {

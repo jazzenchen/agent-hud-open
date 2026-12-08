@@ -135,13 +135,35 @@ impl Messaging {
         }
     }
 
-    /// Whether a steer may be left for a Codex turn's hooks now: with "Steer
-    /// Codex through its hooks" on, and client hooks on, since a hook that
-    /// still waits beside a turn would tell it of one after they came out.
+    /// Why nothing takes a steer into a Codex turn in progress.
+    pub(crate) fn codex_unanswered(&self, id: &str, language: Language) -> String {
+        if !self.preferences.codex_hook_steer {
+            words::steer_codex_unanswered(language)
+        } else if !self.clients.codex_lists_read() {
+            words::steer_codex_no_tool(language)
+        } else if self.clients.codex_reads_steers(id) {
+            words::steer_codex_hooks_silent(language)
+        } else {
+            words::steer_codex_reopen(language)
+        }
+    }
+
+    /// Whether a steer may be left for a Codex turn's hooks now.
     pub(crate) fn sync_hook_steer(&self, host: &Host<'_>) {
-        let hooks = host.snapshot["settings"]["clientHooks"] == true;
-        self.clients
-            .set_hook_steer(self.preferences.codex_hook_steer && hooks);
+        Self::hook_steer_as(&self.clients, &host.snapshot["settings"]);
+    }
+
+    /// Steering through Codex's hooks as `settings` say: with "Steer Codex
+    /// through its hooks" on and client hooks on, since a hook that still
+    /// waits beside a turn would tell it of one after they came out, and
+    /// while other agents may message Codex's sessions. The host's look sets
+    /// it too, so it follows the settings while no call comes.
+    pub fn hook_steer_as(clients: &LocalClients, settings: &Value) {
+        let preferences = Preferences::read(settings);
+        let setting = preferences.codex_hook_steer && settings["clientHooks"] == true;
+        let codex = agent_hud_platform::brand::agent_of("codex");
+        let messages = preferences.enabled && preferences.takes_agents(codex);
+        clients.set_hook_steer(setting, messages);
     }
 }
 

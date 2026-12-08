@@ -30,9 +30,10 @@ pub(crate) enum Work {
     Send {
         clients: Arc<LocalClients>,
         request: SendRequest,
-        /// For a reply steered into the turn waiting for it, or a message
-        /// Agent HUD steers itself ("always"): the same words queued, with
-        /// their fingerprint, should that turn have ended.
+        /// For a reply steered into the turn waiting for it, or any steer
+        /// under "always": the same words queued, with their fingerprint,
+        /// should that turn have ended, or end without reading them where
+        /// they wait for a Codex turn's hooks.
         fallback: Option<(SendRequest, String)>,
     },
     Start {
@@ -88,8 +89,8 @@ impl Pending {
     /// agent's call or Agent HUD's follow-up planned is asked for by an agent,
     /// also where it goes as the user's own words ("Send as me").
     pub fn deliver(&self, now: i64) -> Delivered {
-        // `past_hooks`: never left for a Codex turn's hooks.
-        let send = |clients: &LocalClients, request: &SendRequest, past_hooks: bool| {
+        // `queue`: the words queued should a Codex turn's hooks never read it.
+        let send = |clients: &LocalClients, request: &SendRequest, queue: Option<&str>| {
             let (request, asked) = (
                 request.clone(),
                 Asked {
@@ -97,9 +98,9 @@ impl Pending {
                     agent: Some(&self.message.to.client),
                 },
             );
-            match past_hooks {
-                true => clients.send_past_hooks(request, asked),
-                false => clients.send_as(request, asked, std::time::SystemTime::now()),
+            match queue {
+                Some(queue) => clients.send_or_queue(request, queue, asked),
+                None => clients.send_as(request, asked, std::time::SystemTime::now()),
             }
             .map_err(|e| e.to_string())
         };
@@ -109,10 +110,10 @@ impl Pending {
                 request,
                 fallback,
             } => {
-                // A reply into the turn that waits for it is queued when no
-                // turn takes it, so it is never left for a Codex turn's hooks,
-                // where a turn that ends unread would lose it.
-                let receipt = send(clients, request, fallback.is_some());
+                // One left for a Codex turn's hooks keeps the words to queue,
+                // which the journal queues should that turn end unread.
+                let queue = fallback.as_ref().map(|(queued, _)| queued.text.as_str());
+                let receipt = send(clients, request, queue);
                 if let Ok(receipt) = &receipt {
                     clients.delivered(receipt, &self.surface, now);
                 }
@@ -124,7 +125,7 @@ impl Pending {
                     .as_ref()
                     .is_ok_and(|receipt| held::proves_unsent(receipt, true));
                 if let (true, Some((queued, fingerprint))) = (missed, fallback) {
-                    let receipt = send(clients, queued, false);
+                    let receipt = send(clients, queued, None);
                     if let Ok(receipt) = &receipt {
                         clients.delivered(receipt, &self.surface, now);
                     }
@@ -234,90 +235,6 @@ impl Messaging {
                 .as_ref()
                 .is_some_and(|(c, s)| same_identity((c, s), (client, session)))
         })
-    }
-
-    /// The call's last step, under the lock again: the journal's record and
-    /// the plane. A sending call's answer, as `handed` puts it.
-    pub fn finish(&mut self, pending: Pending, delivered: Delivered) -> Result<Value> {
-        // A wake's message has its record already.
-        if let Work::Wake { .. } = pending.work {
-            return Ok(self.record_wake(&pending.message, pending.language, &delivered));
-        }
-        let Pending {
-            mut message,
-            text,
-            steer,
-            language,
-            settles,
-            plane,
-            draft,
-            again,
-            ..
-        } = pending;
-        if let Some(at) = self.flying.iter().position(|(call, target)| {
-            *call == message.call
-                && target.as_ref().map(|(c, s)| (c.as_str(), s.as_str()))
-                    == (!message.to.session_id.is_empty())
-                        .then_some((message.to.client.as_str(), message.to.session_id.as_str()))
-        }) {
-            self.flying.remove(at);
-        }
-        let start = message.kind == Kind::Start;
-        let (state, reason) = match &delivered {
-            Delivered::Sent(receipt) => self.took(&mut message, receipt, steer, language),
-            Delivered::Queued(receipt, request_id, fingerprint) => {
-                message.request_id = request_id.clone();
-                message.fingerprint = fingerprint.clone();
-                self.took(&mut message, receipt, false, language)
-            }
-            Delivered::Started(receipt) => match receipt {
-                Ok(receipt) => {
-                    message.to.session_id = receipt.session_id.clone().unwrap_or_default();
-                    let state = match receipt.state.as_str() {
-                        "started" => "started",
-                        "uncertain" => "uncertain",
-                        _ => "refused",
-                    };
-                    let reason = receipt.reason.as_deref();
-                    (state, reason.map(|reason| start_reason(reason, language)))
-                }
-                Err(error) => ("refused", Some(start_reason(error, language))),
-            },
-        };
-        message.state = state.into();
-        message.reason = reason
-            .clone()
-            .or_else(|| self.waits_for_its_hook(&message, language));
-        message.code = outcome_code(&delivered, state);
-        // Its record and the person's are kept together, then the journal's.
-        if let (true, Some(draft)) = (again, &draft) {
-            if let Some((bubble, to, left)) = plane.filter(|_| state != "refused") {
-                (self.fly)(flight(&bubble, &to, left, false, false));
-            }
-            self.finish_try(message, draft, language);
-            return Ok(Value::Null);
-        }
-        let waits = draft
-            .filter(|_| !held::for_sender(&delivered))
-            .is_some_and(|draft| self.keep(&mut message, &draft, &text, language));
-        let state = message.state.clone();
-        let held = waits.then(|| message.id.clone());
-        if state != "refused" {
-            if let Some(parent) = settles.as_deref() {
-                self.journal.settle(parent, &message.id);
-            }
-        }
-        let recipient = message.to.clone();
-        let answer = receipt(&message, waits, language);
-        self.journal.add(message, &text);
-        if let Some((sender, to, from_left)) = plane {
-            let to = if start { recipient } else { to };
-            (self.fly)(Flight {
-                held,
-                ..flight(&sender, &to, from_left, start, state == "refused")
-            });
-        }
-        Ok(handed(answer))
     }
 }
 

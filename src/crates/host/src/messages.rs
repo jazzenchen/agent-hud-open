@@ -245,6 +245,7 @@ impl AgentMessages {
             return;
         };
         let on = Preferences::read(&snapshot["settings"]).enabled;
+        Messaging::hook_steer_as(&self.clients, &snapshot["settings"]);
         let mut messaging = match self.messaging.try_lock() {
             Ok(messaging) => messaging,
             Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
