@@ -297,7 +297,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
-            pick_up: ask && !own_steer && !self.takes_replies(&caller.client),
+            pick_up: ask && !own_steer && !self.takes_replies(&caller.client, &caller.session_id),
         };
         if let Some((code, why)) = barrier {
             message.code = Some(code.into());

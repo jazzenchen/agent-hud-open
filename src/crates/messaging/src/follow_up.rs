@@ -47,7 +47,8 @@ impl Messaging {
             let owed = !message.to.session_id.is_empty()
                 && !message.stands_still()
                 && self.allows(&message.to.client)
-                && (message.pick_up || self.takes_replies(&message.from.client));
+                && (message.pick_up
+                    || self.takes_replies(&message.from.client, &message.from.session_id));
             if message.follow_up_due() {
                 let waited = now - message.ended_at_ms.unwrap_or(now);
                 if !owed || waited > FOLLOW_UP_LATEST_MS {

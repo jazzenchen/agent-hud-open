@@ -3,7 +3,7 @@
 use crate::delivery::*;
 
 impl LocalClients {
-    pub(super) fn server_ready(&self, provider: Provider) -> bool {
+    pub(in crate::delivery) fn server_ready(&self, provider: Provider) -> bool {
         closed_entirely(self.access, provider, Use::CommandLine).is_none()
             && self.acp.as_ref().is_some_and(|acp| acp.ready(provider))
     }

@@ -50,6 +50,23 @@ impl LocalClients {
     pub fn codex_release_queue(&self, thread: &str) -> bool {
         valid_uuid(thread) && self.codex.release_queue(&self.paths.codex_data, thread)
     }
+    /// Whether a reply can come back into Antigravity session `session_id`:
+    /// one Agent HUD started with its agy server takes it there; any other
+    /// only through the language server, while its switch is on, and never
+    /// a conversation of its command line's. The agy route opens messages
+    /// for Antigravity as a whole, so a session of its apps asking for a
+    /// reply keeps it to pick up while the language server is off
+    /// (agent-hud-open#245).
+    pub fn antigravity_takes_replies(&self, session_id: &str) -> bool {
+        let provider = Provider::Antigravity;
+        let own = self.server_ready(provider)
+            && self
+                .acp
+                .as_ref()
+                .is_some_and(|acp| acp.is_own(provider, session_id));
+        own || (closed_entirely(self.access, provider, Use::LocalService).is_none()
+            && !antigravity::of_command_line(session_id))
+    }
     /// Whether Antigravity session `session_id` takes no message at all: a
     /// conversation of its command line's that Agent HUD did not start. Its
     /// language server has none of those, and its agy server takes words

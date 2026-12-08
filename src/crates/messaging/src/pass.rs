@@ -85,9 +85,13 @@ impl Messaging {
         }
     }
 
-    /// Whether a reply can come back into `client`'s sessions.
-    pub(crate) fn takes_replies(&self, client: &str) -> bool {
+    /// Whether a reply can come back into `client`'s session `session`:
+    /// messages are open to the client, and for Antigravity, whose agy
+    /// route reaches only the sessions Agent HUD started, to this one
+    /// (agent-hud-open#245).
+    pub(crate) fn takes_replies(&self, client: &str, session: &str) -> bool {
         self.closed(client, Use::Messages, By::Agent, Language::En)
             .is_none()
+            && (client != "antigravity" || self.clients.antigravity_takes_replies(session))
     }
 }

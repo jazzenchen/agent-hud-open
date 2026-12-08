@@ -169,7 +169,7 @@ impl Messaging {
             checked: false,
             followed: false,
             follows: None,
-            pick_up: ask && !self.takes_replies(&caller.client),
+            pick_up: ask && !self.takes_replies(&caller.client, &caller.session_id),
         };
         Ok(Prepared::Deliver(Box::new(Pending {
             work: Work::Start {

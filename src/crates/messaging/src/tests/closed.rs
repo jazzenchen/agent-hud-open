@@ -107,7 +107,13 @@ fn the_agy_route_takes_messages_for_what_its_server_started() {
     let named = json!({"to":ANTIGRAVITY,"text":"Plan it","model":"gemini-4-neon-high"});
     let sent = world.raw(claude, "send_message", named);
     assert_eq!(sent["delivered"], false);
-    assert!(world.messaging.takes_replies("antigravity"));
+    // A session this server did not start, one of the apps', takes no
+    // reply on this route: one it asks for is kept for it to pick up
+    // (agent-hud-open#245).
+    assert!(!world.messaging.takes_replies("antigravity", ANTIGRAVITY));
+    let asked = json!({"to":CODEX,"text":"Review this"});
+    let sent = world.raw(Some(("antigravity", ANTIGRAVITY)), "send_message", asked);
+    assert_eq!(sent["replies"], "pickUp", "{sent}");
     for by in [By::Here, By::Remote, By::Agent] {
         for what in [Use::Starts, Use::Models] {
             let closed = world
@@ -163,7 +169,7 @@ fn the_language_servers_route_takes_messages_and_replies() {
         (&row["reachable"], &row["reason"]),
         (&Value::Null, &json!(words::antigravity_waits(Language::En)))
     );
-    assert!(world.messaging.takes_replies("antigravity"));
+    assert!(world.messaging.takes_replies("antigravity", ANTIGRAVITY));
     let models = world.raw(
         Some(("claude", CLAUDE)),
         "list_models",
