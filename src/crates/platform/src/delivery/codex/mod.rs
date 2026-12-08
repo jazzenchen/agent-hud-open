@@ -24,6 +24,8 @@ pub(super) use model_list::{models, persist_started_thread, thread_start};
 mod route;
 #[cfg(windows)]
 pub(super) use projects::{project_for_folder, projects, Project};
+#[cfg(all(test, unix))]
+pub(super) use route::queue_order;
 pub use route::QueueRoute;
 
 /// Host injection point for isolated fixtures or a shared native state adapter.
@@ -93,19 +95,41 @@ fn enqueue_stdio(
     message_id: &str,
     timeout: Duration,
 ) -> Result<()> {
-    let mut server =
-        process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
-    let value = server.mutation(
-        "thread/queue/add",
-        serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
-        "input":[{"type":"text","text":text,"text_elements":[]}]}),
-    )?;
-    server.finish();
-    if value["queuedSubmission"].is_object() {
-        Ok(())
-    } else {
-        Err(Failure::AcceptanceUncertain)
+    let params = serde_json::json!({"threadId":thread,"clientUserMessageId":message_id,
+        "input":[{"type":"text","text":text,"text_elements":[]}]});
+    enqueue_through(&route.programs(), &route.environment, data, params, timeout)
+}
+/// [`enqueue_stdio`] with `programs` tried in turn ([`route::queue_order`]):
+/// one whose Codex has no queue gives way to the next.
+pub(super) fn enqueue_through(
+    programs: &[std::path::PathBuf],
+    environment: &std::collections::BTreeMap<String, String>,
+    data: &Path,
+    params: serde_json::Value,
+    timeout: Duration,
+) -> Result<()> {
+    let mut without_queue = Vec::new();
+    for program in programs {
+        let mut server = process::StdioServer::open(program, data, environment, timeout)?;
+        let answer = server.mutation("thread/queue/add", params.clone());
+        server.finish();
+        match answer {
+            Err(failure) if route::lacks_queue(&failure) => {
+                without_queue.push(program.display().to_string());
+            }
+            Err(failure) => return Err(failure),
+            Ok(value) if value["queuedSubmission"].is_object() => return Ok(()),
+            Ok(_) => return Err(Failure::AcceptanceUncertain),
+        }
     }
+    Err(if without_queue.is_empty() {
+        Failure::Unavailable("Codex executable".into())
+    } else {
+        Failure::Unsupported(format!(
+            "This Codex is too old to take a queued message ({}); update Codex or set a newer copy in Settings",
+            without_queue.join(", ")
+        ))
+    })
 }
 
 /// Whether an app has the thread open now: Codex holds the thread's writer

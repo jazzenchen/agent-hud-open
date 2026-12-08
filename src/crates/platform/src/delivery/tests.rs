@@ -7,6 +7,8 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+#[cfg(unix)]
+mod codex_queue;
 mod known;
 mod take_back;
 mod turn_controls;
@@ -1327,7 +1329,7 @@ for line in sys.stdin:
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
         let route = QueueRoute {
-            executable: script,
+            executable: Some(script),
             environment: [
                 ("PATH".to_owned(), "/usr/bin:/bin".to_owned()),
                 ("QUEUE_LOG".to_owned(), log.to_string_lossy().into_owned()),
@@ -1496,7 +1498,7 @@ echo '{"id":2,"result":{"queuedSubmission":{"id":"q1"}}}'
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
         let route = QueueRoute {
-            executable: script,
+            executable: Some(script),
             environment: [
                 ("PATH".to_owned(), "/usr/bin:/bin".to_owned()),
                 ("QUEUE_LOG".to_owned(), log.to_string_lossy().into_owned()),

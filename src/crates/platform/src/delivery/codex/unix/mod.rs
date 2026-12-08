@@ -147,16 +147,16 @@ fn enqueue(
             Err(Failure::AcceptanceUncertain)
         }
     };
-    match queue_in_daemon(data, params.clone(), timeout) {
+    match queue_in_daemon(data, params, timeout) {
         Ok(value) => accepted(value)?,
-        Err(Failure::Unavailable(_)) if queue.is_some() => {
-            let route = queue.unwrap();
-            let mut server =
-                process::StdioServer::open(&route.program()?, data, &route.environment, timeout)?;
-            let value = server.mutation("thread/queue/add", params)?;
-            server.finish();
-            accepted(value)?;
-        }
+        Err(Failure::Unavailable(_)) if queue.is_some() => super::enqueue_stdio(
+            queue.unwrap(),
+            data,
+            thread,
+            &request.text,
+            &format!("agent-hud:{}", request.request_id),
+            timeout,
+        )?,
         Err(Failure::Unavailable(_)) => {
             return Err(Failure::Unavailable(
                 "No Codex command line or shared daemon to queue through".into(),
@@ -317,10 +317,7 @@ fn queue_in_daemon(data: &Path, params: Value, timeout: Duration) -> Result<Valu
         timeout,
     )?;
     match daemon.request("thread/queue/add", params, true) {
-        Err(Failure::Rejected(reason))
-            if reason.contains("thread/queue/add")
-                && (reason.contains("unknown variant") || reason.contains("not support")) =>
-        {
+        Err(Failure::Rejected(reason)) if super::route::lacks_queue_reason(&reason) => {
             Err(Failure::Unavailable(reason))
         }
         result => result,
