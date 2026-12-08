@@ -7,7 +7,7 @@
 //!   toolbar_chrome(b)         a toolbar in the title bar (Statistics, markup)
 //!   see_through(b)            a window whose ground can let the desktop through (Statistics)
 //!   SEE_THROUGH               whether this system draws such a ground
-//!   window_ground(w, see, dark, glass) tells the window whether its ground lets the desktop
+//!   window_ground(w, t, dark, glass) tells the window whether its ground lets the desktop
 //!                             through, and lays the system's glass behind it with the glass switch on;
 //!                             answers whether the page lays the ground's colour itself
 //!                             (over glass, or where the native ground is clear or solid only)

@@ -49,10 +49,11 @@ pub(crate) fn see_through<'a>(
 /// there).
 pub(crate) fn window_ground(
     window: &tauri::WebviewWindow,
-    see_through: bool,
+    transparency: f64,
     dark: bool,
     glass: bool,
 ) -> bool {
+    let see_through = transparency > 0.;
     let theme = if dark {
         tauri::Theme::Dark
     } else {

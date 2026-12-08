@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { GlassShape } from "../PanelContext";
+import type { GlassShape, HUDGlassLayer } from "../PanelContext";
 
 /** How long the panel has to stay put before the glass goes behind it: its
  * 0.4 s tween, and a little. */
@@ -18,15 +18,11 @@ export function useHUDGlass({
   measure,
   dark,
   clear,
+  transparency,
 }: {
   /** Which glass this is, one per piece. */
   name: string;
-  lay?: (
-    name: string,
-    shape: GlassShape | null,
-    dark: boolean,
-    clear: boolean,
-  ) => Promise<boolean>;
+  lay?: HUDGlassLayer;
   /** The piece is shown and nothing (a drag, a peek, a fold) moves it. */
   active: boolean;
   /** Changes whenever the piece's place or size does. */
@@ -35,6 +31,8 @@ export function useHUDGlass({
   dark: boolean;
   /** The clear glass rather than the frosted one (Clear glass). */
   clear: boolean;
+  /** The piece's transparency: near its top the glass is drawn thinner. */
+  transparency: number;
 }): boolean {
   const [glassed, setGlassed] = useState(false);
   const laid = useRef(false);
@@ -45,7 +43,7 @@ export function useHUDGlass({
     setGlassed(false);
     if (laid.current) {
       laid.current = false;
-      void lay(name, null, dark, clear).catch(() => undefined);
+      void lay(name, null, dark, clear, transparency).catch(() => undefined);
     }
     if (!active) return;
     let stale = false;
@@ -53,7 +51,7 @@ export function useHUDGlass({
       const shape = measured.current();
       if (stale || !shape) return;
       laid.current = true;
-      void lay(name, shape, dark, clear)
+      void lay(name, shape, dark, clear, transparency)
         .then((there) => {
           if (!stale && there) setGlassed(true);
         })
@@ -63,11 +61,11 @@ export function useHUDGlass({
       stale = true;
       clearTimeout(timer);
     };
-  }, [name, lay, active, settleKey, dark, clear]);
+  }, [name, lay, active, settleKey, dark, clear, transparency]);
   useEffect(
     () => () => {
       if (laid.current && lay)
-        void lay(name, null, false, false).catch(() => undefined);
+        void lay(name, null, false, false, 0).catch(() => undefined);
     },
     [name, lay],
   );

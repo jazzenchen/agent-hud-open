@@ -21,6 +21,7 @@ pub(super) fn lay(
     shape: Option<GlassShape>,
     dark: bool,
     clear: bool,
+    transparency: f64,
     marker: MainThreadMarker,
 ) {
     let Some(shape) = shape else {
@@ -58,6 +59,7 @@ pub(super) fn lay(
             radius: shape.radius,
             clear,
             dark,
+            opacity: glass_window::opacity(transparency),
         },
         marker,
     );

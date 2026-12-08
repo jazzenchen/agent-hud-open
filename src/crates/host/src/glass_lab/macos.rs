@@ -86,6 +86,7 @@ unsafe fn lay(native: &NSWindow, options: &LabOptions, marker: MainThreadMarker)
                 radius: options.radius,
                 clear: options.style == 1,
                 dark: options.dark.unwrap_or(true),
+                opacity: 1.,
             },
             marker,
         );

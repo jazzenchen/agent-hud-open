@@ -124,6 +124,7 @@ export function HUDExpandedSurface({
     settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
     dark: !light,
     clear: config.clearGlass,
+    transparency: config.solidTransparency,
     measure: () =>
       glassShape(surface.current, {
         mode: config.mode,

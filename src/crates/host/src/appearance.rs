@@ -183,7 +183,7 @@ pub(crate) fn window_appearance(
     let laid = window.label() == "statistics"
         && crate::shell::window_ground(
             &window,
-            transparency > 0.,
+            transparency,
             theme == "dark",
             clear.unwrap_or(false),
         );

@@ -84,6 +84,7 @@ pub(super) fn lay_glass(
     shape: Option<super::glass::GlassShape>,
     dark: bool,
     clear: bool,
+    transparency: f64,
 ) -> bool {
     if !glass_view::available() {
         return false;
@@ -99,7 +100,7 @@ pub(super) fn lay_glass(
         // SAFETY: the cloned Tauri window keeps its native window alive for
         // this main-thread call; only its content view's subviews change.
         let native = unsafe { &*pointer.cast::<NSWindow>() };
-        glass_view::lay(native, &key, shape, dark, clear, marker);
+        glass_view::lay(native, &key, shape, dark, clear, transparency, marker);
     };
     if MainThreadMarker::new().is_some() {
         lay();

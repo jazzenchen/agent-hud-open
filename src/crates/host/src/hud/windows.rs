@@ -52,6 +52,7 @@ pub(super) fn lay_glass(
     shape: Option<super::glass::GlassShape>,
     dark: bool,
     _clear: bool,
+    _transparency: f64,
 ) -> bool {
     let Ok(hud) = hwnd(window) else {
         return false;
