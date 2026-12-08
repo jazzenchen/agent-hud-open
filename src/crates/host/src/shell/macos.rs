@@ -139,13 +139,12 @@ pub(crate) fn see_through<'a>(
 /// ground carries the colour.
 pub(crate) fn window_ground(
     window: &tauri::WebviewWindow,
-    transparency: f64,
+    see_through: bool,
     dark: bool,
     clear: bool,
 ) -> bool {
     // Glass only with Clear glass on; without it the window is simply
     // see-through, its ground as solid as the transparency leaves it.
-    let see_through = transparency > 0.;
     let glassed = see_through && clear;
     let held = window.clone();
     let lay = move || {
@@ -159,7 +158,7 @@ pub(crate) fn window_ground(
         // this main-thread call; only its opacity and its glass change.
         let native = unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() };
         native.setOpaque(!see_through);
-        glass::set(native, glassed, dark, clear, transparency, marker);
+        glass::set(native, glassed, dark, clear, marker);
         native.invalidateShadow();
     };
     if objc2::MainThreadMarker::new().is_some() {

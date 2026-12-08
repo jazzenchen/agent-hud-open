@@ -35,14 +35,7 @@ fn corner(native: &NSWindow) -> f64 {
 
 /// Lays the glass under the window, in the look's light or dark, clear or
 /// regular, or takes it away. Only on the main thread.
-pub(super) fn set(
-    native: &NSWindow,
-    on: bool,
-    dark: bool,
-    clear: bool,
-    transparency: f64,
-    marker: MainThreadMarker,
-) {
+pub(super) fn set(native: &NSWindow, on: bool, dark: bool, clear: bool, marker: MainThreadMarker) {
     if !on {
         glass_window::remove(native, KEY);
         return;
@@ -55,7 +48,6 @@ pub(super) fn set(
             radius: corner(native),
             clear,
             dark,
-            opacity: glass_window::opacity(transparency),
         },
         marker,
     );

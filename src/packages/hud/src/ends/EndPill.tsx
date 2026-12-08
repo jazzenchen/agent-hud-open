@@ -8,7 +8,7 @@ import { alertInk, alertText } from "../tokens";
 import { endBadge, ringPath, type EndSide } from "./end-geometry";
 import type { EndFade } from "./useParkedEnds";
 import { useT } from "@agent-hud/ui/format-context";
-import type { HUDGlassLayer } from "../PanelContext";
+import type { GlassShape } from "../PanelContext";
 import { glassFill } from "../scene/hud-ground";
 import { useHUDGlass } from "../scene/useHUDGlass";
 
@@ -120,7 +120,12 @@ export function EndPill({
   fill: string;
   outline: string;
   /** Glass behind the circle on a Simple dock, where the system has it. */
-  glass?: HUDGlassLayer;
+  glass?: (
+    name: string,
+    shape: GlassShape | null,
+    dark: boolean,
+    clear: boolean,
+  ) => Promise<boolean>;
   /** The dock's transparency, which the circle's ground fades to over glass. */
   transparency: number;
   /** The clear glass rather than the frosted one. */
@@ -159,7 +164,6 @@ export function EndPill({
     settleKey: `${rect.x} ${rect.y} ${rect.width} ${rect.height}`,
     dark: !light,
     clear: clearGlass,
-    transparency,
     measure: () => {
       const box = circle.current?.getBoundingClientRect();
       return box && box.width >= 1

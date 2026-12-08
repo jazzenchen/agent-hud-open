@@ -29,8 +29,6 @@ pub(crate) struct Glass {
     /// The clear glass rather than the regular one.
     pub clear: bool,
     pub dark: bool,
-    /// How much of the glass is drawn, 0 to 1 (see `opacity`).
-    pub opacity: f64,
 }
 
 struct Laid {
@@ -52,18 +50,6 @@ fn class() -> Option<&'static AnyClass> {
 
 pub(crate) fn available() -> bool {
     class().is_some()
-}
-
-/// How much of the glass a look's transparency draws. The system's glass
-/// blurs what is behind it heavily; drawn partly, it mixes that blur with
-/// the sharp desktop. So the transparency slider's last stretch thins the
-/// glass: whole up to 80%, then less, to a faint pane at 100% that leaves
-/// the desktop almost sharp, with the glass's tint and rim.
-pub(crate) fn opacity(transparency: f64) -> f64 {
-    const FROM: f64 = 0.8;
-    const FAINTEST: f64 = 0.3;
-    let past = ((transparency - FROM) / (1. - FROM)).clamp(0., 1.);
-    1. - past * (1. - FAINTEST)
 }
 
 fn id(parent: &NSWindow) -> usize {
@@ -204,7 +190,6 @@ fn make(
             let _: () = msg_send![&*view, setAppearance: appearance];
         }
         let _: () = msg_send![&*view, setAccessibilityElement: false];
-        view.setAlphaValue(glass.opacity);
         window.setContentView(Some(&view));
     }
     // SAFETY: both windows are alive on the main thread; the child is
@@ -224,7 +209,3 @@ pub(crate) fn refit(parent: &NSWindow, key: &str, frame: NSRect, marker: MainThr
         lay(parent, key, Glass { frame, ..glass }, marker);
     }
 }
-
-#[cfg(test)]
-#[path = "glass_window/tests.rs"]
-mod tests;

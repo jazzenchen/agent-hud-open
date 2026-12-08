@@ -35,7 +35,7 @@ pub(crate) fn see_through<'a>(
 /// Nothing to tell the window, and no glass ground here.
 pub(crate) fn window_ground(
     _window: &tauri::WebviewWindow,
-    _transparency: f64,
+    _see_through: bool,
     _dark: bool,
     _clear: bool,
 ) -> bool {

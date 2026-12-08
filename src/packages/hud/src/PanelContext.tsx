@@ -79,16 +79,6 @@ export interface GlassShape {
   radius: number;
 }
 
-/** Lays a piece's glass, or takes it away (shape null); `transparency` is
- * the piece's own, which draws less of the glass near its top. */
-export type HUDGlassLayer = (
-  name: string,
-  shape: GlassShape | null,
-  dark: boolean,
-  clear: boolean,
-  transparency: number,
-) => Promise<boolean>;
-
 export interface PanelServices {
   /** The product's own footer buttons. */
   footerActions?: FooterAction[];
@@ -118,10 +108,14 @@ export interface PanelServices {
   /** The messages between agents that wait for the person. */
   held?: HeldServices;
   /** Lays the system's glass named `name` (the panel, the dock, one of its
-   * ends) behind that piece, clear or frosted, as much of it as the piece's
-   * transparency draws, or takes it away (null); resolves whether it is
-   * there. Absent where the system has no glass. */
-  glass?: HUDGlassLayer;
+   * ends) behind that piece, clear or frosted, or takes it away (null);
+   * resolves whether it is there. Absent where the system has no glass. */
+  glass?(
+    name: string,
+    shape: GlassShape | null,
+    dark: boolean,
+    clear: boolean,
+  ): Promise<boolean>;
   draft?: {
     unsaved: boolean;
     /** What waits: this display's own layout or the shared one, a HUD style, the app's settings. */
