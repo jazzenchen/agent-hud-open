@@ -362,89 +362,101 @@ html[data-see-through] .statistics-window {
   --statistics-ground: transparent;
   --statistics-bar: transparent;
 }
-/* The cards carry the look themselves, light grey in light and dark grey
-   in dark, as solid as the look's transparency leaves them (the ground's
-   --window-ground-solid, 1 − transparency), with a floor so ink still reads
-   at 100%. Only the ground between them is wholly see-through. A fixed thin
-   white wash turned muddy over a dark desktop; a fixed thick one hid the
-   desktop. Controls and the selected segment are tinted the same way, never
-   a solid box. The active tab is drawn on --background. */
-/* In light, the ground runs smoothly from white at no transparency to
-   --light-ground-end at full (a grey level, 0–255), and the cards and
-   controls follow a step below it. Ink does not fade with it: it stays dark
-   until the ground drops below 118 (the grey where black and white read
-   equally, about 4.6:1), then turns light in one step. A fade would pass
-   through grey ink on a grey ground. With a light grey end the step is never
-   reached; it is there for a darker end. */
-html[data-see-through][data-theme="light"] {
-  --light-ground-end: 214;
-  --see: calc(1 - var(--window-ground-solid, 1));
-  --ground-level: calc(255 - var(--see) * (255 - var(--light-ground-end)));
-  --ink-flip: clamp(0, (118 - var(--ground-level)) * 1000, 1);
-  --background: rgb(
-    var(--ground-level) var(--ground-level) calc(var(--ground-level) + 2)
-  );
-}
-html[data-see-through][data-theme="light"] .statistics-window {
-  --card-solid: calc(0.28 + 0.62 * var(--window-ground-solid, 0.5));
-  --card-level: calc(var(--ground-level) - 16);
-  --control-level: calc(var(--ground-level) - 28);
-  --surface-level: calc(var(--ground-level) - 6);
-  --statistics-card: rgba(
-    var(--card-level),
-    var(--card-level),
-    calc(var(--card-level) + 4),
-    var(--card-solid)
-  );
-  --statistics-selected: rgba(255, 255, 255, calc(var(--card-solid) + 0.15));
-  --statistics-control: rgba(
-    var(--control-level),
-    var(--control-level),
-    calc(var(--control-level) + 5),
-    var(--card-solid)
-  );
-  --statistics-surface: rgba(
-    var(--surface-level),
-    var(--surface-level),
-    calc(var(--surface-level) + 2),
-    var(--card-solid)
-  );
-  --background: rgba(255, 255, 255, calc(var(--card-solid) + 0.15));
-  /* Secondary ink darkens as the ground greys, so it keeps its distance. */
-  --foreground: color-mix(
-    in srgb,
-    #f5f5f7 calc(var(--ink-flip) * 100%),
-    #1d1d1f
-  );
-  --muted-foreground: color-mix(
-    in srgb,
-    #c7c7cc calc(var(--ink-flip) * 100%),
-    color-mix(in srgb, #48484c calc(var(--see) * 100%), #6e6e73)
-  );
-}
+/* The cards carry the look themselves, as solid as the look's transparency
+   leaves them (the ground's --window-ground-solid, 1 − transparency), with a
+   floor so ink still reads at 100%. Only the ground between them is wholly
+   see-through. Controls and the selected segment are tinted the same way,
+   never a solid box. The active tab is drawn on --background. Clear glass,
+   no glass and Windows' painted ground look the same: none of them lays a
+   plate of its own under the tabs and filters. */
 html[data-see-through][data-theme="dark"] .statistics-window {
   --card-solid: calc(0.3 + 0.55 * var(--window-ground-solid, 0.5));
   --statistics-card: rgba(44, 44, 46, var(--card-solid));
   --statistics-control: rgba(58, 58, 60, var(--card-solid));
   --statistics-surface: rgba(58, 58, 60, var(--card-solid));
 }
-/* With no glass behind them nothing evens out the desktop under the tabs,
-   the filter chips and the list controls, so they stand on a plate of the
-   ground's own colour. */
-html[data-see-through="clear"][data-theme="dark"] .statistics-window,
-html[data-see-through="painted"][data-theme="dark"] .statistics-window {
-  --statistics-plate: rgba(28, 28, 30, 0.8);
-  --statistics-control: var(--statistics-plate);
-  --statistics-selected: rgba(84, 84, 88, 0.95);
+/* Regular glass carries light and dark itself: light cards stay light grey. */
+html[data-see-through="glass"][data-glass-style="regular"][data-theme="light"]
+  .statistics-window {
+  --card-solid: calc(0.28 + 0.62 * var(--window-ground-solid, 0.5));
+  --statistics-card: rgba(236, 236, 241, var(--card-solid));
+  --statistics-selected: rgba(255, 255, 255, calc(var(--card-solid) + 0.15));
+  --statistics-control: rgba(224, 224, 230, var(--card-solid));
+  --statistics-surface: rgba(248, 248, 250, var(--card-solid));
+  --background: rgba(255, 255, 255, calc(var(--card-solid) + 0.15));
 }
-html[data-see-through="clear"][data-theme="light"] .statistics-window,
-html[data-see-through="painted"][data-theme="light"] .statistics-window {
-  --statistics-plate: rgba(245, 245, 247, 0.85);
-  --statistics-control: var(--statistics-plate);
-  --statistics-selected: #fff;
+/* Every other light see-through ground has nothing of its own to tell light
+   from dark, so the page runs from the light look at no transparency to the
+   dark look at full: the ground, the cards and the controls move smoothly
+   with --see, the transparency. Ink does not fade with them, or it would
+   pass through grey on grey: it stays dark until the ground, which falls
+   from 245 to 40, drops below 118 (where black and white read equally,
+   about 4.6:1), at --see 0.62, then turns to the dark look's in one step.
+   Statistics' own colours read these names (StatsTheme.tsx). */
+html[data-see-through][data-theme="light"]:not([data-glass-style="regular"]) {
+  --see: calc(1 - var(--window-ground-solid, 1));
+  --see-share: calc(var(--see) * 100%);
+  --ink-share: calc(clamp(0, (var(--see) - 0.62) * 1000, 1) * 100%);
+  --background: color-mix(in srgb, #282828 var(--see-share), #f5f5f7);
+  --foreground: color-mix(in srgb, #f5f5f7 var(--ink-share), #1d1d1f);
+  --muted-foreground: color-mix(in srgb, #98989d var(--ink-share), #6e6e73);
+  --muted: color-mix(in srgb, #ffffff14 var(--ink-share), #00000014);
+  --statistics-text: var(--foreground);
+  --statistics-secondary: var(--muted-foreground);
+  --statistics-tertiary: color-mix(in srgb, #6e6e73 var(--ink-share), #8e8e93);
+  --statistics-border: color-mix(
+    in srgb,
+    rgba(255, 255, 255, 0.12) var(--ink-share),
+    rgba(0, 0, 0, 0.06)
+  );
+  --statistics-divider: color-mix(
+    in srgb,
+    rgba(255, 255, 255, 0.1) var(--ink-share),
+    rgba(0, 0, 0, 0.08)
+  );
+  --statistics-track: color-mix(
+    in srgb,
+    rgba(255, 255, 255, 0.12) var(--ink-share),
+    rgba(0, 0, 0, 0.1)
+  );
+  --statistics-segment: color-mix(
+    in srgb,
+    rgba(255, 255, 255, 0.08) var(--ink-share),
+    rgba(0, 0, 0, 0.08)
+  );
+  --statistics-raised: color-mix(in srgb, #282828 var(--ink-share), #f5f5f7);
+}
+html[data-see-through][data-theme="light"]:not([data-glass-style="regular"])
+  .statistics-window {
+  --card-solid: calc(0.3 + 0.55 * var(--window-ground-solid, 0.5));
+  --statistics-card: color-mix(
+    in srgb,
+    rgba(44, 44, 46, var(--card-solid)) var(--see-share),
+    rgba(236, 236, 241, var(--card-solid))
+  );
+  --statistics-control: color-mix(
+    in srgb,
+    rgba(58, 58, 60, var(--card-solid)) var(--see-share),
+    rgba(224, 224, 230, var(--card-solid))
+  );
+  --statistics-surface: color-mix(
+    in srgb,
+    rgba(58, 58, 60, var(--card-solid)) var(--see-share),
+    rgba(248, 248, 250, var(--card-solid))
+  );
+  --statistics-selected: color-mix(
+    in srgb,
+    rgba(255, 255, 255, 0.24) var(--see-share),
+    rgba(255, 255, 255, calc(var(--card-solid) + 0.15))
+  );
+  --background: color-mix(
+    in srgb,
+    #282828 var(--see-share),
+    rgba(255, 255, 255, calc(var(--card-solid) + 0.15))
+  );
 }
 html[data-see-through] .statistics-toolbar [data-slot="tabs-list"] {
-  background: var(--statistics-plate, var(--muted));
+  background: var(--muted);
 }
 .statistics-scroll:focus,
 .session-statistics-native:focus,

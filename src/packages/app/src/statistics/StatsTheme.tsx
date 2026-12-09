@@ -132,15 +132,18 @@ export function themeFor(light: boolean, lang: Language = "en"): StatsTheme {
     ? {
         light,
         language: lang,
-        ground: "#f5f5f7",
-        text: "#1d1d1f",
-        secondary: "#6e6e73",
-        tertiary: "#8e8e93",
+        // A see-through window turns these to the dark look's as its
+        // transparency rises (global.css); a canvas reads them through
+        // `paintable`.
+        ground: "var(--statistics-raised, #f5f5f7)",
+        text: "var(--statistics-text, #1d1d1f)",
+        secondary: "var(--statistics-secondary, #6e6e73)",
+        tertiary: "var(--statistics-tertiary, #8e8e93)",
         card: "#fff",
-        border: "rgba(0,0,0,.06)",
-        divider: "rgba(0,0,0,.08)",
-        track: "rgba(0,0,0,.10)",
-        segment: "rgba(0,0,0,.08)",
+        border: "var(--statistics-border, rgba(0,0,0,.06))",
+        divider: "var(--statistics-divider, rgba(0,0,0,.08))",
+        track: "var(--statistics-track, rgba(0,0,0,.10))",
+        segment: "var(--statistics-segment, rgba(0,0,0,.08))",
         // A see-through window lightens it (global.css).
         selected: "var(--statistics-selected, #fff)",
       }
@@ -156,9 +159,19 @@ export function themeFor(light: boolean, lang: Language = "en"): StatsTheme {
         divider: "rgba(255,255,255,.10)",
         track: "rgba(255,255,255,.12)",
         segment: "rgba(255,255,255,.08)",
-        // A see-through window with no glass lifts it (global.css).
         selected: "var(--statistics-selected, rgba(255,255,255,.24))",
       };
+}
+
+/** `color` as a canvas can take it: a `var(--name, fallback)` is read off
+ * `node`'s computed style, or its fallback when unset. */
+export function paintable(color: string, node: Element | null): string {
+  const match = /^var\((--[\w-]+),\s*(.+)\)$/.exec(color);
+  if (!match) return color;
+  const value = node
+    ? getComputedStyle(node).getPropertyValue(match[1]).trim()
+    : "";
+  return value || match[2].trim();
 }
 
 export function dimensionsLabel(

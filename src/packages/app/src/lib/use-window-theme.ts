@@ -96,11 +96,16 @@ export function useWindowTheme(
         if (stale) return;
         if (ground === "solid") {
           delete root.dataset.seeThrough;
+          delete root.dataset.glassStyle;
           root.style.removeProperty("--window-ground-solid");
         } else {
           // Over glass, or painted, the page lays the ground's colour back
           // on, this solid.
           root.dataset.seeThrough = ground;
+          // Regular glass carries light and dark itself; every other
+          // see-through ground leaves it to the page (global.css).
+          if (ground === "glass") root.dataset.glassStyle = style;
+          else delete root.dataset.glassStyle;
           root.style.setProperty(
             "--window-ground-solid",
             String(1 - transparency),

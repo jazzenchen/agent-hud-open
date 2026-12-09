@@ -8,6 +8,7 @@ import {
   integer,
   modelColor,
   number,
+  paintable,
   useAnimatedNumber,
   type StatsTheme,
 } from "./StatsTheme";
@@ -66,10 +67,10 @@ export const UsageChart = memo(function UsageChart({
         const left = bars[activeHover].leftRatio * width;
         const right = bars[activeHover].rightRatio * width;
         ctx.save();
-        ctx.fillStyle = theme.text;
+        ctx.fillStyle = paintable(theme.text, ctx.canvas);
         ctx.globalAlpha = 0.08;
         ctx.fillRect(left, 0, right - left, height - 1);
-        ctx.fillStyle = theme.secondary;
+        ctx.fillStyle = paintable(theme.secondary, ctx.canvas);
         ctx.globalAlpha = 0.5;
         ctx.fillRect((left + right) / 2, 0, 1, height - 1);
         ctx.restore();
