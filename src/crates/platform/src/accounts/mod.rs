@@ -306,5 +306,19 @@ fn date_ms(value: &str) -> Option<i64> {
         .map(|date| date.timestamp_millis())
 }
 
+/// The pace `provider` reads at: that of the clock of the way it was last
+/// read through (`pace::clock_of_reading`), as the settings name it.
+fn pace_of(
+    paces: &HashMap<String, agents::account::Pace>,
+    provider: &'static str,
+    reading: &AccountReading,
+) -> agents::account::Pace {
+    let clock = agents::account::pace::clock_of_reading(provider, reading);
+    paces
+        .get(clock)
+        .copied()
+        .unwrap_or_else(|| agents::account::pace::default(clock))
+}
+
 #[cfg(test)]
 mod tests;

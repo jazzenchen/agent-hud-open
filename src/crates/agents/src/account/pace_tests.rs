@@ -70,17 +70,15 @@ fn a_setting_names_steps_and_leaves_the_rest_default() {
 }
 
 #[test]
-fn clocks_name_the_ways_that_keep_their_own() {
-    assert_eq!(clocks("claude"), vec!["claude", CLAUDE_DESKTOP]);
-    assert_eq!(
-        clocks("antigravity"),
-        vec!["antigravity", ANTIGRAVITY_USAGE]
-    );
-    assert_eq!(clocks("codex"), vec!["codex"]);
+fn a_reading_is_paced_by_the_clock_of_the_way_that_made_it() {
     assert_eq!(clock_of("antigravity", Some("usage")), ANTIGRAVITY_USAGE);
     assert_eq!(
         clock_of("antigravity", Some("languageServer")),
         "antigravity"
     );
     assert_eq!(clock_of("codex", None), "codex");
+    let mut reading = crate::account::Reading::empty("antigravity");
+    assert_eq!(clock_of_reading("antigravity", &reading), "antigravity");
+    reading.account = Some(json!({"readFrom": {"id": "usage"}}));
+    assert_eq!(clock_of_reading("antigravity", &reading), ANTIGRAVITY_USAGE);
 }

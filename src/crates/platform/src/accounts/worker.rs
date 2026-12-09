@@ -202,12 +202,14 @@ pub(super) fn run(
             if on != route() {
                 continue;
             }
-            // The next reading's spread, within the provider's pace.
-            let pace = state
-                .paces
-                .get(selected.1.id)
-                .copied()
-                .unwrap_or_else(|| agents::account::pace::default(selected.1.id));
+            // The next reading's spread, within the pace of the way it read.
+            let empty = agents::account::Reading::empty(selected.1.id);
+            let read = result
+                .as_ref()
+                .ok()
+                .or(state.entries.get(selected.1.id).map(|entry| &entry.reading))
+                .unwrap_or(&empty);
+            let pace = super::pace_of(&state.paces, selected.1.id, read);
             let spread = agents::account::pace::draw(pace).as_secs();
             settle(
                 &mut state.entries,

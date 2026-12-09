@@ -1,10 +1,10 @@
-/* How often each of one agent's reading clocks reads on its own
- * (`quotaPace`): its own schedule, and the ways that keep one apart (the
- * Claude desktop app's sign-in, Antigravity's agy /usage). Each has a
- * slider from 15 s to an hour, with "only on refresh" at the right, and a
- * switch for the random spread that moves each reading a little later.
- * Core says which clocks the agent has, the pace each reads at and its
- * default (agents `pace`); an agent with none shows nothing. */
+/* How often one agent's quota is read on its own (`quotaPace`): one slider
+ * from 15 s to an hour, with "only on refresh" at the right, and a switch
+ * for the random spread that moves each reading a little later. An agent is
+ * read one way at a time; the slider is that way's clock (its own schedule,
+ * or the Claude desktop app's sign-in, or Antigravity's agy /usage), as
+ * Core names it with its pace and default (agents `pace::clock_of`). An
+ * agent with none shows nothing. */
 import { useEffect, useState } from "react";
 import type {
   NativeMethod,

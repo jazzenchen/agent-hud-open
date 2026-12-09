@@ -39,11 +39,7 @@ const SETTLE_MS: i64 = 5_000;
 /// turn: it reads when the person asks, or a setting or a sign-in forces it.
 pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Duration {
     let provider = facts.id;
-    let pace = state
-        .paces
-        .get(provider)
-        .copied()
-        .unwrap_or_else(|| agent_hud_agents::account::pace::default(provider));
+    let pace = super::pace_of(&state.paces, provider, &entry.reading);
     let forced = state.force.contains(provider);
     let manual = pace.interval().is_none();
     if entry.restored && !(manual && !forced) {

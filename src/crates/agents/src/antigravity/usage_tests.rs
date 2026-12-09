@@ -145,7 +145,7 @@ fn with_a_step_of_its_own_it_runs_on_schedule_at_that_step() {
     read_on(
         &mut host,
         Occasion::Schedule,
-        time() + Duration::minutes(14),
+        time() + Duration::minutes(13),
     );
     assert_eq!(runs(&host), 1);
     read_on(

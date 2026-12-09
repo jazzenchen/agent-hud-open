@@ -8,8 +8,10 @@
 //! (<https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602>).
 //! And any `agy` that starts can disturb one at work (`routes::AGY`). The
 //! person may still give it a step of its own (`pace::ANTIGRAVITY_USAGE`,
-//! owner 2026-12-09), Settings saying why it is off by default; it then
-//! runs at that step, moved by its spread, when its provider is read. In
+//! owner 2026-12-09), Settings saying why it is off by default. While it is
+//! the way Antigravity is read, the provider's schedule follows that step
+//! and its spread (`pace::clock_of_reading`); the command runs at a reading
+//! a whole step after it last ran. In
 //! between, the last reading stands as old as it is. Agent HUD keeps it in
 //! its own folder, so a restart does not run the command again.
 use crate::account::{pace, Host, Occasion, Reading, Unread};
@@ -39,7 +41,6 @@ fn read_at(
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}));
     if host.occasion() == Occasion::Asked || due(&memo, host.pace(pace::ANTIGRAVITY_USAGE), now) {
-        let moved = pace::draw(host.pace(pace::ANTIGRAVITY_USAGE)).as_millis() as i64;
         match super::cli::read(host, executable) {
             Ok(reading) => {
                 memo = json!({
@@ -52,9 +53,8 @@ fn read_at(
             // The last good reading outlives a failed run.
             Err(reason) => memo["failed"] = json!(reason),
         }
-        // When it last ran, failed or not, and how far its next run moves.
+        // When it last ran, failed or not.
         memo["tried"] = json!(now.to_rfc3339());
-        memo["moved"] = json!(moved);
         // Unwritten, the reading is shown until the next scheduled one.
         let _ = host.write_own(FILE, memo.to_string().as_bytes());
     }
@@ -70,8 +70,9 @@ fn read_at(
 }
 
 /// Whether `pace` has the command run again, on its own: never while it
-/// reads only on Refresh; else its step, moved as drawn, after it last ran,
-/// at once where it never has.
+/// reads only on Refresh; else a whole step after it last ran, at once
+/// where it never has, a tenth short of the step. The schedule that reads
+/// it adds the spread.
 fn due(memo: &Value, pace: pace::Pace, now: DateTime<Utc>) -> bool {
     let Some(every) = pace.interval() else {
         return false;
@@ -83,13 +84,9 @@ fn due(memo: &Value, pace: pace::Pace, now: DateTime<Utc>) -> bool {
     else {
         return true;
     };
-    // A spread drawn at a wider step counts no further than this one's.
-    let moved = memo["moved"]
-        .as_i64()
-        .unwrap_or(0)
-        .clamp(0, pace.spread_most().as_millis() as i64);
-    let wait = Duration::milliseconds(every.as_millis() as i64 + moved);
-    now.signed_duration_since(tried) >= wait
+    // A tenth short of it, as the reading that runs it started a moment
+    // before it ran last time.
+    now.signed_duration_since(tried) >= Duration::milliseconds((every * 9 / 10).as_millis() as i64)
 }
 
 /// The reading `memo` keeps, its rows dated when it was read. They are

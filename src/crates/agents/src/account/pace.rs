@@ -4,9 +4,12 @@
 //!
 //! A clock is a provider's own schedule (its id: `claude`, `codex`), or a
 //! way that keeps a pace apart from it (`WAY_CLOCKS`): the Claude desktop
-//! app's sign-in, and Antigravity's `agy /usage`. Each is read every
-//! `Every` step, from 15 s to an hour, or only when the person presses
-//! Refresh (`Manual`). Each defaults to the safest step for it (`default`).
+//! app's sign-in, and Antigravity's `agy /usage`. A provider reads through
+//! one way at a time, so its schedule follows the clock of the way that
+//! read it last (`clock_of_reading`), and Settings shows that one clock
+//! alone (owner, 2026-12-09). Each is read every `Every` step, from 15 s to
+//! an hour, or only when the person presses Refresh (`Manual`). Each
+//! defaults to the safest step for it (`default`).
 //!
 //! The spread moves a reading later, never sooner, by up to a share of the
 //! step that falls as the step grows: a third up to 3 minutes, five minutes
@@ -160,18 +163,6 @@ pub fn paces(setting: &Value) -> HashMap<String, Pace> {
         .collect()
 }
 
-/// The clocks of `provider`: its own, then its ways' that keep their own.
-pub fn clocks(provider: &str) -> Vec<&str> {
-    std::iter::once(provider)
-        .chain(
-            WAY_CLOCKS
-                .iter()
-                .filter(|(_, of, _)| *of == provider)
-                .map(|(clock, _, _)| *clock),
-        )
-        .collect()
-}
-
 /// The clock that read a row: its way's, where that way keeps its own, else
 /// its provider's.
 pub fn clock_of<'a>(provider: &'a str, way: Option<&str>) -> &'a str {
@@ -179,6 +170,18 @@ pub fn clock_of<'a>(provider: &'a str, way: Option<&str>) -> &'a str {
         .iter()
         .find(|(_, of, id)| *of == provider && Some(*id) == way)
         .map_or(provider, |(clock, _, _)| clock)
+}
+
+/// The clock of the way that made `reading`, as its rows say
+/// (`ways::mark`); the provider's own before anything was read.
+pub fn clock_of_reading<'a>(provider: &'a str, reading: &super::Reading) -> &'a str {
+    let way = reading
+        .account
+        .iter()
+        .chain(&reading.quotas)
+        .chain(&reading.billing)
+        .find_map(|row| row["readFrom"]["id"].as_str());
+    clock_of(provider, way)
 }
 
 /// Whether `value` is a valid `quotaPace` setting.

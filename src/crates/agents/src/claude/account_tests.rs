@@ -1174,9 +1174,8 @@ fn without_claude_code_the_token_is_asked_at_most_once_in_its_pace() {
     // The pace over, the usage is asked again; the name is not.
     let mut memo: Value =
         serde_json::from_slice(&host.own.borrow()["claude-desktop-reading.json"]).unwrap();
-    // Each asking is due five minutes on, moved later by up to 90 s.
-    assert!((0..=90_000).contains(&memo["moved"].as_i64().unwrap()));
-    memo["at"] = json!(memo["at"].as_i64().unwrap() - 300_000 - 90_000);
+    // Each asking is due five minutes on.
+    memo["at"] = json!(memo["at"].as_i64().unwrap() - 300_000);
     host.own.borrow_mut().insert(
         "claude-desktop-reading.json".into(),
         memo.to_string().into_bytes(),

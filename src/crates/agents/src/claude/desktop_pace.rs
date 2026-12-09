@@ -3,9 +3,10 @@
 //! The sign-in is another app's, kept for that app's own use, so Agent HUD
 //! asks with it less often than with Claude Code's (owner, 2026-11-22: it
 //! must never look like abuse to Claude's service): by default every five
-//! minutes, moved later by up to a minute and a half drawn anew each time,
-//! whatever the pace the engine reads Claude at. The person may choose
-//! another step for it (`pace::CLAUDE_DESKTOP`), or only on Refresh. Between
+//! minutes at the least. While it is the way Claude is read, Claude's
+//! schedule follows its step and spread (`pace::clock_of_reading`), and an
+//! asking waits a whole step after the last. The person may choose another
+//! step for it (`pace::CLAUDE_DESKTOP`), or only on Refresh. Between
 //! two askings the last answer stands, as old as it is. It is kept in Agent
 //! HUD's own folder, so a restart does not ask sooner. A token the service
 //! refused is never sent again.
@@ -50,9 +51,7 @@ pub(super) fn paced(
         label: memo["read"]["account"]["label"].as_str().map(str::to_owned),
     };
     let result = ask(&mut last);
-    // How far the next asking moves later, within the pace's spread.
-    let moved = pace::draw(pace).as_millis() as i64;
-    let mut next = json!({"at": now, "moved": moved, "user": user, "refused": last.refused});
+    let mut next = json!({"at": now, "user": user, "refused": last.refused});
     match &result {
         Some(Ok(reading)) => {
             next["read"] = json!({"quotas": reading.quotas, "account": reading.account});
@@ -70,21 +69,16 @@ pub(super) fn paced(
     result
 }
 
-/// The answer `memo` keeps, until the next asking is due at `pace`: its
-/// step after the last, moved as drawn. A failed asking waits as long as one
-/// that read. Read only on Refresh, it is kept until the person `asked`, and
+/// The answer `memo` keeps, until the next asking is due at `pace`: a
+/// step after the last, less a tenth. A failed asking waits as long as one that
+/// read. Read only on Refresh, it is kept until the person `asked`, and
 /// a minute at the least.
 fn kept(memo: &Value, now: i64, pace: Pace, asked: bool) -> Option<Result<Reading, Unread>> {
     let at = memo["at"].as_i64()?;
     let due = match pace.interval() {
-        Some(every) => {
-            // A spread drawn at a wider step counts no further than this one's.
-            let moved = memo["moved"]
-                .as_i64()
-                .unwrap_or(0)
-                .clamp(0, pace.spread_most().as_millis() as i64);
-            at + every.as_millis() as i64 + moved
-        }
+        // A tenth short of it, as the reading that asks started a moment
+        // before it asked last time.
+        Some(every) => at + (every * 9 / 10).as_millis() as i64,
         None if asked => at + ASKED_SPACING_MS,
         None => i64::MAX,
     };
