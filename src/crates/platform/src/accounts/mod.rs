@@ -54,6 +54,7 @@ pub(super) struct AccountContext {
     pub children: Arc<Mutex<Vec<Weak<Mutex<Child>>>>>,
     pub cancelled: Arc<AtomicBool>,
     pub copilot_consent: Arc<AtomicBool>,
+    pub grok_bot_consent: Arc<AtomicBool>,
     /// The relay addresses the owner agreed to read (`relays::CONSENT`).
     pub relay_consent: Arc<Mutex<HashSet<String>>>,
     /// How far each agent's quota may be read (`quota_reading::SETTING`).
@@ -202,6 +203,7 @@ impl AccountService {
             children: Arc::new(Mutex::new(Vec::new())),
             cancelled: Arc::new(AtomicBool::new(false)),
             copilot_consent: Arc::new(AtomicBool::new(false)),
+            grok_bot_consent: Arc::new(AtomicBool::new(false)),
             relay_consent: Arc::new(Mutex::new(HashSet::new())),
             quota_levels: Arc::new(Mutex::new(HashMap::new())),
             quota_sources: Arc::new(Mutex::new(HashMap::new())),

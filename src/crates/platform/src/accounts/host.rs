@@ -12,7 +12,10 @@ use std::{
     fs,
     io::{ErrorKind, Read},
     path::{Path, PathBuf},
-    sync::{atomic::Ordering, PoisonError},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        PoisonError,
+    },
     time::{Duration, UNIX_EPOCH},
 };
 
@@ -21,6 +24,25 @@ fn answer<T>(error: std::io::Error) -> Answer<T> {
         ErrorKind::NotFound => Answer::Missing,
         ErrorKind::PermissionDenied => Answer::Denied,
         _ => Answer::Failed,
+    }
+}
+
+impl AccountContext {
+    /// Each consent gates one reader and is shared with reads in flight.
+    pub(super) fn consents(&self) -> [(&'static str, &'static str, &AtomicBool); 2] {
+        use agent_hud_agents::{copilot, grok};
+        [
+            (
+                copilot::account::PROVIDER.id,
+                copilot::account::CONSENT,
+                &self.copilot_consent,
+            ),
+            (
+                grok::account::PROVIDER.id,
+                grok::account::CONSENT,
+                &self.grok_bot_consent,
+            ),
+        ]
     }
 }
 
@@ -152,8 +174,9 @@ impl Host for AccountContext {
                 .unwrap_or_else(PoisonError::into_inner)
                 .contains(relay);
         }
-        setting == agent_hud_agents::copilot::account::CONSENT
-            && self.copilot_consent.load(Ordering::Acquire)
+        self.consents()
+            .into_iter()
+            .any(|(_, key, flag)| setting == key && flag.load(Ordering::Acquire))
     }
     fn occasion(&self) -> agent_hud_agents::account::Occasion {
         self.occasion

@@ -839,6 +839,8 @@
   "Quota unavailable": "額度不可用",
   "Quota used": "已用額度",
   "Range": "範圍",
+  "Use Grok Bot's sign-in": "使用 Grok Bot 的登入資訊",
+  "If Cursor has no matching sign-in, use the macOS Keychain to unlock Grok Bot's access token and check weekly usage at api2.cursor.sh.": "當 Cursor 未登入相同帳號時，使用 macOS 鑰匙圈解密 Grok Bot 的存取權杖，向 api2.cursor.sh 查詢每週用量。",
   "Read GitHub Copilot quota": "讀取 GitHub Copilot 額度",
   "Read GitHub Copilot quota?": "讀取 GitHub Copilot 額度？",
   "Read all agents again": "重新讀取所有 Agent",

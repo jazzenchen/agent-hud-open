@@ -1,8 +1,7 @@
-//! Grok Bot's personal quota: from Cursor's servers when Cursor is signed in
-//! to the Bot's account (`weekly.rs`), else from the cache the Bot keeps
-//! itself. For the cache, when the Bot read it stays the observation time:
-//! reading the file now does not make old data fresh. Its tokens come from
-//! Cursor's servers (`usage.rs`).
+//! Grok Bot's weekly quota uses a matching Cursor sign-in first, then the
+//! Bot's own sign-in if allowed, then its cache. Cached readings retain
+//! their original observation time. Daily tokens still come from Cursor's
+//! servers (`usage.rs`).
 //!
 //! The Bot fills its cache from the same servers, so while they miss an
 //! answer the cache is no newer than the last reading: that failure goes to
@@ -17,6 +16,9 @@ use crate::cursor::account::{sign_in, SignIn};
 use crate::naming::window_names;
 use crate::{iso, l10n::tr, Location, PerOs, Support};
 use serde_json::{json, Value};
+
+/// Separate permission to open the Bot's own sign-in for its weekly quota.
+pub const CONSENT: &str = "useGrokBotSignIn";
 
 /// Grok Bot's desktop cache, where it is known.
 pub const CACHE_LOCATION: Location = Location::app_data(&["Grok Bot"], "sand-client-persistence");
@@ -65,7 +67,11 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     };
     // The account's name, known when Cursor is signed in to it.
     let email = same.and_then(|cursor| cursor.email.as_deref());
-    let quota = match super::weekly::read(host, same, now) {
+    let weekly = match same {
+        Some(cursor) => super::weekly::read(host, cursor, now),
+        None => super::sign_in::read(host, &directory, &slot, now),
+    };
+    let quota = match weekly {
         Ok(Some(usage)) => quota(&usage, &slot, now, email),
         Ok(None) => cached(host, &directory, &slot, now, email),
         Err(why @ Unread::Transient { .. }) => return Err(why),

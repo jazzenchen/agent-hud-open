@@ -839,6 +839,8 @@
   "Quota unavailable": "사용량 한도 사용 불가",
   "Quota used": "사용한 사용량 한도",
   "Range": "범위",
+  "Use Grok Bot's sign-in": "Grok Bot 로그인 정보 사용",
+  "If Cursor has no matching sign-in, use the macOS Keychain to unlock Grok Bot's access token and check weekly usage at api2.cursor.sh.": "Cursor에 같은 계정으로 로그인하지 않은 경우 macOS 키체인으로 Grok Bot 액세스 토큰을 복호화하여 api2.cursor.sh에서 주간 사용량을 확인합니다.",
   "Read GitHub Copilot quota": "GitHub Copilot 사용량 한도 읽기",
   "Read GitHub Copilot quota?": "GitHub Copilot 사용량 한도를 읽겠습니까?",
   "Read all agents again": "모든 에이전트 다시 읽기",

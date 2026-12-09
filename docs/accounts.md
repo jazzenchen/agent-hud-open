@@ -13,7 +13,7 @@ The implementation follows the original Swift account readers:
 | Codex        | Installed Codex, its current home and selected additional homes; each home's newest session logs (`sessions/YYYY/MM/DD`), whose header names the ChatGPT account (`creator_account_id`) | `initialize`, `account/rateLimits/read`, `account/read`, no turn; beside it, the rate limits each account's latest call recorded (`token_count`), as of that call: they stand in when the engine has no sign-in (the Codex desktop app, now the ChatGPT app, signs its engine in with its own ChatGPT session and keeps no `auth.json`), and add an account the engine is not signed in to, named by the client it was used in |
 | Pi / ChatGPT | Existing, unexpired Pi OAuth home                   | Official ChatGPT usage endpoint; no OAuth flow or credential rewrite |
 | Cursor       | Read-only Cursor account SQLite database; a sealed sign-in (`cursor-safe-storage:v1:`) opens with Cursor's "Cursor Safe Storage" keychain item, which macOS asks about once (Electron files it under "Cursor Key", older builds under "Cursor") | Current usage-summary endpoint and billing-cycle reset; for an account merged into SuperGrok (plan `super`), or when the summary is refused, the period Cursor itself shows (`DashboardService/GetCurrentPeriodUsage`): its percentages where it reports them (a merged plan), else the cents spent of each limit (a plan metered in dollars), as Cursor's usage bar works them out; a meter with neither is not shown |
-| Grok Bot     | The Bot's cache (`sand-client-persistence`), and Cursor's sign-in when it is the Bot's account | The Bot's weekly meter (`GetSandUsageStatus`) with Cursor's sign-in to the same account, which also names the account; else the Bot's cache. A server that misses an answer is a passing failure, so the last reading stays rather than an older cache; any other server failure falls back to the cache. Each bot's daily tokens from `GetDailySpendByCategory`, none for a merged account |
+| Grok Bot     | The Bot's cache (`sand-client-persistence`), a matching Cursor sign-in or, with permission on macOS, the Bot's own sign-in | Weekly quota from `GetSandUsageStatus`. A matching Cursor sign-in also supplies the account name and optional period spend. Daily tokens still require Cursor's sign-in and are skipped for a merged account. |
 | DeepSeek     | Harness settings and versioned credential reference; the key Claude Code (`ANTHROPIC_BASE_URL`) or Codex (`[model_providers.*]` `base_url`) sends to `api.deepseek.com`, and the API key of Pi's `deepseek` provider in `auth.json`, or of a Pi provider whose `models.json` `baseUrl` is on that host (Open #64) | Official API balance endpoint and response currency; each client's own key is its own balance, labelled with the clients that send it, and a key Harness shares with them is read once |
 | Kimi, GLM, OpenCode Go | Keys other clients hold: the environment, Claude Code's settings files (as for relays below), OpenCode, Pi, Kimi Code, WorkBuddy | Each plan's own usage endpoint |
 | MiniMax      | Plan keys other clients send to MiniMax's own API: `MINIMAX_CODING_API_KEY`, `MINIMAX_API_KEY`, Pi's `MINIMAX_CN_API_KEY`, Claude Code's `ANTHROPIC_BASE_URL`, Codex's `[model_providers.*]`, OpenCode's and Pi's sign-ins; pay-as-you-go keys (`sk-api-`) are left out | `GET /v1/token_plan/remains` on the key's platform (`www.minimax.io`, or `www.minimax.cn` for China), else the older Coding Plan `/v1/api/openplatform/coding_plan/remains`; a key no client places on a platform is tried on the other when the first refuses it. Each model family's 5-hour and weekly windows; prompts used of the total where the plan counts them; a key with no active plan (status 2062) shows nothing, with a notice, rather than a failed reading |
@@ -85,6 +85,24 @@ from that service's process. External account requests retain normal TLS checks.
 The default native launch reads real accounts. Explicit `--demo` skips the real
 runtime and all account jobs. Closing Settings or opening a second HUD does not
 start another account reader.
+
+## Grok Bot weekly quota
+
+Without a matching Cursor sign-in, the Bot's local reading can expire after a
+day with the app closed. On macOS, turn on **Use Grok Bot's sign-in** in Grok
+Bot's quota settings to check the weekly meter while the Bot is closed. It is
+off by default and only works with quota reading set to **Everything**.
+
+The reader checks the active personal account in `sand-secrets.json` against
+the Bot's account slot. The macOS Keychain may ask to unlock **Grok Bot Safe
+Storage**. The reader uses the existing access token only for
+`GetSandUsageStatus` at `api2.cursor.sh`. It never opens a refresh token,
+renews the session, writes credentials or substitutes Grok CLI usage.
+
+If permission is denied or the token expires, the usual cache rules apply.
+After a Keychain refusal, restart Agent HUD to let macOS ask again. A valid
+cache retains its original observation time. A temporary server failure
+keeps the last reading and respects the server's retry delay.
 
 ## Web sign-in
 

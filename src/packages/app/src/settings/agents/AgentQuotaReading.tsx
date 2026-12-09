@@ -8,7 +8,7 @@ import type {
   Snapshot,
 } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
-import { Menu } from "../SettingsControls";
+import { Menu, ToggleRow } from "../SettingsControls";
 import { Row, Section } from "../SettingsPrimitives";
 import type { Perform } from "./use-perform";
 
@@ -34,6 +34,10 @@ export function AgentQuotaReading({
   if (!reading?.choices.length) return null;
   const levels = snapshot.settings.quotaReading ?? {};
   const value = reading.level;
+  const os =
+    snapshot.connection.platformCapabilities?.os ??
+    snapshot.connection.platform;
+  const useBot = snapshot.settings.useGrokBotSignIn === true;
   const names: Record<QuotaReadingLevel, string> = {
     off: t("Off"),
     official: t("Own app only"),
@@ -68,6 +72,24 @@ export function AgentQuotaReading({
           }
         />
       </Row>
+      {source.id === "grok-bot" && os === "macos" && (
+        <ToggleRow
+          title={t("Use Grok Bot's sign-in")}
+          subtitle={t(
+            "If Cursor has no matching sign-in, use the macOS Keychain to unlock Grok Bot's access token and check weekly usage at api2.cursor.sh.",
+          )}
+          checked={useBot}
+          disabled={pending || (value !== "full" && !useBot)}
+          change={(enabled) =>
+            void perform(() =>
+              action("set_setting", {
+                key: "useGrokBotSignIn",
+                value: enabled,
+              }),
+            )
+          }
+        />
+      )}
     </Section>
   );
 }

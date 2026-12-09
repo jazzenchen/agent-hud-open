@@ -11,15 +11,18 @@ use std::{
 impl AccountService {
     pub fn update_sources(&self, snapshot: &Value) {
         let account_homes = homes::configured(&self.context.home, &snapshot["settings"]);
-        let consent = snapshot["settings"][agent_hud_agents::copilot::account::CONSENT] == true;
-        if self.context.copilot_consent.swap(consent, Ordering::AcqRel) != consent {
+        for (provider, setting, flag) in self.context.consents() {
+            let consent = snapshot["settings"][setting] == true;
+            if flag.swap(consent, Ordering::AcqRel) == consent {
+                continue;
+            }
             let mut state = self
                 .shared
                 .state
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            state.entries.remove("copilot");
-            state.force.insert("copilot".into());
+            state.entries.remove(provider);
+            state.force.insert(provider.into());
         }
         let relays: HashSet<String> = snapshot["settings"][agent_hud_agents::relays::CONSENT]
             .as_array()
