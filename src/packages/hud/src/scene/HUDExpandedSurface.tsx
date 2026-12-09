@@ -27,6 +27,7 @@ export function HUDExpandedSurface({
   surfaceFlare,
   metricsRadius,
   targetSize,
+  notchTarget,
   notchGeometry,
   light,
   fill,
@@ -45,6 +46,7 @@ export function HUDExpandedSurface({
   flared: boolean;
   metricsRadius: number;
   targetSize: { width: number; height: number };
+  notchTarget: HUDRect;
   notchGeometry: ReturnType<typeof useNotchGeometry>;
   fill: string;
   outline: string;
@@ -142,6 +144,12 @@ export function HUDExpandedSurface({
       ).fill
     : fill;
   const fade = lay && glassed ? "280ms ease" : "0ms";
+  const targetHit =
+    config.mode === "notch"
+      ? notchTarget
+      : cardVisible
+        ? frame
+        : { x: frame.x, y: frame.y, width: 0, height: 0 };
 
   return (
     <div
@@ -159,6 +167,10 @@ export function HUDExpandedSurface({
             ref={surface}
             key={config.mode === "notch" ? "notch-shell" : "hud-card"}
             className={`hud-expanded-surface ${detached ? "hud-detached-card" : ""} ${peek ? "hud-peek" : ""}`}
+            data-target-x={targetHit.x}
+            data-target-y={targetHit.y}
+            data-target-width={targetHit.width}
+            data-target-height={targetHit.height}
             initial={
               config.mode === "notch"
                 ? false
