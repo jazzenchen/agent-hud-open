@@ -237,9 +237,9 @@ fn claude_under_each_choice_of_engine() {
     );
 }
 
-/// Codex: the desktop app alone takes a message through its own channel
-/// and never a terminal's Codex; it cannot stop a turn, and says so. The
-/// command line alone never asks the desktop app.
+/// Codex: a message goes into its queue through whichever engine is
+/// chosen, its own copy of Codex; neither engine steers or stops a turn or
+/// takes a model with a message.
 #[test]
 fn codex_under_each_choice_of_engine() {
     let codex = brand::by_id("codex").unwrap();
@@ -252,50 +252,23 @@ fn codex_under_each_choice_of_engine() {
     let smart = chosen_here(&record, &|_| Choice::Smart);
     let ask = |what| message_ask(what, None, false);
     let idle = [Can::Idle];
-    assert_eq!(
-        took(&for_message(codex, &smart, ask(&idle), &|_, _| true)).1,
-        Some(Means::DesktopApp)
-    );
-    assert_eq!(
-        took(&for_message(codex, &cli, ask(&idle), &|_, _| true)),
-        (Some("codex"), Some(Means::Terminal), Reason::First)
-    );
-    // The desktop app, not running: refused, not handed to the terminal.
-    // (A thread it does not have open goes into Codex's queue, which
-    // wakes it in the app: that is the transport's, `delivery::codex`.)
-    let gone = |_: &'static Engine, way: &'static Way| way.means != Means::DesktopApp;
-    let refused = for_message(codex, &desktop, ask(&idle), &gone);
-    assert_eq!(took(&refused), (None, None, Reason::NothingReady));
-    assert!(refused
-        .words()
-        .starts_with("Only the desktop app is chosen"));
-    // Smart, in the same state, falls back to a terminal.
-    assert_eq!(
-        took(&for_message(codex, &smart, ask(&idle), &gone)),
-        (Some("codex"), Some(Means::Terminal), Reason::FellBack)
-    );
-    // A thread of the other engine: reached through the chosen engine's
-    // own way (the app's channel, a terminal's Codex), never a shared one.
-    let of = |engine| message_ask(&[Can::Idle], Some(engine), false);
-    assert_eq!(
-        took(&for_message(codex, &desktop, of("codex"), &|_, _| true)).1,
-        Some(Means::DesktopApp)
-    );
-    assert_eq!(
-        took(&for_message(codex, &cli, of("codex-desktop"), &|_, _| true)).1,
-        Some(Means::Terminal)
-    );
+    for (here, engine) in [
+        (&smart, "codex-desktop"),
+        (&desktop, "codex-desktop"),
+        (&cli, "codex"),
+    ] {
+        let (by, means, _) = took(&for_message(codex, here, ask(&idle), &|_, _| true));
+        assert_eq!((by, means), (Some(engine), Some(Means::Queue)));
+        for can in [[Can::Steer], [Can::Stop], [Can::Model]] {
+            let refused = for_message(codex, here, message_ask(&can, None, false), &|_, _| true);
+            assert_eq!(took(&refused).1, None, "{can:?}");
+        }
+    }
     let answer = for_answer(codex, &cli, Some("codex-desktop"), false);
     assert_eq!(
         answer.reason,
         Reason::NotChosen,
         "only the hooks both share answer"
-    );
-    let stop = for_message(codex, &desktop, ask(&[Can::Stop]), &|_, _| true);
-    assert_eq!(took(&stop), (None, None, Reason::ChosenCannot));
-    assert_eq!(
-        took(&for_message(codex, &cli, ask(&[Can::Stop]), &|_, _| true)).1,
-        Some(Means::Terminal)
     );
 }
 
@@ -413,60 +386,39 @@ fn a_saved_choice_is_read_and_shown_in_the_row() {
     assert!(pi.engine_choices.is_empty());
 }
 
-/// Codex's desktop channel where the installed app no longer opens it
-/// (ChatGPT.app 158): the card passes it over as not offered. Smart goes
-/// the command line's way; the desktop app alone says the version lacks it.
+/// A Codex command line older than its queue needs (`QUEUE_FROM`): the
+/// card passes its way over as not offered. Smart goes the desktop app's
+/// way; the command line alone says the version lacks it.
 #[test]
-fn a_way_the_installed_app_does_not_offer_is_passed_over_as_such() {
+fn a_way_the_installed_version_does_not_offer_is_passed_over_as_such() {
     let record = [
         found("codex-desktop", Kind::Desktop),
         found("codex", Kind::Cli),
     ];
-    let no_channel =
-        |_: &'static brand::Engine, way: &'static brand::Way| way.means != Means::DesktopApp;
-    let ability = |rows: &[rows::Row], can: Can, engine: Option<&str>| {
+    let too_old = |engine: &'static brand::Engine, way: &'static brand::Way| {
+        engine.id != "codex" || way.means != Means::Queue
+    };
+    let ability = |rows: &[rows::Row]| {
         let row = rows.iter().find(|row| row.id == "codex").unwrap();
         let one = row
             .abilities
             .iter()
-            .find(|one| one.can == can && one.engine == engine);
+            .find(|one| one.can == Can::Start && one.engine.is_none());
         one.unwrap().receipt.clone()
     };
-    let smart = rows::rows(&here(&record), &no_channel);
-    let start = ability(&smart, Can::Start, None);
-    assert_ne!(start.means, Some(Means::DesktopApp));
-    assert!(start.passed.iter().any(|one| one.why == State::Unoffered));
-    let desktop = rows::rows(
-        &chosen_here(&record, &|brand| {
-            if brand.id == "codex" {
-                Choice::Desktop
-            } else {
-                Choice::Smart
-            }
-        }),
-        &no_channel,
-    );
-    for can in [Can::Start, Can::Steer] {
-        let receipt = ability(
-            &desktop,
-            can,
-            if can == Can::Start {
-                None
-            } else {
-                Some("codex-desktop")
-            },
-        );
-        assert_eq!(
-            (receipt.means, receipt.reason),
-            (None, Reason::Unoffered),
-            "{can:?}"
-        );
-        assert!(receipt.words.contains("installed version"));
-    }
-    // Where the app answers, it is the first way again.
-    let answers = rows::rows(&here(&record), &|_, _| true);
-    assert_eq!(
-        ability(&answers, Can::Start, None).means,
-        Some(Means::DesktopApp)
-    );
+    let smart = ability(&rows::rows(&here(&record), &too_old));
+    assert_eq!(smart.means, Some(Means::Queue));
+    let cli = chosen_here(&record, &|brand| {
+        if brand.id == "codex" {
+            Choice::Cli
+        } else {
+            Choice::Smart
+        }
+    });
+    let receipt = ability(&rows::rows(&cli, &too_old));
+    assert_eq!((receipt.means, receipt.reason), (None, Reason::Unoffered));
+    assert!(receipt.words.contains("installed version"));
+    // Where its version offers it, the command line starts through it.
+    let receipt = ability(&rows::rows(&cli, &|_, _| true));
+    assert_eq!(receipt.means, Some(Means::Queue));
 }

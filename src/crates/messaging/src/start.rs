@@ -182,7 +182,6 @@ impl Messaging {
             message,
             text: text.to_owned(),
             surface: caller.surface(),
-            steer: false,
             language,
             settles: None,
             plane: Some((sender, newcomer, from_left)),

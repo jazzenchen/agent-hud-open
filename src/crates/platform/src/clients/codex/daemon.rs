@@ -35,19 +35,17 @@ fn daemon_socket_path(home: &Path, env: &HashMap<String, String>) -> Option<Path
 }
 
 fn daemon_tui_port(thread_id: &str, socket_path: &Path) -> Option<u16> {
-    let socket = super::super::desktop_io::LocalSocket::connect(
-        socket_path,
-        std::time::Duration::from_secs(3),
-    )
-    .ok()?;
+    let socket =
+        super::local_socket::LocalSocket::connect(socket_path, std::time::Duration::from_secs(3))
+            .ok()?;
     let (mut ws, _) = tungstenite::client("ws://localhost/", socket).ok()?;
-    let send_json = |ws: &mut tungstenite::WebSocket<super::super::desktop_io::LocalSocket>,
+    let send_json = |ws: &mut tungstenite::WebSocket<super::local_socket::LocalSocket>,
                      value: Value|
      -> Option<()> {
         ws.send(tungstenite::Message::Text(value.to_string().into()))
             .ok()
     };
-    let recv_reply = |ws: &mut tungstenite::WebSocket<super::super::desktop_io::LocalSocket>,
+    let recv_reply = |ws: &mut tungstenite::WebSocket<super::local_socket::LocalSocket>,
                       id: i64|
      -> Option<Value> {
         for _ in 0..64 {

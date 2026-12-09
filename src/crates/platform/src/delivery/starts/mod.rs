@@ -73,8 +73,8 @@ pub struct StartConfig {
     pub environment: BTreeMap<String, String>,
 }
 impl StartConfig {
-    /// How a message reaches Codex's queue when no shared daemon runs: a
-    /// Codex looked for at each use, the apps' own copies first
+    /// The Codex a message goes through (`codex::hand`): a Codex looked for
+    /// at each use, the apps' own copies first
     /// (`QueueRoute::programs`), in the environment it starts sessions in.
     /// None when no Codex is here now.
     pub fn codex_queue(&self) -> Option<QueueRoute> {

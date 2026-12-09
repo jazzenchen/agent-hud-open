@@ -327,7 +327,6 @@ impl Messaging {
             message,
             text: text.to_owned(),
             surface: caller.surface(),
-            steer,
             language,
             settles,
             plane: Some((sender, recipient, from_left)),

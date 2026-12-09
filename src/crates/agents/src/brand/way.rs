@@ -49,12 +49,6 @@ pub enum Means {
     Plugin,
     /// Agent HUD's observer in the client, and its mailbox.
     Observer,
-    /// The desktop app's own local channel (Codex's owner socket or pipe).
-    DesktopApp,
-    /// The command line's shared daemon (Codex, macOS and Linux).
-    Daemon,
-    /// A command line in a terminal that has the session loaded (Codex).
-    Terminal,
     /// The client's own queue, through a short-lived server of its program.
     Queue,
     /// Kimi Code's KAP server.
@@ -75,9 +69,6 @@ impl Means {
             Self::Hooks => "hooks",
             Self::Plugin => "plugin",
             Self::Observer => "observer",
-            Self::DesktopApp => "desktopApp",
-            Self::Daemon => "daemon",
-            Self::Terminal => "terminal",
             Self::Queue => "queue",
             Self::Kap => "kap",
             Self::Acp => "acp",

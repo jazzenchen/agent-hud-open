@@ -1,8 +1,9 @@
-//! Which Codex queues a message when no shared daemon runs: the apps' own
-//! copies before the person's, and the next copy when one has no queue
-//! (agent-hud-open#248).
+//! A message into Codex's queue through a short-lived app-server: which
+//! copy queues it (the apps' own before the person's, the next copy when
+//! one has no queue, agent-hud-open#248), and who is told to run it.
 use super::*;
 use crate::installs::{Program, Programs, Source};
+use serde_json::Value;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
@@ -97,9 +98,128 @@ fn a_codex_without_a_queue_gives_way_to_the_next_copy() {
     assert_eq!(queue(&[old.clone(), new]), Ok(()));
     assert_eq!(fs::read_to_string(&log).unwrap(), "old\nnew\n");
 
-    // Only copies without a queue: the refusal says Codex is too old.
+    // Only copies without a queue: the refusal says Codex is too old, and
+    // which version it needs.
     match queue(&[old]) {
-        Err(Failure::Unsupported(reason)) => assert!(reason.contains("too old"), "{reason}"),
+        Err(Failure::Unsupported(reason)) => {
+            assert!(reason.contains("too old"), "{reason}");
+            assert!(
+                reason.contains(agent_hud_agents::codex::brand::QUEUE_FROM),
+                "{reason}"
+            );
+        }
         other => panic!("{other:?}"),
     }
+}
+
+/// A stand-in `codex app-server` that queues every `thread/queue/add` and
+/// logs each message it is sent, with the `CODEX_HOME` it runs in.
+fn queueing_codex(dir: &Path, log: &Path) -> PathBuf {
+    let script = dir.join("codex");
+    fs::write(
+        &script,
+        format!(
+            r#"#!/usr/bin/env python3
+import json, os, sys
+assert sys.argv[1:4] == ["app-server", "--listen", "stdio://"], sys.argv
+log = open({log:?}, "a")
+for line in sys.stdin:
+    message = json.loads(line)
+    log.write(json.dumps({{"message": message, "home": os.environ.get("CODEX_HOME")}}) + "\n")
+    log.flush()
+    if "id" not in message:
+        continue
+    if message["method"] == "thread/queue/add":
+        reply = {{"result": {{"queuedSubmission": {{"id": "q1"}}}}}}
+    else:
+        reply = {{"result": {{}}}}
+    reply["id"] = message["id"]
+    print(json.dumps(reply), flush=True)
+"#,
+            log = log.to_string_lossy(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    script
+}
+
+fn queued(log: &Path) -> Vec<Value> {
+    fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|line| line["message"]["method"] == "thread/queue/add")
+        .collect()
+}
+
+/// A message goes into Codex's queue through a short-lived app-server, in
+/// Codex's data folder, with Agent HUD's id for it. With the desktop app
+/// here and nothing holding the thread, the app is asked to open it; a
+/// thread some Codex holds is left to that Codex. Without the app, a thread
+/// some Codex holds is queued too, never run in `codex exec`.
+#[test]
+fn a_message_goes_into_codex_queue_and_the_app_is_woken_where_nobody_holds_it() {
+    use crate::delivery::fixtures::FakeClaude;
+    let temp = tempfile::tempdir().unwrap();
+    let bin = temp.path().join("bin");
+    fs::create_dir_all(&bin).unwrap(); // plain directory
+    let log = bin.join("calls.log");
+    let applications = temp.path().join("Applications");
+    fs::create_dir_all(applications.join("ChatGPT.app")).unwrap(); // plain directory
+    let route = |app: bool| QueueRoute {
+        executable: Some(queueing_codex(&bin, &log)),
+        environment: [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into(),
+        applications: if app {
+            vec![applications.clone()]
+        } else {
+            vec![temp.path().join("none")]
+        },
+    };
+    let data = temp.path().join("data");
+    let send = |route: &QueueRoute, runner: &FakeClaude| {
+        codex::deliver(
+            runner,
+            &data,
+            &target(Provider::Codex),
+            &request(Provider::Codex),
+            Duration::from_secs(10),
+            Some(route),
+        )
+        .unwrap()
+    };
+
+    let runner = FakeClaude::new(temp.path().join("claude"));
+    let receipt = send(&route(true), &runner);
+    assert_eq!(receipt.state, DeliveryState::Queued);
+    assert_eq!(
+        receipt.reason.as_deref(),
+        Some("Woke the thread in the Codex app")
+    );
+    assert_eq!(runner.opened(), [format!("codex://threads/wake/{THREAD}")]);
+    let added = queued(&log);
+    assert_eq!(added.len(), 1);
+    assert_eq!(added[0]["home"], data.to_string_lossy().as_ref());
+    assert_eq!(
+        added[0]["message"]["params"],
+        json!({"threadId":THREAD,"clientUserMessageId":format!("agent-hud:{REQUEST}"),"input":[{"type":"text","text":"fixture prompt only","text_elements":[]}]})
+    );
+
+    // Some Codex holds the thread: it runs the queue, with or without the app.
+    let locks = data.join("thread-writer-locks");
+    fs::create_dir_all(&locks).unwrap(); // plain directory
+    let lock = fs::File::create(locks.join(format!("{THREAD}.lock"))).unwrap();
+    lock.lock().unwrap();
+    for app in [true, false] {
+        let runner = FakeClaude::new(temp.path().join("claude"));
+        let receipt = send(&route(app), &runner);
+        assert_eq!(
+            (receipt.state, receipt.reason),
+            (DeliveryState::Queued, None)
+        );
+        assert!(runner.opened().is_empty());
+        assert!(runner.launches().is_empty(), "never codex exec");
+    }
+    assert_eq!(queued(&log).len(), 3);
+    lock.unlock().unwrap();
 }

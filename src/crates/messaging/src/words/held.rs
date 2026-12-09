@@ -77,11 +77,6 @@ pub fn held_because(language: Language, reason: String) -> String {
             language,
             "It was meant for a turn in progress, and none was running.",
         )
-    } else if reason == super::steer_codex_unanswered(language) {
-        tr_in(
-            language,
-            "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.",
-        )
     } else {
         reason
     }
@@ -94,8 +89,6 @@ pub fn held_code(language: Language, reason: Option<&str>) -> Option<&'static st
     let reason = reason?;
     if reason == super::no_turn_to_steer(language) {
         Some(shown::NO_TURN)
-    } else if reason == super::steer_codex_unanswered(language) {
-        Some(shown::NO_STEER)
     } else if pinned(language, reason) {
         Some(shown::NOT_CHOSEN)
     } else {

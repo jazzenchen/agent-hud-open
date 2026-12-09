@@ -87,7 +87,7 @@ impl Messaging {
                 let mode = kind.and_then(|kind| self.clients.permission_mode(kind, id));
                 let modes = kind
                     .filter(|kind| self.clients.message_choices(*kind, id, By::Here).permission)
-                    .map(|kind| self.starts.permission_levels(kind, false))
+                    .map(|kind| self.starts.permission_levels(kind))
                     .unwrap_or_default();
                 Some(json!({
                     "id": id,

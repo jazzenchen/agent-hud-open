@@ -69,7 +69,6 @@ impl Messaging {
                 request,
                 fallback: None,
             },
-            steer,
             language,
             settles: None,
             plane: Some((bubble, to, true)),

@@ -202,7 +202,6 @@ impl Messaging {
                 agent_hud_core::naming::surfaces::Category::Desktop,
                 agent_hud_core::naming::surfaces::AGENT_HUD,
             ),
-            steer: false,
             language,
             settles: None,
             plane: None,

@@ -59,11 +59,11 @@ impl SessionStarts {
             StartApp::Cli
         });
         if request.permission.is_none() {
-            request.permission = self.default_level(request.provider, desktop);
+            request.permission = self.default_level(request.provider);
         }
         if let Some(level) = request.permission.as_deref() {
             if !self
-                .permission_levels(request.provider, desktop)
+                .permission_levels(request.provider)
                 .iter()
                 .any(|offered| offered.id == level)
             {
@@ -78,7 +78,7 @@ impl SessionStarts {
             && !self.model_at_start_in(Provider::Codex, desktop)
         {
             return Err(Failure::Unsupported(
-                "Codex Desktop runs a new thread's first message in its own model and reasoning effort".into(),
+                "A new Codex thread runs its first message in the model and thinking level of the Codex that takes it from the queue".into(),
             ));
         }
         if request.provider == Provider::Claude

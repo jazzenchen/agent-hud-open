@@ -15,21 +15,9 @@ mod session_limits;
 pub mod transcript;
 mod usage;
 
+use crate::Agent;
 use crate::Discovery;
-use crate::{Agent, Carries, Channel, PerOs, Support};
 use crate::{Location, Source};
-
-/// The Codex desktop app's IPC: the approvals and questions it waits on, and
-/// the answers to them. Platform runs it in `platform/src/clients/codex/`.
-pub static DESKTOP: Channel = Channel {
-    name: "Codex desktop app IPC",
-    carries: &[Carries::Requests],
-    support: PerOs {
-        macos: Support::Verified(()),
-        windows: Support::Unverified(()),
-        linux: Support::Unverified(()),
-    },
-};
 
 static SOURCES: [Source; 3] = [
     Source {
@@ -64,7 +52,7 @@ pub static AGENT: Agent = Agent {
     sessions: true,
     hooks: Some(&hooks::HOOKS),
     observer: None,
-    channel: Some(&DESKTOP),
+    channel: None,
     program: Some(process::PROGRAM),
     replies: None,
     acp: None,

@@ -153,7 +153,6 @@ impl Messaging {
                 surface: Surface::new(Category::Mcp, &message.from.client),
                 message: message.clone(),
                 text: String::new(),
-                steer: false,
                 language,
                 settles: None,
                 plane: None,

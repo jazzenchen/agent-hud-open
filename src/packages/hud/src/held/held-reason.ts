@@ -19,7 +19,6 @@ export const HELD_CODES = [
   "passLimit",
   "hookFailed",
   "noTurn",
-  "noSteer",
   "queued",
   "taken",
   "notSent",
@@ -78,10 +77,6 @@ export function heldReason(code: string, client: string, t: Translate): string {
       );
     case "noTurn":
       return t("It was meant for a turn in progress, and none was running.");
-    case "noSteer":
-      return t(
-        "It was meant for a turn in progress, and nothing open for this Codex session takes a steer.",
-      );
     case "queued":
       return t(
         "It is in the session's queue and goes in when the session can take it.",

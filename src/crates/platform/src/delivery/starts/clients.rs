@@ -1,5 +1,6 @@
 //! How each client starts a session: Claude Code as a background job, Codex
-//! as a new thread with its first message queued, Antigravity as a cascade
+//! as a new thread whose first message goes the way any message does
+//! (`codex::hand`), Antigravity as a cascade
 //! on its language server or, while that is closed, as a headless run of its
 //! command line (`antigravity_cli`), DeepSeek Harness
 //! through Agent HUD's plugin in a running Harness host. And the models each
@@ -81,23 +82,6 @@ impl SessionStarts {
         project: Option<&str>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
-        let desktop = request.app == Some(StartApp::Desktop);
-        if request.model.is_some() && !self.model_at_start_in(Provider::Codex, desktop) {
-            return Err(Failure::Unsupported(
-                "Codex's desktop app runs a new thread's first message in its own model".into(),
-            ));
-        }
-        if !desktop {
-            if let Some(started) = codex::start_in_daemon(
-                &self.config.codex_data,
-                folder,
-                request,
-                &message_id,
-                Duration::from_secs(20),
-            ) {
-                return started;
-            }
-        }
         let executable = self
             .config
             .codex()
@@ -134,19 +118,22 @@ impl SessionStarts {
                 server.mutation(method, params)
             })?;
             server.finish();
-            codex::queue_created(
-                &self
-                    .config
-                    .codex_queue()
-                    .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?,
+            let mut route = self
+                .config
+                .codex_queue()
+                .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
+            if let Some(folders) = &self.applications {
+                route.applications = folders.clone();
+            }
+            codex::hand(
+                &*self.runner,
+                &route,
                 &self.config.codex_data,
                 &id,
                 &request.text,
                 &message_id,
                 Duration::from_secs(20),
-            )?;
-            self.runner.open(&format!("codex://threads/wake/{id}"))?;
-            Ok(())
+            )
         })();
         Ok(StartReceipt {
             provider: Provider::Codex,
@@ -159,7 +146,11 @@ impl SessionStarts {
                 "uncertain"
             }
             .into(),
-            reason: result.err().map(|error: Failure| error.to_string()),
+            reason: match result {
+                Ok(codex::Handed::Queued(reason)) => reason,
+                Ok(codex::Handed::Running) => None,
+                Err(error) => Some(error.to_string()),
+            },
             job_id: None,
             handoff_pending: false,
             permission: None,
@@ -283,9 +274,8 @@ impl SessionStarts {
 
 impl SessionStarts {
     /// Whether a new session of `provider` can start in a named model here.
-    /// Codex's desktop app runs a new thread's first message (from Codex's
-    /// queue) in the model chosen in the app; only the shared command-line
-    /// daemon runs it in the model the thread was started with. Claude
+    /// Codex runs a new thread's first message in the model of whichever
+    /// Codex takes it from the queue, so none is named. Claude
     /// Code's background job runs the first turn in it, but the desktop app
     /// then takes the session in (`handoff`) and runs every later turn in
     /// the model chosen in the app.

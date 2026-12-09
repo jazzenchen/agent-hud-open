@@ -2,8 +2,8 @@
 //! a sender never waits on a recipient that finished without answering.
 //! Twice at most for each message, and neither is a pass of its own:
 //! - while the message's own turn still runs `RUNNING_CHECK_MS` after it was
-//!   sent, a short check steered into that turn (Codex and DeepSeek Harness,
-//!   the clients that take a steer), saying the sender waits for a reply;
+//!   sent, a short check steered into that turn (the clients that take a
+//!   steer, `Abilities::steer`), saying the sender waits for a reply;
 //! - a minute after its own turn ended with no reply, a follow-up queued as
 //!   the recipient's next turn, asking for that reply now. Only while that
 //!   end is recent (`FOLLOW_UP_LATEST_MS`): one that ended longer ago, as
@@ -115,9 +115,8 @@ impl Messaging {
     }
 
     /// Whether the recipient takes a steer now, as `list_sessions` says
-    /// (`steerable`: a Codex app that no longer answers on its socket takes
-    /// none, #178), and is running the message's own turn, not waiting on an
-    /// approval or a question.
+    /// (`steerable`), and is running the message's own turn, not waiting on
+    /// an approval or a question.
     fn own_turn_runs(&self, host: &Host<'_>, message: &Message) -> bool {
         let Some(session) = find_in(host.snapshot, &message.to.client, &message.to.session_id)
         else {
@@ -223,7 +222,6 @@ impl Messaging {
                 agent_hud_core::naming::surfaces::Category::Mcp,
                 &message.from.client,
             ),
-            steer,
             language,
             settles: None,
             plane: None,

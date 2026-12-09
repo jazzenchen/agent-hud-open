@@ -1,12 +1,14 @@
 //! Codex as a brand: the desktop app and the command line, which keep one
 //! store of threads.
 //!
-//! A message tries the ways in this order, and only a way proven absent
-//! before anything was written lets the next one have it (platform's
-//! `delivery::codex`): the desktop app's own channel for a thread it has
-//! open, a Codex in a terminal that has the thread loaded, then Codex's own
-//! queue, through the shared daemon or a short-lived `codex app-server`.
-//! It is not driven over ACP (owner, 2026-12-05).
+//! A message goes one way: into Codex's queue (`thread/queue/add`, through
+//! a short-lived `codex app-server`), a store every Codex on the computer
+//! shares. Whichever Codex holds the thread, the desktop app, a terminal's
+//! Codex or another app's, runs it as a new turn once the thread is idle.
+//! On a computer without the desktop app, a thread nothing holds runs it
+//! in `codex exec resume` instead (platform's `delivery::codex`). Nothing
+//! steers or stops a Codex turn from Agent HUD, and a message names no
+//! model or settings. It is not driven over ACP (owner, 2026-12-05).
 //!
 //! OpenAI's app-server document says local and open-source apps may keep
 //! using the app-server with the person's sign-in, and that commercial or
@@ -16,31 +18,23 @@
 //! messages other agents send is not settled (read 2026-11-30,
 //! docs/proposals/agent-message-policies.md): those have a switch of
 //! Codex's own.
-use crate::brand::{
-    Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
-};
+use crate::brand::{Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way};
 use crate::l10n::tr;
 use crate::Discovery;
 
-/// The desktop app's own channel, for a thread it has open: its owner
-/// socket (a pipe on Windows) takes a message, a start and, where the app
-/// takes one, a steer; its IPC the answers to its requests. It stops no
-/// turn. For a thread it does not have open, Codex's queue wakes the thread
-/// in the app (platform's `delivery::codex`), which is also how the desktop
-/// app alone, where the person chose it, reaches such a thread.
-static DESKTOP_APP: Way = Way::new(Means::DesktopApp, &[TurnEnd, Idle, Start, Steer, Answer]);
-/// A Codex in a terminal that has the thread loaded: the only one that
-/// takes a model with a message, and that stops a turn.
-static TERMINAL: Way =
-    Way::new(Means::Terminal, &[TurnEnd, Idle, Start, Steer, Stop, Model]).on(POSIX);
-/// The shared CLI daemon: Codex's queue, and a new thread in the model
-/// named for it, with the approval policy and sandbox it is given.
-static DAEMON: Way = Way::new(Means::Daemon, &[TurnEnd, Idle, Start, StartModel])
-    .on(POSIX)
+/// The oldest Codex that runs what another process queued for a thread it
+/// holds: from 0.149.0 every app-server holding threads looks at the shared
+/// queue every 10 s and runs what waits there. 0.148 takes
+/// `thread/queue/add` but never looks again; older ones have no queue.
+pub const QUEUE_FROM: &str = "0.149.0";
+/// Codex's queue, written by the copy of Codex the desktop app carries,
+/// which is always new enough; the app runs it. A new thread starts with
+/// the approval policy and sandbox its permission level names.
+static APP_QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start]).asks(Asks::Told);
+/// Codex's queue, written by the person's own Codex.
+static QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start])
+    .from_version(QUEUE_FROM)
     .asks(Asks::Told);
-/// Codex's queue through a short-lived `codex app-server`, when nothing
-/// else answers.
-static QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start]);
 /// Its hooks: permission requests, and what a session is doing.
 static HOOKS: Way = Way::new(Means::Hooks, &[Answer, Status]);
 /// The rollouts both engines write.
@@ -81,7 +75,7 @@ pub static BRAND: Brand = Brand {
             id: crate::split::CODEX_DESKTOP,
             name: "Codex Desktop",
             found: &DESKTOP_FOUND,
-            ways: &[&DESKTOP_APP, &HOOKS, &FILES],
+            ways: &[&APP_QUEUE, &HOOKS, &FILES],
             fittings: FITTINGS,
         },
         Engine {
@@ -89,7 +83,7 @@ pub static BRAND: Brand = Brand {
             id: "codex",
             name: "Codex CLI",
             found: &CLI_FOUND,
-            ways: &[&TERMINAL, &DAEMON, &QUEUE, &HOOKS, &FILES],
+            ways: &[&QUEUE, &HOOKS, &FILES],
             fittings: FITTINGS,
         },
     ],

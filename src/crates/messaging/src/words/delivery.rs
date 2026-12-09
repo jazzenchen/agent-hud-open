@@ -29,17 +29,14 @@ pub fn codex_wakes(language: Language) -> String {
         "Agent HUD opens the thread in the Codex app to deliver it.",
     )
 }
-pub fn codex_waits(language: Language) -> String {
+pub fn codex_runs(language: Language) -> String {
     tr_in(
         language,
-        "Codex keeps it queued until a Codex app or command line opens this thread.",
+        "No Codex has this thread open; Agent HUD runs the message in Codex's command line in the background.",
     )
 }
 pub fn codex_no_command(language: Language) -> String {
-    tr_in(
-        language,
-        "No Codex command line was found to queue the message through.",
-    )
+    tr_in(language, "No Codex was found to queue the message through.")
 }
 pub fn antigravity_waits(language: Language) -> String {
     tr_in(

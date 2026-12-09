@@ -82,9 +82,6 @@ pub(crate) struct Held {
 pub mod shown {
     /// It was meant for a turn in progress, and none was running.
     pub const NO_TURN: &str = "noTurn";
-    /// It was meant for a turn in progress, and nothing open for that Codex
-    /// session takes one.
-    pub const NO_STEER: &str = "noSteer";
     /// It is in its session's queue, which takes nothing now.
     pub const QUEUED: &str = "queued";
     /// The session had already taken it when the person cancelled it.
@@ -204,7 +201,6 @@ mod tests {
         let hud = include_str!("../../../../packages/hud/src/held/held-reason.ts");
         let codes = [
             super::shown::NO_TURN,
-            super::shown::NO_STEER,
             super::shown::NOT_CHOSEN,
             super::shown::QUEUED,
             super::shown::TAKEN,

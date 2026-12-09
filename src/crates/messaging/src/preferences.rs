@@ -69,7 +69,7 @@ impl Replies {
 }
 
 /// "Steer into a turn in progress": when an agent's message goes into a
-/// Codex or DeepSeek Harness turn that is running, rather than waiting for it
+/// DeepSeek Harness or Antigravity turn that is running, rather than waiting for it
 /// to end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Steering {

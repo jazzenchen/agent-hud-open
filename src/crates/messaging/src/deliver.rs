@@ -61,7 +61,6 @@ pub struct Pending {
     /// wake, whose message has its record already).
     pub(crate) text: String,
     pub(crate) surface: Surface,
-    pub(crate) steer: bool,
     pub(crate) language: Language,
     /// A reply that went back to its parent's sender settles the parent.
     pub(crate) settles: Option<String>,
@@ -237,7 +236,6 @@ impl Messaging {
         let Pending {
             mut message,
             text,
-            steer,
             language,
             settles,
             plane,
@@ -261,12 +259,12 @@ impl Messaging {
                     .ok()
                     .filter(|r| r.state == DeliveryState::Steered)
                     .and_then(|r| r.turn_id.clone());
-                send_outcome(receipt, steer, &message.to.client, language)
+                send_outcome(receipt, language)
             }
             Delivered::Queued(receipt, request_id, fingerprint) => {
                 message.request_id = request_id.clone();
                 message.fingerprint = fingerprint.clone();
-                send_outcome(receipt, false, &message.to.client, language)
+                send_outcome(receipt, language)
             }
             Delivered::Started(receipt) => match receipt {
                 Ok(receipt) => {
@@ -277,9 +275,9 @@ impl Messaging {
                         _ => "refused",
                     };
                     let reason = receipt.reason.as_deref();
-                    (state, reason.map(|reason| start_reason(reason, language)))
+                    (state, reason.map(plain))
                 }
-                Err(error) => ("refused", Some(start_reason(error, language))),
+                Err(error) => ("refused", Some(plain(error))),
             },
         };
         message.state = state.into();

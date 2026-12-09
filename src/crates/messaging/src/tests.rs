@@ -40,12 +40,9 @@ fn compressed(session: &str) -> bool {
     session.starts_with("deepseek:")
 }
 
-/// A Codex that queues what it is given and remembers it. A steer goes into
-/// its turn in progress, unless it has none (`.1`, idle): then nothing goes in.
-/// With `.2`, nothing that takes a steer answers, as with the current
-/// desktop app (#178).
+/// A Codex that queues what it is given and remembers it.
 #[derive(Default)]
-struct Codex(Mutex<Vec<SendRequest>>, AtomicBool, AtomicBool);
+struct Codex(Mutex<Vec<SendRequest>>);
 impl CodexTransport for Codex {
     fn deliver(
         &self,
@@ -55,18 +52,9 @@ impl CodexTransport for Codex {
         _timeout: Duration,
     ) -> delivery::Result<Receipt> {
         self.0.lock().unwrap().push(request.clone());
-        let steer = request.operation == Operation::Steer;
-        if steer && self.2.load(AtomicOrdering::SeqCst) {
-            return Err(delivery::Failure::Unavailable("Native owner socket".into()));
-        }
         // An app that does not answer in time may have taken it.
         if request.text.contains("a slow app") {
             return Err(delivery::Failure::TimedOut);
-        }
-        if steer && self.1.load(AtomicOrdering::SeqCst) {
-            return Err(delivery::Failure::Rejected(
-                delivery::NO_TURN_TO_STEER.into(),
-            ));
         }
         Ok(Receipt {
             provider: Provider::Codex,
@@ -74,21 +62,16 @@ impl CodexTransport for Codex {
             thread_id: target.thread_id.clone(),
             request_id: request.request_id.clone(),
             client_request_id: format!("agent-hud:{}", request.request_id),
-            turn_id: steer.then(|| "turn-in-progress".into()),
+            turn_id: None,
             owner_client_id: None,
-            state: if steer {
-                DeliveryState::Steered
-            } else {
-                DeliveryState::Queued
-            },
+            state: DeliveryState::Queued,
             at_ms: 0,
             // No app has the thread open when the words say so (Open #154).
-            reason: (!steer && request.text.contains("closed thread"))
+            reason: request
+                .text
+                .contains("closed thread")
                 .then(|| "Queued until Codex opens the thread".into()),
         })
-    }
-    fn steer_owner(&self, _data: &Path) -> bool {
-        !self.2.load(AtomicOrdering::SeqCst)
     }
 }
 
@@ -1029,8 +1012,9 @@ fn list_sessions_shows_main_claude_and_codex_sessions_and_who_takes_a_message() 
         .contains("/reload-plugins"));
     assert_eq!(row(CODEX)["self"], true);
     assert_eq!(row(CLAUDE)["self"], false);
-    // No Codex app in this home and the thread is not open: it waits in the queue.
-    assert_eq!(row(CODEX)["reachable"], Value::Null);
+    // No Codex app in this home and the thread is not open: it runs in
+    // Codex's command line.
+    assert_eq!(row(CODEX)["reachable"], true);
     assert_eq!(list["passLimit"], 10);
     assert_eq!(
         list["startFolders"]["claude"]["folders"],
@@ -1055,8 +1039,7 @@ fn a_codex_thread_some_app_has_open_takes_a_message_and_one_nobody_has_open_is_w
         .clone();
     assert_eq!(codex["reachable"], true);
     assert!(codex["reason"].as_str().unwrap().contains("open"));
-    // Open in an app, but with no command line and no shared daemon,
-    // nothing can queue it (issue #6: ChatGPT's Codex, no codex on PATH).
+    // Open in an app, but with no Codex to run, nothing can queue it.
     world.messaging.places.codex_command = false;
     let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
     let codex = list["sessions"]
@@ -1067,9 +1050,23 @@ fn a_codex_thread_some_app_has_open_takes_a_message_and_one_nobody_has_open_is_w
         .unwrap()
         .clone();
     assert_eq!(codex["reachable"], false);
-    assert!(codex["reason"].as_str().unwrap().contains("command line"));
+    assert!(codex["reason"]
+        .as_str()
+        .unwrap()
+        .contains("No Codex was found"));
     world.messaging.places.codex_command = true;
     lock.unlock().unwrap();
+    // Nothing holds it and no Codex app is here: it runs in the background.
+    let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
+    let codex = list["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == CODEX)
+        .unwrap()
+        .clone();
+    assert_eq!(codex["reachable"], true);
+    assert!(codex["reason"].as_str().unwrap().contains("background"));
     world.fixture.install("ChatGPT.app", false, true);
     let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
     let codex = list["sessions"]
@@ -3291,28 +3288,34 @@ fn listed(world: &mut World, id: &str) -> Value {
         .clone()
 }
 
+/// Codex takes messages only through its queue: a steer is refused before
+/// anything is sent, even into a turn some Codex runs with the thread open,
+/// and the queue goes as before.
 #[test]
-fn a_steer_goes_into_the_codex_turn_in_progress_marked_as_such_and_counts_as_a_pass() {
+fn a_steer_to_codex_is_refused_and_the_queue_goes_as_before() {
     let mut world = World::on();
+    world.state(CODEX, "running");
+    let locks = world.fixture.home().join(".codex/thread-writer-locks");
+    std::fs::create_dir_all(&locks).unwrap();
+    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
+    lock.lock().unwrap();
+    let codex = listed(&mut world, CODEX);
+    assert_eq!(codex["steerable"], false, "{codex}");
+    assert!(codex["steerReason"]
+        .as_str()
+        .unwrap()
+        .contains("cannot be steered"));
     let answer = world.call(
         Some(("claude", CLAUDE)),
         "send_message",
         json!({"to":CODEX,"text":"Stop: the API is v2 now, not v1.","delivery":"steer"}),
     );
-    assert_eq!(answer["state"], "steered", "{answer}");
-    assert_eq!(answer["pass"], 1);
-    let id = answer["id"].as_str().unwrap().to_owned();
-    let sent = world.codex.0.lock().unwrap()[0].clone();
-    assert_eq!(sent.operation, Operation::Steer);
-    assert_eq!(
-        sent.expected_turn_id, None,
-        "the turn in progress, as Codex finds it"
-    );
-    assert_eq!(
-        sent.text.lines().next().unwrap(),
-        format!("[Agent HUD · from Claude Code · {id} · sender {CLAUDE} · into your current turn]")
-    );
-    assert!(sent.text.contains("Stop: the API is v2 now, not v1."));
+    assert_eq!(answer["state"], "refused", "{answer}");
+    assert!(answer["reason"]
+        .as_str()
+        .unwrap()
+        .contains("delivery queue"));
+    assert!(world.codex.0.lock().unwrap().is_empty(), "nothing was sent");
     // queue, or no delivery at all, is the queue as before.
     for arguments in [
         json!({"to":CODEX,"text":"Then review it.","delivery":"queue"}),
@@ -3324,6 +3327,7 @@ fn a_steer_goes_into_the_codex_turn_in_progress_marked_as_such_and_counts_as_a_p
         assert_eq!(sent.operation, Operation::Enqueue);
         assert!(!sent.text.lines().next().unwrap().contains("current turn"));
     }
+    lock.unlock().unwrap();
 }
 
 /// A steer's answer is that of the turn it went into, which began before the
@@ -3337,29 +3341,28 @@ fn a_steers_answer_is_read_from_the_turn_it_went_into() {
             limit: Some(10),
             ..every_message_asks()
         });
-        let turn = "turn-in-progress";
+        let turn = "7";
+        steer::running_harness(&mut world, turn);
         world
             .transcripts
-            .prompt(CODEX, turn, "Build the client against API v1");
-        world.transcripts.reply(CODEX, turn, "Starting on v1");
-        world.live(
-            CODEX,
-            json!({"turnId":turn,"turnStartedAt":"2026-10-21T16:00:00Z","endedAt":null}),
-        );
+            .prompt(HARNESS, turn, "Build the client against API v1");
+        world.transcripts.reply(HARNESS, turn, "Starting on v1");
+        let plugin = steer::plugin_answers(&world, json!({"startedAt":2,"steeredInto":turn}));
         let sent = world.call(
             Some(("claude", CLAUDE)),
             "send_message",
-            json!({"to":CODEX,"text":"Stop: the API is v2 now, not v1.","delivery":"steer"}),
+            json!({"to":HARNESS,"text":"Stop: the API is v2 now, not v1.","delivery":"steer"}),
         );
+        let left = plugin.join().unwrap();
         assert_eq!(sent["state"], "steered", "{sent}");
-        let delivered = world.codex.0.lock().unwrap().last().unwrap().text.clone();
-        world.transcripts.steered(CODEX, turn, &delivered);
-        world.transcripts.reply(CODEX, turn, "Switched to v2");
+        let delivered = left["text"].as_str().unwrap().to_owned();
+        world.transcripts.steered(HARNESS, turn, &delivered);
+        world.transcripts.reply(HARNESS, turn, "Switched to v2");
         let running = world.read(&sent["id"]);
         assert_eq!(running["state"], "started", "as the user: {as_user}");
         world.live(
-            CODEX,
-            json!({"turnId":turn,"turnStartedAt":"2026-10-21T16:00:00Z","endedAt":"2026-10-21T16:40:00Z"}),
+            HARNESS,
+            json!({"turnId":turn,"turnStartedAt":"2026-10-22T01:00:00Z","endedAt":"2026-10-22T01:03:00Z"}),
         );
         let done = world.read(&sent["id"]);
         assert_eq!(done["state"], "done", "as the user: {as_user}: {done}");
@@ -3369,22 +3372,6 @@ fn a_steers_answer_is_read_from_the_turn_it_went_into() {
 #[test]
 fn stored_a_steers_answer_is_read_from_the_turn_it_went_into() {
     stored(a_steers_answer_is_read_from_the_turn_it_went_into);
-}
-
-#[test]
-fn a_steer_with_no_turn_in_progress_is_refused_and_never_queued_instead() {
-    let mut world = World::on();
-    world.codex.1.store(true, AtomicOrdering::SeqCst);
-    let answer = world.call(
-        Some(("claude", CLAUDE)),
-        "send_message",
-        json!({"to":CODEX,"text":"Stop: the API is v2 now.","delivery":"steer"}),
-    );
-    waits(&answer, "none was running");
-    assert!(!answer.to_string().contains("delivery queue"), "{answer}");
-    let sent = world.codex.0.lock().unwrap().clone();
-    assert_eq!(sent.len(), 1, "one attempt, not a queued second");
-    assert_eq!(sent[0].operation, Operation::Steer);
 }
 
 #[test]
@@ -3401,61 +3388,6 @@ fn a_steer_to_a_client_that_takes_none_is_refused_before_anything_is_sent() {
         .unwrap()
         .contains("Claude Code sessions cannot be steered"));
     assert!(!world.channel.join(format!("prompts/{CLAUDE}")).exists());
-}
-
-#[test]
-fn list_sessions_says_a_running_codex_with_its_thread_open_can_be_steered() {
-    let mut world = World::on();
-    let codex = listed(&mut world, CODEX);
-    assert_eq!(codex["steerable"], false, "idle");
-    let claude = listed(&mut world, QUIET);
-    assert_eq!(claude["steerable"], false);
-    assert!(claude["steerReason"]
-        .as_str()
-        .unwrap()
-        .contains("cannot be steered"));
-    world.state(CODEX, "running");
-    assert_eq!(
-        listed(&mut world, CODEX)["steerable"],
-        false,
-        "no app has the thread open"
-    );
-    let locks = world.fixture.home().join(".codex/thread-writer-locks");
-    std::fs::create_dir_all(&locks).unwrap();
-    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
-    lock.lock().unwrap();
-    let codex = listed(&mut world, CODEX);
-    assert_eq!(codex["steerable"], true, "{codex}");
-    assert!(codex["steerReason"]
-        .as_str()
-        .unwrap()
-        .contains("a steer goes into it"));
-}
-
-#[test]
-fn a_codex_whose_app_answers_no_steer_is_not_offered_one_and_the_refusal_says_queue() {
-    let mut world = World::on();
-    world.state(CODEX, "running");
-    let locks = world.fixture.home().join(".codex/thread-writer-locks");
-    std::fs::create_dir_all(&locks).unwrap();
-    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
-    lock.lock().unwrap();
-    world.codex.2.store(true, AtomicOrdering::SeqCst);
-    let codex = listed(&mut world, CODEX);
-    assert_eq!(codex["steerable"], false, "{codex}");
-    assert!(codex["steerReason"]
-        .as_str()
-        .unwrap()
-        .contains("takes a steer, so nothing goes into"));
-    let answer = world.call(
-        Some(("claude", CLAUDE)),
-        "send_message",
-        json!({"to":CODEX,"text":"Stop: the API is v2 now.","delivery":"steer"}),
-    );
-    waits(&answer, "nothing open for this Codex session takes a steer");
-    let reason = answer["reason"].as_str().unwrap();
-    assert!(!reason.contains("socket"), "{reason}");
-    assert!(!reason.contains("delivery queue"), "{reason}");
 }
 
 #[test]
@@ -3882,8 +3814,10 @@ fn a_reply_that_asked_for_an_answer_is_followed_up_and_one_that_did_not_is_not()
     }
 }
 
+/// Codex takes no steer: a turn still running ten minutes on gets no
+/// check steered in, only the follow-up queued once the turn ends.
 #[test]
-fn a_codex_turn_still_running_ten_minutes_on_gets_one_check_steered_in_then_a_follow_up() {
+fn a_codex_turn_takes_no_steered_check_only_the_follow_up() {
     let mut world = World::on();
     let sent = 1_792_600_000_000i64;
     let first = world.send(("claude", CLAUDE), CODEX, "Port the parser");
@@ -3899,29 +3833,9 @@ fn a_codex_turn_still_running_ten_minutes_on_gets_one_check_steered_in_then_a_fo
     std::fs::create_dir_all(&locks).unwrap();
     let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
     lock.lock().unwrap();
-    world.maintain(sent + RUNNING_CHECK_MS - 1_000);
-    assert!(
-        follow_up_of(&mut world, &id).is_empty(),
-        "not before ten minutes"
-    );
-    // An app that no longer answers on its socket takes no steer (#178):
-    // no check is steered at it while that lasts.
-    world.codex.2.store(true, AtomicOrdering::SeqCst);
-    world.maintain(sent + RUNNING_CHECK_MS);
-    assert!(follow_up_of(&mut world, &id).is_empty(), "no steer taken");
-    world.codex.2.store(false, AtomicOrdering::SeqCst);
-    world.maintain(sent + RUNNING_CHECK_MS + 5_000);
-    let checks = follow_up_of(&mut world, &id);
-    assert_eq!(checks.len(), 1);
-    assert_eq!(checks[0].state, "steered");
-    let steer = world.codex.0.lock().unwrap().last().unwrap().clone();
-    assert_eq!(steer.operation, Operation::Steer);
-    assert_eq!(
-        steer.text,
-        format!("[Agent HUD · follow-up · {} · re {id} · into your current turn]\n\nThe sender of {id} is waiting for your reply. Go on with the work; when you finish, reply with agent-hud's MCP tool mcp__agent_hud__send_message, reply_to: {id}, even if only to say done. Send no reply to this check itself.", checks[0].id)
-    );
     world.maintain(sent + 2 * RUNNING_CHECK_MS);
-    assert_eq!(follow_up_of(&mut world, &id).len(), 1, "one check");
+    assert!(follow_up_of(&mut world, &id).is_empty(), "no check");
+    lock.unlock().unwrap();
     // The turn ends with no reply: the follow-up is queued a minute on.
     let ended = sent + 2 * RUNNING_CHECK_MS;
     world.transcripts.prompt(CODEX, "c1", &delivered);
@@ -3933,8 +3847,8 @@ fn a_codex_turn_still_running_ten_minutes_on_gets_one_check_steered_in_then_a_fo
     );
     world.maintain(ended + 1_000);
     world.maintain(ended + 61_000);
-    let both = follow_up_of(&mut world, &id);
-    assert_eq!(both.len(), 2, "{both:?}");
+    let follow_ups = follow_up_of(&mut world, &id);
+    assert_eq!(follow_ups.len(), 1, "{follow_ups:?}");
     let queued = world.codex.0.lock().unwrap().last().unwrap().clone();
     assert_eq!(queued.operation, Operation::Enqueue);
     assert!(

@@ -1,35 +1,18 @@
 use super::*;
 
-/// The daemon holds the thread, with no terminal on it: the turn takes a stop.
-struct Held(bool);
-impl CodexTransport for Held {
-    fn deliver(
-        &self,
-        _: &Path,
-        _: &SessionTarget,
-        _: &SendRequest,
-        _: Duration,
-    ) -> Result<Receipt> {
-        Err(Failure::Unavailable("fixture".into()))
-    }
-    fn daemon_holds(&self, _: &Path, _: &str) -> bool {
-        self.0
-    }
-}
-
+/// Codex takes messages only through its queue: a thread some Codex has
+/// open takes neither a steer nor a stop from here.
 #[test]
-fn a_thread_the_daemon_holds_without_a_terminal_takes_a_stop() {
+fn a_codex_turn_takes_neither_a_steer_nor_a_stop() {
     let fixture = Fixture::new();
-    let controls = |held| {
-        LocalClients::with_transport(
-            fixture.paths(),
-            vec![target(Provider::Codex)],
-            Arc::new(Held(held)),
-            Duration::from_secs(1),
-        )
-        .unwrap()
-        .turn_controls(Provider::Codex, SESSION)
-    };
-    assert!(controls(true).stop);
-    assert!(!controls(false).stop);
+    let locks = fixture.paths().codex_data.join("thread-writer-locks");
+    fs::create_dir_all(&locks).unwrap(); // plain directory
+    let lock = fs::File::create(locks.join(format!("{THREAD}.lock"))).unwrap();
+    lock.lock().unwrap();
+    let service = fixture.service(Provider::Codex);
+    assert_eq!(
+        service.turn_controls(Provider::Codex, SESSION),
+        TurnControls::default()
+    );
+    lock.unlock().unwrap();
 }

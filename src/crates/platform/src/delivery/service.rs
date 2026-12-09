@@ -122,20 +122,6 @@ impl LocalClients {
             .unwrap_or_else(PoisonError::into_inner)
             .insert((provider, session.to_owned()), level.to_owned());
     }
-    /// Whether Codex's shared CLI daemon answers here; none where Codex has
-    /// none on this system (Windows). Settings' Codex page offers to start it.
-    pub fn codex_daemon(&self) -> Option<bool> {
-        codex::SHARED_DAEMON.then(|| codex::daemon_answers(&self.paths.codex_data))
-    }
-    /// Starts Codex's shared CLI daemon with `executable`, the person's own
-    /// command line, as they asked in Settings. Codex's remote control stays
-    /// as Codex keeps it.
-    pub fn start_codex_daemon(
-        &self,
-        executable: &std::path::Path,
-    ) -> std::result::Result<(), String> {
-        codex::start_daemon(executable)
-    }
     /// `session`'s permission level as Agent HUD knows it: the one it
     /// started in, or a message set since; a change waiting for the next
     /// words into an ACP session counts already. None where Agent HUD set

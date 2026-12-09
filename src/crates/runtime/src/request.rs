@@ -201,9 +201,6 @@ impl Runtime {
                 connection.insert("platformCapabilities".into(), self.platform.capabilities());
                 connection.insert("clientHooks".into(), hooks.status(desired));
             }
-            if let Some(sessions) = result.get("sessions").and_then(Value::as_array) {
-                hooks.update_sessions(sessions);
-            }
             if update_accounts {
                 if let Some(accounts) = &self.accounts {
                     accounts.update_sources(&result);

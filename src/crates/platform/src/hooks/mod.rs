@@ -74,7 +74,6 @@ pub struct Hooks {
     deepseek: Option<crate::clients::deepseek::questions::Observer>,
     deepseek_plugin: Option<crate::deepseek_plugin::asks::Observer>,
     server: Option<transport::Server>,
-    desktop: Option<crate::clients::codex::desktop::CodexDesktopObserver>,
 }
 impl Hooks {
     /// Creates a disabled owner. Runtime owns this alongside its existing core.
@@ -99,7 +98,6 @@ impl Hooks {
             wake,
             waker,
             server: None,
-            desktop: None,
         })
     }
     /// Explicit live-host discovery; isolated with_sources runtimes never call this.
@@ -209,7 +207,6 @@ impl Hooks {
             self.antigravity.take();
             self.deepseek.take();
             self.deepseek_plugin.take();
-            self.desktop.take();
             self.server.take();
             return Ok(());
         }
@@ -217,7 +214,6 @@ impl Hooks {
             return Ok(());
         }
         self.server.take();
-        self.desktop.take();
         let server = transport::Server::start(
             &self.data,
             self.requests.clone(),
@@ -226,17 +222,8 @@ impl Hooks {
         )?;
         // Each client's native channel starts only where its descriptor
         // says it runs.
-        use crate::clients::{self, codex, deepseek};
+        use crate::clients::{self, deepseek};
         use agent_hud_agents as agents;
-        let desktop = clients::runs(&agents::codex::DESKTOP)
-            .then(|| {
-                codex::desktop::CodexDesktopObserver::start(
-                    codex::data_directory()?,
-                    self.requests.clone(),
-                    self.wake.clone(),
-                )
-            })
-            .transpose()?;
         self.observe_antigravity(agents::access::Access::BUILT_IN)?;
         if clients::runs(&agents::deepseek::QUESTIONS) {
             self.deepseek = Some(deepseek::questions::Observer::start(
@@ -253,7 +240,6 @@ impl Hooks {
             )?);
         }
         self.server = Some(server);
-        self.desktop = desktop;
         Ok(())
     }
     pub fn is_listening(&self) -> bool {
@@ -300,11 +286,6 @@ impl Hooks {
     }
     pub fn data_dir(&self) -> &Path {
         &self.data
-    }
-    pub fn update_sessions(&self, sessions: &[serde_json::Value]) {
-        if let Some(observer) = &self.desktop {
-            observer.update_sessions(sessions);
-        }
     }
     pub fn stop(&mut self) {
         let _ = self.configure(false);

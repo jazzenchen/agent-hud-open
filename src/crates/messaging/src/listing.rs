@@ -61,13 +61,12 @@ impl Messaging {
             .into_iter()
             .filter(|offer| offer.provider.abilities().starts == Starts::Agents)
             .map(|offer| {
-                let desktop = offer.app == "desktop";
-                let levels = self.starts.permission_levels(offer.provider, desktop);
+                let levels = self.starts.permission_levels(offer.provider);
                 let mut start = json!({"folders":offer.folders,"withoutFolder":offer.without_folder,"app":offer.app});
                 if !levels.is_empty() {
                     start["permissions"] = json!(levels);
                     start["defaultPermission"] =
-                        json!(self.starts.default_level(offer.provider, desktop));
+                        json!(self.starts.default_level(offer.provider));
                 }
                 (offer.provider.as_str().to_owned(), start)
             })
@@ -77,10 +76,9 @@ impl Messaging {
 
     /// Whether a message sent with `delivery: steer` would go into a turn of
     /// `id` in progress now: only a client that takes one
-    /// (`Provider::takes_steer`), while a turn runs and waits on nothing, in
-    /// a Codex that has the thread open and whose desktop app (or CLI daemon)
-    /// answers, an Antigravity session while its language server's switch is
-    /// on, or a DeepSeek Harness session whose
+    /// (`Provider::takes_steer`), while a turn runs and waits on nothing: an
+    /// Antigravity session while its language server's switch is on, or a
+    /// DeepSeek Harness session whose
     /// plugin checked in and is new enough to take one. Read from the
     /// snapshot, so a send still finds out for itself (a headless Harness,
     /// for one, refuses it then).
@@ -101,15 +99,6 @@ impl Messaging {
             _ => {}
         }
         let open = match provider {
-            Provider::Codex => {
-                if !delivery::codex_thread_open(&self.places.codex_data, id) {
-                    false
-                } else if !self.clients.codex_takes_steer() {
-                    return (false, words::steer_codex_unanswered(language));
-                } else {
-                    true
-                }
-            }
             Provider::Antigravity => self.clients.antigravity_takes_steer(id),
             _ => {
                 self.preferences.deepseek

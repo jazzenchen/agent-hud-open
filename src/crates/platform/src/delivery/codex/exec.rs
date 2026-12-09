@@ -1,0 +1,59 @@
+//! A message to a thread nothing holds, on a computer without the Codex
+//! desktop app: nobody would take it from the queue, so it runs in a
+//! `codex exec resume` of its own, which takes the thread's writer lock for
+//! the turn and lets it go after. It is started and left to run.
+use super::*;
+use std::path::PathBuf;
+
+/// What a receipt says of a message handed to `codex exec`.
+pub(super) const RUNNING: &str = "Codex runs it in the background (codex exec)";
+
+/// Starts `codex exec resume <thread> -` with `text` on its standard input,
+/// in the thread's own folder, and returns once it runs.
+pub(super) fn run_resumed(
+    runner: &dyn process::ProcessRunner,
+    route: &QueueRoute,
+    data: &Path,
+    thread: &str,
+    text: &str,
+) -> Result<()> {
+    let mut environment = route.environment.clone();
+    environment.insert("CODEX_HOME".into(), data.to_string_lossy().into_owned());
+    let plan = process::CommandPlan {
+        executable: route.program()?,
+        arguments: arguments(thread),
+        directory: thread_folder(data, thread),
+        environment,
+        timeout: Duration::from_secs(1),
+    };
+    // It prints into files with no name left, so it works on past the app.
+    runner.launch_printing(&plan, text, &std::env::temp_dir())?;
+    Ok(())
+}
+
+/// `codex exec resume`'s arguments: the thread, and its prompt read from
+/// standard input (`-`). A folder outside Git is no reason to refuse here:
+/// the thread already runs in it.
+pub(super) fn arguments(thread: &str) -> Vec<String> {
+    ["exec", "resume", "--skip-git-repo-check", thread, "-"]
+        .map(String::from)
+        .to_vec()
+}
+
+/// The folder `thread` works in, as Codex's state database keeps it, where
+/// it is still there.
+fn thread_folder(data: &Path, thread: &str) -> Option<PathBuf> {
+    use rusqlite::{Connection, OpenFlags};
+    let connection = Connection::open_with_flags(
+        data.join("state_5.sqlite"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .ok()?;
+    let _ = connection.busy_timeout(Duration::from_millis(50));
+    let folder: String = connection
+        .query_row("SELECT cwd FROM threads WHERE id = ?1", [thread], |row| {
+            row.get(0)
+        })
+        .ok()?;
+    Some(PathBuf::from(folder)).filter(|folder| folder.is_dir())
+}

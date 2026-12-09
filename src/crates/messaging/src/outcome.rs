@@ -21,15 +21,6 @@ pub(crate) fn plain(reason: &str) -> String {
         },
     }
 }
-/// Why a start did not go as asked, as a person and an agent read it: a
-/// client's reason without its wrapping, and no Codex to start in said so.
-pub(crate) fn start_reason(reason: &str, language: Language) -> String {
-    if reason.contains(delivery::NO_CODEX_DAEMON) {
-        words::codex_not_running(language)
-    } else {
-        plain(reason)
-    }
-}
 /// What a sending call answered when it sent `message`, as it stands now;
 /// `waits` when the message waits for the user.
 pub(crate) fn receipt(message: &Message, waits: bool, language: Language) -> Value {
@@ -154,8 +145,6 @@ pub(crate) fn outcome_code(delivered: &Delivered, state: &str) -> Option<String>
 /// The journal's state and reason for a send's receipt.
 pub(crate) fn send_outcome(
     receipt: &std::result::Result<agent_hud_platform::delivery::Receipt, String>,
-    steer: bool,
-    client: &str,
     language: Language,
 ) -> (&'static str, Option<String>) {
     match receipt {
@@ -167,19 +156,6 @@ pub(crate) fn send_outcome(
                 .is_some_and(|reason| reason.contains(delivery::NO_TURN_TO_STEER)) =>
         {
             ("refused", Some(words::no_turn_to_steer(language)))
-        }
-        // Nothing that takes a steer answers for this Codex thread: say what
-        // the sender can do instead of naming a socket (#178).
-        Ok(receipt)
-            if steer
-                && client == "codex"
-                && receipt.state == DeliveryState::Failed
-                && receipt
-                    .reason
-                    .as_deref()
-                    .is_some_and(|reason| reason.starts_with("Unavailable(")) =>
-        {
-            ("refused", Some(words::steer_codex_unanswered(language)))
         }
         Ok(receipt) => (
             delivered_or_refused(receipt.state),
@@ -195,16 +171,7 @@ mod tests {
 
     #[test]
     fn a_start_reason_reads_as_words_not_as_a_client_error() {
-        let daemon = format!("Unavailable({:?})", delivery::NO_CODEX_DAEMON);
-        let said = start_reason(&daemon, Language::En);
-        assert!(
-            said.starts_with("No session was started: Codex's background service isn't running"),
-            "{said}"
-        );
-        assert!(!said.contains("socket"), "{said}");
-        // It says where to start it.
-        assert!(said.contains("Settings → Messages → Codex"), "{said}");
-        let other = start_reason("Rejected(\"Claude Code refused\")", Language::En);
+        let other = plain("Rejected(\"Claude Code refused\")");
         assert_eq!(other, "Claude Code refused");
     }
 }

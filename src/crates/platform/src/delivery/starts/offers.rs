@@ -156,10 +156,9 @@ impl SessionStarts {
                 StartApp::Cli
             };
             let apps = self.start_apps(provider);
-            let desktop = app == StartApp::Desktop;
-            let default = self.default_level(provider, desktop);
+            let default = self.default_level(provider);
             let permissions = self
-                .permission_levels(provider, desktop)
+                .permission_levels(provider)
                 .into_iter()
                 .map(|level| OfferedLevel {
                     default: default.as_deref() == Some(level.id.as_str()),

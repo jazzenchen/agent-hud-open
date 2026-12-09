@@ -797,13 +797,12 @@ fn past_the_most_kept_a_message_is_refused() {
     assert_eq!(sent["waitsForUser"], Value::Null, "{sent}");
     assert!(!sent["reason"].as_str().unwrap().contains("waits in"));
     assert!(world.last_flight().falls);
-    // One its client turns down says why as well.
-    world.codex.1.store(true, AtomicOrdering::SeqCst);
+    // One its client cannot take says why as well.
     let steer = json!({"to":CODEX,"text":"Stop","delivery":"steer"});
     let sent = world.call(Some(("claude", CLAUDE)), "send_message", steer);
     assert_eq!(sent["state"], "refused", "{sent}");
     let reason = sent["reason"].as_str().unwrap();
-    assert!(reason.contains("no turn in progress"), "{reason}");
+    assert!(reason.contains("cannot be steered"), "{reason}");
     assert_eq!(world.files(), 100);
 }
 
@@ -895,46 +894,4 @@ fn an_antigravity_refusal_kept_by_todays_rules_is_offered_after_a_restart() {
     world.maintain(SENT + 5 * SECOND);
     assert!(world.first_actions().contains(&"queue".to_owned()));
     assert_eq!(world.messaging.journal.find(&id).unwrap().state, "held");
-}
-
-/// The person's click is the person asking for the steer, so a Codex turn
-/// is offered one as any other (Open #86): labelled, and only once.
-#[test]
-fn a_codex_turn_is_offered_a_steer_and_it_goes_in_labelled_once() {
-    let mut world = World::on();
-    world.codex.1.store(true, AtomicOrdering::SeqCst);
-    let steer = json!({"to":CODEX,"text":"Stop: it is v2","delivery":"steer"});
-    let sent = world.call(Some(("claude", CLAUDE)), "send_message", steer);
-    assert_eq!(sent["waitsForUser"], true, "{sent}");
-    let id = sent["id"].as_str().unwrap().to_owned();
-    assert!(!world.shown()[0]["actions"]
-        .as_array()
-        .unwrap()
-        .contains(&json!("steer")));
-    // A turn starts in a Codex that has the thread open.
-    world.codex.1.store(false, AtomicOrdering::SeqCst);
-    world.state(CODEX, "running");
-    let locks = world.fixture.home().join(".codex/thread-writer-locks");
-    std::fs::create_dir_all(&locks).unwrap();
-    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
-    lock.lock().unwrap();
-    assert_eq!(
-        world.shown()[0]["actions"],
-        json!(["steer", "queue", "open", "cancel"])
-    );
-    let before = world.codex.0.lock().unwrap().len();
-    world.act(&id, "steer", SENT).unwrap();
-    let sent = world.codex.0.lock().unwrap().clone();
-    assert_eq!(sent.len(), before + 1);
-    let last = sent.last().unwrap();
-    assert_eq!(last.operation, Operation::Steer);
-    assert!(last.text.starts_with("[Agent HUD"), "{}", last.text);
-    assert!(
-        last.text.contains("into your current turn"),
-        "{}",
-        last.text
-    );
-    assert!(world.shown().is_empty());
-    assert!(world.act(&id, "steer", SENT).is_err());
-    assert_eq!(world.codex.0.lock().unwrap().len(), before + 1);
 }

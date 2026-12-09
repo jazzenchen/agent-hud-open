@@ -59,20 +59,11 @@ impl SessionStarts {
     /// The ways a new session of `provider` may start when the client has
     /// both here. Claude Code's background job runs either as it is (the
     /// command line) or until its first turn ends and then in the desktop
-    /// app; Codex's first message goes to the shared command-line daemon or
-    /// to the desktop app's queue. Empty where there is only one way.
+    /// app. Codex starts one way: its first message goes into Codex's queue
+    /// (`codex::hand`). Empty where there is only one way.
     pub fn start_apps(&self, provider: Provider) -> Vec<StartApp> {
         let both = match provider {
             Provider::Claude => self.desktop(provider) && self.config.claude().is_some(),
-            Provider::Codex => {
-                codex::MODEL_AT_START
-                    && self.desktop(provider)
-                    && self
-                        .config
-                        .codex_data
-                        .join("app-server-control/app-server-control.sock")
-                        .exists()
-            }
             _ => false,
         };
         if both {
@@ -85,16 +76,6 @@ impl SessionStarts {
     /// where the client has it, else the client's usual way.
     pub(super) fn runs_in_desktop(&self, request: &StartRequest) -> Result<bool> {
         let usual = self.desktop(request.provider);
-        // Codex with one engine chosen alone: the choice decides, before
-        // the usual app does (`codex_chosen`).
-        if request.provider == Provider::Codex {
-            let pinned = super::super::codex_chosen::pinned();
-            if let Some(decided) =
-                super::super::codex_chosen::start_in_desktop(pinned, request.app, usual)
-            {
-                return decided;
-            }
-        }
         match request.app {
             None => Ok(usual),
             Some(app) if (app == StartApp::Desktop) == usual => Ok(usual),
@@ -116,7 +97,7 @@ impl SessionStarts {
     /// model (`model_at_start`, for one way).
     pub fn model_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
         match provider {
-            Provider::Codex => codex::MODEL_AT_START && !desktop,
+            Provider::Codex => codex::MODEL_AT_START,
             Provider::Claude => !desktop,
             Provider::Antigravity => true,
             Provider::DeepSeek => !crate::delivery::deepseek::no_session_selector(),
@@ -142,15 +123,15 @@ impl SessionStarts {
     /// session in: the app keeps the mode the session recorded (tried with
     /// Claude Code 2.1.335 and the app on 2026-12-06: a job started in
     /// `default` ran its turn in the app in `default`, one started with no
-    /// mode ran there in `auto`, Claude Code's own default). Codex's shared
-    /// daemon takes an approval policy and sandbox with `thread/start`; its
-    /// desktop app runs the first message in the app's own. Kimi Code's ACP
+    /// mode ran there in `auto`, Claude Code's own default). Codex's
+    /// `thread/start` takes an approval policy and sandbox, kept with the
+    /// thread for whichever Codex runs its turns. Kimi Code's ACP
     /// server takes a mode before the first prompt, and so does `agy acp`
     /// (`default`, `accept-edits`, `plan`; it turns down any other, YOLO
     /// too). Each client's levels that ask for nothing come last, marked
     /// (Claude's auto and bypass, Codex's full access, Kimi's YOLO): the
     /// person's to choose, never preselected (owner, 2026-12-07).
-    pub fn permission_levels(&self, provider: Provider, desktop: bool) -> Vec<PermissionLevel> {
+    pub fn permission_levels(&self, provider: Provider) -> Vec<PermissionLevel> {
         let level = |id: &str, name: &str| PermissionLevel {
             id: id.into(),
             name: name.into(),
@@ -168,7 +149,7 @@ impl SessionStarts {
                 unasked("auto", "Auto mode"),
                 unasked("bypassPermissions", "Bypass permissions"),
             ],
-            Provider::Codex if !desktop && codex::MODEL_AT_START => vec![
+            Provider::Codex => vec![
                 level("read-only", "Read Only"),
                 level("auto", "Auto"),
                 unasked("full-access", "Full Access"),
@@ -197,13 +178,13 @@ impl SessionStarts {
     /// `permission_levels`. A start that names none gets it, so the session
     /// runs as the person would see it preselected. None where no level is
     /// offered; the client's own settings hold then.
-    pub fn default_level(&self, provider: Provider, desktop: bool) -> Option<String> {
+    pub fn default_level(&self, provider: Provider) -> Option<String> {
         let own = match provider {
             // Codex's own: on request, in the workspace.
             Provider::Codex => "auto",
             _ => "default",
         };
-        self.permission_levels(provider, desktop)
+        self.permission_levels(provider)
             .into_iter()
             .find(|level| level.id == own)
             .map(|level| level.id)
@@ -239,8 +220,8 @@ impl SessionStarts {
                     app,
                     model_at_start: self.model_at_start_in(provider, desktop),
                     reasoning_effort_at_start: self.effort_at_start_in(provider, desktop),
-                    permissions: self.permission_levels(provider, desktop),
-                    default_permission: self.default_level(provider, desktop),
+                    permissions: self.permission_levels(provider),
+                    default_permission: self.default_level(provider),
                 }
             })
             .collect();

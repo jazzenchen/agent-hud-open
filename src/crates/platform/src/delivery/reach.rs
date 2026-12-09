@@ -1,6 +1,6 @@
 //! What Agent HUD can do with one session beyond leaving it a message:
-//! release Codex's queue, and whether an Antigravity session takes a
-//! message at all or into its turn in progress.
+//! whether an Antigravity session takes a message at all or into its turn
+//! in progress.
 use super::*;
 
 impl LocalClients {
@@ -44,11 +44,6 @@ impl LocalClients {
         };
         let pick = here.pick(brand, ask, &|_, _| true);
         (pick.chosen.is_some() && !pick.reason.went()).then(|| pick.words())
-    }
-    /// Runs the next message Codex keeps queued for `thread`, whose last
-    /// turn was stopped; false where nothing was started.
-    pub fn codex_release_queue(&self, thread: &str) -> bool {
-        valid_uuid(thread) && self.codex.release_queue(&self.paths.codex_data, thread)
     }
     /// Whether a reply can come back into Antigravity session `session_id`:
     /// one Agent HUD started with its agy server takes it there; any other

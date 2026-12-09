@@ -1,0 +1,86 @@
+//! The one way a message goes to Codex: its queue, or `codex exec resume`
+//! for a thread nothing holds on a computer without the desktop app; and
+//! what Codex never takes.
+use super::*;
+use crate::delivery::fixtures::FakeClaude;
+
+/// A steer, a stop, and a message naming a model or settings are refused
+/// with Codex's own sentence before anything runs.
+#[test]
+fn codex_refuses_a_steer_a_stop_and_a_message_with_choices() {
+    let fixture = Fixture::new();
+    let service = fixture.service(Provider::Codex);
+    for operation in [Operation::Steer, Operation::Interrupt] {
+        let mut send = request(Provider::Codex);
+        send.operation = operation;
+        send.request_id = uuid::Uuid::new_v4().to_string();
+        assert_eq!(
+            service.send(send).err(),
+            Some(Failure::Unsupported(codex::QUEUE_ONLY.into())),
+            "{operation:?}"
+        );
+    }
+    let mut named = request(Provider::Codex);
+    named.model = Some("gpt-6".into());
+    assert_eq!(
+        service.send(named).err(),
+        Some(Failure::Unsupported(codex::NO_CHOICES.into()))
+    );
+    let mut level = request(Provider::Codex);
+    level.permission = Some("full-access".into());
+    assert_eq!(
+        service.send(level).err(),
+        Some(Failure::Unsupported(codex::NO_CHOICES.into()))
+    );
+}
+
+/// The queue wherever the desktop app is here or some Codex holds the
+/// thread; `codex exec` only where neither is.
+#[test]
+fn only_a_thread_nobody_holds_without_the_app_runs_in_codex_exec() {
+    assert_eq!(codex::way(true, false), codex::Way::Queue);
+    assert_eq!(codex::way(true, true), codex::Way::Queue);
+    assert_eq!(codex::way(false, true), codex::Way::Queue);
+    assert_eq!(codex::way(false, false), codex::Way::Exec);
+}
+
+/// No desktop app and a free writer lock: the message runs in a detached
+/// `codex exec resume <thread> -`, its words on standard input, in Codex's
+/// data folder, and the send returns once it started.
+#[test]
+fn a_thread_nobody_holds_without_the_app_runs_in_codex_exec() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("data");
+    let codex = temp.path().join("bin").join("codex");
+    let route = QueueRoute {
+        executable: Some(codex.clone()),
+        environment: Default::default(),
+        applications: vec![temp.path().join("Applications")],
+    };
+    let runner = FakeClaude::new(temp.path().join("claude"));
+    let receipt = codex::deliver(
+        &runner,
+        &data,
+        &target(Provider::Codex),
+        &request(Provider::Codex),
+        Duration::from_secs(5),
+        Some(&route),
+    )
+    .unwrap();
+    assert_eq!(receipt.state, DeliveryState::Started);
+    let launches = runner.launches();
+    let [(plan, input)] = launches.as_slice() else {
+        panic!("{launches:?}");
+    };
+    assert_eq!(plan.executable, codex);
+    assert_eq!(
+        plan.arguments,
+        ["exec", "resume", "--skip-git-repo-check", THREAD, "-"]
+    );
+    assert_eq!(
+        plan.environment.get("CODEX_HOME").map(PathBuf::from),
+        Some(data.clone())
+    );
+    assert_eq!(input, "fixture prompt only");
+    assert!(runner.opened().is_empty(), "no app to wake");
+}

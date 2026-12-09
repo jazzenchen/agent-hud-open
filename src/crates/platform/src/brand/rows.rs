@@ -73,17 +73,8 @@ pub struct SwitchRow {
 }
 
 /// Whether the installed version of an engine offers a way of it: false
-/// for one it no longer has (Codex's desktop channel in ChatGPT.app 158).
+/// for one it no longer has, which the row then passes over as such.
 pub type Offers<'a> = &'a dyn Fn(&'static Engine, &'static Way) -> bool;
-
-/// As `offers` in a window on this computer: Codex's desktop channel goes
-/// only where the installed app still opens it (`desktop_answers`).
-pub fn offered_now(engine: &'static Engine, way: &'static Way) -> bool {
-    engine.id != agent_hud_agents::split::CODEX_DESKTOP
-        || way.means != model::Means::DesktopApp
-        || crate::clients::codex::data_directory()
-            .is_ok_and(|data| crate::clients::codex::desktop_answers(&data))
-}
 
 /// The way `ask` goes, where a way that stands ready but that the installed
 /// version of its engine does not offer is passed over as such.

@@ -1,11 +1,11 @@
-//! The route a message takes into Codex's queue when no shared daemon runs:
-//! a short-lived app-server of a Codex installed now.
+//! The Codex a message goes through: a short-lived app-server, or a
+//! `codex exec`, of a copy installed now.
 use super::*;
 use crate::installs::{Programs, Source};
 use std::path::PathBuf;
 
-/// How a message reaches Codex's queue without a shared daemon, and the
-/// folders its desktop app is looked for in to wake a thread nobody has open.
+/// The copies of Codex a message goes through, and the folders its desktop
+/// app is looked for in to wake a thread nobody has open.
 #[derive(Clone, Debug)]
 pub struct QueueRoute {
     /// The Codex to run when it is fixed, as tests give; None, as
@@ -17,7 +17,7 @@ pub struct QueueRoute {
     pub applications: Vec<PathBuf>,
 }
 impl QueueRoute {
-    /// The copies of Codex to run an app-server with now, in the order tried
+    /// The copies of Codex to run now, in the order tried
     /// ([`queue_order`]).
     pub(crate) fn programs(&self) -> Vec<PathBuf> {
         if let Some(fixed) = &self.executable {

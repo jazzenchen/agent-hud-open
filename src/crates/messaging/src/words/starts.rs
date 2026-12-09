@@ -40,8 +40,3 @@ pub fn kept_folder(
         ],
     )
 }
-/// No Codex runs here to take a new thread: neither its desktop app nor the
-/// background service an interactive `codex` starts.
-pub fn codex_not_running(language: Language) -> String {
-    tr_in(language, "No session was started: Codex's background service isn't running on this computer. Start it in Settings → Messages → Codex, or run codex in a terminal; after that, sessions can start here.")
-}

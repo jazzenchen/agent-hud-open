@@ -131,9 +131,6 @@ pub const DEEPSEEK_MESSAGES_OFF: &str =
 /// Why a steer that names no turn was refused: the session has no turn in
 /// progress, so nothing was sent.
 pub const NO_TURN_TO_STEER: &str = "No turn is in progress to steer";
-/// Why a Codex start found nothing to take it: no desktop app, and the
-/// shared background daemon an interactive `codex` starts is not running.
-pub const NO_CODEX_DAEMON: &str = "Codex's background app-server is not running";
 
 pub use agent_hud_agents::access::{route, Access, Basis, By, Closed, Route, Use, Why};
 use asked::{check_open, closed_entirely, closed_for_all, closed_notice};

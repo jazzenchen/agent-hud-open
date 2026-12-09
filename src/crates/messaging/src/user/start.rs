@@ -76,11 +76,11 @@ impl Messaging {
                 }
                 json!({
                     "state": state,
-                    "reason": receipt.reason.as_deref().map(|reason| start_reason(reason, language)),
+                    "reason": receipt.reason.as_deref().map(plain),
                     "sessionId": receipt.session_id,
                 })
             }
-            Err(error) => refused(&start_reason(&error.to_string(), language)),
+            Err(error) => refused(&plain(&error.to_string())),
         })
     }
 }

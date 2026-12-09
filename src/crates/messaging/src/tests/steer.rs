@@ -212,13 +212,16 @@ fn a_steer_carries_agent_huds_label_even_sent_as_the_user() {
         limit: Some(10),
         ..Default::default()
     });
+    running_harness(&mut world, "7");
+    let plugin = plugin_answers(&world, json!({"startedAt":2,"steeredInto":"7"}));
     let sent = world.call(
         Some(("claude", CLAUDE)),
         "send_message",
-        json!({"to":CODEX,"text":"Stop: the API is v2 now.","delivery":"steer"}),
+        json!({"to":HARNESS,"text":"Stop: the API is v2 now.","delivery":"steer"}),
     );
+    let left = plugin.join().unwrap();
     assert_eq!(sent["state"], "steered", "{sent}");
-    let text = world.codex.0.lock().unwrap()[0].text.clone();
+    let text = left["text"].as_str().unwrap();
     assert!(
         text.lines()
             .next()
@@ -228,7 +231,7 @@ fn a_steer_carries_agent_huds_label_even_sent_as_the_user() {
     );
     // A queued message still goes as the user's own words.
     world.send(("claude", CLAUDE), CODEX, "Then review it.");
-    assert_eq!(world.codex.0.lock().unwrap()[1].text, "Then review it.");
+    assert_eq!(world.codex.0.lock().unwrap()[0].text, "Then review it.");
 }
 
 /// A steer begins no turn, so the prompt of the turn it went into names the
@@ -342,7 +345,7 @@ fn the_steer_descriptions_change_only_while_agents_may_decide() {
     );
     assert_eq!(
         delivery(&off),
-        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress; Codex and DeepSeek Harness only, and only when the user explicitly asked for it."
+        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress; DeepSeek Harness and Antigravity only, and only when the user explicitly asked for it."
     );
     let always = send_message(Steering::Always);
     let description = always["description"].as_str().unwrap();
@@ -366,7 +369,7 @@ fn the_steer_descriptions_change_only_while_agents_may_decide() {
     );
     assert_eq!(
         delivery(&on),
-        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress, only for a short correction of the work it is doing now; Codex and DeepSeek Harness only."
+        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress, only for a short correction of the work it is doing now; DeepSeek Harness and Antigravity only."
     );
     // Only those words change.
     assert_eq!(
@@ -381,7 +384,7 @@ fn the_steer_descriptions_change_only_while_agents_may_decide() {
 /// would stop the turn it went into. Off, a steer ends as before.
 #[test]
 fn a_steer_an_agent_may_choose_asks_for_no_reply_of_its_own() {
-    let steer_line = "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with agent-hud's MCP tool mcp__agent_hud__send_message, reply_to: ";
+    let steer_line = "This goes into your current turn: take it into the work at hand, with no reply of its own. What it changes belongs in this turn's result. Only if it asks you something, answer with agent-hud's MCP tool mcp__agent-hud__send_message, reply_to: ";
     for (steer_on_own, require_reply) in
         [(false, false), (false, true), (true, false), (true, true)]
     {
@@ -400,14 +403,17 @@ fn a_steer_an_agent_may_choose_asks_for_no_reply_of_its_own() {
             limit: Some(10),
             ..Default::default()
         });
+        running_harness(&mut world, "7");
+        let plugin = plugin_answers(&world, json!({"startedAt":2,"steeredInto":"7"}));
         let sent = world.call(
             Some(("claude", CLAUDE)),
             "send_message",
-            json!({"to":CODEX,"text":"Stop: the API is v2 now.\n\nNot v1.","delivery":"steer","require_reply":true}),
+            json!({"to":HARNESS,"text":"Stop: the API is v2 now.\n\nNot v1.","delivery":"steer","require_reply":true}),
         );
+        let left = plugin.join().unwrap();
         assert_eq!(sent["state"], "steered", "{sent}");
         let id = sent["id"].as_str().unwrap();
-        let text = world.codex.0.lock().unwrap()[0].text.clone();
+        let text = left["text"].as_str().unwrap().to_owned();
         assert!(
             text.contains("· into your current turn]\n\nStop: the API is v2 now.\n\nNot v1."),
             "{text}"
@@ -570,66 +576,45 @@ fn sent_from_turn(world: &mut World) {
     );
 }
 
-/// A Codex session in a turn its desktop app holds the thread for: it takes
-/// a steer now.
-fn running_codex(world: &mut World) -> std::fs::File {
-    world.state(CODEX, "running");
-    let locks = world.fixture.home().join(".codex/thread-writer-locks");
-    std::fs::create_dir_all(&locks).unwrap();
-    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
-    lock.lock().unwrap();
-    lock
-}
-
 /// "Steer into a running turn: always": a message the agent left queued
-/// goes into a Codex turn that takes a steer, labelled as every steer, with
-/// the same words kept to queue should the turn end first. Only when asked,
-/// the same message is queued. A session whose turn takes no steer queues it
-/// either way.
+/// goes into a Harness turn that takes a steer, labelled as every steer. A
+/// session whose turn takes no steer, as Codex's, queues it.
 #[test]
 fn always_steers_every_message_into_a_turn_that_takes_one() {
-    for steering in [Steering::WhenAsked, Steering::Always] {
-        let mut world = World::new(Preferences {
-            enabled: true,
-            steering,
-            limit: Some(10),
-            ..Default::default()
-        });
-        let _lock = running_codex(&mut world);
-        let sent = world.call(
-            Some(("claude", CLAUDE)),
-            "send_message",
-            json!({"to":CODEX,"text":"The API is v2 now."}),
-        );
-        let request = world.codex.0.lock().unwrap()[0].clone();
-        if steering == Steering::Always {
-            assert_eq!(sent["state"], "steered", "{sent}");
-            assert_eq!(request.operation, Operation::Steer);
-            assert!(
-                request.text.contains("· into your current turn]"),
-                "{}",
-                request.text
-            );
-            assert!(!request.text.contains("with no reply of its own"));
-        } else {
-            assert_eq!(sent["state"], "queued", "{sent}");
-            assert_eq!(request.operation, Operation::Enqueue);
-        }
-    }
     let mut world = World::new(Preferences {
         enabled: true,
         steering: Steering::Always,
         limit: Some(10),
         ..Default::default()
     });
+    running_harness(&mut world, "7");
+    let plugin = plugin_answers(&world, json!({"startedAt":2,"steeredInto":"7"}));
     let sent = world.call(
         Some(("claude", CLAUDE)),
         "send_message",
-        json!({"to":CODEX,"text":"Idle, so it waits."}),
+        json!({"to":HARNESS,"text":"The API is v2 now."}),
+    );
+    let left = plugin.join().unwrap();
+    assert_eq!(sent["state"], "steered", "{sent}");
+    let text = left["text"].as_str().unwrap();
+    assert!(text.contains("· into your current turn]"), "{text}");
+    assert!(!text.contains("with no reply of its own"));
+    // Codex takes no steer: queued, though its turn runs in a Codex that
+    // has the thread open.
+    world.state(CODEX, "running");
+    let locks = world.fixture.home().join(".codex/thread-writer-locks");
+    std::fs::create_dir_all(&locks).unwrap();
+    let lock = std::fs::File::create(locks.join(format!("{CODEX}.lock"))).unwrap();
+    lock.lock().unwrap();
+    let sent = world.call(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        json!({"to":CODEX,"text":"The API is v2 now."}),
     );
     assert_eq!(sent["state"], "queued", "{sent}");
     assert_eq!(
         world.codex.0.lock().unwrap()[0].operation,
         Operation::Enqueue
     );
+    lock.unlock().unwrap();
 }

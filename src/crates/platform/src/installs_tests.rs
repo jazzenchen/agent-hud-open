@@ -429,3 +429,37 @@ fn an_applications_set_place_is_the_only_one_taken() {
     assert_eq!(look.written.as_deref(), Some(gone.as_path()));
     assert!(look.elsewhere.is_none());
 }
+
+/// Codex's queue declares the version it needs on Codex's command line
+/// (`agents::codex::brand::QUEUE_FROM`): the person's own Codex older than
+/// that is told so, naming the version; one as new is not.
+#[test]
+fn a_codex_older_than_its_queue_needs_is_reminded_of_the_version() {
+    let oldest = agent_hud_agents::codex::brand::QUEUE_FROM;
+    assert_eq!(oldest, "0.149.0");
+    crate::brand::declare_versions();
+    let found = |version: &str| Install {
+        client: "codex".into(),
+        surface: Surface::Cli,
+        found: true,
+        path: Some(PathBuf::from("codex")),
+        source: Some(Source::Path),
+        version: Some(version.into()),
+        looked: Vec::new(),
+        problem: None,
+        problem_kind: None,
+        needs: None,
+        written: None,
+        elsewhere: None,
+        elsewhere_source: None,
+        also: Vec::new(),
+    };
+    let mut old = found("0.148.0");
+    reminders::remind(&mut old, "codex", true);
+    assert_eq!(old.problem_kind, Some(Problem::OldVersion));
+    assert_eq!(old.needs.as_deref(), Some(oldest));
+    assert!(old.problem.unwrap().contains(oldest));
+    let mut new = found(oldest);
+    reminders::remind(&mut new, "codex", true);
+    assert!(new.problem_kind.is_none());
+}

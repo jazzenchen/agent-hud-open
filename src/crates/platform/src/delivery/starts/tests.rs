@@ -244,7 +244,7 @@ fn without_project(request_id: &str) -> StartRequest {
 }
 
 #[test]
-fn codex_desktop_refuses_either_start_selection_before_creating_a_receipt() {
+fn codex_refuses_either_start_selection_before_creating_a_receipt() {
     let fixture = StartFixture::new();
     fixture.install("Codex.app", false, true);
     let mut starts = fixture.starts();
@@ -259,7 +259,7 @@ fn codex_desktop_refuses_either_start_selection_before_creating_a_receipt() {
             ..without_project(REQUEST)
         };
         assert!(
-            matches!(starts.start(request), Err(Failure::Unsupported(message)) if message.contains("Codex Desktop"))
+            matches!(starts.start(request), Err(Failure::Unsupported(message)) if message.contains("the Codex that takes it"))
         );
         assert!(fs::read_dir(fixture.receipts()).unwrap().next().is_none());
     }
@@ -1307,26 +1307,21 @@ fn codex_permission_levels_are_its_own_presets() {
 
 /// A start that names no level runs in the client's own default, one of the
 /// levels it offers: Claude Code's `default` (also when the desktop app
-/// takes the session in, which keeps the mode), Codex's daemon `auto` (on
-/// request, in the workspace), not Codex's app, which runs the first message
-/// in its own, nor an agent whose start carries no level. The default is
-/// what the person's picker preselects.
+/// takes the session in, which keeps the mode), Codex's `auto` (on request,
+/// in the workspace), which `thread/start` keeps with the thread, not an
+/// agent whose start carries no level. The default is what the person's
+/// picker preselects.
 #[test]
 fn a_start_that_names_no_level_runs_in_the_clients_own_default() {
     let fixture = StartFixture::new();
     let starts = fixture.starts();
-    let level = |provider, desktop| starts.default_level(provider, desktop);
-    assert_eq!(level(Provider::Claude, false).as_deref(), Some("default"));
-    assert_eq!(level(Provider::Claude, true).as_deref(), Some("default"));
-    let codex = crate::delivery::codex::MODEL_AT_START.then(|| "auto".to_owned());
-    assert_eq!(level(Provider::Codex, false), codex);
-    assert_eq!(level(Provider::Codex, true), None);
-    assert_eq!(level(Provider::DeepSeek, false), None);
+    let level = |provider| starts.default_level(provider);
+    assert_eq!(level(Provider::Claude).as_deref(), Some("default"));
+    assert_eq!(level(Provider::Codex).as_deref(), Some("auto"));
+    assert_eq!(level(Provider::DeepSeek), None);
     for provider in [Provider::Claude, Provider::Codex] {
-        let levels = starts.permission_levels(provider, false);
-        let preselected = level(provider, false);
-        assert!(
-            preselected.is_none() || levels.iter().any(|l| Some(&l.id) == preselected.as_ref())
-        );
+        let levels = starts.permission_levels(provider);
+        let preselected = level(provider);
+        assert!(levels.iter().any(|l| Some(&l.id) == preselected.as_ref()));
     }
 }
