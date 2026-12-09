@@ -11,9 +11,11 @@ mod engines;
 #[cfg(test)]
 mod engines_tests;
 mod files;
+mod holder;
 mod junction;
 pub(crate) mod pipe;
 mod process;
+pub(crate) use holder::file_holder;
 mod secrets;
 mod shell_path;
 mod shims;

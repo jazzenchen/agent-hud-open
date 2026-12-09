@@ -68,3 +68,18 @@ pub fn steer_reply(language: Language) -> String {
         "A reply takes no delivery steer, so nothing was sent. Send it again without it: Agent HUD puts a reply into its sender's turn by itself while that turn waits for it.",
     )
 }
+/// A steer for a Codex turn, which only the program that has the session
+/// open takes.
+pub fn steer_elsewhere(
+    language: Language,
+    holding: &agent_hud_platform::delivery::Holding,
+) -> String {
+    use agent_hud_platform::delivery::Holding;
+    match holding {
+        Holding::Elsewhere(Some(app)) => fill(
+            &tr_in(language, "{{app}} has this Codex session open, not Agent HUD, so nothing was sent: its turn can only be steered or stopped in {{app}}. Send it with delivery queue to have it go in once that turn ends."),
+            &[("app", app)],
+        ),
+        _ => tr_in(language, "Agent HUD can't put words into a Codex turn in progress, so nothing was sent: it can only be steered or stopped in the program that has the session open. Send it with delivery queue to have it go in once that turn ends."),
+    }
+}

@@ -4,8 +4,9 @@
 use super::*;
 use crate::delivery::fixtures::FakeClaude;
 
-/// A steer, a stop, and a message naming a model or settings are refused
-/// with Codex's own sentence before anything runs.
+/// A steer and a stop are refused as for a turn another program runs (here
+/// nothing holds the thread, so none is named), and a message naming a
+/// model or settings with Codex's own sentence, before anything runs.
 #[test]
 fn codex_refuses_a_steer_a_stop_and_a_message_with_choices() {
     let fixture = Fixture::new();
@@ -16,7 +17,7 @@ fn codex_refuses_a_steer_a_stop_and_a_message_with_choices() {
         send.request_id = uuid::Uuid::new_v4().to_string();
         assert_eq!(
             service.send(send).err(),
-            Some(Failure::Unsupported(codex::QUEUE_ONLY.into())),
+            Some(Failure::Rejected("turnElsewhere".into())),
             "{operation:?}"
         );
     }

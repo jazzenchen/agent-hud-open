@@ -52,8 +52,11 @@ pub(in crate::delivery) fn enqueue_through(
     })
 }
 
-/// Why a message Codex queued has not gone in yet: none while some Codex
-/// holds the thread, which runs it once idle. Otherwise the desktop app,
+/// Why a message Codex queued has not gone in yet. While another program
+/// holds the thread it runs the message once idle: the code names that
+/// program (`undelivered::held_elsewhere`), so the sender and the person
+/// know it waits there, and that a turn stopped there keeps it waiting.
+/// Otherwise the desktop app,
 /// where it is here (`app`), is asked to open the thread so it runs the
 /// queue.
 pub(super) fn queued_reason(
@@ -63,7 +66,13 @@ pub(super) fn queued_reason(
     app: bool,
 ) -> Option<String> {
     if thread_open(data, thread) {
-        return None;
+        let lock = data
+            .join("thread-writer-locks")
+            .join(format!("{thread}.lock"));
+        let holder = crate::os::file_holder(&lock);
+        return Some(crate::delivery::undelivered::held_elsewhere(
+            holder.as_deref(),
+        ));
     }
     Some(
         if app {

@@ -802,7 +802,10 @@ fn past_the_most_kept_a_message_is_refused() {
     let sent = world.call(Some(("claude", CLAUDE)), "send_message", steer);
     assert_eq!(sent["state"], "refused", "{sent}");
     let reason = sent["reason"].as_str().unwrap();
-    assert!(reason.contains("cannot be steered"), "{reason}");
+    assert!(
+        reason.contains("can only be steered or stopped"),
+        "{reason}"
+    );
     assert_eq!(world.files(), 100);
 }
 

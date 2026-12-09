@@ -9,7 +9,7 @@ mod choices;
 mod claude;
 mod codex;
 mod controls;
-pub use controls::TurnControls;
+pub use controls::{Holding, TurnControls};
 /// Codex with one engine alone chosen (agents `brand::Choice`).
 #[path = "codex/chosen.rs"]
 mod codex_chosen;

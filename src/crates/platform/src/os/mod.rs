@@ -414,3 +414,194 @@ mod bundle_tests {
         assert_eq!(outer_bundle(&root.join("me/.kimi-code/bin/kimi")), None);
     }
 }
+
+/// Programs that only start another, passed over when a process is named by
+/// what runs it: a Codex in a shell in a terminal is named by the terminal.
+pub(crate) fn only_starts_others(executable: &Path) -> bool {
+    let stem = executable
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    let stem = stem.split('-').next().unwrap_or_default();
+    matches!(
+        stem,
+        "codex"
+            | "node"
+            | "bun"
+            | "sh"
+            | "bash"
+            | "zsh"
+            | "fish"
+            | "dash"
+            | "env"
+            | "sudo"
+            | "login"
+            | "cmd"
+            | "powershell"
+            | "pwsh"
+            | "conhost"
+            | "openconsole"
+            | "tmux"
+            | "screen"
+    )
+}
+
+/// The name a holder takes when this app itself started it.
+pub(crate) const OURS: &str = "Agent HUD";
+
+/// Processes of the system itself, which start programs for everyone: a
+/// walk up from a program ends at one, never naming it (a Codex started
+/// from Explorer or a scheduled task, or Codex's own background server,
+/// whose parent is launchd, systemd or init).
+pub(crate) fn system_process(executable: &Path) -> bool {
+    let stem = executable
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        stem.as_str(),
+        "launchd"
+            | "systemd"
+            | "init"
+            | "sshd"
+            | "explorer"
+            | "svchost"
+            | "services"
+            | "taskhostw"
+            | "wininit"
+            | "winlogon"
+            | "runtimebroker"
+            | "sihost"
+    )
+}
+
+/// The name of a process holding a file, walking up from it (`parent` gives
+/// a process's parent and its program): the outermost application bundle
+/// it or a parent lies in where `bundles`, else the first program that does
+/// more than start another, before a process of the system. A Codex with no
+/// such program above it (its background server, one started from
+/// Explorer) is named Codex.
+pub(crate) fn holder_name(
+    holder: u32,
+    bundles: bool,
+    mut parent: impl FnMut(u32) -> Option<(u32, PathBuf)>,
+) -> Option<String> {
+    let mut current = holder;
+    let mut seen = std::collections::HashSet::new();
+    let mut codex = false;
+    let own = std::process::id();
+    while current > 1 && seen.len() < 16 && seen.insert(current) {
+        // A Codex this app started (`codex exec resume`) is its own.
+        if current == own {
+            return Some(OURS.to_owned());
+        }
+        let Some((up, executable)) = parent(current) else {
+            break;
+        };
+        if bundles {
+            if let Some(bundle) = outer_bundle(&executable) {
+                return bundle
+                    .file_stem()
+                    .map(|name| name.to_string_lossy().into_owned());
+            }
+        }
+        if system_process(&executable) {
+            break;
+        }
+        let stem = executable
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if !only_starts_others(&executable) {
+            return Some(stem);
+        }
+        codex |= stem.to_ascii_lowercase().starts_with("codex");
+        current = up;
+    }
+    codex.then(|| "Codex".to_owned())
+}
+
+#[cfg(test)]
+mod holder_names {
+    use super::holder_name;
+    use std::path::PathBuf;
+
+    /// Names the holder of a chain of processes, nearest first; the last
+    /// one's parent is 1.
+    fn named(chain: &[&str], bundles: bool) -> Option<String> {
+        holder_name(10, bundles, |pid| {
+            let at = (pid - 10) as usize;
+            let up = if at + 1 < chain.len() { pid + 1 } else { 1 };
+            chain.get(at).map(|path| (up, PathBuf::from(path)))
+        })
+    }
+
+    #[test]
+    fn the_program_a_codex_runs_in_is_named() {
+        let app = [
+            "/Applications/ChatGPT.app/Contents/Resources/codex",
+            "/sbin/launchd",
+        ];
+        assert_eq!(named(&app, true).as_deref(), Some("ChatGPT"));
+        let iterm = [
+            "/opt/homebrew/bin/codex",
+            "/bin/zsh",
+            "/usr/bin/login",
+            "/Applications/iTerm.app/Contents/MacOS/iTerm2",
+        ];
+        assert_eq!(named(&iterm, true).as_deref(), Some("iTerm"));
+        let windows_app = ["C:/x/app/resources/codex.exe", "C:/x/app/ChatGPT.exe"];
+        assert_eq!(named(&windows_app, false).as_deref(), Some("ChatGPT"));
+        let terminal = ["codex.exe", "pwsh.exe", "WindowsTerminal.exe"];
+        assert_eq!(named(&terminal, false).as_deref(), Some("WindowsTerminal"));
+    }
+
+    /// Codex's background server, a Codex in tmux, or one Explorer or a
+    /// scheduled task started has no program of its own above it.
+    #[test]
+    fn a_codex_with_only_the_system_above_it_is_named_codex() {
+        for chain in [
+            &[
+                "/home/t/.codex/packages/x/bin/codex",
+                "/home/t/bin/codex",
+                "/sbin/init",
+            ][..],
+            &[
+                "/usr/bin/codex",
+                "/usr/bin/bash",
+                "/usr/bin/tmux",
+                "/usr/lib/systemd/systemd",
+            ],
+            &["codex.exe", "cmd.exe", "explorer.exe"],
+            &["codex.exe", "svchost.exe", "services.exe"],
+            &[
+                "/opt/homebrew/bin/codex",
+                "/opt/homebrew/bin/codex",
+                "/sbin/launchd",
+            ],
+        ] {
+            assert_eq!(named(chain, true).as_deref(), Some("Codex"), "{chain:?}");
+        }
+        assert_eq!(
+            named(&["/usr/bin/other", "/sbin/init"], false).as_deref(),
+            Some("other")
+        );
+        assert_eq!(named(&["/usr/bin/bash", "/sbin/init"], false), None);
+    }
+}
+
+#[cfg(test)]
+mod holder_probe {
+    /// By hand, on each system, with a Codex thread open in an app:
+    /// `AGENT_HUD_HELD_LOCK=<codex home>/thread-writer-locks/<thread>.lock
+    /// cargo test -p agent-hud-platform names_the_app_of_a_held_lock -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn names_the_app_of_a_held_lock() {
+        let path = std::env::var("AGENT_HUD_HELD_LOCK").unwrap();
+        eprintln!(
+            "holder: {:?}",
+            super::file_holder(std::path::Path::new(&path))
+        );
+    }
+}

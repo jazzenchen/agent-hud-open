@@ -128,7 +128,7 @@ pub(crate) fn codex_cli_on_port(
     parse_procargs2(&data, wanted_env)
 }
 
-fn bsd_info(pid: i32) -> Option<libc::proc_bsdinfo> {
+pub(super) fn bsd_info(pid: i32) -> Option<libc::proc_bsdinfo> {
     unsafe {
         let mut info: libc::proc_bsdinfo = std::mem::zeroed();
         let size = std::mem::size_of_val(&info) as i32;
@@ -149,7 +149,7 @@ fn identity(pid: i32) -> Option<(u64, u64)> {
     bsd_info(pid).map(|info| (info.pbi_start_tvsec, info.pbi_start_tvusec))
 }
 
-fn executable_path(pid: i32) -> Option<PathBuf> {
+pub(super) fn executable_path(pid: i32) -> Option<PathBuf> {
     let mut path = vec![0u8; 4096];
     let length = unsafe { libc::proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) };
     if length <= 0 {

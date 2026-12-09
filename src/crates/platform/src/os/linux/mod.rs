@@ -14,7 +14,9 @@ use std::{
 mod git;
 pub(crate) use git::git_command;
 mod apps;
+mod holder;
 mod process;
+pub(crate) use holder::file_holder;
 mod secrets;
 pub(crate) use apps::{activate_app, app_running, launch_app, ACTIVATES_APPS};
 pub(crate) use process::{

@@ -166,3 +166,14 @@ pub fn acp_failed(language: Language, client: &str, reason: &str) -> String {
         &[("client", &client), ("reason", &reason)],
     )
 }
+/// A message waiting in the queue of a Codex session another program has
+/// open (`undelivered::HELD_ELSEWHERE`), named where known.
+pub fn held_elsewhere(language: Language, holder: Option<&str>) -> String {
+    match holder {
+        Some(app) => fill(
+            &tr_in(language, "{{app}} has this Codex session open, not Agent HUD: the message waits in the session's queue and goes in as a new turn once its current turn ends. If that turn is stopped in {{app}}, the message keeps waiting until someone continues there."),
+            &[("app", &app)],
+        ),
+        None => tr_in(language, "Another program has this Codex session open, not Agent HUD: the message waits in the session's queue and goes in as a new turn once its current turn ends. If that turn is stopped there, the message keeps waiting until someone continues there."),
+    }
+}

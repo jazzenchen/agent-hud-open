@@ -156,8 +156,9 @@ fn queued(log: &Path) -> Vec<Value> {
 /// A message goes into Codex's queue through a short-lived app-server, in
 /// Codex's data folder, with Agent HUD's id for it. With the desktop app
 /// here and nothing holding the thread, the app is asked to open it; a
-/// thread some Codex holds is left to that Codex. Without the app, a thread
-/// some Codex holds is queued too, never run in `codex exec`.
+/// thread some Codex holds is left to that Codex, and the receipt says the
+/// message waits there. Without the app, a thread some Codex holds is
+/// queued too, never run in `codex exec`.
 #[test]
 fn a_message_goes_into_codex_queue_and_the_app_is_woken_where_nobody_holds_it() {
     use crate::delivery::fixtures::FakeClaude;
@@ -205,7 +206,8 @@ fn a_message_goes_into_codex_queue_and_the_app_is_woken_where_nobody_holds_it() 
         json!({"threadId":THREAD,"clientUserMessageId":format!("agent-hud:{REQUEST}"),"input":[{"type":"text","text":"fixture prompt only","text_elements":[]}]})
     );
 
-    // Some Codex holds the thread: it runs the queue, with or without the app.
+    // Some Codex holds the thread: it runs the queue, with or without the
+    // app. Here this test holds it, which is never named as its holder.
     let locks = data.join("thread-writer-locks");
     fs::create_dir_all(&locks).unwrap(); // plain directory
     let lock = fs::File::create(locks.join(format!("{THREAD}.lock"))).unwrap();
@@ -215,7 +217,7 @@ fn a_message_goes_into_codex_queue_and_the_app_is_woken_where_nobody_holds_it() 
         let receipt = send(&route(app), &runner);
         assert_eq!(
             (receipt.state, receipt.reason),
-            (DeliveryState::Queued, None)
+            (DeliveryState::Queued, Some("heldElsewhere".to_owned()))
         );
         assert!(runner.opened().is_empty());
         assert!(runner.launches().is_empty(), "never codex exec");
