@@ -369,13 +369,58 @@ html[data-see-through] .statistics-window {
    white wash turned muddy over a dark desktop; a fixed thick one hid the
    desktop. Controls and the selected segment are tinted the same way, never
    a solid box. The active tab is drawn on --background. */
+/* In light, the ground runs smoothly from white at no transparency to
+   --light-ground-end at full (a grey level, 0–255), and the cards and
+   controls follow a step below it. Ink does not fade with it: it stays dark
+   until the ground drops below 118 (the grey where black and white read
+   equally, about 4.6:1), then turns light in one step. A fade would pass
+   through grey ink on a grey ground. With a light grey end the step is never
+   reached; it is there for a darker end. */
+html[data-see-through][data-theme="light"] {
+  --light-ground-end: 214;
+  --see: calc(1 - var(--window-ground-solid, 1));
+  --ground-level: calc(255 - var(--see) * (255 - var(--light-ground-end)));
+  --ink-flip: clamp(0, (118 - var(--ground-level)) * 1000, 1);
+  --background: rgb(
+    var(--ground-level) var(--ground-level) calc(var(--ground-level) + 2)
+  );
+}
 html[data-see-through][data-theme="light"] .statistics-window {
   --card-solid: calc(0.28 + 0.62 * var(--window-ground-solid, 0.5));
-  --statistics-card: rgba(236, 236, 241, var(--card-solid));
+  --card-level: calc(var(--ground-level) - 16);
+  --control-level: calc(var(--ground-level) - 28);
+  --surface-level: calc(var(--ground-level) - 6);
+  --statistics-card: rgba(
+    var(--card-level),
+    var(--card-level),
+    calc(var(--card-level) + 4),
+    var(--card-solid)
+  );
   --statistics-selected: rgba(255, 255, 255, calc(var(--card-solid) + 0.15));
-  --statistics-control: rgba(224, 224, 230, var(--card-solid));
-  --statistics-surface: rgba(248, 248, 250, var(--card-solid));
+  --statistics-control: rgba(
+    var(--control-level),
+    var(--control-level),
+    calc(var(--control-level) + 5),
+    var(--card-solid)
+  );
+  --statistics-surface: rgba(
+    var(--surface-level),
+    var(--surface-level),
+    calc(var(--surface-level) + 2),
+    var(--card-solid)
+  );
   --background: rgba(255, 255, 255, calc(var(--card-solid) + 0.15));
+  /* Secondary ink darkens as the ground greys, so it keeps its distance. */
+  --foreground: color-mix(
+    in srgb,
+    #f5f5f7 calc(var(--ink-flip) * 100%),
+    #1d1d1f
+  );
+  --muted-foreground: color-mix(
+    in srgb,
+    #c7c7cc calc(var(--ink-flip) * 100%),
+    color-mix(in srgb, #48484c calc(var(--see) * 100%), #6e6e73)
+  );
 }
 html[data-see-through][data-theme="dark"] .statistics-window {
   --card-solid: calc(0.3 + 0.55 * var(--window-ground-solid, 0.5));
