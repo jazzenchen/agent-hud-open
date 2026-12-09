@@ -15,6 +15,7 @@ import type { NativeMethod, Session, Snapshot } from "@agent-hud/protocol";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
+import { useOverlayScrollbars } from "./lib/use-overlay-scrollbars";
 import { themeFor } from "./statistics/StatsTheme";
 import { PagePlaceholder } from "./statistics/dashboard/Placeholder";
 
@@ -49,6 +50,8 @@ export function StatisticsWindow({
   const t = useT();
   const { language } = useFormat();
   const [statisticsTab, setStatisticsTab] = useState("tokens");
+  const [windowRoot, setWindowRoot] = useState<HTMLDivElement | null>(null);
+  useOverlayScrollbars(windowRoot);
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
   const [usageScroller, setUsageScroller] = useState<HTMLDivElement | null>(
     null,
@@ -119,7 +122,11 @@ export function StatisticsWindow({
   );
   return (
     <TooltipProvider>
-      <div className="statistics-window" data-theme={theme}>
+      <div
+        ref={setWindowRoot}
+        className="statistics-window overlay-scrollbars"
+        data-theme={theme}
+      >
         <header className="statistics-toolbar" data-tauri-drag-region>
           <span className="statistics-toolbar-spacer" data-tauri-drag-region />
           <Tabs value={statisticsTab} onValueChange={setStatisticsTab}>

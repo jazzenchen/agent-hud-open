@@ -458,6 +458,34 @@ html[data-see-through][data-theme="light"]:not([data-glass-style="regular"])
 html[data-see-through] .statistics-toolbar [data-slot="tabs-list"] {
   background: var(--muted);
 }
+/* Areas that draw no scroll bar of their own: a thumb is laid over them
+   while they scroll (use-overlay-scrollbars.ts), so a bar never takes room. */
+.overlay-scrollbars,
+.overlay-scrollbars * {
+  scrollbar-width: none;
+}
+.overlay-scrollbars::-webkit-scrollbar,
+.overlay-scrollbars *::-webkit-scrollbar {
+  display: none;
+}
+.overlay-scrollbar-thumb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 38%, transparent);
+  opacity: 0;
+  transition:
+    opacity 240ms ease,
+    width 120ms ease,
+    background-color 120ms ease;
+}
+.overlay-scrollbar-thumb:hover,
+.overlay-scrollbar-thumb[data-dragging] {
+  background: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
 .statistics-scroll:focus,
 .session-statistics-native:focus,
 .session-statistics-native [tabindex="-1"]:focus {
