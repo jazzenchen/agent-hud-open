@@ -70,8 +70,12 @@ pub(crate) fn window_ground(
         eprintln!("Agent HUD window theme: {error}");
     }
     caption::paint(window, ink_dark);
-    frame::lay(window, see_through);
     let frosted = see_through && glass;
+    // The frame extended over the window cures blur-behind's black edge
+    // strips, but DWM fills it with the caption's sheet, which would lie
+    // between the Acrylic and the page: only for the plainly see-through
+    // window.
+    frame::lay(window, see_through && !frosted);
     if let Ok(handle) = window.hwnd() {
         // Only the raw value crosses over, and to the main thread.
         let raw = handle.0 as isize;
