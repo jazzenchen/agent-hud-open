@@ -3,7 +3,7 @@
 use super::reader_version;
 use crate::{log_files::FileStamp, source_batches, AgentHudCore, Log, PARSER_VERSION};
 use serde_json::json;
-use std::{path::Path, time::SystemTime};
+use std::{fs, path::Path, time::SystemTime};
 
 impl AgentHudCore {
     /// The file's cursor log a read of `path` goes on with: the last read's,
@@ -30,11 +30,25 @@ impl AgentHudCore {
         } else {
             None
         };
-        let continuing = stored.as_ref().is_some_and(|log| {
-            log.reader_version == reader_version
-                && log.offset < log.length
-                && !log.source_state["cursor"].is_null()
-        });
+        // A SQLite database is the file it lives in, not its length: a
+        // checkpoint moves the write-ahead log into the file and empties the
+        // log, so the two together grow shorter with no row changed
+        // (Antigravity's conversations, every few minutes while they work,
+        // were each read again whole). Only a new file starts over.
+        let file = super::is_sqlite(path, stamp.source)
+            .then(|| created(path))
+            .flatten();
+        let recorded = stored
+            .as_ref()
+            .and_then(|log| log.source_state["file"].as_u64());
+        let new_file = file.is_some() && recorded.is_some() && file != recorded;
+        let same_file = file.is_some() && file == recorded;
+        let continuing = !new_file
+            && stored.as_ref().is_some_and(|log| {
+                log.reader_version == reader_version
+                    && log.offset < log.length
+                    && !log.source_state["cursor"].is_null()
+            });
         let changed = previous.as_ref().is_none_or(|old| {
             old.modified != stamp.modified
                 || old.length != stamp.length
@@ -43,8 +57,9 @@ impl AgentHudCore {
                 || old.gone
         });
         let can_grow_incrementally = !continuing
+            && !new_file
             && previous.as_ref().is_some_and(|old| {
-                stamp.length >= old.length
+                (stamp.length >= old.length || same_file)
                     && old.parser_version == PARSER_VERSION
                     && old.reader_version == reader_version
                     && !old.gone
@@ -63,7 +78,7 @@ impl AgentHudCore {
         let restart = stored
             .as_ref()
             .is_some_and(|log| log.source_state["restart"] == true);
-        let checkpoint = if continuing {
+        let mut checkpoint = if continuing {
             let mut log = stored.unwrap();
             if changed {
                 log.source_state["dirty"] = json!(true);
@@ -96,6 +111,9 @@ impl AgentHudCore {
         } else {
             stored.unwrap()
         };
+        if let Some(file) = file {
+            checkpoint.source_state["file"] = json!(file);
+        }
         // A Grok Bot roster is read again while a turn works, though it has
         // not changed (`Reads::bot_poll`).
         let polled = stamp.source == "grok-bot" && self.reads.forced.contains(path);
@@ -106,4 +124,11 @@ impl AgentHudCore {
         }
         Ok(Some(checkpoint))
     }
+}
+
+/// When the file at `path` was made, in nanoseconds, where the file system
+/// keeps it.
+fn created(path: &Path) -> Option<u64> {
+    let made = fs::metadata(path).ok()?.created().ok()?;
+    u64::try_from(made.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos()).ok()
 }

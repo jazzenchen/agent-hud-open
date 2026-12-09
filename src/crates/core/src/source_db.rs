@@ -59,6 +59,18 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
     }
 }
 
+/// Of the files `accepts` takes, whether `path` is a SQLite database, read
+/// through a connection of its own, rather than a file read whole or line by
+/// line.
+pub(crate) fn is_sqlite(path: &Path, source: &str) -> bool {
+    !(source_batches::accepts(path, source)
+        || source == "grok-bot"
+        || source == "droid"
+        || opencode_legacy(path, source)
+        || agent_hud_agents::hooks::turn_log::accepts(path)
+        || agent_hud_agents::cline::transcript::accepts(path, source))
+}
+
 pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
     if opencode(source)
         .is_some_and(|store| path.file_name().is_some_and(|name| name == store.database))
