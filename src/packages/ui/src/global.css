@@ -469,6 +469,12 @@ html:is(
 html[data-see-through] .statistics-toolbar [data-slot="tabs-list"] {
   background: var(--muted);
 }
+/* The picked tab is tinted like a picked chip, never a solid white box. */
+html[data-see-through]
+  .statistics-toolbar
+  [data-slot="tabs-trigger"][data-state="active"] {
+  background: var(--statistics-selected, var(--segment-selected));
+}
 /* Windows: Acrylic carries the look's own tint, and a painted ground has
    only the page, so neither runs a light look towards dark as a Mac's clear
    grounds do: light stays light and dark stays dark at any transparency.
