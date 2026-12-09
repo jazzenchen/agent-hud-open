@@ -190,7 +190,6 @@ engine code that decides by client name. It goes in five slices:
    its payloads leave out (Hermes's `HERMES_HOME`), which the hook adds to
    the payload before reading it.
 3. **Native channels**. `Agent::channel` names each:
-   - `codex::DESKTOP`, the desktop app's IPC;
    - `antigravity::LOCAL_SERVICE`, its language server (off until its route is turned on, `access::route`);
    - `deepseek::PLUGIN`, Agent HUD's Harness plugin and the folder it shares
      with the app (`platform/src/deepseek_plugin/`); Harness 0.1's web

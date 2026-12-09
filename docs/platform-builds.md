@@ -97,9 +97,9 @@ implemented; native keyboard focus handoff and all-virtual-desktop/exclusive-
 fullscreen behavior remain outside the Windows capability set. The private
 product's CloudKit backend remains macOS-only. See its Windows build notes for
 the private installer workflow and remaining remote-control limitations.
-Codex Desktop's shared Windows transport supports private explicit owner RPC;
-the public background Desktop observer and CLI daemon-origin discovery remain
-Unix-only. Real Desktop interoperability still needs Windows acceptance.
+Codex takes messages on Windows as everywhere, through its queue; finding
+the terminal a daemon-served Codex runs in remains Unix-only. Real Desktop
+interoperability still needs Windows acceptance.
 
 ## Shared readers and OS-specific operations
 
