@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.5</title>
-      <pubDate>Mon, 07 Dec 2026 10:07:37 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.5</link>
-      <sparkle:version>521</sparkle:version>
-      <sparkle:shortVersionString>0.7.5</sparkle:shortVersionString>
+      <title>0.7.6</title>
+      <pubDate>Wed, 09 Dec 2026 22:17:20 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.6</link>
+      <sparkle:version>522</sparkle:version>
+      <sparkle:shortVersionString>0.7.6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.5
+      <description sparkle:format="markdown"># Agent HUD 0.7.6
 
 ## Compatibility
 
@@ -64,50 +64,39 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### Rebuilt Agent Interaction Engine &amp; Settings
+### Codex
 
-- **Unified brand model across all 36 agents**: messaging, session starts, turn controls, capabilities, settings and quotas now all read from a single per-agent model instead of separate tables that could disagree. Route approval prompts and redundant global switches (hooks, HUD tools, live status, HUD approvals, and the old global messaging gate) are gone — hooks, HUD tools and approvals stay on automatically, while per-agent switches remain where a vendor's terms require them.
-- **One install lookup for everything**: Settings, message delivery and plugin/tool installers now share a single install record that checks your custom path, `PATH`, install folders, bundled desktop copies (fixing Macs with only Claude Desktop showing "Not installed"), editor extensions and Windows Store AppData (`agy`). It separates the `agy` CLI from the Antigravity IDE launcher, lists where it searched, and lets you set custom program paths directly in Settings with version/sign-in reminders.
-- **Per-agent engine choice**: for agents with multiple engines (desktop app, IDE, CLI), let Agent HUD pick automatically or pin a single engine in **Settings → Agents → Messages**. A pinned engine only touches sessions it can reach itself and names your choice when refusing others.
-- **Fittings check with one-click fixes**: each agent's Messages page opens with a capability card (Enabled, Needs enabling, Works with another engine, Not supported) and a dedicated card for what Agent HUD installed into it (hooks, HUD tools, plugin) with exact status and one fix button where needed. Fittings you manually removed or turned off in a client (such as Codex `enabled = false`, Antigravity `disabled`, OpenCode `enabled: false`) are never silently turned back on at launch, and older Codex hooks are left untouched until you click Update so Codex doesn't silently pause them.
-- **New `agent-hud-acp` helper**: ships a signed ACP helper binary to drive agents that speak ACP over persistent connections (30-minute warm timeout, isolated data folder, queued sends, steering, stopping, permission cards, and cleanup of unfinished turns on quit).
-- **Default integrations &amp; Claude Code plugin**: Claude's Messages page shows the Agent HUD plugin version and switch with one install/update/enable button, and turns the plugin on at launch when Claude's settings leave it unnamed. HUD tools now install into Cursor, WorkBuddy, ZCode, TRAE, Qoder, Pi and OpenCode by default.
-- **Flexible Quotas &amp; API Profiles**: each agent's **Quota** page lets you pick its quota engine independently of Messages, view multiple accounts separately or merged as one (keeping hidden accounts, hidden windows and order), and refresh right from the page. Balances read with API keys are now managed as named **API profiles** you can rename, merge (with each other or into a signed-in account) and split apart, with balances shown on the row and on the agent spending that API.
-- **Display &amp; menu bar**: HUD panel quota visibility and order moved to **Display** with drag handles for quota windows and panel blocks. Open the web workbench (Local, Tailscale or Remote link) straight from the menu bar, jumping to **Settings → Remote → Browser** with the approval code when waiting for Allow. Removed "Hide notch glow" and "Refresh data" from the menu bar, and polished Chinese settings copy into a consistent written register (plus `無法使用` in Traditional Chinese).
+- Every message to a Codex session goes through Codex's own queue. A session that no desktop app has open runs the message in `codex exec`; Agent HUD looks for a Codex with a queue at each send, the ChatGPT app's own first.
+- When another program has a Codex session open (the ChatGPT app or a terminal), a message to it waits in that program's queue, and the sender is told which program. If you stop that turn there, the message waits until you press Resume in that program.
+- Stop and Steer for a Codex turn are refused from outside, naming the program that has the session open: only it can stop or steer the turn.
+- The web page shows a mark on a Codex conversation; tap it to see which program has the session open.
 
-### Web Remote, iPhone and Conversations
+### Quota readings
 
-- **Dedicated fast lane for remote actions**: actions from the web page and iPhone now run on their own concurrent lane and threads instead of waiting behind background scans, quota reads or uploads. Starting, sending, stopping and answering go through at once — even right after launch — and a slow Stop never blocks actions sent after it.
-- **Faster initial load &amp; paging**: start offers and quotas arrive before the first full session scan finishes, and the session list is sent as soon as it is rebuilt, before quotas and conversations. Full session lists load in pages of 1,000 so live turns stay responsive.
-- **Stop and Steer everywhere**: stop a running turn with one tap or steer a message into it from the web page, iPhone and HUD send window wherever the agent supports it. Stopping a turn withdraws any pending question it left. Stop works on macOS and Linux; on Windows it isn't offered yet for Claude Code or Codex.
-- **Native permission modes**: a running session's permission mode shows on the web page, iPhone and HUD send window, and can be changed with the next message where the agent allows it (Codex, Antigravity, Kimi Code). New sessions start in one of the agent's own permission modes (agent's default preselected; modes that never ask come last with a warning), replacing the old global "ask first" setting.
-- **Files read &amp; in-page media viewer**: Web Remote now lists the files an agent read (with thumbnails of images it viewed) and opens images and videos in an in-page viewer — zoom (pinch, wheel, double-click, buttons) and drag images without accidentally closing them, and resume videos right where they were.
-- **Claude desktop Next-step cards &amp; fixes**: restores Next-step choice cards on the HUD, iPhone and web page for recent Claude desktop sessions that no longer emit a `wrap_up` tool call, and fixes typed messages with attached images during a running Claude turn not showing their text.
-- **Clearer cards and refusals**: permission cards highlight the command directly when input is structured tool fields, waiting requests open from any row where they appear, and failed sends or stops explain why in plain words instead of raw error codes.
-- **Short pairing QR code &amp; seats**: shorter, larger (256 pt) QR code for pairing on the same Wi-Fi, with a full-code toggle for older iPhone apps; pairing through the relay is gone. Windows warns beside the code if a Public network profile or firewall blocks the phone. Non-iCloud computers (Windows and Linux) now keep and merge the full seat table from paired phones across restarts and upgrades.
+- Settings shows one reading slider per agent, on the clock of the way that agent is read. Each clock can be read every 15 seconds to an hour, or only when you refresh, with a switch for its random spread.
+- Antigravity's `agy /usage` readings keep their own pace.
+- The panel's refresh icon stops as soon as the agents it asked for are read.
 
-### Antigravity, Codex, DeepSeek and Kimi Code
+### Statistics and the HUD's look
 
-- **Antigravity (`agy acp` &amp; language server)**: reaches Antigravity through `agy acp` by default via `agent-hud-acp` (starting sessions, sending, queueing, steering, stopping, permission requests, missing-sign-in detection, and headless fallback when `agy` is too old). The language server is one switch and can now stay on alongside `agy acp`, enabling steering into desktop Antigravity turns. Quotas based only on stale status-line reports now show as out of date (#233), and Quota clearly states whether readings come from the language server or `/usage`.
-- **Codex**: prefers the Codex command line you installed yourself over bundled copies and lists other copies found (ChatGPT, VS Code, Cursor) on Codex's card. **Settings → Agents → Codex** adds a button to start Codex's background service in your login shell (Agent HUD never starts it automatically). Headless daemon turns with no terminal can be stopped and steered, messages queued behind a stopped turn or to an unloaded thread now run (with reasoning effort and the session's model), and Codex desktop steering works again where the app accepts it.
-- **Codex on Windows**: start Codex in folders not covered by a Codex Desktop project (#237), and detect when a Windows update cut Codex's HUD tools.
-- **DeepSeek Harness**: added to the new-session lists in Settings, Web Remote and iPhone; supports stopping running turns (recorded as interrupted), choosing model and reasoning effort on Harness 0.2.1 without overwriting your default, and avoids creating duplicate empty sessions when selectors are missing.
-- **Kimi Code**: added to the new-session lists in Settings, the HUD send box, Web Remote and iPhone.
+- Statistics opens at 1080 × 776. Statistics and Settings have thin scroll bars that show only while an area scrolls.
+- A light see-through look turns towards the dark look as its transparency rises, with ink that stays readable over any desktop; Statistics' cards follow the same transparency.
+- A Simple dock's ink follows the dock's own transparency.
 
-### HUD, Statistics and Experimental Glass
+### Windows
 
-- **Notch &amp; Simple HUD**: Notch mode stays anchored in the notch; dragging a Simple dock onto the notch rests it there as a notch and dragging it out restores Simple without changing your chosen mode. Notch end bubbles now sit separate from the notch shoulders by default, with a new per-screen **Merge bubbles** switch to widen the notch around them.
-- **macOS Spaces**: the HUD hides while switching desktops or entering/leaving full-screen and fades back in smoothly (0.25 s) without a stray mid-screen frame, and automatically rejoins all desktops whenever macOS drops it to one.
-- **Simple dock &amp; Statistics transparency**: Simple screens get a separate **Dock transparency** slider apart from panel and window transparency. Statistics now follows its screen's transparency on both macOS and Windows (with subtle backing plates when glass is off), and its Windows title bar matches light and dark mode through DWM. Statistics also gets tighter middle rows and a 3-agent share legend that stays beside the donut in narrow cards.
-- **Experimental Glass**: **Settings → Experimental → Glass** offers **Liquid glass** behind the HUD and Statistics on macOS 26+ and **Frosted glass** (Acrylic) on Windows (off by default), plus a live **Window lab** to test glass styles, tint and transparency.
+- Settings, Statistics and the markup window draw their own title bar.
+- Glass on Windows: the HUD's pieces and Statistics lay Acrylic tinted by their ink.
 
-### Performance and Reliability
+### Experimental
 
-- Much faster launch and lower lock contention: incrementally re-reads only logs that changed instead of rebuilding the whole meter view, stops re-reading Antigravity databases at every launch, caps log-reading passes at 400 ms under the core lock, re-reads receipt files only when modified, caches ACP CLI discovery for 5 seconds, and uses Apple Silicon hardware SHA instructions for Web Remote revision hashing.
-- Fixes an issue where hundreds of rewritten Antigravity database containers crowded active Codex rollouts out of the 3-second fast watch (causing sessions to appear stuck "running" for up to 5 minutes).
-- **Windows Claude task folder trust**: writes Claude's trusted task folder path with forward slashes so sessions started from another agent are no longer refused as "Workspace not trusted".
+- Glass on a Mac: Settings → Experimental → Glass offers Off, Regular and Clear, and the glass is drawn inside its window, where it reads as Liquid Glass.
+
+### Fixes
+
+- A reply for an Antigravity app session is kept for it while only the `agy` route is on.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.5/Agent-HUD-0.7.5-arm64.dmg" length="61551477" type="application/octet-stream" sparkle:edSignature="7RwJi5PPxn5lQNnJnQm1q4Z0ye09yBalNJmaqHJORxUcWPnr3VvIZFkA/Fb93pGUm7vf8yo+utHo+10aLPZ2DA==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.6/Agent-HUD-0.7.6-arm64.dmg" length="61376215" type="application/octet-stream" sparkle:edSignature="Tmih1d1IqUaINpawuMNNVDvXraLo72m49CSXdNMnkvqTkKk93gwIE67fTM1EDsX0idzBGhiT4IdFO4ySvi2lAA==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
