@@ -90,6 +90,22 @@ impl crate::AgentHudCore {
                     let level = quota_reading::level(&self.settings[quota_reading::SETTING], id);
                     row["quotaReading"] = json!({"choices":choices.iter().map(|c| c.as_str()).collect::<Vec<_>>(),"level":level.as_str()});
                 }
+                // How often each of its clocks reads on its own, where it has
+                // a reader (agents `pace`): its own, then its ways'.
+                if agent_hud_agents::account_provider(id).is_some()
+                    || self.accounts.providers.contains_key(id)
+                {
+                    let setting = &self.settings[agent_hud_agents::account::pace::SETTING];
+                    row["quotaPace"] = agent_hud_agents::account::pace::clocks(id)
+                        .into_iter()
+                        .map(|clock| {
+                            let mut pace = agent_hud_agents::account::pace::pace(setting, clock).json();
+                            pace["id"] = json!(clock);
+                            pace["default"] = agent_hud_agents::account::pace::default(clock).json();
+                            pace
+                        })
+                        .collect();
+                }
                 if let Some(account) = self.accounts.providers.get(id) {
                     row["accountStatus"] = account.clone();
                     row["notice"] = account["notice"].clone();

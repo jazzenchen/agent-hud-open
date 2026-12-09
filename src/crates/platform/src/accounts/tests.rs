@@ -44,9 +44,11 @@ fn control() -> Control {
         stopped: false,
         force: HashSet::new(),
         asked: HashSet::new(),
+        asking: None,
         enabled: HashSet::new(),
         running: HashSet::new(),
         finished: HashMap::new(),
+        paces: HashMap::new(),
         entries: BTreeMap::new(),
         pages: HashMap::new(),
         account_homes: HashMap::new(),
@@ -1298,3 +1300,60 @@ fn a_changed_route_drops_what_the_other_one_read() {
 
 #[path = "quota_sources_tests.rs"]
 mod quota_sources;
+
+#[test]
+fn each_provider_reads_at_its_own_pace_and_a_refresh_is_not_held_back() {
+    use agents::account::pace::{Every, Pace};
+    let mut state = control();
+    let fresh = entry(
+        AccountReading::empty("codex"),
+        Some("2026-12-09T03:00:00Z"),
+        false,
+    );
+    // An hour: the step, no sooner.
+    state.paces.insert(
+        "codex".into(),
+        Pace {
+            every: Every::H1,
+            spread: true,
+        },
+    );
+    let hour = due_after(facts("codex"), &fresh, &state);
+    assert!(hour > Duration::from_secs(3_595) && hour <= Duration::from_secs(3_600));
+    // 15 s: a third of it apart, and the step.
+    state.paces.insert(
+        "codex".into(),
+        Pace {
+            every: Every::S15,
+            spread: false,
+        },
+    );
+    let quick = due_after(facts("codex"), &fresh, &state);
+    assert!(quick > Duration::from_secs(14) && quick <= Duration::from_secs(15));
+    // Only on refresh: no timer, and a turn's end reads nothing.
+    state.paces.insert(
+        "codex".into(),
+        Pace {
+            every: Every::Manual,
+            spread: true,
+        },
+    );
+    state
+        .finished
+        .insert("codex".into(), fresh.attempted_ms + 1);
+    assert!(due_after(facts("codex"), &fresh, &state) > Duration::from_secs(86_400));
+    let restored = entry(
+        AccountReading::empty("codex"),
+        Some("2026-12-09T03:00:00Z"),
+        true,
+    );
+    assert!(due_after(facts("codex"), &restored, &state) > Duration::from_secs(86_400));
+    // A refresh the person asked for reads at once, even just after a reading.
+    state.force.insert("codex".into());
+    state.asked.insert("codex".into());
+    assert_eq!(due_after(facts("codex"), &fresh, &state), Duration::ZERO);
+    // One a setting forced keeps the spacing.
+    state.asked.clear();
+    let forced = due_after(facts("codex"), &fresh, &state);
+    assert!(forced > Duration::from_secs(59) && forced <= Duration::from_secs(60));
+}

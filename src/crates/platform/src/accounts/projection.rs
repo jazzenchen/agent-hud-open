@@ -178,6 +178,15 @@ impl AccountService {
                 entry["configured"] = metadata["configured"].clone();
             }
         }
+        // What the person asked to read that is not read yet.
+        result.asking = state
+            .asked
+            .iter()
+            .filter(|provider| state.enabled.contains(provider.as_str()))
+            .cloned()
+            .chain(state.asking.map(str::to_owned))
+            .collect();
+        result.asking.sort();
         result
     }
 }

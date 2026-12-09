@@ -9,6 +9,7 @@ import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import AccountHomes from "../AccountHomes";
 import AntigravityAccounts from "../AntigravityAccounts";
+import { AgentQuotaPace } from "../agents/AgentQuotaPace";
 import { AgentQuotaReading } from "../agents/AgentQuotaReading";
 import { AgentRelays } from "../agents/AgentRelays";
 import { AgentWebSignIn } from "../agents/AgentWebSignIn";
@@ -110,6 +111,14 @@ export function BrandQuota({
             pending={pending}
           />
         </div>
+        <AgentQuotaPace
+          t={t}
+          snapshot={snapshot}
+          source={source}
+          action={action}
+          perform={perform}
+          pending={pending}
+        />
         {accounts.length > 0 && (
           <Section
             title={t("Accounts")}

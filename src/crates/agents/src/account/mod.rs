@@ -7,7 +7,9 @@ use serde_json::Value;
 
 pub mod cipher;
 mod host;
+mod http;
 mod ids;
+pub mod pace;
 mod places;
 pub mod quota_reading;
 pub mod together;
@@ -16,10 +18,12 @@ pub mod ways;
 pub mod window_kind;
 
 pub use host::{
-    Answer, Engine, EngineStart, FileInfo, Host, HttpFailure, HttpRequest, Occasion, WebSession,
-    WebSignIn, WebSite, MAX_BODY, WEB_USER_AGENT,
+    Answer, Engine, EngineStart, FileInfo, Host, Occasion, WebSession, WebSignIn, WebSite,
+    WEB_USER_AGENT,
 };
+pub use http::{HttpFailure, HttpRequest, MAX_BODY};
 pub use ids::{account_id, hash, jwt_claims, legacy_account, legacy_unresolved, status};
+pub use pace::Pace;
 pub use places::{
     client_home_key, endpoint, locate, read_bounded, read_json, read_json_bounded, resolve,
     variable,

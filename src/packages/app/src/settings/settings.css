@@ -190,6 +190,26 @@
   color: var(--muted-foreground);
 }
 
+/* A reading clock's slider (`AgentQuotaPace`): the track under its row, the
+ * ends named beneath it. */
+.settings-pace {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+.settings-pace-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.settings-pace-value {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
 .settings-segments [data-slot="tabs-list"] {
   height: 26px;
   padding: 2px;

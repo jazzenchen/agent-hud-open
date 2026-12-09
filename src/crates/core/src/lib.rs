@@ -187,6 +187,8 @@ impl AgentHudCore {
         // accounts show apart or as one (agents `ways`, `together`).
         settings["quotaSource"] = json!({});
         settings["quotaAccounts"] = json!({});
+        // How often each clock reads on its own (agents `pace`).
+        settings[agent_hud_agents::account::pace::SETTING] = json!({});
         // The ways a vendor does not allow other programs, which the
         // person turned on (agents `brand::SWITCHES`).
         settings[agent_hud_agents::brand::SWITCHES] = json!({});

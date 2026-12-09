@@ -1,6 +1,6 @@
 // Agents, their signed-in accounts and their balances.
 import type { EngineChoice } from "./brand-rows.ts";
-import type { QuotaReadingLevel } from "./settings.ts";
+import type { QuotaPace, QuotaReadingLevel } from "./settings.ts";
 
 export interface Provider {
   id: string;
@@ -72,6 +72,10 @@ export interface Provider {
    * first, and the one it reads at (agents `quota_reading::choices`). Absent
    * where the setting would change nothing. */
   quotaReading?: { choices: QuotaReadingLevel[]; level: QuotaReadingLevel };
+  /** From Core: each of its reading clocks, its own first, then its ways'
+   * that keep a pace apart (agents `pace::clocks`), with the pace it reads at
+   * and its default. Absent where it has no reader. */
+  quotaPace?: (QuotaPace & { id: string; default: QuotaPace })[];
   /** From Core: the routes the person can turn on for the agent, where it
    * has any, and the one that is on (agents `access::route`). */
   route?: AgentRouteChoice;

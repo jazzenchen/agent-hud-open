@@ -47,6 +47,7 @@ impl AccountService {
         }
         self.update_quota_levels(&snapshot["settings"][agents::account::quota_reading::SETTING]);
         self.update_quota_sources(&snapshot["settings"]);
+        self.update_paces(&snapshot["settings"][agents::account::pace::SETTING]);
         self.update_routes(agents::access::route::all_on());
         let mut enabled: HashSet<String> = snapshot["providers"]
             .as_array()
@@ -250,6 +251,30 @@ impl AccountService {
             state.entries.remove(provider.as_str());
             state.force.insert(provider);
         }
+        self.shared.wake.notify_all();
+    }
+
+    /// Takes the paces the settings name. The worker wakes to count the
+    /// next reading by them; none is dropped or made at once.
+    fn update_paces(&self, setting: &Value) {
+        let paces = agents::account::pace::paces(setting);
+        {
+            let mut held = self
+                .context
+                .paces
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if *held == paces {
+                return;
+            }
+            *held = paces.clone();
+        }
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        state.paces = paces;
         self.shared.wake.notify_all();
     }
 

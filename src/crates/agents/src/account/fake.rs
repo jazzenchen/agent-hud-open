@@ -71,6 +71,8 @@ pub struct FakeHost {
     pub quota_levels: HashMap<String, QuotaReading>,
     /// The way chosen for a provider's quota, by provider.
     pub quota_sources: HashMap<String, String>,
+    /// Paces by clock; a clock not listed keeps its default.
+    pub paces: HashMap<String, super::Pace>,
     pub occasion: Occasion,
     /// Every engine started: program, arguments, folder and environment.
     pub started: RefCell<Vec<(PathBuf, Vec<String>, String, Vec<(String, String)>)>>,
@@ -113,6 +115,7 @@ impl FakeHost {
             engine_ends: true,
             quota_levels: HashMap::new(),
             quota_sources: HashMap::new(),
+            paces: HashMap::new(),
             occasion: Occasion::Schedule,
             started: RefCell::new(vec![]),
             engine_sent: Rc::new(RefCell::new(vec![])),
@@ -267,6 +270,12 @@ impl Host for FakeHost {
     }
     fn quota_source(&self, provider: &str) -> Option<String> {
         self.quota_sources.get(provider).cloned()
+    }
+    fn pace(&self, clock: &str) -> super::Pace {
+        self.paces
+            .get(clock)
+            .copied()
+            .unwrap_or_else(|| super::pace::default(clock))
     }
     fn http_json(&self, request: &HttpRequest) -> Result<Value, HttpFailure> {
         let pairs = |list: &[(&str, &str)]| {

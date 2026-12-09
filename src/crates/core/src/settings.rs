@@ -237,6 +237,8 @@ impl crate::AgentHudCore {
             // How far each agent's quota may be read, by agent id (agents
             // `quota_reading::SETTING`).
             "quotaReading" if agent_hud_agents::account::quota_reading::valid(value) => {}
+            // How often each clock reads on its own (agents `pace::SETTING`).
+            "quotaPace" if agent_hud_agents::account::pace::valid(value) => {}
             // The one way a provider's quota is read through, by provider id
             // (agents `ways::SETTING`), and whether its accounts show apart
             // or as one (agents `together::SETTING`).

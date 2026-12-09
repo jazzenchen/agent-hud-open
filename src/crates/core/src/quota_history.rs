@@ -26,8 +26,17 @@ const MIN_BIN_MS: i64 = 60_000;
 const MAX_BIN_MS: i64 = 3 * 3_600_000;
 /// Readings further apart than this are a gap, unless the share stayed put
 /// within one window length: nobody read the window in between, so no line
-/// is drawn across it.
+/// is drawn across it. A clock that reads less often (`pace`) gets twice its
+/// longest wait instead (`gap_for`).
 const GAP_MS: i64 = 20 * 60_000;
+
+/// The gap for a window its clock reads at `pace`: `GAP_MS`, or twice the
+/// longest wait between two of its readings where that is longer.
+fn gap_for(pace: agent_hud_agents::account::Pace) -> i64 {
+    pace.interval().map_or(GAP_MS, |every| {
+        GAP_MS.max(2 * (every + pace.spread_most()).as_millis() as i64)
+    })
+}
 /// A fall in the used share of this many points is a reset, as
 /// `View::metrics` splits a cycle's readings.
 const RESET_FALL: f64 = 5.0;
@@ -156,7 +165,13 @@ impl AgentHudCore {
                 .map(|seconds| (seconds * 1000.0) as i64);
             let reset = row["resetAt"].as_str().and_then(metering::date_ms);
             let cycle_start = reset.zip(length).map(|(reset, length)| reset - length);
-            let (segments, resets) = history(&samples, from, to, bin, cycle_start, length);
+            let clock =
+                agent_hud_agents::account::pace::clock_of(vendor, row["readFrom"]["id"].as_str());
+            let gap = gap_for(agent_hud_agents::account::pace::pace(
+                &self.settings[agent_hud_agents::account::pace::SETTING],
+                clock,
+            ));
+            let (segments, resets) = history(&samples, from, to, bin, cycle_start, length, gap);
             let span = read_since(id, from - length.unwrap_or(7 * 86_400_000))
                 .map_err(|_| tr!("Quota history could not be read from SQLite"))?;
             let cycles = cycles::cycles(&span, length, reset)
@@ -219,7 +234,7 @@ pub(crate) fn reset_between(
 /// and the last of every `bin`, and the resets that start a new cycle in
 /// the stretch. Two readings are joined unless a reset falls between them,
 /// the used share falling by `RESET_FALL` points or the current cycle's
-/// start (`cycle_start`) passing, or they are more than `GAP_MS` apart
+/// start (`cycle_start`) passing, or they are more than `gap` apart
 /// with the share moved or a whole window length (`length`, unknown counts
 /// as none) between them. Within one cycle the share only grows, so the
 /// same share at both ends of a gap shorter than a window is what it was
@@ -232,6 +247,7 @@ fn history(
     bin: i64,
     cycle_start: Option<i64>,
     length: Option<i64>,
+    gap: i64,
 ) -> (Vec<Vec<(i64, f64)>>, Vec<i64>) {
     let mut runs = Vec::<Vec<(i64, f64)>>::new();
     let mut resets = Vec::new();
@@ -240,7 +256,7 @@ fn history(
         if let Some(previous) = index.checked_sub(1).map(|index| samples[index]) {
             let reset = reset_between(previous, sample, cycle_start);
             let apart = sample.0 - previous.0;
-            let gap = apart > GAP_MS
+            let gap = apart > gap
                 && ((sample.1 - previous.1).abs() >= 0.01
                     || length.is_none_or(|length| apart >= length));
             if let Some(at) = reset {
@@ -306,8 +322,15 @@ mod tests {
             // Quiet for hours at the same share, within one window: joined.
             (t + 7 * HOUR, 22.0),
         ];
-        let (segments, resets) =
-            history(&samples, t, t + 8 * HOUR, MINUTE, None, Some(5 * 24 * HOUR));
+        let (segments, resets) = history(
+            &samples,
+            t,
+            t + 8 * HOUR,
+            MINUTE,
+            None,
+            Some(5 * 24 * HOUR),
+            GAP_MS,
+        );
         assert_eq!(
             segments,
             vec![
@@ -322,7 +345,7 @@ mod tests {
         );
         assert_eq!(resets, [t + 10 * MINUTE]);
         // Without a known window length, the same quiet hours are a gap.
-        let (segments, _) = history(&samples, t, t + 8 * HOUR, MINUTE, None, None);
+        let (segments, _) = history(&samples, t, t + 8 * HOUR, MINUTE, None, None, GAP_MS);
         assert_eq!(segments.len(), 4);
     }
 
@@ -350,6 +373,7 @@ mod tests {
             30 * MINUTE,
             Some(start - 30_000),
             Some(5 * HOUR),
+            GAP_MS,
         );
         assert_eq!(resets, [start - 30_000]);
         assert_eq!(
@@ -378,6 +402,7 @@ mod tests {
             MINUTE,
             None,
             Some(7 * 24 * HOUR),
+            GAP_MS,
         );
         assert_eq!(segments, vec![vec![(t, 30.0), (t + 2 * HOUR, 30.0)]]);
         // Alone, with the share moved by the next reading, it draws nothing.
@@ -388,7 +413,31 @@ mod tests {
             MINUTE,
             None,
             Some(7 * 24 * HOUR),
+            GAP_MS,
         );
         assert_eq!(segments, vec![vec![(t + 2 * HOUR, 40.0)]]);
+    }
+
+    #[test]
+    fn a_clock_read_less_often_draws_across_its_own_wait() {
+        use agent_hud_agents::account::pace::{Every, Pace};
+        let pace = |every| Pace {
+            every,
+            spread: true,
+        };
+        assert_eq!(gap_for(pace(Every::M3)), GAP_MS);
+        assert_eq!(gap_for(pace(Every::Manual)), GAP_MS);
+        assert_eq!(gap_for(pace(Every::H1)), 2 * 65 * MINUTE);
+        let t = 1_800_000_000_000i64;
+        let (segments, _) = history(
+            &[(t, 10.0), (t + HOUR, 20.0)],
+            t,
+            t + 3 * HOUR,
+            MINUTE,
+            None,
+            None,
+            gap_for(pace(Every::H1)),
+        );
+        assert_eq!(segments.len(), 1);
     }
 }

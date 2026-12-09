@@ -83,6 +83,15 @@ export interface SourcePreferences {
 /** `off`: no quota; `official`: only the agent's own app; `full`: also other
  * apps' sign-ins and the vendor's web service. */
 export type QuotaReadingLevel = "off" | "official" | "full";
+/** A step of a reading clock's slider, left to right (agents `pace`). */
+export type QuotaPaceStep =
+  "15s" | "30s" | "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "manual";
+/** How one clock reads on its own: its step, and whether each reading is
+ * moved later by a random spread. */
+export interface QuotaPace {
+  every: QuotaPaceStep;
+  spread: boolean;
+}
 
 export interface AppSettings {
   /** Live status and completion reminders for every client that has not
@@ -125,6 +134,10 @@ export interface AppSettings {
   readCopilotQuota?: boolean;
   /** How far each agent's quota may be read, by agent id; one not named reads in full. */
   quotaReading?: Record<string, QuotaReadingLevel>;
+  /** How often each clock reads on its own, by clock id (a provider's id, or
+   * `claude.desktop`, `antigravity.usage`); either field left out keeps its
+   * default. */
+  quotaPace?: Record<string, Partial<QuotaPace>>;
   /** Which way each agent's quota is read, by the agent's id: "auto", or
    * one of its ways (`Provider.accountStatus.quotaSources`). */
   quotaSource?: Record<string, string>;

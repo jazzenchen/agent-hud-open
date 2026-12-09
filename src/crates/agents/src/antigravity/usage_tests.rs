@@ -126,3 +126,46 @@ fn a_damaged_file_is_no_reading() {
         assert!(read_on(&mut host, Occasion::Asked, time()).unwrap().is_ok());
     }
 }
+
+#[test]
+fn with_a_step_of_its_own_it_runs_on_schedule_at_that_step() {
+    use crate::account::pace::{Every, Pace, ANTIGRAVITY_USAGE};
+    let mut host = answering(0.75);
+    host.paces.insert(
+        ANTIGRAVITY_USAGE.into(),
+        Pace {
+            every: Every::M15,
+            spread: false,
+        },
+    );
+    // Never run: it runs at once.
+    assert!(read_on(&mut host, Occasion::Schedule, time()).is_some());
+    assert_eq!(runs(&host), 1);
+    // Within the step it keeps the last reading.
+    read_on(
+        &mut host,
+        Occasion::Schedule,
+        time() + Duration::minutes(14),
+    );
+    assert_eq!(runs(&host), 1);
+    read_on(
+        &mut host,
+        Occasion::Schedule,
+        time() + Duration::minutes(15),
+    );
+    assert_eq!(runs(&host), 2);
+    // A failed run waits its step as one that read.
+    refuse(&mut host);
+    read_on(
+        &mut host,
+        Occasion::Schedule,
+        time() + Duration::minutes(30),
+    );
+    assert_eq!(runs(&host), 3);
+    read_on(
+        &mut host,
+        Occasion::Schedule,
+        time() + Duration::minutes(31),
+    );
+    assert_eq!(runs(&host), 3);
+}

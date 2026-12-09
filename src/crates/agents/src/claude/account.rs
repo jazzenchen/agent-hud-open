@@ -236,7 +236,7 @@ fn read_folder(
                 // Read, but less often than Claude Code's own sign-in is:
                 // the user is told why, and what brings the usual pace back.
                 Some(Ok(mut reading)) => {
-                    append_notice(&mut reading, through_desktop(installed));
+                    append_notice(&mut reading, through_desktop(host, installed));
                     Ok(reading)
                 }
                 Some(read) => read,
@@ -259,8 +259,17 @@ fn read_folder(
 /// read less often, and what brings the usual pace back: signing in again
 /// for an `installed` Claude Code, installing it otherwise. A login with no
 /// plan limits (an API key, a relay) is signed in and never comes here.
-fn through_desktop(installed: bool) -> String {
-    let minutes = super::desktop_pace::EVERY_MS / 60_000;
+fn through_desktop(host: &dyn Host, installed: bool) -> String {
+    let pace = host.pace(crate::account::pace::CLAUDE_DESKTOP);
+    // Another step than the default is the person's own: no reason given.
+    if pace.every != crate::account::pace::default(crate::account::pace::CLAUDE_DESKTOP).every {
+        return if installed {
+            tr!("Claude Code's sign-in has ended, so the quota is read through the Claude desktop app's sign-in, as often as chosen in Settings → Quota → Claude. Run claude to sign in again.")
+        } else {
+            tr!("The quota is read through the Claude desktop app's sign-in, as often as chosen in Settings → Quota → Claude. Install Claude Code (the claude command) and sign in to read it through Claude Code.")
+        };
+    }
+    let minutes = pace.interval().map_or(5, |every| every.as_secs() / 60);
     if installed {
         tr!("Claude Code's sign-in has ended, so the quota is read through the Claude desktop app's sign-in. To keep Claude from taking it for abuse, that is done only every {{minutes}} minutes. Run claude to sign in again for more frequent updates.", minutes = minutes)
     } else {

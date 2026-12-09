@@ -15,6 +15,9 @@ pub struct AccountProjection {
     /// Which clients reach which vendors' plans and APIs, and on which
     /// platform (`{client, provider, product, accountId, region}`).
     pub services: Vec<Value>,
+    /// The providers the person asked to read again (`refresh`) that are not
+    /// read yet: the panel's refresh turns until none is left.
+    pub asking: Vec<String>,
 }
 
 impl crate::AgentHudCore {

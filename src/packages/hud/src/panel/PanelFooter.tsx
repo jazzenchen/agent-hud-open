@@ -26,6 +26,7 @@ export function PanelFooter({
   update,
   onUpdate,
   readAt,
+  asking = false,
   onRefresh,
   actions = [],
 }: {
@@ -39,6 +40,8 @@ export function PanelFooter({
   onUpdate?: () => void;
   /** When the newest reading was taken (`latestReading`). */
   readAt?: number | null;
+  /** Whether readings the person asked for are still to come. */
+  asking?: boolean;
   onRefresh?: () => Promise<unknown>;
   actions?: FooterAction[];
 }) {
@@ -60,22 +63,32 @@ export function PanelFooter({
     const timer = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(timer);
   }, []);
-  // The reading a refresh started from: the icon turns until a newer one
-  // arrives, at most 15 s, as the app only queues the reads.
+  // The reading a refresh started from: the icon turns until the readings
+  // it asked for are all in (`asking`), or, where the app never says it is
+  // asking, until a newer reading arrives; at most 90 s, as `agy /usage` or
+  // a slow agent may take long.
   const started = useRef<number | null | undefined>(undefined);
+  const sawAsking = useRef(false);
   useEffect(() => {
     setNow(Date.now());
-    if (started.current !== undefined && readAt !== started.current) {
+    if (started.current === undefined) return;
+    if (asking) {
+      sawAsking.current = true;
+      return;
+    }
+    if (sawAsking.current || readAt !== started.current) {
       started.current = undefined;
+      sawAsking.current = false;
       setRefreshing(false);
     }
-  }, [readAt]);
+  }, [readAt, asking]);
   useEffect(() => {
     if (!refreshing) return;
     const timer = setTimeout(() => {
       started.current = undefined;
+      sawAsking.current = false;
       setRefreshing(false);
-    }, 15_000);
+    }, 90_000);
     return () => clearTimeout(timer);
   }, [refreshing]);
   const refresh = () => {

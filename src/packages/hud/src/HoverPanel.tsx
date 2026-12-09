@@ -273,6 +273,7 @@ export const SourceHoverPanel = memo(function SourceHoverPanel({
         update={update}
         onUpdate={onUpdate}
         readAt={latestReading(snapshot)}
+        asking={(snapshot.accountsAsking?.length ?? 0) > 0}
         onRefresh={services?.refresh}
         actions={services?.footerActions}
       />

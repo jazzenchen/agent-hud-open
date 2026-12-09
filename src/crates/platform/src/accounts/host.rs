@@ -166,6 +166,14 @@ impl Host for AccountContext {
             .copied()
             .unwrap_or(agent_hud_agents::account::QuotaReading::Full)
     }
+    fn pace(&self, clock: &str) -> agent_hud_agents::account::Pace {
+        self.paces
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(clock)
+            .copied()
+            .unwrap_or_else(|| agent_hud_agents::account::pace::default(clock))
+    }
     fn quota_source(&self, provider: &str) -> Option<String> {
         self.quota_sources
             .lock()
