@@ -1357,3 +1357,67 @@ fn each_provider_reads_at_its_own_pace_and_a_refresh_is_not_held_back() {
     let forced = due_after(facts("codex"), &fresh, &state);
     assert!(forced > Duration::from_secs(59) && forced <= Duration::from_secs(60));
 }
+
+#[test]
+fn rows_read_through_agy_usage_go_stale_by_their_own_pace() {
+    use agents::account::pace::{Every, Pace, ANTIGRAVITY_USAGE};
+    let directory = tempfile::tempdir().unwrap();
+    let data = directory.path().join("data");
+    let service = AccountService::with_readers(
+        data.clone(),
+        data,
+        HashSet::new(),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    let now = chrono::Utc::now();
+    let ago = |minutes| (now - chrono::Duration::minutes(minutes)).to_rfc3339();
+    let usage = json!({"id": "usage"});
+    let quota = |at: String| json!({"id":"q","source":"antigravity_cli","observedAt":at,"usedPercent":20,"status":"normal","readFrom":usage});
+    let status = |minutes| {
+        let mut reading = AccountReading::empty("antigravity");
+        reading.account = Some(
+            json!({"id":"a","source":"antigravity_cli","checkedAt":ago(minutes),"readFrom":usage}),
+        );
+        reading.quotas = vec![quota(ago(minutes))];
+        {
+            let mut state = service.shared.state.lock().unwrap();
+            state.enabled.insert("antigravity".into());
+            state.entries.insert(
+                "antigravity",
+                entry(reading, Some(&now.to_rfc3339()), false),
+            );
+        }
+        service.projection().quotas[0]["status"].clone()
+    };
+    // Five minutes and its spread, read six minutes ago: still fresh.
+    service.shared.state.lock().unwrap().paces.insert(
+        ANTIGRAVITY_USAGE.into(),
+        Pace {
+            every: Every::M5,
+            spread: true,
+        },
+    );
+    assert_eq!(status(6), "normal");
+    assert_eq!(status(9), "stale");
+    // Only on refresh: never by its age.
+    service.shared.state.lock().unwrap().paces.clear();
+    assert_eq!(status(60), "normal");
+}
+
+#[test]
+fn a_refresh_asks_only_for_what_the_worker_reads() {
+    let directory = tempfile::tempdir().unwrap();
+    let data = directory.path().join("data");
+    let service = AccountService::with_readers(
+        data.clone(),
+        data,
+        HashSet::from(["pi".to_owned()]),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    service.refresh();
+    assert!(service.projection().asking.is_empty());
+}

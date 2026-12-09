@@ -142,6 +142,8 @@ pub struct AccountService {
     shared: Arc<Shared>,
     context: AccountContext,
     gate: CollectionGate,
+    /// The providers its worker reads.
+    readers: Providers,
 }
 
 impl AccountService {
@@ -237,6 +239,7 @@ impl AccountService {
             shared,
             context,
             gate,
+            readers,
         })
     }
     pub fn set_waker(&self, waker: Waker) {
@@ -284,7 +287,16 @@ impl AccountService {
             .state
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let enabled = state.enabled.clone();
+        // Only what the worker reads: an agent on with no reader of its own
+        // (Pi, read through Codex's) would stay asked for, and the panel's
+        // refresh turn, until the end of its wait.
+        let enabled: Vec<String> = self
+            .readers
+            .iter()
+            .map(|facts| facts.id)
+            .filter(|id| state.enabled.contains(*id))
+            .map(str::to_owned)
+            .collect();
         state.force.extend(enabled.iter().cloned());
         state.asked.extend(enabled);
         self.shared.wake.notify_all();
@@ -304,20 +316,6 @@ fn date_ms(value: &str) -> Option<i64> {
     chrono::DateTime::parse_from_rfc3339(value)
         .ok()
         .map(|date| date.timestamp_millis())
-}
-
-/// The pace `provider` reads at: that of the clock of the way it was last
-/// read through (`pace::clock_of_reading`), as the settings name it.
-fn pace_of(
-    paces: &HashMap<String, agents::account::Pace>,
-    provider: &'static str,
-    reading: &AccountReading,
-) -> agents::account::Pace {
-    let clock = agents::account::pace::clock_of_reading(provider, reading);
-    paces
-        .get(clock)
-        .copied()
-        .unwrap_or_else(|| agents::account::pace::default(clock))
 }
 
 #[cfg(test)]

@@ -39,7 +39,7 @@ const SETTLE_MS: i64 = 5_000;
 /// turn: it reads when the person asks, or a setting or a sign-in forces it.
 pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Duration {
     let provider = facts.id;
-    let pace = super::pace_of(&state.paces, provider, &entry.reading);
+    let pace = pace_of(&state.paces, provider, &entry.reading);
     let forced = state.force.contains(provider);
     let manual = pace.interval().is_none();
     if entry.restored && !(manual && !forced) {
@@ -125,4 +125,18 @@ pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Dur
     }
     // Account requests are never closer than the spacing.
     pause.max(spacing).max(asked)
+}
+
+/// The pace `provider` reads at: that of the clock of the way it was last
+/// read through (`pace::clock_of_reading`), as the settings name it.
+pub(super) fn pace_of(
+    paces: &std::collections::HashMap<String, agent_hud_agents::account::Pace>,
+    provider: &'static str,
+    reading: &agent_hud_agents::account::Reading,
+) -> agent_hud_agents::account::Pace {
+    let clock = agent_hud_agents::account::pace::clock_of_reading(provider, reading);
+    paces
+        .get(clock)
+        .copied()
+        .unwrap_or_else(|| agent_hud_agents::account::pace::default(clock))
 }

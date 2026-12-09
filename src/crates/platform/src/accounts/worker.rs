@@ -209,7 +209,7 @@ pub(super) fn run(
                 .ok()
                 .or(state.entries.get(selected.1.id).map(|entry| &entry.reading))
                 .unwrap_or(&empty);
-            let pace = super::pace_of(&state.paces, selected.1.id, read);
+            let pace = super::schedule::pace_of(&state.paces, selected.1.id, read);
             let spread = agents::account::pace::draw(pace).as_secs();
             settle(
                 &mut state.entries,
