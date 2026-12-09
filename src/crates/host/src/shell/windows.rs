@@ -45,22 +45,20 @@ pub(crate) fn see_through<'a>(
 /// nothing between. So a see-through window's native ground stays clear and
 /// the page lays the ground's colour itself, as solid as the transparency
 /// leaves it, as it does over glass on a Mac. With Frosted glass on,
-/// Acrylic goes behind the page (accent.rs); without it the window is simply
-/// see-through. The title bar takes the page's light or dark: here the
-/// theme is the window's own (a Mac's is the whole app's, so it is never set
-/// there).
+/// Acrylic goes behind the page (accent.rs), regular or clear; without it
+/// the window is simply see-through. A light look stays light at any
+/// transparency here, the Acrylic's tint and the title bar with it (a
+/// Mac's clear grounds turn to the dark look instead). The theme is the
+/// window's own here (a Mac's is the whole app's, so it is never set there).
 pub(crate) fn window_ground(
     window: &tauri::WebviewWindow,
     see_through: bool,
     dark: bool,
-    ink_dark: bool,
     glass: bool,
-    _regular: bool,
+    regular: bool,
 ) -> bool {
-    // The window's theme is the look's: WebView2 hands it to every page of
-    // the app as its colour scheme (one profile), so it must not take the
-    // ink. The title bar and the Acrylic's tint take the ink: a light look
-    // that lets enough of the desktop through reads dark.
+    // WebView2 also hands the window's theme to every page of the app as its
+    // colour scheme (one profile).
     let theme = if dark {
         tauri::Theme::Dark
     } else {
@@ -69,7 +67,7 @@ pub(crate) fn window_ground(
     if let Err(error) = window.set_theme(Some(theme)) {
         eprintln!("Agent HUD window theme: {error}");
     }
-    caption::paint(window, ink_dark);
+    caption::paint(window, dark);
     let frosted = see_through && glass;
     // The frame extended over the window cures blur-behind's black edge
     // strips, but DWM fills it with the caption's sheet, which would lie
@@ -82,7 +80,7 @@ pub(crate) fn window_ground(
         let lay = move || {
             accent::acrylic(
                 windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void),
-                frosted.then_some(ink_dark),
+                frosted.then_some(accent::Glass { dark, regular }),
             )
         };
         if let Err(error) = window.run_on_main_thread(lay) {
@@ -92,8 +90,8 @@ pub(crate) fn window_ground(
     see_through
 }
 
-/// The frosted glass Windows draws (Acrylic), behind Statistics and under
-/// the HUD's pieces.
+/// The frosted glass Windows draws, regular or clear, behind Statistics
+/// (Acrylic) and under the HUD's pieces (the compositor's blur).
 pub(crate) fn glass_available() -> Option<&'static str> {
     Some("frosted")
 }

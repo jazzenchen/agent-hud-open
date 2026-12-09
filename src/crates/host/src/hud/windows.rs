@@ -51,7 +51,7 @@ pub(super) fn lay_glass(
     key: String,
     shape: Option<super::glass::GlassShape>,
     dark: bool,
-    _clear: bool,
+    clear: bool,
 ) -> bool {
     let Ok(hud) = hwnd(window) else {
         return false;
@@ -60,7 +60,11 @@ pub(super) fn lay_glass(
     let scale = window.scale_factor().unwrap_or(1.);
     let lay = move || {
         let hud = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
-        backdrop::lay(hud, &key, shape, dark, scale);
+        let glass = crate::shell::accent::Glass {
+            dark,
+            regular: !clear,
+        };
+        backdrop::lay(hud, &key, shape, glass, scale);
     };
     if let Err(error) = window.run_on_main_thread(lay) {
         eprintln!("Agent HUD glass: {error}");

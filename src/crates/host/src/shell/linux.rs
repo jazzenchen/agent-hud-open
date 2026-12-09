@@ -37,7 +37,6 @@ pub(crate) fn window_ground(
     _window: &tauri::WebviewWindow,
     _see_through: bool,
     _dark: bool,
-    _ink_dark: bool,
     _clear: bool,
     _regular: bool,
 ) -> bool {

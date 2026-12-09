@@ -351,6 +351,7 @@ html[data-see-through] .statistics-toolbar {
  * partial alpha (Windows), the page lays its ground's colour back on, as
  * solid as the look's transparency leaves it. */
 html[data-see-through="glass"],
+html[data-see-through="acrylic"],
 html[data-see-through="painted"] {
   background: color-mix(
     in srgb,
@@ -366,10 +367,14 @@ html[data-see-through] .statistics-window {
    leaves them (the ground's --window-ground-solid, 1 − transparency), with a
    floor so ink still reads at 100%. Only the ground between them is wholly
    see-through. Controls and the selected segment are tinted the same way,
-   never a solid box. The active tab is drawn on --background. Clear glass,
-   no glass and Windows' painted ground look the same: none of them lays a
-   plate of its own under the tabs and filters. */
-html[data-see-through][data-theme="dark"] .statistics-window {
+   never a solid box. The active tab is drawn on --background. Clear glass
+   and no glass look the same: neither lays a plate of its own under the tabs
+   and filters. These rules are a Mac's; Windows has its own below. */
+html:is(
+    [data-see-through="clear"],
+    [data-see-through="glass"]
+  )[data-theme="dark"]
+  .statistics-window {
   --card-solid: calc(0.3 + 0.55 * var(--window-ground-solid, 0.5));
   --statistics-card: rgba(44, 44, 46, var(--card-solid));
   --statistics-control: rgba(58, 58, 60, var(--card-solid));
@@ -393,7 +398,10 @@ html[data-see-through="glass"][data-glass-style="regular"][data-theme="light"]
    from 245 to 40, drops below 118 (where black and white read equally,
    about 4.6:1), at --see 0.62, then turns to the dark look's in one step.
    Statistics' own colours read these names (StatsTheme.tsx). */
-html[data-see-through][data-theme="light"]:not([data-glass-style="regular"]) {
+html:is(
+    [data-see-through="clear"],
+    [data-see-through="glass"]
+  )[data-theme="light"]:not([data-glass-style="regular"]) {
   --see: calc(1 - var(--window-ground-solid, 1));
   --see-share: calc(var(--see) * 100%);
   --ink-share: calc(clamp(0, (var(--see) - 0.62) * 1000, 1) * 100%);
@@ -426,7 +434,10 @@ html[data-see-through][data-theme="light"]:not([data-glass-style="regular"]) {
   );
   --statistics-raised: color-mix(in srgb, #282828 var(--ink-share), #f5f5f7);
 }
-html[data-see-through][data-theme="light"]:not([data-glass-style="regular"])
+html:is(
+    [data-see-through="clear"],
+    [data-see-through="glass"]
+  )[data-theme="light"]:not([data-glass-style="regular"])
   .statistics-window {
   --card-solid: calc(0.3 + 0.55 * var(--window-ground-solid, 0.5));
   --statistics-card: color-mix(
@@ -457,6 +468,74 @@ html[data-see-through][data-theme="light"]:not([data-glass-style="regular"])
 }
 html[data-see-through] .statistics-toolbar [data-slot="tabs-list"] {
   background: var(--muted);
+}
+/* Windows: Acrylic carries the look's own tint, and a painted ground has
+   only the page, so neither runs a light look towards dark as a Mac's clear
+   grounds do: light stays light and dark stays dark at any transparency.
+   Ink cannot lean on the ground there, so the cards, controls, grey text and
+   the charts' lines keep a floor of their own strength that reads over
+   whatever the desktop shows: higher over a bare desktop than over Acrylic,
+   whose blur and tint already quiet it. Statistics' own colours read these
+   names (StatsTheme.tsx). */
+html:is([data-see-through="acrylic"], [data-see-through="painted"])
+  .statistics-window {
+  --card-floor: 0.72;
+  --card-solid: calc(
+    var(--card-floor) + (1 - var(--card-floor)) *
+      var(--window-ground-solid, 0.5)
+  );
+}
+html[data-see-through="acrylic"] .statistics-window {
+  --card-floor: 0.45;
+}
+html[data-see-through="acrylic"][data-glass-style="clear"] .statistics-window {
+  --card-floor: 0.55;
+}
+html:is(
+    [data-see-through="acrylic"],
+    [data-see-through="painted"]
+  )[data-theme="light"] {
+  --muted-foreground: #4f4f54;
+  --muted: #0000001a;
+  --statistics-secondary: #4f4f54;
+  --statistics-tertiary: #636368;
+  --statistics-border: rgba(0, 0, 0, 0.14);
+  --statistics-divider: rgba(0, 0, 0, 0.14);
+  --statistics-track: rgba(0, 0, 0, 0.16);
+  --statistics-segment: rgba(0, 0, 0, 0.12);
+}
+html:is(
+    [data-see-through="acrylic"],
+    [data-see-through="painted"]
+  )[data-theme="light"]
+  .statistics-window {
+  --statistics-card: rgba(255, 255, 255, var(--card-solid));
+  --statistics-control: rgba(232, 232, 237, var(--card-solid));
+  --statistics-surface: rgba(248, 248, 250, var(--card-solid));
+  --statistics-selected: rgba(255, 255, 255, calc(var(--card-solid) + 0.2));
+  --background: rgba(255, 255, 255, calc(var(--card-solid) + 0.2));
+}
+html:is(
+    [data-see-through="acrylic"],
+    [data-see-through="painted"]
+  )[data-theme="dark"] {
+  --muted-foreground: #b8b8bd;
+  --muted: #ffffff1f;
+  --statistics-secondary: #b8b8bd;
+  --statistics-tertiary: #9a9a9f;
+  --statistics-border: rgba(255, 255, 255, 0.2);
+  --statistics-divider: rgba(255, 255, 255, 0.16);
+  --statistics-track: rgba(255, 255, 255, 0.2);
+  --statistics-segment: rgba(255, 255, 255, 0.14);
+}
+html:is(
+    [data-see-through="acrylic"],
+    [data-see-through="painted"]
+  )[data-theme="dark"]
+  .statistics-window {
+  --statistics-card: rgba(36, 36, 38, var(--card-solid));
+  --statistics-control: rgba(58, 58, 60, var(--card-solid));
+  --statistics-surface: rgba(58, 58, 60, var(--card-solid));
 }
 /* Areas that draw no scroll bar of their own: a thumb is laid over them
    while they scroll (use-overlay-scrollbars.ts), so a bar never takes room. */

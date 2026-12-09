@@ -58,44 +58,37 @@ export function ExperimentalPane({
       </Section>
       {glass && (
         <Section title={t("Glass")}>
-          {glass === "liquid" ? (
-            // A Mac lays either of Liquid Glass's two styles, never a mix.
-            <Row
-              title={t("Liquid glass")}
-              subtitle={t(
-                "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
-              )}
-            >
-              <Segments
-                label={t("Liquid glass")}
-                value={config.clearGlass ? config.glassStyle : "off"}
-                options={[
-                  ["off", t("Off [glass]")],
-                  ["regular", t("Regular [glass]")],
-                  ["clear", t("Clear [glass]")],
-                ]}
-                change={(value) =>
-                  update(
-                    value === "off"
-                      ? { clearGlass: false }
-                      : {
-                          clearGlass: true,
-                          glassStyle: value as "regular" | "clear",
-                        },
-                  )
-                }
-              />
-            </Row>
-          ) : (
-            <ToggleRow
-              title={t("Frosted glass")}
-              subtitle={t(
-                "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
-              )}
-              checked={config.clearGlass}
-              change={(value) => update({ clearGlass: value })}
+          {/* Either of the glass's two styles, never a mix: Liquid Glass's
+              on a Mac, Acrylic tinted with the look or nearly not on
+              Windows. */}
+          <Row
+            title={glass === "liquid" ? t("Liquid glass") : t("Frosted glass")}
+            subtitle={t(
+              "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
+            )}
+          >
+            <Segments
+              label={
+                glass === "liquid" ? t("Liquid glass") : t("Frosted glass")
+              }
+              value={config.clearGlass ? config.glassStyle : "off"}
+              options={[
+                ["off", t("Off [glass]")],
+                ["regular", t("Regular [glass]")],
+                ["clear", t("Clear [glass]")],
+              ]}
+              change={(value) =>
+                update(
+                  value === "off"
+                    ? { clearGlass: false }
+                    : {
+                        clearGlass: true,
+                        glassStyle: value as "regular" | "clear",
+                      },
+                )
+              }
             />
-          )}
+          </Row>
           <GlassLabRow t={t} />
         </Section>
       )}

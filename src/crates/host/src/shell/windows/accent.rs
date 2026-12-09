@@ -1,8 +1,10 @@
 //! Acrylic laid with SetWindowCompositionAttribute's accent: undocumented,
-//! but the one Acrylic on Windows 10 and 11 that takes a window of any shape,
-//! a tint of our own, and stays while the window is inactive (the system
-//! backdrop Tauri lays turns to a flat grey then, and is as light or dark as
-//! the window's theme only). Statistics and the HUD's pieces both use it.
+//! but an Acrylic that takes a tint of our own and stays while the window is
+//! inactive (the system backdrop Tauri lays turns to a flat grey then, and is
+//! as light or dark as the window's theme only). It covers the whole window,
+//! whatever its region, so only Statistics, a rectangle, uses it; the HUD's
+//! rounded pieces draw the same blur through the compositor
+//! (hud/windows/backdrop.rs). Both take their tint from `tint`.
 use windows::core::{s, w};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
@@ -23,23 +25,42 @@ struct CompositionData {
     size: usize,
 }
 
-/// Lays Acrylic under `hwnd` with a faint tint of the look (`Some(dark)`),
-/// or takes it away (`None`). The page lays the look's own colour over it,
-/// as solid as its transparency.
-pub(crate) fn acrylic(hwnd: HWND, look: Option<bool>) {
+/// Windows' glass in a look: light or dark, the regular glass or the clear.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Glass {
+    pub(crate) dark: bool,
+    pub(crate) regular: bool,
+}
+
+/// The tint over the glass's blur, as alpha, red, green, blue: the regular
+/// glass carries the look's own light or dark, as Liquid Glass's regular
+/// style does; the clear one only a breath of it.
+pub(crate) fn tint(glass: Glass) -> (u8, u8, u8, u8) {
+    let alpha = if glass.regular { 0x99 } else { 0x18 };
+    if glass.dark {
+        (alpha, 0x1C, 0x1C, 0x1E)
+    } else {
+        (alpha, 0xF5, 0xF5, 0xF7)
+    }
+}
+
+/// Lays Acrylic under `hwnd` in `glass`'s tint, or takes it away (`None`).
+/// The page lays the look's own colour over it, as solid as its
+/// transparency.
+pub(crate) fn acrylic(hwnd: HWND, glass: Option<Glass>) {
     let Some(set) = composition() else {
         return;
     };
     let mut accent = Accent {
         // ACCENT_ENABLE_ACRYLICBLURBEHIND, or ACCENT_DISABLED.
-        state: if look.is_some() { 4 } else { 0 },
+        state: if glass.is_some() { 4 } else { 0 },
         // No flags: with 2 the tint is laid as good as solid (a dark one
         // near black, a light one a pale wash), which hid the desktop.
         flags: 0,
-        gradient: match look {
-            Some(true) => 0x18_00_00_00,
-            _ => 0x18_F7_F5_F5,
-        },
+        gradient: glass.map_or(0, |glass| {
+            let (a, r, g, b) = tint(glass);
+            u32::from_be_bytes([a, b, g, r])
+        }),
         animation: 0,
     };
     let mut data = CompositionData {

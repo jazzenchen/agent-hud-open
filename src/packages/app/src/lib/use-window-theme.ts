@@ -13,15 +13,21 @@ import type { NativeHUDMonitor } from "./use-hud-geometry";
  * draw it, the native window becomes the ground and the document is marked
  * see-through ("clear"), so the page draws none of its own. Where the system
  * has Liquid Glass (and Clear glass is on) the mark is "glass": the glass is
- * behind the page, and the page lays the ground's colour over it. Where the
- * native ground takes no partial alpha (Windows) the mark is "painted": the
- * page lays the colour itself, with no glass behind.
+ * behind the page, and the page lays the ground's colour over it. Windows
+ * has marks of its own, with rules of their own in global.css: "acrylic"
+ * where its frosted glass is behind the page, "painted" where the native
+ * ground takes no partial alpha and the page lays the colour itself, with
+ * no glass behind.
  *
- * `ink` is the look the page's own colours take: the theme, except that a
- * light see-through ground with nothing of its own to tell light from dark
- * (anything but regular glass) turns to the dark look's colours past
- * LIGHT_INK_TURNS_AT, as the HUD does; the document stays marked light, and
- * its ground and cards run towards dark smoothly (global.css). */
+ * `ink` is the look the page's own colours take: the theme, except that on
+ * a Mac a light see-through ground with nothing of its own to tell light
+ * from dark (anything but regular glass) turns to the dark look's colours
+ * past LIGHT_INK_TURNS_AT, as the HUD does; the document stays marked light,
+ * and its ground and cards run towards dark smoothly (global.css). On
+ * Windows the look stays the look: Acrylic carries its tint, and the cards
+ * keep enough of their own colour to read over a bare desktop. */
+type Ground = "solid" | "clear" | "glass" | "painted" | "acrylic";
+
 export function useWindowTheme(
   snapshot: Snapshot | null,
   store: HUDConfigStore,
@@ -87,16 +93,14 @@ export function useWindowTheme(
     groundFollowsScreen && screenLook ? screenLook.solidTransparency : 0;
   const clear = Boolean(groundFollowsScreen && screenLook?.clearGlass);
   const style = screenLook?.glassStyle ?? "clear";
-  const [ground, setGround] = useState<"solid" | "clear" | "glass" | "painted">(
-    "solid",
-  );
+  const [ground, setGround] = useState<Ground>("solid");
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
     root.classList.toggle("dark", theme === "dark");
     if (!isTauri() || surface) return;
     let stale = false;
-    void invoke<"solid" | "clear" | "glass" | "painted">("window_appearance", {
+    void invoke<Ground>("window_appearance", {
       theme,
       transparency,
       clear,
@@ -115,7 +119,8 @@ export function useWindowTheme(
           root.dataset.seeThrough = ground;
           // Regular glass carries light and dark itself; every other
           // see-through ground leaves it to the page (global.css).
-          if (ground === "glass") root.dataset.glassStyle = style;
+          if (ground === "glass" || ground === "acrylic")
+            root.dataset.glassStyle = style;
           else delete root.dataset.glassStyle;
           root.style.setProperty(
             "--window-ground-solid",
@@ -130,8 +135,7 @@ export function useWindowTheme(
   }, [theme, transparency, clear, style, surface]);
   const turns =
     theme === "light" &&
-    ground !== "solid" &&
-    !(ground === "glass" && style === "regular") &&
+    (ground === "clear" || (ground === "glass" && style !== "regular")) &&
     transparency > LIGHT_INK_TURNS_AT;
   return { theme, ink: turns ? ("dark" as const) : theme };
 }
