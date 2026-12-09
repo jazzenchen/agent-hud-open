@@ -52,14 +52,16 @@ pub(crate) fn see_through<'a>(
 pub(crate) fn window_ground(
     window: &tauri::WebviewWindow,
     see_through: bool,
-    _dark: bool,
+    dark: bool,
     ink_dark: bool,
     glass: bool,
     _regular: bool,
 ) -> bool {
-    // The title bar and the Acrylic's tint take the page's ink: a light look
+    // The window's theme is the look's: WebView2 hands it to every page of
+    // the app as its colour scheme (one profile), so it must not take the
+    // ink. The title bar and the Acrylic's tint take the ink: a light look
     // that lets enough of the desktop through reads dark.
-    let theme = if ink_dark {
+    let theme = if dark {
         tauri::Theme::Dark
     } else {
         tauri::Theme::Light
