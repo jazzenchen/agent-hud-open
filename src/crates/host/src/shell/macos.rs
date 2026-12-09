@@ -183,6 +183,9 @@ pub(crate) fn toolbar_chrome<'a>(
         .hidden_title(true)
 }
 
+/// The window's own buttons offer what they offer: nothing to show.
+pub(crate) fn snap_layouts(_window: &tauri::WebviewWindow) {}
+
 pub(crate) fn system_languages() -> Vec<String> {
     objc2_foundation::NSLocale::preferredLanguages()
         .iter()

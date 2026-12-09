@@ -4,7 +4,10 @@
 //!   window_opened(window)     Settings, Statistics or a sign-in window is about to show
 //!   windows_changed(app)      Settings or Statistics was closed or hidden
 //!   reopened(event)           the user asked for the app again (Dock click)
-//!   toolbar_chrome(b)         a toolbar in the title bar (Statistics, markup)
+//!   toolbar_chrome(b)         a toolbar in the title bar (Settings, Statistics, markup); on Windows the
+//!                             window has no system title bar and the page draws its caption buttons
+//!   snap_layouts(w)           shows the system's snap layouts for a window whose page draws its own
+//!                             maximize button (Windows 11), or nothing
 //!   see_through(b)            a window whose ground can let the desktop through (Statistics)
 //!   SEE_THROUGH               whether this system draws such a ground
 //!   window_ground(w, see, dark, glass, regular) tells the window whether its ground lets the desktop
@@ -32,6 +35,6 @@ mod host;
 pub(crate) use host::accent;
 pub(crate) use host::{
     alert, clip_shortcut, glass_available, install, pointer_monitor, prepare, reopened,
-    see_through, system_languages, toolbar_chrome, window_ground, window_opened, window_resized,
-    windows_changed, CLIP_SHORTCUT, SEE_THROUGH,
+    see_through, snap_layouts, system_languages, toolbar_chrome, window_ground, window_opened,
+    window_resized, windows_changed, CLIP_SHORTCUT, SEE_THROUGH,
 };

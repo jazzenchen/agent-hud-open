@@ -1,11 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Toaster } from "sonner";
@@ -18,6 +11,7 @@ import { ViewErrorBoundary } from "./ViewErrorBoundary";
 import { useOverlayScrollbars } from "./lib/use-overlay-scrollbars";
 import { themeFor } from "./statistics/StatsTheme";
 import { PagePlaceholder } from "./statistics/dashboard/Placeholder";
+import { WindowCaption } from "./window-caption/WindowCaption";
 
 // Statistics does not need the shader/bot renderer, nor the settings panes.
 const Statistics = lazy(() => import("./Statistics"));
@@ -34,7 +28,6 @@ export function StatisticsWindow({
   demo,
   error,
   refresh,
-  sourceMenu,
 }: {
   snapshot: Snapshot | null;
   theme: "dark" | "light";
@@ -48,7 +41,6 @@ export function StatisticsWindow({
   demo: boolean;
   error: string | null;
   refresh: () => Promise<unknown>;
-  sourceMenu: ReactNode;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -138,7 +130,9 @@ export function StatisticsWindow({
               <TabsTrigger value="sessions">{t("Sessions")}</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div>{sourceMenu}</div>
+          <div>
+            <WindowCaption />
+          </div>
         </header>
         {snapshot ? (
           <ViewErrorBoundary onReset={() => setSelectedSession(null)}>

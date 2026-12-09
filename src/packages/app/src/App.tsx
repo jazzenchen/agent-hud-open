@@ -161,9 +161,7 @@ function AppContent({
     statistics,
   );
   // SettingsWindow still takes Chinese or not.
-  const sourceMenu = (
-    <SourceMenu statistics={statistics} hudVisible={hudVisible} act={act} />
-  );
+  const sourceMenu = <SourceMenu hudVisible={hudVisible} act={act} />;
   const hudGlass = useHUDGlassService(surface);
   const panelServices: PanelServices = {
     footerActions: surface ? footerActions : undefined,
@@ -283,7 +281,6 @@ function AppContent({
         demo={demo}
         error={error}
         refresh={refresh}
-        sourceMenu={sourceMenu}
       />,
     );
   const settingsProps = snapshot

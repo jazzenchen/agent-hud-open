@@ -1874,5 +1874,8 @@
   "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Die Windows-Firewall lässt Agent HUD nicht zu, daher erreicht ein Telefon diesen Computer nicht. Setze unter Windows-Sicherheit → Firewall- & Netzwerkschutz → Zugriff von App durch Firewall zulassen das Häkchen bei „Privat“ für Agent HUD.",
   "Off [glass]": "Aus",
   "Regular [glass]": "Standard",
-  "Clear [glass]": "Klar"
+  "Clear [glass]": "Klar",
+  "Minimize": "Minimieren",
+  "Maximize": "Maximieren",
+  "Restore": "Wiederherstellen"
 }

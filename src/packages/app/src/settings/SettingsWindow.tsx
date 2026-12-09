@@ -41,6 +41,7 @@ import { GuideLayer } from "../guide/GuideLayer";
 import type { ProductGuide } from "../guide/plan";
 import { openSettingsSteps } from "../guide/steps";
 import type { SettingsPaneProps } from "./SettingsPrimitives";
+import { WindowCaption } from "../window-caption/WindowCaption";
 
 // A resting HUD does not need the settings panes.
 const SettingsPane = lazy(() => import("../SettingsPanes"));
@@ -154,6 +155,7 @@ export function SettingsWindow({
     <SettingsNavigation.Provider value={go}>
       <TooltipProvider delayDuration={400}>
         <div className="apple-app" data-theme={theme}>
+          <WindowCaption />
           <aside className="apple-sidebar">
             <div className="sidebar-drag-space" data-tauri-drag-region />
             <nav aria-label={t("Settings")}>

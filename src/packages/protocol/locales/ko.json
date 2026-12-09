@@ -1840,5 +1840,8 @@
   "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows 방화벽이 Agent HUD를 허용하지 않아 휴대폰이 이 컴퓨터에 연결할 수 없습니다. Windows 보안 → 방화벽 및 네트워크 보호 → 방화벽을 통해 앱 허용에서 Agent HUD의 '개인'을 선택하세요.",
   "Off [glass]": "끔",
   "Regular [glass]": "일반",
-  "Clear [glass]": "투명"
+  "Clear [glass]": "투명",
+  "Minimize": "최소화",
+  "Maximize": "최대화",
+  "Restore": "이전 크기로 복원"
 }

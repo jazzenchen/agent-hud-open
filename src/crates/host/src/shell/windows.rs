@@ -99,10 +99,61 @@ pub(crate) fn glass_available() -> Option<&'static str> {
 /// Acrylic is the window's own and follows its size.
 pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
 
+/// No system title bar: the page's top strip is the title bar, dragging the
+/// window from its empty parts, with minimize, maximize and close drawn at
+/// its right (WindowCaption.tsx). The system still gives the window its
+/// shadow, rounded corners and resizing edges.
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
-    builder
+    builder.decorations(false).shadow(true)
+}
+
+/// Windows 11 shows its snap layouts over a system maximize button the
+/// pointer rests on. The page's own button cannot be reported as one through
+/// the web view, which covers the window, so it asks for them as the
+/// keyboard does (Win+Z), only while its window is the one in front: the
+/// shortcut acts on that window.
+pub(crate) fn snap_layouts(window: &tauri::WebviewWindow) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+        VIRTUAL_KEY, VK_LWIN,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    let Ok(handle) = window.hwnd() else {
+        return;
+    };
+    let raw = handle.0 as isize;
+    let show = move || {
+        if unsafe { GetForegroundWindow() }.0 as isize != raw {
+            return;
+        }
+        let key = |code: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: code,
+                    dwFlags: flags,
+                    ..Default::default()
+                },
+            },
+        };
+        let z = VIRTUAL_KEY(u16::from(b'Z'));
+        let none = KEYBD_EVENT_FLAGS(0);
+        let inputs = [
+            key(VK_LWIN, none),
+            key(z, none),
+            key(z, KEYEVENTF_KEYUP),
+            key(VK_LWIN, KEYEVENTF_KEYUP),
+        ];
+        // SAFETY: four keyboard inputs that live through the call.
+        unsafe {
+            SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+        }
+    };
+    if let Err(error) = window.run_on_main_thread(show) {
+        eprintln!("Agent HUD snap layouts: {error}");
+    }
 }
 
 pub(crate) fn system_languages() -> Vec<String> {

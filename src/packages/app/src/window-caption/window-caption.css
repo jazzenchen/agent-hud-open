@@ -1,0 +1,44 @@
+/* Windows 11's caption buttons: 46 × 32 at the window's top right, the
+   system's own glyphs, a grey wash on hover and red under close. Dimmed
+   while the window is inactive. */
+.window-caption {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 1000;
+  display: flex;
+  height: 32px;
+}
+.window-caption button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  font-size: 10px;
+  cursor: default;
+  transition: background-color 80ms linear;
+}
+.window-caption:not([data-active]) button:not(:hover) {
+  color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.window-caption button:hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.window-caption button:active {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.window-caption button.window-caption-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+.window-caption button.window-caption-close:active {
+  background: #c42b1c;
+  color: rgb(255 255 255 / 0.7);
+}

@@ -1840,5 +1840,8 @@
   "Windows Firewall doesn’t let Agent HUD in, so a phone can’t reach this computer. In Windows Security → Firewall & network protection → Allow an app through firewall, tick Private for Agent HUD.": "Windows 防火墙没有放行 Agent HUD，手机连不进这台电脑。在 Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙 里，给 Agent HUD 勾上「专用」。",
   "Off [glass]": "关",
   "Regular [glass]": "常规",
-  "Clear [glass]": "通透"
+  "Clear [glass]": "通透",
+  "Minimize": "最小化",
+  "Maximize": "最大化",
+  "Restore": "向下还原"
 }

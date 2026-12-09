@@ -66,7 +66,8 @@ pub(crate) fn open_initial(
 ) -> Result<(), String> {
     if let Some(config) = config {
         let builder = WebviewWindowBuilder::from_config(app, config).map_err(|e| e.to_string())?;
-        let window = build(app, builder)?;
+        // Settings' toolbar is in its title bar, as Statistics' is.
+        let window = build(app, crate::shell::toolbar_chrome(builder))?;
         if config.visible {
             window.show().map_err(|e| e.to_string())?;
         }

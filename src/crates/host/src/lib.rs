@@ -37,6 +37,7 @@ mod system;
 mod tools;
 mod tray;
 mod web_sign_in;
+mod window_caption;
 mod window_events;
 
 use service::Service;
@@ -117,6 +118,7 @@ pub fn run_with_options(
                 backend::cached_snapshot,
                 startup_mode,
                 appearance::window_appearance,
+                window_caption::window_caption,
                 appearance::glass_available,
                 glass_lab::glass_lab_apply,
                 glass_lab::open_glass_lab,

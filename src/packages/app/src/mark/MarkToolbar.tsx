@@ -11,6 +11,11 @@ import {
 import { useT } from "@agent-hud/ui/format-context";
 import type { MarkTool } from "./mark-model";
 import type { MarkColors } from "./mark-theme";
+import {
+  CAPTION_WIDTH,
+  ownCaption,
+  WindowCaption,
+} from "../window-caption/WindowCaption";
 
 /** Each tool's key, pressed while nothing is being typed. */
 export const TOOL_KEYS: Record<string, MarkTool> = {
@@ -118,8 +123,9 @@ function Action({
 
 /** The markup window's toolbar, in its title bar: the tools in the middle
  * (box, circle, pen, comment, then undo and clear); the comment list's
- * switch, Cancel and Done at the right. The empty left keeps clear of the
- * window's own buttons. */
+ * switch, Cancel and Done at the right. The empty left keeps clear of a
+ * Mac's window buttons; on Windows the right keeps clear of the page's own
+ * (WindowCaption). */
 export function MarkToolbar({
   tool,
   choose,
@@ -163,12 +169,14 @@ export function MarkToolbar({
         alignItems: "center",
         height: 52,
         flexShrink: 0,
-        padding: "0 14px",
+        padding: `0 ${ownCaption ? 14 + CAPTION_WIDTH : 14}px 0 14px`,
         background: colors.ground,
+        color: colors.text,
         borderBottom: `1px solid ${colors.line}`,
       }}
     >
       <span data-tauri-drag-region />
+      <WindowCaption />
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div
           role="group"

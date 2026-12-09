@@ -51,6 +51,9 @@ pub(crate) fn glass_available() -> Option<&'static str> {
 /// No glass here.
 pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
 
+/// No snap layouts here.
+pub(crate) fn snap_layouts(_window: &tauri::WebviewWindow) {}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
