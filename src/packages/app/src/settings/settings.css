@@ -625,9 +625,6 @@
 .settings-header {
   flex-shrink: 0;
   padding: calc(22px + var(--settings-room)) var(--settings-side) 16px;
-  /* As wide as what scrolls under it, whose scroll bar takes some room. */
-  overflow: hidden;
-  scrollbar-gutter: stable;
 }
 .settings-header h1 {
   margin: 0;
@@ -644,8 +641,9 @@
 .settings-scroll {
   flex: 1;
   min-height: 0;
+  /* Its scroll bar is laid over it and takes no room
+     (use-overlay-scrollbars.ts). */
   overflow: auto;
-  scrollbar-gutter: stable;
   padding: 4px var(--settings-side) 32px;
 }
 

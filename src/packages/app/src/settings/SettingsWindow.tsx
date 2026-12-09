@@ -42,6 +42,7 @@ import type { ProductGuide } from "../guide/plan";
 import { openSettingsSteps } from "../guide/steps";
 import type { SettingsPaneProps } from "./SettingsPrimitives";
 import { WindowCaption } from "../window-caption/WindowCaption";
+import { useOverlayScrollbars } from "../lib/use-overlay-scrollbars";
 
 // A resting HUD does not need the settings panes.
 const SettingsPane = lazy(() => import("../SettingsPanes"));
@@ -112,6 +113,9 @@ export function SettingsWindow({
   // Each visit to a page starts it afresh: choosing the page shown again
   // (Quota, from one agent's quota) goes back to its list.
   const [visit, setVisit] = useState(0);
+  // Thin scroll bars that show only while an area scrolls, as Statistics'.
+  const [windowRoot, setWindowRoot] = useState<HTMLDivElement | null>(null);
+  useOverlayScrollbars(windowRoot);
   // A page by id, or one agent's page; a product page that takes a built-in
   // page's place answers for it.
   const go = (id: string) => {
@@ -154,7 +158,11 @@ export function SettingsWindow({
   return (
     <SettingsNavigation.Provider value={go}>
       <TooltipProvider delayDuration={400}>
-        <div className="apple-app" data-theme={theme}>
+        <div
+          ref={setWindowRoot}
+          className="apple-app overlay-scrollbars"
+          data-theme={theme}
+        >
           <WindowCaption />
           <aside className="apple-sidebar">
             <div className="sidebar-drag-space" data-tauri-drag-region />
