@@ -898,3 +898,72 @@ fn an_antigravity_refusal_kept_by_todays_rules_is_offered_after_a_restart() {
     assert!(world.first_actions().contains(&"queue".to_owned()));
     assert_eq!(world.messaging.journal.find(&id).unwrap().state, "held");
 }
+
+/// A message held because its Claude Code session could not be reached goes
+/// in by itself once that session's plugin checks in again, once, and its
+/// passes still count from its sender's (Open #239).
+#[test]
+fn a_message_to_a_session_that_comes_back_goes_in_by_itself() {
+    let mut world = World::new(Preferences {
+        enabled: true,
+        limit: Some(5),
+        ..every_message_asks()
+    });
+    let sent = world.send(("claude", CLAUDE), QUIET, "Take the next task");
+    waits(&sent, "not loaded");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    assert_eq!(world.shown()[0]["code"], "unreachable");
+    world.maintain(SENT + 5 * SECOND);
+    assert_eq!(world.stage(&id), Some(Stage::Parked), "still away");
+    assert!(
+        world.messaging.rejoining(SENT + 5 * SECOND),
+        "the look goes on for it"
+    );
+
+    world.check_in(QUIET);
+    world.maintain(SENT + 10 * SECOND);
+    let words = world.claude_words(QUIET, &id);
+    assert!(words.contains("Take the next task"), "{words}");
+    assert!(world.shown().is_empty(), "its session takes it once idle");
+    let kept = world.record(&id);
+    assert_eq!((&*kept.state, kept.count), ("queued", 1));
+    // A second look sends nothing more.
+    world.maintain(SENT + 15 * SECOND);
+    let folder = world.channel.join(format!("prompts/{QUIET}"));
+    assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1);
+}
+
+#[test]
+fn a_message_a_day_old_waits_for_the_person_when_its_session_comes_back() {
+    let mut world = World::on();
+    let sent = world.send(("claude", CLAUDE), QUIET, "Take the next task");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    world.check_in(QUIET);
+    world.maintain(SENT + 24 * 60 * 60 * SECOND);
+    assert_eq!(world.stage(&id), Some(Stage::Parked));
+    assert!(!world
+        .channel
+        .join(format!("prompts/{QUIET}/{id}.json"))
+        .exists());
+    assert_eq!(
+        world.shown()[0]["actions"],
+        json!(["queue", "open", "cancel"])
+    );
+}
+
+#[test]
+fn a_message_past_the_limit_waits_for_the_person_when_its_session_comes_back() {
+    let mut world = World::at_the_limit();
+    world.send(("claude", CLAUDE), CODEX, "Review this");
+    let words = world.codex.0.lock().unwrap()[0].text.clone();
+    world.transcripts.prompt(CODEX, "x1", &words);
+    let sent = world.send(("codex", CODEX), QUIET, "Two nits");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    world.check_in(QUIET);
+    world.maintain(SENT + 10 * SECOND);
+    assert_eq!(world.stage(&id), Some(Stage::Parked));
+    assert!(!world
+        .channel
+        .join(format!("prompts/{QUIET}/{id}.json"))
+        .exists());
+}

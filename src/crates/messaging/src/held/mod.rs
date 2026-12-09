@@ -19,6 +19,7 @@
 //! is delivered or withdrawn.
 mod act;
 mod look;
+mod rejoin;
 mod send;
 mod store;
 mod told;
