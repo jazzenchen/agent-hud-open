@@ -404,3 +404,32 @@ fn a_new_session_starts_with_agy_first_where_both_routes_are_on() {
     without.set_commands(Default::default());
     assert!(!without.agy_starts());
 }
+
+/// Smart, with both routes on: while the Antigravity app runs, a start that
+/// names no model or permission level goes to it, so the person sees the
+/// session there (#246); otherwise `agy` starts it, as before.
+#[test]
+fn a_smart_start_goes_to_the_running_app() {
+    use agent_hud_agents::antigravity::routes;
+    static BOTH: Access = Access::with_routes(&routes::AGY, &routes::LANGUAGE_SERVER);
+    let fixture = StartFixture::new();
+    let plain = request(&fixture);
+    let mut both = starts(&fixture, BOTH);
+    assert!(!both.antigravity_in_app(&plain), "no app runs");
+    both.set_antigravity_app(true);
+    assert!(both.antigravity_in_app(&plain));
+    let named = StartRequest {
+        model: Some("gemini-4-neon-high".into()),
+        ..plain.clone()
+    };
+    assert!(!both.antigravity_in_app(&named), "agy names its models");
+    let permitted = StartRequest {
+        permission: Some("default".into()),
+        ..plain.clone()
+    };
+    assert!(!both.antigravity_in_app(&permitted));
+    // With the language server's route closed, the app takes no start.
+    let mut agy = starts(&fixture, AGY);
+    agy.set_antigravity_app(true);
+    assert!(!agy.antigravity_in_app(&plain));
+}

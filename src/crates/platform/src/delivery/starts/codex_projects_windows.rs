@@ -109,7 +109,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<codex::Project>> {
         if request.model.is_some() {
             return Err(Failure::Unsupported(
                 "Codex Desktop runs the first queued message in its own model".into(),
@@ -127,7 +127,7 @@ impl SessionStarts {
         // Codex Desktop; where none does, `thread/start` with only `cwd`, as
         // Codex Desktop itself starts a thread outside its projects (#237).
         let projects = self.codex_projects.read(&self.config)?;
-        Ok(codex::project_for_folder(&projects, folder)?.map(str::to_owned))
+        Ok(codex::project_for_folder(&projects, folder)?.cloned())
     }
 }
 

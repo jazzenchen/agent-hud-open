@@ -203,7 +203,7 @@ impl SessionStarts {
                 )),
             },
             Provider::Codex => match start_way(request.provider, false) {
-                Some(_) => self.start_codex(&folder, &request, codex_project.as_deref()),
+                Some(_) => self.start_codex(&folder, &request, codex_project.as_ref()),
                 None => Err(Failure::Unsupported(
                     "Agent HUD has no way to start a Codex session here".into(),
                 )),

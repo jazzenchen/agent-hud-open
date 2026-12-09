@@ -23,6 +23,14 @@ pub(crate) use start_unix::start_endpoint;
 #[cfg(windows)]
 pub(crate) use start_windows::desktop_start_endpoint;
 
+/// Whether an Antigravity app's own language server runs now: the desktop
+/// app's, not its command line's or its IDE's. Its process alone says so;
+/// nothing is asked of it.
+pub(crate) fn app_running() -> bool {
+    use agent_hud_agents::antigravity::AGENT;
+    running::servers().is_ok_and(|servers| servers.iter().any(|server| server.client == AGENT.id))
+}
+
 use answers::answer_error;
 pub use kept::follow_routes;
 use kept::{check_open, service};

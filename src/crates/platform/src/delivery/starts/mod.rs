@@ -149,6 +149,9 @@ pub struct SessionStarts {
     kap: Option<super::kap::KapDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
+    /// Whether the Antigravity app runs, while tests look for apps in
+    /// fixture folders (`applications`); otherwise its process says.
+    antigravity_app: bool,
 }
 impl SessionStarts {
     pub fn new(config: StartConfig, receipts: PathBuf) -> Result<Self> {
@@ -183,6 +186,7 @@ impl SessionStarts {
             acp: None,
             kap: None,
             access: Access::BUILT_IN,
+            antigravity_app: false,
         })
     }
     /// Harness sessions start through Agent HUD's plugin and the folder it

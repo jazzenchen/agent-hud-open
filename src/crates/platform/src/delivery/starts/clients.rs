@@ -79,7 +79,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
-        project: Option<&str>,
+        project: Option<&codex::Project>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
         let executable = self
@@ -92,10 +92,7 @@ impl SessionStarts {
             &environment(&self.config),
             Duration::from_secs(20),
         )?;
-        let mut params = codex::thread_start(folder, request);
-        if let Some(project) = project {
-            params["projectId"] = serde_json::json!(project);
-        }
+        let params = codex::thread_start(folder, request, project);
         let value = server.mutation("thread/start", params)?;
         let id = value["thread"]["id"]
             .as_str()
@@ -161,7 +158,7 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<StartReceipt> {
-        if self.agy_starts() {
+        if self.agy_starts() && !self.antigravity_in_app(request) {
             // Its command line's route: `agy acp`, which keeps the session
             // apart from those the person's own `agy` runs, asks the person
             // before a tool and takes a later message. The headless run

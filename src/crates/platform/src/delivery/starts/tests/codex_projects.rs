@@ -54,7 +54,8 @@ fn desktop_project_offers_and_lookup_choose_a_unique_deepest_root() {
             starts
                 .codex_start_project(&nested, &request)
                 .unwrap()
-                .as_deref(),
+                .as_ref()
+                .map(codex::Project::id),
             Some("child")
         );
         let parent_request = StartRequest {
@@ -192,7 +193,8 @@ fn a_folder_codex_ran_in_starts_with_no_project_where_none_covers_it() {
         starts
             .codex_start_project(&mirror, &in_mirror)
             .unwrap()
-            .as_deref(),
+            .as_ref()
+            .map(codex::Project::id),
         Some("g-p-1")
     );
 }

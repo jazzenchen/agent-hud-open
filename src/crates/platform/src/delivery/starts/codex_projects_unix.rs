@@ -23,7 +23,7 @@ impl SessionStarts {
         &self,
         _folder: &Path,
         _request: &StartRequest,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<codex::Project>> {
         Ok(None)
     }
 }

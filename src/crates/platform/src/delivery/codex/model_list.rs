@@ -7,8 +7,20 @@ use serde_json::{json, Value};
 const PAGES: usize = 5;
 
 /// What `thread/start` asks for: the folder, and the model when one is named.
-pub(crate) fn thread_start(folder: &Path, request: &StartRequest) -> Value {
+/// `thread/start` for `request` in `folder`. In a Codex Desktop project the
+/// thread joins it and gets all its roots as its workspace, as a thread the
+/// person opens there does, so it may write in the project's other roots
+/// too, not only in its own folder (#246).
+pub(crate) fn thread_start(
+    folder: &Path,
+    request: &StartRequest,
+    project: Option<&super::Project>,
+) -> Value {
     let mut params = json!({"cwd":folder,"ephemeral":false});
+    if let Some(project) = project {
+        params["projectId"] = json!(project.id());
+        params["runtimeWorkspaceRoots"] = json!(project.roots().collect::<Vec<_>>());
+    }
     if let Some(model) = &request.model {
         params["model"] = json!(model);
     }
@@ -199,14 +211,43 @@ mod tests {
             app: None,
             permission: None,
         };
-        assert!(thread_start(&std::env::temp_dir(), &request)
+        assert!(thread_start(&std::env::temp_dir(), &request, None)
             .get("model")
             .is_none());
         request.model = Some("gpt-6-luna".into());
         assert_eq!(
-            thread_start(&std::env::temp_dir(), &request)["model"],
+            thread_start(&std::env::temp_dir(), &request, None)["model"],
             "gpt-6-luna"
         );
+    }
+
+    /// A thread started in a Codex Desktop project gets every root of it as
+    /// its workspace, as one the person opens there does (#246).
+    #[test]
+    fn a_thread_in_a_project_gets_all_its_roots() {
+        let base = std::env::temp_dir();
+        let (own, shared) = (base.join("workspace/worker"), base.join("parent"));
+        let project = super::super::Project {
+            id: "p1".into(),
+            roots: vec![(own.clone(), own.clone()), (shared.clone(), shared.clone())],
+        };
+        let request = StartRequest {
+            provider: Provider::Codex,
+            request_id: "r".into(),
+            text: "hi".into(),
+            folder: own.display().to_string(),
+            title: None,
+            model: None,
+            reasoning_effort: None,
+            app: None,
+            permission: None,
+        };
+        let params = thread_start(&own, &request, Some(&project));
+        assert_eq!(params["projectId"], "p1");
+        assert_eq!(params["runtimeWorkspaceRoots"], json!([own, shared]));
+        let alone = thread_start(&own, &request, None);
+        assert!(alone.get("runtimeWorkspaceRoots").is_none());
+        assert!(alone.get("projectId").is_none());
     }
 
     #[test]
