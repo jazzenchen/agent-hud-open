@@ -84,6 +84,7 @@ pub struct HudWindows(Arc<Mutex<HashMap<String, Arc<Shared>>>>);
 /// app's own desktop goes away, macOS can leave a window that joins all
 /// desktops on the one desktop it lands on (its HUD then is missing from the
 /// others), and setting the same collection behaviour again does not undo it.
+/// On Windows each HUD is set topmost again (Open #251).
 pub(crate) fn rejoin_all_desktops(app: &tauri::AppHandle) {
     use tauri::Manager;
     let Some(windows) = app.try_state::<HudWindows>() else {

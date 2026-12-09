@@ -24,7 +24,7 @@ use windows::Win32::System::WinRT::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, SetWindowPos, ShowWindow,
-    SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WNDCLASSW, WS_EX_NOACTIVATE,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, WNDCLASSW, WS_EX_NOACTIVATE,
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::UI::Color;
@@ -272,6 +272,30 @@ pub(super) fn lay(hud: HWND, key: &str, shape: Option<GlassShape>, glass: Glass,
                 height,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
+        }
+    });
+}
+
+/// Puts every backdrop of `hud` just under it again, after the HUD was set
+/// topmost anew. A hidden one stays hidden. Only on the main thread.
+pub(super) fn restack(hud: HWND) {
+    LAID.with(|laid| {
+        for ((owner, _), backdrop) in laid.borrow().iter() {
+            if *owner != hud.0 as isize {
+                continue;
+            }
+            // SAFETY: our own window, kept just under the HUD.
+            unsafe {
+                let _ = SetWindowPos(
+                    backdrop.window,
+                    Some(hud),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                );
+            }
         }
     });
 }

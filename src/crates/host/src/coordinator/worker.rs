@@ -86,6 +86,11 @@ pub(super) fn run(app: &tauri::AppHandle) {
             measured_at = now;
             match planner.measure(app) {
                 Ok(Some(monitors)) => {
+                    // A host told of display changes rejoins in
+                    // `screens_changed`; one that polls learns of them here.
+                    if screens::POLL.is_some() {
+                        crate::hud::rejoin_all_desktops(app);
+                    }
                     activity::publish(app, "hud:monitors", &monitors);
                     presentation.screens(planner.screens());
                     activity::publish(app, "hud:presentation", &presentation.view());

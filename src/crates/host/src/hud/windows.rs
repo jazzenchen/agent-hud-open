@@ -41,8 +41,38 @@ pub(super) fn live_pointer_origin() -> bool {
     false
 }
 
-/// Nothing to rejoin: a HUD here is on every desktop as it is.
-pub(super) fn rejoin_desktops(_window: &tauri::WebviewWindow) {}
+/// A HUD here is on every desktop as it is, but after the displays change
+/// (a screen unplugged, Open #251) Windows can stop showing a topmost window
+/// that is still visible, on screen and drawn: only setting it topmost again
+/// brings it back. So the HUD takes its place over the topmost windows again,
+/// with its glass just under it. A hidden HUD stays hidden.
+pub(super) fn rejoin_desktops(window: &tauri::WebviewWindow) {
+    let Ok(hud) = hwnd(window) else {
+        return;
+    };
+    let raw = hud.0 as isize;
+    let rejoin = move || {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            IsWindowVisible, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            SWP_SHOWWINDOW,
+        };
+        let hud = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
+        // SAFETY: our own window, on the thread that owns it. It is shown
+        // already, so SWP_SHOWWINDOW changes nothing but has it presented
+        // again, as the report's recovery did.
+        unsafe {
+            if !IsWindowVisible(hud).as_bool() {
+                return;
+            }
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+            let _ = SetWindowPos(hud, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
+        }
+        backdrop::restack(hud);
+    };
+    if let Err(error) = window.run_on_main_thread(rejoin) {
+        eprintln!("Agent HUD topmost: {error}");
+    }
+}
 
 /// Frosted glass (Acrylic) under a piece of the HUD, in a window of its own
 /// just below the HUD's. Answers that the system has it.
