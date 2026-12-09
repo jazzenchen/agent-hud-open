@@ -70,4 +70,24 @@ impl LocalClients {
             name => Holding::Elsewhere(name),
         }
     }
+
+    /// A stop or a steer of a Codex turn, refused naming the program that
+    /// has it open: Codex's turns are stopped and steered only there.
+    pub(super) fn codex_turn_refused(&self, request: &SendRequest) -> Option<Failure> {
+        let turn = matches!(request.operation, Operation::Steer | Operation::Interrupt);
+        (request.provider == Provider::Codex && turn)
+            .then(|| Failure::Rejected(self.codex_holding(&request.session_id).turn_refused()))
+    }
+}
+
+impl Holding {
+    /// The code a stop or a steer of this session's turn is refused with,
+    /// naming who has it open.
+    pub fn turn_refused(&self) -> String {
+        undelivered::turn_elsewhere(match self {
+            Self::Elsewhere(name) => name.as_deref(),
+            Self::AgentHud => Some(crate::os::OURS),
+            Self::Nobody => None,
+        })
+    }
 }

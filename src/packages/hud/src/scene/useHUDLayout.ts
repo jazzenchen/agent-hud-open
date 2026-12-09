@@ -16,13 +16,8 @@ import { SIMPLE_EDGE_MARGIN, surfaceBorder } from "./simple-panel";
 import { useNotchGeometry } from "./NotchSurface";
 import { useRequestDelivery } from "./request-delivery";
 import { snapshotLanguage } from "@agent-hud/ui/format";
-import {
-  darkensWithSee,
-  dockTransparency,
-  hudGround,
-  readsLight,
-} from "./hud-ground";
-export { hudGround } from "./hud-ground";
+import { hudLook } from "./hud-ground";
+export { HUD_FONT, hudGround } from "./hud-ground";
 
 export interface UseHUDLayoutArgs {
   config: HUDConfig;
@@ -76,19 +71,9 @@ export function useHUDLayout({
   const endRects = dockEnds(strip, edge, config, metrics, screen, ends.counts);
   // A card an end opens comes out of that end, not out of its agent's mark.
   const fromEnd = ends.view ? endRects[ends.view] : undefined;
-  const lightLook =
-    config.appearance === "light" ||
-    (config.appearance === "system" && systemLight);
-  const light = readsLight(lightLook, config);
-  // A Simple dock has a transparency of its own, and its ink turns by that.
-  const dockLight = readsLight(lightLook, {
-    ...config,
-    solidTransparency: dockTransparency(config),
-  });
-  const { fill, outline, shadow } = hudGround(
-    light,
-    1 - config.solidTransparency,
-    darkensWithSee(config),
+  const { light, dockLight, fill, outline, shadow } = hudLook(
+    config,
+    systemLight,
   );
 
   // The agent the card is for: the sender of the event on show, otherwise the hovered mark. A dock never gives

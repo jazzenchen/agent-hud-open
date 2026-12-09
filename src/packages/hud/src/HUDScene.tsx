@@ -25,7 +25,7 @@ import {
   useHUDInteraction,
   type HUDNativePointer,
 } from "./scene/useHUDInteraction";
-import { useHUDLayout } from "./scene/useHUDLayout";
+import { HUD_FONT, useHUDLayout } from "./scene/useHUDLayout";
 import { useSceneConfig } from "./scene/useSceneConfig";
 import { usePanelCommand } from "./scene/usePanelCommand";
 import { useDomTyping } from "./scene/useDomTyping";
@@ -442,8 +442,7 @@ export function HUDScene({
             width: "100%",
             overflow: "hidden",
             isolation: "isolate",
-            fontFamily:
-              '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+            fontFamily: HUD_FONT,
             color: light ? "#1c1c1e" : "#f2f2f7",
             cursor: dragVisual ? "grabbing" : undefined,
           }}

@@ -134,21 +134,11 @@ impl Messaging {
             let why = words::agents_off(language, client);
             return Ok(refused_as(delivery::undelivered::MESSAGES_OFF, &why).into());
         }
-        // Only a client that takes a message into a turn in progress gets a
-        // steer (Open #68); a reply takes none (Agent HUD steers it below when its
-        // sender's turn waits for it), and a session waiting on
-        // an approval or a question would not read one until it is answered.
+        // Only a client that takes a steer now gets one (Open #68); not a reply (steered
+        // below if its sender's turn waits), nor a session waiting on an answer.
         if steer {
-            // A Codex turn is steered only in the program that has it open:
-            // the sender is told which.
             if Provider::parse(client) == Some(Provider::Codex) {
-                let holding = self.clients.codex_holding(to);
-                let words = words::steer_elsewhere(language, &holding);
-                let code = delivery::undelivered::turn_elsewhere(match &holding {
-                    delivery::Holding::Elsewhere(name) => name.as_deref(),
-                    _ => None,
-                });
-                return Ok(refused_as(&code, &words).into());
+                return Ok(self.codex_steer_refused(to, language).into());
             }
             if !self.takes_steer(client, to) {
                 return Ok(refused_as(

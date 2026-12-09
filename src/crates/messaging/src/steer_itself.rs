@@ -39,3 +39,15 @@ fn waits_for_reply(target: &Value, parent: &Message, client: &str, to: &str) -> 
             .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
             .is_some_and(|began| began.timestamp_millis() <= parent.sent_at_ms)
 }
+
+impl Messaging {
+    /// Refuses a steer of Codex session `to`: its turns are steered only in
+    /// the program that has it open, and the sender is told which.
+    pub(crate) fn codex_steer_refused(&self, to: &str, language: Language) -> Value {
+        let holding = self.clients.codex_holding(to);
+        refused_as(
+            &holding.turn_refused(),
+            &words::steer_elsewhere(language, &holding),
+        )
+    }
+}

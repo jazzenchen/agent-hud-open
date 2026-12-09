@@ -75,3 +75,22 @@ export function glassFill(
   return hudGround(light, glass && !glassed ? 1 : 1 - transparency, darkens)
     .fill;
 }
+
+/** The HUD's type: the system's text face. */
+export const HUD_FONT =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
+
+/** How the HUD and its dock read, light or dark, and the HUD's ground. A
+ * Simple dock has a transparency of its own, and its ink turns by that. */
+export function hudLook(config: HUDConfig, systemLight: boolean) {
+  const lightLook =
+    config.appearance === "light" ||
+    (config.appearance === "system" && systemLight);
+  const light = readsLight(lightLook, config);
+  const dockLight = readsLight(lightLook, {
+    ...config,
+    solidTransparency: dockTransparency(config),
+  });
+  const see = 1 - config.solidTransparency;
+  return { light, dockLight, ...hudGround(light, see, darkensWithSee(config)) };
+}

@@ -21,19 +21,8 @@ impl LocalClients {
         asked: Asked<'_>,
         now: SystemTime,
     ) -> Result<Receipt> {
-        // A Codex turn is stopped and steered only in the program that has
-        // it open: refused, naming that program.
-        if request.provider == Provider::Codex
-            && matches!(request.operation, Operation::Steer | Operation::Interrupt)
-        {
-            let holder = match self.codex_holding(&request.session_id) {
-                super::Holding::Elsewhere(name) => name,
-                super::Holding::AgentHud => Some(crate::os::OURS.to_owned()),
-                super::Holding::Nobody => None,
-            };
-            return Err(Failure::Rejected(super::undelivered::turn_elsewhere(
-                holder.as_deref(),
-            )));
+        if let Some(refused) = self.codex_turn_refused(&request) {
+            return Err(refused);
         }
         validate(&request)?;
         let gate = self.gate(request.provider, &request.session_id);
