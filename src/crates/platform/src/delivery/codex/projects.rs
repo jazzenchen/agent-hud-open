@@ -34,7 +34,7 @@ pub(crate) fn projects(config: &StartConfig) -> Result<Vec<Project>> {
         &route.program()?,
         &config.codex_data,
         &route.environment,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
     )?;
     let result = read_projects(|cursor| {
         server.request("project/list", json!({"cursor":cursor,"limit":100}))
