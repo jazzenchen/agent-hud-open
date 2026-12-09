@@ -33,7 +33,9 @@ pub(crate) fn acrylic(hwnd: HWND, look: Option<bool>) {
     let mut accent = Accent {
         // ACCENT_ENABLE_ACRYLICBLURBEHIND, or ACCENT_DISABLED.
         state: if look.is_some() { 4 } else { 0 },
-        flags: 2,
+        // No flags: with 2 the tint is laid as good as solid (a dark one
+        // near black, a light one a pale wash), which hid the desktop.
+        flags: 0,
         gradient: match look {
             Some(true) => 0x18_00_00_00,
             _ => 0x18_F7_F5_F5,
