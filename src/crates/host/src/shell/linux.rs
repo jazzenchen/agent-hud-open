@@ -9,6 +9,12 @@ pub(crate) fn install(_app: &tauri::AppHandle) {}
 
 pub(crate) fn window_opened(_window: &tauri::WebviewWindow) {}
 
+/// The system does not say whether a shown window can be seen; shown and not
+/// minimized counts as in sight.
+pub(crate) fn in_sight(_label: &str) -> bool {
+    true
+}
+
 pub(crate) fn windows_changed(_app: &tauri::AppHandle) {}
 
 /// No Dock: Settings opens from the tray menu.

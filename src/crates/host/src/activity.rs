@@ -2,6 +2,12 @@
 //! its window is active and reads what it missed when it is active again, so a
 //! hidden window is sent nothing: Tauri evaluates an event's payload in every
 //! page that still has a listener for it, whatever the target.
+//!
+//! A window counts as active only while it can be seen. Shown and not
+//! minimized is not enough: AppKit counts a window on another desktop as
+//! visible, and Statistics left open there asked for a year of statistics on
+//! every change in the ledger. The shell tells whether a window is in sight
+//! where the system says so (macOS, by its occlusion state).
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -25,7 +31,9 @@ fn configured(label: &str) -> bool {
 
 fn current(window: &tauri::WebviewWindow) -> Activity {
     Activity {
-        active: window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false),
+        active: window.is_visible().unwrap_or(false)
+            && !window.is_minimized().unwrap_or(false)
+            && crate::shell::in_sight(window.label()),
     }
 }
 
