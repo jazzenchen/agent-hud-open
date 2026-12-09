@@ -7,7 +7,7 @@
 //!   toolbar_chrome(b)         a toolbar in the title bar (Statistics, markup)
 //!   see_through(b)            a window whose ground can let the desktop through (Statistics)
 //!   SEE_THROUGH               whether this system draws such a ground
-//!   window_ground(w, see, dark, glass, regular) tells the window whether its ground lets the desktop
+//!   window_ground(w, see, dark, ink_dark, glass, regular) tells the window whether its ground lets the desktop
 //!                             through, and lays the system's glass behind it with the glass switch on;
 //!                             answers whether the page lays the ground's colour itself
 //!                             (over glass, or where the native ground is clear or solid only)
@@ -27,6 +27,9 @@ mod host;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod host;
+/// The Acrylic Statistics and the HUD's pieces lay on Windows.
+#[cfg(target_os = "windows")]
+pub(crate) use host::accent;
 pub(crate) use host::{
     alert, clip_shortcut, glass_available, install, pointer_monitor, prepare, reopened,
     see_through, system_languages, toolbar_chrome, window_ground, window_opened, window_resized,

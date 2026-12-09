@@ -264,6 +264,7 @@ export function HUDScene({
     endRects,
     grab,
     light,
+    dockLight,
     fill,
     outline,
     shadow,
@@ -541,7 +542,7 @@ export function HUDScene({
               metrics={metrics}
               vendors={vendors}
               cardVisible={cardVisible}
-              light={light}
+              light={dockLight}
               marginStyle={marginStyle}
               dragVisual={dragVisual}
               hovered={hovered}
@@ -572,7 +573,7 @@ export function HUDScene({
             cardVisible={cardVisible}
             showing={Boolean(endView)}
             dragging={dragging}
-            light={light}
+            light={dockLight}
             reduceMotion={reduceMotion}
             nativePointer={nativePointer}
             scene={scene}
@@ -591,7 +592,7 @@ export function HUDScene({
             scene={scene}
             botLogos={config.botLogos}
             reduceMotion={reduceMotion}
-            light={light}
+            light={dockLight}
           />
           <GuideDock
             guide={guide}

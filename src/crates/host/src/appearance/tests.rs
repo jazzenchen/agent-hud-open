@@ -1,4 +1,6 @@
-use super::{defer_main, ground, ground_alpha, window_transparency, Ground};
+use super::{
+    defer_main, ground, ground_alpha, ink_dark, window_transparency, Ground, LIGHT_INK_TURNS_AT,
+};
 use tauri::utils::config::WindowConfig;
 
 #[test]
@@ -79,4 +81,18 @@ fn a_page_laid_ground_without_glass_is_painted() {
         serde_json::to_string(&Ground::Painted).unwrap(),
         "\"painted\""
     );
+}
+
+#[test]
+fn a_light_look_reads_dark_past_the_turn_except_over_regular_glass() {
+    assert!(!ink_dark("light", 0.62, false));
+    assert!(ink_dark("light", 0.63, false));
+    assert!(!ink_dark("light", 1., true));
+    assert!(ink_dark("dark", 0., true));
+}
+
+#[test]
+fn the_turn_is_the_one_the_page_and_the_hud_take() {
+    let hud = include_str!("../../../../packages/hud/src/scene/hud-ground.ts");
+    assert!(hud.contains(&format!("LIGHT_INK_TURNS_AT = {LIGHT_INK_TURNS_AT};")));
 }

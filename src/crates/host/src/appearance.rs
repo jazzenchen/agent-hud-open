@@ -146,6 +146,18 @@ pub(crate) enum Ground {
     Painted,
 }
 
+/// Where a light look lets the desktop through, the transparency past which
+/// the page takes the dark look's ink: LIGHT_INK_TURNS_AT in the HUD's
+/// hud-ground.ts, which use-window-theme.ts applies to the page.
+const LIGHT_INK_TURNS_AT: f64 = 0.62;
+
+/// Whether the page reads dark: a dark look, or a light one that lets enough
+/// of the desktop through, unless over regular glass, which carries light and
+/// dark itself.
+fn ink_dark(theme: &str, transparency: f64, regular: bool) -> bool {
+    theme == "dark" || (!regular && transparency > LIGHT_INK_TURNS_AT)
+}
+
 /// `laid`: the page lays the ground's colour itself; `glass`: the system's
 /// glass is what lies under it.
 fn ground(transparency: f64, laid: bool, glass: bool) -> Ground {
@@ -193,6 +205,7 @@ pub(crate) fn window_appearance(
             &window,
             transparency > 0.,
             theme == "dark",
+            ink_dark(&theme, transparency, regular),
             clear.unwrap_or(false),
             regular,
         );

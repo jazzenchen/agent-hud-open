@@ -8,10 +8,10 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use windows::core::{s, w};
+use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateRoundRectRgn, SetWindowRgn};
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindow, RegisterClassW, SetWindowPos,
     ShowWindow, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WNDCLASSW, WS_EX_NOACTIVATE,
@@ -56,64 +56,6 @@ fn class() -> Option<windows::core::PCWSTR> {
         RegisterClassW(&class) != 0
     });
     ok.then_some(name)
-}
-
-/// SetWindowCompositionAttribute's accent: undocumented, but the one way to
-/// put Acrylic under a window of any shape on Windows 10 and 11.
-#[repr(C)]
-struct Accent {
-    state: u32,
-    flags: u32,
-    /// ABGR.
-    gradient: u32,
-    animation: u32,
-}
-
-#[repr(C)]
-struct CompositionData {
-    attribute: u32,
-    data: *mut core::ffi::c_void,
-    size: usize,
-}
-
-fn acrylic(hwnd: HWND, dark: bool) {
-    let Some(set) = composition() else {
-        return;
-    };
-    // ACCENT_ENABLE_ACRYLICBLURBEHIND with a faint tint of the look: the
-    // page lays the look's own colour over it, as solid as its transparency.
-    let mut accent = Accent {
-        state: 4,
-        flags: 2,
-        gradient: if dark { 0x18_00_00_00 } else { 0x18_F7_F5_F5 },
-        animation: 0,
-    };
-    let mut data = CompositionData {
-        // WCA_ACCENT_POLICY
-        attribute: 19,
-        data: (&mut accent as *mut Accent).cast(),
-        size: std::mem::size_of::<Accent>(),
-    };
-    // SAFETY: both structures live through the call.
-    unsafe {
-        set(hwnd, &mut data);
-    }
-}
-
-type SetComposition = unsafe extern "system" fn(HWND, *mut CompositionData) -> i32;
-
-/// SetWindowCompositionAttribute, found in user32.dll at run time: it is in
-/// no import library, so linking it by name fails. None leaves the piece
-/// without Acrylic, plainly see-through.
-fn composition() -> Option<SetComposition> {
-    static FOUND: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
-    let found = *FOUND.get_or_init(|| unsafe {
-        let module = GetModuleHandleW(w!("user32.dll")).ok()?;
-        GetProcAddress(module, s!("SetWindowCompositionAttribute")).map(|f| f as usize)
-    });
-    // SAFETY: the address is user32's SetWindowCompositionAttribute, whose
-    // signature this type carries.
-    found.map(|address| unsafe { std::mem::transmute::<usize, SetComposition>(address) })
 }
 
 /// Lays the backdrop `key` under `hud` at `shape` (the page's CSS pixels
@@ -171,7 +113,7 @@ pub(super) fn lay(hud: HWND, key: &str, shape: Option<GlassShape>, dark: bool, s
     let width = (shape.width * scale).round().max(1.) as i32;
     let height = (shape.height * scale).round().max(1.) as i32;
     let diameter = (shape.radius * 2. * scale).round() as i32;
-    acrylic(backdrop, dark);
+    crate::shell::accent::acrylic(backdrop, Some(dark));
     // SAFETY: our own window; the region passes to the system with the call.
     unsafe {
         let region = CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter);

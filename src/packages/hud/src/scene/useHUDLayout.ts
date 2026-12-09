@@ -16,7 +16,12 @@ import { SIMPLE_EDGE_MARGIN, surfaceBorder } from "./simple-panel";
 import { useNotchGeometry } from "./NotchSurface";
 import { useRequestDelivery } from "./request-delivery";
 import { snapshotLanguage } from "@agent-hud/ui/format";
-import { darkensWithSee, hudGround, readsLight } from "./hud-ground";
+import {
+  darkensWithSee,
+  dockTransparency,
+  hudGround,
+  readsLight,
+} from "./hud-ground";
 export { hudGround } from "./hud-ground";
 
 export interface UseHUDLayoutArgs {
@@ -71,11 +76,15 @@ export function useHUDLayout({
   const endRects = dockEnds(strip, edge, config, metrics, screen, ends.counts);
   // A card an end opens comes out of that end, not out of its agent's mark.
   const fromEnd = ends.view ? endRects[ends.view] : undefined;
-  const light = readsLight(
+  const lightLook =
     config.appearance === "light" ||
-      (config.appearance === "system" && systemLight),
-    config,
-  );
+    (config.appearance === "system" && systemLight);
+  const light = readsLight(lightLook, config);
+  // A Simple dock has a transparency of its own, and its ink turns by that.
+  const dockLight = readsLight(lightLook, {
+    ...config,
+    solidTransparency: dockTransparency(config),
+  });
   const { fill, outline, shadow } = hudGround(
     light,
     1 - config.solidTransparency,
@@ -303,6 +312,7 @@ export function useHUDLayout({
     endRects,
     grab,
     light,
+    dockLight,
     fill,
     outline,
     shadow,

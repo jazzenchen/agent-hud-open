@@ -47,14 +47,14 @@ export function SmallHUDPreview({
   );
   const metrics = stripMetrics(sample, vendors, snapshot.settings.quotaDisplay);
   const simple = sample.mode === "simple";
+  const see = simple ? sample.dockTransparency : sample.solidTransparency;
   const light = readsLight(
     sample.appearance === "light" ||
       (sample.appearance === "system" &&
         !matchMedia("(prefers-color-scheme: dark)").matches),
-    sample,
+    { ...sample, solidTransparency: see },
   );
-  const alpha =
-    1 - (simple ? sample.dockTransparency : sample.solidTransparency);
+  const alpha = 1 - see;
   const surface = hudGround(light, alpha, darkensWithSee(sample)).fill;
   const stage = useRef<HTMLDivElement>(null);
   const [stageWidth, setStageWidth] = useState(0);
