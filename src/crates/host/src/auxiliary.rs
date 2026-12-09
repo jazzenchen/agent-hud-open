@@ -39,7 +39,9 @@ fn show_settings(app: &tauri::AppHandle) -> Result<(), String> {
             // Shown below, once the app has joined the Dock.
             let builder = tauri::WebviewWindowBuilder::from_config(app, config)
                 .map_err(|error| format!("Could not configure the Settings window: {error}"))?;
-            crate::appearance::build(app, builder)
+            // Its toolbar is in its title bar, as when the app first opens it
+            // (appearance::open_initial): on Windows, no system title bar.
+            crate::appearance::build(app, shell::toolbar_chrome(builder))
                 .map_err(|error| format!("Could not create the Settings window: {error}"))?
         }
     };
