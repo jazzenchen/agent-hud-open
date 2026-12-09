@@ -47,7 +47,7 @@ impl AccountService {
                         }
                     }
                     if entry.failed
-                        || stale_report(facts, &row, "observedAt", now)
+                        || stale_report(facts, &row, "observedAt", now, &state.paces)
                         || row["resetAt"]
                             .as_str()
                             .and_then(date_ms)
@@ -101,7 +101,7 @@ impl AccountService {
                 account["stale"] = json!(
                     entry.failed
                         || account["stale"] == true
-                        || stale_report(facts, &account, "checkedAt", now)
+                        || stale_report(facts, &account, "checkedAt", now, &state.paces)
                 );
                 // An old report, not a failed read (that says why itself).
                 let stale_report = facts.reported.filter(|reported| {
@@ -256,12 +256,33 @@ fn report_age(facts: &Provider, row: &Value, time_key: &str, now: i64) -> Option
         .flatten()
 }
 
-fn stale_report(facts: &Provider, row: &Value, time_key: &str, now: i64) -> bool {
+/// Whether a row a client reported by itself is too old to stand. One read
+/// through a way that keeps its own clock (`pace::WAY_CLOCKS`: Antigravity's
+/// agy /usage) is as old as its pace makes it: stale only past a step and
+/// its spread, and a minute more for the reading itself; never by its age
+/// while it reads only on Refresh.
+fn stale_report(
+    facts: &Provider,
+    row: &Value,
+    time_key: &str,
+    now: i64,
+    paces: &std::collections::HashMap<String, agents::account::Pace>,
+) -> bool {
     let Some(reported) = facts.reported else {
         return false;
     };
-    report_age(facts, row, time_key, now)
-        .is_some_and(|age| age > reported.stale_after_seconds * 1000)
+    let clock = agents::account::pace::clock_of(facts.id, row["readFrom"]["id"].as_str());
+    let limit = if clock == facts.id {
+        Some(reported.stale_after_seconds * 1000)
+    } else {
+        let pace = paces
+            .get(clock)
+            .copied()
+            .unwrap_or_else(|| agents::account::pace::default(clock));
+        pace.interval()
+            .map(|every| (every + pace.spread_most()).as_millis() as i64 + 60_000)
+    };
+    limit.is_some_and(|limit| report_age(facts, row, time_key, now).is_some_and(|age| age > limit))
 }
 
 fn expired_report(facts: &Provider, row: &Value, time_key: &str, now: i64) -> bool {
