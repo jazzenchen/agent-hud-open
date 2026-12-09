@@ -477,7 +477,13 @@ mod tests {
             }
         }));
         assert_eq!(
-            crate::naming::session_title::display("deepseek", "deepseek:s1", &log.naming, None, None),
+            crate::naming::session_title::display(
+                "deepseek",
+                "deepseek:s1",
+                &log.naming,
+                None,
+                None
+            ),
             "Fix the login bug"
         );
         // A later manual rename overrides the prompt-derived title.
@@ -488,7 +494,13 @@ mod tests {
             "data":{"title":"Renamed session"}
         }));
         assert_eq!(
-            crate::naming::session_title::display("deepseek", "deepseek:s1", &log.naming, None, None),
+            crate::naming::session_title::display(
+                "deepseek",
+                "deepseek:s1",
+                &log.naming,
+                None,
+                None
+            ),
             "Renamed session"
         );
     }
