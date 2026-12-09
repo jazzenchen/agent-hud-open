@@ -2,6 +2,7 @@
 use super::*;
 use deliver::{Pending, Work};
 use exchanges::reason;
+use send_checks::conflicting;
 
 impl Messaging {
     pub(crate) fn send(
@@ -65,24 +66,8 @@ impl Messaging {
             self.sync_targets(host, &owned_extras);
             owned_extras.as_slice()
         };
-        // A reply and a target that name different sessions: the caller has
-        // two answers to where this goes. Sending it to `to` and filing it as
-        // a reply to the other party's message was the wrong one, silently.
-        if let (Some(target), Some(parent)) = (named, replied.as_ref()) {
-            if let Some(found) = find_any(host.snapshot, extras, target) {
-                let found_id = found["id"].as_str().unwrap_or(target);
-                let found_client = found["source"].as_str().unwrap_or_default();
-                if !same_identity(
-                    (found_client, found_id),
-                    (parent.from.client.as_str(), parent.from.session_id.as_str()),
-                ) {
-                    return Ok(refused_as(
-                        reason::INVALID,
-                        &words::conflicting_targets(language, found_id, &parent.from.session_id),
-                    )
-                    .into());
-                }
-            }
+        if let Some(refused) = conflicting(named, replied.as_ref(), (host, extras), language) {
+            return Ok(refused);
         }
         if let Some(why) = check_text(text, language) {
             return Ok(refused_as(reason::INVALID, &why).into());
@@ -154,6 +139,11 @@ impl Messaging {
                 return Ok(refused_as(reason::UNSUPPORTED, &words::steer_waiting(language)).into());
             }
         }
+        // The sender's own stale messages to this session (`replaces`).
+        let replaces = match self.plan_replaces(arguments, caller, (client, to), language) {
+            Ok(replaces) => replaces,
+            Err(why) => return Ok(refused_as(reason::INVALID, &why).into()),
+        };
         // A model only when named, and only where a message can switch it.
         let model = match self.named_model(client, arguments, true, language) {
             Ok(model) => model,
@@ -254,7 +244,7 @@ impl Messaging {
                 operation: Operation::Enqueue,
                 ..request.clone()
             };
-            (request, fingerprint)
+            Box::new((request, fingerprint))
         });
         let draft = Draft {
             request: SendRequest {
@@ -315,7 +305,8 @@ impl Messaging {
             if let Some(parent) = &settles {
                 self.journal.settle(parent, &message.id);
             }
-            let answer = receipt(&message, true, language);
+            let mut answer = receipt(&message, true, language);
+            self.replace_in_bubble(&replaces, &mut answer, &message.id, language);
             self.journal.add(message, text);
             return Ok(answer.into());
         }
@@ -324,6 +315,7 @@ impl Messaging {
                 clients: self.clients.clone(),
                 request,
                 fallback,
+                replaces: Box::new(replaces),
             },
             message,
             text: text.to_owned(),

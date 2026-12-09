@@ -30,6 +30,8 @@ pub use records::{
     installed_version, marketplace_folder, remove_arguments,
 };
 pub use replies::ClaudeReplies;
+pub(crate) use sweep::queued;
+pub use sweep::QUEUED_LIFETIME;
 pub use take_back::{TakenBack, SETTLE, UNTAKEN_LIFETIME};
 
 /// A session that has not checked in for this long no longer runs the plugin.

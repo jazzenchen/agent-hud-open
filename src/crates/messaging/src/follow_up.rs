@@ -215,6 +215,7 @@ impl Messaging {
                 clients: self.clients.clone(),
                 request,
                 fallback: None,
+                replaces: Default::default(),
             },
             message: record,
             text: delivered,

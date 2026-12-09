@@ -280,3 +280,31 @@ pub fn folder(language: Language, folder: &str, folders: &[String]) -> String {
 pub fn deepseek_cannot_start(language: Language) -> String {
     tr_in(language, "Agent HUD cannot start a DeepSeek Harness session now: install Agent HUD's DeepSeek Harness plugin in Settings → Messages, and open DeepSeek Harness.")
 }
+
+/// `replaces` is not a list of message ids, or names too many.
+pub fn replaces_list(language: Language) -> String {
+    tr_in(
+        language,
+        "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.",
+    )
+}
+/// `replaces` names a message that is not the caller's to this session.
+pub fn replaces_not_yours(language: Language, id: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.",
+        ),
+        &[("id", &id)],
+    )
+}
+/// A message its sender replaced with a later one before it went in.
+pub fn replaced_by(language: Language, id: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Its sender replaced it with {{id}}, so it was not delivered.",
+        ),
+        &[("id", &id)],
+    )
+}

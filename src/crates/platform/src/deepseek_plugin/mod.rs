@@ -29,6 +29,7 @@ use std::{
 
 pub mod asks;
 mod channel;
+mod queue;
 mod starts;
 
 pub use channel::DeepSeekChannel;
@@ -39,7 +40,8 @@ pub const SCRIPT: &str = concat!(
     include_str!("agent-hud.mjs"),
     include_str!("agent-hud-inbox.mjs"),
     include_str!("agent-hud-starts.mjs"),
-    include_str!("agent-hud-steer.mjs")
+    include_str!("agent-hud-steer.mjs"),
+    include_str!("agent-hud-queue.mjs")
 );
 /// A note older than this belongs to a call that ended without removing it.
 pub const CALL_LIFETIME: Duration = Duration::from_secs(120);

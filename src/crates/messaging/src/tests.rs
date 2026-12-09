@@ -3542,6 +3542,7 @@ mod kimi;
 mod known;
 mod models;
 mod pick_up;
+mod replaces;
 mod steer;
 
 /// The follow-up the journal kept for message `id`, and the words it carried

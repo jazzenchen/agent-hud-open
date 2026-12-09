@@ -1,7 +1,8 @@
 //! DeepSeek Harness sessions take a message through Agent HUD's DeepSeek
 //! Harness plugin (`crate::deepseek_plugin`: its files, its install, its
 //! check-ins and the HUD's answers). The plugin queues the words as the
-//! session's next message (Harness's own queue: it never interrupts a turn),
+//! session's next message (Harness's own queue: it never interrupts a turn;
+//! until a turn takes them, the plugin can take them out again),
 //! or, for a steer, puts them into the turn in progress (Harness's steer:
 //! the turn's next step reads them), which it refuses when no turn runs. A
 //! stop ends the turn in progress through Harness's own `cancel` (`stop`).

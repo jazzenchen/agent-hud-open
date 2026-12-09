@@ -275,7 +275,7 @@ impl ClaudeChannel {
             .join(format!("{id}.json")))
     }
 
-    pub(super) fn cancel_path(&self, session: &str, id: &str) -> Result<PathBuf, Refusal> {
+    pub(crate) fn cancel_path(&self, session: &str, id: &str) -> Result<PathBuf, Refusal> {
         Ok(self.prompt(session, id)?.with_extension("cancel"))
     }
 }
