@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   NativeMethod,
   PlanValueResponse,
@@ -97,8 +97,16 @@ export function useOverview({
     revision,
     `${rangeKey}|${filters}`,
   );
+  // The heatmap's year is asked again as the quarter hour turns, when the
+  // page is seen again and when its filters change, not at every change in
+  // the ledger: a year of days built again every few seconds while agents
+  // work cost more than the rest of the page. It runs to the end of the
+  // current quarter hour, so today takes in what comes until it turns.
+  // While the history is still being read it follows every change.
+  const seen = useSeen(active);
+  const yearEnd = Math.ceil(end / QUARTER_MS) * QUARTER_MS;
   const yearQuery: StatisticsQuery = useMemo(() => {
-    const { from, to } = heatmapSpan(end);
+    const { from, to } = heatmapSpan(yearEnd);
     return {
       from: new Date(from).toISOString(),
       to: new Date(to).toISOString(),
@@ -107,13 +115,13 @@ export function useOverview({
       costKinds: "all",
       timeZone,
     };
-  }, [end, kinds, timeZone]);
+  }, [yearEnd, kinds, timeZone]);
   const year = useCoreQuery<StatisticsResponse>(
-    checked,
+    action,
     "statistics",
     yearQuery,
     active,
-    revision,
+    reading ? `${seen}|${revision}` : seen,
     JSON.stringify({ kinds, timeZone }),
   );
   const plans = useCoreQuery<PlanValueResponse>(
@@ -163,6 +171,19 @@ export function useOverview({
     plans: plans.data,
     pending,
   };
+}
+
+const QUARTER_MS = 15 * 60_000;
+
+/** How many times the page has come back into sight. */
+function useSeen(active: boolean) {
+  const [seen, setSeen] = useState(0);
+  const was = useRef(active);
+  useEffect(() => {
+    if (active && !was.current) setSeen((count) => count + 1);
+    was.current = active;
+  }, [active]);
+  return seen;
 }
 
 /** The page's range, kept between visits; a day picked on the heatmap is

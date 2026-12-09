@@ -103,13 +103,13 @@ impl AgentHudCore {
             // One load a revision serves the page's range and the
             // heatmap's year, and every filter: it reaches back a year at
             // least, and on to the latest bucket.
-            if cache
-                .data
-                .as_ref()
-                .is_none_or(|data| data.revision != revision)
-            {
-                cache.data = None;
+            // A change in the ledger reads again only the stretch it wrote;
+            // the rest of the load, the heatmap's year, is kept.
+            if let Some(data) = cache.data.as_mut().filter(|data| data.revision != revision) {
                 cache.responses.clear();
+                if !matches!(data.follow(db, &paths, revision), Ok(true)) {
+                    cache.data = None;
+                }
             }
             if cache.data.as_ref().is_none_or(|data| data.from > from) {
                 let year = floor(Utc::now().timestamp_millis() - MAX_DAYS * DAY);

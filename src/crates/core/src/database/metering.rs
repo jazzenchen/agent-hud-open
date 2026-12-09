@@ -19,14 +19,16 @@ mod view;
 mod writes;
 
 pub(crate) use calls::{
-    calls_of, contribution_usage, marks, prompt_before, recached, session_calls, CallRow,
+    called_since, calls_of, contribution_usage, marks, prompt_before, recached, session_calls,
+    CallRow,
 };
 pub(crate) use costs::{
     account_cost, call_list_cost, largest_context, list_cost, price_tokens, ListCost,
 };
 pub(crate) use queries::{
-    insert_quota_sample, prune_quota_samples, query_deepseek_billing_events, query_events_between,
-    query_statistics_data, samples, Samples,
+    changed_since, first_bucket, insert_quota_sample, prune_quota_samples,
+    query_deepseek_billing_events, query_events_between, samples, statistics_models,
+    statistics_rows, Samples, StatsBucketRow,
 };
 pub(crate) use replies::{reply_rate, reply_span};
 pub(crate) use spend::Recent;

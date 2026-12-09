@@ -525,7 +525,7 @@ fn calls_with_no_model_are_found_through_their_own_index() {
     ];
     write(&db, "/logs/s.jsonl", "claude", &events).unwrap();
     write(&db, "/logs/t.jsonl", "claude", &events).unwrap();
-    let (_, _, rows) = query_statistics_data(&db, &["/logs/s.jsonl".into()], 0, i64::MAX).unwrap();
+    let (_, rows) = statistics_rows(&db, &["/logs/s.jsonl".into()], 0, i64::MAX).unwrap();
     let bucket = 1_790_000_100_000 / 900_000 * 900_000;
     assert_eq!(
         rows,
