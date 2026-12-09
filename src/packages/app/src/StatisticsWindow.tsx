@@ -28,6 +28,7 @@ const SessionStatistics = lazy(() => import("./SessionStatistics"));
 export function StatisticsWindow({
   snapshot,
   theme,
+  ink,
   act,
   windowActive,
   demo,
@@ -37,6 +38,8 @@ export function StatisticsWindow({
 }: {
   snapshot: Snapshot | null;
   theme: "dark" | "light";
+  /** The look the page's own colours take (useWindowTheme). */
+  ink: "dark" | "light";
   act: (
     method: NativeMethod,
     params?: Record<string, unknown>,
@@ -118,7 +121,7 @@ export function StatisticsWindow({
   }, []);
   // Before the page has anything to draw, its shape in grey.
   const placeholder = (
-    <PagePlaceholder theme={themeFor(theme === "light", language)} />
+    <PagePlaceholder theme={themeFor(ink === "light", language)} />
   );
   return (
     <TooltipProvider>
@@ -156,7 +159,7 @@ export function StatisticsWindow({
               >
                 <Statistics
                   snapshot={snapshot}
-                  light={theme === "light"}
+                  light={ink === "light"}
                   action={act}
                   active={windowActive && statisticsTab === "tokens"}
                   onSelectSession={(session) => {
@@ -173,7 +176,7 @@ export function StatisticsWindow({
               >
                 <SessionStatistics
                   snapshot={snapshot}
-                  light={theme === "light"}
+                  light={ink === "light"}
                   action={act}
                   active={windowActive && statisticsTab === "sessions"}
                   initialSessionId={selectedSession?.id ?? null}

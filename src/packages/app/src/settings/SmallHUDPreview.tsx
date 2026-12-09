@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import settingsWallpaper from "@agent-hud/ui/assets/settings-wallpaper.png";
 import type { Snapshot } from "@agent-hud/protocol";
 import { BotMark } from "@agent-hud/hud/BotMark";
+import {
+  darkensWithSee,
+  hudGround,
+  readsLight,
+} from "@agent-hud/hud/hud-ground";
 import { HUDGlow } from "@agent-hud/hud/HUDGlow";
 import {
   configuredVendors,
@@ -42,13 +47,15 @@ export function SmallHUDPreview({
   );
   const metrics = stripMetrics(sample, vendors, snapshot.settings.quotaDisplay);
   const simple = sample.mode === "simple";
-  const light =
+  const light = readsLight(
     sample.appearance === "light" ||
-    (sample.appearance === "system" &&
-      !matchMedia("(prefers-color-scheme: dark)").matches);
+      (sample.appearance === "system" &&
+        !matchMedia("(prefers-color-scheme: dark)").matches),
+    sample,
+  );
   const alpha =
     1 - (simple ? sample.dockTransparency : sample.solidTransparency);
-  const surface = light ? `rgba(245,245,247,${alpha})` : `rgba(0,0,0,${alpha})`;
+  const surface = hudGround(light, alpha, darkensWithSee(sample)).fill;
   const stage = useRef<HTMLDivElement>(null);
   const [stageWidth, setStageWidth] = useState(0);
   useEffect(() => {
