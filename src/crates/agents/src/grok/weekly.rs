@@ -1,5 +1,5 @@
 //! Grok Bot's weekly quota from Cursor's servers: `GetSandUsageStatus`, the
-//! request Grok Bot sends for its own usage meter, with Cursor's sign-in.
+//! request Grok Bot sends for its own usage meter, with either sign-in.
 //! The Bot's cache of the same reading (`account.rs`) changes only while the
 //! Bot is used on this Mac; the servers know it whenever the bots run.
 //!
@@ -27,19 +27,23 @@ pub(super) fn same_account(slot: &str, cursor: &SignIn) -> bool {
     slot.rsplit('|').next() == Some(cursor.user.as_str())
 }
 
-/// The weekly usage of the Bot's account, read with `cursor`, Cursor's
-/// sign-in to the same account, and shaped as the `usage` the Bot keeps in
-/// its cache, so that both are read alike. None without that sign-in, or
-/// when the servers keep no personal weekly usage for the account (a team's
-/// pooled allowance).
-pub(super) fn read(
-    host: &dyn Host,
-    cursor: Option<&SignIn>,
-    now_ms: i64,
-) -> Result<Option<Value>, Unread> {
-    let Some(SignIn { token, .. }) = cursor else {
+/// The Bot sign-in is only used for the weekly meter.
+pub(super) fn personal(host: &dyn Host, token: &str, now_ms: i64) -> Result<Option<Value>, Unread> {
+    let status = status(host, token)?;
+    if status["isTeamSeat"] == true {
         return Ok(None);
-    };
+    }
+    Ok(usage(&status, None, now_ms))
+}
+
+/// A matching Cursor sign-in also supplies the optional period spend.
+pub(super) fn read(host: &dyn Host, cursor: &SignIn, now_ms: i64) -> Result<Option<Value>, Unread> {
+    let status = status(host, &cursor.token)?;
+    let period = dashboard(host, &cursor.token, "GetCurrentPeriodUsage").ok();
+    Ok(usage(&status, period.as_ref(), now_ms))
+}
+
+fn status(host: &dyn Host, token: &str) -> Result<Value, Unread> {
     let status = dashboard(host, token, "GetSandUsageStatus").map_err(|failure| match failure {
         HttpFailure::Unreachable => failure.unread_as(tr!(
             "Grok Bot's weekly usage could not be reached; check the connection."
@@ -51,9 +55,7 @@ pub(super) fn read(
             "Grok Bot's weekly usage has an unsupported format."
         )));
     }
-    // The Bot asks for the period's spend alongside and does without it.
-    let period = dashboard(host, token, "GetCurrentPeriodUsage").ok();
-    Ok(usage(&status, period.as_ref(), now_ms))
+    Ok(status)
 }
 
 /// The Bot's reading of `GetSandUsageStatus` and `GetCurrentPeriodUsage`.

@@ -132,6 +132,8 @@ export interface AppSettings {
    * while client hooks are on. */
   optInApprovals?: string[];
   readCopilotQuota?: boolean;
+  /** Allow the Bot's own macOS sign-in for its weekly meter. Off by default. */
+  useGrokBotSignIn?: boolean;
   /** How far each agent's quota may be read, by agent id; one not named reads in full. */
   quotaReading?: Record<string, QuotaReadingLevel>;
   /** How often each clock reads on its own, by clock id (a provider's id, or

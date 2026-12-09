@@ -1144,6 +1144,38 @@ fn changing_pis_quota_reading_reads_codex_again() {
 }
 
 #[test]
+fn grok_bot_consent_is_separate_and_rechecks_the_bot_in_both_directions() {
+    use agents::account::Host;
+    let directory = tempfile::tempdir().unwrap();
+    let service = AccountService::with_readers(
+        directory.path().join("home"),
+        directory.path().join("data"),
+        HashSet::new(),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    let setting = agents::grok::account::CONSENT;
+    assert!(!service.context.consented(setting));
+    for enabled in [true, false] {
+        service.shared.state.lock().unwrap().entries.insert(
+            "grok-bot",
+            entry(AccountReading::empty("grok-bot"), None, true),
+        );
+        service.update_sources(&json!({
+            "settings": {(setting): enabled},
+            "providers": [{"id":"grok-bot", "enabled":true, "detected":true}],
+            "sessions": [],
+        }));
+        assert_eq!(service.context.consented(setting), enabled);
+        assert!(!service.context.consented(agents::copilot::account::CONSENT));
+        let mut state = service.shared.state.lock().unwrap();
+        assert!(!state.entries.contains_key("grok-bot"));
+        assert!(state.force.remove("grok-bot"));
+    }
+}
+
+#[test]
 fn changing_cursors_quota_reading_reads_cursor_and_grok_bot_again() {
     let directory = tempfile::tempdir().unwrap();
     let service = AccountService::with_readers(

@@ -848,6 +848,8 @@
   "Quota unavailable": "Kontingent nicht verfügbar",
   "Quota used": "Kontingent verbraucht",
   "Range": "Reichweite",
+  "Use Grok Bot's sign-in": "Grok Bot-Anmeldung verwenden",
+  "If Cursor has no matching sign-in, use the macOS Keychain to unlock Grok Bot's access token and check weekly usage at api2.cursor.sh.": "Ist in Cursor kein passendes Konto angemeldet, wird das Zugriffstoken von Grok Bot über den macOS-Schlüsselbund entsperrt, um die wöchentliche Nutzung bei api2.cursor.sh abzufragen.",
   "Read GitHub Copilot quota": "GitHub Copilot-Kontingent lesen",
   "Read GitHub Copilot quota?": "GitHub Copilot-Kontingent lesen?",
   "Read all agents again": "Alle Agenten erneut lesen",

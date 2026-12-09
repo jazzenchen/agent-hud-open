@@ -848,6 +848,8 @@
   "Quota unavailable": "Kota kullanılamıyor",
   "Quota used": "Kullanılan kota",
   "Range": "Aralık",
+  "Use Grok Bot's sign-in": "Grok Bot oturumunu kullan",
+  "If Cursor has no matching sign-in, use the macOS Keychain to unlock Grok Bot's access token and check weekly usage at api2.cursor.sh.": "Cursor’da aynı hesapla oturum açılmamışsa Grok Bot erişim belirtecinin şifresini macOS Anahtar Zinciri ile çözerek api2.cursor.sh üzerinden haftalık kullanımı sorgular.",
   "Read GitHub Copilot quota": "GitHub Copilot kotasını oku",
   "Read GitHub Copilot quota?": "GitHub Copilot kotası okunsun mu?",
   "Read all agents again": "Tüm ajanları yeniden oku",

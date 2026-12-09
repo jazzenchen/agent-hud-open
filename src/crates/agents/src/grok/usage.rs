@@ -371,7 +371,14 @@ mod tests {
                           "isUnified": true, "cursorPlanName": "Super"})),
             )
             .answer(PERIOD, Ok(json!({})));
+        host.consent
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         let reading = super::super::account::read(&host).unwrap();
+        assert!(!host
+            .read
+            .borrow()
+            .iter()
+            .any(|p| p.ends_with("sand-secrets.json")));
         assert_eq!(reading.quotas.len(), 1);
         assert_eq!(reading.quotas[0]["usedPercent"], 0.37);
         assert_eq!(reading.quotas[0]["name"], "Weekly usage limit");
