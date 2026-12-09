@@ -8,7 +8,12 @@ import { restingDockStyle } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
-import { dockGround, dockTransparency, glassFill } from "./hud-ground";
+import {
+  darkensWithSee,
+  dockGround,
+  dockTransparency,
+  glassFill,
+} from "./hud-ground";
 import { usePanelServices } from "../PanelContext";
 import { useHUDGlass } from "./useHUDGlass";
 
@@ -94,7 +99,13 @@ export function HUDMarkStrip({
         : null;
     },
   });
-  const fill = glassFill(light, see, Boolean(lay), glassed);
+  const fill = glassFill(
+    light,
+    see,
+    Boolean(lay),
+    glassed,
+    darkensWithSee(config),
+  );
 
   return (
     <>

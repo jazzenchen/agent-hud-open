@@ -177,7 +177,9 @@ export function EndPill({
         : null;
     },
   });
-  const circleFill = lay ? glassFill(light, transparency, true, glassed) : fill;
+  const circleFill = lay
+    ? glassFill(light, transparency, true, glassed, clearGlass)
+    : fill;
   return (
     <motion.div
       ref={circle}

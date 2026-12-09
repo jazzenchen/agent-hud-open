@@ -6,7 +6,7 @@
 import type { HUDRect, StripMetrics } from "../geometry.ts";
 import type { GlowAlert } from "../glow-alert.ts";
 import type { HUDConfig, HUDEdge, HUDVendor, RestStyle } from "../model.ts";
-import { hudGround } from "./hud-ground.ts";
+import { darkensWithSee, hudGround } from "./hud-ground.ts";
 
 /** How deep the edge stays live where the dock hides, in points. */
 export const REST_EDGE = 4;
@@ -181,11 +181,12 @@ export function restZone(shape: HUDRect, edge: HUDEdge): HUDRect {
  * never in the bar itself. Its edge is the dock's ground, so it reads on any
  * wallpaper. */
 export function barPaint(
-  look: Pick<HUDConfig, "restBarColor" | "dockTransparency">,
+  look: Pick<HUDConfig, "restBarColor" | "dockTransparency"> &
+    Partial<Pick<HUDConfig, "clearGlass" | "glassStyle">>,
   light: boolean,
 ): { fill: string; edge: string } {
   const alpha = Math.max(0.3, 1 - look.dockTransparency);
-  const edge = hudGround(light, alpha).fill;
+  const edge = hudGround(light, alpha, darkensWithSee(look)).fill;
   if (/^#[0-9a-f]{3,8}$/i.test(look.restBarColor))
     return { fill: look.restBarColor, edge };
   const ink = light ? "28,28,30" : "242,242,247";

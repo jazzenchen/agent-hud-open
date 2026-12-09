@@ -16,7 +16,7 @@ import { SIMPLE_EDGE_MARGIN, surfaceBorder } from "./simple-panel";
 import { useNotchGeometry } from "./NotchSurface";
 import { useRequestDelivery } from "./request-delivery";
 import { snapshotLanguage } from "@agent-hud/ui/format";
-import { hudGround } from "./hud-ground";
+import { darkensWithSee, hudGround, readsLight } from "./hud-ground";
 export { hudGround } from "./hud-ground";
 
 export interface UseHUDLayoutArgs {
@@ -71,12 +71,15 @@ export function useHUDLayout({
   const endRects = dockEnds(strip, edge, config, metrics, screen, ends.counts);
   // A card an end opens comes out of that end, not out of its agent's mark.
   const fromEnd = ends.view ? endRects[ends.view] : undefined;
-  const light =
+  const light = readsLight(
     config.appearance === "light" ||
-    (config.appearance === "system" && systemLight);
+      (config.appearance === "system" && systemLight),
+    config,
+  );
   const { fill, outline, shadow } = hudGround(
     light,
     1 - config.solidTransparency,
+    darkensWithSee(config),
   );
 
   // The agent the card is for: the sender of the event on show, otherwise the hovered mark. A dock never gives

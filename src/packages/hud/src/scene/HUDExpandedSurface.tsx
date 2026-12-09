@@ -7,7 +7,7 @@ import { outsideSimplePanel } from "./simple-panel";
 import { surfaceBorder } from "./simple-panel";
 import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
 import { usePanelServices } from "../PanelContext";
-import { hudGround } from "./hud-ground";
+import { darkensWithSee, hudGround } from "./hud-ground";
 import { useHUDGlass } from "./useHUDGlass";
 import { glassShape } from "./glass-shape";
 
@@ -135,7 +135,11 @@ export function HUDExpandedSurface({
       }),
   });
   const ground = lay
-    ? hudGround(light, glassed ? 1 - config.solidTransparency : 1).fill
+    ? hudGround(
+        light,
+        glassed ? 1 - config.solidTransparency : 1,
+        darkensWithSee(config),
+      ).fill
     : fill;
   const fade = lay && glassed ? "280ms ease" : "0ms";
 
