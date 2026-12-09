@@ -127,10 +127,13 @@ impl Log {
         }
         if kind == "session/title" {
             let title = text(&d["title"]);
-            // DeepSeek Harness auto-names new sessions from the leading chars of the first prompt,
-            // which for Agent HUD-started sessions is `[Agent HUD · from ...` / `[Agent HUD · 来自 ...`.
-            // Ignore that synthetic label prefix so `from_prompt` can extract the real task title below it;
-            // explicit user renames do not start with `[Agent HUD · ` and still take rank 0.
+            // DeepSeek Harness keeps a fallback title from the leading five
+            // whitespace-separated words of the first prompt (at most 40 UTF-8 bytes).
+            // For Agent HUD-started sessions that is the label
+            // `[Agent HUD · from ...` / `[Agent HUD · 来自 ...`; the client's model
+            // title arrives later as its own event. Ignore the label fallback so
+            // `from_prompt` can name the session from the task line below it, while a
+            // rename that does not start with the label still takes rank 0.
             if title.is_none_or(|t| !t.trim_start().starts_with("[Agent HUD · ")) {
                 self.naming.name(0, title);
             }
