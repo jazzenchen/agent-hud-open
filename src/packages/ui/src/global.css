@@ -496,13 +496,11 @@ html:is(
     [data-see-through="painted"]
   )[data-theme="light"] {
   --muted-foreground: #4f4f54;
-  --muted: #0000001a;
   --statistics-secondary: #4f4f54;
   --statistics-tertiary: #636368;
   --statistics-border: rgba(0, 0, 0, 0.14);
   --statistics-divider: rgba(0, 0, 0, 0.14);
   --statistics-track: rgba(0, 0, 0, 0.16);
-  --statistics-segment: rgba(0, 0, 0, 0.12);
 }
 html:is(
     [data-see-through="acrylic"],
@@ -514,19 +512,22 @@ html:is(
   --statistics-surface: rgba(248, 248, 250, var(--card-solid));
   --statistics-selected: rgba(255, 255, 255, calc(var(--card-solid) + 0.2));
   --background: rgba(255, 255, 255, calc(var(--card-solid) + 0.2));
+  /* The toolbar's controls sit on no card: they carry the floor
+     themselves (an agent chip, the token kinds, the ranges, the tabs). */
+  --statistics-chip: rgba(255, 255, 255, var(--card-solid));
+  --statistics-segment: rgba(232, 232, 237, var(--card-solid));
+  --muted: rgba(232, 232, 237, var(--card-solid));
 }
 html:is(
     [data-see-through="acrylic"],
     [data-see-through="painted"]
   )[data-theme="dark"] {
   --muted-foreground: #b8b8bd;
-  --muted: #ffffff1f;
   --statistics-secondary: #b8b8bd;
   --statistics-tertiary: #9a9a9f;
   --statistics-border: rgba(255, 255, 255, 0.2);
   --statistics-divider: rgba(255, 255, 255, 0.16);
   --statistics-track: rgba(255, 255, 255, 0.2);
-  --statistics-segment: rgba(255, 255, 255, 0.14);
 }
 html:is(
     [data-see-through="acrylic"],
@@ -536,6 +537,9 @@ html:is(
   --statistics-card: rgba(36, 36, 38, var(--card-solid));
   --statistics-control: rgba(58, 58, 60, var(--card-solid));
   --statistics-surface: rgba(58, 58, 60, var(--card-solid));
+  --statistics-chip: rgba(36, 36, 38, var(--card-solid));
+  --statistics-segment: rgba(58, 58, 60, var(--card-solid));
+  --muted: rgba(58, 58, 60, var(--card-solid));
 }
 /* Areas that draw no scroll bar of their own: a thumb is laid over them
    while they scroll (use-overlay-scrollbars.ts), so a bar never takes room. */

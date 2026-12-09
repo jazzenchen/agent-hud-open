@@ -33,7 +33,9 @@ const chip = (theme: StatsTheme, selected: boolean) => ({
   borderRadius: 14,
   fontSize: 12,
   fontWeight: selected ? 500 : 400,
-  background: selected ? theme.selected : "transparent",
+  // A see-through window on Windows gives an unpicked chip a plate of its
+  // own (global.css).
+  background: selected ? theme.selected : "var(--statistics-chip, transparent)",
   boxShadow: selected
     ? theme.light
       ? "0 0 0 1px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.06)"
