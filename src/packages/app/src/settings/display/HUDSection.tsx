@@ -56,10 +56,10 @@ export function StyleSection({
       : out
         ? config.hasNotch
           ? t(
-              "Out of the notch, at its edge with its logos. Drop it back on the notch to send it home.",
+              "Out of the notch, at its edge. Drop it back on the notch to send it home.",
             )
           : t(
-              "Out of its place, at its edge with its logos. Drop it back at the top centre to send it home.",
+              "Out of its place, at its edge. Drop it back at the top centre to send it home.",
             )
         : config.hasNotch
           ? t("Uses this screen's notch.")
@@ -68,7 +68,7 @@ export function StyleSection({
   const dragHint =
     config.mode === "notch"
       ? t(
-          "Drag the notch to any edge to take it out: it keeps the notch's look and shows its logos.",
+          "Drag the notch to any edge to take it out: it keeps the notch's look.",
         )
       : config.hasNotch
         ? t(
@@ -100,7 +100,16 @@ export function StyleSection({
             "Requests, messages and copies join the notch, which widens to hold them. Off, each stays a bubble beside it.",
           ),
         )}
-      {(config.mode === "simple" || out) && (
+      {config.mode === "notch" &&
+        toggle(
+          "notchLogos",
+          t("Show logos"),
+          t(
+            "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.",
+          ),
+        )}
+      {(config.mode === "simple" ||
+        (config.mode === "notch" && config.notchLogos)) && (
         <>
           {slider("simpleSize", t("Size"), 12, 60, 1, pt)}
           {slider(

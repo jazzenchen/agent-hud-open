@@ -100,10 +100,10 @@ export interface HUDConfig {
   /** Which glass: regular (frosted, darker) or clear (lets more through). */
   glassStyle: "regular" | "clear";
   glassFollowsSystem: boolean;
-  /** A chosen Notch dragged out of the notch, drawn at its edge (`drawnConfig`). */
+  /** A chosen Notch out of the notch (`drawnConfig`), and its logos anywhere. */
   notchOut: boolean;
-  /** Drawn only, never saved: that Notch, drawn as a black pill of bare logos. */
-  notchDocked?: boolean;
+  notchLogos: boolean;
+  notchDocked?: boolean; // Drawn only: that Notch, as a black pill (drawn-mode.ts).
   /** In the notch, the dock's ends join the notch, which widens to hold
    * them; apart, each stays a bubble of its own beside it. */
   mergesBubbles: boolean;

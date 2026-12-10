@@ -44,6 +44,7 @@
   "glassStyle": "clear",
   "glassFollowsSystem": false,
   "notchOut": false,
+  "notchLogos": false,
   "mergesBubbles": false,
   "hoverDelayMs": 400,
   "collapseDelayMs": 200,

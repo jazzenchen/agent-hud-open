@@ -23,11 +23,24 @@ fn strip_width(
     let horizontal = edge.horizontal();
     let n = labels.len() as f64;
     match mode {
+        // A notch showing its logos grows sideways for them (notch-logos.ts).
+        Mode::Notch if screen.flag("notchLogos") && !labels.is_empty() => {
+            let size = screen.number("simpleSize").clamp(12.0, 60.0);
+            let logo = (size * 0.68).round();
+            let gap = (size * screen.number("simpleGapScale").clamp(0.1, 0.6) * 0.7).round();
+            let pad = (logo * 0.5).round().max(6.0);
+            let n = labels.len() as f64;
+            notch_width + 4.0 * pad + n * logo + (n - 2.0).max(0.0) * gap
+        }
         Mode::Notch => notch_width,
         Mode::Simple => {
             let size = screen.number("simpleSize").clamp(12.0, 60.0);
-            // A Notch out of the notch draws its logos bare (geometry.ts `bare`).
+            // A Notch out of the notch draws its logos bare (geometry.ts `bare`),
+            // or without them, an empty pill as long as the notch.
             let bare = screen.chosen_mode() == Mode::Notch;
+            if bare && !screen.flag("notchLogos") {
+                return if horizontal { notch_width } else { 40.0 };
+            }
             let style = if bare { "" } else { screen.simple_style() };
             let rings = matches!(style, "rings" | "segments");
             let numbers = !bare && screen.shows_numbers();

@@ -1,3 +1,4 @@
+import { notchLogoWings, widenNotch } from "../notch-logos";
 import { useState, type CSSProperties } from "react";
 import type { Approval, IslandEvent, Snapshot } from "@agent-hud/protocol";
 import { compactAlertDockWidth } from "../alerts/CompactAlertView";
@@ -63,9 +64,13 @@ export function useHUDLayout({
   ends,
 }: UseHUDLayoutArgs) {
   const edge: HUDEdge = config.mode === "notch" ? "top" : config.edge;
+  // A notch showing its logos grows sideways for them (notch-logos.ts).
   const strip =
     config.mode === "notch" && notchFrame
-      ? notchFrame
+      ? widenNotch(
+          notchFrame,
+          notchLogoWings(config, vendors.length, notchFrame.height),
+        )
       : parkedRect(screen, metrics, config);
   const grab = dragSurfaceGeometry(strip, config, metrics.radius, screen);
   const endRects = dockEnds(strip, edge, config, metrics, screen, ends.counts);

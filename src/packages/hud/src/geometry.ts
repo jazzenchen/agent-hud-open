@@ -90,6 +90,18 @@ export function stripMetrics(
       radius: config.hasNotch ? 12 : 10,
       centers: [],
     };
+  // A Notch out of the notch without its logos: an empty black pill, as long
+  // as the notch and as thick.
+  if (config.notchDocked && !config.notchLogos) {
+    const long = config.notchWidth,
+      thick = config.notchHeight;
+    return {
+      ...stripMetrics({ ...config, mode: "notch" }, []),
+      width: horizontal ? long : thick + 3,
+      height: horizontal ? thick + 3 : long,
+      radius: thick / 2,
+    };
+  }
   const size = clamp(config.simpleSize, 12, 60),
     // A Notch out of the notch draws its logos bare, as the notch shows no usage.
     bare = Boolean(config.notchDocked),

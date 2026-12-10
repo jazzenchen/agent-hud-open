@@ -13,6 +13,7 @@ import {
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
+import { NotchLogos } from "./NotchLogos";
 import {
   darkensWithSee,
   dockGround,
@@ -177,6 +178,12 @@ export function HUDMarkStrip({
               outline={outline}
             />
           )}
+          <NotchLogos
+            config={config}
+            vendors={vendors}
+            strip={strip}
+            reduceMotion={reduceMotion}
+          />
         </div>
       ) : (
         <div
@@ -215,32 +222,34 @@ export function HUDMarkStrip({
                 }),
           }}
         >
-          {vendors.map((vendor, index) => (
-            <AgentMark
-              key={vendor.key}
-              ground={config.mode === "simple" ? fill : undefined}
-              vendor={vendor}
-              index={index}
-              config={config}
-              edge={edge}
-              strip={strip}
-              metrics={metrics}
-              light={light}
-              dragVisual={dragVisual}
-              hovered={hovered}
-              pointerInside={pointerInside}
-              open={open}
-              sender={sender}
-              focusedVendor={focusedVendor}
-              botDirections={botDirections}
-              dockMemory={dockMemory}
-              nativePointer={nativePointer}
-              reduceMotion={reduceMotion}
-              setHovered={setHovered}
-              pin={pin}
-              compact={rest?.style === "logos" ? rest.folded : undefined}
-            />
-          ))}
+          {(config.notchDocked && !config.notchLogos ? [] : vendors).map(
+            (vendor, index) => (
+              <AgentMark
+                key={vendor.key}
+                ground={config.mode === "simple" ? fill : undefined}
+                vendor={vendor}
+                index={index}
+                config={config}
+                edge={edge}
+                strip={strip}
+                metrics={metrics}
+                light={light}
+                dragVisual={dragVisual}
+                hovered={hovered}
+                pointerInside={pointerInside}
+                open={open}
+                sender={sender}
+                focusedVendor={focusedVendor}
+                botDirections={botDirections}
+                dockMemory={dockMemory}
+                nativePointer={nativePointer}
+                reduceMotion={reduceMotion}
+                setHovered={setHovered}
+                pin={pin}
+                compact={rest?.style === "logos" ? rest.folded : undefined}
+              />
+            ),
+          )}
           {config.mode === "simple" &&
             rest?.style === "logos" &&
             dockedShoulders(rest.edge, DOCKED_FLARE, fill).map((style, at) => (
