@@ -65,7 +65,9 @@ export const DockGlow = memo(function DockGlow({
 }) {
   const folded = Boolean(rest?.folded);
   const across = horizontal(edge);
-  const margin = SIMPLE_EDGE_MARGIN;
+  // A Notch out of the notch fills its slot, flush as the notch is.
+  const tab = Boolean(config.notchDocked);
+  const margin = tab ? 0 : SIMPLE_EDGE_MARGIN;
   // The dock as HUDMarkStrip lays it: its slot, less its margin from the edge.
   const dock: HUDRect = {
     x: strip.x + (edge === "left" ? margin : 0),
@@ -82,8 +84,13 @@ export const DockGlow = memo(function DockGlow({
         {...shared}
         box={dock}
         edge={edge}
-        attached={false}
-        radius={metrics.radius}
+        attached={tab}
+        radius={
+          tab
+            ? Math.min(10, (across ? dock.height : dock.width) / 2)
+            : metrics.radius
+        }
+        flare={tab ? DOCKED_FLARE : undefined}
         opacity={showing && !folded ? 1 : 0}
         transition={fade}
       />

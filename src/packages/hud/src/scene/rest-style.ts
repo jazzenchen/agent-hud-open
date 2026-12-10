@@ -205,3 +205,23 @@ export function dockedShoulders(
     } as CSSProperties;
   });
 }
+
+/** A Notch out of the notch keeps the notch's shape: flush with its edge,
+ * filling its slot, square on that side and rounded as the notch is on the
+ * other, its shoulders (dockedShoulders) curving into the edge. */
+export function notchTabStyle(
+  edge: HUDEdge,
+  size: { width: number; height: number },
+): CSSProperties {
+  const across = edge === "top" || edge === "bottom";
+  const thick = across ? size.height : size.width;
+  return {
+    width: size.width,
+    height: size.height,
+    marginTop: 0,
+    marginRight: 0,
+    marginBottom: 0,
+    marginLeft: 0,
+    borderRadius: innerCorners(edge, Math.min(10, thick / 2)),
+  };
+}

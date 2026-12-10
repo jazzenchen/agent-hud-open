@@ -7,6 +7,7 @@ import { REST_MS, type Rest } from "./rest";
 import {
   DOCKED_FLARE,
   dockedShoulders,
+  notchTabStyle,
   restingDockStyle,
   restTransition,
 } from "./rest-style";
@@ -218,6 +219,7 @@ export function HUDMarkStrip({
                   border: 0,
                   boxShadow: inPanel ? "none" : `inset 0 0 0 1px ${outline}`,
                   backdropFilter: undefined,
+                  ...(config.notchDocked ? notchTabStyle(edge, metrics) : {}),
                   ...restingDockStyle(rest),
                 }
               : {
@@ -257,14 +259,14 @@ export function HUDMarkStrip({
             ),
           )}
           {config.mode === "simple" &&
-            rest?.style === "logos" &&
-            dockedShoulders(rest.edge, DOCKED_FLARE, fill).map((style, at) => (
+            (rest?.style === "logos" || config.notchDocked) &&
+            dockedShoulders(edge, DOCKED_FLARE, fill).map((style, at) => (
               <span
                 key={at}
                 aria-hidden="true"
                 style={{
                   ...style,
-                  opacity: rest.folded ? 1 : 0,
+                  opacity: config.notchDocked || rest?.folded ? 1 : 0,
                   transition: restTransition(["opacity"], reduceMotion),
                 }}
               />
