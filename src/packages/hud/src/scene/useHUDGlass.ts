@@ -130,6 +130,9 @@ export function useHUDGlass({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // The place it was veiled at: shown again at once only there.
   const veiledAt = useRef<string | null>(null);
+  // The place the glass was last asked for: a shown glass that cannot go
+  // ahead of its piece to a new one is hidden till laid there.
+  const placeKey = useRef(settleKey);
   const measured = useRef({ measure, target, collapsed, settled, growsFrom });
   measured.current = { measure, target, collapsed, settled, growsFrom };
   useEffect(() => {
@@ -172,6 +175,8 @@ export function useHUDGlass({
       if (same && active && shown.current && laid.current)
         void send(laid.current, true, motion(laid.current, 0));
     }
+    const moved = placeKey.current !== settleKey;
+    placeKey.current = settleKey;
     // A move starts with the page's tween as the screen shows it.
     const inStep = (then: () => void) =>
       cancels.push(afterFrames(LEAD_FRAMES, () => !stale && then()));
@@ -231,9 +236,14 @@ export function useHUDGlass({
           );
         });
       } else if (!kept) setGlassed(false);
+      // Left where it was, it would show as a second box through the
+      // piece's see-through ground (a Size being dragged).
+      else if (moved) void send(kept, false);
     } else if (kept) {
-      // Its look, in place, at once; its place once its piece is still.
-      void send(kept, true, motion(kept, 0)).then(answered);
+      // Its look, in place, at once; its place once its piece is still,
+      // hidden till then.
+      if (moved) void send(kept, false);
+      else void send(kept, true, motion(kept, 0)).then(answered);
     } else {
       setGlassed(false);
       if (laid.current) void send(laid.current, false);
