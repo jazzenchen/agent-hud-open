@@ -14,6 +14,7 @@ pub use clients::{launches_here, launches_on, os_name, system_name};
 mod completion;
 mod endpoint;
 mod entry;
+mod held;
 pub(crate) mod failures;
 #[cfg(test)]
 mod hand_over_tests;
