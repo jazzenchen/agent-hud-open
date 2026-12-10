@@ -102,6 +102,11 @@ pub(crate) fn glass_available() -> Option<&'static str> {
     Some("frosted")
 }
 
+/// Windows keeps no tint for its Acrylic.
+pub(crate) fn glass_tint() -> Option<f64> {
+    None
+}
+
 /// Acrylic is the window's own and follows its size.
 pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
 

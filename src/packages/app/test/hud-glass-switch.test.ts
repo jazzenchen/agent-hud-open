@@ -28,12 +28,44 @@ test("a screen's own earlier glass choice gives way to the one switch", () => {
   assert.equal(getScreenHUDConfig(restored, screen).clearGlass, false);
 });
 
-test("a Mac's glass style is the clear one until chosen, and one for every screen", () => {
-  assert.equal(getScreenHUDConfig(saved, screen).glassStyle, "clear");
-  const regular = updateScreenHUDConfig(saved, screen.id, {
+test("a Mac's glass style is the regular one until chosen, and one for every screen", () => {
+  assert.equal(getScreenHUDConfig(saved, screen).glassStyle, "regular");
+  const clear = updateScreenHUDConfig(saved, screen.id, {
     clearGlass: true,
-    glassStyle: "regular",
+    glassStyle: "clear",
   });
-  const restored = parseHUDConfigStore(JSON.parse(JSON.stringify(regular)))!;
-  assert.equal(getScreenHUDConfig(restored, second).glassStyle, "regular");
+  const restored = parseHUDConfigStore(JSON.parse(JSON.stringify(clear)))!;
+  assert.equal(getScreenHUDConfig(restored, second).glassStyle, "clear");
+});
+
+test("with Liquid Glass and Match system transparency on, the system's glass sets the transparency", () => {
+  const on = updateScreenHUDConfig(saved, screen.id, {
+    clearGlass: true,
+    solidTransparency: 0.4,
+  });
+  assert.equal(getScreenHUDConfig(on, screen).glassFollowsSystem, true);
+  assert.equal(getScreenHUDConfig(on, screen, 0).solidTransparency, 1);
+  assert.equal(getScreenHUDConfig(on, screen, 0).dockTransparency, 1);
+  assert.equal(getScreenHUDConfig(on, screen, 1).solidTransparency, 0);
+  assert.equal(getScreenHUDConfig(on, second, 0.25).solidTransparency, 0.75);
+});
+
+test("with Match system transparency off, the sliders' own transparency stays", () => {
+  const off = updateScreenHUDConfig(saved, screen.id, {
+    clearGlass: true,
+    glassFollowsSystem: false,
+    solidTransparency: 0.4,
+  });
+  const restored = parseHUDConfigStore(JSON.parse(JSON.stringify(off)))!;
+  assert.equal(getScreenHUDConfig(restored, screen, 0).solidTransparency, 0.4);
+  assert.equal(getScreenHUDConfig(restored, second).glassFollowsSystem, false);
+});
+
+test("without Liquid Glass, or without a system tint, the transparency chosen stays", () => {
+  const chosen = updateScreenHUDConfig(saved, screen.id, {
+    solidTransparency: 0.4,
+  });
+  assert.equal(getScreenHUDConfig(chosen, screen, 0).solidTransparency, 0.4);
+  const on = updateScreenHUDConfig(chosen, screen.id, { clearGlass: true });
+  assert.equal(getScreenHUDConfig(on, screen).solidTransparency, 0.4);
 });

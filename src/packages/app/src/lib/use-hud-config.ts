@@ -13,6 +13,7 @@ import {
   type HUDScreenContext,
 } from "./hud-config-store";
 import { readJSON, storageKeys } from "./storage-keys";
+import { useGlassTint } from "./use-glass-tint";
 
 const configKey = storageKeys.hudConfig;
 const previousKey = storageKeys.hudConfigV2;
@@ -92,6 +93,7 @@ export function useHUDConfig(
 ) {
   const contexts = useRef(screens);
   contexts.current = screens;
+  const glassTint = useGlassTint();
   const [loaded, setLoaded] = useState(() => {
     const store = isTauri() ? null : readStore();
     return {
@@ -194,7 +196,7 @@ export function useHUDConfig(
     hasNotch: false,
   };
   return {
-    config: getScreenHUDConfig(loaded.store, selected),
+    config: getScreenHUDConfig(loaded.store, selected, glassTint),
     store: loaded.store,
     ready: loaded.ready,
     update,

@@ -12,21 +12,29 @@
 //! without that, the glass in a window not in front (the HUD's panel always)
 //! falls back to that same heavy blur.
 //!
-//! A glass is never changed once laid: when its shape or style changes it is
-//! taken away and a new one made.
+//! A glass is never reshaped once laid: when its shape or style changes it is
+//! taken away and a new one made. It can be hidden and shown again, which
+//! changes only its alpha: the HUD lays a panel's glass hidden as the panel
+//! starts to open, shows it once the panel is still, and hides it, kept for
+//! the next time, when the panel moves or closes.
 use std::cell::RefCell;
 use std::collections::HashMap;
 
 use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject};
+use objc2::runtime::AnyClass;
 use objc2::{msg_send, MainThreadMarker};
-use objc2_app_kit::{
-    NSBackingStoreType, NSView, NSWindow, NSWindowOrderingMode, NSWindowStyleMask,
-};
-use objc2_foundation::{NSRect, NSString};
+use objc2_app_kit::{NSView, NSWindow, NSWindowOrderingMode};
+use objc2_foundation::NSRect;
 
 #[path = "glass_window/main_look.rs"]
 mod main_look;
+#[path = "glass_window/motion.rs"]
+mod motion;
+#[path = "glass_window/views.rs"]
+mod views;
+use motion::place;
+pub(crate) use motion::{fade_out, grow, Tween};
+use views::{glass_view, own_window};
 
 /// How a glass is drawn: what makes a new one when it differs.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,6 +57,10 @@ enum Holder {
 struct Laid {
     holder: Holder,
     glass: Glass,
+    shown: bool,
+    /// While AppKit is still growing or shrinking it (motion.rs): `pin`
+    /// leaves it be, and the page's next lay puts it in place.
+    moving_until: Option<std::time::Instant>,
 }
 
 thread_local! {
@@ -73,11 +85,25 @@ fn id(parent: &NSWindow) -> usize {
 
 /// Lays the glass `key` inside `parent`, behind its page, or keeps the one
 /// there when it is drawn the same. Only on the main thread.
-pub(crate) fn lay(parent: &NSWindow, key: &str, glass: Glass, _marker: MainThreadMarker) {
+pub(crate) fn lay(parent: &NSWindow, key: &str, glass: Glass, marker: MainThreadMarker) {
+    lay_shown(parent, key, glass, true, marker);
+}
+
+/// As `lay`, shown or hidden. A glass already there and drawn the same is
+/// only shown or hidden: no view is made. Only on the main thread.
+pub(crate) fn lay_shown(
+    parent: &NSWindow,
+    key: &str,
+    glass: Glass,
+    shown: bool,
+    _marker: MainThreadMarker,
+) {
     let Some(class) = class() else {
         return;
     };
     if same(parent, key, glass, false) {
+        show(parent, key, shown);
+        place(parent, key);
         return;
     }
     remove(parent, key);
@@ -86,14 +112,32 @@ pub(crate) fn lay(parent: &NSWindow, key: &str, glass: Glass, _marker: MainThrea
     let Some(content) = (unsafe { content.as_ref() }) else {
         return;
     };
-    // The window answers that it looks main, so the glass draws clear
-    // whether or not it is in front (main_look.rs).
+    // The window answers that it looks main while it holds a glass, shown
+    // or not, so the glass draws clear whether or not it is in front
+    // (main_look.rs), from the first frame it is shown.
     main_look::hold(id(parent), true);
     let view = glass_view(class, glass);
     view.setFrame(inside(parent, content, glass.frame));
+    view.setAlphaValue(if shown { 1. } else { 0. });
     // Below every other view of the content: behind the web page.
     content.addSubview_positioned_relativeTo(&view, NSWindowOrderingMode::Below, None);
-    keep(parent, key, Holder::View(view), glass);
+    keep(parent, key, Holder::View(view), glass, shown);
+}
+
+/// Shows or hides the glass `key` of `parent` where it lies.
+fn show(parent: &NSWindow, key: &str, shown: bool) {
+    let slot = (id(parent), key.to_owned());
+    LAID.with(|laid| {
+        if let Some(laid) = laid.borrow_mut().get_mut(&slot) {
+            if laid.shown == shown {
+                return;
+            }
+            laid.shown = shown;
+            if let Holder::View(view) = &laid.holder {
+                view.setAlphaValue(if shown { 1. } else { 0. });
+            }
+        }
+    });
 }
 
 /// The glass lab's comparison: the glass `key` in a borderless window of its
@@ -107,7 +151,7 @@ pub(crate) fn lay_own_window(parent: &NSWindow, key: &str, glass: Glass, marker:
     }
     remove(parent, key);
     let window = own_window(parent, class, glass, marker);
-    keep(parent, key, Holder::Window(window), glass);
+    keep(parent, key, Holder::Window(window), glass, true);
 }
 
 fn same(parent: &NSWindow, key: &str, glass: Glass, own_window: bool) -> bool {
@@ -119,9 +163,19 @@ fn same(parent: &NSWindow, key: &str, glass: Glass, own_window: bool) -> bool {
     })
 }
 
-fn keep(parent: &NSWindow, key: &str, holder: Holder, glass: Glass) {
+fn keep(parent: &NSWindow, key: &str, holder: Holder, glass: Glass, shown: bool) {
     let slot = (id(parent), key.to_owned());
-    LAID.with(|laid| laid.borrow_mut().insert(slot, Laid { holder, glass }));
+    LAID.with(|laid| {
+        laid.borrow_mut().insert(
+            slot,
+            Laid {
+                holder,
+                glass,
+                shown,
+                moving_until: None,
+            },
+        )
+    });
 }
 
 /// Takes the glass `key` from `parent`. Only on the main thread.
@@ -180,6 +234,12 @@ pub(crate) fn pin(parent: &NSWindow) {
             if *o != owner {
                 continue;
             }
+            if laid
+                .moving_until
+                .is_some_and(|until| std::time::Instant::now() < until)
+            {
+                continue;
+            }
             match (&laid.holder, content) {
                 (Holder::View(view), Some(content)) => {
                     let frame = inside(parent, content, laid.glass.frame);
@@ -200,10 +260,14 @@ pub(crate) fn pin(parent: &NSWindow) {
 /// before. Only on the main thread.
 pub(crate) fn refit(parent: &NSWindow, key: &str, frame: NSRect, marker: MainThreadMarker) {
     let slot = (id(parent), key.to_owned());
-    let Some((glass, own_window)) = LAID.with(|laid| {
-        laid.borrow()
-            .get(&slot)
-            .map(|laid| (laid.glass, matches!(laid.holder, Holder::Window(_))))
+    let Some((glass, own_window, shown)) = LAID.with(|laid| {
+        laid.borrow().get(&slot).map(|laid| {
+            (
+                laid.glass,
+                matches!(laid.holder, Holder::Window(_)),
+                laid.shown,
+            )
+        })
     }) else {
         return;
     };
@@ -214,7 +278,7 @@ pub(crate) fn refit(parent: &NSWindow, key: &str, frame: NSRect, marker: MainThr
     if own_window {
         lay_own_window(parent, key, glass, marker);
     } else {
-        lay(parent, key, glass, marker);
+        lay_shown(parent, key, glass, shown, marker);
     }
 }
 
@@ -236,69 +300,4 @@ fn take_away(holder: Holder) {
             window.close();
         }
     }
-}
-
-/// A new glass view, drawn as `glass` says.
-fn glass_view(class: &AnyClass, glass: Glass) -> Retained<NSView> {
-    // SAFETY: NSGlassEffectView is an NSView; `new` returns one retained,
-    // and -setStyle:, -setCornerRadius:, -setAppearance: take an
-    // NSInteger, a CGFloat and an appearance or nil.
-    unsafe {
-        let view: Retained<NSView> = msg_send![class, new];
-        let style: isize = if glass.clear { 1 } else { 0 };
-        let _: () = msg_send![&*view, setStyle: style];
-        let _: () = msg_send![&*view, setCornerRadius: glass.radius];
-        // The app never changes its own appearance (each window follows its
-        // screen's look), so the glass is told the one the page above has.
-        if let Some(appearances) = AnyClass::get(c"NSAppearance") {
-            let name = NSString::from_str(if glass.dark {
-                "NSAppearanceNameDarkAqua"
-            } else {
-                "NSAppearanceNameAqua"
-            });
-            let appearance: *mut AnyObject = msg_send![appearances, appearanceNamed: &*name];
-            let _: () = msg_send![&*view, setAppearance: appearance];
-        }
-        // Nothing to read or press: kept out of the accessibility tree.
-        let _: () = msg_send![&*view, setAccessibilityElement: false];
-        view
-    }
-}
-
-fn own_window(
-    parent: &NSWindow,
-    class: &AnyClass,
-    glass: Glass,
-    marker: MainThreadMarker,
-) -> Retained<NSWindow> {
-    // SAFETY: a plain borderless window on the main thread, kept in LAID
-    // (released when closed is off) until it is taken away.
-    let window = unsafe {
-        NSWindow::initWithContentRect_styleMask_backing_defer(
-            marker.alloc::<NSWindow>(),
-            glass.frame,
-            NSWindowStyleMask::Borderless,
-            NSBackingStoreType::Buffered,
-            false,
-        )
-    };
-    unsafe { window.setReleasedWhenClosed(false) };
-    window.setOpaque(false);
-    window.setHasShadow(false);
-    window.setIgnoresMouseEvents(true);
-    window.setLevel(parent.level());
-    window.setCollectionBehavior(parent.collectionBehavior());
-    // SAFETY: +[NSColor clearColor] returns a colour; NSWindow answers
-    // -setBackgroundColor: and -setAccessibilityElement:.
-    unsafe {
-        let colors = AnyClass::get(c"NSColor").expect("NSColor");
-        let clear: *mut AnyObject = msg_send![colors, clearColor];
-        let _: () = msg_send![&*window, setBackgroundColor: clear];
-        let _: () = msg_send![&*window, setAccessibilityElement: false];
-    }
-    window.setContentView(Some(&glass_view(class, glass)));
-    // SAFETY: both windows are alive on the main thread; the child is
-    // taken off again (removeChildWindow) before it is closed.
-    unsafe { parent.addChildWindow_ordered(&window, NSWindowOrderingMode::Below) };
-    window
 }

@@ -75,19 +75,30 @@ pub(super) fn rejoin_desktops(window: &tauri::WebviewWindow) {
 }
 
 /// Frosted glass (Acrylic) under a piece of the HUD, in a window of its own
-/// just below the HUD's. Answers that the system has it.
+/// just below the HUD's. Answers that the system has it, and false to a
+/// glass asked to move with a tween.
 pub(super) fn lay_glass(
     window: &tauri::WebviewWindow,
     key: String,
     shape: Option<super::glass::GlassShape>,
     dark: bool,
     clear: bool,
+    visible: bool,
+    motion: Option<super::glass::GlassMotion>,
 ) -> bool {
     let Ok(hud) = hwnd(window) else {
         return false;
     };
     let raw = hud.0 as isize;
     let scale = window.scale_factor().unwrap_or(1.);
+    // Acrylic lies in a window of its own and can neither wait hidden nor
+    // grow with a tween: a glass asked for hidden, or to grow, is taken away,
+    // and laid when the page shows it where the tween ended.
+    let grows = motion.is_some_and(|motion| motion.from.is_some());
+    let shape = shape.filter(|_| visible && !grows);
+    // Answers false to a glass asked to move: the page then keeps the piece
+    // solid until it lays the glass where the tween ended.
+    let moves = motion.is_some();
     let lay = move || {
         let hud = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
         let glass = crate::shell::accent::Glass {
@@ -100,7 +111,7 @@ pub(super) fn lay_glass(
         eprintln!("Agent HUD glass: {error}");
         return false;
     }
-    true
+    !moves
 }
 
 pub(super) fn edge_hud_unsupported() -> Option<&'static str> {

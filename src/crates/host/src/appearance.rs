@@ -187,11 +187,11 @@ pub(crate) fn window_appearance(
         return Err("A resolved light or dark appearance is required".into());
     }
     let transparency = window_transparency(window.label(), transparency);
-    // The glass's style: the regular glass, or the clear one (the default),
+    // The glass's style: the regular glass (the default), or the clear one,
     // Liquid Glass's two on a Mac, Acrylic tinted or nearly not on Windows.
     let regular = match style.as_deref() {
-        None | Some("clear") => false,
-        Some("regular") => true,
+        Some("clear") => false,
+        None | Some("regular") => true,
         Some(_) => return Err("A glass style is regular or clear".into()),
     };
     let laid = window.label() == "statistics"
@@ -220,6 +220,14 @@ pub(crate) fn window_appearance(
 #[tauri::command]
 pub(crate) fn glass_available() -> Option<&'static str> {
     crate::shell::glass_available()
+}
+
+/// How tinted the person has set the system's own Liquid Glass, from 0 (its
+/// clearest) to 1 (fully tinted), for the HUD's glass to start as see-through
+/// as theirs; none where the system keeps no such setting.
+#[tauri::command]
+pub(crate) fn system_glass_tint() -> Option<f64> {
+    crate::shell::glass_tint().map(|tint| tint.clamp(0., 1.))
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@
 //!                             (over glass, or where the native ground is clear or solid only)
 //!   window_resized(w)         Statistics was resized: its glass follows once the size settles
 //!   glass_available()         the glass this system draws: "liquid", "frosted" or none
+//!   glass_tint()              how tinted the person set the system's own glass, 0 to 1, or none
 //!   pointer_monitor(app)      the screen under the pointer
 //!   system_languages()       the system's languages, before any setting is read
 //!   alert(title, body, ok)    a blocking message, before the app starts
@@ -36,7 +37,7 @@ mod host;
 #[cfg(target_os = "windows")]
 pub(crate) use host::accent;
 pub(crate) use host::{
-    alert, clip_shortcut, glass_available, in_sight, install, pointer_monitor, prepare, reopened,
-    see_through, snap_layouts, system_languages, toolbar_chrome, window_ground, window_opened,
-    window_resized, windows_changed, CLIP_SHORTCUT, SEE_THROUGH,
+    alert, clip_shortcut, glass_available, glass_tint, in_sight, install, pointer_monitor, prepare,
+    reopened, see_through, snap_layouts, system_languages, toolbar_chrome, window_ground,
+    window_opened, window_resized, windows_changed, CLIP_SHORTCUT, SEE_THROUGH,
 };

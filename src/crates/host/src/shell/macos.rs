@@ -185,6 +185,21 @@ pub(crate) fn glass_available() -> Option<&'static str> {
     glass::available().then_some("liquid")
 }
 
+/// The tint the person chose for Liquid Glass in System Settings →
+/// Appearance (`NSGlassTintAmount` in the global domain, 0 at its clearest),
+/// where this macOS keeps one and it has glass.
+pub(crate) fn glass_tint() -> Option<f64> {
+    if !glass::available() {
+        return None;
+    }
+    let defaults = objc2_foundation::NSUserDefaults::standardUserDefaults();
+    let key = objc2_foundation::NSString::from_str("NSGlassTintAmount");
+    // A missing key reads as 0 through -doubleForKey:, so it is asked first.
+    defaults.objectForKey(&key)?;
+    let tint = defaults.doubleForKey(&key);
+    tint.is_finite().then_some(tint)
+}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {

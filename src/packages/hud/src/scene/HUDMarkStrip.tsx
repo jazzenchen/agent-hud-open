@@ -3,7 +3,7 @@ import type { DockMemory, Direction } from "../bots/mark-director";
 import { horizontal, type HUDRect, type stripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
 import { Silhouette } from "./NotchSurface";
-import type { Rest } from "./rest";
+import { REST_MS, type Rest } from "./rest";
 import { restingDockStyle } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
@@ -14,8 +14,9 @@ import {
   dockTransparency,
   glassFill,
 } from "./hud-ground";
-import { usePanelServices } from "../PanelContext";
+import { usePanelServices, type GlassShape } from "../PanelContext";
 import { useHUDGlass } from "./useHUDGlass";
+import { flushGlassShape } from "./glass-shape";
 
 export function HUDMarkStrip({
   id,
@@ -70,7 +71,9 @@ export function HUDMarkStrip({
   const t = useT();
   // A Simple dock stands on its own transparency (hud-ground.ts), and, with
   // Clear glass where the system has glass, on glass once it is still: solid
-  // till then.
+  // till then. Folded to its logos it keeps its glass, reaching past the edge
+  // it is flush with, so the solid ground never stays (where the look turns
+  // dark past LIGHT_INK_TURNS_AT, that solid read as a black block).
   const { outline } = dockGround(config, light);
   const services = usePanelServices();
   const see = dockTransparency(config);
@@ -79,24 +82,56 @@ export function HUDMarkStrip({
       ? services?.glass
       : undefined;
   const dock = useRef<HTMLDivElement>(null);
+  const folded = rest?.folded ?? false;
+  const foldedLogos = folded && rest?.style === "logos";
+  const place = `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`;
+  // Where the dock's glass lay when it was last out and still, for it to
+  // grow back there as the dock unfolds.
+  const unfolded = useRef<{ place: string; shape: GlassShape } | null>(null);
   const glassed = useHUDGlass({
     name: "dock",
     lay,
-    active: !dragVisual && !rest?.folded,
-    settleKey: `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`,
+    active: !dragVisual && (!folded || foldedLogos),
+    settleKey: `${place} ${folded}`,
+    // The glass folds and unfolds with the dock, on its CSS transition.
+    tween: reduceMotion ? 0 : REST_MS / 1000,
+    target: () => {
+      if (foldedLogos && rest) {
+        const scene = dock.current
+          ?.closest(".hud-scene")
+          ?.getBoundingClientRect();
+        if (!scene) return null;
+        return flushGlassShape(
+          {
+            left: scene.left + rest.shape.x,
+            top: scene.top + rest.shape.y,
+            width: rest.shape.width,
+            height: rest.shape.height,
+          },
+          rest.edge,
+          rest.logos.radius,
+        );
+      }
+      const last = unfolded.current;
+      return !folded && last?.place === place ? last.shape : null;
+    },
+    settled: (shape) => {
+      if (!folded) unfolded.current = { place, shape };
+    },
     dark: !light,
-    clear: config.glassStyle !== "regular",
+    clear: config.glassStyle === "clear",
     measure: () => {
       const box = dock.current?.getBoundingClientRect();
-      return box && box.width >= 1 && box.height >= 1
-        ? {
-            x: box.left,
-            y: box.top,
-            width: box.width,
-            height: box.height,
-            radius: metrics.radius,
-          }
-        : null;
+      if (!box || box.width < 1 || box.height < 1) return null;
+      if (foldedLogos && rest)
+        return flushGlassShape(box, rest.edge, rest.logos.radius);
+      return {
+        x: box.left,
+        y: box.top,
+        width: box.width,
+        height: box.height,
+        radius: metrics.radius,
+      };
     },
   });
   const fill = glassFill(
@@ -181,6 +216,7 @@ export function HUDMarkStrip({
           {vendors.map((vendor, index) => (
             <AgentMark
               key={vendor.key}
+              ground={config.mode === "simple" ? fill : undefined}
               vendor={vendor}
               index={index}
               config={config}

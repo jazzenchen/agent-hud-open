@@ -9,10 +9,18 @@ export const LIGHT_INK_TURNS_AT = 0.62;
 
 type GlassChoice = Partial<Pick<HUDConfig, "clearGlass" | "glassStyle">>;
 
+/** The glass behind the open panel, its cards and the app's windows, which
+ * carry text: always the regular glass, which frosts what it covers, as the
+ * system's own menus, popovers and widgets are. The clear glass, which shows
+ * what is behind it nearly as it is, Apple keeps for small controls over
+ * media; the person's choice of it goes to the dock and its ends alone. */
+export const PANEL_GLASS_STYLE: HUDConfig["glassStyle"] = "regular";
+
 /** Whether a light ground darkens as it lets the desktop through: always,
- * except over regular glass, which carries light and dark itself. */
+ * except over regular glass, which carries light and dark itself. A style
+ * not chosen is the regular one. */
 export function darkensWithSee(config: GlassChoice): boolean {
-  return !(config.clearGlass && config.glassStyle === "regular");
+  return !(config.clearGlass && config.glassStyle !== "clear");
 }
 
 /** Whether the HUD reads light: a light appearance, unless its look lets so
@@ -93,4 +101,50 @@ export function hudLook(config: HUDConfig, systemLight: boolean) {
   });
   const see = 1 - config.solidTransparency;
   return { light, dockLight, ...hudGround(light, see, darkensWithSee(config)) };
+}
+
+/** What the transparency slider spans with Liquid Glass on, as drawn: the
+ * slider's 0 % draws 0.3 (the Swift app's standard glass, "plainly dark or
+ * light and plainly glass"), its 100 % draws 0.6 (that app's top, past which
+ * the HUD's ink reads on bare desktop alone and regular glass turns light or
+ * dark by itself, piece by piece). So the slider runs as the system's own
+ * Liquid Glass slider does, from fully tinted to clearest, and the glass is
+ * glass at every step. */
+export const GLASS_TRANSPARENCY = { least: 0.3, most: 0.6 } as const;
+
+/** The transparency drawn over Liquid Glass for the slider at `chosen`. */
+export function glassTransparency(chosen: number): number {
+  const t = Math.min(1, Math.max(0, chosen));
+  return (
+    GLASS_TRANSPARENCY.least +
+    (GLASS_TRANSPARENCY.most - GLASS_TRANSPARENCY.least) * t
+  );
+}
+
+/** The transparencies a screen's HUD draws with: with Liquid Glass on, the
+ * slider's place within `GLASS_TRANSPARENCY`, and none at all where macOS is
+ * set to Reduce Transparency, which draws the HUD solid, glass and all, as
+ * macOS draws its own. Without Liquid Glass, as chosen. */
+export function glassLook<
+  T extends Pick<
+    HUDConfig,
+    "clearGlass" | "solidTransparency" | "dockTransparency"
+  >,
+>(config: T, reducesTransparency: boolean): T {
+  if (!config.clearGlass) return config;
+  const drawn = (chosen: number) =>
+    reducesTransparency ? 0 : glassTransparency(chosen);
+  return {
+    ...config,
+    solidTransparency: drawn(config.solidTransparency),
+    dockTransparency: drawn(config.dockTransparency),
+  };
+}
+
+/** Where the transparency slider starts with Liquid Glass on, for a screen
+ * whose person has not moved it: where the system's own Liquid Glass slider
+ * is (`tint`, 0 clearest to 1 fully tinted), as see-through as the glass the
+ * person chose for the whole system. */
+export function glassTransparencyFromTint(tint: number): number {
+  return 1 - Math.min(1, Math.max(0, tint));
 }

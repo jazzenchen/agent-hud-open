@@ -64,7 +64,7 @@ export function ExperimentalPane({
           <Row
             title={glass === "liquid" ? t("Liquid glass") : t("Frosted glass")}
             subtitle={t(
-              "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
+              "Glass behind the HUD and the Statistics window where they are see-through. Panels always frost what they cover; Clear applies to the dock alone. Off, they are simply see-through.",
             )}
           >
             <Segments

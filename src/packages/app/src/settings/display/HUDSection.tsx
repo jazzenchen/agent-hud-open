@@ -7,6 +7,7 @@ import { Row, Section } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
 import { AgentSelection } from "./AgentSelection";
+import { TransparencyRows } from "./TransparencyRows";
 import { displayControls, type DisplayProps } from "./controls";
 
 /** What a Simple mark draws, in a sentence. */
@@ -186,28 +187,7 @@ export function HUDSection({
           }
         />
       </Row>
-      {config.mode === "simple" ? (
-        <>
-          {slider(
-            "dockTransparency",
-            t("Dock transparency"),
-            0,
-            1,
-            0.05,
-            percent,
-          )}
-          {slider(
-            "solidTransparency",
-            t("Panel and window transparency"),
-            0,
-            1,
-            0.05,
-            percent,
-          )}
-        </>
-      ) : (
-        slider("solidTransparency", t("Transparency"), 0, 1, 0.05, percent)
-      )}
+      <TransparencyRows config={config} update={update} t={t} />
     </Section>
   );
 }
