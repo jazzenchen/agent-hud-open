@@ -1571,6 +1571,7 @@
   "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Alt 키를 누른 채 포인터를 HUD 위에 잠시 두면 사용량 한도 패널이 열립니다. 에이전트의 새 메시지와 응답을 기다리는 요청도 여기에 표시됩니다.",
   "Sending messages to {{client}} is turned off in Agent HUD.": "Agent HUD에서 {{client}}(으)로 메시지 보내기가 꺼져 있습니다.",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}}이(가) 열려 있지 않거나 이 세션을 열고 있지 않습니다.",
+  "Agent HUD didn't start this session, so it goes on only in {{client}}.": "이 세션은 Agent HUD가 시작하지 않았으므로 {{client}}에서만 이어집니다.",
   "{{client}} turned it down.": "{{client}}이(가) 받기를 거절했습니다.",
   "{{client}} didn't answer in time.": "{{client}}이(가) 제때 응답하지 않았습니다.",
   "It was cancelled before it went in.": "들어가기 전에 취소되었습니다.",

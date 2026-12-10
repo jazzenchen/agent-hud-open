@@ -1571,6 +1571,7 @@
   "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "按住 Alt，把鼠标移到 HUD 上，停一会儿，额度面板就会展开。智能体的新消息、等你点头的请求，也会出现在这里。",
   "Sending messages to {{client}} is turned off in Agent HUD.": "在 Agent HUD 里，给 {{client}} 发消息已关闭。",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} 没有打开，或者没有打开这个会话。",
+  "Agent HUD didn't start this session, so it goes on only in {{client}}.": "这个会话不是 Agent HUD 开的，只能在 {{client}} 里继续。",
   "{{client}} turned it down.": "{{client}} 拒收了它。",
   "{{client}} didn't answer in time.": "{{client}} 没有及时回应。",
   "It was cancelled before it went in.": "它在送进去之前就被取消了。",

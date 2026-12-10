@@ -1571,6 +1571,7 @@
   "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Alt キーを押しながらポインタを HUD に置くと、使用上限パネルが開きます。エージェントからの新しいメッセージや、あなたの対応を待つリクエストもここに表示されます。",
   "Sending messages to {{client}} is turned off in Agent HUD.": "Agent HUD で {{client}} へのメッセージ送信がオフになっています。",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} が開いていないか、このセッションを開いていません。",
+  "Agent HUD didn't start this session, so it goes on only in {{client}}.": "このセッションは Agent HUD が開始したものではないため、{{client}} でのみ続けられます。",
   "{{client}} turned it down.": "{{client}} が受け取りを断りました。",
   "{{client}} didn't answer in time.": "{{client}} が時間内に応答しませんでした。",
   "It was cancelled before it went in.": "届く前に取り消されました。",

@@ -9,6 +9,7 @@ export const HELD_CODES = [
   "notTaken",
   "messagesOff",
   "clientClosed",
+  "notStartedHere",
   "refused",
   "timedOut",
   "mayHaveRun",
@@ -42,6 +43,11 @@ export function heldReason(code: string, client: string, t: Translate): string {
     case "clientClosed":
       return t(
         "{{client}} isn't open, or doesn't have this session open.",
+        named,
+      );
+    case "notStartedHere":
+      return t(
+        "Agent HUD didn't start this session, so it goes on only in {{client}}.",
         named,
       );
     case "refused":

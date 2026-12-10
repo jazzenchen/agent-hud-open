@@ -10,6 +10,12 @@ pub const NOT_TAKEN: &str = "notTaken";
 pub const MESSAGES_OFF: &str = "messagesOff";
 /// The client is not running, or does not have the session open.
 pub const CLIENT_CLOSED: &str = "clientClosed";
+/// The client is open, but this session goes on only there: Agent HUD
+/// reaches it through a server that takes words only into the sessions
+/// Agent HUD started with it (Antigravity's agy), and it did not start this
+/// one. Nothing left for the client. Carried at the head of an
+/// `Unavailable` failure's words: `notStartedHere: …`.
+pub const NOT_STARTED_HERE: &str = "notStartedHere";
 /// The client turned the message down.
 pub const REFUSED: &str = "refused";
 /// The client did not answer in time.
@@ -79,6 +85,7 @@ impl Failure {
     /// This failure's code.
     pub fn code(&self) -> &'static str {
         match self {
+            Failure::Unavailable(why) if why.starts_with(NOT_STARTED_HERE) => NOT_STARTED_HERE,
             Failure::Unavailable(_) => CLIENT_CLOSED,
             Failure::Rejected(why) if why.starts_with(TURN_ELSEWHERE) => TURN_ELSEWHERE,
             Failure::Rejected(_) => REFUSED,
@@ -108,6 +115,7 @@ pub fn code(receipt: &Receipt) -> Option<&'static str> {
             let reason = receipt.reason.as_deref().unwrap_or_default();
             match reason.split('(').next().unwrap_or_default() {
                 "Rejected" if reason.contains(TURN_ELSEWHERE) => TURN_ELSEWHERE,
+                "Unavailable" if reason.contains(NOT_STARTED_HERE) => NOT_STARTED_HERE,
                 "Unavailable" => CLIENT_CLOSED,
                 "Rejected" => REFUSED,
                 "TimedOut" => TIMED_OUT,
@@ -210,6 +218,23 @@ mod tests {
         assert_eq!(refused.code(), TURN_ELSEWHERE);
         let failed = receipt(DeliveryState::Failed, Some(refused.to_string()));
         assert_eq!(code(&failed), Some(TURN_ELSEWHERE));
+    }
+
+    /// A session the client's server takes no words into, as Agent HUD did
+    /// not start it there, is told apart from a client that is closed.
+    #[test]
+    fn a_session_agent_hud_did_not_start_has_its_own_code() {
+        let failure = Failure::Unavailable(format!(
+            "{NOT_STARTED_HERE}: Agent HUD did not start this session"
+        ));
+        assert_eq!(failure.code(), NOT_STARTED_HERE);
+        let failed = receipt(DeliveryState::Failed, Some(failure.to_string()));
+        assert_eq!(code(&failed), Some(NOT_STARTED_HERE));
+        let closed = receipt(
+            DeliveryState::Failed,
+            Some(Failure::Unavailable("no service".into()).to_string()),
+        );
+        assert_eq!(code(&closed), Some(CLIENT_CLOSED));
     }
 
     #[test]

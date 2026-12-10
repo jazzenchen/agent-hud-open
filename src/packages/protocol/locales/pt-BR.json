@@ -1605,6 +1605,7 @@
   "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Mantenha a tecla Alt pressionada e deixe o ponteiro sobre o HUD para abrir o painel de cotas. Novas mensagens dos seus agentes e solicitações aguardando você também aparecem aqui.",
   "Sending messages to {{client}} is turned off in Agent HUD.": "O envio de mensagens para o {{client}} está desligado no Agent HUD.",
   "{{client}} isn't open, or doesn't have this session open.": "O {{client}} não está aberto, ou não está com esta sessão aberta.",
+  "Agent HUD didn't start this session, so it goes on only in {{client}}.": "O Agent HUD não iniciou esta sessão, então ela só continua no {{client}}.",
   "{{client}} turned it down.": "O {{client}} recusou.",
   "{{client}} didn't answer in time.": "O {{client}} não respondeu a tempo.",
   "It was cancelled before it went in.": "Foi cancelada antes de entrar.",

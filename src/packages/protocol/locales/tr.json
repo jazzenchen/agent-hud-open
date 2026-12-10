@@ -1603,6 +1603,7 @@
   "Hold Alt and rest the pointer on the HUD and its quota panel opens. New messages from your agents, and requests waiting on you, show up here too.": "Alt tuşunu basılı tutup imleci HUD'un üzerinde bekletin; kota paneli açılır. Ajanlarınızdan gelen yeni mesajlar ve sizi bekleyen istekler de burada görünür.",
   "Sending messages to {{client}} is turned off in Agent HUD.": "{{client}}'e mesaj gönderme Agent HUD'da kapalı.",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} açık değil ya da bu oturumu açmamış.",
+  "Agent HUD didn't start this session, so it goes on only in {{client}}.": "Bu oturumu Agent HUD başlatmadı, bu yüzden yalnızca {{client}} içinde devam eder.",
   "{{client}} turned it down.": "{{client}} onu reddetti.",
   "{{client}} didn't answer in time.": "{{client}} zamanında yanıt vermedi.",
   "It was cancelled before it went in.": "Girmeden önce iptal edildi.",
