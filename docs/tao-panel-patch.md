@@ -1,14 +1,14 @@
 # Tao panel patch
 
-On macOS the HUD must be a nonactivating `NSPanel` from the moment it is allocated, and upstream Tao cannot create one. The workspace therefore takes `tao` from a public fork that carries three small commits on top of the released 0.37.1: the panel, and a Windows and a Linux fix for a crash (see [The Windows runner count](#the-windows-runner-count)). `tauri`, `tauri-runtime` and `tauri-runtime-wry` come unmodified from crates.io.
+On macOS the HUD must be a nonactivating `NSPanel` from the moment it is allocated, and upstream Tao cannot create one. The workspace therefore takes `tao` from a public fork that carries three small commits on top of the released 0.38.0: the panel, and a Windows and a Linux fix for a crash (see [The Windows runner count](#the-windows-runner-count)). `tauri`, `tauri-runtime` and `tauri-runtime-wry` come unmodified from crates.io.
 
 ## Source
 
 | | |
 | --- | --- |
-| Fork | https://github.com/jazzenchen/tao, branch `agent-hud/nonactivating-panel-arc-runner` (the panel commit `4a401fab`, then the Windows and Linux commits) |
-| Pinned rev | `e5c8659a4b91a44e806bafcd63ece1f11fcba503` |
-| Base | tag `tao-v0.37.1` (`37b7e8bc90a050e93be988df636f322c3ef147b6`) |
+| Fork | https://github.com/jazzenchen/tao, branch `agent-hud/nonactivating-panel-0.38.0` (the Windows and Linux commits, then the panel commit `dfa92ebb`). The 0.37.1 branch `agent-hud/nonactivating-panel-arc-runner` stays for older checkouts. |
+| Pinned rev | `dfa92ebb8c8400e4d9a404a7bdd5a78cdfdcc890` |
+| Base | tag `tao-v0.38.0` (`1a6ec5fe`), the version Tauri 2.13 requires |
 | Selected by | `[patch.crates-io]` in the root `Cargo.toml`; `Cargo.lock` records the `git+https://github.com/jazzenchen/tao?rev=…` source |
 | License | Apache-2.0, upstream's `LICENSE` and `LICENSE.spdx` unchanged |
 | `tao-macros` | The fork's `Cargo.toml` takes `tao-macros` (Android only) by path, so `Cargo.lock` lists it twice: from crates.io (required by `wry`) and from the fork's git source (required by `tao`). Both are 0.1.4 and Android-only; neither is compiled for desktop targets. |
@@ -57,6 +57,8 @@ An explicit text-input lease makes the panel key without activating Agent HUD (`
 - Vendoring the crate: 1.5 MB and about 120 files of every platform's code for five changed files.
 
 ## Upgrading
+
+Status on 2026-12-11: Tauri 2.13 (muda 0.22, which fixes Open #264's Windows menu ids) requires tao 0.38, so the patch moved to tag `tao-v0.38.0`. 0.38's macOS windows are `define_class!` classes owned by a `WindowDelegate`, as tauri-apps/tao#1387 planned, and 0.38 already adopts the creation +1 and writes the live `focusable` ivar. The panel is now a second `define_class!` class, `TaoNonactivatingPanel` with `NSPanel` as superclass and `TaoWindow`'s ivars (`WindowState`). The delegate keeps either as `Retained<NSWindow>`, and `window_state()` finds the ivars of whichever class it is. The creation hint and the panel's overrides are the lasting change. The notes on 0.37.1 below are kept for that branch.
 
 Status on 2026-10-20: crates.io's latest `tao` is 0.37.1. tauri-apps/tao#1368 (the creation over-retain, plus the missing `[super dealloc]` in `TaoView` and `TaoWindowDelegate`, which this patch lacks) is merged and waits for the release PR tauri-apps/tao#1357. Maintainer draft tauri-apps/tao#1387 moves `TaoWindow` to `define_class!`. Upstream has no NSPanel support (tauri-apps/tao#414, tauri-apps/tauri#13034).
 
