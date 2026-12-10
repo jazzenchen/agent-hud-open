@@ -63,17 +63,32 @@ export function ExperimentalPane({
               Windows. */}
           <Row
             title={glass === "liquid" ? t("Liquid glass") : t("Frosted glass")}
-            subtitle={t(
-              "Glass behind the HUD and the Statistics window where they are see-through. Panels always frost what they cover; Clear applies to the dock alone. Off, they are simply see-through.",
-            )}
+            subtitle={
+              glass === "liquid"
+                ? t(
+                    "Glass behind the HUD and the Statistics window where they are see-through. Match system follows System Settings → Appearance → Liquid Glass. Off, they are simply see-through.",
+                  )
+                : t(
+                    "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
+                  )
+            }
           >
             <Segments
               label={
                 glass === "liquid" ? t("Liquid glass") : t("Frosted glass")
               }
-              value={config.clearGlass ? config.glassStyle : "off"}
+              value={
+                !config.clearGlass
+                  ? "off"
+                  : glass === "liquid" && config.glassFollowsSystem
+                    ? "system"
+                    : config.glassStyle
+              }
               options={[
                 ["off", t("Off [glass]")],
+                ...(glass === "liquid"
+                  ? [["system", t("Match system [glass]")] as [string, string]]
+                  : []),
                 ["regular", t("Regular [glass]")],
                 ["clear", t("Clear [glass]")],
               ]}
@@ -81,10 +96,13 @@ export function ExperimentalPane({
                 update(
                   value === "off"
                     ? { clearGlass: false }
-                    : {
-                        clearGlass: true,
-                        glassStyle: value as "regular" | "clear",
-                      },
+                    : value === "system"
+                      ? { clearGlass: true, glassFollowsSystem: true }
+                      : {
+                          clearGlass: true,
+                          glassFollowsSystem: false,
+                          glassStyle: value as "regular" | "clear",
+                        },
                 )
               }
             />

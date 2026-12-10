@@ -6,7 +6,8 @@ import { useReducesTransparency } from "./useReducesTransparency";
 
 /** A scene's configuration: the screen's own over the defaults, as the HUD
  * draws it (`sourceConfig`: a Simple dock resting in the notch draws as the
- * notch, and Liquid Glass's transparencies as `glassLook` scales them), then with a drag's preview over it (`config`). Only a Simple dock
+ * notch, and solid under Reduce Transparency, `glassLook`), then with a
+ * drag's preview over it (`config`). Only a Simple dock
  * is `movable`: a Notch HUD stays in the notch, and dragging never switches
  * the mode the person chose. */
 export function useSceneConfig(

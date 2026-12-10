@@ -200,9 +200,10 @@ export function migrateHUDConfigStore(
   };
 }
 /** One screen's configuration. `glassTint` is the system's own Liquid Glass
- * tint (0 clearest, 1 fully tinted) where it keeps one: with Liquid Glass on
- * and Match system transparency on, the screen's transparencies are the
- * system's (`glassTransparencyFromTint`), whatever its sliders were left at. */
+ * tint (0 clearest, 1 fully tinted) where it keeps one: with Liquid Glass set
+ * to Match system, the screen draws the clear glass at the system's
+ * transparency (`glassTransparencyFromTint`), whatever its sliders and style
+ * were left at. */
 export function getScreenHUDConfig(
   store: HUDConfigStore,
   screen: HUDScreenContext,
@@ -223,7 +224,11 @@ export function getScreenHUDConfig(
     ...screenSettings(store.screens[screen.id]),
     ...global,
     ...(systemSee !== null
-      ? { solidTransparency: systemSee, dockTransparency: systemSee }
+      ? {
+          glassStyle: "clear" as const,
+          solidTransparency: systemSee,
+          dockTransparency: systemSee,
+        }
       : {}),
     monitorIndex: screen.monitorIndex,
     hasNotch: screen.hasNotch,

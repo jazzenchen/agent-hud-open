@@ -7,7 +7,7 @@ import { outsideSimplePanel } from "./simple-panel";
 import { surfaceBorder } from "./simple-panel";
 import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
 import { usePanelServices } from "../PanelContext";
-import { darkensWithSee, hudGround, PANEL_GLASS_STYLE } from "./hud-ground";
+import { darkensWithSee, hudGround } from "./hud-ground";
 import { useHUDGlass } from "./useHUDGlass";
 import {
   GLASS_FADE,
@@ -155,7 +155,7 @@ export function HUDExpandedSurface({
     active: cardVisible && !dragging,
     settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
     dark: !light,
-    clear: PANEL_GLASS_STYLE === "clear",
+    clear: config.glassStyle === "clear",
     measure: () => glassShape(surface.current, shapeOptions),
     target: endShape,
     collapsed: materialize ? endShape : collapsed,
@@ -167,7 +167,7 @@ export function HUDExpandedSurface({
     ? hudGround(
         light,
         glassed ? 1 - config.solidTransparency : 1,
-        darkensWithSee({ ...config, glassStyle: PANEL_GLASS_STYLE }),
+        darkensWithSee(config),
       ).fill
     : fill;
   const fade = lay && glassed ? "140ms ease" : "0ms";

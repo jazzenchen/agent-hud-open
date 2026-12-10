@@ -2,11 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import type { Snapshot } from "@agent-hud/protocol";
-import {
-  glassTransparency,
-  LIGHT_INK_TURNS_AT,
-  PANEL_GLASS_STYLE,
-} from "@agent-hud/hud/hud-ground";
+import { LIGHT_INK_TURNS_AT } from "@agent-hud/hud/hud-ground";
 import { getScreenHUDConfig, type HUDConfigStore } from "./hud-config-store";
 import { useGlassTint } from "./use-glass-tint";
 import type { NativeHUDMonitor } from "./use-hud-geometry";
@@ -100,16 +96,9 @@ export function useWindowTheme(
   const theme =
     appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
   const clear = Boolean(groundFollowsScreen && screenLook?.clearGlass);
-  // With Liquid Glass on, the slider's place in the glass's span, as the
-  // HUD draws it (glassLook).
   const transparency =
-    groundFollowsScreen && screenLook
-      ? clear
-        ? glassTransparency(screenLook.solidTransparency)
-        : screenLook.solidTransparency
-      : 0;
-  // A window carries text: always the panel's regular glass.
-  const style = PANEL_GLASS_STYLE;
+    groundFollowsScreen && screenLook ? screenLook.solidTransparency : 0;
+  const style = screenLook?.glassStyle ?? "clear";
   const [ground, setGround] = useState<Ground>("solid");
   useEffect(() => {
     const root = document.documentElement;

@@ -187,11 +187,11 @@ pub(crate) fn window_appearance(
         return Err("A resolved light or dark appearance is required".into());
     }
     let transparency = window_transparency(window.label(), transparency);
-    // The glass's style: the regular glass (the default), or the clear one,
+    // The glass's style: the regular glass, or the clear one (the default),
     // Liquid Glass's two on a Mac, Acrylic tinted or nearly not on Windows.
     let regular = match style.as_deref() {
-        Some("clear") => false,
-        None | Some("regular") => true,
+        None | Some("clear") => false,
+        Some("regular") => true,
         Some(_) => return Err("A glass style is regular or clear".into()),
     };
     let laid = window.label() == "statistics"
