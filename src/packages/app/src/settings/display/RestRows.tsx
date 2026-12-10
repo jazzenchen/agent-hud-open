@@ -69,7 +69,7 @@ function RestRows({ config, update, t }: DisplayProps) {
             label={t("At the edge")}
             value={style}
             options={[
-              ["logos", t("Logos")],
+              ["logos", t("Docked")],
               ["bar", t("Bar")],
               ["hidden", t("Nothing")],
             ]}

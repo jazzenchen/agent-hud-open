@@ -1,12 +1,13 @@
-/* The resting HUD on the selected screen: a preview, its mode and that mode's
- * own rows, then its look. */
+/* The resting HUD on the selected screen. Style: a preview, its mode, size
+ * and look (appearance, glass, transparency). Usage: what a Floating HUD's
+ * logos say of each agent's usage. */
 import { modePatch } from "../../lib/mode-patch";
 import type { Snapshot } from "@agent-hud/protocol";
 import { restsInNotch, type HUDConfig } from "@agent-hud/hud/model";
 import { Row, Section } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
-import { AgentSelection } from "./AgentSelection";
+import { GlassRow } from "./GlassRow";
 import { TransparencyRows } from "./TransparencyRows";
 import { displayControls, type DisplayProps } from "./controls";
 
@@ -27,14 +28,14 @@ function usageSubtitle(
   }
 }
 
-export function HUDSection({
+export function StyleSection({
   snapshot,
   active,
   config,
   update,
   t,
 }: DisplayProps & { snapshot: Snapshot; active: boolean }) {
-  const { slider, toggle, pt, percent } = displayControls({
+  const { slider, toggle, pt } = displayControls({
     config,
     update,
     t,
@@ -64,7 +65,7 @@ export function HUDSection({
         : t("Drag the HUD on screen to move it.");
 
   return (
-    <Section title="HUD" footer={dragHint}>
+    <Section title={t("Style")} footer={dragHint}>
       <SmallHUDPreview snapshot={snapshot} config={config} active={active} />
       <Row anchor="hud-mode" title={t("Mode")} subtitle={modeSubtitle}>
         <Segments
@@ -72,7 +73,7 @@ export function HUDSection({
           value={config.mode}
           options={[
             ["notch", t("Notch")],
-            ["simple", t("Simple")],
+            ["simple", t("Floating")],
           ]}
           change={(value) =>
             update(modePatch(config, value as HUDConfig["mode"]))
@@ -98,74 +99,8 @@ export function HUDSection({
             0.05,
             (value) => pt(value * config.simpleSize),
           )}
-          <Row
-            title={t("Usage style")}
-            subtitle={usageSubtitle(config.simpleStyle, t)}
-          >
-            <Segments
-              label={t("Usage style")}
-              value={config.simpleStyle}
-              options={[
-                ["rings", t("Rings")],
-                ["segments", t("Segments")],
-                ["bars", t("Bars")],
-                ["numbers", t("Numbers")],
-              ]}
-              change={(value) =>
-                update({ simpleStyle: value as HUDConfig["simpleStyle"] })
-              }
-            />
-          </Row>
-          {config.simpleStyle !== "numbers" &&
-            slider(
-              "ringWidth",
-              config.simpleStyle === "bars"
-                ? t("Bar thickness")
-                : t("Ring thickness"),
-              1,
-              4,
-              0.5,
-              (value) =>
-                `${(config.simpleStyle === "bars" ? value + 0.5 : value).toFixed(1)} pt`,
-            )}
-          {config.simpleStyle !== "numbers" &&
-            toggle(
-              "showsNumbers",
-              t("Show numbers"),
-              t("The most used window's percentage beside each logo."),
-            )}
-          {(config.simpleStyle === "numbers" || config.showsNumbers) && (
-            <>
-              {toggle("greyNumbers", t("Grey numbers"))}
-              {config.greyNumbers &&
-                slider(
-                  "greyNumberOpacity",
-                  t("Number opacity"),
-                  0.25,
-                  1,
-                  0.05,
-                  percent,
-                )}
-              {toggle(
-                "shortestWindowFirst",
-                t("Shortest window first"),
-                t("The shortest window's percentage beside each logo."),
-              )}
-            </>
-          )}
-          {toggle(
-            "separatesAgents",
-            t("Separate agents"),
-            t("Hovering a logo opens only its agent."),
-          )}
         </>
       )}
-      <AgentSelection
-        snapshot={snapshot}
-        config={config}
-        update={update}
-        t={t}
-      />
       <Row
         title={t("Appearance")}
         subtitle={
@@ -187,7 +122,78 @@ export function HUDSection({
           }
         />
       </Row>
+      <GlassRow config={config} update={update} t={t} />
       <TransparencyRows config={config} update={update} t={t} />
+    </Section>
+  );
+}
+
+/** What a Floating HUD's logos say of each agent's usage. */
+export function UsageSection({ config, update, t }: DisplayProps) {
+  const { slider, toggle, percent } = displayControls({ config, update, t });
+  if (config.mode !== "simple") return null;
+  return (
+    <Section title={t("Usage")}>
+      <Row
+        title={t("Usage style")}
+        subtitle={usageSubtitle(config.simpleStyle, t)}
+      >
+        <Segments
+          label={t("Usage style")}
+          value={config.simpleStyle}
+          options={[
+            ["rings", t("Rings")],
+            ["segments", t("Segments")],
+            ["bars", t("Bars")],
+            ["numbers", t("Numbers")],
+          ]}
+          change={(value) =>
+            update({ simpleStyle: value as HUDConfig["simpleStyle"] })
+          }
+        />
+      </Row>
+      {config.simpleStyle !== "numbers" &&
+        slider(
+          "ringWidth",
+          config.simpleStyle === "bars"
+            ? t("Bar thickness")
+            : t("Ring thickness"),
+          1,
+          4,
+          0.5,
+          (value) =>
+            `${(config.simpleStyle === "bars" ? value + 0.5 : value).toFixed(1)} pt`,
+        )}
+      {config.simpleStyle !== "numbers" &&
+        toggle(
+          "showsNumbers",
+          t("Show numbers"),
+          t("The most used window's percentage beside each logo."),
+        )}
+      {(config.simpleStyle === "numbers" || config.showsNumbers) && (
+        <>
+          {toggle("greyNumbers", t("Grey numbers"))}
+          {config.greyNumbers &&
+            slider(
+              "greyNumberOpacity",
+              t("Number opacity"),
+              0.25,
+              1,
+              0.05,
+              percent,
+            )}
+          {toggle(
+            "shortestWindowFirst",
+            t("Shortest window first"),
+            t("The shortest window's percentage beside each logo."),
+          )}
+        </>
+      )}
+      {toggle(
+        "separatesAgents",
+        t("Separate agents"),
+        t("Hovering a logo opens only its agent."),
+      )}
     </Section>
   );
 }

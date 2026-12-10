@@ -1,7 +1,8 @@
 /* Settings → Display: the screen picked at the top, then, for that screen,
- * what its HUD shows at all, the resting HUD, its panel and what the panel
- * shows of each agent's quota, in what order; then what every screen
- * shares, and the resets. Each section lives in ./display. */
+ * the resting HUD's style, its usage, auto-hide and glow; what it shows, its
+ * panel and what the panel shows of each agent's quota, in what order; then
+ * what every screen shares, and the resets. Each section lives in
+ * ./display. */
 import type { PanelLayout } from "@agent-hud/protocol";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
@@ -19,7 +20,8 @@ import { AllScreensSection } from "./display/AllScreensSection";
 import { usesMacWords } from "../lib/host-os";
 import { GlowSection } from "./display/GlowSection";
 import { AutoHideSection } from "./display/RestRows";
-import { HUDSection } from "./display/HUDSection";
+import { StyleSection, UsageSection } from "./display/HUDSection";
+import { AgentSelection } from "./display/AgentSelection";
 import { PanelSection } from "./display/PanelSection";
 import { QuotaBlocks } from "./display/QuotaBlocks";
 import { ResetSection } from "./display/ResetSection";
@@ -78,6 +80,12 @@ export function DisplayPane({
       )}
       <Columns>
         <Column>
+          <StyleSection snapshot={snapshot} active={active} {...shared} />
+          <UsageSection {...shared} />
+          <AutoHideSection {...shared} />
+          <GlowSection {...shared} />
+        </Column>
+        <Column>
           <Section
             title={t("On this screen")}
             footer={
@@ -129,14 +137,15 @@ export function DisplayPane({
                   checked={!config.hidesFlights}
                   change={(value) => update({ hidesFlights: !value })}
                 />
+                <AgentSelection
+                  snapshot={snapshot}
+                  config={config}
+                  update={update}
+                  t={t}
+                />
               </>
             )}
           </Section>
-          <HUDSection snapshot={snapshot} active={active} {...shared} />
-          <AutoHideSection {...shared} />
-          <GlowSection {...shared} />
-        </Column>
-        <Column>
           <PanelSection {...shared} />
           <QuotaBlocks
             t={t}
