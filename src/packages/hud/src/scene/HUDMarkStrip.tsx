@@ -155,7 +155,14 @@ export function HUDMarkStrip({
   const fill =
     config.notchDocked && !lay
       ? "#000"
-      : glassFill(light, see, Boolean(lay), glassed, darkensWithSee(config));
+      : // Held or inside the panel its glass is only hidden: never solid.
+        glassFill(
+          light,
+          see,
+          Boolean(lay),
+          glassed || dragVisual || inPanel,
+          darkensWithSee(config),
+        );
 
   return (
     <>

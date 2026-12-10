@@ -103,12 +103,9 @@ export function stripMetrics(
     };
   }
   // A Notch out of the notch draws its logos bare, as the notch shows no
-  // usage, and no bigger than its thickness holds.
+  // usage, at the shared Size.
   const bare = Boolean(config.notchDocked),
-    size = Math.min(
-      clamp(config.simpleSize, 12, 60),
-      bare ? Math.max(12, (thick - 10) / 0.68) : 60,
-    ),
+    size = clamp(config.simpleSize, 12, 60),
     style = config.simpleStyle,
     ringed = !bare && isRingStyle(style),
     numbers = !bare && (style === "numbers" || config.showsNumbers);
@@ -139,8 +136,9 @@ export function stripMetrics(
   );
   const tight = Math.max(3, Math.round(size * 0.18)),
     loose = Math.round(size * 0.45);
-  // Across a Notch out of the notch, its logos sit in the middle.
-  const across = Math.max(0, (thick - mark) / 2);
+  // Across a Notch out of the notch, as little round its logos as a
+  // Docked strip keeps (rest.ts logoStrip).
+  const across = Math.max(3, Math.round(mark * 0.3));
   const left = bare && !horizontal ? across : ringed ? tight + 1 : loose,
     right = numbers ? loose : left;
   const ends = bare && horizontal ? across : tight + (horizontal ? 0 : 3);
