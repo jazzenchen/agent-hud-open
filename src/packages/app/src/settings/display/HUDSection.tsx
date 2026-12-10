@@ -42,22 +42,34 @@ export function StyleSection({
   });
 
   // A Simple dock dropped on the notch rests there and draws as the notch,
-  // until it is dragged out: the mode stays the one chosen here.
+  // until it is dragged out: the mode stays the one chosen here. A Notch
+  // dragged out keeps its look at its edge, with its logos.
   const inNotch = config.mode === "simple" && restsInNotch(config);
+  const out = config.mode === "notch" && config.notchOut;
   const modeSubtitle =
     config.mode === "simple"
       ? inNotch
         ? t(
-            "Resting in the notch, so it draws as the notch. Drag it out and it's Simple again.",
+            "Resting in the notch, so it draws as the notch. Drag it out and it floats again.",
           )
-        : t("A small floating panel, with no glow.")
-      : config.hasNotch
-        ? t("Uses this screen's notch.")
-        : t("No notch here, so it draws a stand-in bar.");
+        : t("A small dock you can drag to any edge.")
+      : out
+        ? config.hasNotch
+          ? t(
+              "Out of the notch, at its edge with its logos. Drop it back on the notch to send it home.",
+            )
+          : t(
+              "Out of its place, at its edge with its logos. Drop it back at the top centre to send it home.",
+            )
+        : config.hasNotch
+          ? t("Uses this screen's notch.")
+          : t("No notch here, so it draws a stand-in bar.");
 
   const dragHint =
     config.mode === "notch"
-      ? t("The notch HUD stays in the notch. Choose Simple to move it.")
+      ? t(
+          "Drag the notch to any edge to take it out: it keeps the notch's look and shows its logos.",
+        )
       : config.hasNotch
         ? t(
             "Drag the HUD on screen to move it. Dropped on the notch, it draws as the notch until you drag it out.",
@@ -80,7 +92,7 @@ export function StyleSection({
           }
         />
       </Row>
-      {(config.mode === "notch" || inNotch) &&
+      {((config.mode === "notch" && !out) || inNotch) &&
         toggle(
           "mergesBubbles",
           t("Merge bubbles"),
@@ -88,7 +100,7 @@ export function StyleSection({
             "Requests, messages and copies join the notch, which widens to hold them. Off, each stays a bubble beside it.",
           ),
         )}
-      {config.mode === "simple" && (
+      {(config.mode === "simple" || out) && (
         <>
           {slider("simpleSize", t("Size"), 12, 60, 1, pt)}
           {slider(

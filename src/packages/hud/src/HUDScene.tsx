@@ -15,8 +15,7 @@ import { HUDInstructions } from "./scene/HUDInstructions";
 import { HUDMarkStrip } from "./scene/HUDMarkStrip";
 import { FlightLayer } from "./scene/FlightLayer";
 import type { HUDFlightCommand } from "./scene/flight-queue";
-import { NotchGlow } from "./scene/NotchSurface";
-import { DockGlow } from "./scene/DockGlow";
+import { SceneGlow } from "./scene/DockGlow";
 import {
   useHUDDrag,
   type HUDDragPreview,
@@ -147,7 +146,7 @@ export function HUDScene({
   flights,
   guide,
 }: HUDSceneProps) {
-  const { sourceConfig, config, movable } = useSceneConfig(
+  const { sourceConfig, config, chosenMode, movable } = useSceneConfig(
     supplied,
     dragPreview,
     onDragStart,
@@ -214,6 +213,7 @@ export function HUDScene({
   } = useHUDDrag({
     snapshot,
     sourceConfig,
+    chosenMode,
     notchFrame,
     screen,
     scene,
@@ -459,30 +459,14 @@ export function HUDScene({
             onHeight={setContentHeight}
           />
           <SceneBackdrop>{renderBackdrop}</SceneBackdrop>
-          {config.mode === "notch" && config.glowEnabled && !glowHidden && (
-            <NotchGlow
-              geometry={notchGeometry}
-              config={config}
-              vendors={vendors}
-              colors={glowColors}
-              reduceMotion={reduceMotion}
-              alert={glowFlash}
-            />
-          )}
-          {config.mode === "simple" && config.glowEnabled && !glowHidden && (
-            <DockGlow
-              config={config}
-              edge={edge}
-              strip={strip}
-              metrics={metrics}
-              rest={rest}
-              vendors={vendors}
-              colors={glowColors}
-              alert={glowFlash}
-              showing={!cardVisible && !dragVisual}
-              reduceMotion={reduceMotion}
-            />
-          )}
+          <SceneGlow
+            {...{ config, edge, strip, metrics, rest, vendors, reduceMotion }}
+            notch={notchGeometry}
+            hidden={glowHidden}
+            colors={glowColors}
+            alert={glowFlash}
+            showing={!cardVisible && !dragVisual}
+          />
           <HoverFloor
             frame={cardVisible && pointerInside && !dragging ? heldFrame : null}
             native={Boolean(nativePointer)}

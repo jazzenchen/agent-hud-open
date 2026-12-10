@@ -8,6 +8,8 @@ export function modePatch(
 ): Partial<HUDConfig> {
   return {
     mode,
+    // A HUD switched to the Notch goes home to the notch.
+    ...(mode === "notch" ? { notchOut: false } : {}),
     ...(config.mode === "notch" &&
     mode !== "notch" &&
     config.hasNotch &&

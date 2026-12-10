@@ -1,11 +1,37 @@
-import { memo } from "react";
+import { memo, type ComponentProps } from "react";
 import { horizontal, type HUDRect } from "../geometry";
 import { HUDGlow } from "../HUDGlow";
 import type { GlowAlert } from "../glow-alert";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
+import { NotchGlow } from "./NotchSurface";
 import type { Rest } from "./rest";
 import { DOCKED_FLARE, restTransition } from "./rest-style";
 import { SIMPLE_EDGE_MARGIN } from "./simple-panel";
+
+/** The scene's glow, with the glow on and not hidden for now (tray, ⌥⌘H):
+ * round the notch, or round a Floating dock and what it leaves at its edge. */
+export function SceneGlow({
+  notch,
+  hidden,
+  ...dock
+}: ComponentProps<typeof DockGlow> & {
+  notch: ComponentProps<typeof NotchGlow>["geometry"];
+  hidden: boolean;
+}) {
+  if (!dock.config.glowEnabled || hidden) return null;
+  return dock.config.mode === "notch" ? (
+    <NotchGlow
+      geometry={notch}
+      config={dock.config}
+      vendors={dock.vendors}
+      colors={dock.colors}
+      reduceMotion={dock.reduceMotion}
+      alert={dock.alert}
+    />
+  ) : (
+    <DockGlow {...dock} />
+  );
+}
 
 /** A Floating HUD's glow, the notch's own settings: round the dock while it
  * is out, and once it folds, round what it leaves at the edge (the Docked

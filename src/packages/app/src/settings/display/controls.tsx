@@ -17,7 +17,7 @@ export interface DisplayProps {
 const NEVER = 13;
 
 type KeysOf<T> = {
-  [K in keyof HUDConfig]: HUDConfig[K] extends T ? K : never;
+  [K in keyof HUDConfig]-?: HUDConfig[K] extends T ? K : never;
 }[keyof HUDConfig];
 
 export function displayControls({ config, update, t }: DisplayProps) {

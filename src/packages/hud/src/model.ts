@@ -92,18 +92,18 @@ export interface HUDConfig {
   /** How much of the desktop shows through the HUD's panel and cards and the
    * Statistics window, 0 to 1. */
   solidTransparency: number;
-  /** How much shows through a Simple dock's own ground (its row of marks,
-   * its ends, its rest bar), 0 to 1. A screen saved before it existed takes
-   * the panel's. */
+  /** How much shows through a Simple dock's own ground (marks, ends, rest
+   * bar), 0 to 1; a screen saved before it existed takes the panel's. */
   dockTransparency: number;
-  /** Glass behind the see-through HUD pieces and Statistics window, where
-   * the system has it (Liquid Glass on macOS 26, Acrylic on Windows); off,
-   * they are plainly see-through. */
+  /** Glass behind the see-through HUD and Statistics, where the system has it. */
   clearGlass: boolean;
-  /** Which Liquid Glass a Mac lays: the regular one, frosted and darker, or
-   * the clear one, which lets more of the desktop through. */
+  /** Which glass: regular (frosted, darker) or clear (lets more through). */
   glassStyle: "regular" | "clear";
   glassFollowsSystem: boolean;
+  /** A chosen Notch dragged out of the notch, drawn at its edge (`drawnConfig`). */
+  notchOut: boolean;
+  /** Drawn only, never saved: that Notch, drawn as a black Docked strip. */
+  notchDocked?: boolean;
   /** In the notch, the dock's ends join the notch, which widens to hold
    * them; apart, each stays a bubble of its own beside it. */
   mergesBubbles: boolean;

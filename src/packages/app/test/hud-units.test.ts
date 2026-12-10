@@ -135,6 +135,7 @@ test("a drag's pickup crosses in points, its grip unchanged", () => {
     strip: { x: 400, y: 0, width: 320, height: 40 },
     pointer: { x: 480, y: 20 },
     runs: { horizontal: 320, vertical: 180 },
+    chosenMode: "simple" as const,
   };
   const host = dragToHost(args, 1.25);
   assert.deepEqual(host.strip, { x: 500, y: 0, width: 400, height: 50 });
@@ -154,6 +155,7 @@ test("at zoom 1 nothing is converted", () => {
     strip: card,
     pointer: { x: 1, y: 2 },
     runs: { horizontal: 3, vertical: 4 },
+    chosenMode: "notch" as const,
   };
   assert.equal(dragToHost(args, 1), args);
   const pointer = {

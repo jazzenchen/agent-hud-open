@@ -139,13 +139,10 @@ export function HUDMarkStrip({
       };
     },
   });
-  const fill = glassFill(
-    light,
-    see,
-    Boolean(lay),
-    glassed,
-    darkensWithSee(config),
-  );
+  // A Notch out of the notch keeps the notch's black, glass or not.
+  const fill = config.notchDocked
+    ? "#000"
+    : glassFill(light, see, Boolean(lay), glassed, darkensWithSee(config));
 
   return (
     <>

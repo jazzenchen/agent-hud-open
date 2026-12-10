@@ -2,11 +2,18 @@
 //! pointer, and the offset along it that keeps the grip under the pointer.
 //! On a screen with a notch, a dock that would land on the notch, give or take,
 //! rests in it and draws as the Notch HUD; anywhere else it is a Simple dock.
-//! Only a Simple dock is picked up: a chosen Notch HUD stays in the notch.
+//! A chosen Notch is picked up too: dropped away from the notch it keeps the
+//! notch's look at its edge (`hud::Screen::mode`), and on a screen without a
+//! notch its home is the stand-in at the top centre.
 use super::{
     dock_bounds, global_units_per_point, host, Bounds, Display, DragState, Edge, HudPlacement,
     LogicalRect, Mode, Point,
 };
+
+/// The stand-in a chosen Notch draws on a screen without one, in points
+/// (hud-units.ts `notchInCanvas`).
+const STAND_IN_WIDTH: f64 = 200.0;
+const STAND_IN_HEIGHT: f64 = 24.0;
 
 /// How loosely a drop has to hit the notch, in points: the dock's middle this far
 /// to either side of it, with the pointer no further than this below it.
@@ -77,8 +84,15 @@ pub(super) fn drop_placement(drag: &DragState, pointer: Point, display: &Display
     };
     // The dock's middle as it would rest on the top edge, not the pointer: a dock
     // resting beside the notch is often picked up right next to it.
+    let screen = &display.measured.screen;
+    let stand_in = (drag.chosen_notch && display.measured.notch.is_none()).then(|| LogicalRect {
+        x: screen.x + (screen.width - STAND_IN_WIDTH) / 2.0,
+        y: screen.y,
+        width: STAND_IN_WIDTH,
+        height: STAND_IN_HEIGHT,
+    });
     let at_notch = edge == Edge::Top
-        && display.measured.notch.is_some_and(|notch| {
+        && display.measured.notch.or(stand_in).is_some_and(|notch| {
             near_notch(
                 (travel.max(0.0) * offset + run / 2.0) / units,
                 (pointer.y - bounds.y) / units,

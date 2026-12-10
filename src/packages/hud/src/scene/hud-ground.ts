@@ -87,10 +87,13 @@ export function hudLook(config: HUDConfig, systemLight: boolean) {
     config.appearance === "light" ||
     (config.appearance === "system" && systemLight);
   const light = readsLight(lightLook, config);
-  const dockLight = readsLight(lightLook, {
-    ...config,
-    solidTransparency: dockTransparency(config),
-  });
+  // A Notch out of the notch keeps the notch's black.
+  const dockLight =
+    !config.notchDocked &&
+    readsLight(lightLook, {
+      ...config,
+      solidTransparency: dockTransparency(config),
+    });
   const see = 1 - config.solidTransparency;
   return { light, dockLight, ...hudGround(light, see, darkensWithSee(config)) };
 }
