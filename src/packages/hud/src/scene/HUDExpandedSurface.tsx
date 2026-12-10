@@ -99,18 +99,16 @@ export function HUDExpandedSurface({
     opacity: 0,
   };
 
-  // What opens beside a Simple dock is cut where the dock is: it grows from behind the dock, the dock keeps its own
-  // ground whatever is open, and over a see-through look the two would darken each other (Open
-  // IslandRootView.outsidePanel). The usage panel too: it can be shorter than the dock, which then reaches past it.
+  // A card beside a Simple dock is cut where the dock is, so the two never darken each other (Open
+  // IslandRootView.outsidePanel); the full panel open round it is one piece with it (HUDMarkStrip).
+  const enclosed = config.mode === "simple" && open && !detached;
   const cut =
-    config.mode === "simple"
+    config.mode === "simple" && !enclosed
       ? outsideSimplePanel(strip, edge, metricsRadius)
       : undefined;
 
-  // With Clear glass on, where the system has glass and the look lets the
-  // desktop through, the glass grows and shrinks with the panel on its own
-  // tween (useHUDGlass) and the ground takes the look's transparency over it;
-  // solid where the glass cannot follow (a drag). Else simply see-through.
+  // Over Clear glass where the look lets the desktop through, the glass follows the panel (useHUDGlass)
+  // and the ground takes the look's transparency over it; solid where it cannot (a drag).
   const services = usePanelServices();
   const lay =
     config.solidTransparency > 0 && config.clearGlass
@@ -132,7 +130,7 @@ export function HUDExpandedSurface({
   );
   const shapeOptions = {
     mode: config.mode,
-    detached,
+    detached: detached || enclosed,
     edge,
     strip,
     flare: surfaceFlare,

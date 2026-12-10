@@ -310,7 +310,6 @@ export function HUDScene({
     ends: { view: endView, counts },
   });
 
-  // A Simple dock that rests folds while nothing needs it.
   const rest = useRest({
     config,
     strip,
@@ -545,6 +544,7 @@ export function HUDScene({
               hovered={hovered}
               pointerInside={pointerInside}
               open={open}
+              enclosed={open && !detached}
               sender={sender}
               focusedVendor={focusedVendor}
               botDirections={botDirections}

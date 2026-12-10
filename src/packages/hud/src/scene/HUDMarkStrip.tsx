@@ -38,6 +38,7 @@ export function HUDMarkStrip({
   hovered,
   pointerInside,
   open,
+  enclosed,
   sender,
   focusedVendor,
   botDirections,
@@ -62,6 +63,8 @@ export function HUDMarkStrip({
   hovered: string | null;
   pointerInside: boolean;
   open: boolean;
+  /** The full panel is open round the dock, which is then part of it. */
+  enclosed?: boolean;
   sender?: { source: string };
   focusedVendor?: HUDVendor;
   botDirections?: Record<string, Direction>;
@@ -90,6 +93,7 @@ export function HUDMarkStrip({
   const dock = useRef<HTMLDivElement>(null);
   const folded = rest?.folded ?? false;
   const foldedLogos = folded && rest?.style === "logos";
+  const inPanel = Boolean(enclosed) && config.mode === "simple";
   const place = `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`;
   // Where the dock's glass lay when it was last out and still, for it to
   // grow back there as the dock unfolds.
@@ -97,7 +101,7 @@ export function HUDMarkStrip({
   const glassed = useHUDGlass({
     name: "dock",
     lay,
-    active: !dragVisual && (!folded || foldedLogos),
+    active: !dragVisual && !inPanel && (!folded || foldedLogos),
     settleKey: `${place} ${folded}`,
     // The glass folds and unfolds with the dock, on its CSS transition.
     tween: reduceMotion ? 0 : REST_MS / 1000,
@@ -206,11 +210,12 @@ export function HUDMarkStrip({
                   paddingBottom: metrics.padding.bottom,
                   paddingLeft: metrics.padding.left,
                   borderRadius: metrics.radius,
-                  // The dock keeps its own ground while a panel or card is
-                  // open; what opens is cut where the dock is.
-                  background: fill,
+                  // The dock keeps its own ground while a card is open,
+                  // which is cut where the dock is; the full panel takes it
+                  // in, and the panel's ground is the dock's.
+                  background: inPanel ? "transparent" : fill,
                   border: 0,
-                  boxShadow: `inset 0 0 0 1px ${outline}`,
+                  boxShadow: inPanel ? "none" : `inset 0 0 0 1px ${outline}`,
                   backdropFilter: undefined,
                   ...restingDockStyle(rest),
                 }
