@@ -4,7 +4,12 @@ import { horizontal, type HUDRect, type stripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
 import { Silhouette } from "./NotchSurface";
 import { REST_MS, type Rest } from "./rest";
-import { restingDockStyle } from "./rest-style";
+import {
+  DOCKED_FLARE,
+  dockedShoulders,
+  restingDockStyle,
+  restTransition,
+} from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
@@ -239,6 +244,19 @@ export function HUDMarkStrip({
               compact={rest?.style === "logos" ? rest.folded : undefined}
             />
           ))}
+          {config.mode === "simple" &&
+            rest?.style === "logos" &&
+            dockedShoulders(rest.edge, DOCKED_FLARE, fill).map((style, at) => (
+              <span
+                key={at}
+                aria-hidden="true"
+                style={{
+                  ...style,
+                  opacity: rest.folded ? 1 : 0,
+                  transition: restTransition(["opacity"], reduceMotion),
+                }}
+              />
+            ))}
         </div>
       )}
     </>

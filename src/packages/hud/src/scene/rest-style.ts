@@ -152,3 +152,56 @@ export function compactMark(
     },
   };
 }
+
+/** The shoulders a Docked strip grows where it meets its edge, as the notch
+ * meets the top of the screen (HUD_METRICS.collapsedFlare). */
+export const DOCKED_FLARE = 8;
+
+/** Where a Docked strip's two shoulders sit, outside its box against its
+ * edge, and the corner of each square the curve is cut round. */
+const SHOULDERS: Record<
+  HUDEdge,
+  [CSSProperties & { at: string }, CSSProperties & { at: string }]
+> = {
+  top: [
+    { left: "-100%", top: 0, at: "0% 100%" },
+    { right: "-100%", top: 0, at: "100% 100%" },
+  ],
+  bottom: [
+    { left: "-100%", bottom: 0, at: "0% 0%" },
+    { right: "-100%", bottom: 0, at: "100% 0%" },
+  ],
+  left: [
+    { top: "-100%", left: 0, at: "100% 0%" },
+    { bottom: "-100%", left: 0, at: "100% 100%" },
+  ],
+  right: [
+    { top: "-100%", right: 0, at: "0% 0%" },
+    { bottom: "-100%", right: 0, at: "0% 100%" },
+  ],
+};
+
+/** The two shoulders a Docked strip grows where it meets its edge, curving
+ * into the edge as the notch's do into the top of the screen, in the strip's
+ * own ground. Each is a square of `flare` points beside the strip, filled
+ * outside a circle of that radius. */
+export function dockedShoulders(
+  edge: HUDEdge,
+  flare: number,
+  fill: string,
+): CSSProperties[] {
+  return SHOULDERS[edge].map(({ at, ...place }) => {
+    const side = (value: unknown) => (value === "-100%" ? -flare : value);
+    return {
+      position: "absolute",
+      width: flare,
+      height: flare,
+      left: side(place.left),
+      right: side(place.right),
+      top: side(place.top),
+      bottom: side(place.bottom),
+      pointerEvents: "none",
+      background: `radial-gradient(circle at ${at}, transparent ${flare - 0.5}px, ${fill} ${flare}px)`,
+    } as CSSProperties;
+  });
+}

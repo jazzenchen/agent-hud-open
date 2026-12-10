@@ -4,12 +4,8 @@ import { HUDGlow } from "../HUDGlow";
 import type { GlowAlert } from "../glow-alert";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
 import type { Rest } from "./rest";
-import { restTransition } from "./rest-style";
+import { DOCKED_FLARE, restTransition } from "./rest-style";
 import { SIMPLE_EDGE_MARGIN } from "./simple-panel";
-
-/** The shoulders a Docked strip grows where it meets its edge, as the notch
- * meets the top of the screen (HUD_METRICS.collapsedFlare). */
-export const DOCKED_FLARE = 8;
 
 /** A Floating HUD's glow, the notch's own settings: round the dock while it
  * is out, and once it folds, round what it leaves at the edge (the Docked
