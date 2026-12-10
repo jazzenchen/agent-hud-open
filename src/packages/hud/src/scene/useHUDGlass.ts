@@ -112,9 +112,9 @@ export function useHUDGlass({
    * size, in seconds: the tween's own by default, 0 where the piece takes
    * its new place at once. */
   reshape?: number;
-  /** Hidden but kept where it lies, the piece's ground still see-through
-   * (a dock inside the open panel, over the panel's glass): shown again at
-   * once, never solid between. */
+  /** Hidden but kept, the piece's ground still see-through (a dock inside
+   * the open panel, or dragged): shown again at once where it was, laid
+   * anew once still elsewhere; never solid between. */
   veiled?: boolean;
   dark: boolean;
   /** The clear glass rather than the frosted one (Clear glass). */
@@ -128,7 +128,8 @@ export function useHUDGlass({
   // The host's calls for one glass go out one after the other, so a hide
   // never lands after the show that follows it.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const wasVeiled = useRef(false);
+  // The place it was veiled at: shown again at once only there.
+  const veiledAt = useRef<string | null>(null);
   const measured = useRef({ measure, target, collapsed, settled, growsFrom });
   measured.current = { measure, target, collapsed, settled, growsFrom };
   useEffect(() => {
@@ -160,12 +161,15 @@ export function useHUDGlass({
     };
     if (veiled && active) {
       if (laid.current) void send(laid.current, false);
-      wasVeiled.current = true;
+      veiledAt.current ??= settleKey;
       return cleanup;
     }
-    if (wasVeiled.current) {
-      wasVeiled.current = false;
-      if (active && shown.current && laid.current)
+    if (veiledAt.current !== null) {
+      const same = veiledAt.current === settleKey;
+      veiledAt.current = null;
+      // Back where it was: shown at once. Elsewhere (a drag dropped) it
+      // stays hidden, the ground still see-through, till it is laid there.
+      if (same && active && shown.current && laid.current)
         void send(laid.current, true, motion(laid.current, 0));
     }
     // A move starts with the page's tween as the screen shows it.
