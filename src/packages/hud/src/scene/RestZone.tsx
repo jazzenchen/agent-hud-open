@@ -46,7 +46,8 @@ export function RestZone({
             top: shape.y - zone.y,
             width: shape.width,
             height: shape.height,
-            borderRadius: innerCorners(edge, depth),
+            // Half its thickness, as its glow (DockGlow) can round.
+            borderRadius: innerCorners(edge, depth / 2),
             backgroundColor: bar.fill,
             boxShadow: `0 0 0 0.5px ${bar.edge}`,
             // Out of the edge as the dock folds, back into it as it unfolds.

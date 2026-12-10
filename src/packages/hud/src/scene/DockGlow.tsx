@@ -116,8 +116,10 @@ export const DockGlow = memo(function DockGlow({
           {...shared}
           box={rest.shape}
           edge={rest.edge}
-          attached={false}
-          // A bar of no thickness still wears its glow, round a hairline.
+          // The bar's own shape (RestZone): open on the edge it stands on,
+          // round on its other side. One of no thickness still wears its
+          // glow, round a hairline.
+          attached
           radius={
             Math.max(1, Math.min(rest.shape.width, rest.shape.height)) / 2
           }
