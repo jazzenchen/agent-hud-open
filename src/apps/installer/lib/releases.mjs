@@ -84,16 +84,23 @@ export function parseSums(text) {
   return sums;
 }
 
-export async function fetchReleases({ token = process.env.GITHUB_TOKEN } = {}) {
+export async function fetchReleases({
+  token = process.env.GITHUB_TOKEN,
+  version,
+} = {}) {
   const headers = {
     accept: "application/vnd.github+json",
     "user-agent": USER_AGENT,
   };
   if (token) headers.authorization = `Bearer ${token}`;
-  const response = await fetch(
-    `https://api.github.com/repos/${REPOSITORY}/releases?per_page=30`,
-    { headers },
-  );
+  const base = `https://api.github.com/repos/${REPOSITORY}/releases`;
+  const url = version
+    ? `${base}/tags/v${encodeURIComponent(version)}`
+    : `${base}?per_page=30`;
+  const response = await fetch(url, { headers });
+  // A version can be older than the newest release page. The tag endpoint
+  // responds with one release, but chooseRelease still checks its assets.
+  if (version && response.status === 404) return [];
   if (response.status === 403 || response.status === 429) {
     throw new Error(
       "GitHub is limiting requests from this address. Try again later, or set GITHUB_TOKEN.",
@@ -102,5 +109,6 @@ export async function fetchReleases({ token = process.env.GITHUB_TOKEN } = {}) {
   if (!response.ok) {
     throw new Error(`GitHub answered HTTP ${response.status} for the releases`);
   }
-  return response.json();
+  const releases = await response.json();
+  return version ? [releases] : releases;
 }
