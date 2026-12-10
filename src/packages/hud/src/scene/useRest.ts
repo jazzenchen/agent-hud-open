@@ -37,10 +37,7 @@ export function useRest({
   reduceMotion: boolean;
 }): Rest | undefined {
   const style = foldStyle(config);
-  // A Notch out of the notch stays folded to its logos, as the notch stays
-  // the notch: its panel opens from the strip.
-  const resting =
-    style !== null && (Boolean(config.notchDocked) || mayRest(gate));
+  const resting = style !== null && mayRest(gate);
   const delay = Math.max(0, config.collapseDelayMs);
   // A HUD that starts with nothing to show starts folded.
   const [folded, setFolded] = useState(resting);

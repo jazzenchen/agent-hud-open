@@ -102,7 +102,7 @@ export interface HUDConfig {
   glassFollowsSystem: boolean;
   /** A chosen Notch dragged out of the notch, drawn at its edge (`drawnConfig`). */
   notchOut: boolean;
-  /** Drawn only, never saved: that Notch, drawn as a black Docked strip. */
+  /** Drawn only, never saved: that Notch, drawn as a black pill of bare logos. */
   notchDocked?: boolean;
   /** In the notch, the dock's ends join the notch, which widens to hold
    * them; apart, each stays a bubble of its own beside it. */

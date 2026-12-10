@@ -91,12 +91,14 @@ export function stripMetrics(
       centers: [],
     };
   const size = clamp(config.simpleSize, 12, 60),
+    // A Notch out of the notch draws its logos bare, as the notch shows no usage.
+    bare = Boolean(config.notchDocked),
     style = config.simpleStyle,
-    ringed = isRingStyle(style),
-    numbers = style === "numbers" || config.showsNumbers;
+    ringed = !bare && isRingStyle(style),
+    numbers = !bare && (style === "numbers" || config.showsNumbers);
   // Rings take every mark's logo down to what the agent with the most rings leaves.
   const logo = Math.round(
-    style === "rings"
+    ringed && style === "rings"
       ? simpleLogoSize(
           size,
           usageArcs(
@@ -111,7 +113,7 @@ export function stripMetrics(
       : size * (ringed ? 0.55 : 0.68),
   );
   const mark = ringed ? size : logo;
-  const bar = style === "bars" ? Math.round(size * 1.09) : 0;
+  const bar = !bare && style === "bars" ? Math.round(size * 1.09) : 0;
   const font = Math.round(HUD_METRICS.dockTextSize * Math.max(1, size / 26));
   const labelGap = Math.round(size * 0.23);
   const gap = Math.round(

@@ -91,6 +91,7 @@ export function AgentMark({
     />
   );
   const figure = config.mode === "simple" &&
+    !config.notchDocked &&
     (config.showsNumbers || config.simpleStyle === "numbers") && (
       <span
         style={{
@@ -150,17 +151,19 @@ export function AgentMark({
           ...parts?.mark,
         }}
       >
-        {config.mode === "simple" && isRingStyle(config.simpleStyle) && (
-          <MarkRing
-            style={config.simpleStyle}
-            items={markItems(vendor, quotaDisplay, config.panelLayout)}
-            size={metrics.mark}
-            ringWidth={config.ringWidth}
-            light={light}
-            reduceMotion={reduceMotion}
-            styles={parts?.ring}
-          />
-        )}
+        {config.mode === "simple" &&
+          !config.notchDocked &&
+          isRingStyle(config.simpleStyle) && (
+            <MarkRing
+              style={config.simpleStyle}
+              items={markItems(vendor, quotaDisplay, config.panelLayout)}
+              size={metrics.mark}
+              ringWidth={config.ringWidth}
+              light={light}
+              reduceMotion={reduceMotion}
+              styles={parts?.ring}
+            />
+          )}
         <BotMark
           source={vendor.name}
           size={metrics.logo}

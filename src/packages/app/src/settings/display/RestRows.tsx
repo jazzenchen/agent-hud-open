@@ -40,7 +40,9 @@ function barColours(t: DisplayProps["t"]): [string, string][] {
 
 /** Auto-hide, for a Simple HUD only. */
 export function AutoHideSection({ config, update, t }: DisplayProps) {
-  if (config.mode !== "simple") return null;
+  // A Floating dock, or a Notch dragged out of the notch.
+  if (config.mode !== "simple" && !(config.mode === "notch" && config.notchOut))
+    return null;
   return (
     <Section title={t("Auto-hide")}>
       <RestRows config={config} update={update} t={t} />
