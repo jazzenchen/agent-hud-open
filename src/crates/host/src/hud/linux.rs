@@ -94,6 +94,8 @@ pub(super) fn lay_glass(
     _shape: Option<super::glass::GlassShape>,
     _dark: bool,
     _clear: bool,
+    _visible: bool,
+    _motion: Option<super::glass::GlassMotion>,
 ) -> bool {
     false
 }

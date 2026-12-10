@@ -40,6 +40,7 @@ const GLOBAL: &[&str] = &[
     // every screen while glass is tried through (the page's globalKeys).
     "clearGlass",
     "glassStyle",
+    "glassFollowsSystem",
 ];
 /// A display setting's value before the person sets it.
 pub fn global_default(key: &str) -> Option<Value> {

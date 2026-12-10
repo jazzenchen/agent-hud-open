@@ -120,6 +120,7 @@ pub fn run_with_options(
                 appearance::window_appearance,
                 window_caption::window_caption,
                 appearance::glass_available,
+                appearance::system_glass_tint,
                 glass_lab::glass_lab_apply,
                 glass_lab::open_glass_lab,
                 requests::presentation_request,

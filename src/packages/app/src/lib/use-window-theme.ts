@@ -2,8 +2,13 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import type { Snapshot } from "@agent-hud/protocol";
-import { LIGHT_INK_TURNS_AT } from "@agent-hud/hud/hud-ground";
+import {
+  glassTransparency,
+  LIGHT_INK_TURNS_AT,
+  PANEL_GLASS_STYLE,
+} from "@agent-hud/hud/hud-ground";
 import { getScreenHUDConfig, type HUDConfigStore } from "./hud-config-store";
+import { useGlassTint } from "./use-glass-tint";
 import type { NativeHUDMonitor } from "./use-hud-geometry";
 
 /** The window's look: the Appearance setting, the system's while that says
@@ -76,12 +81,17 @@ export function useWindowTheme(
     savedAppearance === "light" || savedAppearance === "dark"
       ? savedAppearance
       : "system";
+  const glassTint = useGlassTint();
   const screenLook = windowScreen
-    ? getScreenHUDConfig(store, {
-        id: windowScreen,
-        monitorIndex: 0,
-        hasNotch: false,
-      })
+    ? getScreenHUDConfig(
+        store,
+        {
+          id: windowScreen,
+          monitorIndex: 0,
+          hasNotch: false,
+        },
+        glassTint,
+      )
     : null;
   const appearance =
     lookFollowsScreen && screenLook
@@ -89,10 +99,17 @@ export function useWindowTheme(
       : fallbackAppearance;
   const theme =
     appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
-  const transparency =
-    groundFollowsScreen && screenLook ? screenLook.solidTransparency : 0;
   const clear = Boolean(groundFollowsScreen && screenLook?.clearGlass);
-  const style = screenLook?.glassStyle ?? "clear";
+  // With Liquid Glass on, the slider's place in the glass's span, as the
+  // HUD draws it (glassLook).
+  const transparency =
+    groundFollowsScreen && screenLook
+      ? clear
+        ? glassTransparency(screenLook.solidTransparency)
+        : screenLook.solidTransparency
+      : 0;
+  // A window carries text: always the panel's regular glass.
+  const style = PANEL_GLASS_STYLE;
   const [ground, setGround] = useState<Ground>("solid");
   useEffect(() => {
     const root = document.documentElement;

@@ -78,6 +78,14 @@ export interface GlassShape {
   height: number;
   radius: number;
 }
+/** How a glass moves with its piece's tween rather than waiting for it to
+ * end: grown from `from` to its shape, or, hidden, faded out, over
+ * `seconds` on the cubic Bézier `ease`, in the system's own animation. */
+export interface GlassMotion {
+  from: GlassShape | null;
+  seconds: number;
+  ease: [number, number, number, number];
+}
 
 export interface PanelServices {
   /** The product's own footer buttons. */
@@ -108,13 +116,17 @@ export interface PanelServices {
   /** The messages between agents that wait for the person. */
   held?: HeldServices;
   /** Lays the system's glass named `name` (the panel, the dock, one of its
-   * ends) behind that piece, clear or frosted, or takes it away (null);
-   * resolves whether it is there. Absent where the system has no glass. */
+   * ends) behind that piece, clear or frosted, shown or (`visible` false)
+   * waiting hidden, or takes it away (null); with `motion`, grown or faded
+   * with the piece's tween. Resolves whether it is there. Absent where the
+   * system has no glass. */
   glass?(
     name: string,
     shape: GlassShape | null,
     dark: boolean,
     clear: boolean,
+    visible?: boolean,
+    motion?: GlassMotion,
   ): Promise<boolean>;
   draft?: {
     unsaved: boolean;

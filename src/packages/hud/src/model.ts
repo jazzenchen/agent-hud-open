@@ -103,6 +103,7 @@ export interface HUDConfig {
   /** Which Liquid Glass a Mac lays: the regular one, frosted and darker, or
    * the clear one, which lets more of the desktop through. */
   glassStyle: "regular" | "clear";
+  glassFollowsSystem: boolean;
   /** In the notch, the dock's ends join the notch, which widens to hold
    * them; apart, each stays a bubble of its own beside it. */
   mergesBubbles: boolean;

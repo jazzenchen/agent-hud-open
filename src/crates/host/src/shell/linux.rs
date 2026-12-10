@@ -55,6 +55,11 @@ pub(crate) fn glass_available() -> Option<&'static str> {
 }
 
 /// No glass here.
+pub(crate) fn glass_tint() -> Option<f64> {
+    None
+}
+
+/// No glass here.
 pub(crate) fn window_resized(_window: &tauri::WebviewWindow) {}
 
 /// No snap layouts here.
