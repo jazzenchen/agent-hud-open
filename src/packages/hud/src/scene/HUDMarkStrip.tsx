@@ -7,6 +7,7 @@ import { REST_MS, type Rest } from "./rest";
 import {
   DOCKED_FLARE,
   dockedShoulders,
+  notchTabRadius,
   notchTabStyle,
   restingDockStyle,
   restTransition,
@@ -138,6 +139,9 @@ export function HUDMarkStrip({
       if (!box || box.width < 1 || box.height < 1) return null;
       if (foldedLogos && rest)
         return flushGlassShape(box, rest.edge, rest.logos.radius);
+      // A Notch out of the notch is flush with its edge, as the notch is.
+      if (config.notchDocked)
+        return flushGlassShape(box, edge, notchTabRadius(edge, metrics));
       return {
         x: box.left,
         y: box.top,
@@ -148,9 +152,11 @@ export function HUDMarkStrip({
     },
   });
   // A Notch out of the notch keeps the notch's black, glass or not.
-  const fill = config.notchDocked
-    ? "#000"
-    : glassFill(light, see, Boolean(lay), glassed, darkensWithSee(config));
+  // Off glass a Notch out of the notch keeps the notch's black.
+  const fill =
+    config.notchDocked && !lay
+      ? "#000"
+      : glassFill(light, see, Boolean(lay), glassed, darkensWithSee(config));
 
   return (
     <>
@@ -263,6 +269,7 @@ export function HUDMarkStrip({
             // On glass, which is only ever a rounded box, the dock wears no
             // shoulders: they would be its tint over nothing.
             !lay &&
+            !inPanel &&
             (rest?.style === "logos" || config.notchDocked) &&
             dockedShoulders(edge, DOCKED_FLARE, fill).map((style, at) => (
               <span

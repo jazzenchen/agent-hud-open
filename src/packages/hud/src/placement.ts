@@ -2,6 +2,7 @@
 // drag grabs it by, and the card that opens from it.
 import type { HUDConfig, HUDEdge } from "./model";
 import { clamp, type HUDRect, type StripMetrics } from "./geometry";
+import { notchTabRadius } from "./scene/rest-style";
 
 /** ScreenHUD.dragSurfaceFrame / dragOutline and HUDDragView.updateOutline. */
 export function dragSurfaceGeometry(
@@ -19,7 +20,23 @@ export function dragSurfaceGeometry(
   let outline: HUDRect | undefined;
   let frame: HUDRect;
   let corner = 7;
-  if (config.mode === "simple") {
+  if (config.mode === "simple" && config.notchDocked) {
+    // A Notch out of the notch, flush with its edge: its outline runs past
+    // the edge, so only its other side's corners show, as the notch's do.
+    const r = notchTabRadius(config.edge, strip);
+    const panel = { ...strip };
+    if (config.edge === "top") {
+      panel.y -= r;
+      panel.height += r;
+    } else if (config.edge === "bottom") panel.height += r;
+    else if (config.edge === "left") {
+      panel.x -= r;
+      panel.width += r;
+    } else panel.width += r;
+    outline = grow(panel, 2, 2);
+    frame = grow(outline, 2, 2);
+    corner = r + 2;
+  } else if (config.mode === "simple") {
     const panel = { ...strip };
     if (config.edge === "top") {
       panel.y += 3;

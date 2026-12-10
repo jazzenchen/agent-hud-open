@@ -213,8 +213,6 @@ export function notchTabStyle(
   edge: HUDEdge,
   size: { width: number; height: number },
 ): CSSProperties {
-  const across = edge === "top" || edge === "bottom";
-  const thick = across ? size.height : size.width;
   return {
     width: size.width,
     height: size.height,
@@ -222,6 +220,16 @@ export function notchTabStyle(
     marginRight: 0,
     marginBottom: 0,
     marginLeft: 0,
-    borderRadius: innerCorners(edge, Math.min(10, thick / 2)),
+    borderRadius: innerCorners(edge, notchTabRadius(edge, size)),
   };
+}
+
+/** The corners of a Notch out of the notch on its side away from the edge:
+ * the notch's own, at most half its thickness. */
+export function notchTabRadius(
+  edge: HUDEdge,
+  size: { width: number; height: number },
+): number {
+  const across = edge === "top" || edge === "bottom";
+  return Math.min(10, (across ? size.height : size.width) / 2);
 }

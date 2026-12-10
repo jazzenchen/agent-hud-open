@@ -7,7 +7,7 @@ import { NotchGlow } from "./NotchSurface";
 import { usePanelServices } from "../PanelContext";
 import { dockTransparency } from "./hud-ground";
 import type { Rest } from "./rest";
-import { DOCKED_FLARE, restTransition } from "./rest-style";
+import { DOCKED_FLARE, notchTabRadius, restTransition } from "./rest-style";
 import { SIMPLE_EDGE_MARGIN } from "./simple-panel";
 
 /** The scene's glow, with the glow on and not hidden for now (tray, ⌥⌘H):
@@ -90,12 +90,8 @@ export const DockGlow = memo(function DockGlow({
         box={dock}
         edge={edge}
         attached={tab}
-        radius={
-          tab
-            ? Math.min(10, (across ? dock.height : dock.width) / 2)
-            : metrics.radius
-        }
-        flare={tab ? DOCKED_FLARE : undefined}
+        radius={tab ? notchTabRadius(edge, dock) : metrics.radius}
+        flare={tab && !onGlass ? DOCKED_FLARE : undefined}
         opacity={showing && !folded ? 1 : 0}
         transition={fade}
       />
