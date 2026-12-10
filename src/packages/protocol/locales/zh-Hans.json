@@ -594,7 +594,7 @@
   "Logo spacing": "Logo 间距",
   "Grey numbers": "灰度数字",
   "Show logos": "显示图标",
-  "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.": "在刘海处时向摄像头两侧加宽来显示图标；拖出后图标排在胶囊里。",
+  "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.": "拖出刘海后在里面显示图标；在刘海原位时藏在摄像头后面，不显示。",
   "Docked": "吸附",
   "No {{client}} that takes a steer has this session open; a steer would be refused.": "没有能接收插话的 {{client}} 打开着这个会话；插话会被拒绝。",
   "Number opacity": "数字不透明度",

@@ -23,15 +23,6 @@ fn strip_width(
     let horizontal = edge.horizontal();
     let n = labels.len() as f64;
     match mode {
-        // A notch showing its logos grows sideways for them (notch-logos.ts).
-        Mode::Notch if screen.flag("notchLogos") && !labels.is_empty() => {
-            let size = screen.number("simpleSize").clamp(12.0, 60.0);
-            let logo = (size * 0.68).round();
-            let gap = (size * screen.number("simpleGapScale").clamp(0.1, 0.6) * 0.7).round();
-            let pad = (logo * 0.5).round().max(6.0);
-            let n = labels.len() as f64;
-            notch_width + 4.0 * pad + n * logo + (n - 2.0).max(0.0) * gap
-        }
         Mode::Notch => notch_width,
         Mode::Simple => {
             let size = screen.number("simpleSize").clamp(12.0, 60.0);

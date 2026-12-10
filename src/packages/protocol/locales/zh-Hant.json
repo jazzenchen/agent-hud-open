@@ -594,7 +594,7 @@
   "Logo spacing": "Logo 間距",
   "Grey numbers": "灰階數字",
   "Show logos": "顯示圖示",
-  "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.": "在瀏海處時向鏡頭兩側加寬來顯示圖示；拖出後圖示排在膠囊裡。",
+  "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.": "拖出瀏海後在裡面顯示圖示；在瀏海原位時藏在鏡頭後面，不顯示。",
   "Docked": "吸附",
   "No {{client}} that takes a steer has this session open; a steer would be refused.": "沒有能接收插話的 {{client}} 開著這個工作階段；插話會被拒絕。",
   "Number opacity": "數字不透明度",

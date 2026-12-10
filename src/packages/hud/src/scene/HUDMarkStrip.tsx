@@ -15,7 +15,6 @@ import {
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
-import { NotchLogos } from "./NotchLogos";
 import {
   darkensWithSee,
   dockGround,
@@ -191,12 +190,6 @@ export function HUDMarkStrip({
               outline={outline}
             />
           )}
-          <NotchLogos
-            config={config}
-            vendors={vendors}
-            strip={strip}
-            reduceMotion={reduceMotion}
-          />
         </div>
       ) : (
         <div

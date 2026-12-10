@@ -594,7 +594,7 @@
   "Logo spacing": "ロゴの間隔",
   "Grey numbers": "グレーの数値",
   "Show logos": "ロゴを表示",
-  "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.": "ノッチ内ではカメラの両側に広がってロゴを表示し、外に出すとピルにロゴが並びます。",
+  "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.": "ノッチから出すと中にロゴを表示します。ノッチの位置ではカメラの裏に隠れるため表示しません。",
   "Docked": "吸着",
   "No {{client}} that takes a steer has this session open; a steer would be refused.": "割り込みを受け付ける {{client}} でこのセッションを開いていません。割り込みは拒否されます。",
   "Number opacity": "数値の不透明度",

@@ -600,7 +600,7 @@
   "Logo spacing": "Logo aralığı",
   "Grey numbers": "Gri sayılar",
   "Show logos": "Logoları göster",
-  "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.": "Çentikteyken onları göstermek için kameranın iki yanına doğru genişler; dışındayken hapını doldururlar.",
+  "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.": "Çentikten çıkarıldığında onları içinde gösterir. Çentikteyken kameranın arkasında gizlenir ve hiçbirini göstermez.",
   "Docked": "Yapışık",
   "No {{client}} that takes a steer has this session open; a steer would be refused.": "Araya ekleme kabul eden hiçbir {{client}} bu oturumu açık tutmuyor; araya ekleme reddedilir.",
   "Number opacity": "Sayı opaklığı",

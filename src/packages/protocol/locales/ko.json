@@ -594,7 +594,7 @@
   "Logo spacing": "로고 간격",
   "Grey numbers": "회색 숫자",
   "Show logos": "로고 표시",
-  "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.": "노치 안에서는 카메라 양옆으로 넓어져 로고를 보여 주고, 밖으로 꺼내면 알약 모양 안에 로고가 들어갑니다.",
+  "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.": "노치 밖으로 꺼내면 안에 로고를 보여 줍니다. 노치 자리에서는 카메라 뒤에 숨어 보이지 않습니다.",
   "Docked": "붙이기",
   "No {{client}} that takes a steer has this session open; a steer would be refused.": "끼워 넣기를 받는 {{client}}에서 이 세션을 열고 있지 않습니다. 끼워 넣기는 거부됩니다.",
   "Number opacity": "숫자 불투명도",

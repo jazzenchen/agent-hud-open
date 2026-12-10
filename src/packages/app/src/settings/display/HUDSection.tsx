@@ -105,7 +105,7 @@ export function StyleSection({
           "notchLogos",
           t("Show logos"),
           t(
-            "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.",
+            "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.",
           ),
         )}
       {(config.mode === "simple" ||

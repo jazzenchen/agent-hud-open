@@ -600,7 +600,7 @@
   "Logo spacing": "Espacement des logos",
   "Grey numbers": "Nombres en gris",
   "Show logos": "Afficher les logos",
-  "In the notch, it grows to each side of the camera to show them; out of it, they fill its pill.": "Dans l'encoche, elle s'élargit de chaque côté de la caméra pour les montrer ; hors de l'encoche, ils remplissent sa pilule.",
+  "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.": "Sortie de l'encoche, elle les affiche à l'intérieur. Dans l'encoche, elle se cache derrière la caméra et n'en affiche aucun.",
   "Docked": "Ancré",
   "No {{client}} that takes a steer has this session open; a steer would be refused.": "Aucun {{client}} qui accepte les interventions n’a cette session ouverte ; une intervention serait refusée.",
   "Number opacity": "Opacité des nombres",
