@@ -130,7 +130,8 @@ export function HUDExpandedSurface({
   );
   const shapeOptions = {
     mode: config.mode,
-    detached: detached || enclosed,
+    detached,
+    whole: enclosed,
     edge,
     strip,
     flare: surfaceFlare,

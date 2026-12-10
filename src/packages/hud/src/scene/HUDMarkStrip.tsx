@@ -101,7 +101,8 @@ export function HUDMarkStrip({
   const glassed = useHUDGlass({
     name: "dock",
     lay,
-    active: !dragVisual && !inPanel && (!folded || foldedLogos),
+    active: !dragVisual && (!folded || foldedLogos),
+    veiled: inPanel,
     settleKey: `${place} ${folded}`,
     // The glass folds and unfolds with the dock, on its CSS transition.
     tween: reduceMotion ? 0 : REST_MS / 1000,

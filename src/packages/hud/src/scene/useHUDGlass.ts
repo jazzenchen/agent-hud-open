@@ -81,6 +81,7 @@ export function useHUDGlass({
   tween = 0,
   settled,
   reshape,
+  veiled = false,
   dark,
   clear,
 }: {
@@ -111,6 +112,10 @@ export function useHUDGlass({
    * size, in seconds: the tween's own by default, 0 where the piece takes
    * its new place at once. */
   reshape?: number;
+  /** Hidden but kept where it lies, the piece's ground still see-through
+   * (a dock inside the open panel, over the panel's glass): shown again at
+   * once, never solid between. */
+  veiled?: boolean;
   dark: boolean;
   /** The clear glass rather than the frosted one (Clear glass). */
   clear: boolean;
@@ -123,6 +128,7 @@ export function useHUDGlass({
   // The host's calls for one glass go out one after the other, so a hide
   // never lands after the show that follows it.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const wasVeiled = useRef(false);
   const measured = useRef({ measure, target, collapsed, settled, growsFrom });
   measured.current = { measure, target, collapsed, settled, growsFrom };
   useEffect(() => {
@@ -152,6 +158,16 @@ export function useHUDGlass({
       timers.forEach(clearTimeout);
       cancels.forEach((cancel) => cancel());
     };
+    if (veiled && active) {
+      if (laid.current) void send(laid.current, false);
+      wasVeiled.current = true;
+      return cleanup;
+    }
+    if (wasVeiled.current) {
+      wasVeiled.current = false;
+      if (active && shown.current && laid.current)
+        void send(laid.current, true, motion(laid.current, 0));
+    }
     // A move starts with the page's tween as the screen shows it.
     const inStep = (then: () => void) =>
       cancels.push(afterFrames(LEAD_FRAMES, () => !stale && then()));
@@ -246,7 +262,18 @@ export function useHUDGlass({
       }, SETTLE_MS),
     );
     return cleanup;
-  }, [name, lay, active, settleKey, dark, clear, tween, reshape, exitDelay]);
+  }, [
+    name,
+    lay,
+    active,
+    veiled,
+    settleKey,
+    dark,
+    clear,
+    tween,
+    reshape,
+    exitDelay,
+  ]);
   useEffect(
     () => () => {
       if (laid.current && lay) {

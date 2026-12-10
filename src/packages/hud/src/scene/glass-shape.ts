@@ -4,19 +4,19 @@ import type { GlassShape } from "../PanelContext";
 
 /** Where the glass goes behind the open panel, measured from the panel as it
  * is drawn: inside a notch panel's shoulders and reaching above the window's
- * top, so the glass's own upper corners fall outside it; a Simple panel up
- * to the dock, which keeps its own ground; a card as it is. `box`, when
+ * top, so the glass's own upper corners fall outside it; a Simple card up
+ * to the dock, which keeps its own ground; the full panel whole. `box`, when
  * given, stands for the panel's box as it will be once its tween ends, so
  * the glass can be laid, hidden, before it gets there. */
 export function glassShape(
   element: HTMLElement | null,
   {
     mode,
-    detached,
     edge,
     strip,
     flare,
     radius,
+    whole = false,
   }: {
     mode: "notch" | "simple";
     detached: boolean;
@@ -24,6 +24,8 @@ export function glassShape(
     strip: HUDRect;
     flare: number;
     radius: number;
+    /** The full panel open round the dock: its whole box. */
+    whole?: boolean;
   },
   box: Pick<
     DOMRect,
@@ -40,7 +42,9 @@ export function glassShape(
       height: box.height + 40,
       radius,
     };
-  if (detached)
+  // A card stops at the dock too: a peek's line starts behind it, and its
+  // glass would show through the dock as a second outline.
+  if (whole)
     return {
       x: box.left,
       y: box.top,
