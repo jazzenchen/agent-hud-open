@@ -259,6 +259,9 @@ export function HUDMarkStrip({
             ),
           )}
           {config.mode === "simple" &&
+            // On glass, which is only ever a rounded box, the dock wears no
+            // shoulders: they would be its tint over nothing.
+            !lay &&
             (rest?.style === "logos" || config.notchDocked) &&
             dockedShoulders(edge, DOCKED_FLARE, fill).map((style, at) => (
               <span
