@@ -1,6 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { position } from "../geometry";
-import { HUDGlow } from "../HUDGlow";
 import type { Rest } from "./rest";
 import { innerCorners, intoEdge, restTransition } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
@@ -24,15 +23,8 @@ export function RestZone({
   domExited: (event?: { relatedTarget?: EventTarget | null }) => void;
   considerDrag: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
-  const { zone, shape, bar, glow, folded, edge } = rest;
+  const { zone, shape, bar, folded, edge } = rest;
   const depth = Math.min(shape.width, shape.height);
-  // The glow's colours run along x, one per agent in the dock's order. A
-  // bar standing on a side edge draws it lying down and turns it a quarter
-  // clockwise, so the agents' colours run top to bottom as their marks do.
-  const upright = edge === "left" || edge === "right";
-  const length = upright ? shape.height : shape.width;
-  // A bar of no thickness still wears its glow, round a hairline.
-  const glowDepth = Math.max(1, depth);
   return (
     <div
       className="hud-rest-zone"
@@ -45,58 +37,6 @@ export function RestZone({
       onPointerLeave={domExited}
       onPointerDownCapture={considerDrag}
     >
-      {bar && glow && (
-        // Mounted as long as the glow is on, folded or not: it fades with the
-        // bar, and its canvas is never made again (Open #47).
-        <div
-          aria-hidden="true"
-          className="hud-rest-glow"
-          style={{
-            position: "absolute",
-            left: shape.x - zone.x,
-            top: shape.y - zone.y,
-            width: shape.width,
-            height: shape.height,
-            opacity: folded ? 1 : 0,
-            transition: restTransition(["opacity"], rest.reduceMotion),
-            pointerEvents: "none",
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              left: (shape.width - (upright ? length : shape.width)) / 2,
-              top: (shape.height - (upright ? glowDepth : shape.height)) / 2,
-              width: length,
-              height: glowDepth,
-              transform: upright ? "rotate(90deg)" : undefined,
-            }}
-          >
-            <HUDGlow
-              width={length}
-              height={glowDepth}
-              attached={false}
-              radius={glowDepth / 2}
-              style="blur"
-              effect={glow.config.glowEffect}
-              colors={glow.colors}
-              active={glow.active}
-              period={
-                glow.active
-                  ? glow.config.breathSeconds
-                  : glow.config.idleBreathSeconds
-              }
-              amplitude={glow.config.breathAmplitude}
-              brightness={glow.config.glowBrightness}
-              range={glow.config.glowRange}
-              blur={glow.config.glowBlur}
-              outwardOnly={glow.config.glowOutwardOnly}
-              reduceMotion={rest.reduceMotion}
-              alert={glow.alert}
-            />
-          </div>
-        </div>
-      )}
       {bar && (
         <span
           className="hud-rest-bar"

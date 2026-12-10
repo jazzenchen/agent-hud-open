@@ -16,6 +16,7 @@ import { HUDMarkStrip } from "./scene/HUDMarkStrip";
 import { FlightLayer } from "./scene/FlightLayer";
 import type { HUDFlightCommand } from "./scene/flight-queue";
 import { NotchGlow } from "./scene/NotchSurface";
+import { DockGlow } from "./scene/DockGlow";
 import {
   useHUDDrag,
   type HUDDragPreview,
@@ -319,7 +320,6 @@ export function HUDScene({
     vendors,
     light,
     reduceMotion,
-    glow: { hidden: glowHidden, colors: glowColors, alert: glowFlash },
     gate: {
       open: open || pinned || state.phase !== "collapsed",
       pointerInside,
@@ -467,6 +467,20 @@ export function HUDScene({
               colors={glowColors}
               reduceMotion={reduceMotion}
               alert={glowFlash}
+            />
+          )}
+          {config.mode === "simple" && config.glowEnabled && !glowHidden && (
+            <DockGlow
+              config={config}
+              edge={edge}
+              strip={strip}
+              metrics={metrics}
+              rest={rest}
+              vendors={vendors}
+              colors={glowColors}
+              alert={glowFlash}
+              showing={!cardVisible && !dragVisual}
+              reduceMotion={reduceMotion}
             />
           )}
           <HoverFloor

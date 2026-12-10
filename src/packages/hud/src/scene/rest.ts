@@ -4,8 +4,7 @@
 // brings the dock back, as does anything that wants the person: a request,
 // a message, a card. Pure, so the tests run it in Node.
 import type { HUDRect, StripMetrics } from "../geometry.ts";
-import type { GlowAlert } from "../glow-alert.ts";
-import type { HUDConfig, HUDEdge, HUDVendor, RestStyle } from "../model.ts";
+import type { HUDConfig, HUDEdge, RestStyle } from "../model.ts";
 import { darkensWithSee, hudGround } from "./hud-ground.ts";
 
 /** How deep the edge stays live where the dock hides, in points. */
@@ -205,36 +204,5 @@ export interface Rest {
   logos: ReturnType<typeof logoStrip>;
   /** The bar's paint, for a dock that rests as a bar. */
   bar: ReturnType<typeof barPaint> | null;
-  /** The glow round the bar; none with the glow off or hidden. */
-  glow: BarGlow | null;
   reduceMotion: boolean;
-}
-
-/** The glow round a resting bar: the notch's, in the soft style, so a bar
- * shows each agent's usage and work as the notch does. */
-export interface BarGlow {
-  config: HUDConfig;
-  /** The vendors' colours with readings, none while detection is paused. */
-  colors: string[];
-  /** An agent is working: the glow breathes at the working period. */
-  active: boolean;
-  alert: GlowAlert | null;
-}
-
-/** The glow a dock resting as a bar wears: the notch's, unless the glow is
- * off in Settings or hidden for now (the tray, ⌥⌘H). It breathes at the
- * working period while any agent works. */
-export function barGlow(
-  style: FoldStyle | null,
-  config: HUDConfig,
-  glow: { hidden: boolean; colors: string[]; alert: GlowAlert | null },
-  vendors: readonly Pick<HUDVendor, "working">[],
-): BarGlow | null {
-  if (style !== "bar" || !config.glowEnabled || glow.hidden) return null;
-  return {
-    config,
-    colors: glow.colors,
-    active: vendors.some((vendor) => vendor.working > 0),
-    alert: glow.alert,
-  };
 }

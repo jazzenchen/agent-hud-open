@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   REST_EDGE,
-  barGlow,
   barPaint,
   foldStyle,
   mayRest,
@@ -11,7 +10,7 @@ import {
   type RestGate,
 } from "../src/scene/rest.ts";
 import { compactMark, restingDockStyle } from "../src/scene/rest-style.ts";
-import { defaultHUDConfig, type HUDEdge } from "../src/model.ts";
+import type { HUDEdge } from "../src/model.ts";
 
 const idle: RestGate = {
   open: false,
@@ -107,7 +106,6 @@ test("a dock that folds changes only its transition while it is out", () => {
       zone: restZone(shape, "right"),
       logos: { mark: 12, pad: 4, gap: 8, radius: 10 },
       bar: null,
-      glow: null,
       reduceMotion: false,
     };
     assert.deepEqual(Object.keys(restingDockStyle(rest)), ["transition"]);
@@ -253,26 +251,6 @@ test("the bar keeps the colour chosen, whatever the usage: the glow round it sho
     barPaint({ restBarColor: "url(x)", dockTransparency: 1 }, false).fill,
     "rgba(242,242,247,0.24)",
   );
-});
-
-test("a bar wears the notch's glow unless it is off or hidden, breathing faster while an agent works", () => {
-  const config = { ...defaultHUDConfig, glowEnabled: true };
-  const glow = { hidden: false, colors: ["#ff453a", "#3ddc84"], alert: null };
-  const idle = [{ working: 0 }, { working: 0 }];
-  const worn = barGlow("bar", config, glow, idle)!;
-  assert.deepEqual(worn.colors, ["#ff453a", "#3ddc84"]);
-  assert.equal(worn.active, false);
-  assert.equal(
-    barGlow("bar", config, glow, [{ working: 0 }, { working: 2 }])!.active,
-    true,
-  );
-  assert.equal(barGlow("logos", config, glow, idle), null);
-  assert.equal(barGlow(null, config, glow, idle), null);
-  assert.equal(
-    barGlow("bar", { ...config, glowEnabled: false }, glow, idle),
-    null,
-  );
-  assert.equal(barGlow("bar", config, { ...glow, hidden: true }, idle), null);
 });
 
 test("a card or Simple panel outlines its body inside its frame, so the body is measured that much narrower", async () => {
