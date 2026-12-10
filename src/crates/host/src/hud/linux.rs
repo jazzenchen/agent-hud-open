@@ -8,7 +8,6 @@
 pub(super) use super::generic::{measure_screens, panel_builder, screen, set_drag_cursor, shown};
 use super::{InteractiveRegion, LogicalRect, Point, Rect};
 use gtk::{cairo, prelude::*};
-use gtk_layer_shell::{self as layer, LayerShell};
 use std::{
     collections::HashMap,
     sync::{
@@ -17,8 +16,11 @@ use std::{
     },
     time::Duration,
 };
+#[path = "linux/layer_shell.rs"]
+mod layer;
 #[path = "linux/pointer.rs"]
 mod pointer;
+use layer::LayerShell;
 use pointer::track_pointer;
 pub(super) use pointer::{global_pointer, left_mouse_down, pointer_keys};
 

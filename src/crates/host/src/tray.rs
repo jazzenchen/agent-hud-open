@@ -33,7 +33,6 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
     let menu = make_menu(app.handle(), &initial)?;
     TrayIconBuilder::with_id("main")
         .icon(status_icon(&initial))
-        .icon_as_template(false)
         .title(" —")
         .tooltip("Agent HUD · highest usage")
         .menu(&menu)
@@ -83,7 +82,7 @@ pub(crate) fn apply(app: &tauri::AppHandle, state: Presentation) -> Result<(), S
             )
         },
     );
-    tray.set_icon_with_as_template(Some(status_icon(&state)), false)
+    tray.set_icon(Some(status_icon(&state)))
         .map_err(|e| e.to_string())?;
     tray.set_title(Some(format!(" {value}")))
         .map_err(|e| e.to_string())?;

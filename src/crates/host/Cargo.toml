@@ -11,7 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-tauri = { version = "=2.12.4", features = ["tray-icon"] }
+tauri = { version = "=2.13.0", features = ["tray-icon"] }
 serde_json.workspace = true
 chrono.workspace = true
 base64.workspace = true
@@ -25,7 +25,7 @@ agent-hud-share.workspace = true
 agent-hud-hud.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-tao = { version = "=0.37.1", default-features = false, features = ["rwh_06"] }
+tao = { version = "=0.38.0", default-features = false, features = ["rwh_06"] }
 objc2.workspace = true
 block2 = "0.6"
 dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
@@ -46,11 +46,10 @@ default-features = false
 features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
-webkit2gtk = "=2.0.2"
-gtk = "=0.18.2"
-gtk-layer-shell = { version = "=0.8.2", features = ["v0_6"] }
-gio = "=0.18.4"
-cairo-rs = { version = "=0.18.5", features = ["png"] }
+webkit2gtk = "=3.1.0"
+gtk = "=0.19.0"
+gio = "=0.22.0"
+cairo-rs = { version = "=0.22.0", features = ["png"] }
 
 [dev-dependencies]
 tempfile.workspace = true
