@@ -2,7 +2,7 @@
 //! whose Windows launch is unsupported is refused instead of getting a POSIX
 //! command there.
 use super::configuration::{configuration, patch_configuration};
-use super::{hooks_of, Launch};
+use super::{hooks_of, Launch, Layout};
 use serde_json::{json, Value};
 
 /// Render one handler using the client's Windows launch contract. Both public
@@ -27,6 +27,9 @@ pub fn windows_hook_handler(source: &str, flag: &str, executable: &str) -> Resul
         })),
         Some(Launch::CommandArgs) => Ok(json!({
             "type": "command", "command": executable, "args": [flag, source]
+        })),
+        Some(Launch::Process) => Ok(json!({
+            "type": "process", "command": executable, "args": [flag, source]
         })),
         Some(Launch::ExecArgs) => Ok(json!({"exec": executable, "args": [flag, source]})),
         Some(Launch::PowerShell) => Ok(json!({
@@ -54,15 +57,13 @@ pub fn patch_configuration_for_windows(
     // A client launched with `exec` lists its handlers under the event; the
     // others group them.
     let exec = matches!(launch, Some(Launch::ExecArgs));
+    let nested = matches!(hooks.layout, Layout::NestedGroups);
     let mut current = current.clone();
-    // Reduce only our exact exec+args handlers to the same owned-command model
-    // used for install/update/uninstall. Foreign exec handlers stay untouched.
+    // Reduce only our exact argument-list handlers (`exec` or `command` with
+    // our flag and client) to the same owned-command model used for
+    // install/update/uninstall. Foreign ones stay untouched.
     for event in &description.events {
-        if let Some(groups) = current
-            .get_mut("hooks")
-            .and_then(|h| h.get_mut(event))
-            .and_then(Value::as_array_mut)
-        {
+        if let Some(groups) = event_groups(&mut current, nested, event) {
             if exec {
                 for handler in groups {
                     normalize(handler, source, flag, "bash");
@@ -86,11 +87,7 @@ pub fn patch_configuration_for_windows(
     };
     let windows_handler = windows_hook_handler(source, flag, executable)?;
     for event in &description.events {
-        if let Some(groups) = updated
-            .get_mut("hooks")
-            .and_then(|h| h.get_mut(event))
-            .and_then(Value::as_array_mut)
-        {
+        if let Some(groups) = event_groups(&mut updated, nested, event) {
             if exec {
                 for handler in groups {
                     if handler["bash"].as_str() == marker.as_deref() {
@@ -120,6 +117,17 @@ pub fn patch_configuration_for_windows(
     }
     Ok(updated)
 }
+/// The groups an event lists in a settings file: under `hooks.events` for a
+/// client with a nested layout (ZCode), under `hooks` for the others.
+fn event_groups<'a>(root: &'a mut Value, nested: bool, event: &str) -> Option<&'a mut Vec<Value>> {
+    let hooks = root.get_mut("hooks")?;
+    let events = if nested {
+        hooks.get_mut("events")?
+    } else {
+        hooks
+    };
+    events.get_mut(event).and_then(Value::as_array_mut)
+}
 fn normalize(handler: &mut Value, source: &str, flag: &str, key: &str) {
     if handler["args"] != json!([flag, source]) {
         return;
@@ -136,6 +144,12 @@ fn normalize(handler: &mut Value, source: &str, flag: &str, key: &str) {
     };
     fields.remove("exec");
     fields.remove("args");
+    // An argument-list handler keeps its own runner only until the owned
+    // command replaces it; a `process` one would otherwise carry a shell
+    // command it cannot start.
+    if fields.get("type").and_then(Value::as_str) == Some("process") {
+        fields.insert("type".into(), json!("command"));
+    }
     fields.insert(key.into(), json!(format!("'{path}' {flag} {source}")));
 }
 fn powershell(executable: &str, flag: &str, source: &str) -> String {
@@ -200,5 +214,21 @@ mod tests {
         );
         assert!(workbuddy.get("commandWindows").is_none());
         assert!(workbuddy.get("args").is_none());
+    }
+
+    /// ZCode starts a `process` handler from its argument list, with no shell
+    /// to quote for: a path with an apostrophe in it goes in as it is.
+    #[test]
+    fn a_process_client_launches_from_its_arguments_on_windows() {
+        let executable = r"C:\Users\O'Brien\Agent HUD.exe";
+        let zcode = windows_hook_handler("zcode", "--permission-hook", executable).unwrap();
+        assert_eq!(
+            zcode,
+            json!({
+                "type": "process",
+                "command": executable,
+                "args": ["--permission-hook", "zcode"],
+            })
+        );
     }
 }

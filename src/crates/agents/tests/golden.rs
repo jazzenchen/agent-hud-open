@@ -373,7 +373,10 @@ impl Pair {
     /// Whether this client has a Windows launch contract, so a Windows
     /// install can succeed and every Windows scenario says something.
     fn windows_capable(&self) -> bool {
-        matches!(self.source.as_str(), "claude" | "codex" | "copilot")
+        matches!(
+            self.source.as_str(),
+            "claude" | "codex" | "copilot" | "zcode"
+        )
     }
 }
 
@@ -1116,9 +1119,24 @@ fn windows_scenarios(pair: &Pair) -> Vec<(String, Value)> {
     let flag = pair.flag;
     let source = pair.source.as_str();
     let posix = command(WINDOWS_OLD_EXE, flag, source);
+    let nested = matches!(pair.layout(), Layout::Nested);
     let wrap = |handlers: Value| -> Value {
         if copilot {
             json!({"version": 1, "hooks": object([(pair.first(), handlers)])})
+        } else if nested {
+            // ZCode keeps every event under `hooks.events`, beside `enabled`,
+            // and a permission group carries no matcher.
+            json!({"hooks": {
+                "enabled": true,
+                "events": object(pair.events.iter().map(|event| {
+                    let group = if flag == "--permission-hook" {
+                        json!({"hooks": handlers.clone()})
+                    } else {
+                        json!({"matcher": "", "hooks": handlers.clone()})
+                    };
+                    (event.clone(), json!([group]))
+                })),
+            }})
         } else {
             json!({"hooks": object(pair.events.iter().map(|event| {
                 (event.clone(), json!([{"matcher": "", "hooks": handlers.clone()}]))
@@ -1212,6 +1230,15 @@ fn windows_scenarios(pair: &Pair) -> Vec<(String, Value)> {
                     null,
                     {"type": "command", "exec": WINDOWS_OLD_EXE, "args": [flag, source]},
                 ]))
+            } else if nested {
+                json!({"hooks": {"enabled": true, "events": object(pair.events.iter().map(|event| {
+                    (event.clone(), json!([
+                        "text",
+                        {"matcher": "Bash"},
+                        {"hooks": "not-a-list"},
+                        {"matcher": "", "hooks": [{"type": "command", "command": WINDOWS_OLD_EXE, "args": [flag, source]}]},
+                    ]))
+                }))}})
             } else {
                 json!({"hooks": object(pair.events.iter().map(|event| {
                     (event.clone(), json!([
@@ -1225,6 +1252,14 @@ fn windows_scenarios(pair: &Pair) -> Vec<(String, Value)> {
         ),
         ("root-array".into(), json!([])),
     ];
+    if source == "zcode" {
+        // A handler ZCode already started from its argument list: installing
+        // again must replace it, not add a second one beside it.
+        list.push((
+            "owned-process".into(),
+            wrap(json!([{"type": "process", "command": WINDOWS_OLD_EXE, "args": [flag, source], "timeoutMs": 60000}])),
+        ));
+    }
     if source == "claude" && flag == "--compaction-hook" {
         list.push((
             "legacy-session-origin".into(),
