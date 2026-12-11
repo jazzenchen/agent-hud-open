@@ -495,6 +495,8 @@ mod wake {
         clients.stop();
 
         let started = |state: &str| StartReceipt {
+            code: None,
+            words: None,
             provider: Provider::Kimi,
             request_id: "r-1".into(),
             session_id: Some(SESSION.into()),

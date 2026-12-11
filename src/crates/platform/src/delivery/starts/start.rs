@@ -153,6 +153,8 @@ impl SessionStarts {
             None
         };
         let mut receipt = StartReceipt {
+            code: None,
+            words: None,
             provider: request.provider,
             request_id: request.request_id.clone(),
             session_id: None,
@@ -256,6 +258,10 @@ impl SessionStarts {
                         "rejected"
                     }
                     .into();
+                receipt.code = self
+                    .refusal_code(request.provider, &error)
+                    .map(str::to_owned);
+                receipt.words = Some(super::consent::failure_words(&error));
                 receipt.reason = Some(error.to_string());
                 if created && receipt.state == "rejected" {
                     let _ = fs::remove_dir(&folder);

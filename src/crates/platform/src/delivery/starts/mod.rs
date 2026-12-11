@@ -43,7 +43,7 @@ use commands::client_environment;
 pub(super) use commands::environment;
 #[cfg(test)]
 use commands::own_program;
-pub use consent::{refusal_code, BYPASS_UNCONSENTED};
+pub use consent::{failure_words, refusal_code, BYPASS_UNCONSENTED};
 pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;

@@ -67,6 +67,8 @@ impl SessionStarts {
             let state = read_json(&job_state(&self.config.claude_config, job));
             if let Some(id) = state["sessionId"].as_str().filter(|id| valid_uuid(id)) {
                 return Ok(StartReceipt {
+                    code: None,
+                    words: None,
                     provider: Provider::Claude,
                     request_id: request.request_id.clone(),
                     session_id: Some(id.into()),
@@ -140,6 +142,8 @@ impl SessionStarts {
             )
         })();
         Ok(StartReceipt {
+            code: None,
+            words: None,
             provider: Provider::Codex,
             request_id: request.request_id.clone(),
             session_id: Some(id.clone()),
@@ -235,6 +239,8 @@ impl SessionStarts {
                             .map(str::to_owned)
                     });
                 Ok(StartReceipt {
+                    code: None,
+                    words: None,
                     provider: Provider::Antigravity,
                     request_id: request.request_id.clone(),
                     session_id: id.clone(),

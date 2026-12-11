@@ -110,3 +110,18 @@ fn a_client_that_can_start_is_not_listed_as_unstarted() {
         .iter()
         .all(|each| each.provider != Provider::Claude));
 }
+
+#[test]
+fn a_bypass_start_claude_code_refuses_for_want_of_consent_says_so() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    starts.update_offers(&fixture.sessions());
+    let mut request = fixture.request();
+    request.permission = Some("bypassPermissions".into());
+    // A refused start is a receipt, kept for its request identity: its code
+    // and words say why, without the failure's kind.
+    let receipt = starts.start(request).unwrap();
+    assert_eq!(receipt.state, "rejected");
+    assert_eq!(receipt.code.as_deref(), Some("bypassUnconsented"));
+    assert_eq!(receipt.words.as_deref(), Some(BYPASS_UNCONSENTED));
+}

@@ -156,4 +156,12 @@ pub struct StartReceipt {
     /// named one (`StartRequest::permission`, the client's default filled in).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub permission: Option<String>,
+    /// For a start that was refused: the code a phone or page words it by,
+    /// where Agent HUD knows one (`SessionStarts::refusal_code`)…
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// …and what the client or Agent HUD said of it, as they said it
+    /// (`reason` keeps the failure's kind too).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
 }

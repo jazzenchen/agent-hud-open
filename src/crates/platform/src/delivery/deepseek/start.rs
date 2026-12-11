@@ -80,6 +80,8 @@ impl DeepSeekChannel {
             }
         }
         let receipt = |session: Option<String>, state: &str, reason: Option<String>| StartReceipt {
+            code: None,
+            words: None,
             provider: Provider::DeepSeek,
             request_id: request.request_id.clone(),
             session_id: session.map(|session| format!("deepseek:{session}")),

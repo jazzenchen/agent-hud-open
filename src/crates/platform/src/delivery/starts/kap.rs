@@ -47,6 +47,8 @@ impl SessionStarts {
                 KapError::Uncertain(_) => Failure::AcceptanceUncertain,
             })?;
         Ok(StartReceipt {
+            code: None,
+            words: None,
             provider: request.provider,
             request_id: request.request_id.clone(),
             session_id: Some(session),

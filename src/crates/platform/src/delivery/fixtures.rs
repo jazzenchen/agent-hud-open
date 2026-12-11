@@ -110,6 +110,26 @@ impl ProcessRunner for FakeClaude {
             Some("--permission-mode") => &plan.arguments[2.min(plan.arguments.len())..],
             _ => &plan.arguments[..],
         };
+        // As Claude Code 2.1.341 refuses a background job in Bypass
+        // permissions before the person accepted its warning once.
+        let consented = fs::read(self.claude_config.join("settings.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .is_some_and(|settings| settings["skipDangerousModePermissionPrompt"] == true);
+        if !consented
+            && plan.arguments.iter().any(|argument| argument == "--bg")
+            && plan
+                .arguments
+                .iter()
+                .any(|argument| argument == "bypassPermissions")
+        {
+            return Ok(ProcessOutput {
+                code: Some(1),
+                stdout: Vec::new(),
+                stderr: b"--bg with bypassPermissions requires accepting the disclaimer first. Run `claude --dangerously-skip-permissions` once interactively.\n".to_vec(),
+                timed_out: false,
+            });
+        }
         match arguments.first().map(String::as_str) {
             Some("--bg") => {
                 self.set_turn("working", Some("busy"));

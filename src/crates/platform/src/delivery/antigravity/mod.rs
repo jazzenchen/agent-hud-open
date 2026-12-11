@@ -168,6 +168,8 @@ fn start_on(
         ),
     );
     Ok(StartReceipt {
+        code: None,
+        words: None,
         provider: Provider::Antigravity,
         request_id: request.request_id.clone(),
         session_id: Some(id),
