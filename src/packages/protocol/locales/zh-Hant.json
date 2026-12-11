@@ -1863,5 +1863,14 @@
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces 只接受一個列表，最多 20 個你傳給這個工作階段的訊息 id，所以沒有傳送。",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces 裡的 {{id}} 不是你傳給這個工作階段的訊息，所以沒有傳送。",
   "Its sender replaced it with {{id}}, so it was not delivered.": "傳送方已用 {{id}} 取代了它，所以沒有送達。",
-  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "這台電腦上開不了新的 {{client}} 工作階段：沒有安裝它的命令列。在終端機執行 `{{install}}` 安裝後再試。"
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "這台電腦上開不了新的 {{client}} 工作階段：沒有安裝它的命令列。在終端機執行 `{{install}}` 安裝後再試。",
+  "Take over": "接管",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD 暫時還不能接管 Antigravity 的對話。",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code 正在終端機裡開著這個工作階段。先在那裡結束，再接管。",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Claude 應用程式正開著這個工作階段。它閒置 5 分鐘後會自動放開，之後就可以接管。",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "一個 Claude Code 背景工作階段佔著它。先用 claude stop 停掉，再接管。",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex 正在終端機裡開著這個工作階段。先在那裡結束 codex，再接管。",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 應用程式會一直佔著這個工作階段，直到 3 小時沒人看它，或你結束應用程式。之後就可以接管。",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity 正開著這個對話。結束 Antigravity，並確認沒有對話在執行，再接管。",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 沒能接管這個工作階段。先在另一個程式裡關掉它，再試一次。"
 }

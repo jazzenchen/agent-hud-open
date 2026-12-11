@@ -1897,5 +1897,14 @@
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces admite una lista de como máximo 20 ids de mensajes que enviaste a esta sesión, así que no se envió nada.",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces indica {{id}}, que no es un mensaje que enviaras a esta sesión, así que no se envió nada.",
   "Its sender replaced it with {{id}}, so it was not delivered.": "Su remitente lo sustituyó por {{id}}, así que no se entregó.",
-  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "Agent HUD no puede iniciar una sesión de {{client}} en este equipo: su línea de comandos no está instalada. Instálala en una terminal con `{{install}}` y vuelve a intentarlo."
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "Agent HUD no puede iniciar una sesión de {{client}} en este equipo: su línea de comandos no está instalada. Instálala en una terminal con `{{install}}` y vuelve a intentarlo.",
+  "Take over": "Tomar el control",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD aún no puede tomar el control de conversaciones de Antigravity.",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code tiene esta sesión abierta en una terminal. Ciérrala allí y luego toma el control.",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "La app de Claude tiene esta sesión abierta. La suelta sola tras 5 minutos sin actividad; luego puedes tomar el control.",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Una sesión en segundo plano de Claude Code la tiene. Detenla con claude stop y luego toma el control.",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex tiene esta sesión abierta en una terminal. Cierra codex allí y luego toma el control.",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "La app de Codex conserva esta sesión hasta que pasan 3 horas sin verla o hasta que cierras la app. Luego puedes tomar el control.",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity tiene esta conversación abierta. Cierra Antigravity, sin ninguna conversación en curso, y luego toma el control.",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD no pudo tomar el control de esta sesión. Ciérrala en el otro programa e inténtalo de nuevo."
 }

@@ -1863,5 +1863,14 @@
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces에는 이 세션에 보낸 메시지 ID를 최대 20개까지 목록으로 넣어야 합니다. 아무것도 보내지 않았습니다.",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces에 있는 {{id}}은(는) 이 세션에 보낸 메시지가 아닙니다. 아무것도 보내지 않았습니다.",
   "Its sender replaced it with {{id}}, so it was not delivered.": "보낸 쪽이 {{id}}(으)로 바꿔서 전달되지 않았습니다.",
-  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "이 컴퓨터에서 새 {{client}} 세션을 시작할 수 없습니다. 명령줄 도구가 설치되어 있지 않습니다. 터미널에서 `{{install}}`로 설치한 뒤 다시 시도하세요."
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "이 컴퓨터에서 새 {{client}} 세션을 시작할 수 없습니다. 명령줄 도구가 설치되어 있지 않습니다. 터미널에서 `{{install}}`로 설치한 뒤 다시 시도하세요.",
+  "Take over": "인계받기",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD는 아직 Antigravity 대화를 인계받을 수 없습니다.",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code가 터미널에서 이 세션을 열고 있습니다. 거기서 종료한 뒤 인계받으세요.",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Claude 앱이 이 세션을 열고 있습니다. 5분 동안 유휴 상태면 스스로 놓아주니, 그 뒤에 인계받을 수 있습니다.",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Claude Code 백그라운드 세션이 사용 중입니다. claude stop으로 멈춘 뒤 인계받으세요.",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex가 터미널에서 이 세션을 열고 있습니다. 거기서 codex를 종료한 뒤 인계받으세요.",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 앱은 3시간 동안 보지 않거나 앱을 종료할 때까지 이 세션을 잡고 있습니다. 그 뒤에 인계받을 수 있습니다.",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity가 이 대화를 열고 있습니다. 진행 중인 대화가 없는 상태에서 Antigravity를 종료한 뒤 인계받으세요.",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD가 이 세션을 인계받지 못했습니다. 다른 프로그램에서 닫은 뒤 다시 시도하세요."
 }

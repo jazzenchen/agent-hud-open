@@ -1863,5 +1863,14 @@
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces 只接受一个列表，最多 20 个你发给这个会话的消息 id，所以没有发送。",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces 里的 {{id}} 不是你发给这个会话的消息，所以没有发送。",
   "Its sender replaced it with {{id}}, so it was not delivered.": "发送方已用 {{id}} 替换了它，所以没有送达。",
-  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "这台电脑上开不了新的 {{client}} 会话：没装它的命令行。在终端里运行 `{{install}}` 安装后再试。"
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "这台电脑上开不了新的 {{client}} 会话：没装它的命令行。在终端里运行 `{{install}}` 安装后再试。",
+  "Take over": "接管",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD 暂时还不能接管 Antigravity 的对话。",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code 正在终端里开着这个会话。先在那里退出，再接管。",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Claude 应用正开着这个会话。它空闲 5 分钟后会自动放开，之后就可以接管。",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "一个 Claude Code 后台会话占着它。先用 claude stop 停掉，再接管。",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex 正在终端里开着这个会话。先在那里退出 codex，再接管。",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 应用会一直占着这个会话，直到 3 小时没人看它，或者你退出应用。之后就可以接管。",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity 正开着这个对话。退出 Antigravity，并确认没有对话在运行，再接管。",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 没能接管这个会话。先在另一个程序里关掉它，再试一次。"
 }

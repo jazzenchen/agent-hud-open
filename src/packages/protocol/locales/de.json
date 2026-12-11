@@ -1897,5 +1897,14 @@
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces nimmt eine Liste von höchstens 20 Nachrichten-IDs, die du an diese Sitzung gesendet hast; daher wurde nichts gesendet.",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces nennt {{id}}, aber das ist keine Nachricht, die du an diese Sitzung gesendet hast; daher wurde nichts gesendet.",
   "Its sender replaced it with {{id}}, so it was not delivered.": "Der Absender hat sie durch {{id}} ersetzt, daher wurde sie nicht zugestellt.",
-  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "Agent HUD kann auf diesem Computer keine neue {{client}}-Sitzung starten: Die Kommandozeile ist nicht installiert. Installieren Sie sie im Terminal mit `{{install}}` und versuchen Sie es dann erneut."
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "Agent HUD kann auf diesem Computer keine neue {{client}}-Sitzung starten: Die Kommandozeile ist nicht installiert. Installieren Sie sie im Terminal mit `{{install}}` und versuchen Sie es dann erneut.",
+  "Take over": "Übernehmen",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD kann Antigravity-Gespräche noch nicht übernehmen.",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code hat diese Sitzung in einem Terminal offen. Beenden Sie sie dort und übernehmen Sie sie dann.",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Die Claude-App hat diese Sitzung offen. Sie gibt sie nach 5 Minuten ohne Aktivität selbst frei; dann können Sie sie übernehmen.",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Eine Claude-Code-Hintergrundsitzung hat sie. Stoppen Sie sie mit claude stop und übernehmen Sie sie dann.",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex hat diese Sitzung in einem Terminal offen. Beenden Sie codex dort und übernehmen Sie sie dann.",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Die Codex-App behält diese Sitzung, bis sie 3 Stunden nicht angesehen wurde oder Sie die App beenden. Dann können Sie sie übernehmen.",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity hat dieses Gespräch offen. Beenden Sie Antigravity, ohne dass ein Gespräch läuft, und übernehmen Sie es dann.",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD konnte diese Sitzung nicht übernehmen. Schließen Sie sie im anderen Programm und versuchen Sie es erneut."
 }

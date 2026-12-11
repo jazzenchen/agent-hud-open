@@ -1863,5 +1863,14 @@
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces には、このセッションに送ったメッセージの ID を最大 20 個までリストで渡します。何も送信されていません。",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces の {{id}} は、このセッションに送ったメッセージではありません。何も送信されていません。",
   "Its sender replaced it with {{id}}, so it was not delivered.": "送信者が {{id}} に置き換えたため、配信されませんでした。",
-  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "このコンピュータでは新しい {{client}} セッションを始められません：コマンドラインがインストールされていません。ターミナルで `{{install}}` を実行してインストールしてから、もう一度お試しください。"
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "このコンピュータでは新しい {{client}} セッションを始められません：コマンドラインがインストールされていません。ターミナルで `{{install}}` を実行してインストールしてから、もう一度お試しください。",
+  "Take over": "引き継ぐ",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD はまだ Antigravity の会話を引き継げません。",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code がターミナルでこのセッションを開いています。そこで終了してから引き継いでください。",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Claude アプリがこのセッションを開いています。5 分間操作がなければ自動で手放すので、その後に引き継げます。",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Claude Code のバックグラウンドセッションが使っています。claude stop で止めてから引き継いでください。",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex がターミナルでこのセッションを開いています。そこで codex を終了してから引き継いでください。",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex アプリは 3 時間表示されないか、アプリを終了するまでこのセッションを保持します。その後に引き継げます。",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity がこの会話を開いています。実行中の会話がない状態で Antigravity を終了してから引き継いでください。",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD はこのセッションを引き継げませんでした。別のプログラムで閉じてから、もう一度お試しください。"
 }
