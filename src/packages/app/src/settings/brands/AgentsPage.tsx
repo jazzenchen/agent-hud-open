@@ -133,7 +133,7 @@ export function AgentsPage({
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <Section>
-        <Row title={approval}>
+        <Row anchor="approvals" title={approval}>
           <Segments
             label={approval}
             value={settings.autoApprove === true ? "auto" : "ask"}

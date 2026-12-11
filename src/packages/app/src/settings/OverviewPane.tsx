@@ -1,5 +1,5 @@
 /* Settings → Overview, the page Settings opens on (owner, 2026-12-12): what
- * needs the person first, then each part in a card that says where it
+ * needs the person first, and only while something does, then each part in a card that says where it
  * stands and leads to its page: the agents, the HUD. A product adds cards of
  * its own at the page's foot (Remote, in the private app: `joins:
  * "overview"`). */
@@ -52,17 +52,15 @@ export function OverviewPane({
   );
   return (
     <Page>
-      <Section
-        title={
-          problems.length
-            ? t("Needs your attention · {{count}}", { count: problems.length })
-            : t("Needs your attention")
-        }
-      >
-        {found.loading ? (
-          <Row muted title={t("Checking…")} />
-        ) : problems.length ? (
-          problems.map((item) => (
+      {/* Only what needs the person: nothing to say while all is well. */}
+      {problems.length > 0 && (
+        <Section
+          anchor="overview-problems"
+          title={t("Needs your attention · {{count}}", {
+            count: problems.length,
+          })}
+        >
+          {problems.map((item) => (
             <Row
               key={item.id}
               icon={dot("orange")}
@@ -75,16 +73,17 @@ export function OverviewPane({
                 </SmallButton>
               )}
             </Row>
-          ))
-        ) : (
-          <Row icon={dot("green")} title={t("Everything is working.")} />
-        )}
-      </Section>
+          ))}
+        </Section>
+      )}
       <Section
+        anchor="overview-agents"
         title={t("Agents · {{count}} ready", { count: ready.length })}
         action={
           open && (
-            <LinkButton onClick={go("agents")!}>{t("Agent settings")}</LinkButton>
+            <LinkButton onClick={go("agents")!}>
+              {t("Agent settings")}
+            </LinkButton>
           )
         }
       >
