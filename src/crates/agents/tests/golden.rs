@@ -1658,6 +1658,17 @@ fn claude_tool_payloads() -> Vec<(&'static str, Value)> {
             ),
         ),
         (
+            "question-option-previews",
+            tool_payload(
+                "AskUserQuestion",
+                json!({"questions": [{"question": "Which layout?", "header": "Layout", "options": [
+                    {"label": "Sidebar", "description": "Menu on the left", "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"},
+                    {"label": "Tabs", "description": "Menu on top", "preview": "   \n"},
+                    {"label": "None", "preview": 3}
+                ], "multiSelect": false}]}),
+            ),
+        ),
+        (
             "question-with-stale-answers",
             tool_payload(
                 "AskUserQuestion",
