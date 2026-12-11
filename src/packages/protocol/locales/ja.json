@@ -1855,5 +1855,6 @@
   "Desktop app": "デスクトップアプリ",
   "An agent's accounts and windows are on its own page under Agents.": "エージェントのアカウントと使用枠は、「エージェント」のエージェントごとのページで設定します。",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "過去 30 日間に使ったモデル。価格は 100 万トークンあたり。価格未設定のモデルは費用の見積もりに含まれないだけです。",
-  "{{count}} priced_other": "価格設定済み {{count, number}} 件"
+  "{{count}} priced_other": "価格設定済み {{count, number}} 件",
+  "Remote": "リモート"
 }

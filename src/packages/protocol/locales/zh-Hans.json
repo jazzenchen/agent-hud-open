@@ -1855,5 +1855,6 @@
   "Desktop app": "桌面版",
   "An agent's accounts and windows are on its own page under Agents.": "各智能体的账户和额度窗口，在「智能体」中它自己的页面里设置。",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "过去 30 天用过的模型，价格按每百万 token 计。未计价的模型只是不计入费用估算。",
-  "{{count}} priced_other": "已计价 {{count, number}} 个"
+  "{{count}} priced_other": "已计价 {{count, number}} 个",
+  "Remote": "远程"
 }

@@ -31,7 +31,9 @@ export function groupTitle(group: PageGroup, t: Translate): string | null {
     ? t("Agents")
     : group === "display"
       ? t("HUD display")
-      : null;
+      : group === "devices"
+        ? t("Remote")
+        : null;
 }
 const builtInPages = (
   t: Translate,

@@ -1890,5 +1890,6 @@
   "An agent's accounts and windows are on its own page under Agents.": "Las cuentas y ventanas de un agente están en su propia página, en Agentes.",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "Modelos usados en los últimos 30 días, por millón de tokens. Un modelo sin precio solo queda fuera de la estimación de costes.",
   "{{count}} priced_one": "{{count, number}} con precio",
-  "{{count}} priced_other": "{{count, number}} con precio"
+  "{{count}} priced_other": "{{count, number}} con precio",
+  "Remote": "Remoto"
 }

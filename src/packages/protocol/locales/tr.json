@@ -1890,5 +1890,6 @@
   "An agent's accounts and windows are on its own page under Agents.": "Bir ajanın hesapları ve pencereleri, Ajanlar altındaki kendi sayfasındadır.",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "Son 30 günde kullanılan modeller, milyon token başına. Fiyatı olmayan bir model yalnızca maliyet tahmininin dışında kalır.",
   "{{count}} priced_one": "{{count, number}} fiyatlı",
-  "{{count}} priced_other": "{{count, number}} fiyatlı"
+  "{{count}} priced_other": "{{count, number}} fiyatlı",
+  "Remote": "Uzak"
 }

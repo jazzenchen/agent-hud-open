@@ -1855,5 +1855,6 @@
   "Desktop app": "데스크톱 앱",
   "An agent's accounts and windows are on its own page under Agents.": "에이전트의 계정과 사용 한도 창은 '에이전트'의 각 에이전트 페이지에서 설정합니다.",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "지난 30일 동안 사용한 모델, 100만 토큰당 가격. 가격이 없는 모델은 비용 추정에서만 빠집니다.",
-  "{{count}} priced_other": "가격 설정됨 {{count, number}}개"
+  "{{count}} priced_other": "가격 설정됨 {{count, number}}개",
+  "Remote": "원격"
 }
