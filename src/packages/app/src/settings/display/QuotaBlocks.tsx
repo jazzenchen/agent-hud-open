@@ -4,7 +4,6 @@
  * agent's Quota page, which each row opens. */
 import { useState } from "react";
 import type { PanelLayout, Snapshot } from "@agent-hud/protocol";
-import { ChevronRight } from "lucide-react";
 import { Switch } from "@agent-hud/ui/components/switch";
 import type { Translate } from "@agent-hud/ui/format";
 import { AgentLogo } from "../AgentLogo";
@@ -111,7 +110,6 @@ export function QuotaBlocks({
               {openPage && (
                 <LinkButton onClick={() => openPage(`quota/${item.id}`)}>
                   {t("Accounts and windows")}
-                  <ChevronRight size={12} />
                 </LinkButton>
               )}
               <Switch
