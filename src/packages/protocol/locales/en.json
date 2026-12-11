@@ -132,7 +132,7 @@
   "Works with another engine": "Works with another app",
   "Agent HUD uses only this engine. What it cannot do is not done another way.": "Agent HUD sends only through this app. What it cannot do is not done another way.",
   "The engine chosen above is not on this computer.": "The app chosen above is not on this computer.",
-  "Not available through {{route}}. You can choose another engine under Engines on this page.": "Not available through {{route}}. You can choose another app under Sends messages with on this page.",
+  "Not available through {{route}}. You can choose another engine under Engines on this page.": "Not available through {{route}}. You can choose another app under Source on this page.",
   "It would pass messages on more times than agents may (Settings → Messages).": "It would pass messages on more times than agents may (Settings → Agents).",
   "To see its quota, connect the Antigravity CLI in Settings → Quota → Antigravity, or turn on Antigravity's language server in Settings → Messages → Antigravity.": "To see its quota, connect the Antigravity CLI in Settings → Agents → Antigravity, or turn on Antigravity's language server in Settings → Agents → Antigravity.",
   "To see its quota, turn on Antigravity's language server in Settings → Messages → Antigravity.": "To see its quota, turn on Antigravity's language server in Settings → Agents → Antigravity.",

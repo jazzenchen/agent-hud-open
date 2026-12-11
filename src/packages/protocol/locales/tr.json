@@ -1889,7 +1889,6 @@
   "Connected. Works here: {{what}}.": "Bağlı. Burada çalışanlar: {{what}}.",
   "Command line": "Komut satırı",
   "What Agent HUD does with each agent: messages, approvals and quota.": "Agent HUD'un her ajanla yaptıkları: mesajlar, onaylar ve kota.",
-  "Sends messages with": "Mesajları gönderen",
   "Desktop app": "Masaüstü uygulaması",
   "Hide details": "Ayrıntıları gizle",
   "Connected.": "Bağlı.",

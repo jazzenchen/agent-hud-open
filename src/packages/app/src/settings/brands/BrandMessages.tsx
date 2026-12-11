@@ -1,5 +1,6 @@
-/* The messages part of one agent's page under Agents: which of its apps
- * Agent HUD sends through (each found on this computer, with its path),
+/* The messages part of one agent's page under Agents: its Source, which of
+ * its apps Agent HUD sends through (each found on this computer, with its
+ * path),
  * its switches where its vendor does not allow a way by default, and how
  * its approvals are handled. What Agent HUD added to it is ./BrandStatus. */
 import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
@@ -57,7 +58,6 @@ export function BrandMessages({
         <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
       )}
       <Section
-        title={t("Sends messages with")}
         footer={
           choices.length > 0 && choice !== "smart"
             ? // Codex's command line puts a message in Codex's own queue,
@@ -71,10 +71,13 @@ export function BrandMessages({
                 )
             : undefined
         }
-        action={
-          choices.length > 0 && (
+      >
+        {/* Which of its apps messages go through, as the quota's Source
+            row below says where the quota is read from. */}
+        {choices.length > 0 && (
+          <Row title={t("Source")}>
             <Segments
-              label={t("Sends messages with")}
+              label={t("Source")}
               value={choice}
               options={choices.map((one) => [one, choiceName(t, one)])}
               disabled={pending}
@@ -88,9 +91,8 @@ export function BrandMessages({
                 })
               }
             />
-          )
-        }
-      >
+          </Row>
+        )}
         {row.engines.map((engine) => (
           <ClientLine
             key={`${engine.id}:${engine.kind}`}

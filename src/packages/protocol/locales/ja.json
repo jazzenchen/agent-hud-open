@@ -1855,7 +1855,6 @@
   "Connected. Works here: {{what}}.": "接続済み。使えるもの：{{what}}。",
   "Command line": "コマンドライン",
   "What Agent HUD does with each agent: messages, approvals and quota.": "Agent HUD が各エージェントで行うこと：メッセージ、承認、使用上限。",
-  "Sends messages with": "メッセージの送信に使う",
   "Desktop app": "デスクトップアプリ",
   "Hide details": "詳細を隠す",
   "Connected.": "接続済み。",

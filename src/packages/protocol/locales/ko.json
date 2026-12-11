@@ -1855,7 +1855,6 @@
   "Connected. Works here: {{what}}.": "연결됨. 사용 가능: {{what}}.",
   "Command line": "명령줄",
   "What Agent HUD does with each agent: messages, approvals and quota.": "Agent HUD가 각 에이전트에서 하는 일: 메시지, 승인, 사용량 한도.",
-  "Sends messages with": "메시지 전송에 사용",
   "Desktop app": "데스크톱 앱",
   "Hide details": "세부 정보 숨기기",
   "Connected.": "연결됨.",
