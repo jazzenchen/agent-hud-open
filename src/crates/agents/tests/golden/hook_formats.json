@@ -56382,6 +56382,556 @@
       "request": null
     }
   },
+  "request/claude/tool/question-option-previews": {
+    "input": {
+      "extraDecisions": {
+        "answer-all": {
+          "answers": {
+            "Which layout?": {
+              "custom": "Also check the logs",
+              "selected": [
+                "Sidebar"
+              ]
+            }
+          },
+          "kind": "answer"
+        },
+        "answer-custom-not-string": {
+          "answers": {
+            "Which layout?": {
+              "custom": 5
+            }
+          },
+          "kind": "answer"
+        },
+        "answer-custom-only": {
+          "answers": {
+            "Which layout?": {
+              "custom": "Use a feature flag"
+            }
+          },
+          "kind": "answer"
+        },
+        "answer-empty-selection": {
+          "answers": {
+            "Which layout?": {
+              "selected": []
+            }
+          },
+          "kind": "answer"
+        },
+        "answer-first-only": {
+          "answers": {
+            "Which layout?": {
+              "selected": [
+                "Sidebar"
+              ]
+            }
+          },
+          "kind": "answer"
+        },
+        "answer-not-object": {
+          "answers": {
+            "Which layout?": "Postgres"
+          },
+          "kind": "answer"
+        },
+        "answer-null-custom": {
+          "answers": {
+            "Which layout?": {
+              "custom": null,
+              "selected": [
+                "Sidebar"
+              ]
+            }
+          },
+          "kind": "answer"
+        },
+        "answer-selected-not-array": {
+          "answers": {
+            "Which layout?": {
+              "selected": "Postgres"
+            }
+          },
+          "kind": "answer"
+        },
+        "answer-selected-not-strings": {
+          "answers": {
+            "Which layout?": {
+              "selected": [
+                1
+              ]
+            }
+          },
+          "kind": "answer"
+        },
+        "answers-not-object": {
+          "answers": [
+            "Postgres"
+          ],
+          "kind": "answer"
+        }
+      },
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "session_id": "sess-1",
+        "tool_input": {
+          "questions": [
+            {
+              "header": "Layout",
+              "multiSelect": false,
+              "options": [
+                {
+                  "description": "Menu on the left",
+                  "label": "Sidebar",
+                  "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                },
+                {
+                  "description": "Menu on top",
+                  "label": "Tabs",
+                  "preview": "   \n"
+                },
+                {
+                  "label": "None",
+                  "preview": 3
+                }
+              ],
+              "question": "Which layout?"
+            }
+          ]
+        },
+        "tool_name": "AskUserQuestion",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "claude"
+    },
+    "output": {
+      "publicFields": {
+        "kind": "question",
+        "requiresUserReviewer": false,
+        "sessionId": "sess-1",
+        "source": "claude",
+        "turnId": null
+      },
+      "request": {
+        "added": null,
+        "answerInput": {
+          "questions": [
+            {
+              "header": "Layout",
+              "multiSelect": false,
+              "options": [
+                {
+                  "description": "Menu on the left",
+                  "label": "Sidebar",
+                  "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                },
+                {
+                  "description": "Menu on top",
+                  "label": "Tabs",
+                  "preview": "   \n"
+                },
+                {
+                  "label": "None",
+                  "preview": 3
+                }
+              ],
+              "question": "Which layout?"
+            }
+          ]
+        },
+        "cwd": "/Users/me/project",
+        "detail": null,
+        "kind": "question",
+        "path": null,
+        "questions": [
+          {
+            "header": "Layout",
+            "id": null,
+            "multiSelect": false,
+            "options": [
+              {
+                "description": "Menu on the left",
+                "label": "Sidebar",
+                "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘"
+              },
+              {
+                "description": "Menu on top",
+                "label": "Tabs"
+              },
+              {
+                "description": null,
+                "label": "None"
+              }
+            ],
+            "question": "Which layout?"
+          }
+        ],
+        "removed": null,
+        "requiresUserReviewer": false,
+        "sessionId": "sess-1",
+        "source": "claude",
+        "suggestions": [],
+        "summary": "Which layout?",
+        "toolName": "AskUserQuestion",
+        "turnId": null
+      },
+      "responses": {
+        "allow": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "allow"
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "always": null,
+        "always-unoffered-rule": null,
+        "answer-all": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "allow",
+              "updatedInput": {
+                "answers": {
+                  "Which layout?": "Sidebar, Also check the logs"
+                },
+                "questions": [
+                  {
+                    "header": "Layout",
+                    "multiSelect": false,
+                    "options": [
+                      {
+                        "description": "Menu on the left",
+                        "label": "Sidebar",
+                        "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                      },
+                      {
+                        "description": "Menu on top",
+                        "label": "Tabs",
+                        "preview": "   \n"
+                      },
+                      {
+                        "label": "None",
+                        "preview": 3
+                      }
+                    ],
+                    "question": "Which layout?"
+                  }
+                ]
+              }
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "answer-custom-not-string": {
+          "error": "custom must be a string"
+        },
+        "answer-custom-only": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "allow",
+              "updatedInput": {
+                "answers": {
+                  "Which layout?": "Use a feature flag"
+                },
+                "questions": [
+                  {
+                    "header": "Layout",
+                    "multiSelect": false,
+                    "options": [
+                      {
+                        "description": "Menu on the left",
+                        "label": "Sidebar",
+                        "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                      },
+                      {
+                        "description": "Menu on top",
+                        "label": "Tabs",
+                        "preview": "   \n"
+                      },
+                      {
+                        "label": "None",
+                        "preview": 3
+                      }
+                    ],
+                    "question": "Which layout?"
+                  }
+                ]
+              }
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "answer-empty-selection": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "allow",
+              "updatedInput": {
+                "answers": {
+                  "Which layout?": ""
+                },
+                "questions": [
+                  {
+                    "header": "Layout",
+                    "multiSelect": false,
+                    "options": [
+                      {
+                        "description": "Menu on the left",
+                        "label": "Sidebar",
+                        "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                      },
+                      {
+                        "description": "Menu on top",
+                        "label": "Tabs",
+                        "preview": "   \n"
+                      },
+                      {
+                        "label": "None",
+                        "preview": 3
+                      }
+                    ],
+                    "question": "Which layout?"
+                  }
+                ]
+              }
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "answer-first-only": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "allow",
+              "updatedInput": {
+                "answers": {
+                  "Which layout?": "Sidebar"
+                },
+                "questions": [
+                  {
+                    "header": "Layout",
+                    "multiSelect": false,
+                    "options": [
+                      {
+                        "description": "Menu on the left",
+                        "label": "Sidebar",
+                        "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                      },
+                      {
+                        "description": "Menu on top",
+                        "label": "Tabs",
+                        "preview": "   \n"
+                      },
+                      {
+                        "label": "None",
+                        "preview": 3
+                      }
+                    ],
+                    "question": "Which layout?"
+                  }
+                ]
+              }
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "answer-not-object": {
+          "error": "Each answer must contain selected choices and optional custom text"
+        },
+        "answer-null-custom": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "allow",
+              "updatedInput": {
+                "answers": {
+                  "Which layout?": "Sidebar"
+                },
+                "questions": [
+                  {
+                    "header": "Layout",
+                    "multiSelect": false,
+                    "options": [
+                      {
+                        "description": "Menu on the left",
+                        "label": "Sidebar",
+                        "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                      },
+                      {
+                        "description": "Menu on top",
+                        "label": "Tabs",
+                        "preview": "   \n"
+                      },
+                      {
+                        "label": "None",
+                        "preview": 3
+                      }
+                    ],
+                    "question": "Which layout?"
+                  }
+                ]
+              }
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "answer-selected-not-array": {
+          "error": "selected must be an array"
+        },
+        "answer-selected-not-strings": {
+          "error": "selected entries must be strings"
+        },
+        "answer-unknown-question": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "allow",
+              "updatedInput": {
+                "answers": {},
+                "questions": [
+                  {
+                    "header": "Layout",
+                    "multiSelect": false,
+                    "options": [
+                      {
+                        "description": "Menu on the left",
+                        "label": "Sidebar",
+                        "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘\n"
+                      },
+                      {
+                        "description": "Menu on top",
+                        "label": "Tabs",
+                        "preview": "   \n"
+                      },
+                      {
+                        "label": "None",
+                        "preview": 3
+                      }
+                    ],
+                    "question": "Which layout?"
+                  }
+                ]
+              }
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "answer-without-answers": {
+          "error": "answers must be a question-keyed object"
+        },
+        "answers-not-object": {
+          "error": "answers must be a question-keyed object"
+        },
+        "approve-plan": null,
+        "approve-plan-accept-edits": null,
+        "approve-plan-accept-edits-false": null,
+        "approve-plan-accept-edits-not-boolean": null,
+        "decision-not-object": {
+          "error": "Decision kind is required"
+        },
+        "deny": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "deny"
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "deny-blank-message": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "deny"
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "deny-message": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "deny",
+              "message": "The user denied this tool call in Agent HUD. Their reply: Use the staging database instead."
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "deny-message-not-string": {
+          "error": "message must be a string"
+        },
+        "deny-null-message": {
+          "hookSpecificOutput": {
+            "decision": {
+              "behavior": "deny"
+            },
+            "hookEventName": "PermissionRequest"
+          }
+        },
+        "keep-planning": null,
+        "keep-planning-blank-message": null,
+        "keep-planning-message": null,
+        "keep-planning-message-not-string": null,
+        "keep-planning-null-message": null,
+        "kind-not-string": {
+          "error": "Decision kind is required"
+        },
+        "leave": null,
+        "missing-kind": {
+          "error": "Decision kind is required"
+        },
+        "unknown-kind": {
+          "error": "Unsupported decision kind"
+        }
+      },
+      "roundTripStable": true,
+      "view": {
+        "added": null,
+        "allowsAlways": false,
+        "alwaysAllowRule": null,
+        "answersPlan": false,
+        "answersQuestion": true,
+        "createdAt": "2025-10-09T08:53:20+00:00",
+        "cwd": "/Users/me/project",
+        "deniesWithReply": false,
+        "detail": null,
+        "id": "request-1",
+        "input": "",
+        "kind": "question",
+        "path": null,
+        "plan": null,
+        "questions": [
+          {
+            "answerKey": "Which layout?",
+            "header": "Layout",
+            "id": null,
+            "multiSelect": false,
+            "options": [
+              {
+                "description": "Menu on the left",
+                "label": "Sidebar",
+                "preview": "┌────┬──────┐\n│ nav│ body │\n└────┴──────┘"
+              },
+              {
+                "description": "Menu on top",
+                "label": "Tabs"
+              },
+              {
+                "description": null,
+                "label": "None"
+              }
+            ],
+            "question": "Which layout?"
+          }
+        ],
+        "removed": null,
+        "sessionId": "sess-1",
+        "source": "claude",
+        "suggestions": [],
+        "summary": "Which layout?",
+        "title": "Which layout?",
+        "toolName": "AskUserQuestion",
+        "vendor": "Claude Code"
+      },
+      "viewStableAfterRoundTrip": true
+    }
+  },
   "request/claude/tool/question-optional-fields": {
     "input": {
       "extraDecisions": {

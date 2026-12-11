@@ -15,7 +15,13 @@ export interface ApprovalQuestion {
   answerKey: string;
   question: string;
   header: string | null;
-  options: { label: string; description: string | null }[];
+  options: {
+    label: string;
+    description: string | null;
+    /** Claude Code's text shown while this option is focused: a mockup, a
+     * snippet or a list, kept as sent. Absent when the ask has none. */
+    preview?: string | null;
+  }[];
   multiSelect: boolean;
 }
 export interface Approval {
