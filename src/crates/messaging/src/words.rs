@@ -236,6 +236,13 @@ pub fn cannot_start(language: Language, which: &str) -> String {
         &[("client", &started(which))],
     )
 }
+/// The client's command line is not installed here; `install` installs it.
+pub fn not_installed(language: Language, which: &str, install: &str) -> String {
+    fill(
+        &tr_in(language, "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again."),
+        &[("client", &started(which)), ("install", &install)],
+    )
+}
 /// Agent HUD cannot drive the client over ACP now, for `reason`, a sentence
 /// of its own.
 pub fn acp_cannot_start(language: Language, which: &str, reason: &str) -> String {

@@ -87,20 +87,7 @@ impl SessionStarts {
             if check_open(self.access, provider, Use::Starts, asked).is_err() {
                 continue;
             }
-            // Each only where it is installed: Antigravity's app alone will
-            // do while its language server is open, else its command line is
-            // needed, as Pi's and OpenCode's are.
-            let offered = match provider {
-                Provider::DeepSeek => self.starts_deepseek(),
-                Provider::Antigravity if !self.antigravity_service() => self.agy().is_ok(),
-                Provider::Antigravity => self.agy_program().is_some() || self.desktop(provider),
-                Provider::Pi | Provider::OpenCode => self.command(provider).is_some(),
-                _ if self.kap_drives(provider).is_some() => self.starts_over_kap(provider),
-                _ if provider.over_acp() => self.starts_over_acp(provider),
-                Provider::Codex => self.can_start_codex(),
-                _ => self.executable(provider).is_some(),
-            };
-            if !offered {
+            if !self.can_start(provider) {
                 continue;
             }
             let name = provider.as_str();
@@ -163,6 +150,7 @@ impl SessionStarts {
                 .map(|level| OfferedLevel {
                     default: default.as_deref() == Some(level.id.as_str()),
                     never_asks: level.never_asks,
+                    needs_consent: level.needs_consent,
                     id: level.id,
                     name: level.name,
                 })
@@ -180,6 +168,47 @@ impl SessionStarts {
             });
         }
         offers
+    }
+    /// Whether `provider` can start a session here now. Each only where it
+    /// is installed: Antigravity's app alone will do while its language
+    /// server is open, else its command line is needed, as Pi's and
+    /// OpenCode's are.
+    pub(super) fn can_start(&self, provider: Provider) -> bool {
+        match provider {
+            Provider::DeepSeek => self.starts_deepseek(),
+            Provider::Antigravity if !self.antigravity_service() => self.agy().is_ok(),
+            Provider::Antigravity => self.agy_program().is_some() || self.desktop(provider),
+            Provider::Pi | Provider::OpenCode => self.command(provider).is_some(),
+            _ if self.kap_drives(provider).is_some() => self.starts_over_kap(provider),
+            _ if provider.over_acp() => self.starts_over_acp(provider),
+            Provider::Codex => self.can_start_codex(),
+            _ => self.executable(provider).is_some(),
+        }
+    }
+    /// The clients the person uses here that cannot start a session now,
+    /// each with why: one with a session in `sessions` or its desktop app
+    /// installed, whose starts Agent HUD has not closed for `by`, and that
+    /// `offers_by` leaves out because what starts it is missing (Claude
+    /// Code's command line, say, where only the desktop app is installed).
+    /// A phone or page shows them greyed out, so a missing agent says why.
+    pub fn unstarted(&self, sessions: &[Value], by: By) -> Vec<Unstarted> {
+        let asked = Asked { by, agent: None };
+        started()
+            .filter(|&provider| check_open(self.access, provider, Use::Starts, asked).is_ok())
+            .filter(|&provider| {
+                sessions
+                    .iter()
+                    .any(|session| session["source"] == provider.as_str())
+                    || self.desktop(provider)
+            })
+            .filter(|&provider| !self.can_start(provider))
+            .map(Unstarted::missing)
+            .collect()
+    }
+    /// Why `provider` cannot start a session here now, whether or not the
+    /// person uses it; None where it can.
+    pub fn missing(&self, provider: Provider) -> Option<Unstarted> {
+        (!self.can_start(provider)).then(|| Unstarted::missing(provider))
     }
     pub(super) fn recent_folders(&self, recent: impl Iterator<Item = PathBuf>) -> Vec<String> {
         let mut folders = Vec::new();

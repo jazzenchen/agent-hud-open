@@ -1862,5 +1862,6 @@
   "Agent HUD can't put words into a Codex turn in progress, so nothing was sent: it can only be steered or stopped in the program that has the session open. Send it with delivery queue to have it go in once that turn ends.": "Agent HUD는 진행 중인 Codex 턴에 끼어들 수 없어 보내지 않았습니다. 끼어들거나 멈추는 것은 세션을 연 프로그램에서만 할 수 있습니다. delivery queue로 보내면 그 턴이 끝난 뒤 들어갑니다.",
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces에는 이 세션에 보낸 메시지 ID를 최대 20개까지 목록으로 넣어야 합니다. 아무것도 보내지 않았습니다.",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces에 있는 {{id}}은(는) 이 세션에 보낸 메시지가 아닙니다. 아무것도 보내지 않았습니다.",
-  "Its sender replaced it with {{id}}, so it was not delivered.": "보낸 쪽이 {{id}}(으)로 바꿔서 전달되지 않았습니다."
+  "Its sender replaced it with {{id}}, so it was not delivered.": "보낸 쪽이 {{id}}(으)로 바꿔서 전달되지 않았습니다.",
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "이 컴퓨터에서 새 {{client}} 세션을 시작할 수 없습니다. 명령줄 도구가 설치되어 있지 않습니다. 터미널에서 `{{install}}`로 설치한 뒤 다시 시도하세요."
 }

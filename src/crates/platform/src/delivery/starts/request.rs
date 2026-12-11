@@ -63,6 +63,66 @@ pub struct StartOffer {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<OfferedLevel>,
 }
+/// A client the person uses here that cannot start a session now
+/// (`SessionStarts::unstarted`): a phone or page lists it greyed out with why,
+/// beside the offers, which only ever hold clients that can start one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Unstarted {
+    pub provider: Provider,
+    /// Why, as a code a phone or page words itself: `notInstalled`, its
+    /// command line is not installed (or not found); `notReady`, what starts
+    /// it (its app, its plugin host) is not installed or not running.
+    pub reason: String,
+    /// The command that installs what is missing, where there is one to
+    /// type in a terminal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install: Option<String>,
+}
+impl Unstarted {
+    /// Why, in English, for a caller that shows the sentence as it is.
+    pub fn words(&self) -> String {
+        let what = match self.provider {
+            Provider::Claude => "Claude Code's command line is not installed here, and a Claude Code session starts only through it (the copy inside the Claude desktop app has no sign-in of its own)".to_owned(),
+            provider if self.reason == "notInstalled" => format!(
+                "The {} command line is needed to start a session here, and it was not found",
+                provider.as_str()
+            ),
+            provider => format!(
+                "What starts a {} session here is not installed or not running",
+                provider.as_str()
+            ),
+        };
+        match &self.install {
+            Some(install) => format!("{what}. Install it with `{install}`, then try again."),
+            None => format!("{what}."),
+        }
+    }
+    pub(super) fn missing(provider: Provider) -> Self {
+        let command_line = matches!(
+            provider,
+            Provider::Claude
+                | Provider::Codex
+                | Provider::Antigravity
+                | Provider::Pi
+                | Provider::OpenCode
+        );
+        Self {
+            provider,
+            reason: if command_line {
+                "notInstalled"
+            } else {
+                "notReady"
+            }
+            .into(),
+            install: match provider {
+                Provider::Claude => Some(crate::os::CLAUDE_INSTALL.into()),
+                Provider::Codex => Some("npm install -g @openai/codex".into()),
+                _ => None,
+            },
+        }
+    }
+}
 /// One permission level as an offer lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +135,11 @@ pub struct OfferedLevel {
     /// A level that skips every request, never preselected.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub never_asks: bool,
+    /// The client refuses to start in this level until the person accepts
+    /// its warning once in its own terminal interface: Claude Code's Bypass
+    /// permissions (`SessionStarts::open_bypass_consent`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_consent: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

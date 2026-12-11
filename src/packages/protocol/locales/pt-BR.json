@@ -1896,5 +1896,6 @@
   "Agent HUD can't put words into a Codex turn in progress, so nothing was sent: it can only be steered or stopped in the program that has the session open. Send it with delivery queue to have it go in once that turn ends.": "O Agent HUD não consegue inserir palavras num turno do Codex em andamento, então nada foi enviado: ele só pode ser redirecionado ou interrompido no programa que está com a sessão aberta. Envie com delivery queue para que entre quando esse turno terminar.",
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces recebe uma lista de no máximo 20 ids de mensagens que você enviou a esta sessão, então nada foi enviado.",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces indica {{id}}, que não é uma mensagem que você enviou a esta sessão, então nada foi enviado.",
-  "Its sender replaced it with {{id}}, so it was not delivered.": "O remetente a substituiu por {{id}}, então ela não foi entregue."
+  "Its sender replaced it with {{id}}, so it was not delivered.": "O remetente a substituiu por {{id}}, então ela não foi entregue.",
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "O Agent HUD não consegue iniciar uma sessão do {{client}} neste computador: a linha de comando dele não está instalada. Instale-a em um terminal com `{{install}}` e tente de novo."
 }

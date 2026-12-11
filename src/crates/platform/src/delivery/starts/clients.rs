@@ -54,6 +54,9 @@ impl SessionStarts {
                 .map(str::trim)
                 .rfind(|line| !line.is_empty())
                 .map(|line| line.chars().take(400).collect::<String>());
+            if super::consent::wants_consent(&printed) {
+                return Err(Failure::Rejected(super::consent::BYPASS_UNCONSENTED.into()));
+            }
             return Err(Failure::Rejected(match why {
                 Some(why) => format!("Claude Code refused to start a background session: {why}"),
                 None => "Claude Code refused to start a background session".into(),

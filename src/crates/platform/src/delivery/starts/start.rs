@@ -111,10 +111,11 @@ impl SessionStarts {
         let offer = offers
             .iter()
             .find(|offer| offer.provider == request.provider)
-            .ok_or_else(|| {
-                Failure::Unavailable(
+            .ok_or_else(|| match self.missing(request.provider) {
+                Some(missing) => Failure::Unavailable(missing.words()),
+                None => Failure::Unavailable(
                     "This client currently offers no project or independent task".into(),
-                )
+                ),
             })?;
         let independent = request.folder.is_empty();
         let folder = if independent {

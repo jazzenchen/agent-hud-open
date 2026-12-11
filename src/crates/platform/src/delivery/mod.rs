@@ -75,9 +75,11 @@ use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
 pub use slash::SlashCommand;
+pub use starts::refusal_code as start_refusal_code;
 pub use starts::{
     installed_agy, AppChoices, ClaudeMove, ClientChoices, HandoffCheck, KeptRefusal,
     PermissionLevel, SessionStarts, StartApp, StartConfig, StartOffer, StartReceipt, StartRequest,
+    Unstarted, BYPASS_UNCONSENTED,
 };
 use std::{
     collections::HashMap,

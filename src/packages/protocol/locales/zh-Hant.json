@@ -1862,5 +1862,6 @@
   "Agent HUD can't put words into a Codex turn in progress, so nothing was sent: it can only be steered or stopped in the program that has the session open. Send it with delivery queue to have it go in once that turn ends.": "Agent HUD 沒辦法往正在進行的 Codex 一輪裡插話，所以沒有送出：只能在開著這個工作階段的程式裡插話或停止。改用 delivery queue 傳送，等這一輪結束後就會進去。",
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces 只接受一個列表，最多 20 個你傳給這個工作階段的訊息 id，所以沒有傳送。",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces 裡的 {{id}} 不是你傳給這個工作階段的訊息，所以沒有傳送。",
-  "Its sender replaced it with {{id}}, so it was not delivered.": "傳送方已用 {{id}} 取代了它，所以沒有送達。"
+  "Its sender replaced it with {{id}}, so it was not delivered.": "傳送方已用 {{id}} 取代了它，所以沒有送達。",
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "這台電腦上開不了新的 {{client}} 工作階段：沒有安裝它的命令列。在終端機執行 `{{install}}` 安裝後再試。"
 }

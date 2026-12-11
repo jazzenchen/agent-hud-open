@@ -356,3 +356,35 @@ mod tests {
         assert!(!registered_url("open"));
     }
 }
+
+/// What installs Claude Code's command line here, as its own page gives it.
+pub(crate) const CLAUDE_INSTALL: &str = "irm https://claude.ai/install.ps1 | iex";
+
+/// Opens a console window that runs `program` with `arguments` in `folder`,
+/// for the person to answer it there; it stays open when the program ends.
+/// cmd's `start` reads quotes its own way, so the line is written whole.
+pub(crate) fn run_in_terminal(
+    program: &Path,
+    arguments: &[&str],
+    folder: &Path,
+) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let mut line = format!("\"{}\"", program.display());
+    for argument in arguments {
+        line.push(' ');
+        line.push_str(argument);
+    }
+    let mut command = Command::new("cmd.exe");
+    command
+        .raw_arg(format!(
+            "/d /c start \"Claude Code\" /d \"{}\" cmd.exe /k \"{line}\"",
+            folder.display()
+        ))
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    spawn(&mut command)
+        .map(|_| ())
+        .map_err(|_| "No console window could be opened".into())
+}

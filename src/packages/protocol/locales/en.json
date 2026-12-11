@@ -123,5 +123,6 @@
   "Off [glass]": "Off",
   "Match system [glass]": "Match system",
   "Regular [glass]": "Regular",
-  "Clear [glass]": "Clear"
+  "Clear [glass]": "Clear",
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again."
 }

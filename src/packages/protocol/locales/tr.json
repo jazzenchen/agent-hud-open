@@ -1896,5 +1896,6 @@
   "Agent HUD can't put words into a Codex turn in progress, so nothing was sent: it can only be steered or stopped in the program that has the session open. Send it with delivery queue to have it go in once that turn ends.": "Agent HUD süren bir Codex turuna söz ekleyemez, bu yüzden hiçbir şey gönderilmedi: tur yalnızca oturumu açık tutan programda yönlendirilebilir veya durdurulabilir. Tur bitince girmesi için delivery queue ile gönder.",
   "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.": "replaces, bu oturuma gönderdiğin en fazla 20 mesaj kimliğinden oluşan bir liste alır; bu yüzden hiçbir şey gönderilmedi.",
   "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.": "replaces, {{id}} kimliğini gösteriyor; bu, bu oturuma gönderdiğin bir mesaj değil, bu yüzden hiçbir şey gönderilmedi.",
-  "Its sender replaced it with {{id}}, so it was not delivered.": "Göndereni onu {{id}} ile değiştirdi, bu yüzden teslim edilmedi."
+  "Its sender replaced it with {{id}}, so it was not delivered.": "Göndereni onu {{id}} ile değiştirdi, bu yüzden teslim edilmedi.",
+  "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again.": "Agent HUD bu bilgisayarda yeni bir {{client}} oturumu başlatamıyor: komut satırı aracı kurulu değil. Bir terminalde `{{install}}` ile kurun, sonra yeniden deneyin."
 }

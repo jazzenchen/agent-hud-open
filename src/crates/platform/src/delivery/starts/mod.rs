@@ -25,6 +25,7 @@ mod codex_host;
 #[path = "codex_projects_unix.rs"]
 mod codex_host;
 mod commands;
+mod consent;
 mod handoff;
 mod kap;
 mod offers;
@@ -42,11 +43,12 @@ use commands::client_environment;
 pub(super) use commands::environment;
 #[cfg(test)]
 use commands::own_program;
+pub use consent::{refusal_code, BYPASS_UNCONSENTED};
 pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
 pub use offers::KeptRefusal;
-pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest};
+pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest, Unstarted};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

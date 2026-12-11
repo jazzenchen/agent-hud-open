@@ -318,3 +318,30 @@ mod tests {
         assert_eq!(super::appimage(&current, &|_: &str| None), None);
     }
 }
+
+/// What installs Claude Code's command line here, as its own page gives it.
+pub(crate) const CLAUDE_INSTALL: &str = "curl -fsSL https://claude.ai/install.sh | bash";
+
+/// Opens a terminal window that runs `program` with `arguments` in `folder`,
+/// for the person to answer it there: the desktop's own terminal
+/// (`x-terminal-emulator`), else GNOME's or Konsole.
+pub(crate) fn run_in_terminal(
+    program: &Path,
+    arguments: &[&str],
+    folder: &Path,
+) -> Result<(), String> {
+    let script = super::unix::terminal_script(program, arguments, folder, ".sh")?;
+    for (terminal, flag) in [
+        ("x-terminal-emulator", "-e"),
+        ("gnome-terminal", "--"),
+        ("konsole", "-e"),
+    ] {
+        let mut command = Command::new(terminal);
+        command.arg(flag).arg(&script).current_dir(folder);
+        if command.spawn().is_ok() {
+            return Ok(());
+        }
+    }
+    let _ = std::fs::remove_file(&script);
+    Err("No terminal could be opened".into())
+}

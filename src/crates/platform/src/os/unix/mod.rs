@@ -381,3 +381,39 @@ mod shell_tests {
         assert_eq!(shell_reading_in(b"no mark here"), Default::default());
     }
 }
+
+/// A script that runs `program` with `arguments` in `folder` and removes
+/// itself as it starts, readable and runnable only by this user: what a
+/// terminal window is opened on (`run_in_terminal`).
+pub(super) fn terminal_script(
+    program: &Path,
+    arguments: &[&str],
+    folder: &Path,
+    extension: &str,
+) -> Result<PathBuf, String> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let quote = |text: &str| format!("'{}'", text.replace('\'', "'\\''"));
+    let mut line = vec![quote(&program.to_string_lossy())];
+    line.extend(arguments.iter().map(|argument| quote(argument)));
+    let text = format!(
+        "#!/bin/sh\nrm -f \"$0\"\ncd {} || exit 1\nexec {}\n",
+        quote(&folder.to_string_lossy()),
+        line.join(" ")
+    );
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path =
+        std::env::temp_dir().join(format!("agenthud-{}-{at}{extension}", std::process::id()));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o700)
+        .open(&path)
+        .map_err(|_| "The terminal script could not be written".to_owned())?;
+    file.write_all(text.as_bytes())
+        .map_err(|_| "The terminal script could not be written".to_owned())?;
+    Ok(path)
+}
