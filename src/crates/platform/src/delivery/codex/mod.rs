@@ -50,6 +50,18 @@ pub trait CodexTransport: Send + Sync {
         request: &SendRequest,
         timeout: Duration,
     ) -> Result<Receipt>;
+    /// `deliver`, for a thread Agent HUD took over (`SessionStarts::
+    /// take_over`): it runs in Agent HUD's own `codex exec resume`, never
+    /// in the queue, which would wake the desktop app to take it back.
+    fn deliver_own(
+        &self,
+        data: &Path,
+        target: &SessionTarget,
+        request: &SendRequest,
+        timeout: Duration,
+    ) -> Result<Receipt> {
+        self.deliver(data, target, request, timeout)
+    }
 }
 /// The installed clients, reached through the Codex `queue` names; none
 /// where no Codex is installed.
@@ -71,6 +83,21 @@ impl CodexTransport for NativeCodexTransport {
             target,
             request,
             timeout,
+            self.queue.as_ref(),
+        )
+    }
+    fn deliver_own(
+        &self,
+        data: &Path,
+        target: &SessionTarget,
+        request: &SendRequest,
+        _timeout: Duration,
+    ) -> Result<Receipt> {
+        deliver_own(
+            &process::NativeProcessRunner,
+            data,
+            target,
+            request,
             self.queue.as_ref(),
         )
     }
@@ -165,6 +192,45 @@ pub(super) fn way(app: bool, held: bool) -> Way {
 /// not passed over by the command line chosen alone for Codex.
 fn app_here(route: &QueueRoute) -> bool {
     desktop_installed(&route.applications) && super::codex_chosen::pinned() != Some(Kind::Cli)
+}
+
+/// Runs `request` in a `codex exec resume` of Agent HUD's own, for a thread
+/// it took over; refused while another program holds the thread again.
+pub(super) fn deliver_own(
+    runner: &dyn process::ProcessRunner,
+    data: &Path,
+    target: &SessionTarget,
+    request: &SendRequest,
+    queue: Option<&QueueRoute>,
+) -> Result<Receipt> {
+    if let Some(why) = refusal(request) {
+        return Err(why);
+    }
+    let thread = target
+        .thread_id
+        .as_deref()
+        .filter(|thread| valid_uuid(thread))
+        .ok_or_else(|| Failure::InvalidInput("Codex thread identity".into()))?;
+    let route = queue
+        .ok_or_else(|| Failure::Unavailable("No Codex command line to run the message".into()))?;
+    if thread_open(data, thread) {
+        return Err(Failure::Unavailable(
+            "Another program opened the thread again".into(),
+        ));
+    }
+    exec::run_resumed(runner, route, data, thread, &request.text)?;
+    Ok(Receipt {
+        provider: Provider::Codex,
+        session_id: target.session_id.clone(),
+        thread_id: target.thread_id.clone(),
+        request_id: request.request_id.clone(),
+        client_request_id: format!("agent-hud:{}", request.request_id),
+        turn_id: None,
+        owner_client_id: None,
+        state: DeliveryState::Started,
+        at_ms: millis(SystemTime::now()),
+        reason: Some(exec::RUNNING.into()),
+    })
 }
 
 /// Hands `text` to `thread` by [`way`]: queued, and the thread woken in

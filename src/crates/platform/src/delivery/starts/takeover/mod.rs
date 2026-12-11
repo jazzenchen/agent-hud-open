@@ -19,6 +19,7 @@ mod antigravity;
 mod claude;
 mod codex;
 mod record;
+pub(in crate::delivery) use record::noted;
 
 /// The program that has a session open, so the person knows where to close
 /// it before Agent HUD may take it.

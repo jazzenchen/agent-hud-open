@@ -153,6 +153,10 @@ impl LocalClients {
             // Codex's transport is asked only where the brand has a way.
             Provider::Codex => match way {
                 Some(Err(why)) => Err(Failure::Unsupported(why)),
+                // One Agent HUD took over runs in its own Codex.
+                _ if self.taken_over(Provider::Codex, &request.session_id) => self
+                    .codex
+                    .deliver_own(&self.paths.codex_data, &target, &request, self.timeout),
                 _ => self
                     .codex
                     .deliver(&self.paths.codex_data, &target, &request, self.timeout),

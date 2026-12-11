@@ -53,9 +53,11 @@ pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
     })
 }
 
-/// Nothing to start: a free thread runs in Agent HUD's own app-server with
-/// each message. The note says Agent HUD has it, until another program
-/// opens it or the person hands it back.
+/// Nothing to start: each message to a thread Agent HUD took over runs in
+/// its own `codex exec resume` (`CodexTransport::deliver_own`), never the
+/// queue, which would wake the desktop app to take the thread back. The
+/// note says Agent HUD has it, until another program opens it or the
+/// person hands it back.
 pub(super) fn take(starts: &SessionStarts, session: &str) -> Result<()> {
     record::write(&starts.receipts, Provider::Codex, session, None)
 }

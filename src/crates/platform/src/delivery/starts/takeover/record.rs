@@ -45,3 +45,9 @@ pub(super) fn remove(receipts: &Path, provider: Provider, session: &str) {
         let _ = fs::remove_file(path);
     }
 }
+
+/// Whether a takeover note of `session` is kept beside the start receipts
+/// in `starts` (`<receipts>/starts`, where both apps keep them).
+pub(in crate::delivery) fn noted(starts: &Path, provider: Provider, session: &str) -> bool {
+    read(starts, provider, session).is_some()
+}
