@@ -1,14 +1,8 @@
-/* One agent's page under Messages: what needs the person, its engines
- * (each form of it found on this computer, with its path), its switches
- * where its vendor does not allow a way by default, how its approvals are
- * handled, and, to read only, what Agent HUD added to it. */
-import type {
-  BrandRow,
-  LaunchCheck,
-  NativeMethod,
-  Snapshot,
-} from "@agent-hud/protocol";
-import type { ComponentProps } from "react";
+/* The messages part of one agent's page under Agents: which of its apps
+ * Agent HUD sends through (each found on this computer, with its path),
+ * its switches where its vendor does not allow a way by default, and how
+ * its approvals are handled. What Agent HUD added to it is ./BrandStatus. */
+import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
@@ -16,8 +10,7 @@ import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
-import { BrandAbilities, choiceName, SWITCHES } from "./BrandAbilities";
-import { BrandFittings } from "./BrandFittings";
+import { choiceName, SWITCHES } from "./BrandAbilities";
 
 const ALL = "all";
 
@@ -25,16 +18,12 @@ export function BrandMessages({
   t,
   snapshot,
   row,
-  check,
-  fix,
   action,
   reload,
 }: {
   t: Translate;
   snapshot: Snapshot;
   row: BrandRow;
-  check: LaunchCheck | null;
-  fix: ComponentProps<typeof BrandFittings>["fix"];
   action: (
     method: NativeMethod,
     params?: Record<string, unknown>,
@@ -64,13 +53,11 @@ export function BrandMessages({
   return (
     <>
       {error && <Notice tone="error">{error}</Notice>}
-      <BrandAbilities t={t} row={row} />
-      <BrandFittings t={t} row={row} check={check} fix={fix} />
       {row.here && row.acp && !row.acp.ready && (
         <Notice tone="warning">{row.acp.helper ?? row.acp.server}</Notice>
       )}
       <Section
-        title={t("Engines")}
+        title={t("Sends messages with")}
         footer={
           choices.length > 0 && choice !== "smart"
             ? // Codex's command line puts a message in Codex's own queue,
@@ -87,7 +74,7 @@ export function BrandMessages({
         action={
           choices.length > 0 && (
             <Segments
-              label={t("Engines")}
+              label={t("Sends messages with")}
               value={choice}
               options={choices.map((one) => [one, choiceName(t, one)])}
               disabled={pending}

@@ -19,7 +19,7 @@ export const openSettingsSteps: SettingsStep[] = [
   },
   {
     id: "agents-page",
-    page: "messages",
+    page: "agents",
     anchor: "agents-list",
     title: t("Agents"),
     body: t(

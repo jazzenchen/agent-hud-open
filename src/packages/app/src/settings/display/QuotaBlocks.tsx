@@ -66,7 +66,7 @@ export function QuotaBlocks({
       anchor="quota-blocks"
       title={t("Quota in the panel")}
       footer={t(
-        "An agent's accounts and windows are on its own page under Quota.",
+        "An agent's accounts and windows are on its own page under Agents.",
       )}
     >
       {error && <Notice tone="error">{error}</Notice>}
@@ -108,7 +108,7 @@ export function QuotaBlocks({
               title={item.name}
             >
               {openPage && (
-                <LinkButton onClick={() => openPage(`quota/${item.id}`)}>
+                <LinkButton onClick={() => openPage(`agents/${item.id}`)}>
                   {t("Accounts and windows")}
                 </LinkButton>
               )}

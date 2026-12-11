@@ -9,8 +9,7 @@ import { ExperimentalPane } from "./settings/ExperimentalPane";
 import { GeneralPane } from "./settings/GeneralPane";
 import { LocalNetworkPane } from "./settings/LocalNetworkPane";
 import { PricesPane } from "./settings/PricesPane";
-import { MessagesPage } from "./settings/brands/MessagesPage";
-import { QuotaPage } from "./settings/brands/QuotaPage";
+import { AgentsPage } from "./settings/brands/AgentsPage";
 import { RelaysPane } from "./settings/RelaysPane";
 import { UpdatesPane } from "./settings/UpdatesPane";
 import type { SettingsPaneProps } from "./settings/SettingsPrimitives";
@@ -49,23 +48,13 @@ export default function SettingsPane({
   if (page === "general") return <GeneralPane {...settingsProps} />;
   if (page === "prices") return <PricesPane {...settingsProps} />;
   if (page === "relays") return <RelaysPane {...settingsProps} />;
-  if (page === "messages")
+  if (page === "agents")
     return (
-      <MessagesPage
+      <AgentsPage
         key={agent ?? ""}
         open={agent}
         snapshot={settingsProps.snapshot}
         action={settingsProps.action}
-      />
-    );
-  if (page === "quota")
-    return (
-      <QuotaPage
-        key={agent ?? ""}
-        open={agent}
-        snapshot={settingsProps.snapshot}
-        action={settingsProps.action}
-        active={settingsProps.active}
         layout={layout}
         onLayout={onLayout}
       />

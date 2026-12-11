@@ -1,0 +1,97 @@
+// The Agents page's list: one row per agent found, by what Agent HUD does
+// with it — messages and approvals through its engines, and its quota read —
+// with one dot for the worst of the two, its quota in a few words, and a
+// switch where it has engines to turn on or off.
+import type {
+  BrandRow,
+  LaunchCheck,
+  PanelLayout,
+  Snapshot,
+} from "@agent-hud/protocol";
+import type { Translate } from "@agent-hud/ui/format";
+import { quotaItems, type QuotaItem } from "../agents/quota-rows";
+import { summary } from "../agents/QuotaList";
+import type { BrandListItem, Dot } from "./BrandSplit";
+
+/** Whether any of a brand's engines is on. */
+export function brandOn(snapshot: Snapshot, row: BrandRow) {
+  const ids = row.engines.map((engine) => engine.id);
+  const clients = (snapshot.clients ?? []).filter((one) =>
+    ids.includes(one.id),
+  );
+  return clients.length ? clients.some((one) => one.enabled) : true;
+}
+
+/** What is wrong with a brand's fittings, in the one row its page shows:
+ * none where everything is in place. A thing the person turned off or
+ * took out is their choice, not a problem, so the check leaves it out of
+ * `brands`; an older check without `brands` is read by its failures. */
+export function brandProblem(check: LaunchCheck | null, brand: string) {
+  if (check?.brands)
+    return check.brands.find((row) => row.brand === brand) ?? null;
+  return (
+    (check?.rows ?? []).find(
+      (row) => row.brand === brand && row.state === "failed",
+    ) ?? null
+  );
+}
+
+/** Each agent's quota as read, by the brand it belongs to. */
+export function brandQuota(
+  snapshot: Snapshot,
+  layout: PanelLayout,
+  row: BrandRow,
+): QuotaItem | undefined {
+  return quotaItems(snapshot, layout).find((one) => row.quota.includes(one.id));
+}
+
+export function agentItems(
+  t: Translate,
+  snapshot: Snapshot,
+  layout: PanelLayout,
+  rows: BrandRow[],
+  check: LaunchCheck | null,
+): BrandListItem[] {
+  return rows.flatMap((row): BrandListItem[] => {
+    const quota = brandQuota(snapshot, layout, row);
+    const engines = row.engines.length > 0;
+    // Nothing to send to and nothing to read: nothing for this page.
+    if (!engines && row.quota.length === 0) return [];
+    const on = engines ? brandOn(snapshot, row) : true;
+    const fittings = engines && brandProblem(check, row.id) !== null;
+    const ended = quota?.source.accountStatus?.failure === "signedOut";
+    const unreadable =
+      ended || quota?.unread === "signedOut" || quota?.unread === "failed";
+    const [dot, dotLabel]: [Dot, string] = !row.here
+      ? [quota && !quota.unread ? "green" : "gray", t("Not installed")]
+      : !on
+        ? ["gray", t("Off")]
+        : fittings
+          ? ["orange", t("Needs attention")]
+          : unreadable
+            ? ["orange", ended ? t("Sign-in ended") : t("Could not be read")]
+            : !engines && (!quota || quota.unread)
+              ? ["gray", t("Nothing read yet")]
+              : ["green", t("Ready")];
+    return [
+      {
+        id: row.id,
+        // A link may name the agent by its quota's id (the Panel page's rows).
+        aliases: row.quota,
+        name: row.name,
+        // Read through the web with nothing installed still counts as here.
+        absent: !row.here && !(quota && !quota.unread),
+        on: engines && row.here ? on : undefined,
+        dot,
+        dotLabel,
+        value: !quota
+          ? null
+          : ended
+            ? t("Sign-in ended")
+            : quota.unread
+              ? null
+              : summary(snapshot, quota),
+      },
+    ];
+  });
+}

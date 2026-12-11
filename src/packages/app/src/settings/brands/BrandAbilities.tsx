@@ -46,10 +46,10 @@ export function canName(t: Translate, can: BrandCan) {
 /** An engine choice in a word or two. */
 export function choiceName(t: Translate, choice: EngineChoice) {
   return {
-    smart: t("Smart (default)"),
-    desktop: t("Desktop app only"),
-    ide: t("IDE only"),
-    cli: t("Command line only"),
+    smart: t("Automatic"),
+    desktop: t("Desktop app"),
+    ide: t("IDE"),
+    cli: t("Command line"),
   }[choice];
 }
 

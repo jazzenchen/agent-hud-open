@@ -48,8 +48,13 @@ import { useOverlayScrollbars } from "../lib/use-overlay-scrollbars";
 const SettingsPane = lazy(() => import("../SettingsPanes"));
 
 type Page = string;
-/** Pages that moved: Agent plugins' rows are on each agent's own page. */
-const MOVED: Record<string, string> = { "agent-plugins": "agents" };
+/** Pages that moved: Agent plugins' rows are on each agent's own page, and
+ * Messages and Quota are one Agents page. */
+const MOVED: Record<string, string> = {
+  "agent-plugins": "agents",
+  messages: "agents",
+  quota: "agents",
+};
 
 /** The Settings window: the sidebar of pages, and the chosen page's header
  * and pane. */

@@ -5,7 +5,6 @@ import {
   Coins,
   Download,
   FlaskConical,
-  Gauge,
   MessagesSquare,
   Monitor,
   Network,
@@ -70,19 +69,15 @@ const builtInPages = (
     group: "display",
   },
   {
-    id: "messages",
-    label: t("Messages"),
+    // Messages and Quota, one page since 2026-12-12: each agent's row and
+    // its own page hold both.
+    id: "agents",
+    label: t("Agents"),
     icon: MessagesSquare,
     color: "#30b0c7",
-    description: t("Approvals, messages and each agent's engines."),
-    group: "agents",
-  },
-  {
-    id: "quota",
-    label: t("Quota"),
-    icon: Gauge,
-    color: "#34c759",
-    description: t("Where each agent's quota is read from."),
+    description: t(
+      "What Agent HUD does with each agent: messages, approvals and quota.",
+    ),
     group: "agents",
   },
   {

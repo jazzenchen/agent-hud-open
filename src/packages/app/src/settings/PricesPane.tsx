@@ -9,6 +9,7 @@ import {
 import type { PriceList, PriceRow } from "@agent-hud/protocol";
 import {
   Collapsible,
+  MoreRows,
   Notice,
   Pill,
   Row,
@@ -68,7 +69,8 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
   const origin = (row: PriceRow): [string, PillTone] =>
     row.price
       ? (origins[row.price.origin] ?? [row.price.origin, "gray"])
-      : [t("Unpriced"), "orange"];
+      : // Not a fault: only the cost estimate leaves it out.
+        [t("Unpriced"), "gray"];
   const money = (value: number, currency: string) =>
     moneyAmount(value, currency, language, true);
   /** Tokens in 30 days, then the input and output rates. */
@@ -135,7 +137,9 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
       {groups.size > 0 && (
         <Section
           plain
-          footer={t("Models used in the last 30 days, per million tokens.")}
+          footer={t(
+            "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.",
+          )}
         >
           {[...groups].map(([client, rows]) => {
             const unpriced = rows.filter((row) => !row.price).length;
@@ -151,14 +155,31 @@ export function PricesPane({ snapshot, action }: SettingsPaneProps) {
                       {t("{{count}} models", { count: rows.length })}
                     </span>
                     {unpriced > 0 && (
-                      <Pill tone="orange">
+                      <Pill tone="gray">
                         {t("{{number}} unpriced", { number: unpriced })}
                       </Pill>
                     )}
                   </>
                 }
               >
-                {rows.map(modelRow)}
+                {/* The models to look at first; the priced ones fold away
+                    while any is unpriced. */}
+                {unpriced === 0 ? (
+                  rows.map(modelRow)
+                ) : (
+                  <>
+                    {rows.filter((row) => !row.price).map(modelRow)}
+                    {rows.length > unpriced && (
+                      <MoreRows
+                        label={t("{{count}} priced", {
+                          count: rows.length - unpriced,
+                        })}
+                      >
+                        {rows.filter((row) => row.price).map(modelRow)}
+                      </MoreRows>
+                    )}
+                  </>
+                )}
               </Collapsible>
             );
           })}

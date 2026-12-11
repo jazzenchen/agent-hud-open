@@ -1,22 +1,23 @@
-/* Settings → Agents → Messages: what holds for every agent at the top
- * (approvals, how long a request waits, messages between agents), then the
- * agents, a row each with its switch, and the chosen agent's own page. The
- * check at launch says in a line whether everything Agent HUD adds to the
- * agents is in place. */
-import type {
-  BrandRow,
-  LaunchCheck,
-  NativeMethod,
-  Snapshot,
-} from "@agent-hud/protocol";
+/* Settings → Agents: what holds for every agent at the top (approvals, how
+ * long a request waits, messages between agents), then the agents, a row
+ * each with its state, its quota in a few words and its switch, and the
+ * chosen agent's own page: what is wrong first, then messages (its engines,
+ * switches and approvals), then its quota (where it is read from, its
+ * accounts and what the panel shows of them), and a line of what works.
+ * The check at launch says in a line whether everything Agent HUD adds to
+ * the agents is in place. */
+import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
 import { useEffect, useState } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
+import { agentItems, brandProblem, brandQuota } from "./agent-items";
 import { BrandMessages } from "./BrandMessages";
+import { BrandQuota, RefreshButton } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
+import { BrandStatus, BrandTrouble } from "./BrandStatus";
 import { useBrandRows } from "./use-brand-rows";
 import { useLaunchCheck } from "./use-launch-check";
 
@@ -25,36 +26,18 @@ type Action = (
   params?: Record<string, unknown>,
 ) => Promise<unknown>;
 
-/** Whether any of a brand's engines is on. */
-export function brandOn(snapshot: Snapshot, row: BrandRow) {
-  const ids = row.engines.map((engine) => engine.id);
-  const clients = (snapshot.clients ?? []).filter((one) =>
-    ids.includes(one.id),
-  );
-  return clients.length ? clients.some((one) => one.enabled) : true;
-}
-
-/** What is wrong with a brand's fittings, in the one row its page shows:
- * none where everything is in place. A thing the person turned off or
- * took out is their choice, not a problem, so the check leaves it out of
- * `brands`; an older check without `brands` is read by its failures. */
-export function brandProblem(check: LaunchCheck | null, brand: string) {
-  if (check?.brands)
-    return check.brands.find((row) => row.brand === brand) ?? null;
-  return (
-    (check?.rows ?? []).find(
-      (row) => row.brand === brand && row.state === "failed",
-    ) ?? null
-  );
-}
-
-export function MessagesPage({
+export function AgentsPage({
   snapshot,
   action,
+  layout,
+  onLayout,
   open,
 }: {
   snapshot: Snapshot;
   action: Action;
+  /** The selected screen's panel layout, and the way to save it. */
+  layout: PanelLayout;
+  onLayout: (layout: PanelLayout) => Promise<unknown>;
   /** The agent whose page a link opened. */
   open?: string | null;
 }) {
@@ -73,27 +56,8 @@ export function MessagesPage({
   const settings = snapshot.settings;
   const set = (key: string, value: unknown) =>
     action("set_setting", { key, value });
-  // An agent with no engine has nothing here: only its quota is read, and
-  // that is on the Quota page.
-  const rows = (found.rows ?? []).filter((row) => row.engines.length > 0);
-  const items: BrandListItem[] = rows.map((row) => {
-    const on = brandOn(snapshot, row);
-    const failed = brandProblem(launch.check, row.id) !== null;
-    return {
-      id: row.id,
-      name: row.name,
-      absent: !row.here,
-      on: row.here ? on : undefined,
-      dot: !row.here || !on ? "gray" : failed ? "orange" : "green",
-      dotLabel: !row.here
-        ? t("Not installed")
-        : !on
-          ? t("Off")
-          : failed
-            ? t("Needs attention")
-            : t("Ready"),
-    };
-  });
+  const rows = found.rows ?? [];
+  const items = agentItems(t, snapshot, layout, rows, launch.check);
   const toggle = (item: BrandListItem, on: boolean) =>
     void perform(async () => {
       const row = rows.find((one) => one.id === item.id);
@@ -214,21 +178,57 @@ export function MessagesPage({
         pending={pending}
         toggle={toggle}
         switchLabel={(item) => t("Enable {{agent}}", { agent: item.name })}
+        headerAction={() => (
+          <RefreshButton t={t} refresh={() => action("refresh")} />
+        )}
       >
         {(id) => {
           const row = rows.find((one) => one.id === id);
-          return row ? (
-            <BrandMessages
-              key={id}
-              t={t}
-              snapshot={snapshot}
-              row={row}
-              check={launch.check}
-              fix={launch.fix}
-              action={action}
-              reload={found.reload}
-            />
-          ) : null;
+          if (!row) return null;
+          const quota = brandQuota(snapshot, layout, row);
+          const status = { t, row, check: launch.check, fix: launch.fix };
+          return (
+            <>
+              <BrandTrouble {...status} />
+              {row.engines.length > 0 && (
+                <>
+                  <h3 className="brand-part">{t("Messages")}</h3>
+                  <BrandMessages
+                    t={t}
+                    snapshot={snapshot}
+                    row={row}
+                    action={action}
+                    reload={found.reload}
+                  />
+                </>
+              )}
+              {row.quota.length > 0 && (
+                <>
+                  <h3 className="brand-part">{t("Quota")}</h3>
+                  {quota ? (
+                    <BrandQuota
+                      t={t}
+                      snapshot={snapshot}
+                      action={action}
+                      item={quota}
+                      brand={row}
+                      layout={layout}
+                      onLayout={onLayout}
+                    />
+                  ) : (
+                    <Notice>
+                      {row.here
+                        ? t("Nothing read yet")
+                        : t(
+                            "Not on this computer, so there is nothing of it to read yet.",
+                          )}
+                    </Notice>
+                  )}
+                </>
+              )}
+              <BrandStatus {...status} />
+            </>
+          );
         }}
       </BrandSplit>
     </Page>
