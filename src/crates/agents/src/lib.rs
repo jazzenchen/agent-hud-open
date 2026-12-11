@@ -68,6 +68,7 @@ pub mod opencode;
 pub mod pi;
 pub mod qoder;
 pub mod qwen;
+pub mod teleagent;
 pub mod trae;
 pub mod zcode;
 
