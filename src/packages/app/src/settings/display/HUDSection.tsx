@@ -122,27 +122,6 @@ export function StyleSection({
           )}
         </>
       )}
-      <Row
-        title={t("Appearance")}
-        subtitle={
-          config.hasNotch && config.mode === "notch"
-            ? t("The notch stays black; its panel uses this.")
-            : undefined
-        }
-      >
-        <Segments
-          label={t("HUD appearance")}
-          value={config.appearance}
-          options={[
-            ["system", t("System")],
-            ["light", t("Light")],
-            ["dark", t("Dark")],
-          ]}
-          change={(value) =>
-            update({ appearance: value as HUDConfig["appearance"] })
-          }
-        />
-      </Row>
       <GlassRow config={config} update={update} t={t} />
       <TransparencyRows config={config} update={update} t={t} />
     </Section>

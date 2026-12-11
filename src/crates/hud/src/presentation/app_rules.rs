@@ -6,7 +6,7 @@ use super::*;
 
 const APPEARANCES: &[&str] = &["system", "dark", "light"];
 /// The fields under `app`, beside `hover`.
-const FIELDS: &[&str] = &["appearance", "matchScreen", "botLogos", "showMenuBarIcon"];
+const FIELDS: &[&str] = &["appearance", "botLogos", "showMenuBarIcon"];
 /// Hover behavior's fields, under `app.hover`.
 const HOVER: &[&str] = &[
     "pressOptionToOpen",
@@ -20,7 +20,6 @@ const READ_ONLY: &[&str] = &["language", "writtenIn"];
 /// setting rather than the app's settings.
 pub(super) const SAVED_AS: &[(&str, &str, bool)] = &[
     ("appearance", "appearance", false),
-    ("matchScreen", "appearanceFollowsScreen", false),
     ("showMenuBarIcon", "showMenuBarIcon", false),
     ("botLogos", "botLogos", true),
     ("hover.delayMs", "hoverDelayMs", true),
@@ -42,7 +41,6 @@ pub(super) fn saved(s: &State, snapshot: &Value) -> Value {
         |key: &str, default: u64| global.get(key).and_then(Value::as_u64).unwrap_or(default);
     json!({
         "appearance": settings["appearance"],
-        "matchScreen": settings["appearanceFollowsScreen"].as_bool().unwrap_or(false),
         "botLogos": flag("botLogos", true),
         "showMenuBarIcon": settings["showMenuBarIcon"].as_bool().unwrap_or(true),
         "hover": {
@@ -205,14 +203,6 @@ pub(super) fn proposal(
         if value < low || value > high || (value - low) % DELAY_STEP != 0 {
             reasons.push(format!("{}: {field} is a whole number of milliseconds from {low} to {high} in steps of {DELAY_STEP}, as Settings sets it, which {value} is not.", path(field)));
         }
-    }
-    let matches = draft
-        .get("matchScreen")
-        .unwrap_or(&saved["matchScreen"])
-        .as_bool()
-        .unwrap_or(false);
-    if draft.contains_key("appearance") && matches {
-        reasons.push(format!("{}: appearance sets the app's windows and the menu-bar menu, and with matchScreen on, as it would be, each takes the look of the HUD on its screen instead, which is why Settings greys the Appearance out. Leave it out, or set matchScreen to false.", path("appearance")));
     }
     for name in READ_ONLY {
         let sent = &value[*name];

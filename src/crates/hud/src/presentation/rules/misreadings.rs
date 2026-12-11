@@ -149,8 +149,9 @@ fn style_misreadings(value: &Value) -> Vec<String> {
                     ));
                 }
             }
-            // The panel's style is no place for the HUD's look, which is one screen's.
-            "appearance" | "transparency" => found.push(format!("style has no property \"{property}\"; the style takes spacing, separators and width. The HUD's {property} is hud.{property}, for one screen.")),
+            // The panel's style is no place for the HUD's look.
+            "appearance" => found.push("style has no property \"appearance\"; the style takes spacing, separators and width. The panel's appearance is the app's one Appearance, app.appearance.".into()),
+            "transparency" => found.push("style has no property \"transparency\"; the style takes spacing, separators and width. The HUD's transparency is hud.transparency, for one screen.".into()),
             _ => found.push(format!("style has no property \"{property}\"; the style takes spacing, separators and width.")),
         }
     }

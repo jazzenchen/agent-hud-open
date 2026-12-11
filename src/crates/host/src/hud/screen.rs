@@ -63,7 +63,8 @@ impl<'a> Screen<'a> {
         self.value(key).as_bool().unwrap_or(false)
     }
 
-    pub(crate) fn text(&self, key: &str) -> String {
+    #[cfg(test)]
+    pub(super) fn text(&self, key: &str) -> String {
         self.value(key).as_str().unwrap_or("").to_owned()
     }
 

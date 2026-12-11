@@ -1,8 +1,7 @@
 import type { Snapshot } from "@agent-hud/protocol";
 
 /** The snapshot as a HUD draft previews it: the app-wide settings the draft
- * changes (appearance, matching the screen, the menu bar icon) in place of
- * the saved ones. */
+ * changes (appearance, the menu bar icon) in place of the saved ones. */
 export function withAppDraft(
   snapshot: Snapshot | null,
   appDraft: unknown,
@@ -13,9 +12,6 @@ export function withAppDraft(
     ...snapshot.settings,
     ...(draft?.appearance !== undefined
       ? { appearance: draft.appearance }
-      : {}),
-    ...(draft?.matchScreen !== undefined
-      ? { appearanceFollowsScreen: draft.matchScreen }
       : {}),
     ...(draft?.showMenuBarIcon !== undefined
       ? { showMenuBarIcon: draft.showMenuBarIcon }

@@ -7,9 +7,9 @@ import { getScreenHUDConfig, type HUDConfigStore } from "./hud-config-store";
 import { useGlassTint } from "./use-glass-tint";
 import type { NativeHUDMonitor } from "./use-hud-geometry";
 
-/** The window's look: the Appearance setting, the system's while that says
- * System, or with Match screen on, the look of the screen the window is on.
- * The document is marked with it. A window whose ground follows its screen
+/** The window's look: the Appearance setting, or the system's while that
+ * says System; the HUD and its panel take the same setting. The document is
+ * marked with it. A window whose ground follows its screen
  * (Statistics) also takes that screen's transparency: where the host can
  * draw it, the native window becomes the ground and the document is marked
  * see-through ("clear"), so the page draws none of its own. Where the system
@@ -49,10 +49,8 @@ export function useWindowTheme(
     return () => media.removeEventListener("change", change);
   }, []);
   const [windowScreen, setWindowScreen] = useState<string | null>(null);
-  const lookFollowsScreen = Boolean(snapshot?.settings.appearanceFollowsScreen);
-  const watchesScreen = lookFollowsScreen || groundFollowsScreen;
   useEffect(() => {
-    if (!isTauri() || surface || !watchesScreen) return;
+    if (!isTauri() || surface || !groundFollowsScreen) return;
     let disposed = false;
     const window = getCurrentWindow();
     const read = () =>
@@ -71,9 +69,9 @@ export function useWindowTheme(
       disposed = true;
       void moved.then((unlisten) => unlisten());
     };
-  }, [surface, monitors, watchesScreen]);
+  }, [surface, monitors, groundFollowsScreen]);
   const savedAppearance = snapshot?.settings.appearance ?? initialAppearance;
-  const fallbackAppearance =
+  const appearance: "light" | "dark" | "system" =
     savedAppearance === "light" || savedAppearance === "dark"
       ? savedAppearance
       : "system";
@@ -89,10 +87,6 @@ export function useWindowTheme(
         glassTint,
       )
     : null;
-  const appearance =
-    lookFollowsScreen && screenLook
-      ? screenLook.appearance
-      : fallbackAppearance;
   const theme =
     appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
   const clear = Boolean(groundFollowsScreen && screenLook?.clearGlass);

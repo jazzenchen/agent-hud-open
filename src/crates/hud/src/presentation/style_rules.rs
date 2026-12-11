@@ -80,12 +80,6 @@ const FIELDS: &[Field] = &[
         range: None,
     },
     Field {
-        name: "appearance",
-        stored: "appearance",
-        modes: ALL,
-        range: None,
-    },
-    Field {
         name: "transparency",
         stored: "solidTransparency",
         modes: ALL,
@@ -209,7 +203,6 @@ const GLOW: &[GlowField] = &[
 
 const MODES: &[&str] = &["notch", "simple"];
 const EDGES: &[&str] = &["top", "right", "bottom", "left"];
-const APPEARANCES: &[&str] = &["dark", "light", "system"];
 const GLOW_STYLES: &[&str] = &["blur", "dots", "ascii", "blocks", "braille", "binary"];
 const GLOW_EFFECTS: &[&str] = &["breathe", "flow", "scan", "ripple", "shimmer", "boot"];
 

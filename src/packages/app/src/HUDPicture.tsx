@@ -15,6 +15,7 @@ import {
   drawnConfig,
 } from "@agent-hud/hud/model";
 import { getScreenHUDConfig } from "./lib/hud-config-store";
+import { withAppDraft } from "./lib/app-draft";
 import {
   presentationStore,
   type PresentationState,
@@ -115,11 +116,18 @@ export default function HUDPicture() {
       hasNotch: false,
     };
   // As the screen draws it: a Simple dock resting in the notch is the notch.
-  const config = job
-    ? drawnConfig(
-        getScreenHUDConfig(presentationStore(job.presentation), screen),
-      )
-    : null;
+  const store = job ? presentationStore(job.presentation) : null;
+  // The app's one Appearance, as a draft would change it.
+  const appearance = job
+    ? withAppDraft(job.snapshot, store?.appDraft)?.settings.appearance
+    : undefined;
+  const config =
+    job && store
+      ? drawnConfig({
+          ...getScreenHUDConfig(store, screen),
+          ...(appearance ? { appearance } : {}),
+        })
+      : null;
   const filtered = job && config ? pictureSnapshot(job.snapshot, config) : null;
   const target = job?.params.show ?? "panel";
   if (config) {

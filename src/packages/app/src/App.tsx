@@ -143,6 +143,9 @@ function AppContent({
   );
   const config: HUDConfig = {
     ...storedConfig,
+    // One Appearance for the app: its windows, the menu bar and every
+    // screen's HUD and panel.
+    appearance: snapshot?.settings.appearance ?? storedConfig.appearance,
     hasNotch: measured?.hasNotch ?? Boolean(selectedMonitor?.notch),
     notchWidth: measured?.notch?.width ?? selectedMonitor?.notch?.width ?? 200,
     notchHeight:

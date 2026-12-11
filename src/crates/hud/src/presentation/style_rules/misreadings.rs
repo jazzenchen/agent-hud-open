@@ -28,6 +28,12 @@ pub(in crate::presentation) fn misreadings(value: &Value) -> Vec<String> {
                     ));
                 }
             }
+            // The HUD takes the app's one Appearance, with its windows and menu bar.
+            "appearance" => {
+                if !value.is_null() {
+                    found.push("hud has no property \"appearance\"; the HUD and its panel take the app's one Appearance, with its windows and the menu bar: app.appearance.".into());
+                }
+            }
             name => {
                 let Some(field) = FIELDS.iter().find(|f| f.name == name) else {
                     let taken: Vec<&str> = ["agents"]
@@ -48,7 +54,6 @@ pub(in crate::presentation) fn misreadings(value: &Value) -> Vec<String> {
                 let choices = match name {
                     "mode" => Some(MODES),
                     "edge" => Some(EDGES),
-                    "appearance" => Some(APPEARANCES),
                     "simpleStyle" => Some(super::SIMPLE_STYLES),
                     _ => None,
                 };

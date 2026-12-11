@@ -99,7 +99,6 @@ The same style name can mean the resting HUD or the panel. When the person talks
 
 - **Every mode:**
   - `mode`: `notch` (only on a display with a notch) or `simple`. Dynamic mode (动态) was retired; a screen saved in it shows as `simple`. Dragging the HUD never changes the mode: a `simple` dock the person drops on the notch rests there and draws as the notch until they drag it out, and a `notch` HUD stays in the notch.
-  - `appearance`: `dark`, `light` or `system`
   - `transparency`: 0–1, how much of the desktop shows through the panel, its cards and the Statistics window
   - `clearGlass`: true or false. On a Mac with Liquid Glass (macOS 26), Liquid Glass (the clear kind) behind the see-through panel, dock and Statistics window, in light and dark; off, they are simply see-through, with no glass. Elsewhere it changes nothing
 - **`notch` only:** `mergeBubbles`: true or false. The dock's ends (the requests, messages, undelivered messages and the clipboard's copy) join the notch, which widens to hold them; false, the default, keeps each a bubble of its own beside the notch
@@ -123,8 +122,8 @@ The same style name can mean the resting HUD or the panel. When the person talks
 
 **App (only on request), under `app`:**
 
-- `appearance`. It is refused while `matchScreen` is on.
-- `matchScreen`, `botLogos` and `showMenuBarIcon`.
+- `appearance`: `dark`, `light` or `system`. It is the app's one Appearance: the windows, the menu bar, and every display's HUD and panel.
+- `botLogos` and `showMenuBarIcon`.
 - Under `hover`: `delayMs` and `collapseDelayMs` (0–1500, in steps of 50), `pressOptionToOpen` and `openAtTopEdge`.
 - `language` and `writtenIn` are read-only.
 
