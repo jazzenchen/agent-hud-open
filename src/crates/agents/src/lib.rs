@@ -44,6 +44,7 @@ pub use transcript::{
 };
 
 // One folder per client, or per family of clients that share a format.
+pub mod alma;
 pub mod antigravity;
 pub mod ark;
 pub mod buddy;

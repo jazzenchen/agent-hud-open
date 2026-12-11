@@ -67,6 +67,7 @@ pub static ALL: &[&Brand] = &[
     &crate::devin::brand::BRAND,
     &crate::droid::brand::BRAND,
     &crate::hermes::brand::BRAND,
+    &crate::alma::brand::BRAND,
     &crate::goose::brand::BRAND,
     &crate::grok::brand::CLI,
     &crate::grok::brand::BOT,
