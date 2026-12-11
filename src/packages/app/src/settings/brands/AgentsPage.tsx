@@ -1,9 +1,10 @@
 /* Settings → Agents: what holds for every agent at the top (approvals, how
  * long a request waits, messages between agents), then the agents, a row
  * each with its state, its quota in a few words and its switch, and the
- * chosen agent's own page: what is wrong first, then messages (its engines,
- * switches and approvals), then its quota (where it is read from, its
- * accounts and what the panel shows of them), and a line of what works.
+ * chosen agent's own page: what Agent HUD can do with it and what it
+ * added to it, then messages (its source, switches and approvals), then its
+ * quota (where it is read from, its accounts and what the panel shows of
+ * them).
  * The check at launch says in a line whether everything Agent HUD adds to
  * the agents is in place. */
 import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
@@ -17,7 +18,8 @@ import { agentItems, brandProblem, brandQuota } from "./agent-items";
 import { BrandMessages } from "./BrandMessages";
 import { BrandQuota, RefreshButton } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
-import { BrandStatus, BrandTrouble } from "./BrandStatus";
+import { BrandAbilities } from "./BrandAbilities";
+import { BrandFittings } from "./BrandFittings";
 import { useBrandRows } from "./use-brand-rows";
 import { useLaunchCheck } from "./use-launch-check";
 
@@ -186,10 +188,20 @@ export function AgentsPage({
           const row = rows.find((one) => one.id === id);
           if (!row) return null;
           const quota = brandQuota(snapshot, layout, row);
-          const status = { t, row, check: launch.check, fix: launch.fix };
           return (
             <>
-              <BrandTrouble {...status} />
+              {/* What Agent HUD can do with it, and what it added to it. */}
+              {row.engines.length > 0 && (
+                <>
+                  <BrandAbilities t={t} row={row} />
+                  <BrandFittings
+                    t={t}
+                    row={row}
+                    check={launch.check}
+                    fix={launch.fix}
+                  />
+                </>
+              )}
               {row.engines.length > 0 && (
                 <>
                   <h3 className="brand-part">{t("Messages")}</h3>
@@ -226,7 +238,6 @@ export function AgentsPage({
                   )}
                 </>
               )}
-              <BrandStatus {...status} />
             </>
           );
         }}
