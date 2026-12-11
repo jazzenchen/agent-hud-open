@@ -1150,3 +1150,36 @@ fn a_recent_list_brings_in_the_sessions_a_listed_session_started() {
     let all = listed(&mut core, "all");
     assert!(all.iter().any(|(id, _)| *id == alone), "{all:?}");
 }
+
+/// A session an agent started through Agent HUD names its starter, which the
+/// desktop app does not know, and is listed with it as the app's own are.
+#[test]
+fn a_session_started_through_agent_hud_names_its_starter() {
+    let temp = tempfile::tempdir().unwrap();
+    let starter = desktop_tab_fixture(temp.path(), 5, 0, None);
+    let started = desktop_tab_fixture(temp.path(), 6, 11, None);
+    crate::starters::set(
+        [(
+            ("claude".to_owned(), started.clone()),
+            ("claude".to_owned(), starter.clone()),
+        )]
+        .into(),
+    );
+    let mut core = fixture(temp.path());
+    core.request("snapshot", json!({})).unwrap();
+    let recent = core
+        .request("sessions", json!({"scope":"recent","rootsOnly":false}))
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
+    crate::starters::set(Default::default());
+    let row = recent
+        .iter()
+        .find(|row| row["id"] == started.as_str())
+        .unwrap_or_else(|| {
+            panic!("eleven days quiet, it comes along with its starter: {recent:?}")
+        });
+    assert_eq!(row["startedBy"], json!(starter));
+    assert_eq!(row["startedBySource"], "claude");
+}

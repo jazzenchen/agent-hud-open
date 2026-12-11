@@ -63,6 +63,7 @@ impl AgentHudCore {
             self.requests.revision(),
             self.hook_events.clock_fingerprint(now),
             self.claude_desktop.processes.revision(),
+            crate::starters::revision(),
         );
         if self
             .sessions_checked
@@ -124,6 +125,7 @@ impl AgentHudCore {
         self.requests.revision().hash(&mut hash);
         self.hook_events.clock_fingerprint(now).hash(&mut hash);
         self.claude_desktop.processes.revision().hash(&mut hash);
+        crate::starters::revision().hash(&mut hash);
         unlisted.hash(&mut hash);
         (logs.len(), listed).hash(&mut hash);
         let fingerprint = hash.finish();
