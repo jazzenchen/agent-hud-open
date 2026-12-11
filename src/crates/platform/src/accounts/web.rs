@@ -239,7 +239,10 @@ mod tests {
             let st = status(&ctx, agents::account_provider(provider).unwrap()).unwrap();
             assert_eq!(st["sites"][0]["host"], host);
             assert_eq!(st["sites"][0]["signedIn"], true);
-            assert!(!st.to_string().contains("sid=1"), "状态不得泄露 cookie");
+            assert!(
+                !st.to_string().contains("sid=1"),
+                "status must not leak cookies"
+            );
             remove(&ctx, provider, host).unwrap();
             assert!(read(&ctx, provider, host).is_none());
         }

@@ -323,7 +323,7 @@ mod tests {
         assert!(headers[0]
             .iter()
             .any(|(k, v)| k == "User-Agent" && v == "TestBrowser/1.0"));
-        assert!(host.read.borrow().is_empty(), "不得读取本地文件");
+        assert!(host.read.borrow().is_empty(), "must not read local files");
     }
 
     #[test]
@@ -348,13 +348,13 @@ mod tests {
     fn an_expired_sign_in_says_so() {
         let host = host_with(Err(HttpFailure::Status(401)));
         let Err(error) = read(&host) else {
-            panic!("过期登录必须返回错误");
+            panic!("expired sign-in must return an error");
         };
         assert_eq!(error.kind(), "signedOut");
 
         let host_body = host_with(Ok(json!({"code": "4001", "message": "当前令牌是否存在"})));
         let Err(body_error) = read(&host_body) else {
-            panic!("业务未登录码 4001 必须返回 SignedOut");
+            panic!("business code 4001 must return SignedOut");
         };
         assert_eq!(body_error.kind(), "signedOut");
     }

@@ -76,7 +76,7 @@ fn the_subscription_and_the_gift_are_separate_quotas() {
     assert!(asked[0].0.contains("web_id=7"));
     assert!(asked[0].0.contains("version_code=20800"));
     assert!(asked[1].0.contains("activity_reward_quota"));
-    assert!(host.read.borrow().is_empty(), "不得读取本地文件");
+    assert!(host.read.borrow().is_empty(), "must not read local files");
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn an_expired_sign_in_is_not_called_an_unknown_format() {
     body_host.web.insert(desktop_url(SUMMARY), Ok(body.clone()));
     body_host.web.insert(desktop_url(REWARD), Ok(body));
     let Err(unread) = read(&body_host) else {
-        panic!("过期登录不得当作额度返回");
+        panic!("expired sign-in must not be returned as a quota");
     };
     assert_eq!(unread.kind(), "signedOut");
 
@@ -143,7 +143,7 @@ fn an_expired_sign_in_is_not_called_an_unknown_format() {
         .web
         .insert(desktop_url(SUMMARY), Err(HttpFailure::Status(401)));
     let Err(http_unread) = read(&http_host) else {
-        panic!("401 必须返回 SignedOut");
+        panic!("HTTP 401 must return SignedOut");
     };
     assert_eq!(http_unread.kind(), "signedOut");
 }
