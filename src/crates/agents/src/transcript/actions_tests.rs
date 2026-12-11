@@ -404,6 +404,7 @@ fn rules_text_hash() -> u64 {
         include_str!("actions/plan.rs"),
         include_str!("actions/edits.rs"),
         include_str!("actions/commands.rs"),
+        include_str!("actions/sessions.rs"),
     ]
     .iter()
     .flat_map(|text| text.bytes())
@@ -419,7 +420,7 @@ fn rules_text_hash() -> u64 {
 /// and records only the new hash.
 #[test]
 fn the_rules_version_is_raised_with_the_rules() {
-    const RECORDED: (u32, u64) = (6, 13_379_187_360_824_239_320);
+    const RECORDED: (u32, u64) = (7, 12_298_477_028_705_690_348);
     assert_eq!(
         (VERSION, rules_text_hash()),
         RECORDED,
