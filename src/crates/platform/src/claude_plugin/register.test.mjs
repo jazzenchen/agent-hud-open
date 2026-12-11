@@ -22,7 +22,7 @@ async function plugin(channel) {
 }
 
 /** Claude Code as far as the plugin uses it, with session `s1`. */
-async function session() {
+async function session({ surfaces = ["terminal"] } = {}) {
   const channel = fs.mkdtempSync(path.join(os.tmpdir(), "claude-channel-"));
   const hooks = new Map();
   const submitted = [];
@@ -35,12 +35,13 @@ async function session() {
   let clock = 1_000;
   let tick;
   const $ = {
-    session: { version: async () => ({ version: "2.1.331" }), id: async () => "s1" },
+    session: { version: async () => ({ version: "2.1.331" }), id: async () => "s1", surfaces: async () => surfaces },
     clock: {
       now: async () => clock++,
       every: (_ms, fn) => {
         tick = fn;
       },
+      after: () => ({ cancel() {} }),
     },
     fs: {
       exists: async (file) => fs.existsSync(file),
@@ -220,4 +221,19 @@ test("the session's commands are listed for Agent HUD", async () => {
   await claude.poll();
   const listed = JSON.parse(fs.readFileSync(path.join(claude.channel, "commands", "s1.json"), "utf8"));
   assert.deepEqual(listed.commands, [{ name: "compact", description: "Compact", source: "builtin" }]);
+});
+
+test("a session in the Claude app runs no command: it checks in as words only and refuses one", async () => {
+  const claude = await session({ surfaces: ["desktop"] });
+  await claude.poll();
+  const checkIn = JSON.parse(fs.readFileSync(path.join(claude.channel, "sessions", "s1.json"), "utf8"));
+  assert.equal(checkIn.channelVersion, 2);
+  assert.equal(fs.existsSync(path.join(claude.channel, "commands", "s1.json")), false);
+  claude.send("m1", 1, { model: "sonnet" });
+  claude.send("m2", 2);
+  await claude.poll();
+  assert.match(claude.state("m1").refused, /only in Claude/);
+  assert.deepEqual(claude.ran, []);
+  await claude.poll();
+  assert.deepEqual(claude.submitted.map((prompt) => prompt.text), ["words of m2"]);
 });

@@ -7,7 +7,13 @@ const POLL_MS = 1000
 const CHECK_IN_EVERY = 5
 // What the channel's files carry: 3 adds a model, a thinking level and a
 // slash command to a message, and the session's commands (`commands/<id>.json`).
+// Only a session in a terminal (a background job's too) runs a command a
+// plugin asks for: the Claude app queues it behind the person's next action,
+// so a session there checks in as 2, words only.
 const CHANNEL_VERSION = 3
+const WORDS_ONLY = 2
+// A command that has not run by then is given up, so the next message is not held.
+const COMMAND_MS = 60_000
 // Commands that open a picker when given nothing: in a background session
 // nobody answers it, and every later message waits behind it.
 const PICKERS = ['model', 'effort']
@@ -87,6 +93,16 @@ export const register: Register = on => {
     }
     // Runs what a message names before its words: its model, its thinking
     // level, or the slash command it is. Rejects with why one was refused.
+    const run = (args: { command: string, args?: string }) => {
+      let timer: { cancel: () => void } | undefined
+      const late = new Promise<never>((_, reject) => {
+        timer = $.clock.after(COMMAND_MS, () => reject(new Error(`/${args.command} did not run; run it in Claude`)))
+      })
+      return Promise.race([$.command.run(args), late]).finally(() => timer?.cancel())
+    }
+    const inTerminal = async () => {
+      try { return (await $.session.surfaces()).includes('terminal') } catch { return false }
+    }
     const commands = async (prompt: Prompt) => {
       const model = typeof prompt.model === 'string' ? prompt.model.trim() : ''
       const effort = typeof prompt.effort === 'string' ? prompt.effort.trim() : ''
@@ -95,17 +111,18 @@ export const register: Register = on => {
       const args = typeof command?.args === 'string' ? command.args.trim() : ''
       if (PICKERS.includes(name) && args === '') throw new Error(`/${name} opens a picker; run it in Claude`)
       if (!model && !effort && !name) return undefined
+      if (!(await inTerminal())) throw new Error('This Claude session runs commands only in Claude itself')
       const file = await settingsFile()
       const before = await readSettings(file)
       try {
         if (model) {
           switching = true
-          try { await $.command.run({ command: 'model', args: model }) } finally { switching = false }
+          try { await run({ command: 'model', args: model }) } finally { switching = false }
         }
-        if (effort) await $.command.run({ command: 'effort', args: effort })
+        if (effort) await run({ command: 'effort', args: effort })
         if (!name) return undefined
         if (name === 'model') switching = true
-        try { return await $.command.run({ command: name, args }) } finally { switching = false }
+        try { return await run({ command: name, args }) } finally { switching = false }
       } finally {
         try { await putBack(file, before, Boolean(model) || name === 'model', Boolean(effort) || name === 'effort') } catch {}
       }
@@ -125,9 +142,10 @@ export const register: Register = on => {
           // /clear and resume can change identity without another session.start.
           const id = await $.session.id()
           if (ticks++ % CHECK_IN_EVERY === 0 || id !== last) {
-            if (id !== last) await listCommands(id)
+            const runs = await inTerminal()
+            if (id !== last && runs) await listCommands(id)
             last = id
-            await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: CHANNEL_VERSION }))
+            await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY }))
           }
           const folder = `${CHANNEL}/prompts/${id}`
           if (!(await $.fs.exists(folder))) return

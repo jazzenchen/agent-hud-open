@@ -45,7 +45,7 @@ pub const CLAIM_LIFETIME: Duration = Duration::from_secs(300);
 /// How Claude Code names the plugin once installed: plugin@marketplace.
 pub const PLUGIN_ID: &str = "agent-hud@agent-hud";
 /// The plugin's version this build writes (`.claude-plugin/plugin.json`).
-pub const PLUGIN_VERSION: &str = "1.2.0";
+pub const PLUGIN_VERSION: &str = "1.2.1";
 const SCRIPT: &str = include_str!("register.ts");
 
 /// Why words could not be left for a session.
