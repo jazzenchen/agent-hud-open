@@ -18,6 +18,10 @@
 .settings-page + .settings-page {
   margin-top: calc(24px + var(--settings-room, 0px));
 }
+/* A product's sections that draw nothing take no room. */
+.settings-page:empty {
+  display: none;
+}
 
 .settings-section {
   display: flex;

@@ -1903,5 +1903,6 @@
   "Needs your attention · {{count}}_other": "À traiter · {{count, number}}",
   "Needs your attention · {{count}}_one": "À traiter · {{count, number}}",
   "Agents · {{count}} ready_other": "Agents · {{count, number}} prêts",
-  "Agents · {{count}} ready_one": "Agents · {{count, number}} prêts"
+  "Agents · {{count}} ready_one": "Agents · {{count, number}} prêts",
+  "Agent settings": "Réglages des agents"
 }

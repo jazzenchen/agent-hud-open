@@ -1866,5 +1866,6 @@
   "Hides when idle": "閒置時隱藏",
   "Walk through it again": "重新走一遍引導",
   "Needs your attention · {{count}}_other": "需要處理 · {{count, number}}",
-  "Agents · {{count}} ready_other": "Agent · {{count, number}} 個已連接"
+  "Agents · {{count}} ready_other": "Agent · {{count, number}} 個已連接",
+  "Agent settings": "Agent 設定"
 }

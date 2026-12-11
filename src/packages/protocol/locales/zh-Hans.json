@@ -1866,5 +1866,6 @@
   "Hides when idle": "空闲时隐藏",
   "Walk through it again": "重新走一遍引导",
   "Needs your attention · {{count}}_other": "需要处理 · {{count, number}}",
-  "Agents · {{count}} ready_other": "智能体 · {{count, number}} 个已接好"
+  "Agents · {{count}} ready_other": "智能体 · {{count, number}} 个已接好",
+  "Agent settings": "智能体设置"
 }

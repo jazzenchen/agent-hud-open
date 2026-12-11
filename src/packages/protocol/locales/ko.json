@@ -1866,5 +1866,6 @@
   "Hides when idle": "유휴 시 숨기기",
   "Walk through it again": "가이드 다시 보기",
   "Needs your attention · {{count}}_other": "처리 필요 · {{count, number}}",
-  "Agents · {{count}} ready_other": "에이전트 · {{count, number}}개 준비됨"
+  "Agents · {{count}} ready_other": "에이전트 · {{count, number}}개 준비됨",
+  "Agent settings": "에이전트 설정"
 }

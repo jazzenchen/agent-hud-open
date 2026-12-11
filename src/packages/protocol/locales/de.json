@@ -1903,5 +1903,6 @@
   "Needs your attention · {{count}}_other": "Braucht dich · {{count, number}}",
   "Needs your attention · {{count}}_one": "Braucht dich · {{count, number}}",
   "Agents · {{count}} ready_other": "Agenten · {{count, number}} bereit",
-  "Agents · {{count}} ready_one": "Agenten · {{count, number}} bereit"
+  "Agents · {{count}} ready_one": "Agenten · {{count, number}} bereit",
+  "Agent settings": "Agenten-Einstellungen"
 }

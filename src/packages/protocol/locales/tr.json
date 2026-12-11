@@ -1903,5 +1903,6 @@
   "Needs your attention · {{count}}_other": "İlgilenmeniz gerekenler · {{count, number}}",
   "Needs your attention · {{count}}_one": "İlgilenmeniz gerekenler · {{count, number}}",
   "Agents · {{count}} ready_other": "Ajanlar · {{count, number}} hazır",
-  "Agents · {{count}} ready_one": "Ajanlar · {{count, number}} hazır"
+  "Agents · {{count}} ready_one": "Ajanlar · {{count, number}} hazır",
+  "Agent settings": "Ajan ayarları"
 }

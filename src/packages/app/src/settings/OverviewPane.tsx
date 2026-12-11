@@ -84,7 +84,7 @@ export function OverviewPane({
         title={t("Agents · {{count}} ready", { count: ready.length })}
         action={
           open && (
-            <LinkButton onClick={go("agents")!}>{t("All agents")}</LinkButton>
+            <LinkButton onClick={go("agents")!}>{t("Agent settings")}</LinkButton>
           )
         }
       >
