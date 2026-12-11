@@ -1856,5 +1856,15 @@
   "An agent's accounts and windows are on its own page under Agents.": "各 Agent 的帳號和額度視窗，在「Agent」中它自己的頁面裡設定。",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "過去 30 天用過的模型，價格按每百萬 token 計。未計價的模型只是不計入費用估算。",
   "{{count}} priced_other": "已計價 {{count, number}} 個",
-  "Remote": "遠端"
+  "Remote": "遠端",
+  "Overview": "概覽",
+  "Where Agent HUD stands, and what needs you.": "Agent HUD 目前的狀態，以及需要你處理的事。",
+  "Needs your attention": "需要處理",
+  "Everything is working.": "一切正常。",
+  "HUD settings": "HUD 設定",
+  "Hidden on this screen": "在這個螢幕上已隱藏",
+  "Hides when idle": "閒置時隱藏",
+  "Walk through it again": "重新走一遍引導",
+  "Needs your attention · {{count}}_other": "需要處理 · {{count, number}}",
+  "Agents · {{count}} ready_other": "Agent · {{count, number}} 個已連接"
 }

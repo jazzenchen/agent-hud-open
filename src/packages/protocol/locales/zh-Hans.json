@@ -1856,5 +1856,15 @@
   "An agent's accounts and windows are on its own page under Agents.": "各智能体的账户和额度窗口，在「智能体」中它自己的页面里设置。",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "过去 30 天用过的模型，价格按每百万 token 计。未计价的模型只是不计入费用估算。",
   "{{count}} priced_other": "已计价 {{count, number}} 个",
-  "Remote": "远程"
+  "Remote": "远程",
+  "Overview": "概览",
+  "Where Agent HUD stands, and what needs you.": "Agent HUD 现在的状态，以及需要你处理的事。",
+  "Needs your attention": "需要处理",
+  "Everything is working.": "一切正常。",
+  "HUD settings": "HUD 设置",
+  "Hidden on this screen": "在这块屏幕上已隐藏",
+  "Hides when idle": "空闲时隐藏",
+  "Walk through it again": "重新走一遍引导",
+  "Needs your attention · {{count}}_other": "需要处理 · {{count, number}}",
+  "Agents · {{count}} ready_other": "智能体 · {{count, number}} 个已接好"
 }

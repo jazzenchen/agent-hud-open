@@ -111,7 +111,7 @@ export function SettingsWindow({
     () => sidebarPages(extensionPages, t, language),
     [extensionPages, t, language],
   );
-  const [page, setPage] = useState<Page>("display");
+  const [page, setPage] = useState<Page>("overview");
   // On Agents, the client whose page a link opened ("agents/claude"); on a
   // product's page, the part of it a link named ("remote/browser").
   const [agent, setAgent] = useState<string | null>(null);

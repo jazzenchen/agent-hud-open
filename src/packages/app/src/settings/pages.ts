@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import {
   Coins,
+  LayoutDashboard,
   Download,
   FlaskConical,
   MessagesSquare,
@@ -45,6 +46,16 @@ const builtInPages = (
   description: string;
   group: PageGroup;
 }[] => [
+  {
+    // Where Settings opens (owner, 2026-12-12): what needs the person, and
+    // where each part stands.
+    id: "overview",
+    label: t("Overview"),
+    icon: LayoutDashboard,
+    color: "#5856d6",
+    description: t("Where Agent HUD stands, and what needs you."),
+    group: "app",
+  },
   {
     id: "general",
     label: t("General"),

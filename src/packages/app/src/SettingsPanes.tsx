@@ -7,6 +7,7 @@ import { DisplayPane } from "./settings/DisplayPane";
 import { PanelPane } from "./settings/PanelPane";
 import { ExperimentalPane } from "./settings/ExperimentalPane";
 import { GeneralPane } from "./settings/GeneralPane";
+import { OverviewPane } from "./settings/OverviewPane";
 import { LocalNetworkPane } from "./settings/LocalNetworkPane";
 import { PricesPane } from "./settings/PricesPane";
 import { AgentsPage } from "./settings/brands/AgentsPage";
@@ -45,6 +46,8 @@ export default function SettingsPane({
   agent?: string | null;
 }) {
   const t = useT();
+  if (page === "overview")
+    return <OverviewPane {...settingsProps} layout={layout} />;
   if (page === "general") return <GeneralPane {...settingsProps} />;
   if (page === "prices") return <PricesPane {...settingsProps} />;
   if (page === "relays") return <RelaysPane {...settingsProps} />;

@@ -1856,5 +1856,15 @@
   "An agent's accounts and windows are on its own page under Agents.": "エージェントのアカウントと使用枠は、「エージェント」のエージェントごとのページで設定します。",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "過去 30 日間に使ったモデル。価格は 100 万トークンあたり。価格未設定のモデルは費用の見積もりに含まれないだけです。",
   "{{count}} priced_other": "価格設定済み {{count, number}} 件",
-  "Remote": "リモート"
+  "Remote": "リモート",
+  "Overview": "概要",
+  "Where Agent HUD stands, and what needs you.": "Agent HUD の今の状態と、対応が必要なこと。",
+  "Needs your attention": "対応が必要",
+  "Everything is working.": "すべて正常です。",
+  "HUD settings": "HUD の設定",
+  "Hidden on this screen": "この画面では非表示",
+  "Hides when idle": "アイドル時に隠す",
+  "Walk through it again": "もう一度ガイドを見る",
+  "Needs your attention · {{count}}_other": "対応が必要 · {{count, number}}",
+  "Agents · {{count}} ready_other": "エージェント · {{count, number}} 件準備完了"
 }

@@ -155,5 +155,9 @@
   "{{count}} priced_one": "{{count, number}} priced",
   "{{count}} priced_other": "{{count, number}} priced",
   "Applies to the screen chosen on the Display page.": "Applies to the screen chosen on the HUD page.",
-  "Models used in the last 30 days. Applies to the screen chosen on the Display page.": "Models used in the last 30 days. Applies to the screen chosen on the HUD page."
+  "Models used in the last 30 days. Applies to the screen chosen on the Display page.": "Models used in the last 30 days. Applies to the screen chosen on the HUD page.",
+  "Needs your attention · {{count}}_one": "Needs your attention · {{count, number}}",
+  "Needs your attention · {{count}}_other": "Needs your attention · {{count, number}}",
+  "Agents · {{count}} ready_one": "Agents · {{count, number}} ready",
+  "Agents · {{count}} ready_other": "Agents · {{count, number}} ready"
 }

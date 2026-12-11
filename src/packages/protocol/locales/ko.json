@@ -1856,5 +1856,15 @@
   "An agent's accounts and windows are on its own page under Agents.": "에이전트의 계정과 사용 한도 창은 '에이전트'의 각 에이전트 페이지에서 설정합니다.",
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "지난 30일 동안 사용한 모델, 100만 토큰당 가격. 가격이 없는 모델은 비용 추정에서만 빠집니다.",
   "{{count}} priced_other": "가격 설정됨 {{count, number}}개",
-  "Remote": "원격"
+  "Remote": "원격",
+  "Overview": "개요",
+  "Where Agent HUD stands, and what needs you.": "Agent HUD의 현재 상태와 처리할 일.",
+  "Needs your attention": "처리 필요",
+  "Everything is working.": "모두 정상입니다.",
+  "HUD settings": "HUD 설정",
+  "Hidden on this screen": "이 화면에서 숨김",
+  "Hides when idle": "유휴 시 숨기기",
+  "Walk through it again": "가이드 다시 보기",
+  "Needs your attention · {{count}}_other": "처리 필요 · {{count, number}}",
+  "Agents · {{count}} ready_other": "에이전트 · {{count, number}}개 준비됨"
 }

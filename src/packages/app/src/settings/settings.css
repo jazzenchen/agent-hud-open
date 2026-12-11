@@ -724,3 +724,39 @@
 .settings-expand.is-open svg {
   transform: rotate(180deg);
 }
+/* Overview: the agents in two columns, a cell each that opens its page. */
+.overview-agents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.overview-agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 var(--settings-inset, 14px);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.overview-agent:nth-child(n + 3) {
+  border-top: 1px solid var(--border);
+}
+.overview-agent:nth-child(odd) {
+  border-right: 1px solid var(--border);
+}
+.overview-agent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-agent-value {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}

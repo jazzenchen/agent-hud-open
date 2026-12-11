@@ -1891,5 +1891,17 @@
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "Modelos usados en los últimos 30 días, por millón de tokens. Un modelo sin precio solo queda fuera de la estimación de costes.",
   "{{count}} priced_one": "{{count, number}} con precio",
   "{{count}} priced_other": "{{count, number}} con precio",
-  "Remote": "Remoto"
+  "Remote": "Remoto",
+  "Overview": "Resumen",
+  "Where Agent HUD stands, and what needs you.": "Cómo está Agent HUD y lo que necesita de ti.",
+  "Needs your attention": "Requiere atención",
+  "Everything is working.": "Todo funciona.",
+  "HUD settings": "Ajustes del HUD",
+  "Hidden on this screen": "Oculto en esta pantalla",
+  "Hides when idle": "Se oculta en reposo",
+  "Walk through it again": "Volver a ver la guía",
+  "Needs your attention · {{count}}_other": "Requiere atención · {{count, number}}",
+  "Needs your attention · {{count}}_one": "Requiere atención · {{count, number}}",
+  "Agents · {{count}} ready_other": "Agentes · {{count, number}} listos",
+  "Agents · {{count}} ready_one": "Agentes · {{count, number}} listos"
 }

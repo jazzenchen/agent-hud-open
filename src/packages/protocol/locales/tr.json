@@ -1891,5 +1891,17 @@
   "Models used in the last 30 days, per million tokens. An unpriced model is only left out of the cost estimate.": "Son 30 günde kullanılan modeller, milyon token başına. Fiyatı olmayan bir model yalnızca maliyet tahmininin dışında kalır.",
   "{{count}} priced_one": "{{count, number}} fiyatlı",
   "{{count}} priced_other": "{{count, number}} fiyatlı",
-  "Remote": "Uzak"
+  "Remote": "Uzak",
+  "Overview": "Genel bakış",
+  "Where Agent HUD stands, and what needs you.": "Agent HUD'un durumu ve sizi bekleyenler.",
+  "Needs your attention": "İlgilenmeniz gerekenler",
+  "Everything is working.": "Her şey çalışıyor.",
+  "HUD settings": "HUD ayarları",
+  "Hidden on this screen": "Bu ekranda gizli",
+  "Hides when idle": "Boştayken gizlenir",
+  "Walk through it again": "Rehberi yeniden izle",
+  "Needs your attention · {{count}}_other": "İlgilenmeniz gerekenler · {{count, number}}",
+  "Needs your attention · {{count}}_one": "İlgilenmeniz gerekenler · {{count, number}}",
+  "Agents · {{count}} ready_other": "Ajanlar · {{count, number}} hazır",
+  "Agents · {{count}} ready_one": "Ajanlar · {{count, number}} hazır"
 }
