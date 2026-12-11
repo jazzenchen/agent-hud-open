@@ -1,13 +1,24 @@
 //! 豆包用量明细列表，读取失败不影响主额度窗口展示。
-use super::client::{post, refusal};
+use super::client::{post, refusal, ClientProfile};
 use super::fields::{first_instant, first_number, first_text, instant, normalize_time, payload};
 use super::share::{percent_text, round_share, share_in};
 use super::TIMELINE;
 use crate::account::{Host, Reading, WebSession};
 use serde_json::{json, Value};
 
-pub(super) fn attach_usage(reading: &mut Reading, host: &dyn Host, session: &WebSession) {
-    let Ok(response) = post(host, session, TIMELINE, Some(&json!({"page_size": 50}))) else {
+pub(super) fn attach_usage(
+    reading: &mut Reading,
+    host: &dyn Host,
+    session: &WebSession,
+    profile: ClientProfile,
+) {
+    let Ok(response) = post(
+        host,
+        session,
+        TIMELINE,
+        Some(&json!({"page_size": 50})),
+        profile,
+    ) else {
         return;
     };
     if refusal(&response).is_some() {

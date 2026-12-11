@@ -1,5 +1,6 @@
 //! TeleAgent 积分详情，通过 Agent HUD 独立窗口网页登录（`WebSignIn`）获取会话，
-//! 调用 `GET /user/portal/companyStore/userCenter` 与近 7 天/90 天消耗接口。
+//! 从站点 Cookie 提取 `operationToken` 作为 `X-Token` 调用
+//! `GET /meter/super-agent/user/portal/companyStore/userCenter` 与近 7 天/90 天消耗接口。
 //! 不读取任何其他应用本地保存或加密的登录信息。
 use crate::account::{
     Host, HttpFailure, HttpRequest, Provider, Reading, Unread, WebSession, WebSignIn, WebSite,
@@ -16,8 +17,9 @@ use reading::parse;
 use spend::recent_spend;
 
 pub(super) const ORIGIN: &str = "https://agent.teleai.com.cn";
-pub(super) const REFERER: &str = "https://agent.teleai.com.cn/";
-pub(super) const BASE: &str = "https://agent.teleai.com.cn/superCowork/sapi";
+pub(super) const REFERER: &str =
+    "https://agent.teleai.com.cn/meter/teleagent/user/portal/star-bill";
+pub(super) const BASE: &str = "https://agent.teleai.com.cn/meter/super-agent";
 const CENTER: &str = "/user/portal/companyStore/userCenter";
 pub(super) const OVERVIEW: &str = "/user/portal/usage/stats/overview";
 pub(super) const RECORDS: &str = "/user/portal/usage/stats/record";
@@ -31,7 +33,7 @@ pub(super) const PAGE_LIMIT: i64 = 4;
 const SITE: WebSite = WebSite {
     host: "agent.teleai.com.cn",
     name: "TeleAgent",
-    sign_in: "https://agent.teleai.com.cn/",
+    sign_in: "https://agent.teleai.com.cn/meter/teleagent/user/portal/star-bill",
 };
 
 pub static WEB: WebSignIn = WebSignIn { sites: &[SITE] };
@@ -46,6 +48,9 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let Some(session) = host.web_session("teleagent", SITE.host) else {
         return Ok(Reading::empty("teleagent"));
     };
+    let Some(token) = operation_token(&session.cookie) else {
+        return Ok(Reading::empty("teleagent"));
+    };
     let url = format!("{BASE}{CENTER}");
     let os = match host.os() {
         crate::Os::MacOs => "macOS",
@@ -55,7 +60,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let body = host
         .http_json(&HttpRequest {
             url: &url,
-            secrets: &[("Cookie", &session.cookie)],
+            secrets: &[("X-Token", &token), ("Cookie", &session.cookie)],
             headers: &[
                 ("Accept", "application/json, text/plain, */*"),
                 ("User-Agent", user_agent(&session)),
@@ -75,8 +80,54 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         })?;
     let payload = data(&body)?;
     // 消耗统计接口失败不影响主积分余额展示。
-    let spend = recent_spend(host, &session, os);
+    let spend = recent_spend(host, &session, &token, os);
     parse(SITE.host, &payload, spend)
+}
+
+/// 从 `Cookie` 头中提取 `operationToken`（或 `user_token`）并做百分号解码。
+pub(super) fn operation_token(cookie: &str) -> Option<String> {
+    for target in ["operationToken", "user_token"] {
+        for part in cookie.split(';') {
+            let Some((name, raw)) = part.trim().split_once('=') else {
+                continue;
+            };
+            if name.trim() == target {
+                let decoded = percent_decode(raw.trim());
+                let trimmed = decoded.trim();
+                if !trimmed.is_empty() {
+                    return Some(trimmed.to_owned());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
 }
 
 pub(super) fn user_agent(session: &WebSession) -> &str {
@@ -95,7 +146,7 @@ fn signed_out() -> Unread {
     ))
 }
 
-/// 接口返回 `code` 为 0 或 200 时正文位于 `data`；明确提示未登录则返回 `SignedOut`。
+/// 接口返回 `code` 为 0 或 200 时正文位于 `data`；明确提示未登录或令牌无效则返回 `SignedOut`。
 fn data(body: &Value) -> Result<Value, Unread> {
     let ok = body["code"] == 0 || body["code"] == 200 || body["success"] == true;
     if ok {
@@ -112,9 +163,11 @@ fn data(body: &Value) -> Result<Value, Unread> {
         .unwrap_or("")
         .trim();
     let lower = message.to_ascii_lowercase();
-    if matches!(code, Some(401 | 403))
+    if matches!(code, Some(401 | 403 | 4001))
         || message.contains("登录")
+        || message.contains("令牌")
         || lower.contains("login")
+        || lower.contains("token")
         || lower.contains("unauthorized")
     {
         return Err(signed_out());
@@ -149,7 +202,7 @@ mod tests {
     use serde_json::json;
 
     const URL: &str =
-        "https://agent.teleai.com.cn/superCowork/sapi/user/portal/companyStore/userCenter";
+        "https://agent.teleai.com.cn/meter/super-agent/user/portal/companyStore/userCenter";
 
     fn host_with(body: Result<Value, HttpFailure>) -> FakeHost {
         let mut host = FakeHost::new("/u").answer(URL, body);
@@ -157,7 +210,7 @@ mod tests {
             format!("teleagent|{}", SITE.host),
             WebSession {
                 host: SITE.host.into(),
-                cookie: "session_id=abc; uid=1".into(),
+                cookie: "operationToken=tok%2B123; uid=1".into(),
                 user_agent: "TestBrowser/1.0".into(),
             },
         );
@@ -253,15 +306,16 @@ mod tests {
     }
 
     #[test]
-    fn the_request_sends_the_web_session_cookie_and_user_agent() {
+    fn the_request_sends_operation_token_as_x_token_and_user_agent() {
         let host = host_with(Ok(json!({
             "code": 200,
             "data": {"current_points_balance": 1, "plan_display_name": "个人版"}
         })));
         read(&host).unwrap();
         let sent = host.sent.borrow();
-        assert_eq!(sent[0].0[0].0, "Cookie");
-        assert_eq!(sent[0].0[0].1, "session_id=abc; uid=1");
+        assert_eq!(sent[0].0[0].0, "X-Token");
+        assert_eq!(sent[0].0[0].1, "tok+123");
+        assert_eq!(sent[0].0[1].0, "Cookie");
         let headers = host.headers.borrow();
         assert!(headers[0]
             .iter()
@@ -270,8 +324,20 @@ mod tests {
     }
 
     #[test]
-    fn without_web_session_there_is_nothing_to_say() {
+    fn without_web_session_or_operation_token_there_is_nothing_to_say() {
         let reading = read(&FakeHost::new("/u")).unwrap();
+        assert!(reading.account.is_none() && reading.billing.is_empty());
+
+        let mut host = FakeHost::new("/u");
+        host.web_sessions.insert(
+            format!("teleagent|{}", SITE.host),
+            WebSession {
+                host: SITE.host.into(),
+                cookie: "other=1".into(),
+                user_agent: "TestBrowser/1.0".into(),
+            },
+        );
+        let reading = read(&host).unwrap();
         assert!(reading.account.is_none() && reading.billing.is_empty());
     }
 
@@ -283,9 +349,9 @@ mod tests {
         };
         assert_eq!(error.kind(), "signedOut");
 
-        let host_body = host_with(Ok(json!({"code": 401, "msg": "请先登录"})));
+        let host_body = host_with(Ok(json!({"code": "4001", "message": "当前令牌是否存在"})));
         let Err(body_error) = read(&host_body) else {
-            panic!("业务未登录码必须返回 SignedOut");
+            panic!("业务未登录码 4001 必须返回 SignedOut");
         };
         assert_eq!(body_error.kind(), "signedOut");
     }

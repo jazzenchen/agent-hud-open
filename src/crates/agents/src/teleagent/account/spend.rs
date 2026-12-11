@@ -13,7 +13,7 @@ pub(super) struct Spend {
 }
 
 /// 按天汇总消耗记录；近 7 天日均优先使用 overview 的 `pointsUsed`。
-pub(super) fn recent_spend(host: &dyn Host, session: &WebSession, os: &str) -> Spend {
+pub(super) fn recent_spend(host: &dyn Host, session: &WebSession, token: &str, os: &str) -> Spend {
     let today = chrono::Local::now().date_naive();
     let history_start = today - chrono::Duration::days(HISTORY_DAYS - 1);
     let pace_start = today - chrono::Duration::days(SPEND_DAYS - 1);
@@ -25,7 +25,7 @@ pub(super) fn recent_spend(host: &dyn Host, session: &WebSession, os: &str) -> S
             history_start.format("%Y-%m-%d"),
             today.format("%Y-%m-%d")
         );
-        let Ok(body) = ask(host, session, os, &url) else {
+        let Ok(body) = ask(host, session, token, os, &url) else {
             break;
         };
         let Some(payload) = spend_payload(&body) else {
@@ -74,7 +74,7 @@ pub(super) fn recent_spend(host: &dyn Host, session: &WebSession, os: &str) -> S
             })
             .collect()
     };
-    let per_day = overview_per_day(host, session, os, pace_start, today).or_else(|| {
+    let per_day = overview_per_day(host, session, token, os, pace_start, today).or_else(|| {
         if by_day.is_empty() {
             return None;
         }
@@ -92,6 +92,7 @@ pub(super) fn recent_spend(host: &dyn Host, session: &WebSession, os: &str) -> S
 fn overview_per_day(
     host: &dyn Host,
     session: &WebSession,
+    token: &str,
     os: &str,
     start: chrono::NaiveDate,
     today: chrono::NaiveDate,
@@ -101,17 +102,23 @@ fn overview_per_day(
         start.format("%Y-%m-%d"),
         today.format("%Y-%m-%d")
     );
-    let body = ask(host, session, os, &url).ok()?;
+    let body = ask(host, session, token, os, &url).ok()?;
     let payload = spend_payload(&body)?;
     let used =
         number(&payload["pointsUsed"]).or_else(|| number(&payload["summary"]["pointsUsed"]))?;
     Some(used / SPEND_DAYS as f64)
 }
 
-fn ask(host: &dyn Host, session: &WebSession, os: &str, url: &str) -> Result<Value, HttpFailure> {
+fn ask(
+    host: &dyn Host,
+    session: &WebSession,
+    token: &str,
+    os: &str,
+    url: &str,
+) -> Result<Value, HttpFailure> {
     host.http_json(&HttpRequest {
         url,
-        secrets: &[("Cookie", &session.cookie)],
+        secrets: &[("X-Token", token), ("Cookie", &session.cookie)],
         headers: &[
             ("Accept", "application/json, text/plain, */*"),
             ("User-Agent", user_agent(session)),
