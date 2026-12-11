@@ -84,9 +84,9 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     parse(SITE.host, &payload, spend)
 }
 
-/// 从 `Cookie` 头中提取 `operationToken`（或 `user_token`）并做百分号解码。
+/// 从 `Cookie` 头中提取 `operationToken`（兼容 `operToken`、`user_token`）并做百分号解码。
 pub(super) fn operation_token(cookie: &str) -> Option<String> {
-    for target in ["operationToken", "user_token"] {
+    for target in ["operationToken", "operToken", "user_token"] {
         for part in cookie.split(';') {
             let Some((name, raw)) = part.trim().split_once('=') else {
                 continue;
