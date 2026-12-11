@@ -501,5 +501,47 @@ fn domestic_agent_variants_stay_separate_marks_and_vendors() {
     );
 }
 
+#[test]
+fn teleagent_points_share_and_doubao_vendor_name() {
+    let snapshot = json!({
+        "language": "zh",
+        "quotas": [{
+            "id": "doubao:sub",
+            "vendor": "doubao",
+            "name": "个人订阅",
+            "usedPercent": 36.0,
+            "resetAt": "2099-01-01T00:00:00Z",
+            "status": "normal"
+        }],
+        "billing": [{
+            "vendor": "teleagent",
+            "amount": 19575.06,
+            "currency": "credits",
+            "level": "normal",
+            "pointsDetail": {"groups": [{"percent": 99.37, "remaining": 19575.06, "total": 19700.0}]}
+        }],
+        "providers": [],
+        "approvals": [],
+        "sessions": []
+    });
+    let list = configured(&snapshot, "simple", &json!({}), 0, true);
+    let teleagent = list
+        .iter()
+        .find(|vendor| vendor.key == "teleagent")
+        .expect("teleagent");
+    assert_eq!(teleagent.used, Some(99.37));
+    assert!(teleagent.points_share);
+    assert!(teleagent.balance.is_none());
+    assert_eq!(teleagent.level, "normal");
+    assert_eq!(meter_label(teleagent, false), "99%");
+    assert_eq!(meter_label(teleagent, true), "99%");
+
+    let doubao = list
+        .iter()
+        .find(|vendor| vendor.key == "doubao")
+        .expect("doubao");
+    assert_eq!(doubao.name, "豆包");
+}
+
 #[path = "merged_tests.rs"]
 mod merged_tests;
