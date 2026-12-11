@@ -44,8 +44,8 @@ pub static HOOKS: Hooks = Hooks {
         macos: Support::Verified(Launch::Command),
         // ZCode starts a `process` handler from its argument list with no
         // shell (ZCode Docs, Hooks: Runners), so Windows takes the same
-        // executable and arguments. Not yet run on a Windows install.
-        windows: Support::Unverified(Launch::Process),
+        // executable and arguments. Run end to end on ZCode 4.2.0, Windows 11.
+        windows: Support::Verified(Launch::Process),
         linux: Support::Unverified(Launch::Command),
     },
 };
