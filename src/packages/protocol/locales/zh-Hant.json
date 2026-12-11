@@ -1858,5 +1858,6 @@
   "Reset HUD style": "還原 HUD 樣式",
   "Reset position": "還原位置",
   "Reset panel layout": "還原面板佈局",
-  "Resets change {{screen}} only.": "還原預設值只會影響 {{screen}}。"
+  "HUD display": "HUD 顯示",
+  "Sections": "區塊"
 }

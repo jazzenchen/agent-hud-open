@@ -1,15 +1,13 @@
 /* Settings → HUD: the screen picked at the top, then, for that screen, the
- * resting HUD's style, its usage, what it shows, auto-hide and glow; under
- * More, the fine adjustments and the resets. What the panel that opens from
- * it shows is on the Panel page (./PanelPane). Each section lives in
- * ./display. */
+ * resting HUD's style, its usage, what it shows, auto-hide and glow. What
+ * the panel that opens from it shows is on the Panel page (./PanelPane).
+ * Each section lives in ./display. */
 import type { PanelLayout } from "@agent-hud/protocol";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { ToggleRow } from "./SettingsControls";
 import {
-  Collapsible,
   Column,
   Columns,
   Page,
@@ -20,8 +18,7 @@ import { GlowSection } from "./display/GlowSection";
 import { AutoHideSection } from "./display/RestRows";
 import { StyleSection, UsageSection } from "./display/HUDSection";
 import { AgentSelection } from "./display/AgentSelection";
-import { ResetStyleRows } from "./display/ResetRows";
-import { ScreenPicker, selectedScreenName } from "./display/ScreenPicker";
+import { ScreenPicker } from "./display/ScreenPicker";
 import { displayControls } from "./display/controls";
 
 export function DisplayPane({
@@ -42,11 +39,7 @@ export function DisplayPane({
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
   const shared = { config, update, t };
-  const { slider, toggle, fadeSlide, pt } = displayControls(shared);
-  const screen = selectedScreenName(monitors, selectedScreenId, t);
-  // The logos' spacing, where the HUD draws logos.
-  const logos =
-    config.mode === "simple" || (config.mode === "notch" && config.notchLogos);
+  const { fadeSlide } = displayControls(shared);
   return (
     <Page>
       <ScreenPicker
@@ -76,6 +69,16 @@ export function DisplayPane({
             />
             {!config.hidden && (
               <>
+                {snapshot?.connection.platform === "macos" && (
+                  <ToggleRow
+                    title={t("Hide in full screen")}
+                    subtitle={t(
+                      "While an app or video is full screen on this screen. The HUD comes back when it exits.",
+                    )}
+                    checked={config.hidesInFullScreen}
+                    change={(value) => update({ hidesInFullScreen: value })}
+                  />
+                )}
                 <ToggleRow
                   title={t("Messages")}
                   subtitle={t(
@@ -84,6 +87,8 @@ export function DisplayPane({
                   checked={!config.hidesMessages}
                   change={(value) => update({ hidesMessages: !value })}
                 />
+                {!config.hidesMessages &&
+                  fadeSlide("messageFadeSeconds", t("Messages fade every"))}
                 <ToggleRow
                   title={t("Requests")}
                   subtitle={t(
@@ -113,42 +118,6 @@ export function DisplayPane({
         <Column>
           <AutoHideSection {...shared} />
           <GlowSection {...shared} />
-          <Section
-            footer={
-              screen
-                ? t("Resets change {{screen}} only.", { screen })
-                : undefined
-            }
-          >
-            <Collapsible title={t("More")}>
-              {logos &&
-                slider(
-                  "simpleGapScale",
-                  t("Logo spacing"),
-                  0.1,
-                  0.6,
-                  0.05,
-                  (value) => pt(value * config.simpleSize),
-                )}
-              {snapshot?.connection.platform === "macos" && !config.hidden && (
-                <ToggleRow
-                  title={t("Hide in full screen")}
-                  subtitle={t(
-                    "While an app or video is full screen on this screen. The HUD comes back when it exits.",
-                  )}
-                  checked={config.hidesInFullScreen}
-                  change={(value) => update({ hidesInFullScreen: value })}
-                />
-              )}
-              {fadeSlide("messageFadeSeconds", t("Messages fade every"))}
-              {toggle(
-                "botLogos",
-                t("Bot logos"),
-                t("Agents show as bots while they work."),
-              )}
-              <ResetStyleRows {...shared} />
-            </Collapsible>
-          </Section>
         </Column>
       </Columns>
     </Page>

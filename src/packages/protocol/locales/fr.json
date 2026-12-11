@@ -1892,5 +1892,6 @@
   "Reset HUD style": "Réinitialiser le style du HUD",
   "Reset position": "Réinitialiser la position",
   "Reset panel layout": "Réinitialiser la disposition du panneau",
-  "Resets change {{screen}} only.": "Les réinitialisations ne touchent que {{screen}}."
+  "HUD display": "Affichage du HUD",
+  "Sections": "Sections"
 }

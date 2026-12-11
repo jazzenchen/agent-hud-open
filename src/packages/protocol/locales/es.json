@@ -1892,5 +1892,6 @@
   "Reset HUD style": "Restablecer estilo del HUD",
   "Reset position": "Restablecer posición",
   "Reset panel layout": "Restablecer diseño del panel",
-  "Resets change {{screen}} only.": "Restablecer solo afecta a {{screen}}."
+  "HUD display": "Pantalla del HUD",
+  "Sections": "Secciones"
 }

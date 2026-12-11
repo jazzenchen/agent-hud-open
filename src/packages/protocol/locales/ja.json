@@ -1858,5 +1858,6 @@
   "Reset HUD style": "HUD のスタイルをリセット",
   "Reset position": "位置をリセット",
   "Reset panel layout": "パネルのレイアウトをリセット",
-  "Resets change {{screen}} only.": "リセットは {{screen}} にのみ適用されます。"
+  "HUD display": "HUD 表示",
+  "Sections": "セクション"
 }

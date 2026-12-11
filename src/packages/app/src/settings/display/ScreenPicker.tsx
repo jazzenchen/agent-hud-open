@@ -42,17 +42,3 @@ export function ScreenPicker({
     </Section>
   );
 }
-
-/** The screen a page's changes are for, named only when there are several
- * to tell apart. */
-export function selectedScreenName(
-  monitors: NativeHUDMonitor[],
-  selectedScreenId: string,
-  t: Translate,
-): string | undefined {
-  const selected =
-    monitors.length > 1
-      ? monitors.find((monitor) => monitor.screenId === selectedScreenId)
-      : undefined;
-  return selected ? screenName(selected, t) : undefined;
-}

@@ -1,5 +1,6 @@
-/* The resting HUD on the selected screen. Style: a preview, its mode, size
- * and look (glass, transparency); the logos' spacing is under More. Usage: what a Floating HUD's
+/* The resting HUD on the selected screen. Style: a preview, its mode, size,
+ * logos and look (glass, transparency), and the resets of the style and the
+ * position. Usage: what a Floating HUD's
  * logos say of each agent's usage. */
 import { modePatch } from "../../lib/mode-patch";
 import type { Snapshot } from "@agent-hud/protocol";
@@ -9,6 +10,7 @@ import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
 import { GlassRow } from "./GlassRow";
 import { TransparencyRows } from "./TransparencyRows";
+import { ResetStyleRows } from "./ResetRows";
 import { displayControls, type DisplayProps } from "./controls";
 
 /** What a Simple mark draws, in a sentence. */
@@ -109,10 +111,27 @@ export function StyleSection({
           ),
         )}
       {(config.mode === "simple" ||
-        (config.mode === "notch" && config.notchLogos)) &&
-        slider("simpleSize", t("Size"), 12, 60, 1, pt)}
+        (config.mode === "notch" && config.notchLogos)) && (
+        <>
+          {slider("simpleSize", t("Size"), 12, 60, 1, pt)}
+          {slider(
+            "simpleGapScale",
+            t("Logo spacing"),
+            0.1,
+            0.6,
+            0.05,
+            (value) => pt(value * config.simpleSize),
+          )}
+        </>
+      )}
+      {toggle(
+        "botLogos",
+        t("Bot logos"),
+        t("Agents show as bots while they work."),
+      )}
       <GlassRow config={config} update={update} t={t} />
       <TransparencyRows config={config} update={update} t={t} />
+      <ResetStyleRows config={config} update={update} t={t} />
     </Section>
   );
 }

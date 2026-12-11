@@ -17,6 +17,7 @@ import { Segments, ToggleRow } from "../SettingsControls";
 import { PartSample } from "../PartSample";
 import type { DisplayProps } from "./controls";
 import { ReorderButtons } from "./ReorderButtons";
+import { ResetLayoutRow } from "./ResetRows";
 
 const sectionSettings = {
   blocks: { setting: "quotaDetails", sample: "quota" },
@@ -53,7 +54,7 @@ export function PanelSection({ config, update, t }: DisplayProps) {
   };
 
   return (
-    <Section title={t("Panel")}>
+    <Section title={t("Sections")}>
       <Row title={t("Layout density")}>
         <Segments
           label={t("Layout density")}
@@ -125,6 +126,7 @@ export function PanelSection({ config, update, t }: DisplayProps) {
           </Fragment>
         );
       })}
+      <ResetLayoutRow config={config} update={update} t={t} />
     </Section>
   );
 }

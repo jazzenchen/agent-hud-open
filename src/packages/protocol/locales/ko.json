@@ -1858,5 +1858,6 @@
   "Reset HUD style": "HUD 스타일 재설정",
   "Reset position": "위치 재설정",
   "Reset panel layout": "패널 레이아웃 재설정",
-  "Resets change {{screen}} only.": "재설정은 {{screen}}에만 적용됩니다."
+  "HUD display": "HUD 표시",
+  "Sections": "섹션"
 }

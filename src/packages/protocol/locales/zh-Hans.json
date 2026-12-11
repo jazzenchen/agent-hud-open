@@ -775,7 +775,7 @@
   "Paired device": "已配对设备",
   "Paired iPhones read quota and token usage only.": "已配对的 iPhone 只能查看额度和 token 用量。",
   "Pairing link": "配对链接",
-  "Panel": "展开面板",
+  "Panel": "面板",
   "Parser checkpoint storage is unavailable": "会话解析进度暂时无法保存",
   "Partial expiry details": "部分有效期可查看",
   "Partial period within the selected range": "仅统计所选范围内的部分时段",
@@ -1858,5 +1858,6 @@
   "Reset HUD style": "恢复 HUD 样式",
   "Reset position": "恢复位置",
   "Reset panel layout": "恢复面板布局",
-  "Resets change {{screen}} only.": "恢复默认只影响 {{screen}}。"
+  "HUD display": "HUD 显示",
+  "Sections": "区块"
 }

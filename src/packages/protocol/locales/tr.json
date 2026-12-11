@@ -1892,5 +1892,6 @@
   "Reset HUD style": "HUD stilini sıfırla",
   "Reset position": "Konumu sıfırla",
   "Reset panel layout": "Panel düzenini sıfırla",
-  "Resets change {{screen}} only.": "Sıfırlama yalnızca {{screen}} ekranını etkiler."
+  "HUD display": "HUD görünümü",
+  "Sections": "Bölümler"
 }

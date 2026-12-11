@@ -18,11 +18,21 @@ import type { Snapshot } from "@agent-hud/protocol";
 import { isChinese, type Language, type Translate } from "@agent-hud/ui/format";
 
 /** Sidebar groups, top to bottom; a gap separates them. */
-export const pageGroups = ["app", "agents", "devices", "about"] as const;
+export const pageGroups = [
+  "app",
+  "display",
+  "agents",
+  "devices",
+  "about",
+] as const;
 export type PageGroup = (typeof pageGroups)[number];
 /** The heading over a sidebar group that has one. */
 export function groupTitle(group: PageGroup, t: Translate): string | null {
-  return group === "agents" ? t("Agents") : null;
+  return group === "agents"
+    ? t("Agents")
+    : group === "display"
+      ? t("HUD display")
+      : null;
 }
 const builtInPages = (
   t: Translate,
@@ -49,7 +59,7 @@ const builtInPages = (
     icon: Monitor,
     color: "#7c65e8",
     description: t("How the HUD looks on each screen, and what it shows."),
-    group: "app",
+    group: "display",
   },
   {
     id: "panel",
@@ -57,7 +67,7 @@ const builtInPages = (
     icon: PanelTop,
     color: "#5856d6",
     description: t("What the panel shows when it opens."),
-    group: "app",
+    group: "display",
   },
   {
     id: "messages",
