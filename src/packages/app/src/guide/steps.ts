@@ -10,10 +10,10 @@ const t = (key: string) => key;
 
 export const openSettingsSteps: SettingsStep[] = [
   {
-    // What needs the person while something does, else the agents' card.
+    // What needs the person while something does, else how Agent HUD runs.
     id: "overview-page",
     page: "overview",
-    anchor: "overview-problems overview-agents",
+    anchor: "overview-problems overview-status",
     title: t("Start here"),
     body: t(
       "Where each part stands. When something needs you, such as an agent whose sign-in ended, it comes first here.",
