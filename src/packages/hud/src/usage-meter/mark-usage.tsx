@@ -4,10 +4,15 @@
 import type { CSSProperties } from "react";
 import type { PanelLayout } from "@agent-hud/protocol";
 import { quotaPercent, type QuotaDisplay } from "@agent-hud/ui/format";
-import { statusColor, type HUDVendor } from "../model";
+import { isPointsShareQuota, statusColor, type HUDVendor } from "../model";
 import { simpleRingSpec, type RingStyle } from "./arcs";
 import { resetPassed } from "../held-reading";
-import { markTrack, markWindows, type RingItem } from "./mark-windows";
+import {
+  itemShare,
+  markTrack,
+  markWindows,
+  type RingItem,
+} from "./mark-windows";
 import { UsageBars } from "./UsageBars";
 import { UsageRing } from "./UsageRing";
 
@@ -22,7 +27,11 @@ export function markItems(
   now = Date.now(),
 ): RingItem[] {
   return markWindows(vendor, layout, now).map((q) => ({
-    percent: resetPassed(q, now) ? 0 : quotaPercent(q.usedPercent, display),
+    percent: isPointsShareQuota(q)
+      ? itemShare(q.usedPercent)
+      : resetPassed(q, now)
+        ? 0
+        : quotaPercent(q.usedPercent, display),
     color: statusColor(q.status),
   }));
 }

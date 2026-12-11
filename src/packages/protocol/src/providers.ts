@@ -261,6 +261,17 @@ export interface Account {
   warning?: string | null;
   /** From Core: what the client said otherwise. */
   notice?: string | null;
+  /** Usage rows the agent's own service reported, when it has no local token ledger. */
+  usageDetail?: {
+    records: {
+      at: string;
+      title: string;
+      source: string | null;
+      model: string | null;
+      percent: number | null;
+      amount: number | null;
+    }[];
+  } | null;
   /** The clients whose sign-in read this account, by client id: more than
    * one when one account is signed in to in several and shown once. */
   readBy?: string[];
@@ -308,6 +319,25 @@ export interface BillingAccount {
   currency: string;
   planCredits?: number | null;
   rewardCredits?: number | null;
+  /** TeleAgent 风格的积分明细：分组总量/剩余量/占比、近期日均消耗与每日消耗记录。 */
+  pointsDetail?: {
+    groups: {
+      total: number | null;
+      remaining: number | null;
+      /** 占总量的剩余百分比（0–100）。 */
+      percent: number | null;
+      grant: {
+        name: string;
+        points: number | null;
+        /** 距离过期的完整天数，0 表示今天过期。 */
+        expireDays: number | null;
+      } | null;
+    }[];
+    /** 近期日均消耗。 */
+    spent?: { perDay: number | null; days: number } | null;
+    /** 近期每日消耗记录（按日期升序，含无消耗日）。 */
+    days?: { date: string; points: number }[] | null;
+  } | null;
   resetAt?: string | null;
   notice: string | null;
   /** From Core (Open's AlertPolicy.balanceLevel): critical at or below zero or while the service refuses the balance, warning at or below its currency's line. */
