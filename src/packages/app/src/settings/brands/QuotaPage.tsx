@@ -1,8 +1,8 @@
 /* Settings → Agents → Quota: the agents whose quota or balance Agent HUD
  * reads, a row each with what was read, and the chosen agent's own page:
- * where its reading comes from, how far the reading may go, and its
- * accounts. What of it the panel shows, and in what order, is on the
- * Display page. */
+ * where its reading comes from, how far the reading may go, its accounts,
+ * and which of them the panel shows. The order of the agents' blocks is on
+ * the Panel page. */
 import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import { quotaItems } from "../agents/quota-rows";
@@ -16,6 +16,7 @@ export function QuotaPage({
   snapshot,
   action,
   layout,
+  onLayout,
   open,
 }: {
   snapshot: Snapshot;
@@ -50,6 +51,8 @@ export function QuotaPage({
       ended || item.unread === "signedOut" || item.unread === "failed";
     return {
       id: row.id,
+      // A link may name the agent by its quota's id (the Panel page's rows).
+      aliases: row.quota,
       name: row.name,
       absent: !row.here && Boolean(item.unread),
       value: ended ? t("Sign-in ended") : summary(snapshot, item),
@@ -108,6 +111,8 @@ export function QuotaPage({
               action={action}
               item={item}
               brand={pair?.row}
+              layout={layout}
+              onLayout={onLayout}
             />
           ) : (
             <Notice>

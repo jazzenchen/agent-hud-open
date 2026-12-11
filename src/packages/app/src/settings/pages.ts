@@ -9,6 +9,7 @@ import {
   MessagesSquare,
   Monitor,
   Network,
+  PanelTop,
   Puzzle,
   Settings2,
   Waypoints,
@@ -42,11 +43,20 @@ const builtInPages = (
     group: "app",
   },
   {
+    // The resting HUD; its id stays "display" for links and the guide.
     id: "display",
-    label: t("Display"),
+    label: "HUD",
     icon: Monitor,
     color: "#7c65e8",
-    description: t("The HUD and its panel on each screen."),
+    description: t("How the HUD looks on each screen, and what it shows."),
+    group: "app",
+  },
+  {
+    id: "panel",
+    label: t("Panel"),
+    icon: PanelTop,
+    color: "#5856d6",
+    description: t("What the panel shows when it opens."),
     group: "app",
   },
   {

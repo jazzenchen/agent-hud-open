@@ -4,6 +4,7 @@ import { useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
 import { DisplayPane } from "./settings/DisplayPane";
+import { PanelPane } from "./settings/PanelPane";
 import { ExperimentalPane } from "./settings/ExperimentalPane";
 import { GeneralPane } from "./settings/GeneralPane";
 import { LocalNetworkPane } from "./settings/LocalNetworkPane";
@@ -72,9 +73,12 @@ export default function SettingsPane({
   if (page === "local-network") return <LocalNetworkPane {...settingsProps} />;
   if (page === "updates") return <UpdatesPane {...settingsProps} />;
   if (page === "experimental") return <ExperimentalPane {...settingsProps} />;
-  if (page === "display")
-    return ready && selectedId ? (
-      <DisplayPane
+  if (page === "display" || page === "panel") {
+    if (!ready || !selectedId)
+      return <LoadingState label={t("Reading displays…")} />;
+    const Pane = page === "panel" ? PanelPane : DisplayPane;
+    return (
+      <Pane
         key={selectedId}
         {...settingsProps}
         layout={layout}
@@ -83,8 +87,7 @@ export default function SettingsPane({
         selectedScreenId={selectedId}
         onSelectScreen={selectScreen}
       />
-    ) : (
-      <LoadingState label={t("Reading displays…")} />
     );
+  }
   return null;
 }

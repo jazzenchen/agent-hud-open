@@ -1,11 +1,16 @@
 /* One agent's page under Quota, everything in the open: where its reading
  * comes from and how far Agent HUD may go to read it, the accounts read
- * and through what, the APIs it goes through, and more accounts or
- * credentials to read. This page is about the reading; what the panel
- * shows of it and in what order is on the Display page, which is also what
- * the HUD tools change. */
+ * and through what, which of its accounts and windows the panel shows on
+ * the screen chosen on the HUD page, the APIs it goes through, and more
+ * accounts or credentials to read. Where its block sits among the other
+ * agents' is on the Panel page. */
 import { useState } from "react";
-import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
+import type {
+  BrandRow,
+  NativeMethod,
+  PanelLayout,
+  Snapshot,
+} from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import AccountHomes from "../AccountHomes";
 import AntigravityAccounts from "../AntigravityAccounts";
@@ -16,11 +21,15 @@ import { AgentWebSignIn } from "../agents/AgentWebSignIn";
 import { Connection } from "../agents/Connection";
 import { CopilotQuota } from "../agents/CopilotQuota";
 import type { QuotaItem } from "../agents/quota-rows";
+import { PanelBlocks } from "../agents/PanelBlocks";
 import { origin } from "../agents/QuotaList";
-import { QuotaSource, ThirdPartyApis } from "../agents/QuotaSources";
+import {
+  QuotaAccounts,
+  QuotaSource,
+  ThirdPartyApis,
+} from "../agents/QuotaSources";
 import { usePerform } from "../agents/use-perform";
-import { LinkButton, SmallButton } from "../SettingsControls";
-import { useOpenSettingsPage } from "../SettingsNavigation";
+import { SmallButton } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
 
 export function BrandQuota({
@@ -29,6 +38,8 @@ export function BrandQuota({
   action,
   item,
   brand,
+  layout,
+  onLayout,
 }: {
   t: Translate;
   snapshot: Snapshot;
@@ -39,13 +50,15 @@ export function BrandQuota({
   item: QuotaItem;
   /** The agent as Messages lists it: its engines found here. */
   brand?: BrandRow;
+  /** The selected screen's panel layout, and the way to save it. */
+  layout: PanelLayout;
+  onLayout: (layout: PanelLayout) => Promise<unknown>;
 }) {
   const { pending, perform } = usePerform();
   const source = item.source;
   const from = origin(t, snapshot, item);
   // Each account once: one read through several clients is one row.
   const accounts = item.accounts.filter((account) => !account.mergedInto);
-  const openPage = useOpenSettingsPage();
   // The chosen source says why itself, under its menu; chosen by engine
   // there is no menu, and the notice names the choice.
   const sources = source.accountStatus?.quotaSources;
@@ -120,17 +133,7 @@ export function BrandQuota({
           pending={pending}
         />
         {accounts.length > 0 && (
-          <Section
-            title={t("Accounts")}
-            action={
-              openPage &&
-              item.block && (
-                <LinkButton onClick={() => openPage("display")}>
-                  {t("What the panel shows, and its order")}
-                </LinkButton>
-              )
-            }
-          >
+          <Section title={t("Accounts")}>
             {accounts.map((account) => (
               <Row
                 key={account.id}
@@ -150,6 +153,20 @@ export function BrandQuota({
               />
             ))}
           </Section>
+        )}
+        {item.block && (
+          <>
+            <QuotaAccounts {...shared} flat />
+            <PanelBlocks
+              t={t}
+              snapshot={snapshot}
+              source={source}
+              layout={layout}
+              onLayout={onLayout}
+              perform={perform}
+              pending={pending}
+            />
+          </>
         )}
         <ThirdPartyApis t={t} snapshot={snapshot} item={item} />
         {!source.thirdPartyApis && (

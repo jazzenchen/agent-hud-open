@@ -1,5 +1,5 @@
 /* The resting HUD on the selected screen. Style: a preview, its mode, size
- * and look (appearance, glass, transparency). Usage: what a Floating HUD's
+ * and look (glass, transparency); the logos' spacing is under More. Usage: what a Floating HUD's
  * logos say of each agent's usage. */
 import { modePatch } from "../../lib/mode-patch";
 import type { Snapshot } from "@agent-hud/protocol";
@@ -109,19 +109,8 @@ export function StyleSection({
           ),
         )}
       {(config.mode === "simple" ||
-        (config.mode === "notch" && config.notchLogos)) && (
-        <>
-          {slider("simpleSize", t("Size"), 12, 60, 1, pt)}
-          {slider(
-            "simpleGapScale",
-            t("Logo spacing"),
-            0.1,
-            0.6,
-            0.05,
-            (value) => pt(value * config.simpleSize),
-          )}
-        </>
-      )}
+        (config.mode === "notch" && config.notchLogos)) &&
+        slider("simpleSize", t("Size"), 12, 60, 1, pt)}
       <GlassRow config={config} update={update} t={t} />
       <TransparencyRows config={config} update={update} t={t} />
     </Section>

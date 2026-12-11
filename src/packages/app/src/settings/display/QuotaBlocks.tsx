@@ -1,16 +1,14 @@
-/* What the panel shows of each agent's quota on the selected screen, and in
- * what order: a block per agent, moved by its handle, with its switch; in
- * it, each account and each window or balance with a switch, the windows
- * moved by their handles too; and whether several accounts show apart or
- * as one row. Where a quota is read from is on the Quota page. */
+/* Each agent's quota block in the panel on the selected screen, and in what
+ * order: a row per agent, moved by its handle, with its switch. Its
+ * accounts and windows, and where its quota is read from, are on the
+ * agent's Quota page, which each row opens. */
 import { useState } from "react";
-import type { NativeMethod, PanelLayout, Snapshot } from "@agent-hud/protocol";
+import type { PanelLayout, Snapshot } from "@agent-hud/protocol";
+import { ChevronRight } from "lucide-react";
 import { Switch } from "@agent-hud/ui/components/switch";
 import type { Translate } from "@agent-hud/ui/format";
 import { AgentLogo } from "../AgentLogo";
-import { PanelBlocks } from "../agents/PanelBlocks";
 import { quotaItems } from "../agents/quota-rows";
-import { QuotaAccounts } from "../agents/QuotaSources";
 import { dropAmong, Grip, moveAmong } from "../agents/Reorder";
 import { usePerform } from "../agents/use-perform";
 import { LinkButton } from "../SettingsControls";
@@ -22,16 +20,11 @@ const dragType = "text/agent-hud-block";
 export function QuotaBlocks({
   t,
   snapshot,
-  action,
   layout,
   onLayout,
 }: {
   t: Translate;
   snapshot: Snapshot;
-  action: (
-    method: NativeMethod,
-    params?: Record<string, unknown>,
-  ) => Promise<unknown>;
   layout: PanelLayout;
   onLayout: (layout: PanelLayout) => Promise<unknown>;
 }) {
@@ -73,13 +66,9 @@ export function QuotaBlocks({
       plain
       anchor="quota-blocks"
       title={t("Quota in the panel")}
-      action={
-        openPage && (
-          <LinkButton onClick={() => openPage("quota")}>
-            {t("Where each is read from")}
-          </LinkButton>
-        )
-      }
+      footer={t(
+        "An agent's accounts and windows are on its own page under Quota.",
+      )}
     >
       {error && <Notice tone="error">{error}</Notice>}
       {items.map(({ item, block }) => (
@@ -119,6 +108,12 @@ export function QuotaBlocks({
               }
               title={item.name}
             >
+              {openPage && (
+                <LinkButton onClick={() => openPage(`quota/${item.id}`)}>
+                  {t("Accounts and windows")}
+                  <ChevronRight size={12} />
+                </LinkButton>
+              )}
               <Switch
                 aria-label={t("Show {{agent}} on the HUD", {
                   agent: item.name,
@@ -129,29 +124,6 @@ export function QuotaBlocks({
               />
             </Row>
           </div>
-          {item.shown && (
-            <div className="display-block-rows">
-              <QuotaAccounts
-                t={t}
-                snapshot={snapshot}
-                item={item}
-                action={action}
-                perform={perform}
-                pending={pending}
-                flat
-              />
-              <PanelBlocks
-                t={t}
-                snapshot={snapshot}
-                source={item.source}
-                layout={layout}
-                onLayout={onLayout}
-                perform={perform}
-                pending={pending}
-                own={false}
-              />
-            </div>
-          )}
         </div>
       ))}
     </Section>
