@@ -65,7 +65,7 @@ impl LocalClients {
         let acp_mode = request.reasoning_effort.is_none()
             && request.permission.is_some()
             && self.to_server(request.provider, &request.session_id);
-        if request.sets_session() && !acp_mode {
+        if request.sets_session() && !acp_mode && !self.claude_sets_effort(&request, asked.by) {
             return Err(Failure::Unsupported(format!(
                 "A message to {} cannot set a thinking or permission level",
                 request.provider.as_str()
@@ -93,6 +93,7 @@ impl LocalClients {
             .cloned()
             .ok_or_else(|| Failure::Unavailable("Unknown or child session target".into()))?;
         if request.provider == Provider::Claude {
+            self.check_slash(&request, asked.by)?;
             ClaudeChannel::new(self.paths.claude_channel.clone()).check_request(&request, now)?;
         }
         if request.provider == Provider::DeepSeek {

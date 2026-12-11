@@ -3,14 +3,18 @@
 use super::*;
 
 impl ClaudeChannel {
-    /// Removes check-ins older than a day, and words taken a minute ago or
+    /// Removes check-ins and command lists older than a day, and words taken a minute ago or
     /// older than an hour; words a client's own queue still holds stay for
     /// `QUEUED_LIFETIME`, so they can still be withdrawn. Words a sender claimed and has not handed over or
     /// given back yet stay for `CLAIM_LIFETIME`. Where nothing took words
     /// that expired, the words go and their file says so for
     /// `UNTAKEN_LIFETIME` (`take_back`).
     pub fn sweep(&self, now: SystemTime) {
-        if let Ok(files) = fs::read_dir(self.directory().join("sessions")) {
+        // A session's list of commands goes with its check-in.
+        for folder in ["sessions", "commands"] {
+            let Ok(files) = fs::read_dir(self.directory().join(folder)) else {
+                continue;
+            };
             for entry in files.flatten() {
                 let path = entry.path();
                 if file_age(&path, now) > Duration::from_secs(86_400) {

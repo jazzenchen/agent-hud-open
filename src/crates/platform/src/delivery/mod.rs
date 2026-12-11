@@ -29,6 +29,7 @@ pub mod process;
 mod provider;
 mod reach;
 mod sending;
+pub mod slash;
 mod way;
 /// Whether a phone may continue an agent's sessions, by its brand.
 pub use crate::brand::phone_continues as brand_phone_continues;
@@ -73,6 +74,7 @@ pub use host::private_dir;
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
+pub use slash::SlashCommand;
 pub use starts::{
     installed_agy, AppChoices, ClaudeMove, ClientChoices, HandoffCheck, KeptRefusal,
     PermissionLevel, SessionStarts, StartApp, StartConfig, StartOffer, StartReceipt, StartRequest,
