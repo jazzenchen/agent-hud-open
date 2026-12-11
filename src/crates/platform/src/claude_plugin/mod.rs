@@ -26,8 +26,8 @@ mod take_back;
 
 pub use channel::ClaudeChannel;
 pub use records::{
-    enable_arguments, enabled, install_arguments, installed, installed_at, installed_from,
-    installed_version, marketplace_folder, remove_arguments,
+    behind, enable_arguments, enabled, install_arguments, installed, installed_at, installed_from,
+    installed_version, marketplace_folder, remove_arguments, update_arguments,
 };
 pub use replies::ClaudeReplies;
 pub(crate) use sweep::queued;

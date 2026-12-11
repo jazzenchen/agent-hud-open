@@ -109,7 +109,7 @@ fn install(
     let executable = executable.ok_or("Claude Code's command line is not installed")?;
     channel.prepare_plugin(folder)?;
     if plugin::installed_from(claude_config, folder) {
-        return Ok(());
+        return update(executable, claude_config, home);
     }
     if plugin::installed(claude_config) || plugin::marketplace_folder(claude_config).is_some() {
         take_out(executable, claude_config, home)?;
@@ -125,6 +125,15 @@ fn install(
         return Err("Claude Code still runs the plugin from another folder".into());
     }
     Ok(())
+}
+
+/// Has Claude Code copy the plugin from its folder again where the copy it
+/// keeps is another version than this build's; new sessions run this one.
+fn update(executable: &Path, claude_config: &Path, home: &Path) -> Result<(), String> {
+    if !plugin::behind(claude_config) {
+        return Ok(());
+    }
+    super::client_cli::run_client(executable, &plugin::update_arguments(), home, COMMAND_TIME)
 }
 
 /// A Claude Code too old for `plugin install --marketplace` only says the
@@ -184,8 +193,8 @@ pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
 /// Installs the plugin again from `folder` when Claude Code lists it from
 /// another folder and its command line is here. Returns whether it did.
 /// When Claude Code runs it from `folder` already, rewrites what this
-/// version of the app changed in its files, which sessions read when they
-/// start.
+/// version of the app changed in its files, and has Claude Code copy them
+/// again where its copy is another version: sessions start from that copy.
 fn repair(
     channel: &ClaudeChannel,
     folder: &Path,
@@ -195,7 +204,12 @@ fn repair(
 ) -> Result<bool, String> {
     if plugin::installed_from(claude_config, folder) {
         channel.prepare_plugin(folder)?;
-        return Ok(false);
+        return match executable {
+            Some(executable) if plugin::behind(claude_config) => {
+                update(executable, claude_config, home).map(|()| true)
+            }
+            _ => Ok(false),
+        };
     }
     if executable.is_none() || !plugin::installed(claude_config) {
         return Ok(false);
@@ -518,6 +532,43 @@ mod tests {
         assert!(
             !root.join("calls").exists(),
             "Claude Code was asked nothing"
+        );
+    }
+
+    #[test]
+    fn the_launch_repair_has_claude_code_copy_a_new_version_of_our_plugin() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let config = root.join("claude-config");
+        let channel = ClaudeChannel::new(root.join("channel"));
+        let folder = root.join("plugin");
+        let claude = fake_claude(root, &config);
+        listed_from(&config, &folder);
+        let copy = root.join("cache/1.0.0");
+        fs::create_dir_all(&copy).unwrap();
+        let kept = |version: &str| {
+            fs::write(
+                config.join("plugins/installed_plugins.json"),
+                json!({"plugins":{"agent-hud@agent-hud":[{"scope":"user","version":version,"installPath":copy}]}})
+                    .to_string(),
+            )
+            .unwrap();
+        };
+        kept("1.0.0");
+        assert!(repair(&channel, &folder, Some(&claude), &config, root).unwrap());
+        assert_eq!(
+            fs::read_to_string(root.join("calls")).unwrap(),
+            "plugin update agent-hud@agent-hud --scope user\n"
+        );
+        kept(plugin::PLUGIN_VERSION);
+        assert!(!repair(&channel, &folder, Some(&claude), &config, root).unwrap());
+        assert_eq!(
+            fs::read_to_string(root.join("calls"))
+                .unwrap()
+                .lines()
+                .count(),
+            1,
+            "a copy of this version is left as it is"
         );
     }
 
