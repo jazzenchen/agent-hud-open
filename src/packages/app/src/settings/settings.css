@@ -734,17 +734,20 @@
   background: color-mix(in srgb, #ff9f0a 12%, transparent);
 }
 .overview-setting {
+  appearance: none;
   display: block;
   width: 100%;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: none;
+  box-shadow: none;
   color: inherit;
   font: inherit;
   text-align: left;
 }
-.overview-setting + .overview-setting {
-  border-top: 1px solid var(--border);
+.overview-setting:hover {
+  background: var(--muted);
 }
 .overview-chevron {
   color: var(--muted-foreground);
