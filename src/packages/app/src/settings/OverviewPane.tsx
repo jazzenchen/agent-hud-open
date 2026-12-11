@@ -1,38 +1,45 @@
-/* Settings → Overview, the page Settings opens on (owner, 2026-12-12): what
- * needs the person first, and only while something does, then each part in a card that says where it
- * stands and leads to its page: the agents, the HUD. A product adds cards of
- * its own at the page's foot (Remote, in the private app: `joins:
- * "overview"`). */
+/* Settings → Overview, the page Settings opens on (owner, 2026-12-12): Agent
+ * HUD's own state and its main settings. What needs the person comes first,
+ * and only while something does. Then two cards: how Agent HUD is running,
+ * a dot each, and the settings a person most likely wants to change, with
+ * their values, each row opening its page. A product's rows join the
+ * running card: a page with `joins: "overview"` gives rows there. */
+import type { ReactNode } from "react";
 import type { PanelLayout } from "@agent-hud/protocol";
-import { emit } from "@tauri-apps/api/event";
+import { languages } from "@agent-hud/ui/format";
 import { useT } from "@agent-hud/ui/format-context";
-import { guideEvents } from "../guide/use-hud-guide";
-import { AgentLogo } from "./AgentLogo";
-import { agentItems } from "./brands/agent-items";
+import { agentItems, brandProblem } from "./brands/agent-items";
 import { useBrandRows } from "./brands/use-brand-rows";
 import { useLaunchCheck } from "./brands/use-launch-check";
-import { LinkButton, SmallButton } from "./SettingsControls";
+import { SmallButton } from "./SettingsControls";
 import { useOpenSettingsPage } from "./SettingsNavigation";
 import {
+  Column,
+  Columns,
   Page,
   Row,
+  RowValue,
   Section,
   type SettingsPaneProps,
 } from "./SettingsPrimitives";
-
-/** How many agents the card names; the rest are a link away. */
-const SHOWN = 6;
+import { ChevronRight } from "lucide-react";
 
 export function OverviewPane({
   snapshot,
   action,
   config,
   layout,
-}: SettingsPaneProps & { layout: PanelLayout }) {
+  statusRows,
+}: SettingsPaneProps & {
+  layout: PanelLayout;
+  /** The product's rows for the running card. */
+  statusRows?: ReactNode;
+}) {
   const t = useT();
   const open = useOpenSettingsPage();
   const found = useBrandRows(snapshot, action);
   const launch = useLaunchCheck();
+  const settings = snapshot.settings;
   const items = agentItems(
     t,
     snapshot,
@@ -41,15 +48,36 @@ export function OverviewPane({
     launch.check,
   ).filter((item) => !item.absent);
   const problems = items.filter((item) => item.dot === "orange");
-  const ready = items.filter((item) => item.dot === "green");
-  // Those that need the person first, then the rest as the Agents page lists them.
-  const shown = [...problems, ...items.filter((item) => item.dot !== "orange")]
-    .filter((item) => item.on !== false)
-    .slice(0, SHOWN);
-  const go = (page: string) => open && (() => open(page));
   const dot = (tone: string) => (
     <span className={`brand-dot is-${tone}`} aria-hidden />
   );
+  // The agents with something Agent HUD adds to them, and those it could not.
+  const fitted = (found.rows ?? []).filter(
+    (row) => row.here && row.fittings.length > 0,
+  );
+  const unfitted = fitted.filter(
+    (row) => brandProblem(launch.check, row.id) !== null,
+  );
+  const connected = snapshot.connection.status === "connected";
+  const tools = snapshot.connection.localTools;
+  /** A settings row: its value, and the page it is on. */
+  const setting = (title: string, value: ReactNode, page: string) => (
+    <button
+      type="button"
+      className="overview-setting"
+      onClick={() => open?.(page)}
+    >
+      <Row title={title}>
+        <RowValue>{value}</RowValue>
+        <ChevronRight size={14} className="overview-chevron" aria-hidden />
+      </Row>
+    </button>
+  );
+  const language =
+    settings.language === "system" || !settings.language
+      ? t("System")
+      : (languages.find(([code]) => code === settings.language)?.[1] ??
+        settings.language);
   return (
     <Page>
       {/* Only what needs the person: nothing to say while all is well. */}
@@ -59,77 +87,124 @@ export function OverviewPane({
           title={t("Needs your attention · {{count}}", {
             count: problems.length,
           })}
+          plain
         >
-          {problems.map((item) => (
-            <Row
-              key={item.id}
-              icon={dot("orange")}
-              title={item.name}
-              subtitle={item.dotLabel}
-            >
-              {open && (
-                <SmallButton onClick={() => open(`agents/${item.id}`)}>
-                  {t("Open")}
-                </SmallButton>
-              )}
-            </Row>
-          ))}
+          <div className="settings-card overview-problems">
+            {problems.map((item) => (
+              <Row
+                key={item.id}
+                icon={dot("orange")}
+                title={item.name}
+                subtitle={item.dotLabel}
+              >
+                {open && (
+                  <SmallButton onClick={() => open(`agents/${item.id}`)}>
+                    {t("Open")}
+                  </SmallButton>
+                )}
+              </Row>
+            ))}
+          </div>
         </Section>
       )}
-      <Section
-        anchor="overview-agents"
-        title={t("Agents · {{count}} ready", { count: ready.length })}
-        action={
-          open && (
-            <LinkButton onClick={go("agents")!}>
-              {t("Agent settings")}
-            </LinkButton>
-          )
-        }
-      >
-        <div className="overview-agents">
-          {shown.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="overview-agent"
-              onClick={() => open?.(`agents/${item.id}`)}
+      <Columns>
+        <Column>
+          <Section anchor="overview-status" title={t("Running state")}>
+            <Row
+              icon={dot(connected ? "green" : "orange")}
+              title={t("Background service")}
             >
-              {dot(item.dot)}
-              <AgentLogo source={item.id} size={16} />
-              <span className="overview-agent-name">{item.name}</span>
-              <span className="overview-agent-value">
-                {item.dot === "orange" ? item.dotLabel : (item.value ?? "")}
-              </span>
-            </button>
-          ))}
-        </div>
-      </Section>
-      <Section
-        title="HUD"
-        action={
-          open && (
-            <LinkButton onClick={go("display")!}>
-              {t("HUD settings")}
-            </LinkButton>
-          )
-        }
-      >
-        <Row
-          title={config.mode === "notch" ? t("Notch") : t("Floating")}
-          subtitle={
-            config.hidden
-              ? t("Hidden on this screen")
-              : config.autoHide
-                ? t("Hides when idle")
-                : undefined
-          }
-        >
-          <SmallButton onClick={() => void emit(guideEvents.open, "tour")}>
-            {t("Walk through it again")}
-          </SmallButton>
-        </Row>
-      </Section>
+              <RowValue>
+                {connected ? t("Running") : t("Not connected")}
+              </RowValue>
+            </Row>
+            {fitted.length > 0 && (
+              <Row
+                icon={dot(
+                  !launch.check ? "gray" : unfitted.length ? "orange" : "green",
+                )}
+                title={t("Agent components")}
+              >
+                <RowValue>
+                  {!launch.check
+                    ? t("Checking…")
+                    : unfitted.length
+                      ? t("{{count}} need attention", {
+                          count: unfitted.length,
+                        })
+                      : t("In place for {{count}} agents", {
+                          count: fitted.length,
+                        })}
+                </RowValue>
+              </Row>
+            )}
+            {tools?.supported && (
+              <Row
+                icon={dot(tools.enabled && tools.listening ? "green" : "gray")}
+                title={t("HUD tools")}
+              >
+                <RowValue>
+                  {tools.enabled && tools.listening ? t("Running") : t("Off")}
+                </RowValue>
+              </Row>
+            )}
+            {statusRows}
+          </Section>
+        </Column>
+        <Column>
+          <Section anchor="overview-settings" title={t("Main settings")}>
+            {setting(
+              t("When an agent needs approval"),
+              settings.autoApprove
+                ? t("Allow automatically")
+                : t("Ask every time"),
+              "agents",
+            )}
+            {setting(
+              t("Wait for an answer"),
+              t("{{count}} minutes", {
+                count: settings.approvalWaitMinutes ?? 10,
+              }),
+              "agents",
+            )}
+            {setting(
+              t("Mode"),
+              [
+                config.mode === "notch" ? t("Notch") : t("Floating"),
+                config.autoHide ? t("Hides when idle") : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              "display",
+            )}
+            {setting(
+              t("Appearance"),
+              settings.appearance === "light"
+                ? t("Light")
+                : settings.appearance === "dark"
+                  ? t("Dark")
+                  : t("System"),
+              "general",
+            )}
+            {setting(
+              t("Quota percentage"),
+              settings.quotaDisplay === "remaining"
+                ? t("Remaining")
+                : t("Used"),
+              "general",
+            )}
+            {setting(
+              t("Launch at login"),
+              (snapshot.connection.system?.launchAtLogin.enabled ??
+                settings.launchAtLogin)
+                ? t("On")
+                : t("Off"),
+              "general",
+            )}
+            {setting(t("Language"), language, "general")}
+          </Section>
+        </Column>
+      </Columns>
     </Page>
   );
 }

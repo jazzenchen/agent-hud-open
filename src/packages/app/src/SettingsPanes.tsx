@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
 import type { NativeHUDMonitor } from "./lib/use-hud-geometry";
 import { useT } from "@agent-hud/ui/format-context";
@@ -25,6 +26,7 @@ export default function SettingsPane({
   layout,
   onLayout,
   agent,
+  statusRows,
 }: {
   page: string;
   settingsProps: SettingsPaneProps;
@@ -44,10 +46,18 @@ export default function SettingsPane({
   // parts are placed in the new ones.
   /** On Agents, the client whose page a link opened. */
   agent?: string | null;
+  /** On the Overview, the product's rows of its running card. */
+  statusRows?: ReactNode;
 }) {
   const t = useT();
   if (page === "overview")
-    return <OverviewPane {...settingsProps} layout={layout} />;
+    return (
+      <OverviewPane
+        {...settingsProps}
+        layout={layout}
+        statusRows={statusRows}
+      />
+    );
   if (page === "general") return <GeneralPane {...settingsProps} />;
   if (page === "prices") return <PricesPane {...settingsProps} />;
   if (page === "relays") return <RelaysPane {...settingsProps} />;

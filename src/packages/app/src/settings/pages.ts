@@ -155,7 +155,8 @@ export interface AppExtensionPage {
   /** Built-in page id this page takes the place of, in its slot. */
   replaces?: string;
   /** Built-in page id whose foot this page's sections join (a feature still
-   * being tried out, under Experimental). It gets no sidebar row of its own. */
+   * being tried out, under Experimental). On "overview" it gives rows of the
+   * Overview's running card instead. It gets no sidebar row of its own. */
   joins?: string;
   /** Sidebar group of a page that replaces none; the last group if unset. */
   group?: PageGroup;

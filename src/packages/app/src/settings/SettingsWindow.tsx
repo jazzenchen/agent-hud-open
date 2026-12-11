@@ -1,4 +1,5 @@
 import {
+  Fragment,
   lazy,
   Suspense,
   useEffect,
@@ -275,11 +276,30 @@ export function SettingsWindow({
                         agentPlugins={agentPlugins}
                         request={extensionRequest}
                         agent={agent}
+                        statusRows={
+                          // On the Overview a product's part is rows of its
+                          // running card, not sections after the page.
+                          page === "overview"
+                            ? extensionPages
+                                .filter((item) => item.joins === "overview")
+                                .map((item) => (
+                                  <Fragment key={item.id}>
+                                    {item.render({
+                                      snapshot,
+                                      request: extensionRequest,
+                                    })}
+                                  </Fragment>
+                                ))
+                            : undefined
+                        }
                       />
                       {/* A product's sections at the foot of a built-in page,
                           spaced as the page's own sections are. */}
                       {extensionPages
-                        .filter((item) => item.joins === page)
+                        .filter(
+                          (item) =>
+                            item.joins === page && item.joins !== "overview",
+                        )
                         .map((item) => (
                           <div key={item.id} className="settings-page">
                             {item.render({
