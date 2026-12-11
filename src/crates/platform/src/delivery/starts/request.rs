@@ -165,3 +165,22 @@ pub struct StartReceipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub words: Option<String>,
 }
+impl StartReceipt {
+    /// A receipt for `request_id` with nothing said yet: no session, no
+    /// reason, in no state.
+    pub fn blank(provider: Provider, request_id: String) -> Self {
+        Self {
+            provider,
+            request_id,
+            session_id: None,
+            thread_id: None,
+            state: String::new(),
+            reason: None,
+            job_id: None,
+            handoff_pending: false,
+            permission: None,
+            code: None,
+            words: None,
+        }
+    }
+}

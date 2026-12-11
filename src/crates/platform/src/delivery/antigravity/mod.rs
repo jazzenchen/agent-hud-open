@@ -168,17 +168,10 @@ fn start_on(
         ),
     );
     Ok(StartReceipt {
-        code: None,
-        words: None,
-        provider: Provider::Antigravity,
-        request_id: request.request_id.clone(),
         session_id: Some(id),
-        thread_id: None,
         state: if sent.is_ok() { "started" } else { "uncertain" }.into(),
         reason: sent.err().map(|e| e.to_string()),
-        job_id: None,
-        handoff_pending: false,
-        permission: None,
+        ..StartReceipt::blank(Provider::Antigravity, request.request_id.clone())
     })
 }
 
