@@ -153,5 +153,7 @@
   "Agent HUD cannot start a DeepSeek Harness session now: install Agent HUD's DeepSeek Harness plugin in Settings → Messages, and open DeepSeek Harness.": "Agent HUD cannot start a DeepSeek Harness session now: install Agent HUD's DeepSeek Harness plugin in Settings → Agents, and open DeepSeek Harness.",
   "Claude Code doesn't have Agent HUD's plugin yet. Install it to answer Claude's questions in Agent HUD (Settings → Messages).": "Claude Code doesn't have Agent HUD's plugin yet. Install it to answer Claude's questions in Agent HUD (Settings → Agents).",
   "{{count}} priced_one": "{{count, number}} priced",
-  "{{count}} priced_other": "{{count, number}} priced"
+  "{{count}} priced_other": "{{count, number}} priced",
+  "Applies to the screen chosen on the Display page.": "Applies to the screen chosen on the HUD page.",
+  "Models used in the last 30 days. Applies to the screen chosen on the Display page.": "Models used in the last 30 days. Applies to the screen chosen on the HUD page."
 }
