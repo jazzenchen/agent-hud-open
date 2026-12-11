@@ -967,3 +967,34 @@ fn a_message_past_the_limit_waits_for_the_person_when_its_session_comes_back() {
         .join(format!("prompts/{QUIET}/{id}.json"))
         .exists());
 }
+
+/// A message to a Claude session nothing runs any more offers to take the
+/// session over; once a terminal has it, the row says so and offers none.
+#[test]
+fn a_message_to_a_session_nothing_runs_offers_a_takeover_until_a_terminal_has_it() {
+    let mut world = World::on();
+    let sent = world.send(("codex", CODEX), CLAUDE, "Run the tests");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    world.maintain(SENT + 5 * SECOND);
+    std::fs::remove_file(world.channel.join(format!("sessions/{CLAUDE}.json"))).unwrap();
+    world.maintain(SENT + 10 * SECOND);
+    world.maintain(SENT + 40 * SECOND);
+    let shown = &world.shown()[0];
+    assert_eq!(shown["id"], json!(id));
+    assert_eq!(shown["takeover"], json!({"state": "free", "takes": true}));
+    assert_eq!(shown["actions"][0], json!("takeOver"));
+
+    // Claude Code runs it in a terminal again: this process stands in.
+    let registry = world.fixture.home().join(".claude/sessions/1.json");
+    agent_hud_platform::delivery::atomic_json(
+        &registry,
+        &json!({"pid": std::process::id(), "sessionId": CLAUDE, "kind": "interactive", "entrypoint": "cli"}),
+    )
+    .unwrap();
+    let shown = &world.shown()[0];
+    assert_eq!(shown["takeover"]["holder"], json!("claudeTerminal"));
+    assert!(!shown["actions"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("takeOver")));
+}
