@@ -12,8 +12,10 @@ pub(in crate::delivery) fn deliver_own(
     request: &SendRequest,
     queue: Option<&QueueRoute>,
 ) -> Result<Receipt> {
-    if let Some(why) = refusal(request) {
-        return Err(why);
+    // A thread Agent HUD has takes a model, thinking level and permission
+    // level with each message; never a steer or a stop (Open: later).
+    if matches!(request.operation, Operation::Steer | Operation::Interrupt) {
+        return Err(Failure::Unsupported(QUEUE_ONLY.into()));
     }
     let thread = target
         .thread_id
@@ -27,7 +29,8 @@ pub(in crate::delivery) fn deliver_own(
             "Another program opened the thread again".into(),
         ));
     }
-    exec::run_resumed(runner, route, data, thread, &request.text)?;
+    let settings = exec::settings(request);
+    exec::run_resumed(runner, route, data, thread, &request.text, &settings)?;
     Ok(Receipt {
         provider: Provider::Codex,
         session_id: target.session_id.clone(),

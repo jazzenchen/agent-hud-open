@@ -212,7 +212,7 @@ pub(super) fn hand(
     let app = app_here(route);
     match way(app, thread_open(data, thread)) {
         Way::Exec => {
-            exec::run_resumed(runner, route, data, thread, text)?;
+            exec::run_resumed(runner, route, data, thread, text, &[])?;
             Ok(Handed::Running)
         }
         Way::Queue => {

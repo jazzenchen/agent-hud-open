@@ -48,6 +48,15 @@ impl LocalClients {
                 ..MessageChoices::default()
             };
         }
+        // A Codex thread Agent HUD took over runs each message in its own
+        // `codex exec`, which takes all three (`codex::deliver_own`).
+        if provider == Provider::Codex && self.taken_over(provider, session) {
+            return MessageChoices {
+                model: true,
+                reasoning_effort: true,
+                permission: true,
+            };
+        }
         MessageChoices {
             model: models::per_message(provider),
             ..MessageChoices::default()

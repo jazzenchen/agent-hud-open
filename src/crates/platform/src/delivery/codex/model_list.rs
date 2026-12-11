@@ -27,17 +27,22 @@ pub(crate) fn thread_start(
     // Codex's own presets (`/permissions`): read-only, or edits in the
     // folder, each asking before anything more; or full access, which asks
     // for nothing (`SessionStarts::permission_levels`).
-    let chosen = match request.permission.as_deref() {
-        Some("read-only") => Some(("on-request", "read-only")),
-        Some("auto") => Some(("on-request", "workspace-write")),
-        Some("full-access") => Some(("never", "danger-full-access")),
-        _ => None,
-    };
-    if let Some((approval, sandbox)) = chosen {
+    if let Some((approval, sandbox)) = preset(request.permission.as_deref()) {
         params["approvalPolicy"] = json!(approval);
         params["sandbox"] = json!(sandbox);
     }
     params
+}
+
+/// The approval policy and sandbox of one of Codex's presets, by the id
+/// `SessionStarts::permission_levels` gives it.
+pub(super) fn preset(level: Option<&str>) -> Option<(&'static str, &'static str)> {
+    match level? {
+        "read-only" => Some(("on-request", "read-only")),
+        "auto" => Some(("on-request", "workspace-write")),
+        "full-access" => Some(("never", "danger-full-access")),
+        _ => None,
+    }
 }
 
 /// The reasoning effort `thread/start` resolved from Codex's effective config
