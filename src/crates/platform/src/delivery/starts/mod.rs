@@ -32,6 +32,7 @@ mod offers;
 mod request;
 mod runs;
 mod start;
+mod takeover;
 mod trust;
 #[cfg(any(test, feature = "fixtures"))]
 pub(in crate::delivery) use trust::claude_key;
@@ -49,6 +50,7 @@ pub use handoff::ClaudeMove;
 pub(super) use offers::started;
 pub use offers::KeptRefusal;
 pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest, Unstarted};
+pub use takeover::{Hold, Holder, Takeover};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
