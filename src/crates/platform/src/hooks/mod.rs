@@ -28,6 +28,7 @@ pub(crate) mod origins;
 mod policy;
 pub use observers::{apply_observer_plan, observer_plan, ObserverPlan};
 mod reminders;
+pub mod restarting;
 mod reviewer;
 pub(crate) mod rewake;
 mod statusline;
@@ -241,6 +242,8 @@ impl Hooks {
             )?);
         }
         self.server = Some(server);
+        // Listening: a restart that announced this app is done.
+        restarting::clear(&self.data);
         Ok(())
     }
     pub fn is_listening(&self) -> bool {

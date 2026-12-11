@@ -49,15 +49,33 @@ const RESENDS: usize = 8;
 
 /// Hands a permission request to the app and waits for its answer, again to
 /// the next app if this one goes away. `exchange` runs one attempt;
-/// `settled` tells when the client's own window took the request.
+/// `settled` tells when the client's own window took the request; `coming`,
+/// asked when the first attempt finds no app, until when a restart said the
+/// app will be back (`restarting`).
 pub(super) fn ask(
     settles_in_transcript: bool,
     mut settled: impl FnMut() -> bool,
     mut connect_and_exchange: impl FnMut(&mut dyn FnMut() -> bool) -> Result<Exchange, String>,
+    coming: impl FnOnce() -> Option<Instant>,
     pause: Duration,
 ) -> Option<Value> {
-    // The first attempt finds no app: nothing to wait for.
     let mut outcome = connect_and_exchange(&mut settled);
+    // The first attempt finds no app: nothing to wait for, unless one is
+    // restarting, whose next app takes the request.
+    if outcome.is_err() {
+        if let Some(until) = coming() {
+            outcome = loop {
+                if settled() || Instant::now() >= until {
+                    return None;
+                }
+                std::thread::sleep(pause);
+                match connect_and_exchange(&mut settled) {
+                    Err(_) => continue,
+                    other => break other,
+                }
+            };
+        }
+    }
     let mut resends = 0;
     loop {
         match outcome {
@@ -96,6 +114,7 @@ pub(super) fn ask_app(data: &Path, source: &str, flag: &str, payload: &Value) ->
         settles,
         || transcript.as_mut().is_some_and(|watch| watch.settled()),
         |settled| super::transport::exchange(data, source, flag, payload, settled),
+        || super::restarting::expected(data),
         Duration::from_millis(250),
     )
 }
