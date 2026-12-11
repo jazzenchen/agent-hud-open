@@ -44,7 +44,7 @@ fn bypass_needs_consent_until_claude_code_settings_record_it() {
     )
     .unwrap();
     assert!(!bypass(&starts).needs_consent);
-    let wire = serde_json::to_value(&starts.permission_levels(Provider::Claude)).unwrap();
+    let wire = serde_json::to_value(starts.permission_levels(Provider::Claude)).unwrap();
     assert!(wire
         .as_array()
         .unwrap()
