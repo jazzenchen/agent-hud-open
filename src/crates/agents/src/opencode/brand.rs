@@ -81,5 +81,5 @@ pub static TELEAGENT: Brand = Brand {
     }],
     sessions: Sessions::Apart,
     agents: None,
-    quota: &[],
+    quota: &["teleagent"],
 };

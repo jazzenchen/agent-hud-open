@@ -1,9 +1,10 @@
 //! 豆包：通过 Agent HUD 独立窗口网页登录读取订阅额度与活动赠送额度。
 pub mod account;
+pub mod brand;
 
 use crate::{Agent, Discovery};
 
-static DISCOVERY: Discovery = Discovery {
+pub(super) static DISCOVERY: Discovery = Discovery {
     apps: &["Doubao"],
     bundles: &["com.bot.pc.doubao"],
     ..Discovery::NONE
