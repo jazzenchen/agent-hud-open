@@ -53,6 +53,9 @@ impl Presentation<'_> {
     ) {
         self.overlay_evidence(session, own_line, client, prompts);
         crate::clients::claude_processes::settle(session, self.claude_processes);
+        if session["source"] == "claude" {
+            self.job_question(session);
+        }
     }
     fn overlay_evidence(
         &self,
@@ -201,6 +204,29 @@ impl Presentation<'_> {
                 session["liveFacts"]["lastEventAt"] = session["updatedAt"].clone();
                 session["liveFacts"]["observedAt"] = session["updatedAt"].clone();
             }
+        }
+    }
+    /// A background job waiting with no request here: its question went to
+    /// Claude Code's own prompt (the permission hook found no app, or was
+    /// told to leave it), which only `claude attach <job>` shows. The session
+    /// carries that question so a page can say what it asks and where to
+    /// answer it.
+    fn job_question(&self, session: &mut Value) {
+        if session["state"] != "waiting"
+            || session["liveFacts"]["requests"]
+                .as_array()
+                .is_some_and(|requests| !requests.is_empty())
+        {
+            return;
+        }
+        let Some(asking) = session["id"]
+            .as_str()
+            .and_then(|id| self.claude_jobs.asking(id))
+        else {
+            return;
+        };
+        if session["liveFacts"].is_object() {
+            session["liveFacts"]["clientQuestion"] = asking.clone();
         }
     }
     /// A Claude Code background job's own hooks name the command line and no
