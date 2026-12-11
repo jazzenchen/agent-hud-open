@@ -29,7 +29,7 @@ pub struct Vendor<'a> {
     /// What an agent with no window and no balance shows instead: its last
     /// 24 hours at list prices, else their tokens (`recent_label`).
     pub usage: Option<String>,
-    /// 仅用于 TeleAgent 剩余积分比例条，在「显示剩余」模式下不再二次翻转。
+    /// Used only for TeleAgent's remaining-points bar so "show remaining" mode does not invert it twice.
     pub points_share: bool,
     pub quotas: Vec<&'a Value>,
     pub sessions: Vec<&'a Value>,
@@ -116,7 +116,7 @@ fn shortest<'a>(quotas: &[&'a Value], now_ms: i64) -> Option<(f64, &'a Value)> {
         .or_else(|| tightest(quotas, now_ms))
 }
 
-/// 当 agent 没有常规额度窗口时，读取 TeleAgent 积分分组的剩余百分比。
+/// Reads TeleAgent's remaining points percentage when the agent has no regular quota windows.
 fn points_percent(snapshot: &Value, key: &str) -> Option<f64> {
     list(snapshot, "billing")
         .filter(|row| mark(row["vendor"].as_str().unwrap_or("")) == key)

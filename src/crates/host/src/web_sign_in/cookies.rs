@@ -1,10 +1,11 @@
-//! 登录窗口 Cookie 过滤与请求头构造。
+//! Cookie filtering and `Cookie` header construction for web sign-in windows.
 //!
-//! wry 在 macOS `WKWebView` 上的 `cookies_for_url` 仅做 `cookie.domain() == url.domain()`
-//! 精确相等判断，会丢弃 `.doubao.com`、`.teleai.com.cn` 等父域登录 Cookie；
-//! 因此优先读取 `window.cookies()` 并按 RFC 6265 规则匹配目标域名。
+//! wry's `cookies_for_url` on macOS `WKWebView` checks strict equality
+//! (`cookie.domain() == url.domain()`), dropping parent-domain cookies such as
+//! `.doubao.com` and `.teleai.com.cn`. Read `window.cookies()` first and match
+//! against the target host per RFC 6265.
 
-/// 按 RFC 6265 判断 Cookie 的作用域是否匹配目标 `host`。
+/// Returns whether a cookie's domain matches `host` per RFC 6265.
 pub(super) fn cookie_matches_host(domain: Option<&str>, host: &str) -> bool {
     let Some(domain) = domain else {
         return false;
@@ -20,7 +21,7 @@ pub(super) fn cookie_matches_host(domain: Option<&str>, host: &str) -> bool {
             && host.as_bytes()[host.len() - domain.len() - 1] == b'.')
 }
 
-/// 将 Cookie 列表拼装为 HTTP `Cookie` 请求头。
+/// Formats cookies as an HTTP `Cookie` header value.
 pub(super) fn header(cookies: &[tauri::webview::cookie::Cookie<'static>]) -> String {
     cookies
         .iter()
@@ -30,7 +31,8 @@ pub(super) fn header(cookies: &[tauri::webview::cookie::Cookie<'static>]) -> Str
         .join("; ")
 }
 
-/// 读取登录窗口内属于 `host`（含其父域）的 Cookie，构造成 `Cookie` 请求头。
+/// Reads cookies belonging to `host` (including parent domains) from the sign-in
+/// window and joins them into a `Cookie` header.
 pub(super) fn site_cookie_header(
     window: &tauri::WebviewWindow,
     site: &tauri::Url,

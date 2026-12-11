@@ -34,7 +34,7 @@ export function PlanList({
   agents: string[] | null;
   /** API balances, beside the plans as what is left to spend. */
   balances: BillingAccount[];
-  /** 未列入目录价格表的已登录订阅（如豆包等）。 */
+  /** Signed-in subscriptions not listed in the catalog price table (e.g. Doubao). */
   subscriptions?: SubscriptionTile[];
   /** Agents' names by id, for the balances. */
   names: Map<string, string>;

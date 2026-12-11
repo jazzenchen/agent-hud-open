@@ -1,4 +1,4 @@
-//! 解析豆包订阅或赠送响应中的单个额度窗口。
+//! Parses a single quota window from Doubao subscription or gift responses.
 use super::fields::{first_instant, first_number, first_text};
 use crate::naming::window_names::Period;
 use serde_json::Value;
@@ -147,7 +147,7 @@ pub(super) fn window_of(object: &serde_json::Map<String, Value>) -> Option<Windo
     })
 }
 
-/// `window_type`: 1=5小时，2=7天，3=1个月。
+/// `window_type`: 1 = 5h, 2 = 7d, 3 = 1 month.
 fn window_period(object: &serde_json::Map<String, Value>) -> (Option<String>, Option<f64>) {
     if let Some(text) = first_text(
         object,

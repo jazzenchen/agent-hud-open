@@ -1,4 +1,4 @@
-//! 豆包用量明细列表，读取失败不影响主额度窗口展示。
+//! Doubao usage timeline records; failures here do not block primary quota display.
 use super::client::{post, refusal, ClientProfile};
 use super::fields::{first_instant, first_number, first_text, instant, normalize_time, payload};
 use super::share::{percent_text, round_share, share_in};
@@ -61,7 +61,7 @@ fn collect_usage(value: &Value, out: &mut Vec<Value>) {
     }
 }
 
-/// 查找非 ASCII 的可读场景名（排除 URL 与过长文本）。
+/// Finds a human-readable non-ASCII scene title (excluding URLs and overly long text).
 fn human_text(object: &serde_json::Map<String, Value>) -> Option<String> {
     object.values().find_map(|value| {
         let text = value.as_str()?.trim();
@@ -151,7 +151,7 @@ fn usage_record(object: &serde_json::Map<String, Value>) -> Option<Value> {
         object,
         &["used_amount", "consume_amount", "amount", "cost_amount"],
     );
-    // 窗口重置事件既没有来源也没有消耗占比/数值，过滤掉不作为消费记录。
+    // Window reset events have neither a source nor a consumed share/amount; skip them.
     if percent.is_none() && amount.is_none() && source.is_none() {
         return None;
     }

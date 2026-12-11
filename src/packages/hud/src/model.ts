@@ -186,7 +186,7 @@ export function vendorsFromSnapshot(
   const value = restingAgents(snapshot, mode).map((name) => {
     const key = vendorKey(name);
     const quotas = snapshot.quotas.filter((q) => vendorKey(q.vendor) === key);
-    // 积分剩余比例不是常规消耗额度；在没有额度窗口时用于渲染圆环与数字。
+    // Points remaining share is not a regular consumption quota; used to render the ring and number when no windows exist.
     const pointsShare = quotas.some((q) => q.usedPercent != null)
       ? null
       : pointsShareQuota(snapshot, key);

@@ -1,4 +1,5 @@
-//! 豆包品牌定义：展示在设置与额度页中，支持通过 WebSignIn 读取个人订阅与活动赠送额度。
+//! Doubao as a brand: shown in Settings and Quota, reading personal subscription
+//! and activity gift quotas via `WebSignIn`.
 use crate::brand::{Brand, Engine, Kind, Sessions};
 
 pub static BRAND: Brand = Brand {

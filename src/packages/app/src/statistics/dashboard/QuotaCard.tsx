@@ -15,7 +15,7 @@ import {
 import { usePendingLook, type Pending } from "./pending";
 import { QuotaRows, type QuotaRow } from "./QuotaRows";
 
-/** 无本地 Token 记录但有额度读数的 Agent，按 vendor 分组。 */
+/** Agents with quota readings but no local token records, grouped by vendor. */
 export function quotaOnly(
   rows: QuotaRow[],
   providers: StatisticsProvider[],
@@ -30,7 +30,7 @@ export function quotaOnly(
   return [...byVendor];
 }
 
-/** 仅含额度读数的 Agent 卡片：名称、套餐、当前窗口与按天额度条。 */
+/** Card for a quota-only agent: name, plan, current windows, and daily quota bars. */
 export function QuotaCard({
   vendor,
   name,
@@ -45,7 +45,7 @@ export function QuotaCard({
   rows: QuotaRow[];
   live: Map<string, Quota>;
   accounts?: Account[];
-  /** 筛选切换时等待额度响应的状态。 */
+  /** Loading state while awaiting quota responses after a filter change. */
   pending?: Pending | null;
   theme: StatsTheme;
   light: boolean;

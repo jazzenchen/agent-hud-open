@@ -19,7 +19,7 @@ pub fn quota_percent(used: f64, remaining: bool) -> f64 {
 /// hours (model.ts `meterLabel`).
 pub fn meter_label(vendor: &Vendor, remaining: bool) -> String {
     match vendor.used.or(vendor.held) {
-        // 积分剩余比例本身即剩余占比，在「显示剩余」模式下不再二次翻转。
+        // Points remaining share is already a remaining percentage; do not invert again in "show remaining" mode.
         Some(used) if vendor.points_share => format!("{}%", used.clamp(0.0, 100.0).round()),
         Some(used) => format!("{}%", quota_percent(used, remaining).round()),
         None => vendor

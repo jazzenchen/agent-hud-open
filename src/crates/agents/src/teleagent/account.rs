@@ -1,7 +1,8 @@
-//! TeleAgent 积分详情，通过 Agent HUD 独立窗口网页登录（`WebSignIn`）获取会话，
-//! 从站点 Cookie 提取 `operationToken` 作为 `X-Token` 调用
-//! `GET /meter/super-agent/user/portal/companyStore/userCenter` 与近 7 天/90 天消耗接口。
-//! 不读取任何其他应用本地保存或加密的登录信息。
+//! TeleAgent points reader: obtains a session via Agent HUD's own web sign-in
+//! window (`WebSignIn`), extracts the `operationToken` cookie as `X-Token`, and
+//! calls `GET /meter/super-agent/user/portal/companyStore/userCenter` along with
+//! the 7-day and 90-day spend endpoints. Never reads credentials stored by
+//! another application.
 use crate::account::{
     Host, HttpFailure, HttpRequest, Provider, Reading, Unread, WebSession, WebSignIn, WebSite,
     WEB_USER_AGENT,
@@ -23,9 +24,9 @@ pub(super) const BASE: &str = "https://agent.teleai.com.cn/meter/super-agent";
 const CENTER: &str = "/user/portal/companyStore/userCenter";
 pub(super) const OVERVIEW: &str = "/user/portal/usage/stats/overview";
 pub(super) const RECORDS: &str = "/user/portal/usage/stats/record";
-/// 日均消耗统计天数（含今天）。
+/// Number of days included in the daily average spend window (inclusive of today).
 pub(super) const SPEND_DAYS: i64 = 7;
-/// 详情柱状图覆盖统计页的 90 天。
+/// Daily spend bar chart horizon on the statistics page (90 days).
 pub(super) const HISTORY_DAYS: i64 = 90;
 pub(super) const PAGE_SIZE: i64 = 100;
 pub(super) const PAGE_LIMIT: i64 = 4;
@@ -79,12 +80,13 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             other => other.unread(),
         })?;
     let payload = data(&body)?;
-    // 消耗统计接口失败不影响主积分余额展示。
+    // Spend statistics failures do not block the primary points balance display.
     let spend = recent_spend(host, &session, &token, os);
     parse(SITE.host, &payload, spend)
 }
 
-/// 从 `Cookie` 头中提取 `operationToken`（兼容 `operToken`、`user_token`）并做百分号解码。
+/// Extracts and percent-decodes `operationToken` (also accepting `operToken` and
+/// `user_token`) from the `Cookie` header.
 pub(super) fn operation_token(cookie: &str) -> Option<String> {
     for target in ["operationToken", "operToken", "user_token"] {
         for part in cookie.split(';') {
@@ -146,7 +148,8 @@ fn signed_out() -> Unread {
     ))
 }
 
-/// 接口返回 `code` 为 0 或 200 时正文位于 `data`；明确提示未登录或令牌无效则返回 `SignedOut`。
+/// Unwraps `data` when `code` is 0 or 200; maps explicit sign-out or invalid-token
+/// errors to `Unread::SignedOut`.
 fn data(body: &Value) -> Result<Value, Unread> {
     let ok = body["code"] == 0 || body["code"] == 200 || body["success"] == true;
     if ok {

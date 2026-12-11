@@ -1,4 +1,5 @@
-//! 豆包：通过 Agent HUD 独立窗口网页登录读取订阅额度与活动赠送额度。
+//! Doubao: reads personal subscription and activity gift quotas via Agent HUD's
+//! own web sign-in window (`WebSignIn`).
 pub mod account;
 pub mod brand;
 

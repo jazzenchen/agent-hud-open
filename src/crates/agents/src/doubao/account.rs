@@ -1,5 +1,6 @@
-//! 豆包额度读取：个人订阅与活动赠送额度，通过 Agent HUD 独立窗口网页登录
-//! （`WebSignIn`）获取会话，不读取任何其他应用本地保存或加密的登录信息。
+//! Doubao quota reader: personal subscription and activity gift quotas, using a
+//! session from Agent HUD's own web sign-in window (`WebSignIn`). Never reads
+//! credentials or cookies stored by another application.
 //! `POST /alice/commerce/sale/subscription/quota/summary/`
 //! `POST /alice/commerce/sale/subscription/activity_reward_quota/`
 //! (`https://www.doubao.com`).

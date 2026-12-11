@@ -1,4 +1,4 @@
-//! 解析 TeleAgent 返回的积分余额与活动分组。
+//! Parses TeleAgent's points balance and activity grant groups.
 use super::spend::Spend;
 use super::{label_text, number, SPEND_DAYS};
 use crate::account::{account_id, Reading, Unread};
@@ -14,7 +14,7 @@ pub(super) fn parse(owner: &str, body: &Value, spend: Spend) -> Result<Reading, 
         )));
     }
     let id = account_id("teleagent", &[owner]);
-    // 套餐名称仅作为付费方案展示，不重复作为账号标题。
+    // Plan name is shown as the subscription tier only, not repeated as the account title.
     let plan = label_text(&body["plan_display_name"]);
     let label = label_text(&body["account_name"]).or_else(|| label_text(&body["user_name"]));
     let mut reading = Reading::empty("teleagent");
@@ -50,7 +50,7 @@ pub(super) fn parse(owner: &str, body: &Value, spend: Spend) -> Result<Reading, 
     Ok(reading)
 }
 
-/// 单个活动积分分组：总量、剩余量与即将过期的赠送积分。
+/// A single activity points group: total, remaining, and soon-to-expire grants.
 fn activity_group(activity: &Value, fallback_remaining: Option<f64>) -> Option<Value> {
     let total = number(&activity["total_activity_points"]);
     let remaining = number(&activity["remaining_activity_points"]).or(fallback_remaining);
@@ -70,7 +70,7 @@ fn activity_group(activity: &Value, fallback_remaining: Option<f64>) -> Option<V
     }))
 }
 
-/// `balance` 为将过期的积分，`expire_days` 为剩余有效天数。
+/// `balance` is the expiring points amount; `expire_days` is the remaining days.
 fn grant(activity: &Value) -> Option<Value> {
     let points = number(&activity["balance"]).filter(|points| *points > 0.0);
     let days = number(&activity["expire_days"]).map(|days| days.round() as i64);

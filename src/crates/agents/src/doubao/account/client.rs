@@ -1,4 +1,5 @@
-//! 豆包网页版会话请求构造与业务错误解析（纯 WebSignIn，不读取本地应用数据）。
+//! Doubao web session request builder and API error classification (pure `WebSignIn`,
+//! never reading local client files).
 use crate::account::{Host, HttpFailure, HttpRequest, Unread, WebSession, WEB_USER_AGENT};
 use crate::l10n::tr;
 use serde_json::Value;
@@ -15,7 +16,8 @@ pub(super) enum ClientProfile {
     Desktop,
 }
 
-/// 只有在拿到真实登录 Cookie 后才请求额度接口，避免登录窗口打开初期无效轮询。
+/// Only query quota endpoints once a real login cookie is present, avoiding
+/// fruitless polls while the sign-in window is still loading.
 pub(super) fn has_login_cookie(cookie: &str) -> bool {
     cookie.split(';').any(|part| {
         let Some((name, value)) = part.trim().split_once('=') else {
@@ -31,8 +33,9 @@ pub(super) fn has_login_cookie(cookie: &str) -> bool {
     })
 }
 
-/// 由当前会话 Cookie 派生稳定的 19 位数字设备标识，满足网关对 `device_id` / `web_id` 的校验，
-/// 不读取任何本地客户端文件。
+/// Derives a stable 19-digit device identifier from the current session cookie
+/// to satisfy the gateway's `device_id` / `web_id` checks without reading any
+/// local client file.
 pub(super) fn device_id(cookie: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in cookie.as_bytes() {
@@ -43,7 +46,7 @@ pub(super) fn device_id(cookie: &str) -> String {
     id.to_string()
 }
 
-/// 豆包额度接口地址（带 `aid` 与 `device_id`/`web_id`/`tea_uuid`）。
+/// Builds a Doubao quota endpoint URL with `aid` and `device_id`/`web_id`/`tea_uuid`.
 pub(super) fn endpoint(path: &str, cookie: &str, profile: ClientProfile) -> String {
     let base = match profile {
         ClientProfile::Web => WEB_QUERY,
@@ -69,7 +72,8 @@ pub(super) fn signed_out() -> Unread {
     ))
 }
 
-/// 识别非成功业务码；登录过期转为 `SignedOut`，其他保留接口文案。
+/// Classifies non-zero API status codes; maps expired sessions to `SignedOut`
+/// and preserves server messages for other failures.
 pub(super) fn refusal(body: &Value) -> Option<Unread> {
     let code = code_of(body)?;
     if code == 0 || code == 200 {

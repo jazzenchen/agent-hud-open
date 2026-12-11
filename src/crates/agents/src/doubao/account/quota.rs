@@ -1,4 +1,4 @@
-//! 解析豆包的个人订阅额度与活动赠送额度。
+//! Parses Doubao's personal subscription and activity gift quotas.
 use super::fields::{first_text, payload};
 use super::window::{collect, is_gift, period_seconds, period_short, window_of, Window};
 use super::SITE;
@@ -10,7 +10,8 @@ use serde_json::{json, Value};
 pub(super) fn parse(summary: &Value, reward: &Value) -> Result<Reading, Unread> {
     let summary_body = payload(summary).unwrap_or(summary);
     let reward_body = payload(reward).unwrap_or(reward);
-    // 线上返回分两块：`window_limit_section` 为个人订阅，`entitlements` 为活动赠送额度。
+    // Live responses split quotas into `window_limit_section` (personal subscription)
+    // and `entitlements` (activity gifts).
     let mut subscription = section_windows(&summary_body["window_limit_section"]);
     let mut gift = entitlement_windows(reward_body.get("entitlements"));
     if gift.is_empty() {
@@ -103,7 +104,8 @@ fn push_windows(
     }
 }
 
-/// 多个活动赠送额度合并为一个赠送池：用量与总量求和，过期时间取最早一项。
+/// Merges multiple activity gift grants into a single pool: sums used and total
+/// amounts and keeps the earliest expiration time.
 fn one_gift_pool(windows: Vec<Window>) -> Vec<Window> {
     if windows.len() <= 1 || windows.iter().any(|window| !window.has_capacity) {
         return windows;

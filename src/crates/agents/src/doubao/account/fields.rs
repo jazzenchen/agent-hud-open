@@ -1,4 +1,4 @@
-//! 额度解析与用量明细共用的字段读取辅助函数。
+//! Shared JSON field extraction helpers for quota and usage timeline parsing.
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 

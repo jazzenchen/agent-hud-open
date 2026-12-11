@@ -1,4 +1,4 @@
-/** 账号自身服务返回的用量记录明细（如豆包用量流水）。 */
+/** Usage timeline records returned by an account's own service (e.g. Doubao usage rows). */
 export interface UsageDetail {
   records: {
     at: string;
@@ -10,22 +10,22 @@ export interface UsageDetail {
   }[];
 }
 
-/** TeleAgent 风格的积分明细：分组总量/剩余量/占比、近期日均消耗与每日消耗记录。 */
+/** TeleAgent-style points detail: group totals/remaining/share, recent daily pace, and daily spend history. */
 export interface PointsDetail {
   groups: {
     total: number | null;
     remaining: number | null;
-    /** 占总量的剩余百分比（0–100）。 */
+    /** Remaining percentage of total points (0–100). */
     percent: number | null;
     grant: {
       name: string;
       points: number | null;
-      /** 距离过期的完整天数，0 表示今天过期。 */
+      /** Whole days until expiration; 0 means expiring today. */
       expireDays: number | null;
     } | null;
   }[];
-  /** 近期日均消耗。 */
+  /** Recent average daily points spend. */
   spent?: { perDay: number | null; days: number } | null;
-  /** 近期每日消耗记录（按日期升序，含无消耗日）。 */
+  /** Recent daily spend records in ascending date order (including zero-spend days). */
   days?: { date: string; points: number }[] | null;
 }

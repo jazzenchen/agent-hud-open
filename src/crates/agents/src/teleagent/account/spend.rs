@@ -1,4 +1,4 @@
-//! 从 TeleAgent 用量接口读取近期每日消耗与近 7 天日均消耗。
+//! Fetches recent daily points spend and 7-day daily average from TeleAgent's usage API.
 use super::{
     label_text, number, user_agent, BASE, HISTORY_DAYS, ORIGIN, OVERVIEW, PAGE_LIMIT, PAGE_SIZE,
     RECORDS, REFERER, SPEND_DAYS,
@@ -12,7 +12,7 @@ pub(super) struct Spend {
     pub(super) days: Vec<Value>,
 }
 
-/// 按天汇总消耗记录；近 7 天日均优先使用 overview 的 `pointsUsed`。
+/// Aggregates spend records by day; prefers `pointsUsed` from overview for the 7-day average.
 pub(super) fn recent_spend(host: &dyn Host, session: &WebSession, token: &str, os: &str) -> Spend {
     let today = chrono::Local::now().date_naive();
     let history_start = today - chrono::Duration::days(HISTORY_DAYS - 1);

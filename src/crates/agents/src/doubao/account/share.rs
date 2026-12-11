@@ -1,8 +1,8 @@
-//! 解析用量记录中的额度占比字段。
+//! Parses quota share percentage fields from usage records.
 use super::fields::number;
 use serde_json::{Map, Value};
 
-/// 提取单条记录消耗的窗口占比（数字或 `0.11%` / `<0.01%` 字符串）。
+/// Extracts the window share consumed by one record (number or `0.11%` / `<0.01%` string).
 pub(super) fn share_in(object: &Map<String, Value>) -> Option<f64> {
     let mut found = None;
     let mut below = false;

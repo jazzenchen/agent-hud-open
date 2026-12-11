@@ -53,7 +53,7 @@ export const ProviderCard = memo(function ProviderCard({
   quota?: { rows: QuotaRow[]; live: Map<string, Quota> };
   /** The answers it waits for when a filter changes. */
   pending?: (Pending | null)[];
-  /** 统计页的日期范围，用于对齐每日积分柱状图。 */
+  /** Date range on the statistics page, used to align daily points bar charts. */
   dayFirst?: number;
   dayCount?: number;
 }) {
