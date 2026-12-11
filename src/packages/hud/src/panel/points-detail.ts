@@ -72,8 +72,7 @@ export function usedPointsPercent(remaining: number): number {
 export function pointsMeasureAvailability(
   language: Language,
 ): Record<QuotaMeasure, { selectable: boolean; hint: string }> {
-  const say = (zh: string, en: string) =>
-    language.startsWith("zh") ? zh : en;
+  const say = (zh: string, en: string) => (language.startsWith("zh") ? zh : en);
   return {
     quota: {
       selectable: true,

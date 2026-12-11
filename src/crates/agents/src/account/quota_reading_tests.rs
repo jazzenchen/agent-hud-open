@@ -39,6 +39,8 @@ fn each_agent_is_offered_only_the_levels_that_read_differently_for_it() {
         "grok-bot",
         "deepseek",
         "workbuddy",
+        "teleagent",
+        "doubao",
         "kimi",
         "pi",
     ] {
@@ -46,16 +48,7 @@ fn each_agent_is_offered_only_the_levels_that_read_differently_for_it() {
     }
     // Copilot has its own switch; the rest have no quota reader at all.
     for agent in [
-        "copilot",
-        "omp",
-        "qwen",
-        "openclaw",
-        "goose",
-        "kilo",
-        "mimocode",
-        "teleagent",
-        "roo-code",
-        "relay",
+        "copilot", "omp", "qwen", "openclaw", "goose", "kilo", "mimocode", "roo-code", "relay",
         "unknown",
     ] {
         assert!(choices(agent).is_empty(), "{agent}");

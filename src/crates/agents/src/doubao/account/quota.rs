@@ -74,10 +74,7 @@ fn push_windows(
             (tr!("Activity gift"), tr!("Gift"))
         } else {
             let n = index + 1;
-            (
-                tr!("Activity gift {{n}}", n = n),
-                tr!("Gift {{n}}", n = n),
-            )
+            (tr!("Activity gift {{n}}", n = n), tr!("Gift {{n}}", n = n))
         };
         let key = if subscription { "subscription" } else { "gift" };
         let mut row = json!({

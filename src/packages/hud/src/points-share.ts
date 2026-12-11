@@ -1,5 +1,5 @@
 import type { Quota, Snapshot } from "@agent-hud/protocol";
-import { agentArtworkKey } from "./agent-artwork";
+import { agentArtworkKey } from "./agent-artwork.ts";
 import { leadingPointsPercent } from "./panel/points-detail.ts";
 
 /** A points-detail percent drawn as a quota ring. It is already the remaining share. */

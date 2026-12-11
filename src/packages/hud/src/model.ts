@@ -9,10 +9,10 @@ import { layoutMarks, restingAgents } from "./resting-agents.ts";
 import { recentLabel, recentUsage } from "./recent-usage.ts";
 import { balanceLevel, balanceText, visibleBalances } from "./balance-rows.ts";
 import { isPointsShareQuota, pointsShareQuota } from "./points-share.ts";
-import { heldUsed, tightestWindow, windowReading } from "./held-reading.ts";
-import { shownRows } from "./quota-rows.ts";
+import { heldUsed, tightestWindow } from "./held-reading.ts";
+import { followsShortestWindow, withShownWindows } from "./shown-windows.ts";
 
-export { isPointsShareQuota };
+export { followsShortestWindow, isPointsShareQuota };
 import type { GlowEffect, GlowStyle } from "./HUDGlow";
 import type { UsageStyle } from "./usage-meter/arcs";
 import {
@@ -239,40 +239,6 @@ export function vendorsFromSnapshot(
   if (!byMode) vendorProjections.set(snapshot, (byMode = new Map()));
   byMode.set(mode, value);
   return value;
-}
-
-/** An agent whose number and level follow the windows the panel shows: a row
- * the person hid there no longer sets them (Open #91). Its rings already draw
- * only those (`markWindows`). With the shortest window first, the number
- * follows that window instead of the tightest; the level does not. */
-function withShownWindows(
-  vendor: HUDVendor,
-  config: HUDConfig,
-  now: number,
-): HUDVendor {
-  if (vendor.quotas.some(isPointsShareQuota)) return vendor;
-  const shown = shownRows(vendor.quotas, config.panelLayout);
-  const shortestFirst = followsShortestWindow(config);
-  return shown.length === vendor.quotas.length && !shortestFirst
-    ? vendor
-    : { ...vendor, ...windowReading(shown, now, shortestFirst) };
-}
-
-/** Whether a screen's numbers follow its shortest window: only where Settings
- * offers the switch, a Simple dock that writes numbers (HUDSection.tsx). A
- * Notch, or a dock without numbers, keeps the tightest (screen.rs
- * `shortest_window_first`). */
-export function followsShortestWindow(
-  config: Pick<
-    HUDConfig,
-    "mode" | "simpleStyle" | "showsNumbers" | "shortestWindowFirst"
-  >,
-): boolean {
-  return (
-    config.shortestWindowFirst &&
-    config.mode === "simple" &&
-    (config.simpleStyle === "numbers" || config.showsNumbers)
-  );
 }
 
 /** A window's short name, as Core names it (the Swift `shortName`). */

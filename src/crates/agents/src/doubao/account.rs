@@ -47,9 +47,8 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     let reward_refusal = client::refusal(&reward);
     if summary_refusal.is_some() && reward_refusal.is_some() {
         return Err(summary_refusal.unwrap_or_else(|| {
-            reward_refusal.unwrap_or_else(|| {
-                Unread::Failed(tr!("Doubao's quota has an unsupported format"))
-            })
+            reward_refusal
+                .unwrap_or_else(|| Unread::Failed(tr!("Doubao's quota has an unsupported format")))
         }));
     }
     let blank = Value::Null;
