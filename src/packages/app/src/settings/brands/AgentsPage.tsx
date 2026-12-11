@@ -19,7 +19,7 @@ import { BrandMessages } from "./BrandMessages";
 import { BrandQuota, RefreshButton } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
 import { BrandAbilities } from "./BrandAbilities";
-import { BrandFittings } from "./BrandFittings";
+import { BrandFittings, BrandFittingsLine } from "./BrandFittings";
 import { useBrandRows } from "./use-brand-rows";
 import { useLaunchCheck } from "./use-launch-check";
 
@@ -193,7 +193,13 @@ export function AgentsPage({
               {/* What Agent HUD can do with it, and what it added to it. */}
               {row.engines.length > 0 && (
                 <>
-                  <BrandAbilities t={t} row={row} />
+                  <BrandAbilities
+                    t={t}
+                    row={row}
+                    more={
+                      <BrandFittingsLine t={t} row={row} check={launch.check} />
+                    }
+                  />
                   <BrandFittings
                     t={t}
                     row={row}
