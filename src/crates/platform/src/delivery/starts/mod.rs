@@ -40,6 +40,8 @@ pub(crate) use antigravity_cli::read_head;
 pub use choices::{AppChoices, ClientChoices, PermissionLevel};
 use commands::client_environment;
 pub(super) use commands::environment;
+#[cfg(test)]
+use commands::own_program;
 pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
@@ -84,15 +86,6 @@ impl StartConfig {
             environment: environment(self),
             applications: self.codex_applications(),
         })
-    }
-    /// Claude Code's command line now, as the install record has it: the
-    /// path set in Settings, else looked for at this use. A fixed one, as
-    /// tests give, is the only one; an empty fixed path says there is none.
-    pub fn claude(&self) -> Option<PathBuf> {
-        match &self.claude_executable {
-            Some(fixed) => (!fixed.as_os_str().is_empty()).then(|| fixed.clone()),
-            None => crate::os::find_engine(&self.home, &client_environment(self), "claude"),
-        }
     }
     /// Codex's command line now, looked for at this use, so the path set in
     /// Settings, one an update moved (a Windows Store package's folder names

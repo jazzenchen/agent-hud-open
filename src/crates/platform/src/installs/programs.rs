@@ -12,6 +12,7 @@ use std::{
 
 static MANUAL: RwLock<BTreeMap<String, PathBuf>> = RwLock::new(BTreeMap::new());
 static SHELL_PATH: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
+static SHELL_VARIABLES: RwLock<BTreeMap<String, String>> = RwLock::new(BTreeMap::new());
 static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Takes the program paths saved in Settings (`programPaths`: client id to
@@ -29,15 +30,82 @@ pub fn set_program_paths(saved: &serde_json::Value) {
     *MANUAL.write().unwrap_or_else(PoisonError::into_inner) = manual;
 }
 
-/// Reads the shell's `PATH` again ([`super::refresh`]). A read that gives
-/// nothing (the shell did not answer) keeps the folders read before.
-pub(super) fn read_shell_path() {
-    let path = os::shell_path();
+/// Reads what the shell sets again ([`super::refresh`]). A read that gives
+/// nothing (the shell did not answer) keeps what was read before.
+pub(super) fn read_shell() {
+    let reading = os::shell_reading();
+    if reading.path.is_empty() {
+        return;
+    }
     let mut kept = SHELL_PATH.write().unwrap_or_else(PoisonError::into_inner);
-    if !path.is_empty() && *kept != path {
-        *kept = path;
+    if *kept != reading.path {
+        *kept = reading.path;
         READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
+    *SHELL_VARIABLES
+        .write()
+        .unwrap_or_else(PoisonError::into_inner) = reading.variables;
+}
+
+/// The variables that name where a client keeps its files, which Agent HUD
+/// reads from its own environment to find them (`agents::location`).
+const FOLDER_VARIABLES: &[&str] = &[
+    "HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_CACHE_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
+    "GEMINI_CLI_HOME",
+    "DSH_HOME",
+    "PI_CODING_AGENT_DIR",
+    "KIMI_CODE_HOME",
+    "QWEN_HOME",
+    "QWEN_RUNTIME_DIR",
+    "COPILOT_HOME",
+    "GROK_HOME",
+    "HERMES_HOME",
+    "CLINE_DIR",
+    "CLINE_DATA_DIR",
+    "CLINE_SESSION_DATA_DIR",
+    "CODEBUDDY_CONFIG_DIR",
+    "QODER_CONFIG_DIR",
+    "QODERCN_CONFIG_DIR",
+    "ZCODE_DATA_BASE_DIR",
+    "MAVIS_DATA_DIR",
+    "MINIMAX_DATA_DIR",
+    "OPENCLAW_STATE_DIR",
+    "GH_CONFIG_DIR",
+];
+
+/// What the person's shell sets on top of this app's own environment, for
+/// the command lines Agent HUD starts: they then run as they would from a
+/// terminal, with the sign-in or proxy only a start-up file names
+/// (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `HTTPS_PROXY`). The folders of
+/// its `PATH` come first, then the variables. None before the shell answered,
+/// or on a host whose shell sets none (Windows).
+///
+/// The folders Agent HUD finds the clients' files by stay as this app has
+/// them ([`FOLDER_VARIABLES`]): a session started with another
+/// `CLAUDE_CONFIG_DIR` would write where Agent HUD does not look.
+pub fn shell_environment() -> Option<(Vec<PathBuf>, BTreeMap<String, String>)> {
+    let mut variables = SHELL_VARIABLES
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    variables.retain(|key, _| {
+        !FOLDER_VARIABLES.contains(&key.as_str())
+            && !key.starts_with("AGENTHUD_")
+            && !key.starts_with("AGENT_HUD_")
+    });
+    if variables.is_empty() {
+        return None;
+    }
+    let path = SHELL_PATH
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    Some((path, variables))
 }
 
 /// How many times the shell's `PATH` was read and had changed: whoever

@@ -6,6 +6,16 @@ use std::{
     path::{Path, PathBuf},
 };
 pub(crate) type Environment = HashMap<String, String>;
+
+/// What the person's shell sets, read once at launch and on "Check again"
+/// (`installs::refresh`): the folders on its `PATH`, and its other variables
+/// where the host's shell has start-up files of its own (none on Windows,
+/// whose programs take the registry's environment).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ShellReading {
+    pub path: Vec<PathBuf>,
+    pub variables: std::collections::BTreeMap<String, String>,
+}
 #[cfg(target_os = "macos")]
 #[path = "macos/mod.rs"]
 mod target;

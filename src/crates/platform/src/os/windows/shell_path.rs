@@ -2,6 +2,15 @@
 use super::{engines::dedup_paths, Environment};
 use std::path::PathBuf;
 
+/// What a program started now would get: the registry's `PATH`. Its other
+/// variables are this app's already, from the same registry.
+pub(crate) fn shell_reading() -> super::super::ShellReading {
+    super::super::ShellReading {
+        path: shell_path(),
+        variables: Default::default(),
+    }
+}
+
 /// The `PATH` a program started now would get: the machine's, then the
 /// user's, as the registry has them. This app keeps the one it was started
 /// with, so a folder an installer added since is only here.

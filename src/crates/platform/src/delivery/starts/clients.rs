@@ -9,6 +9,10 @@ use super::super::process::StdioServer;
 use super::handoff::job_state;
 use super::*;
 
+/// Why no Claude session starts without Claude Code's own command line: the
+/// copy inside the desktop app is never used (`StartConfig::claude`).
+pub(in crate::delivery) const CLAUDE_CLI_NEEDED: &str = "Claude Code's command line, installed and signed in (the copy inside the Claude desktop app has no sign-in of its own)";
+
 impl SessionStarts {
     pub(super) fn start_claude(
         &self,
@@ -18,7 +22,7 @@ impl SessionStarts {
         let executable = self
             .config
             .claude()
-            .ok_or_else(|| Failure::Unavailable("Claude Code executable".into()))?;
+            .ok_or_else(|| Failure::Unavailable(CLAUDE_CLI_NEEDED.into()))?;
         let mut arguments = Vec::new();
         if let Some(model) = &request.model {
             arguments.extend(["--model".into(), model.clone()]);

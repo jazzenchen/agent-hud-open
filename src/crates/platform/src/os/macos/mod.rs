@@ -104,7 +104,7 @@ pub(crate) fn application_places(home: &Path, _env: &Environment, name: &str) ->
 pub(crate) fn bundle_path(id: &str) -> Option<PathBuf> {
     registered_applications(id).into_iter().next()
 }
-pub(crate) use super::unix::{same_path, shell_path};
+pub(crate) use super::unix::{same_path, shell_reading};
 pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     let mut dirs = path_entries(env);
     dirs.extend([
