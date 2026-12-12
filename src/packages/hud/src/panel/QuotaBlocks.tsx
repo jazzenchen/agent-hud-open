@@ -177,6 +177,15 @@ export function usePanelBlocks({
       )
       .map((vendor) => [vendor, config.panelLayout.blocks?.[`api:${vendor}`]]),
   );
+  // Personal Muse's extra-token balance belongs in its quota block, not a
+  // separate API block: one Muse card holds both numbers.
+  const mergedApis = new Set(
+    [...shownApis.keys()].filter(
+      (vendor) =>
+        vendorKey(vendor) === "muse" &&
+        vendorNames.some((name) => vendorKey(name) === "muse"),
+    ),
+  );
   const blocks = inPanelOrder<{ key: string; content: ReactNode }>(
     [
       ...vendorNames.map((vendor) => ({
@@ -204,10 +213,26 @@ export function usePanelBlocks({
               light={light}
               Logo={Logo}
             />
+            {[...mergedApis]
+              .filter((api) => vendorKey(api) === vendorKey(vendor))
+              .map((api) => (
+                <SourceBalances
+                  key={api}
+                  billing={billing.filter(
+                    (account) => account.vendor === api,
+                  )}
+                  layout={config.panelLayout.blocks?.[`api:${api}`]}
+                  light={light}
+                  Logo={Logo}
+                  onStats={onStats}
+                />
+              ))}
           </>
         ),
       })),
-      ...[...shownApis.keys()].map((vendor) => ({
+      ...[...shownApis.keys()]
+        .filter((vendor) => !mergedApis.has(vendor))
+        .map((vendor) => ({
         key: `api:${vendor}`,
         content: (
           <SourceBalances
