@@ -59,6 +59,43 @@ impl Presentation<'_> {
             self.job_question(session);
         }
     }
+    /// Who has the session: the program that has it open now, where the
+    /// client says (Claude Code's process registry); else where it is kept
+    /// for the person to go on with it, which a log says only once something
+    /// is written there (a session moved from the command line into the
+    /// Claude app and not used there yet); else what its log and hooks tell
+    /// (`surfaces::of_session`). Antigravity's conversations in Agent HUD's
+    /// own folder are run by Agent HUD alone.
+    fn surface(
+        &self,
+        session: &Value,
+        source: &str,
+        client: Option<&str>,
+        hook: Option<&surfaces::Surface>,
+    ) -> surfaces::Surface {
+        let id = session["id"].as_str().unwrap_or("");
+        match source {
+            "claude" => {
+                let tab = || match self.claude_desktop.targets.get(id)?["kind"].as_str()? {
+                    "claude-desktop" => Some("claude-desktop"),
+                    "claude-cowork" => Some("local-agent"),
+                    _ => None,
+                };
+                if let Some(now) = self.claude_processes.client(id).or_else(tab) {
+                    return surfaces::from_log(source, Some(now), None);
+                }
+            }
+            "antigravity"
+                if session["logPath"].as_str().is_some_and(|path| {
+                    agent_hud_agents::antigravity::acp::keeps(std::path::Path::new(path))
+                }) =>
+            {
+                return surfaces::Surface::new(surfaces::Category::Desktop, surfaces::AGENT_HUD);
+            }
+            _ => {}
+        }
+        surfaces::of_session(source, client, hook)
+    }
     fn overlay_evidence(
         &self,
         session: &mut Value,
@@ -71,10 +108,9 @@ impl Presentation<'_> {
             .hooks
             .reports(&source, session["id"].as_str().unwrap_or(""));
         session["origins"] = surfaces::resolve(&source, prompts, client, &reports).json();
-        // Where the session itself runs, which stays as its prompts come
-        // from elsewhere.
+        // Who has the session, which stays as its prompts come from elsewhere.
         let hook = reports.hook.as_ref().map(|report| &report.surface);
-        session["surface"] = json!(surfaces::of_session(&source, client, hook).tag());
+        session["surface"] = json!(self.surface(session, &source, client, hook).tag());
         // A client the log does not name, its latest hook may: Devin CLI or
         // Devin Desktop, which share one session store.
         if session["client"].is_null() {

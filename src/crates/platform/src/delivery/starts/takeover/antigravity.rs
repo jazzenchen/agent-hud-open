@@ -63,10 +63,7 @@ pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
         // Not knowing is not leave to take it.
         .unwrap_or(true);
     Some(if app_runs || locked(&presence) {
-        Hold::Held {
-            holder: Holder::AntigravityApp,
-            name: None,
-        }
+        Hold::held(Holder::AntigravityApp, None)
     } else {
         Hold::Free
     })

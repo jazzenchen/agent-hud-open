@@ -6,14 +6,15 @@ use serde_json::json;
 const SESSION: &str = "29eb4d0a-9e2a-46c5-b72f-d40a5a3a7df9";
 const JOB: &str = "29eb4d0a";
 
-/// Claude Code as the takeover runs it: `--bg --resume` prints `prints`,
-/// `stop` ends the registry entry it was given.
+/// Claude Code as the takeover runs it: `--bg --resume` prints `prints` and
+/// its process is in the registry `registers_after` later, `stop` ends it.
 struct Claude {
     calls: Mutex<Vec<Vec<String>>>,
     /// The folder each call was run in.
     folders: Mutex<Vec<Option<PathBuf>>>,
     prints: String,
     registry: PathBuf,
+    registers_after: Duration,
 }
 impl ProcessRunner for Claude {
     fn run(&self, plan: &CommandPlan) -> Result<ProcessOutput> {
@@ -21,7 +22,11 @@ impl ProcessRunner for Claude {
         self.folders.lock().unwrap().push(plan.directory.clone());
         let stdout = match plan.arguments.first().map(String::as_str) {
             Some("--bg") => {
-                registry(&self.registry, "bg", "cli");
+                let (path, after) = (self.registry.clone(), self.registers_after);
+                std::thread::spawn(move || {
+                    std::thread::sleep(after);
+                    registry(&path, "bg", "cli");
+                });
                 self.prints.clone()
             }
             Some("stop") => {
@@ -57,9 +62,18 @@ impl ProcessRunner for Claude {
 fn registry(path: &Path, kind: &str, entrypoint: &str) {
     atomic_json(
         path,
-        &json!({"pid": std::process::id(), "sessionId": SESSION, "kind": kind, "entrypoint": entrypoint, "status": "idle"}),
+        &json!({"pid": std::process::id(), "sessionId": SESSION, "kind": kind, "entrypoint": entrypoint, "status": "idle", "jobId": (kind == "bg").then_some(JOB)}),
     )
     .unwrap();
+}
+
+/// Where a session Claude Code's background job has stands.
+fn in_background() -> Hold {
+    Hold::Held {
+        holder: Holder::ClaudeBackground,
+        name: None,
+        job: Some(JOB.into()),
+    }
 }
 
 fn starts(fixture: &StartFixture, prints: &str) -> (SessionStarts, Arc<Claude>, PathBuf) {
@@ -69,6 +83,7 @@ fn starts(fixture: &StartFixture, prints: &str) -> (SessionStarts, Arc<Claude>, 
         folders: Mutex::new(Vec::new()),
         prints: prints.into(),
         registry: path.clone(),
+        registers_after: Duration::from_millis(300),
     });
     let starts =
         SessionStarts::with_runner(fixture.config(), fixture.receipts(), claude.clone()).unwrap();
@@ -84,16 +99,23 @@ fn a_claude_session_is_held_by_whichever_live_process_has_it() {
     let fixture = StartFixture::new();
     let (starts, _, path) = starts(&fixture, "");
     assert_eq!(hold(&starts, Provider::Claude), Hold::Free);
-    for (kind, entrypoint, holder) in [
-        ("interactive", "cli", Holder::ClaudeTerminal),
-        ("interactive", "claude-desktop", Holder::ClaudeDesktop),
-        ("bg", "cli", Holder::ClaudeBackground),
+    for (kind, entrypoint, held) in [
+        (
+            "interactive",
+            "cli",
+            Hold::held(Holder::ClaudeTerminal, None),
+        ),
+        (
+            "interactive",
+            "claude-desktop",
+            Hold::held(Holder::ClaudeDesktop, None),
+        ),
+        ("bg", "cli", in_background()),
+        // A job the desktop app's own session started keeps its entrypoint.
+        ("bg", "claude-desktop", in_background()),
     ] {
         registry(&path, kind, entrypoint);
-        assert_eq!(
-            hold(&starts, Provider::Claude),
-            Hold::Held { holder, name: None }
-        );
+        assert_eq!(hold(&starts, Provider::Claude), held);
         assert!(!starts
             .takeover(Provider::Claude, SESSION)
             .unwrap()
@@ -109,47 +131,69 @@ fn a_claude_session_is_held_by_whichever_live_process_has_it() {
 }
 
 #[test]
-fn a_free_claude_session_is_taken_as_a_job_and_handed_back() {
+fn a_free_claude_session_goes_on_as_claude_codes_own_job_until_it_is_stopped() {
     let fixture = StartFixture::new();
     let (starts, claude, path) = starts(
         &fixture,
         &format!("backgrounded · {JOB} (idle — send a prompt to start)\n"),
     );
-    // An old job of the session is removed first: it would run a copy.
-    atomic_json(
-        &fixture.home().join(".claude/jobs/0ld0j0b0/state.json"),
-        &json!({"sessionId": SESSION, "state": "stopped"}),
-    )
-    .unwrap();
     let folder = fixture.home().join("project");
     let taken = starts
         .take_over(Provider::Claude, SESSION, &folder)
         .unwrap();
-    assert_eq!(
-        taken.hold,
-        Hold::Ours {
-            job: Some(JOB.into())
-        }
-    );
-    assert!(starts.taken_over(Provider::Claude, SESSION));
+    // Its process is in the registry only after the command ended, and
+    // whoever asks next finds it there.
+    assert_eq!(taken.hold, in_background());
+    assert!(path.exists());
+    assert_eq!(hold(&starts, Provider::Claude), in_background());
+    // It is Claude Code's, not Agent HUD's.
+    assert!(!starts.taken_over(Provider::Claude, SESSION));
+    // Nothing but the one command: a job it had before is woken, and no
+    // worktree of its is removed.
     let calls = claude.calls.lock().unwrap().clone();
-    assert_eq!(calls[0], vec!["rm", "0ld0j0b0"]);
-    assert_eq!(calls[1], vec!["--bg", "--resume", SESSION]);
+    assert_eq!(calls, vec![vec!["--bg", "--resume", SESSION]]);
     // In the session's own folder, which is there.
-    assert_eq!(claude.folders.lock().unwrap()[1], Some(folder.clone()));
+    assert_eq!(claude.folders.lock().unwrap()[0], Some(folder.clone()));
     // Taking it again changes nothing.
-    starts
+    let again = starts
         .take_over(Provider::Claude, SESSION, &folder)
         .unwrap();
-    assert_eq!(claude.calls.lock().unwrap().len(), 2);
+    assert_eq!(again.hold, in_background());
+    assert_eq!(claude.calls.lock().unwrap().len(), 1);
 
     starts.hand_back(Provider::Claude, SESSION).unwrap();
     assert!(!path.exists());
-    let calls = claude.calls.lock().unwrap().clone();
-    assert_eq!(calls[2], vec!["stop", JOB]);
-    assert_eq!(calls[3], vec!["rm", JOB]);
+    assert_eq!(claude.calls.lock().unwrap()[1..], [vec!["stop", JOB]]);
     assert_eq!(hold(&starts, Provider::Claude), Hold::Free);
-    assert!(!starts.taken_over(Provider::Claude, SESSION));
+    // Nothing has it: nothing to stop.
+    starts.hand_back(Provider::Claude, SESSION).unwrap();
+    assert_eq!(claude.calls.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn a_job_in_a_turn_or_another_programs_session_is_not_stopped() {
+    let fixture = StartFixture::new();
+    let (starts, claude, path) = starts(&fixture, "");
+    for status in ["busy", "waiting"] {
+        atomic_json(
+            &path,
+            &json!({"pid": std::process::id(), "sessionId": SESSION, "kind": "bg", "jobId": JOB, "status": status}),
+        )
+        .unwrap();
+        assert!(starts.hand_back(Provider::Claude, SESSION).is_err());
+    }
+    registry(&path, "interactive", "cli");
+    starts.hand_back(Provider::Claude, SESSION).unwrap();
+    assert!(claude.calls.lock().unwrap().is_empty());
+    assert!(path.exists());
+    // A job just started has no status yet: no turn of its runs.
+    atomic_json(
+        &path,
+        &json!({"pid": std::process::id(), "sessionId": SESSION, "kind": "bg", "jobId": JOB}),
+    )
+    .unwrap();
+    starts.hand_back(Provider::Claude, SESSION).unwrap();
+    assert!(!path.exists());
 }
 
 #[test]
@@ -166,6 +210,10 @@ fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began()
         .unwrap_err();
     assert!(matches!(refused, Failure::Unavailable(_)));
     assert!(claude.calls.lock().unwrap().is_empty());
+    // Why is kept, since nobody else says.
+    let kept = read_json(&fixture.receipts().join("takeover-failures.json"));
+    assert_eq!(kept[0]["session"], SESSION);
+    assert!(kept[0]["why"].as_str().unwrap().contains("folder is gone"));
 
     // Its conversation file names the folder it began in, after the lines
     // that say how it was opened, and then the worktree it moved to.
@@ -225,7 +273,8 @@ fn a_free_codex_thread_is_noted_as_agent_huds_until_handed_back() {
     starts
         .take_over(Provider::Codex, SESSION, &fixture.home())
         .unwrap();
-    assert_eq!(hold(&starts, Provider::Codex), Hold::Ours { job: None });
+    assert_eq!(hold(&starts, Provider::Codex), Hold::Ours);
+    assert!(starts.taken_over(Provider::Codex, SESSION));
     starts.hand_back(Provider::Codex, SESSION).unwrap();
     assert_eq!(hold(&starts, Provider::Codex), Hold::Free);
 }
@@ -245,25 +294,18 @@ fn antigravity_is_shown_but_not_taken_yet() {
 
 #[test]
 fn a_takeover_reads_as_its_state_and_whether_it_takes() {
-    let shown = Takeover {
-        hold: Hold::Held {
-            holder: Holder::CodexApp,
-            name: Some("ChatGPT".into()),
-        },
-        takes: true,
-    };
-    assert_eq!(
-        serde_json::to_value(&shown).unwrap(),
-        json!({"state": "held", "holder": "codexApp", "name": "ChatGPT", "takes": true})
-    );
-    let ours = Takeover {
-        hold: Hold::Ours {
-            job: Some(JOB.into()),
-        },
-        takes: true,
-    };
-    assert_eq!(
-        serde_json::to_value(&ours).unwrap(),
-        json!({"state": "ours", "job": JOB, "takes": true})
-    );
+    for (hold, read) in [
+        (
+            Hold::held(Holder::CodexApp, Some("ChatGPT".into())),
+            json!({"state": "held", "holder": "codexApp", "name": "ChatGPT", "takes": true}),
+        ),
+        (
+            in_background(),
+            json!({"state": "held", "holder": "claudeBackground", "job": JOB, "takes": true}),
+        ),
+        (Hold::Ours, json!({"state": "ours", "takes": true})),
+    ] {
+        let shown = Takeover { hold, takes: true };
+        assert_eq!(serde_json::to_value(&shown).unwrap(), read);
+    }
 }

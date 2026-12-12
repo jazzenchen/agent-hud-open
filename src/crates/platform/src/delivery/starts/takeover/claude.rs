@@ -1,26 +1,45 @@
-//! Claude Code: who holds a session, by its process registry, and taking it
-//! over as a background job that `claude attach` opens in a terminal.
+//! Claude Code: who holds a session, by its process registry, and opening it
+//! as a background job of Claude Code's own, which `claude attach` opens in a
+//! terminal. The job is Claude Code's, not Agent HUD's: nothing is noted, and
+//! who has the session is only ever read from the registry.
 //!
-//! Tried on 2026-12-12 (2.1.341): `claude --bg --resume <id>` with no words
-//! resumes an idle session under the same id ("idle — send a prompt to
-//! start"); while another process has it, it starts a copy instead, which
-//! Agent HUD stops and removes. A session that was a background job before
-//! keeps that job's options, so its old job is removed first (`claude rm`).
-//! `claude --resume <id>` in a terminal attaches to the job, and the desktop
-//! app refuses a session a job holds (`session_held_by_background`), so
-//! neither writes beside it.
+//! Tried on 2026-12-13 (2.1.337, 2.1.341, 2.1.346): `claude --bg --resume
+//! <id>` with no words wakes the session under its own id ("idle — send a
+//! prompt to start"), with the options it had as a job before. Its process is
+//! in the registry 0.1-0.2 s after the command ends. `claude stop` lets go of
+//! it and keeps the job, which the same command wakes again; `claude rm`,
+//! which also deletes a worktree of the session's, is never needed. While
+//! another process has the session, the command starts a copy instead, which
+//! Agent HUD stops and removes. `claude --resume <id>` in a terminal attaches
+//! to the job, and the desktop app refuses a session a job holds
+//! (`session_held_by_background`), so neither writes beside it.
 //!
 //! Tried on 2026-12-12 (2.1.346): Claude Code finds a conversation by its id
 //! from any folder it trusts, and goes on in the same conversation file; so
-//! a session whose own folder is gone (a worktree removed since) is taken in
+//! a session whose own folder is gone (a worktree removed since) is opened in
 //! the folder its conversation was started in (`job_folder`).
 use super::super::commands::plan;
-use super::super::handoff::job_state;
 use super::*;
+use agent_hud_agents::claude::processes::background;
+use std::time::Instant;
 
-/// The live processes of `session`, by Claude Code's registry: each one's
-/// `kind` (`interactive`, `bg`…) and `entrypoint` (`cli`, `claude-desktop`).
-fn live(claude_config: &Path, session: &str) -> Vec<(String, String)> {
+/// How long a job just started may take to be in the registry.
+const REGISTERED_WITHIN: Duration = Duration::from_secs(5);
+
+/// A live process that has a session, by Claude Code's registry.
+struct Process {
+    /// `interactive`, `bg`…
+    background: bool,
+    /// `cli`, `claude-desktop`…
+    entrypoint: String,
+    /// The background job it runs, where it is one's.
+    job: Option<String>,
+    /// Whether it says a turn runs or waits for the person (`busy`, `shell`,
+    /// `waiting`). One just started says nothing at first.
+    busy: bool,
+}
+
+fn live(claude_config: &Path, session: &str) -> Vec<Process> {
     let Ok(entries) = fs::read_dir(claude_config.join("sessions")) else {
         return Vec::new();
     };
@@ -37,56 +56,48 @@ fn live(claude_config: &Path, session: &str) -> Vec<(String, String)> {
                 .and_then(|pid| i32::try_from(pid).ok())
                 .is_some_and(|pid| crate::os::process_runs(pid, None))
         })
-        .map(|value| {
-            let text = |key: &str| value[key].as_str().unwrap_or_default().to_owned();
-            (text("kind"), text("entrypoint"))
+        .map(|value| Process {
+            background: background(value["kind"].as_str()),
+            entrypoint: value["entrypoint"].as_str().unwrap_or_default().into(),
+            job: value["jobId"]
+                .as_str()
+                .filter(|job| valid_name(job))
+                .map(str::to_owned),
+            busy: value["status"]
+                .as_str()
+                .is_some_and(|status| status != "idle"),
         })
         .collect()
-}
-
-/// The background jobs Claude Code keeps for `session`, live or stopped,
-/// by their folders under `jobs`.
-fn jobs(claude_config: &Path, session: &str) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(claude_config.join("jobs")) else {
-        return Vec::new();
-    };
-    let mut jobs: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|job| valid_name(job))
-        .filter(|job| read_json(&job_state(claude_config, job))["sessionId"] == session)
-        .collect();
-    jobs.sort();
-    jobs
 }
 
 pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
     if !valid_uuid(session) {
         return None;
     }
-    let config = &starts.config.claude_config;
-    let processes = live(config, session);
-    let note = record::read(&starts.receipts, Provider::Claude, session);
-    let background = |kind: &str| matches!(kind, "bg" | "daemon" | "daemon-worker");
-    if let Some(note) = note {
-        if !processes.is_empty() && processes.iter().all(|(kind, _)| background(kind)) {
-            return Some(Hold::Ours { job: note.job });
-        }
-        // Its job ended, or another program took the session since: the
-        // note no longer says anything.
-        record::remove(&starts.receipts, Provider::Claude, session);
-    }
-    let Some((kind, entrypoint)) = processes.first() else {
+    let processes = live(&starts.config.claude_config, session);
+    // A program the person has it open in comes before a job.
+    let Some(process) = processes
+        .iter()
+        .min_by_key(|process| (process.background, &process.entrypoint))
+    else {
         return Some(Hold::Free);
     };
-    let holder = if entrypoint == "claude-desktop" {
-        Holder::ClaudeDesktop
-    } else if background(kind) {
-        Holder::ClaudeBackground
+    Some(if process.background {
+        in_background(process.job.clone())
+    } else if process.entrypoint == "claude-desktop" {
+        Hold::held(Holder::ClaudeDesktop, None)
     } else {
-        Holder::ClaudeTerminal
-    };
-    Some(Hold::Held { holder, name: None })
+        Hold::held(Holder::ClaudeTerminal, None)
+    })
+}
+
+/// A session a background job of Claude Code's has.
+fn in_background(job: Option<String>) -> Hold {
+    Hold::Held {
+        holder: Holder::ClaudeBackground,
+        name: None,
+        job,
+    }
 }
 
 /// The job id `claude --bg` printed ("backgrounded · 29eb4d0a").
@@ -139,7 +150,8 @@ fn job_folder(claude_config: &Path, session: &str, folder: &Path) -> Result<Path
         })
 }
 
-pub(super) fn take(starts: &SessionStarts, session: &str, folder: &Path) -> Result<()> {
+/// Opens `session` as a background job; answers where it stands then.
+pub(super) fn take(starts: &SessionStarts, session: &str, folder: &Path) -> Result<Hold> {
     let executable = starts
         .config
         .claude()
@@ -150,10 +162,6 @@ pub(super) fn take(starts: &SessionStarts, session: &str, folder: &Path) -> Resu
             .runner
             .run(&plan(&starts.config, &executable, arguments, directory, 30))
     };
-    // An old job of this session would keep its own options and run a copy.
-    for job in jobs(&starts.config.claude_config, session) {
-        run(vec!["rm".into(), job], None)?;
-    }
     let output = run(
         vec!["--bg".into(), "--resume".into(), session.to_owned()],
         Some(&folder),
@@ -187,49 +195,63 @@ pub(super) fn take(starts: &SessionStarts, session: &str, folder: &Path) -> Resu
         let _ = run(vec!["rm".into(), job], None);
         return Err(Failure::Rejected(format!("{HELD}: another process")));
     }
-    record::write(&starts.receipts, Provider::Claude, session, Some(&job))
+    // The job runs; its process is in the registry a moment later, and
+    // whoever asks next reads it there.
+    wait(REGISTERED_WITHIN, || {
+        !live(&starts.config.claude_config, session).is_empty()
+    });
+    Ok(in_background(Some(job)))
 }
 
+/// Looks until `done` or `within` has passed; whether it was done.
+fn wait(within: Duration, done: impl Fn() -> bool) -> bool {
+    let began = Instant::now();
+    loop {
+        if done() {
+            return true;
+        }
+        if began.elapsed() >= within {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Stops the background job that has `session`, so that the desktop app or a
+/// terminal can open it. The conversation and the job stay with Claude Code.
+/// Nothing to do while no job has it; refused while its turn runs or waits
+/// for the person, which stopping would end.
 pub(super) fn hand_back(starts: &SessionStarts, session: &str) -> Result<()> {
-    let Some(note) = record::read(&starts.receipts, Provider::Claude, session) else {
+    let config = &starts.config.claude_config;
+    let jobs: Vec<Process> = live(config, session)
+        .into_iter()
+        .filter(|process| process.background)
+        .collect();
+    if jobs.is_empty() {
         return Ok(());
-    };
+    }
+    if jobs.iter().any(|process| process.busy) {
+        return Err(Failure::Rejected("The session's turn has not ended".into()));
+    }
     let executable = starts
         .config
         .claude()
         .ok_or_else(|| Failure::Unavailable(super::super::clients::CLAUDE_CLI_NEEDED.into()))?;
-    if let Some(job) = note.job.filter(|job| valid_name(job)) {
-        let run = |verb: &str| {
-            starts.runner.run(&plan(
-                &starts.config,
-                &executable,
-                vec![verb.into(), job.clone()],
-                None,
-                30,
-            ))
-        };
+    for job in jobs.into_iter().filter_map(|process| process.job) {
         // A job that stopped already answers with an error; the wait decides.
-        let stopped = run("stop")?;
+        let stopped = starts.runner.run(&plan(
+            &starts.config,
+            &executable,
+            vec!["stop".into(), job],
+            None,
+            30,
+        ))?;
         if stopped.timed_out {
             return Err(Failure::TimedOut);
         }
-        let mut gone = false;
-        for attempt in 0..40 {
-            if attempt > 0 {
-                std::thread::sleep(Duration::from_millis(250));
-            }
-            if live(&starts.config.claude_config, session).is_empty() {
-                gone = true;
-                break;
-            }
-        }
-        if !gone {
-            return Err(Failure::TimedOut);
-        }
-        // Off Claude Code's list of background sessions; the conversation
-        // stays, and `claude --resume` or the desktop app opens it.
-        let _ = run("rm");
     }
-    record::remove(&starts.receipts, Provider::Claude, session);
+    if !wait(Duration::from_secs(10), || live(config, session).is_empty()) {
+        return Err(Failure::TimedOut);
+    }
     Ok(())
 }

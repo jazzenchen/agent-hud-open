@@ -462,3 +462,52 @@ fn a_session_lists_where_its_first_and_latest_prompts_were_typed() {
     // went in.
     assert_eq!(session["surface"], "cli:others");
 }
+
+/// The surface the snapshot gives session `id`.
+fn surface(core: &mut AgentHudCore, id: &str) -> String {
+    core.read_projection_sources();
+    let snapshot = core.request("snapshot", json!({})).unwrap();
+    snapshot["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|session| session["id"] == id)
+        .and_then(|session| session["surface"].as_str())
+        .expect("the session is listed")
+        .to_owned()
+}
+
+/// A session is marked by who has it: the program with it open, else the
+/// Claude app where its list has it, else what its log says.
+#[test]
+fn a_claude_session_is_in_the_program_that_has_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let id = session_id();
+    // Started on the command line, and nothing written to it since.
+    transcript(home, &id, &["cli"]);
+    let mut core = core(home);
+    assert_eq!(surface(&mut core, &id), "cli:others");
+
+    // Moved into the Claude app, which has not written to it yet.
+    let tab = desktop_tab(home, &id);
+    assert_eq!(surface(&mut core, &id), "desktop:claude");
+
+    // Going on as a background job of the command line's.
+    let process = home.join(".claude/sessions/7.json");
+    write(
+        &process,
+        json!({"pid":std::process::id(),"sessionId":id,"kind":"bg","entrypoint":"cli","status":"idle"}),
+    );
+    assert_eq!(surface(&mut core, &id), "cli:others");
+    fs::remove_file(&process).unwrap();
+    assert_eq!(surface(&mut core, &id), "desktop:claude");
+
+    // No longer in the app's list, as one it deleted.
+    fs::remove_file(
+        home.join("Library/Application Support/Claude/claude-code-sessions/org/account")
+            .join(format!("{tab}.json")),
+    )
+    .unwrap();
+    assert_eq!(surface(&mut core, &id), "cli:others");
+}

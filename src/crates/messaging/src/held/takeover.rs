@@ -4,7 +4,7 @@
 //! sent. Agent HUD never ends another program's process to take it.
 use super::super::*;
 use super::*;
-use agent_hud_platform::delivery::{Hold, Takeover};
+use agent_hud_platform::delivery::{Hold, Holder, Takeover};
 
 impl Messaging {
     /// Where `row`'s session stands for a takeover, for a message nothing
@@ -23,8 +23,13 @@ impl Messaging {
         let provider = Provider::parse(&row.message.to.client)?;
         let takeover = self.starts.takeover(provider, &row.message.to.session_id)?;
         match takeover.hold {
-            // Agent HUD has it already: the message goes the usual way.
-            Hold::Ours { .. } => None,
+            // Agent HUD has it already, or a background job of Claude Code's,
+            // which takes messages: the message goes the usual way.
+            Hold::Ours
+            | Hold::Held {
+                holder: Holder::ClaudeBackground,
+                ..
+            } => None,
             // Free, and sent as it is: nothing to take.
             Hold::Free if sendable => None,
             _ => Some(takeover),

@@ -55,6 +55,12 @@ use std::time::Duration;
 /// real one was made.
 pub const OWN_FOLDER: &str = "antigravity-agent-hud";
 
+/// Whether a conversation kept at `path` is one of Agent HUD's own: only its
+/// `agy` runs those, and neither the app nor a terminal's `agy` lists them.
+pub fn keeps(path: &Path) -> bool {
+    path.components().any(|part| part.as_os_str() == OWN_FOLDER)
+}
+
 /// The oldest server this was measured on. Older ones are refused, as their
 /// changelog names faults that matter here and none was run: before 1.5.20
 /// the server lists and opens other apps' conversations, before 1.5.15 it
@@ -251,5 +257,14 @@ mod tests {
         assert_eq!(failure("answer 1 from the endpoint"), None);
         assert_eq!(failure("⚠ take care with this file"), None);
         assert_eq!(failure(""), None);
+    }
+
+    #[test]
+    fn only_conversations_in_its_own_folder_are_agent_huds() {
+        let kept =
+            |folder: &str| keeps(&Path::new(".gemini").join(folder).join("conversations/c.db"));
+        assert!(kept(OWN_FOLDER));
+        assert!(!kept("antigravity"));
+        assert!(!kept("antigravity-cli"));
     }
 }

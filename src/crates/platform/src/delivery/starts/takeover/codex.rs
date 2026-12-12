@@ -28,7 +28,7 @@ pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
     let note = record::read(&starts.receipts, Provider::Codex, session);
     if !codex::thread_open(data, session) {
         return Some(match note {
-            Some(_) => Hold::Ours { job: None },
+            Some(_) => Hold::Ours,
             None => Hold::Free,
         });
     }
@@ -39,7 +39,7 @@ pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
     if name.as_deref() == Some(crate::os::OURS) {
         // Agent HUD's own app-server runs a turn of it now.
         return Some(match note {
-            Some(_) => Hold::Ours { job: None },
+            Some(_) => Hold::Ours,
             None => Hold::Free,
         });
     }
@@ -47,10 +47,7 @@ pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
     if note.is_some() {
         record::remove(&starts.receipts, Provider::Codex, session);
     }
-    Some(Hold::Held {
-        holder: holder(name.as_deref()),
-        name,
-    })
+    Some(Hold::held(holder(name.as_deref()), name))
 }
 
 /// Nothing to start: each message to a thread Agent HUD took over runs in
@@ -58,8 +55,9 @@ pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
 /// queue, which would wake the desktop app to take the thread back. The
 /// note says Agent HUD has it, until another program opens it or the
 /// person hands it back.
-pub(super) fn take(starts: &SessionStarts, session: &str) -> Result<()> {
-    record::write(&starts.receipts, Provider::Codex, session, None)
+pub(super) fn take(starts: &SessionStarts, session: &str) -> Result<Hold> {
+    record::write(&starts.receipts, Provider::Codex, session)?;
+    Ok(Hold::Ours)
 }
 
 pub(super) fn hand_back(starts: &SessionStarts, session: &str) -> Result<()> {

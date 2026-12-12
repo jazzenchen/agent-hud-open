@@ -246,8 +246,17 @@ fn a_session_runs_in_its_own_client_whoever_sent_its_prompts() {
         "desktop:claude"
     );
     assert_eq!(runs("claude", Some("claude-vscode"), None), "ide:vscode");
-    // One Agent HUD runs itself, by the name it gives Codex's app-server.
-    assert_eq!(runs("codex", Some("agent_hud"), None), "desktop:agenthud");
+    // A Codex thread Agent HUD created names it for good, whichever Codex
+    // runs it: its hooks say which, and nothing else does.
+    let created = |hook| runs("codex", Some("agent_hud"), hook);
+    assert_eq!(created(Some("desktop:codex")), "desktop:codex");
+    assert_eq!(created(Some("cli:codex")), "cli:codex");
+    assert_eq!(created(Some("others:others")), "others:codex");
+    assert_eq!(created(None), "others:codex");
+    // A turn Agent HUD ran went through the agent's command line.
+    assert_eq!(created(Some("desktop:agenthud")), "cli:others");
+    assert_eq!(runs("kimi", None, Some("desktop:agenthud")), "cli:others");
+    assert_eq!(runs("kimi", None, Some("desktop:kimi")), "desktop:kimi");
     // The client the log names stands, whatever a hook's caller was.
     assert_eq!(
         runs("claude", Some("cli"), Some("desktop:claude")),

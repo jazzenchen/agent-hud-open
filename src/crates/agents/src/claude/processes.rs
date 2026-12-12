@@ -67,6 +67,9 @@ pub struct ClaudeProcesses {
     /// What the running processes say each session does, the most pressing
     /// first when several name one: waiting, then busy, then idle.
     live: HashMap<String, Live>,
+    /// The client a running process has each session open in, named as a log
+    /// names it (`entrypoint`).
+    clients: HashMap<String, String>,
     /// Sessions whose last process left, and when that was first seen.
     gone: HashMap<String, i64>,
     /// Sessions whose process was seen running and then seen leave, and
@@ -91,8 +94,9 @@ impl ClaudeProcesses {
     }
 
     /// Reads the registry of every Claude config home among `provider_roots`.
-    /// True when a session lost its last process or got one back, or a
-    /// running process says something new of what its session does.
+    /// True when a session lost its last process or got one back, another
+    /// client has it, or a running process says something new of what its
+    /// session does.
     pub fn refresh(&mut self, provider_roots: &[(PathBuf, &'static str)], now: i64) -> bool {
         let mut files = HashMap::new();
         for config in config_homes(provider_roots) {
@@ -121,6 +125,7 @@ impl ClaudeProcesses {
         }
         let (mut held, mut dead) = (HashSet::new(), HashSet::new());
         let mut live = HashMap::<String, Live>::new();
+        let mut clients = HashMap::<String, (bool, String)>::new();
         for entry in self.files.values() {
             let Some(session) = entry.session.clone() else {
                 continue;
@@ -131,13 +136,29 @@ impl ClaudeProcesses {
                     let kept = live.entry(session.clone()).or_insert(status);
                     *kept = (*kept).max(status);
                 }
+                if let Some(client) = client_of(entry.kind.as_deref(), entry.entrypoint.as_deref())
+                {
+                    // Several at once: the one a person has open, before a job.
+                    let client = (background(entry.kind.as_deref()), client.to_owned());
+                    let kept = clients
+                        .entry(session.clone())
+                        .or_insert_with(|| client.clone());
+                    if client < *kept {
+                        *kept = client;
+                    }
+                }
                 held.insert(session);
             } else {
                 dead.insert(session);
             }
         }
-        let mut changed = live != self.live;
+        let clients = clients
+            .into_iter()
+            .map(|(session, (_, client))| (session, client))
+            .collect();
+        let mut changed = live != self.live || clients != self.clients;
         self.live = live;
+        self.clients = clients;
         // Gone: held before and not now, or named only by files whose process
         // no longer runs. A session already gone keeps the time it went.
         for session in self.held.iter().chain(&dead) {
@@ -217,7 +238,13 @@ impl ClaudeProcesses {
         self.live.get(session).copied()
     }
 
-    /// Goes up whenever `ended` or `live` may answer differently.
+    /// The client a running process has the session open in now, named as a
+    /// log names it; none while no process has it.
+    pub fn client(&self, session: &str) -> Option<&str> {
+        self.clients.get(session).map(String::as_str)
+    }
+
+    /// Goes up whenever `ended`, `live` or `client` may answer differently.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -232,6 +259,23 @@ impl ClaudeProcesses {
             })
         })
     }
+}
+
+/// Whether a process of this `kind` is a background job's: the job itself
+/// says `bg`, the background service's own processes `daemon` or
+/// `daemon-worker`.
+pub fn background(kind: Option<&str>) -> bool {
+    matches!(kind, Some("bg" | "daemon" | "daemon-worker"))
+}
+
+/// The client a process runs its session in. A background job is the command
+/// line's (`claude attach` opens it), whatever app it was started from and
+/// took its `entrypoint` from.
+fn client_of<'a>(kind: Option<&str>, entrypoint: Option<&'a str>) -> Option<&'a str> {
+    if background(kind) {
+        return Some("cli");
+    }
+    entrypoint.filter(|name| !name.is_empty())
 }
 
 /// The Claude config homes the provider roots lie in, each once.

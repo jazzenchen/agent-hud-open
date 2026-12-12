@@ -1,13 +1,15 @@
-//! Taking a session another program opened into Agent HUD, once that program
-//! has let go of it, and handing it back. Agent HUD never ends another
-//! program's process: while one holds the session, the person is told where
-//! to close it (`Holder`), and only then may Agent HUD take it.
+//! Who has a session open now, and going on with one nobody has, from Agent
+//! HUD. Agent HUD never ends another program's process: while one holds the
+//! session, the person is told where to close it (`Holder`), and only then
+//! may it be taken. Who runs a taken one differs: a Claude Code session goes
+//! on in a background job of Claude Code's own, so it is Claude Code's as
+//! before; a Codex thread's messages run in Agent HUD's own Codex, so it is
+//! Agent HUD's (`Hold::Ours`) until it is handed back or opened elsewhere.
 //!
 //! How each client lets go, as tried on 2026-12-12:
 //! - Claude Code: a terminal's process ends; the desktop app pauses an idle
 //!   session after five minutes. A live process is in Claude Code's own
-//!   registry (`sessions/<pid>.json`). Agent HUD takes it as a background job
-//!   (`claude --bg --resume`), which `claude attach` opens in a terminal.
+//!   registry (`sessions/<pid>.json`).
 //! - Codex: the program that has the thread holds its writer lock; the
 //!   desktop app keeps a thread three hours after it was last looked at.
 //! - Antigravity: the app holds the conversation's presence lock while it
@@ -18,6 +20,7 @@ use super::*;
 mod antigravity;
 mod claude;
 mod codex;
+mod failures;
 mod record;
 pub(in crate::delivery) use record::noted;
 
@@ -30,7 +33,9 @@ pub enum Holder {
     ClaudeTerminal,
     /// The Claude desktop app, which lets go of an idle session by itself.
     ClaudeDesktop,
-    /// A background job of Claude Code's that Agent HUD did not take over.
+    /// A background job of Claude Code's, whoever started it. It takes
+    /// messages, and is stopped (`SessionStarts::hand_back`) for another
+    /// program to open the session.
     ClaudeBackground,
     /// The Codex desktop app (ChatGPT).
     CodexApp,
@@ -46,20 +51,28 @@ pub enum Holder {
 pub enum Hold {
     /// Nothing has it open: Agent HUD may take it now.
     Free,
-    /// `holder` has it open; `name` is that program's, where known.
+    /// `holder` has it open; `name` is that program's, where known, and
+    /// `job` the Claude Code background job `claude attach` opens.
     #[serde(rename_all = "camelCase")]
     Held {
         holder: Holder,
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<String>,
-    },
-    /// Agent HUD took it over. For Claude Code, `job` is the background job
-    /// `claude attach` opens.
-    #[serde(rename_all = "camelCase")]
-    Ours {
         #[serde(skip_serializing_if = "Option::is_none")]
         job: Option<String>,
     },
+    /// Agent HUD took it over and runs its messages itself.
+    Ours,
+}
+
+impl Hold {
+    fn held(holder: Holder, name: Option<String>) -> Self {
+        Self::Held {
+            holder,
+            name,
+            job: None,
+        }
+    }
 }
 
 /// A session's takeover as a page shows it: where it stands, and whether
@@ -102,12 +115,25 @@ impl SessionStarts {
     /// Takes session `session` over, its program having let go; `folder` is
     /// the session's own, where Claude Code's job starts while it is still
     /// there (`claude::job_folder`). Refused while another program holds it.
+    /// Why it failed is kept (`failures`).
     pub fn take_over(&self, provider: Provider, session: &str, folder: &Path) -> Result<Takeover> {
+        let taken = self.take(provider, session, folder);
+        if let Err(why) = &taken {
+            failures::keep(&self.receipts, "takeOver", provider, session, why);
+        }
+        taken
+    }
+    fn take(&self, provider: Provider, session: &str, folder: &Path) -> Result<Takeover> {
         let now = self
             .takeover(provider, session)
             .ok_or_else(|| Failure::Unsupported(NOT_TAKEN_OVER.into()))?;
         match now.hold {
-            Hold::Ours { .. } => return Ok(now),
+            // Taken already: nothing to start.
+            Hold::Ours
+            | Hold::Held {
+                holder: Holder::ClaudeBackground,
+                ..
+            } => return Ok(now),
             Hold::Held { holder, .. } => {
                 return Err(Failure::Rejected(format!("{HELD}: {holder:?}")));
             }
@@ -116,33 +142,41 @@ impl SessionStarts {
             }
             Hold::Free => {}
         }
-        match provider {
+        let hold = match provider {
             Provider::Claude => claude::take(self, session, folder)?,
             Provider::Codex => codex::take(self, session)?,
             _ => return Err(Failure::Unsupported(NOT_TAKEN_OVER.into())),
-        }
-        self.takeover(provider, session)
-            .ok_or_else(|| Failure::Unsupported(NOT_TAKEN_OVER.into()))
+        };
+        Ok(Takeover {
+            hold,
+            takes: now.takes,
+        })
     }
 
-    /// Hands session `session` back: Agent HUD lets go of it, so the
-    /// person goes on in the program they choose. Nothing to do for one
-    /// Agent HUD did not take.
+    /// Hands session `session` back, so the person goes on in the program
+    /// they choose: Agent HUD lets go of a Codex thread, and a Claude Code
+    /// background job is stopped, whoever started it. Nothing to do for a
+    /// session neither has. Why it failed is kept (`failures`).
     pub fn hand_back(&self, provider: Provider, session: &str) -> Result<()> {
-        match provider {
+        let back = match provider {
             Provider::Claude => claude::hand_back(self, session),
             Provider::Codex => codex::hand_back(self, session),
             _ => Ok(()),
+        };
+        if let Err(why) = &back {
+            failures::keep(&self.receipts, "handBack", provider, session, why);
         }
+        back
     }
 
-    /// Whether Agent HUD took session `session` over and still has it.
+    /// Whether Agent HUD took session `session` over and still runs its
+    /// messages itself.
     pub fn taken_over(&self, provider: Provider, session: &str) -> bool {
         record::read(&self.receipts, provider, session).is_some()
             && matches!(
                 self.takeover(provider, session),
                 Some(Takeover {
-                    hold: Hold::Ours { .. },
+                    hold: Hold::Ours,
                     ..
                 })
             )

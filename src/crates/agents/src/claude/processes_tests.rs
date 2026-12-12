@@ -48,7 +48,7 @@ fn a_session_whose_process_left_has_ended_until_one_takes_it_again() {
         json!({"pid":8,"sessionId":"not-a-session"}),
     );
     let mut processes = ClaudeProcesses::default();
-    assert!(!processes.refresh(&roots, 1_000));
+    assert!(processes.refresh(&roots, 1_000), "which client has it");
     assert!(!processes.ended(A, Some(900)));
     assert_eq!(
         processes.processes().map(|p| p.session).collect::<Vec<_>>(),
@@ -305,4 +305,33 @@ fn only_a_process_seen_running_then_leaving_closes_its_session() {
     watched.set_pids(Arc::new(Host(vec![(6, 0)])));
     watched.refresh(&roots, 3_000);
     assert_eq!(watched.closed_at(A), None);
+}
+
+#[test]
+fn a_running_process_tells_which_client_has_its_session() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join(".claude");
+    let roots = vec![(config.join("projects"), "claude")];
+    let file = |name: &str| config.join("sessions").join(name);
+    let process = |kind: &str, entrypoint: &str| json!({"pid":live(),"sessionId":A,"kind":kind,"entrypoint":entrypoint,"status":"idle"});
+    let mut processes = ClaudeProcesses::default();
+    assert_eq!(processes.client(A), None);
+
+    // A background job is the command line's, whatever app it began in.
+    write(&file("7.json"), process("bg", "claude-desktop"));
+    let revision = processes.revision();
+    assert!(processes.refresh(&roots, 1_000));
+    assert_ne!(processes.revision(), revision);
+    assert_eq!(processes.client(A), Some("cli"));
+
+    // Moved to the desktop app while the job still runs: the app has it.
+    write(&file("8.json"), process("interactive", "claude-desktop"));
+    assert!(processes.refresh(&roots, 2_000));
+    assert_eq!(processes.client(A), Some("claude-desktop"));
+    assert!(!processes.refresh(&roots, 3_000), "nothing new");
+
+    fs::remove_file(file("7.json")).unwrap();
+    fs::remove_file(file("8.json")).unwrap();
+    assert!(processes.refresh(&roots, 4_000));
+    assert_eq!(processes.client(A), None);
 }

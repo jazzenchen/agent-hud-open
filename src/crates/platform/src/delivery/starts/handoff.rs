@@ -70,10 +70,8 @@ impl SessionStarts {
             // or a terminal resumed it. Moving it would take it from them. The
             // job is `bg`; the background service's own processes say `daemon`
             // or `daemon-worker`.
-            if entry["kind"]
-                .as_str()
-                .is_some_and(|kind| !matches!(kind, "bg" | "daemon" | "daemon-worker"))
-            {
+            let kind = entry["kind"].as_str();
+            if kind.is_some() && !agent_hud_agents::claude::processes::background(kind) {
                 return HandoffCheck::Drop("Another client holds the session".into());
             }
             // `busy`, `shell` and `waiting` (on an approval) are a turn at work.
