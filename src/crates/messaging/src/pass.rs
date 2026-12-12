@@ -88,10 +88,14 @@ impl Messaging {
     /// Whether a reply can come back into `client`'s session `session`:
     /// messages are open to the client, and for Antigravity, whose agy
     /// route reaches only the sessions Agent HUD started, to this one
-    /// (agent-hud-open#245).
+    /// (agent-hud-open#245). Personal Muse runs in the cloud with no
+    /// local session a reply could enter, so its replies are kept in
+    /// the delivery queue for it to request directly (`get_replies`).
     pub(crate) fn takes_replies(&self, client: &str, session: &str) -> bool {
-        self.closed(client, Use::Messages, By::Agent, Language::En)
-            .is_none()
+        client != "muse"
+            && self
+                .closed(client, Use::Messages, By::Agent, Language::En)
+                .is_none()
             && (client != "antigravity" || self.clients.antigravity_takes_replies(session))
     }
 }
