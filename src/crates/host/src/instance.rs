@@ -117,7 +117,18 @@ mod tests {
         );
         drop(lock);
         let other = Path::new("/Applications/Agent HUD.app/Contents/MacOS/Agent HUD");
-        let _other = instance::claim_collector(&data, None, Some(other)).unwrap();
+        // Another test starting a program can hold a copy of the lock just let
+        // go, for the moment between its fork and its exec.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let _other = loop {
+            match instance::claim_collector(&data, None, Some(other)) {
+                Ok(locks) => break locks,
+                Err(CollectorError::Held { .. }) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                Err(error) => panic!("{error:?}"),
+            }
+        };
         match take() {
             Launch::Refused(Some(holder)) => assert_eq!(holder, other),
             // Windows may keep the locked file's executable from being read.
