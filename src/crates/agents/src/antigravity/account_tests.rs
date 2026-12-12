@@ -142,7 +142,7 @@ fn with_nothing_read_the_notice_says_what_would_read_it() {
     // The CLI without a status line, connected or not: the language
     // server's switch reads it on its own, a refresh once.
     let mut host = everything_there();
-    let refresh = "To read Antigravity's quota on its own, turn on its language server in Settings → Messages → Antigravity. To read it once now, press refresh: it runs agy /usage.";
+    let refresh = "To read Antigravity's quota on its own, turn on its language server in Settings → Agents → Antigravity. To read it once now, press refresh: it runs agy /usage.";
     assert_eq!(notice(&host), refresh);
     host.account_homes
         .insert("antigravity".into(), vec!["/u/settings.json".into()]);
