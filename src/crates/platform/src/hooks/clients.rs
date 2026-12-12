@@ -365,9 +365,13 @@ mod tests {
                 .collect()
         };
         assert_eq!(on(Os::MacOs), clients);
-        // WorkBuddy's hooks launch through Git Bash on Windows; the rest join
-        // once they are checked (Open #89).
-        assert_eq!(on(Os::Windows), ["workbuddy"]);
+        // WorkBuddy's hooks launch through Git Bash on Windows, and Qoder's
+        // three as exec argv (checked on a Windows bench, #253); the rest
+        // join once they are checked (Open #89).
+        assert_eq!(
+            on(Os::Windows),
+            ["workbuddy", "qoder", "qoder-cn", "qoder-work"]
+        );
     }
 
     /// Ours always name the copy that launched: Codex's hooks another copy
