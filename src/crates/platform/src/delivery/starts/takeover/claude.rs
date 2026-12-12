@@ -9,6 +9,11 @@
 //! `claude --resume <id>` in a terminal attaches to the job, and the desktop
 //! app refuses a session a job holds (`session_held_by_background`), so
 //! neither writes beside it.
+//!
+//! Tried on 2026-12-12 (2.1.346): Claude Code finds a conversation by its id
+//! from any folder it trusts, and goes on in the same conversation file; so
+//! a session whose own folder is gone (a worktree removed since) is taken in
+//! the folder its conversation was started in (`job_folder`).
 use super::super::commands::plan;
 use super::super::handoff::job_state;
 use super::*;
@@ -94,11 +99,52 @@ fn printed_job(printed: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The folder session `session`'s conversation was started in: the first one
+/// its conversation file names. Claude Code keeps that file under `projects`
+/// in a folder named after it with the separators lost, so the name alone
+/// does not give the folder back.
+fn started_in(claude_config: &Path, session: &str) -> Option<PathBuf> {
+    use std::io::BufRead;
+    let file = fs::read_dir(claude_config.join("projects"))
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path().join(format!("{session}.jsonl")))
+        .find(|file| file.is_file())?;
+    // Its first lines say how it was opened; a folder follows within a few.
+    std::io::BufReader::new(fs::File::open(file).ok()?)
+        .lines()
+        .take(64)
+        .map_while(|line| line.ok())
+        .find_map(|line| {
+            let line = serde_json::from_str::<Value>(&line).ok()?;
+            line["cwd"].as_str().map(PathBuf::from)
+        })
+}
+
+/// The folder a takeover's job starts in: the session's own (`folder`) while
+/// it is there, else the one its conversation was started in. No process
+/// starts in a folder that is gone, and a session outlives the worktree it
+/// worked in.
+fn job_folder(claude_config: &Path, session: &str, folder: &Path) -> Result<PathBuf> {
+    if folder.is_dir() {
+        return Ok(folder.to_path_buf());
+    }
+    started_in(claude_config, session)
+        .filter(|began| began.is_dir())
+        .ok_or_else(|| {
+            Failure::Unavailable(format!(
+                "The session's folder is gone: {}",
+                folder.display()
+            ))
+        })
+}
+
 pub(super) fn take(starts: &SessionStarts, session: &str, folder: &Path) -> Result<()> {
     let executable = starts
         .config
         .claude()
         .ok_or_else(|| Failure::Unavailable(super::super::clients::CLAUDE_CLI_NEEDED.into()))?;
+    let folder = job_folder(&starts.config.claude_config, session, folder)?;
     let run = |arguments: Vec<String>, directory: Option<&Path>| {
         starts
             .runner
@@ -110,7 +156,7 @@ pub(super) fn take(starts: &SessionStarts, session: &str, folder: &Path) -> Resu
     }
     let output = run(
         vec!["--bg".into(), "--resume".into(), session.to_owned()],
-        Some(folder),
+        Some(&folder),
     )?;
     if output.timed_out {
         return Err(Failure::AcceptanceUncertain);

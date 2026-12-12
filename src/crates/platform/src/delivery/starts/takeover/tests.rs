@@ -10,12 +10,15 @@ const JOB: &str = "29eb4d0a";
 /// `stop` ends the registry entry it was given.
 struct Claude {
     calls: Mutex<Vec<Vec<String>>>,
+    /// The folder each call was run in.
+    folders: Mutex<Vec<Option<PathBuf>>>,
     prints: String,
     registry: PathBuf,
 }
 impl ProcessRunner for Claude {
     fn run(&self, plan: &CommandPlan) -> Result<ProcessOutput> {
         self.calls.lock().unwrap().push(plan.arguments.clone());
+        self.folders.lock().unwrap().push(plan.directory.clone());
         let stdout = match plan.arguments.first().map(String::as_str) {
             Some("--bg") => {
                 registry(&self.registry, "bg", "cli");
@@ -63,6 +66,7 @@ fn starts(fixture: &StartFixture, prints: &str) -> (SessionStarts, Arc<Claude>, 
     let path = fixture.home().join(".claude/sessions/1.json");
     let claude = Arc::new(Claude {
         calls: Mutex::new(Vec::new()),
+        folders: Mutex::new(Vec::new()),
         prints: prints.into(),
         registry: path.clone(),
     });
@@ -131,6 +135,8 @@ fn a_free_claude_session_is_taken_as_a_job_and_handed_back() {
     let calls = claude.calls.lock().unwrap().clone();
     assert_eq!(calls[0], vec!["rm", "0ld0j0b0"]);
     assert_eq!(calls[1], vec!["--bg", "--resume", SESSION]);
+    // In the session's own folder, which is there.
+    assert_eq!(claude.folders.lock().unwrap()[1], Some(folder.clone()));
     // Taking it again changes nothing.
     starts
         .take_over(Provider::Claude, SESSION, &folder)
@@ -144,6 +150,42 @@ fn a_free_claude_session_is_taken_as_a_job_and_handed_back() {
     assert_eq!(calls[3], vec!["rm", JOB]);
     assert_eq!(hold(&starts, Provider::Claude), Hold::Free);
     assert!(!starts.taken_over(Provider::Claude, SESSION));
+}
+
+#[test]
+fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began() {
+    let fixture = StartFixture::new();
+    let (starts, claude, _) = starts(
+        &fixture,
+        &format!("backgrounded · {JOB} (idle — send a prompt to start)\n"),
+    );
+    let gone = fixture.home().join("project/worktrees/removed");
+    // Nothing says where its conversation began: nothing is run.
+    let refused = starts
+        .take_over(Provider::Claude, SESSION, &gone)
+        .unwrap_err();
+    assert!(matches!(refused, Failure::Unavailable(_)));
+    assert!(claude.calls.lock().unwrap().is_empty());
+
+    // Its conversation file names the folder it began in, after the lines
+    // that say how it was opened, and then the worktree it moved to.
+    let began = fixture.home().join("project");
+    let file = fixture
+        .home()
+        .join(".claude/projects/-home-project")
+        .join(format!("{SESSION}.jsonl"));
+    fs::create_dir_all(file.parent().unwrap()).unwrap(); // plain directory
+    let lines = [
+        json!({"type": "mode", "sessionId": SESSION}),
+        json!({"type": "user", "sessionId": SESSION, "cwd": began}),
+        json!({"type": "user", "sessionId": SESSION, "cwd": gone}),
+    ]
+    .map(|line| line.to_string());
+    fs::write(&file, lines.join("\n")).unwrap();
+    starts.take_over(Provider::Claude, SESSION, &gone).unwrap();
+    let calls = claude.calls.lock().unwrap().clone();
+    assert_eq!(calls, vec![vec!["--bg", "--resume", SESSION]]);
+    assert_eq!(claude.folders.lock().unwrap().clone(), vec![Some(began)]);
 }
 
 #[test]

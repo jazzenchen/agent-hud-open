@@ -100,8 +100,8 @@ impl SessionStarts {
     }
 
     /// Takes session `session` over, its program having let go; `folder` is
-    /// the session's project folder, where Claude Code finds its
-    /// conversation. Refused while another program holds it.
+    /// the session's own, where Claude Code's job starts while it is still
+    /// there (`claude::job_folder`). Refused while another program holds it.
     pub fn take_over(&self, provider: Provider, session: &str, folder: &Path) -> Result<Takeover> {
         let now = self
             .takeover(provider, session)
