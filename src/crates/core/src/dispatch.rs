@@ -5,6 +5,9 @@ use super::*;
 impl AgentHudCore {
     pub fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.reload_preferences()?;
+        if let Some(answer) = self.archive_request(method, &params) {
+            return answer;
+        }
         match method {
             "snapshot" => {
                 self.collect();

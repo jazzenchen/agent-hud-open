@@ -86,6 +86,10 @@ pub struct HostContext {
     pub snapshot: ReadSnapshot,
     pub query: Query,
     pub answer: Answer,
+    /// Archives sessions in Agent HUD and in those clients that take it, or
+    /// restores them: `archive` or `restore` with `sessions` (`{source, id}`),
+    /// or `list`. It may take seconds, as clients are told.
+    pub archive: Query,
     pub publish: Publish,
     pub update: ShowUpdate,
     pub web_routes: ShowWebRoutes,

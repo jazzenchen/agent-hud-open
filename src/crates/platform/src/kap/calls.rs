@@ -1,5 +1,6 @@
-//! The three requests Agent HUD makes of a KAP server: the workspaces, to
-//! put a new session where the person's are; a new session; a prompt.
+//! The requests Agent HUD makes of a KAP server: the workspaces, to put a
+//! new session where the person's are; a new session; a prompt; a session
+//! archived or restored.
 //! Every answer is Kimi's envelope, `{code, msg, data}`, `code` 0 for one
 //! that went through. A request that may have reached the server and got no
 //! readable answer is uncertain, and is never made again.
@@ -10,6 +11,8 @@ use std::path::Path;
 /// Kimi's codes for a session another of its processes holds, that is busy,
 /// or that changed under the server: nothing went in.
 const IN_USE: [i64; 3] = [40901, 40931, 40932];
+/// Kimi's code for a session it does not have.
+const NO_SESSION: i64 = 40401;
 
 /// A prompt the server took: running now, or queued behind the session's
 /// turn in progress, which Kimi starts by itself.
@@ -80,9 +83,7 @@ impl Server {
     /// the turn it runs. `prompt_id` names it: Kimi answers the same id with
     /// what it answered first, so a second try sends nothing twice.
     pub fn prompt(&self, session: &str, prompt_id: &str, text: &str) -> Result<Sent, KapError> {
-        if session.is_empty() || session.contains(['/', '?', '#', ':']) {
-            return Err(KapError::Failed("Not a Kimi Code session id".into()));
-        }
+        named(session)?;
         let body = json!({
             "prompt_id": prompt_id,
             "content": [{"type": "text", "text": text}],
@@ -97,6 +98,21 @@ impl Server {
             _ => Err(KapError::Uncertain(
                 "Kimi Code's answer did not say what became of it".into(),
             )),
+        }
+    }
+
+    /// Archives `session`, or restores it; asking twice changes nothing.
+    /// False: Kimi has no such session.
+    pub fn archive(&self, session: &str, archived: bool) -> Result<bool, KapError> {
+        named(session)?;
+        let action = if archived { "archive" } else { "restore" };
+        let path = format!("/sessions/{session}:{action}");
+        match self.call(self.client.post(self.url(&path)).json(&json!({}))) {
+            Ok(_) => Ok(true),
+            Err(KapError::Failed(words)) if words.ends_with(&format!("({NO_SESSION})")) => {
+                Ok(false)
+            }
+            Err(error) => Err(error),
         }
     }
 
@@ -140,6 +156,14 @@ impl Server {
             .and_then(|item| item["id"].as_str())
             .map(str::to_owned))
     }
+}
+
+/// An id that can stand in an address as it is.
+fn named(session: &str) -> Result<(), KapError> {
+    if session.is_empty() || session.contains(['/', '?', '#', ':']) {
+        return Err(KapError::Failed("Not a Kimi Code session id".into()));
+    }
+    Ok(())
 }
 
 /// A folder as Kimi's guide compares them: separators either way, no

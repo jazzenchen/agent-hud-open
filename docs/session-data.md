@@ -192,3 +192,26 @@ stopped. A few write their sessions differently:
 None of these layouts has been checked on a machine with the client
 installed yet; the samples in `src/crates/agents/tests/fixtures/` are made up
 from each client's source.
+
+## Sessions archived in Agent HUD
+
+The person archives a session from the Statistics window's Sessions page, a product's page, or an agent's card
+(`docs/agent-messages.md`, Archiving). `archived-sessions.json` beside `settings.json` keeps them (core's `archive`),
+not the ledger, which can be built again. An archived session and its sub-agents leave every list, count and phone
+record, whether or not its client archives it; its usage still counts. `archived_sessions` lists them, the latest
+first, from what each row showed when it was archived; `session_detail` still reads one, with `archived: true`, which
+keeps agent messages from taking it for a recipient.
+
+- **It comes back by itself** (`archive/news.rs`) on a prompt or a turn that began since, a question or approval asked
+  since, or any message since where nothing ran when it was archived. One archived mid-turn comes back when that turn
+  ends; the words on the way there bring nothing back. The session whose agent asked for the archiving is not brought
+  back by the end of that turn. One its own client restored comes back too, once its log had told it was archived.
+- **Its own client** is told by the host, with the application's lock let go (`delivery::archiving`): Codex through a
+  short-lived app-server (`thread/archive`, `thread/unarchive`, one for all the threads), DeepSeek Harness through Agent
+  HUD's plugin (`archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7), Kimi Code through its KAP
+  server (`:archive`, `:restore`). Nothing else is told, the Claude app and Claude Code included: neither has a way in,
+  and the app's own files are never written. `inClient` says how it stands there: `archived`, `waiting` (it has the
+  session in use or does not run: asked again after a minute) or `no`.
+- **A restored session** is listed at once, though its client still has it archived; what the client is still to be told
+  is kept across a relaunch. Harness accepts a message into a session it has archived and then drops it, so an archived
+  session takes no message from Agent HUD until it is restored.

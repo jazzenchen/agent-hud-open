@@ -1878,5 +1878,21 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex 正在終端機裡開著這個工作階段。先在那裡結束 codex，再接管。",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 應用程式會一直佔著這個工作階段，直到 3 小時沒人看它，或你結束應用程式。之後就可以接管。",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity 正開著這個對話。結束 Antigravity，並確認沒有對話在執行，再接管。",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 沒能接管這個工作階段。先在另一個程式裡關掉它，再試一次。"
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 沒能接管這個工作階段。先在另一個程式裡關掉它，再試一次。",
+  "Archive": "封存",
+  "Archived": "已封存",
+  "Restore [session]": "還原",
+  "Archived in Agent HUD only": "僅在 Agent HUD 中封存",
+  "Also archived in {{client}}": "已在 {{client}} 中封存",
+  "Waiting for {{client}}": "等待 {{client}} 封存",
+  "Archiving…": "正在封存…",
+  "Archived {{time}}": "{{time}} 封存",
+  "{{count}} archived_other": "已封存 {{count, number}} 個",
+  "No archived sessions": "沒有已封存的工作階段",
+  "This session can't be archived": "無法封存此工作階段",
+  "Sessions to archive": "待封存的工作階段",
+  "In Agent HUD only: {{clients}}": "僅在 Agent HUD 中封存：{{clients}}",
+  "Don't archive": "不封存",
+  "Archive {{count}}_other": "封存 {{count, number}} 個",
+  "Archive {{count}} sessions_other": "封存 {{count, number}} 個工作階段"
 }

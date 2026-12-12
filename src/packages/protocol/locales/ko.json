@@ -1878,5 +1878,21 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex가 터미널에서 이 세션을 열고 있습니다. 거기서 codex를 종료한 뒤 인계받으세요.",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 앱은 3시간 동안 보지 않거나 앱을 종료할 때까지 이 세션을 잡고 있습니다. 그 뒤에 인계받을 수 있습니다.",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity가 이 대화를 열고 있습니다. 진행 중인 대화가 없는 상태에서 Antigravity를 종료한 뒤 인계받으세요.",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD가 이 세션을 인계받지 못했습니다. 다른 프로그램에서 닫은 뒤 다시 시도하세요."
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD가 이 세션을 인계받지 못했습니다. 다른 프로그램에서 닫은 뒤 다시 시도하세요.",
+  "Archive": "보관",
+  "Archived": "보관됨",
+  "Restore [session]": "복원",
+  "Archived in Agent HUD only": "Agent HUD에서만 보관됨",
+  "Also archived in {{client}}": "{{client}}에서도 보관됨",
+  "Waiting for {{client}}": "{{client}} 보관 대기 중",
+  "Archiving…": "보관 중…",
+  "Archived {{time}}": "{{time}} 보관",
+  "{{count}} archived_other": "{{count, number}}개 보관됨",
+  "No archived sessions": "보관된 세션 없음",
+  "This session can't be archived": "이 세션은 보관할 수 없습니다",
+  "Sessions to archive": "보관할 세션",
+  "In Agent HUD only: {{clients}}": "Agent HUD에서만 보관: {{clients}}",
+  "Don't archive": "보관 안 함",
+  "Archive {{count}}_other": "{{count, number}}개 보관",
+  "Archive {{count}} sessions_other": "세션 {{count, number}}개 보관"
 }

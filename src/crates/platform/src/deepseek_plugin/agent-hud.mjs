@@ -12,6 +12,9 @@
 //   answer it first, in asks/<id>.answer; whichever answer comes first wins,
 //   and the other side's card goes away.
 //
+// - archives/<host>/<id>.json: a session the app asks this host to archive in
+//   Harness, or to restore (agent-hud-archive.mjs).
+//
 // Harness loads this file with agent-hud-inbox.mjs and agent-hud-steer.mjs
 // after it (`SCRIPT` in mod.rs): `inbox` there takes what the app leaves for
 // this host, words for a session and new sessions, and checks the host in.
@@ -29,7 +32,7 @@ export const name = "agent-hud";
 export const inject = ["agents"];
 
 /** The folder layout this file writes; the app reads it as `channelVersion`. */
-export const CHANNEL_VERSION = 6;
+export const CHANNEL_VERSION = 7;
 const CHECK_IN_MS = 5_000;
 const PROMPT_POLL_MS = 1_000;
 const ANSWER_POLL_MS = 250;
@@ -117,6 +120,8 @@ export function start(ctx, channel, options = {}) {
 
   // ---- What the app leaves for this host (agent-hud-inbox.mjs) ----
   const left = inbox({ fs, path, service, read, write, remove, now, quietly, NAME, folder, host, version: CHANNEL_VERSION, desktop: options.desktop, roots: () => roots(), waiting: (id) => [...asks.values()].some((ask) => ask.sessionId === id) });
+
+  const archives = archiver({ fs, path, service, read, write, now, quietly, NAME, folder, host });
 
   // ---- Sessions ----
   const agents = () => {
@@ -364,6 +369,7 @@ export function start(ctx, channel, options = {}) {
   every(timing.checkIn, checkIns);
   every(timing.prompts, left.prompts);
   every(timing.prompts, left.starts);
+  every(timing.prompts, archives);
 
   return {
     /** Ends every timer, and says the sessions here are gone. */
@@ -383,6 +389,7 @@ export function start(ctx, channel, options = {}) {
       quietly(checkIns);
       quietly(left.prompts);
       quietly(left.starts);
+      quietly(archives);
       quietly(pollAnswers);
     },
   };

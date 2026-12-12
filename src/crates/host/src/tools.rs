@@ -1,5 +1,7 @@
 //! Public local MCP channel, attached to the application's existing owners.
-use super::{backend::Backend, messages::AgentMessages, presentation::Presentation};
+use super::{
+    archive::Archiver, backend::Backend, messages::AgentMessages, presentation::Presentation,
+};
 use crate::service::fair::Fair;
 use agent_hud_runtime::local_tools::{self, Server};
 use serde_json::{json, Value};
@@ -56,6 +58,7 @@ pub(super) struct ToolsChannel {
     /// Agent messages, once they have started: kept here so a call to them
     /// never takes the application's lock to find them.
     messages: Arc<OnceLock<Arc<AgentMessages>>>,
+    archive: Arc<OnceLock<Arc<Archiver>>>,
     directory: PathBuf,
     state: Mutex<ChannelState>,
     /// The agent-messages tools last kept for relays that cannot ask the app.
@@ -73,13 +76,15 @@ impl ToolsChannel {
             backend,
             published,
             messages: Arc::new(OnceLock::new()),
+            archive: Arc::new(OnceLock::new()),
             directory,
             state: Mutex::new(ChannelState::Disabled),
             kept: Mutex::new(None),
         }
     }
-    pub(super) fn set_messages(&self, messages: Arc<AgentMessages>) {
+    pub(super) fn set_owners(&self, messages: Arc<AgentMessages>, archive: Arc<Archiver>) {
         let _ = self.messages.set(messages);
+        let _ = self.archive.set(archive);
     }
     /// Keeps the agent-messages tools as a relay would be told them now. A
     /// relay a client starts while the app is away (an update stops them all)
@@ -100,6 +105,7 @@ impl ToolsChannel {
                 backend: self.backend.clone(),
                 published: Arc::clone(&self.published),
                 messages: Arc::clone(&self.messages),
+                archive: Arc::clone(&self.archive),
             };
             let app = self.app.clone();
             let handler = Arc::new(move |request: Value, active: &AtomicBool| {
@@ -125,6 +131,7 @@ struct Owners {
     backend: Weak<Fair<Backend>>,
     published: Published,
     messages: Arc<OnceLock<Arc<AgentMessages>>>,
+    archive: Arc<OnceLock<Arc<Archiver>>>,
 }
 
 /// One call from the relay. A read of what the last pass published (the
@@ -168,6 +175,16 @@ fn handle(
             params,
             std::time::SystemTime::now(),
         );
+        if Archiver::answers(&params) {
+            // It waits for the person, and takes none of the messages' lock.
+            let on = published
+                .as_deref()
+                .is_some_and(|snapshot| snapshot["settings"]["agentMessages"] == true);
+            return match owners.archive.get().filter(|_| on) {
+                Some(archive) => archive.propose(&params),
+                None => Err("Local tools are disabled".into()),
+            };
+        }
         return owners
             .messages
             .get()

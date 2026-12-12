@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { Card } from "@agent-hud/ui/components/card";
 import { sessionClient } from "../lib/sessions";
+import type { SessionArchive } from "../lib/use-archive";
 import type { Session, SessionDetail, Snapshot } from "@agent-hud/protocol";
 import type { Measure } from "./TurnBarsChart";
 import { KindsCard, ModelsCard } from "./BreakdownCards";
@@ -38,6 +39,7 @@ export function InlineDetail({
   pickedSession = null,
   turnBeside = false,
   reveal,
+  archive = null,
   loadMessages,
   loadingMessages,
 }: {
@@ -54,6 +56,7 @@ export function InlineDetail({
   pickedSession?: string | null;
   turnBeside?: boolean;
   reveal: () => void;
+  archive?: SessionArchive | null;
   loadMessages: () => void;
   loadingMessages: boolean;
 }) {
@@ -76,6 +79,19 @@ export function InlineDetail({
       0) > 0;
   // One model says nothing the figures do not (Open shows the card from two).
   const models = (detail?.models?.length ?? 0) > 1;
+  const archived = archive?.isArchived(session) ?? false;
+  // A sub-agent goes with its session, and a Project's thread is the app's.
+  const putAway =
+    archive && !session.parentId && !session.desktopProject
+      ? {
+          label: archived ? t("Restore [session]") : t("Archive"),
+          act: () =>
+            void (archived
+              ? archive.restore(session)
+              : archive.archive(session, session.title)),
+          busy: archive.isRestoring(session),
+        }
+      : null;
   return (
     <div style={stack}>
       <div key={session.id} className={fadeIn} style={stack}>
@@ -97,6 +113,7 @@ export function InlineDetail({
           revealDisabled={Boolean(
             session.desktopProject && !session.desktopProject.openAvailable,
           )}
+          putAway={putAway}
           revealLabel={
             session.desktopProject?.openLabel ??
             (session.navigationTarget

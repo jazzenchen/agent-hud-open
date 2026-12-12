@@ -13,7 +13,12 @@ const LOCAL_QUERIES: &[&str] = &[
     "usage_buckets",
     "quota_history",
     "plan_value",
+    "archived_sessions",
+    "archive_candidates",
+    "archive_untold",
 ];
+/// Changes to what is archived in Agent HUD, over the same facts.
+const ARCHIVE_CHANGES: &[&str] = &["archive_sessions", "restore_sessions", "archive_told"];
 
 impl Runtime {
     /// Read the facts the application already owns, without advancing ingestion
@@ -136,6 +141,10 @@ impl Runtime {
         // completed account job as an incidental side effect.
         if LOCAL_QUERIES.contains(&method) {
             return self.core.request(method, params);
+        }
+        if ARCHIVE_CHANGES.contains(&method) {
+            let result = self.core.request(method, params)?;
+            return Ok(self.decorate_snapshot(result, false));
         }
         // This boundary runs on the collector/blocking worker, not desktop setup.
         if let Some(path) = self.legacy_database.take() {

@@ -42,7 +42,14 @@ impl AgentHudCore {
                 .collect(),
             None => self.listed_sessions(),
         };
+        // One the person put away is read as it was, until they restore it.
+        let put_away = |log: &&LogHead| {
+            let projection = self.usage_projection.as_ref();
+            log.id == id && projection.is_some_and(|kept| kept.put_away(log))
+        };
         let selected = logs.iter().copied().find(|log| log.id == id);
+        let archived = selected.is_none();
+        let selected = selected.or_else(|| every.iter().copied().find(put_away));
         let Some(selected) = selected else {
             if let Some(detail) = self.claude_project_detail(id, now) {
                 return Ok(detail);
@@ -177,6 +184,9 @@ impl AgentHudCore {
         }
         for (key, value) in totals.as_object().unwrap() {
             session[key] = value.clone();
+        }
+        if archived {
+            session["archived"] = json!(true);
         }
         session["startedAt"] = started_at
             .or_else(|| log.live.started_at())

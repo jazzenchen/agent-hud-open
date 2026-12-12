@@ -1878,5 +1878,21 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex 正在终端里开着这个会话。先在那里退出 codex，再接管。",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 应用会一直占着这个会话，直到 3 小时没人看它，或者你退出应用。之后就可以接管。",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity 正开着这个对话。退出 Antigravity，并确认没有对话在运行，再接管。",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 没能接管这个会话。先在另一个程序里关掉它，再试一次。"
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 没能接管这个会话。先在另一个程序里关掉它，再试一次。",
+  "Archive": "归档",
+  "Archived": "已归档",
+  "Restore [session]": "恢复",
+  "Archived in Agent HUD only": "仅在 Agent HUD 中归档",
+  "Also archived in {{client}}": "已在 {{client}} 中归档",
+  "Waiting for {{client}}": "等待 {{client}} 归档",
+  "Archiving…": "正在归档…",
+  "Archived {{time}}": "{{time}} 归档",
+  "{{count}} archived_other": "已归档 {{count, number}} 个",
+  "No archived sessions": "没有已归档的会话",
+  "This session can't be archived": "无法归档此会话",
+  "Sessions to archive": "待归档的会话",
+  "In Agent HUD only: {{clients}}": "仅在 Agent HUD 中归档：{{clients}}",
+  "Don't archive": "不归档",
+  "Archive {{count}}_other": "归档 {{count, number}} 个",
+  "Archive {{count}} sessions_other": "归档 {{count, number}} 个会话"
 }

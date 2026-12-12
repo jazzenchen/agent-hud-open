@@ -72,6 +72,7 @@ impl AgentHudCore {
             return;
         }
         self.sessions_checked = Some((inputs, now));
+        self.bring_back_news();
         let presentation = self.presentation(now);
         // The projection holds this pass's selection; both lists below sort it.
         let projection = self

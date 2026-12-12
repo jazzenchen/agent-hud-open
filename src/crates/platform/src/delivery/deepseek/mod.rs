@@ -25,6 +25,7 @@ use std::{
     time::{Instant, SystemTime},
 };
 
+mod archive;
 mod catalog;
 mod start;
 mod steer;

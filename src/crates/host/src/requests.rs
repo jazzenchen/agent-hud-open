@@ -84,6 +84,18 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_engine(&app, &params);
         }
+        // What the person archives or restores. Clients are told after the
+        // lists changed, and never with the Backend lock held.
+        if method == "archive" {
+            let archiver = backend
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .archive
+                .clone()
+                .ok_or("Application data is loading")?;
+            let action = params["action"].as_str().unwrap_or_default();
+            return archiver.request(action, &params);
+        }
         if method == "brand_rows" {
             if !in_settings {
                 return Err("Where a client is installed is shown and set in Settings".into());

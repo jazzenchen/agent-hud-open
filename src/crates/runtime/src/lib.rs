@@ -45,6 +45,10 @@ pub use agent_hud_platform::registered_applications;
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
 pub use open::{open_cached_session, CachedOpen};
+/// An agent's name as the windows show it, by its id.
+pub fn agent_name(id: &str) -> Option<&'static str> {
+    agent_hud_core::by_id(id).map(|agent| agent.name)
+}
 pub use routes::{brand_fittings, brand_rows, install_record as client_installs};
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,

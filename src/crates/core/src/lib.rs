@@ -14,6 +14,7 @@ use std::{
 
 mod accounts;
 mod agent_routes;
+mod archive;
 mod billing_metrics;
 mod client_spends;
 mod client_switches;
@@ -61,7 +62,7 @@ pub(crate) use agent_hud_agents::claude::jobs as claude_jobs;
 pub use agent_hud_agents::grok::cache as grok_cache;
 #[cfg(test)]
 pub(crate) use agent_hud_agents::transcript::live as live_facts;
-pub use agent_hud_agents::{naming, protobuf, split};
+pub use agent_hud_agents::{by_id, naming, protobuf, split};
 pub(crate) use agent_hud_agents::{
     LiveLog, Log, TimelineBucket, Usage, DATA_VERSION, PARSER_VERSION,
 };
@@ -93,6 +94,8 @@ pub(crate) fn iso(at: i64) -> Value {
 
 pub struct AgentHudCore {
     requests: requests::Requests,
+    /// The sessions the person put away in Agent HUD.
+    archive: archive::Archive,
     hook_events: hook_events::HookEvidence,
     island_events: island_events::Tracker,
     source_notice: Option<String>,
@@ -270,6 +273,7 @@ impl AgentHudCore {
         requests.apply_settings(&settings);
         Self {
             requests,
+            archive: archive::Archive::load(app_data.join("archived-sessions.json")),
             hook_events: hook_events::HookEvidence::default(),
             island_events: island_events::Tracker::new(),
             source_notice: None,

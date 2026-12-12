@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 const joined = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-plugin-module-"));
 fs.writeFileSync(
   path.join(joined, "agent-hud.mjs"),
-  ["agent-hud.mjs", "agent-hud-inbox.mjs", "agent-hud-starts.mjs", "agent-hud-steer.mjs", "agent-hud-queue.mjs"]
+  ["agent-hud.mjs", "agent-hud-inbox.mjs", "agent-hud-starts.mjs", "agent-hud-steer.mjs", "agent-hud-queue.mjs", "agent-hud-archive.mjs"]
     .map((name) => fs.readFileSync(new URL(name, import.meta.url), "utf8"))
     .join(""),
 );
@@ -118,7 +118,7 @@ test("open sessions check in, subagents do not, and ended sessions say so", (t) 
   assert.deepEqual(files("sessions"), [`${session}.json`]);
   const checkIn = json("sessions", `${session}.json`);
   assert.equal(checkIn.host, 4242);
-  assert.equal(checkIn.channelVersion, 6);
+  assert.equal(checkIn.channelVersion, 7);
   assert.equal(typeof checkIn.at, "number");
   h.agents.delete(session);
   plugin.tick();
@@ -533,7 +533,7 @@ test("a named start uses a session-only model and effort; the host lists availab
     plugin.tick();
     return json("hosts", "4242.json").models;
   });
-  assert.equal(json("hosts", "4242.json").channelVersion, 6);
+  assert.equal(json("hosts", "4242.json").channelVersion, 7);
   assert.deepEqual(listed, {
     default: { provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" },
     groups: [{ id: "deepseek-official", name: "DeepSeek", models: [
@@ -828,4 +828,63 @@ test("a broken agents service never throws out of a timer", (t) => {
   plugin.tick();
   h.ctx.agents = undefined;
   plugin.tick();
+});
+
+test("a session is archived in Harness and restored, and one at work is left for later", async (t) => {
+  const { channel, h, plugin, json } = setup(t);
+  const asked = [];
+  const registry = {
+    async archiveSession(id) {
+      assert.equal(this, registry);
+      if (id === "session-busy")
+        throw Object.assign(new Error("the session is active (turn)"), {
+          name: "WorkspaceActiveSessionError",
+        });
+      if (id === "session-gone") throw new Error("no such session");
+      asked.push(["archive", id]);
+    },
+    async unarchiveSession(id) {
+      asked.push(["restore", id]);
+    },
+  };
+  h.ctx.workspaces = registry;
+  const folder = path.join(channel, "archives", "4242");
+  fs.mkdirSync(folder, { recursive: true });
+  const leave = (name, request) =>
+    fs.writeFileSync(
+      path.join(folder, `${name}.json`),
+      JSON.stringify({ at: Date.now(), expiresAt: Date.now() + 5_000, ...request }),
+    );
+  leave("a", { sessionId: session, archived: true });
+  leave("b", { sessionId: session, archived: false });
+  leave("busy", { sessionId: "session-busy", archived: true });
+  leave("gone", { sessionId: "session-gone", archived: true });
+  leave("late", { sessionId: session, archived: true, expiresAt: Date.now() - 1 });
+  leave("odd", { sessionId: "../x", archived: true });
+  plugin.tick();
+  await wait(20);
+  plugin.tick();
+  assert.deepEqual(asked, [
+    ["archive", session],
+    ["restore", session],
+  ]);
+  const outcome = (name) => json("archives", "4242", `${name}.json`);
+  assert.equal(typeof outcome("a").doneAt, "number");
+  assert.equal(typeof outcome("b").doneAt, "number");
+  assert.equal(outcome("busy").active, true);
+  assert.match(outcome("gone").refused, /no such session/);
+  assert.equal(outcome("gone").active, undefined);
+  for (const name of ["late", "odd"]) assert.equal(outcome(name).takenAt, undefined);
+});
+
+test("a host with no registry says it cannot archive", (t) => {
+  const { channel, plugin, json } = setup(t);
+  const folder = path.join(channel, "archives", "4242");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(
+    path.join(folder, "a.json"),
+    JSON.stringify({ sessionId: session, archived: true, expiresAt: Date.now() + 5_000 }),
+  );
+  plugin.tick();
+  assert.match(json("archives", "4242", "a.json").refused, /cannot archive/);
 });

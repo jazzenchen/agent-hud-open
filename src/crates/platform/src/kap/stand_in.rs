@@ -55,6 +55,9 @@ pub fn desktop(request: &Request) -> (u16, Value) {
             "content": request.body["content"],
             "created_at": "2026-12-03T00:00:00Z",
         })),
+        ("POST", path) if path.ends_with(":archive") || path.ends_with(":restore") => {
+            ok(json!({"archived": path.ends_with(":archive")}))
+        }
         _ => refused(40401, "not found"),
     }
 }

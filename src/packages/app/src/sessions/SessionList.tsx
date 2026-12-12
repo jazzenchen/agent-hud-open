@@ -52,6 +52,7 @@ export function SessionList({
   flipped,
   onFlip,
   onSelect,
+  onArchive,
   theme,
   selectedId = null,
   narrow = false,
@@ -67,6 +68,8 @@ export function SessionList({
   flipped: Set<number>;
   onFlip: (day: number) => void;
   onSelect: (id: string) => void;
+  /** Archives a session from its row. */
+  onArchive: (session: Session) => void;
   theme: Theme;
   /** The session shown beside the list, marked in it. */
   selectedId?: string | null;
@@ -112,6 +115,7 @@ export function SessionList({
             now={now}
             theme={theme}
             onSelect={() => onSelect(session.id)}
+            onArchive={() => onArchive(session)}
             arrived={arrived}
           />
         ))

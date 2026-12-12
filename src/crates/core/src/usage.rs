@@ -16,6 +16,8 @@ pub(crate) struct UsageProjection {
     /// The other segments of a session, each with its representative
     /// (`earlier_segments`): counted, never listed on their own.
     pub(crate) earlier: HashMap<PathBuf, PathBuf>,
+    /// The logs of the sessions put away (`archive`).
+    archive: crate::archive::Marks,
     pub(crate) totals: Usage,
     pub(crate) timeline: Vec<Value>,
     pub(crate) titles: HashMap<String, String>,
@@ -68,13 +70,19 @@ pub(crate) fn earlier_segments<'a>(
 }
 
 impl UsageProjection {
-    /// Whether a session list shows the selected log: not gone, archived,
-    /// internal (Codex's guardian reviews) or an earlier segment of a session.
+    /// Whether a session list shows the selected log: not gone, archived
+    /// here or by its client, internal (Codex's guardian reviews) or an
+    /// earlier segment of a session.
     pub(crate) fn lists(&self, head: &LogHead) -> bool {
-        !head.gone
-            && !head.archived
-            && !head.live.is_internal
-            && !self.earlier.contains_key(&head.path)
+        !self.archive.hides(head) && self.lasts(head)
+    }
+    /// Whether the person put the session of the selected log away in Agent
+    /// HUD: no list shows it, but it can be read and brought back.
+    pub(crate) fn put_away(&self, head: &LogHead) -> bool {
+        self.archive.away(head) && self.lasts(head)
+    }
+    fn lasts(&self, head: &LogHead) -> bool {
+        !head.gone && !head.live.is_internal && !self.earlier.contains_key(&head.path)
     }
 }
 
@@ -185,11 +193,12 @@ impl AgentHudCore {
         }
         let selected = self.select();
         let earlier = earlier_segments(&selected);
+        let archive = self.archive.marks(&selected);
         selected
             .into_iter()
             .filter(|head| {
                 !head.gone
-                    && !head.archived
+                    && !archive.hides(head)
                     && !head.live.is_internal
                     && !earlier.contains_key(head.path.as_path())
             })
@@ -213,13 +222,14 @@ impl AgentHudCore {
         self.statistics.revision = self.statistics.revision.wrapping_add(1);
         let logs = self.select();
         let earlier = earlier_segments(&logs);
+        let archive = self.archive.marks(&logs);
         let mut totals = Usage::default();
         let mut buckets = BTreeMap::<i64, TimelineBucket>::new();
         let mut counts = HashMap::<String, usize>::new();
         for log in &logs {
             totals.add(log.usage);
             if !log.gone
-                && !log.archived
+                && !archive.hides(log)
                 && !log.live.is_internal
                 && !earlier.contains_key(log.path.as_path())
             {
@@ -260,6 +270,7 @@ impl AgentHudCore {
         self.usage_projection = Some(UsageProjection {
             selected: logs.iter().map(|log| log.path.clone()).collect(),
             earlier,
+            archive,
             totals,
             timeline,
             counts,

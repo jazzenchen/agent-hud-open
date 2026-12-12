@@ -73,8 +73,10 @@ export function SessionListControls({
   query,
   onQuery,
   page,
+  archived,
   theme,
   stickyTop = 0,
+  children,
 }: {
   arrangement: Arrangement;
   onArrangement: (arrangement: Arrangement) => void;
@@ -85,14 +87,20 @@ export function SessionListControls({
   query: string;
   onQuery: (query: string) => void;
   page: SessionsResponse | null;
+  /** How many sessions are archived. */
+  archived: number;
   theme: Theme;
   /** Where the controls stick: under the window's toolbar, or at the top
    * of the list's own column. */
   stickyTop?: number;
+  /** What was just done with a session, kept in view as the list scrolls. */
+  children?: ReactNode;
 }) {
   const t = useT();
   const { language } = useFormat();
   const bar = useClipUnderBar<HTMLDivElement>();
+  // What is archived is one short list: a search is enough for it.
+  const putAway = arrangement === "archived";
   const sources = page?.sources ?? [];
   const projects = (page?.projects ?? []).filter(
     (path): path is string => path !== null,
@@ -124,6 +132,7 @@ export function SessionListControls({
           choices={[
             { value: "day", label: t("Day") },
             { value: "active", label: t("Active") },
+            { value: "archived", label: t("Archived") },
           ]}
           theme={theme}
         />
@@ -136,43 +145,49 @@ export function SessionListControls({
             ...numeric,
           }}
         >
-          {arrangement === "active"
-            ? t("{{total}} in 24 hours", { total: page?.total ?? 0 })
-            : t("{{total}} in 7 days", { total: page?.total ?? 0 })}
+          {arrangement === "archived"
+            ? t("{{count}} archived", { count: archived })
+            : arrangement === "active"
+              ? t("{{total}} in 24 hours", { total: page?.total ?? 0 })
+              : t("{{total}} in 7 days", { total: page?.total ?? 0 })}
         </span>
-        <SourceSelect
-          label={t("Session source")}
-          value={source}
-          onChange={onSource}
-          width={185}
-          theme={theme}
-        >
-          <SelectItem value={ALL}>{t("All sources")}</SelectItem>
-          {sources.map((name) => (
-            <SelectItem key={name} value={name}>
-              {name}
-            </SelectItem>
-          ))}
-        </SourceSelect>
+        {!putAway && (
+          <SourceSelect
+            label={t("Session source")}
+            value={source}
+            onChange={onSource}
+            width={185}
+            theme={theme}
+          >
+            <SelectItem value={ALL}>{t("All sources")}</SelectItem>
+            {sources.map((name) => (
+              <SelectItem key={name} value={name}>
+                {name}
+              </SelectItem>
+            ))}
+          </SourceSelect>
+        )}
       </div>
       <div style={{ ...row, gap: 12, height: 26 }}>
-        <SourceSelect
-          label={t("Project path")}
-          value={project}
-          onChange={onProject}
-          width={260}
-          theme={theme}
-        >
-          <SelectItem value={ALL}>{t("All projects")}</SelectItem>
-          {projects.map((path) => (
-            <SelectItem key={path} value={path}>
-              {page?.projectLabels?.[path] ?? projectName(path, language)}
-            </SelectItem>
-          ))}
-          {page?.projects.includes(null) && (
-            <SelectItem value="__unassigned__">{t("Unassigned")}</SelectItem>
-          )}
-        </SourceSelect>
+        {!putAway && (
+          <SourceSelect
+            label={t("Project path")}
+            value={project}
+            onChange={onProject}
+            width={260}
+            theme={theme}
+          >
+            <SelectItem value={ALL}>{t("All projects")}</SelectItem>
+            {projects.map((path) => (
+              <SelectItem key={path} value={path}>
+                {page?.projectLabels?.[path] ?? projectName(path, language)}
+              </SelectItem>
+            ))}
+            {page?.projects.includes(null) && (
+              <SelectItem value="__unassigned__">{t("Unassigned")}</SelectItem>
+            )}
+          </SourceSelect>
+        )}
         <div
           style={{
             ...row,
@@ -213,6 +228,7 @@ export function SessionListControls({
           )}
         </div>
       </div>
+      {children}
     </div>
   );
 }

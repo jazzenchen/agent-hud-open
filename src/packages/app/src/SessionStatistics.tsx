@@ -7,12 +7,15 @@ import {
 } from "react";
 import { systemTimeZone } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { useArchive } from "./lib/use-archive";
 import { useSessionDetail, useSessions } from "./lib/use-sessions";
 import type {
   NativeMethod,
   SessionsQuery,
   Snapshot,
 } from "@agent-hud/protocol";
+import { ArchivedList } from "./sessions/ArchivedList";
+import { ArchiveNotice } from "./sessions/ArchiveNotice";
 import { SessionAside } from "./sessions/SessionAside";
 import { NoSessionPicked, SessionBackBar } from "./sessions/SessionBackBar";
 import { SessionColumns } from "./sessions/SessionColumns";
@@ -84,6 +87,7 @@ export default function SessionStatistics({
   const revision =
     snapshot.sessionsRevision ?? (snapshot.mode === "demo" ? now : 0);
   const list = useSessions(listQuery, revision, active, action);
+  const archive = useArchive(snapshot.archived?.revision, active, action);
   const filtered = list.page?.items ?? [];
   const observed =
     snapshot.sessions.find((session) => session.id === selectedId) ??
@@ -169,30 +173,49 @@ export default function SessionStatistics({
         query={query}
         onQuery={setQuery}
         page={list.page}
+        archived={archive.sessions?.length ?? snapshot.archived?.total ?? 0}
         theme={theme}
         stickyTop={0}
-      />
-      <SessionList
-        list={list}
-        arrangement={arrangement}
-        filtering={Boolean(query || project !== ALL || source !== ALL)}
-        now={now}
-        providers={snapshot.providers}
-        active={active}
-        flipped={flipped}
-        onFlip={(day) =>
-          setFlipped((previous) => {
-            const next = new Set(previous);
-            if (next.has(day)) next.delete(day);
-            else next.add(day);
-            return next;
-          })
-        }
-        onSelect={(id) => show(id)}
-        theme={theme}
-        selectedId={split ? selectedId : null}
-        narrow={listRows > 0 && listRows < 500}
-      />
+      >
+        <ArchiveNotice
+          archive={archive}
+          providers={snapshot.providers}
+          theme={theme}
+        />
+      </SessionListControls>
+      {arrangement === "archived" ? (
+        <ArchivedList
+          archive={archive}
+          search={query}
+          providers={snapshot.providers}
+          theme={theme}
+          selectedId={split ? selectedId : null}
+          onSelect={(id) => show(id)}
+        />
+      ) : (
+        <SessionList
+          list={list}
+          arrangement={arrangement}
+          filtering={Boolean(query || project !== ALL || source !== ALL)}
+          now={now}
+          providers={snapshot.providers}
+          active={active}
+          flipped={flipped}
+          onFlip={(day) =>
+            setFlipped((previous) => {
+              const next = new Set(previous);
+              if (next.has(day)) next.delete(day);
+              else next.add(day);
+              return next;
+            })
+          }
+          onSelect={(id) => show(id)}
+          onArchive={(session) => void archive.archive(session, session.title)}
+          theme={theme}
+          selectedId={split ? selectedId : null}
+          narrow={listRows > 0 && listRows < 500}
+        />
+      )}
     </>
   );
   // The session, under a way back: to the parent session, or (where the
@@ -221,6 +244,7 @@ export default function SessionStatistics({
         onSession={(id) => setPick({ kind: "session", id })}
         pickedSession={pick?.kind === "session" ? pick.id : null}
         turnBeside
+        archive={archive}
       />
     </>
   ) : (

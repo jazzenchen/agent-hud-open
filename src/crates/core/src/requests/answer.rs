@@ -91,6 +91,19 @@ fn validate_native_decision(view: &Value, decision: &Value) -> Result<(), String
         "answer" if request == "question" && view["answersQuestion"] != false => {
             return validate_native_answers(view, decision)
         }
+        // Sessions an agent proposed to archive, or some of them.
+        "archive" => {
+            let listed = view["archive"]["sessions"].as_array();
+            let named = decision["sessions"].as_array();
+            named.zip(listed).is_some_and(|(named, listed)| {
+                let known = |one: &Value| {
+                    listed
+                        .iter()
+                        .any(|row| row["source"] == one["source"] && row["id"] == one["id"])
+                };
+                !named.is_empty() && named.iter().all(known)
+            })
+        }
         "approve_plan" => {
             request == "plan"
                 && view["answersPlan"] != false
@@ -157,6 +170,20 @@ fn validate_native_answers(view: &Value, decision: &Value) -> Result<(), String>
 mod tests {
     use super::validate_native_decision;
     use serde_json::json;
+
+    #[test]
+    fn a_proposal_to_archive_takes_the_sessions_it_lists_and_no_others() {
+        let card = json!({"kind":"question","questions":[],"archive":{"sessions":[
+            {"source":"claude","id":"a"},{"source":"codex","id":"b"}]}});
+        let archive = |sessions| json!({"kind":"archive","sessions":sessions});
+        let b = json!({"source":"codex","id":"b"});
+        assert!(validate_native_decision(&card, &archive(json!([b]))).is_ok());
+        assert!(validate_native_decision(&card, &archive(json!([]))).is_err());
+        let other = json!([b, {"source":"claude","id":"b"}]);
+        assert!(validate_native_decision(&card, &archive(other)).is_err());
+        let question = json!({"kind":"question"});
+        assert!(validate_native_decision(&question, &archive(json!([b]))).is_err());
+    }
 
     /// A denial may carry the user's reply as text; anything else in its
     /// place is refused, and so is a reply to what is not a call.

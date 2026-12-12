@@ -131,9 +131,22 @@ impl AgentMessages {
         Ok(owner)
     }
 
-    /// The group's tools while it is on, as the relay lists them.
+    /// The group's tools while it is on, as the relay lists them: the
+    /// messages' own, and the one that proposes sessions to archive.
     pub(crate) fn tools(snapshot: &Value) -> Value {
-        Messaging::tools(&Preferences::read(&snapshot["settings"]))
+        let mut tools = Messaging::tools(&Preferences::read(&snapshot["settings"]));
+        if let Some(listed) = tools["tools"]
+            .as_array_mut()
+            .filter(|tools| !tools.is_empty())
+        {
+            listed.push(crate::archive::tool());
+        }
+        tools
+    }
+
+    /// The senders into sessions on this computer.
+    pub(crate) fn clients(&self) -> Arc<LocalClients> {
+        self.clients.clone()
     }
 
     /// One tool call from the relay: `{name, arguments, caller}`. Its words

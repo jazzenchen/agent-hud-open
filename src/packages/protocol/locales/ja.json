@@ -1878,5 +1878,21 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex がターミナルでこのセッションを開いています。そこで codex を終了してから引き継いでください。",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex アプリは 3 時間表示されないか、アプリを終了するまでこのセッションを保持します。その後に引き継げます。",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity がこの会話を開いています。実行中の会話がない状態で Antigravity を終了してから引き継いでください。",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD はこのセッションを引き継げませんでした。別のプログラムで閉じてから、もう一度お試しください。"
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD はこのセッションを引き継げませんでした。別のプログラムで閉じてから、もう一度お試しください。",
+  "Archive": "アーカイブ",
+  "Archived": "アーカイブ済み",
+  "Restore [session]": "戻す",
+  "Archived in Agent HUD only": "Agent HUD でのみアーカイブ",
+  "Also archived in {{client}}": "{{client}} でもアーカイブ済み",
+  "Waiting for {{client}}": "{{client}} でのアーカイブ待ち",
+  "Archiving…": "アーカイブ中…",
+  "Archived {{time}}": "{{time}} にアーカイブ",
+  "{{count}} archived_other": "アーカイブ {{count, number}} 件",
+  "No archived sessions": "アーカイブしたセッションはありません",
+  "This session can't be archived": "このセッションはアーカイブできません",
+  "Sessions to archive": "アーカイブするセッション",
+  "In Agent HUD only: {{clients}}": "Agent HUD でのみアーカイブ: {{clients}}",
+  "Don't archive": "アーカイブしない",
+  "Archive {{count}}_other": "{{count, number}} 件をアーカイブ",
+  "Archive {{count}} sessions_other": "{{count, number}} 件のセッションをアーカイブ"
 }

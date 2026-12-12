@@ -1,6 +1,7 @@
 import { useT } from "@agent-hud/ui/format-context";
 import { useState } from "react";
 import type { Approval, RequestDecision } from "@agent-hud/protocol";
+import { PermissionArchiveCard } from "./permissions/PermissionArchiveCard";
 import { PermissionPlanCard } from "./permissions/PermissionPlanCard";
 import { PermissionQuestionCard } from "./permissions/PermissionQuestionCard";
 import { PermissionToolCard } from "./permissions/PermissionToolCard";
@@ -57,7 +58,16 @@ export function RequestActions({
       data-request-id={request.id}
       style={{ ...cardColumn(9), fontSize: 12 }}
     >
-      {isQuestion ? (
+      {request.archive ? (
+        <PermissionArchiveCard
+          title={request.title}
+          proposal={request.archive}
+          disabled={disabled}
+          pending={pending}
+          light={light}
+          answer={answer}
+        />
+      ) : isQuestion ? (
         <PermissionQuestionCard
           request={request}
           disabled={disabled}

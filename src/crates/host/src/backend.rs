@@ -1,7 +1,8 @@
 //! The application's one snapshot cache: the runtime, the projection it last
 //! published, and the owners each new projection reaches.
 use crate::{
-    activity, coordinator, extension, messages, presentation, service::Service, system, tools,
+    activity, archive, coordinator, extension, messages, presentation, service::Service, system,
+    tools,
 };
 use agent_hud_runtime::Runtime;
 use serde_json::Value;
@@ -18,6 +19,7 @@ pub(crate) struct Backend {
     pub(crate) error: Option<String>,
     pub(crate) tools: Option<Arc<tools::ToolsChannel>>,
     pub(crate) messages: Option<Arc<messages::AgentMessages>>,
+    pub(crate) archive: Option<Arc<archive::Archiver>>,
     pub(crate) extension: Option<Arc<dyn extension::ProductExtension>>,
     pub(crate) share: Option<Arc<agent_hud_share::PhoneShare>>,
 }
@@ -44,6 +46,15 @@ impl Backend {
             .latest_snapshot
             .write()
             .unwrap_or_else(PoisonError::into_inner) = self.snapshot.clone();
+        if changed {
+            // A session that came back by itself, say, which its client
+            // still has archived.
+            if let (Some(archive), Some(snapshot)) = (&self.archive, &self.snapshot) {
+                if snapshot["archived"]["untold"] == true {
+                    archive.wake();
+                }
+            }
+        }
         if changed || recovered {
             if let (Some(tools), Some(snapshot)) = (&self.tools, &self.snapshot) {
                 tools.keep_host_tools(snapshot);

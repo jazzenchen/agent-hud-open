@@ -70,6 +70,7 @@ export function DetailHeader({
   reveal,
   revealDisabled,
   revealLabel,
+  putAway,
 }: {
   session: Session;
   detail: SessionDetail | null;
@@ -79,6 +80,9 @@ export function DetailHeader({
   reveal: (() => void) | null;
   revealDisabled?: boolean;
   revealLabel: string;
+  /** Archiving the session, or restoring one that is; none for a session
+   * Agent HUD cannot archive. */
+  putAway?: { label: string; act: () => void; busy: boolean } | null;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -114,6 +118,23 @@ export function DetailHeader({
         >
           {session.title || t("Untitled session")}
         </h2>
+        {putAway && (
+          <button
+            type="button"
+            disabled={putAway.busy}
+            onClick={putAway.act}
+            style={{
+              ...plain,
+              color: theme.action,
+              fontSize: 11,
+              flexShrink: 0,
+              paddingTop: 4,
+              opacity: putAway.busy ? 0.5 : 1,
+            }}
+          >
+            {putAway.label}
+          </button>
+        )}
         {(reveal || revealDisabled) && (
           <button
             type="button"

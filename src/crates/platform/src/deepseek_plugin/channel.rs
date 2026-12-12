@@ -225,7 +225,7 @@ impl DeepSeekChannel {
             return Err("The plugin folder must be absolute".into());
         }
         for name in [
-            "", "sessions", "prompts", "calls", "asks", "hosts", "starts",
+            "", "sessions", "prompts", "calls", "asks", "hosts", "starts", "archives",
         ] {
             crate::os::channel_directory(&self.directory.join(name))?;
         }
@@ -241,7 +241,7 @@ impl DeepSeekChannel {
     /// Forgets every check-in, word, note and ask, when the plugin is removed.
     pub fn clear(&self) -> Result<(), String> {
         self.prompts.clear()?;
-        for name in ["calls", "asks", "hosts", "starts"] {
+        for name in ["calls", "asks", "hosts", "starts", "archives"] {
             match fs::remove_dir_all(self.directory.join(name)) {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -275,7 +275,10 @@ impl DeepSeekChannel {
                 }
             }
         }
-        if let Ok(hosts) = fs::read_dir(self.directory.join("starts")) {
+        for name in ["starts", "archives"] {
+            let Ok(hosts) = fs::read_dir(self.directory.join(name)) else {
+                continue;
+            };
             for host in hosts.flatten() {
                 if let Ok(requests) = fs::read_dir(host.path()) {
                     for request in requests.flatten() {

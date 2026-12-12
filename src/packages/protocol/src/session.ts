@@ -71,6 +71,8 @@ export interface Session {
   contextPercent: number | null;
   logPath: string | null;
   parentId: string | null;
+  /** From Core, in a session's detail: it is archived in Agent HUD. */
+  archived?: boolean;
   navigationTarget?: unknown;
   /** Present for Claude Desktop Code Project threads. */
   desktopProject?: DesktopProjectSession;
