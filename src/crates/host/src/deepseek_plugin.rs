@@ -72,6 +72,7 @@ fn remove(channel: &DeepSeekChannel, folder: &Path, places: &Places) -> Result<(
 /// For the check at launch: the plugin in the Harness host, written where
 /// it is missing or of another version. Returns whether it went in now.
 pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
+    crate::demo::leaves_clients_alone(app)?;
     let state = app.state::<DeepSeekPlugin>();
     let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
     let places = Places::current(&agent_hud_runtime::home_directory()?);
@@ -87,7 +88,7 @@ pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
 /// installs a plugin the user has not, and only logs a failure.
 pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
     // The demo leaves the user's Harness alone.
-    if app.state::<super::AppState>().demo {
+    if crate::demo::leaves_clients_alone(app).is_err() {
         return;
     }
     let app = app.clone();
@@ -130,6 +131,9 @@ pub async fn native_deepseek_plugin(
         return Err("The DeepSeek Harness plugin is set up in Settings".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
+        if action != "status" {
+            crate::demo::leaves_clients_alone(&app)?;
+        }
         let state = app.state::<DeepSeekPlugin>();
         let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
         let places = Places::current(&agent_hud_runtime::home_directory()?);

@@ -9,13 +9,33 @@ use std::{
     sync::{Arc, PoisonError},
     time::Duration,
 };
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 /// Whether this launch shows the demo.
 pub(crate) fn wanted(arguments: &[String]) -> bool {
     arguments
         .iter()
         .any(|argument| argument == "--demo" || argument == "--demo-script")
+}
+
+/// The demo leaves the person's own agents alone: it shows a sample, so what
+/// would write into Claude Code, DeepSeek Harness or another client (a
+/// plugin, the HUD tools, its hooks) is refused there, as the settings that
+/// reach outside its folder are (`requests`). Everything in the host that
+/// changes a client asks here before it does: a demo keeps its files in the
+/// app's own data folder, so a plugin it installed would report to a folder
+/// the product running beside it does not read.
+pub(crate) fn leaves_clients_alone(app: &tauri::AppHandle) -> Result<(), String> {
+    refusal(app.state::<crate::AppState>().demo)
+}
+
+fn refusal(demo: bool) -> Result<(), String> {
+    if demo {
+        return Err(agent_hud_runtime::l10n::tr(
+            "The demo leaves this setting alone.",
+        ));
+    }
+    Ok(())
 }
 
 /// The script `--demo-script` names, if any.
@@ -74,4 +94,13 @@ pub(crate) fn play(app: tauri::AppHandle, service: &Service) {
                 let _ = app.emit("demo:panel", open);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_the_demo_refuses_to_change_a_client() {
+        assert!(super::refusal(true).is_err());
+        assert!(super::refusal(false).is_ok());
+    }
 }

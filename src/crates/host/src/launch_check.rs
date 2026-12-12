@@ -90,11 +90,8 @@ fn after(brand: &str, fitting: Fitting) -> String {
 }
 
 /// Runs the check in the background and tells the Settings window when it
-/// is done. The demo leaves the person's clients alone.
+/// is done.
 pub(crate) fn run(app: &tauri::AppHandle) {
-    if app.state::<super::AppState>().demo {
-        return;
-    }
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let result = check(&app);
@@ -110,7 +107,19 @@ fn keep(app: &tauri::AppHandle, result: Value) {
     let _ = app.emit("agents:launch-check", result);
 }
 
+/// How one fitting stands, by `look`. The demo leaves the person's clients
+/// alone: it looks into none of them, where looking adds what is missing,
+/// and shows every fitting in place.
+fn stands(demo: bool, look: impl FnOnce() -> Outcome) -> Outcome {
+    if demo {
+        Outcome::There
+    } else {
+        look()
+    }
+}
+
 fn check(app: &tauri::AppHandle) -> Value {
+    let demo = crate::demo::leaves_clients_alone(app).is_err();
     let rows = agent_hud_runtime::brand_rows(&json!({})).unwrap_or(Value::Null);
     let here = |id: &str| {
         let row = rows
@@ -130,7 +139,7 @@ fn check(app: &tauri::AppHandle) -> Value {
             backend.runtime.agent_on(id)
         })
     };
-    let hooks = service.as_ref().map(|service| {
+    let hooks = service.as_ref().filter(|_| !demo).map(|service| {
         let hooks = service.hooks.lock().unwrap_or_else(PoisonError::into_inner);
         hooks.status(true)
     });
@@ -140,11 +149,11 @@ fn check(app: &tauri::AppHandle) -> Value {
         .filter(|brand| here(brand.id) && on(brand.id))
     {
         for fitting in agent_hud_runtime::brand_fittings(brand) {
-            let outcome = match fitting {
+            let outcome = stands(demo, || match fitting {
                 Fitting::Hooks | Fitting::Observer => hooks_outcome(hooks.as_ref(), brand),
                 Fitting::Plugin => plugin(app, brand.id),
                 Fitting::Tools => tools(app, brand),
-            };
+            });
             all.push(outcome.row(brand, fitting));
         }
     }
@@ -227,6 +236,7 @@ fn plugin(app: &tauri::AppHandle, brand: &str) -> Outcome {
 /// Runs the fix a row offers (`fix`) for one fitting of one brand, as the
 /// person asked with its button.
 fn fix(app: &tauri::AppHandle, brand: &str, fitting: Fitting, fix: &str) -> Result<(), String> {
+    crate::demo::leaves_clients_alone(app)?;
     match (fitting, fix) {
         (Fitting::Plugin, _) if brand == "claude" => {
             super::claude_plugin::act(app, fix).map(|_| ())
@@ -324,5 +334,16 @@ mod tests {
         // Claude's plugin, turned off by the person, is not flagged.
         assert_eq!(brands.len(), 1);
         assert_eq!(brands[0]["state"], "older");
+    }
+
+    /// Looking into a client installs what is missing from this copy's
+    /// folder. A demo that did so moved Claude Code's plugin to its own
+    /// folder, and the product running beside it lost every Claude session.
+    #[test]
+    fn the_demo_shows_every_fitting_in_place_and_looks_into_no_client() {
+        let shown = stands(true, || panic!("the demo looked into a client"));
+        assert!(matches!(shown, Outcome::There));
+        let found = stands(false, || Outcome::Added);
+        assert!(matches!(found, Outcome::Added));
     }
 }

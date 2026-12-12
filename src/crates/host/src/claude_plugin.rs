@@ -163,7 +163,7 @@ fn install_error_in(error: String, executable: &Path, language: Language) -> Str
 /// a plugin the user has not, and only logs a failure.
 pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
     // The demo leaves the user's Claude Code alone.
-    if app.state::<super::AppState>().demo {
+    if crate::demo::leaves_clients_alone(app).is_err() {
         return;
     }
     let app = app.clone();
@@ -218,6 +218,7 @@ fn repair(
 /// folder, installing it where it is missing. Returns whether it went in
 /// now.
 pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
+    crate::demo::leaves_clients_alone(app)?;
     let state = app.state::<ClaudePlugin>();
     let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
     let home = agent_hud_runtime::home_directory()?;
@@ -324,6 +325,9 @@ pub(crate) fn standing(app: &tauri::AppHandle) -> (Option<String>, bool) {
 
 /// Runs one of Settings' actions on the plugin and answers its status.
 pub(crate) fn act(app: &tauri::AppHandle, action: &str) -> Result<Value, String> {
+    if action != "status" {
+        crate::demo::leaves_clients_alone(app)?;
+    }
     let state = app.state::<ClaudePlugin>();
     let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
     let home = agent_hud_runtime::home_directory()?;

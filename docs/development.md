@@ -56,6 +56,8 @@ Open `http://127.0.0.1:1420`. Browser and native app startup both use **Live** d
 
 Demo is enabled only by the native process argument `--demo`. Without that argument, a saved browser/demo preference has no effect. There is no UI switch into Demo.
 
+A demo changes nothing in your agents. Its check in Settings looks into no client and shows every fitting in place, and the buttons that install or remove a plugin, the HUD tools or hooks are refused. A demo keeps its files in the app's own data folder, so a plugin it installed would report to a folder the app you normally run may not read.
+
 ```sh
 pnpm run build             # React + MCP type/build checks
 pnpm run desktop:build     # Compile the Tauri executable; does not launch it

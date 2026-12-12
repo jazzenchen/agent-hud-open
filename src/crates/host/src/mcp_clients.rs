@@ -145,6 +145,7 @@ fn status(app: &tauri::AppHandle) -> Result<Value, String> {
     }))
 }
 fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String> {
+    crate::demo::leaves_clients_alone(app)?;
     let home = agent_hud_runtime::home_directory()?;
     let places = Places::current(&home);
     let client = client(id)?;
@@ -220,7 +221,7 @@ pub(crate) fn ensure(app: &tauri::AppHandle, agent: &str) -> Result<bool, String
 /// server, and only logs a failure.
 pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
     // The demo leaves the user's clients alone.
-    if app.state::<super::AppState>().demo {
+    if crate::demo::leaves_clients_alone(app).is_err() {
         return;
     }
     let app = app.clone();
