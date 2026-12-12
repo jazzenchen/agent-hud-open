@@ -12,18 +12,14 @@ use agent_hud_agents::brand::Kind;
 use std::path::Path;
 
 mod exec;
-mod own;
 mod threads;
-pub(super) use own::deliver_own;
 pub use threads::{open_threads_excluding, thread_active, thread_archived, thread_open};
 mod model_list;
-mod project;
 #[cfg(windows)]
 mod projects;
 mod queue;
 mod route;
 pub(super) use model_list::{models, persist_started_thread, thread_start};
-pub(super) use project::Project;
 #[cfg(windows)]
 pub(super) use projects::{project_for_folder, projects};
 #[cfg(all(test, unix))]
@@ -195,7 +191,7 @@ pub(super) fn way(app: bool, held: bool) -> Way {
 /// Whether the desktop app is here to run what is queued: installed, and
 /// not passed over by the command line chosen alone for Codex.
 fn app_here(route: &QueueRoute) -> bool {
-    desktop_installed(&route.applications) && super::codex_chosen::pinned() != Some(Kind::Cli)
+    desktop_installed(&route.applications) && super::codex_pinned() != Some(Kind::Cli)
 }
 
 /// Hands `text` to `thread` by [`way`]: queued, and the thread woken in
@@ -234,4 +230,79 @@ pub fn desktop_installed(applications: &[std::path::PathBuf]) -> bool {
                 .iter()
                 .any(|app| folder.join(app).is_dir())
     })
+}
+
+/// Runs `request` in a `codex exec resume` of Agent HUD's own, for a thread
+/// it took over; refused while another program holds the thread again.
+pub(super) fn deliver_own(
+    runner: &dyn process::ProcessRunner,
+    data: &Path,
+    target: &SessionTarget,
+    request: &SendRequest,
+    queue: Option<&QueueRoute>,
+) -> Result<Receipt> {
+    // A thread Agent HUD has takes a model, thinking level and permission
+    // level with each message; never a steer or a stop (Open: later).
+    if matches!(request.operation, Operation::Steer | Operation::Interrupt) {
+        return Err(Failure::Unsupported(QUEUE_ONLY.into()));
+    }
+    let thread = target
+        .thread_id
+        .as_deref()
+        .filter(|thread| valid_uuid(thread))
+        .ok_or_else(|| Failure::InvalidInput("Codex thread identity".into()))?;
+    let route = queue
+        .ok_or_else(|| Failure::Unavailable("No Codex command line to run the message".into()))?;
+    if thread_open(data, thread) {
+        return Err(Failure::Unavailable(
+            "Another program opened the thread again".into(),
+        ));
+    }
+    let settings = exec::settings(request);
+    exec::run_resumed(runner, route, data, thread, &request.text, &settings)?;
+    Ok(Receipt {
+        provider: Provider::Codex,
+        session_id: target.session_id.clone(),
+        thread_id: target.thread_id.clone(),
+        request_id: request.request_id.clone(),
+        client_request_id: format!("agent-hud:{}", request.request_id),
+        turn_id: None,
+        owner_client_id: None,
+        state: DeliveryState::Started,
+        at_ms: millis(SystemTime::now()),
+        reason: Some(exec::RUNNING.into()),
+    })
+}
+
+impl LocalClients {
+    /// Hands `request` to its Codex thread: through Agent HUD's own `codex
+    /// exec resume` where Agent HUD took the thread over, else the usual way.
+    pub(super) fn send_to_codex(
+        &self,
+        target: &SessionTarget,
+        request: &SendRequest,
+    ) -> Result<Receipt> {
+        let data = &self.paths.codex_data;
+        if self.taken_over(Provider::Codex, &request.session_id) {
+            return self.codex.deliver_own(data, target, request, self.timeout);
+        }
+        self.codex.deliver(data, target, request, self.timeout)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Project {
+    id: String,
+    /// Each root as Codex lists it, and as the file system resolves it.
+    roots: Vec<(PathBuf, PathBuf)>,
+}
+
+impl Project {
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub(crate) fn roots(&self) -> impl Iterator<Item = &Path> {
+        self.roots.iter().map(|(path, _)| path.as_path())
+    }
 }

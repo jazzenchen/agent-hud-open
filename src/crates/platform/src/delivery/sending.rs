@@ -1,7 +1,6 @@
 //! Sending one message: checked, journaled before any client is asked, and
 //! read back or withdrawn by its request identity.
 use super::journal::{digest, read_attempt, write_attempt, Attempt};
-use super::validate::validate;
 use super::way::way_of;
 use super::*;
 use agent_hud_agents::brand::Means;
@@ -300,4 +299,41 @@ impl LocalClients {
             .as_ref()
             .ok_or_else(|| Failure::Unavailable(deepseek::UNAVAILABLE_REASON.into()))
     }
+}
+
+/// `taken`: a Codex thread Agent HUD took over, which takes a model,
+/// thinking level and permission level with each message.
+fn validate(request: &SendRequest, taken: bool) -> Result<()> {
+    if !valid_session_id(request.provider, &request.session_id)
+        || !valid_name(&request.request_id)
+        || (request.operation != Operation::Interrupt && request.text.trim().is_empty())
+        || request.text.len() > 1024 * 1024
+    {
+        return Err(Failure::InvalidInput("session/request/text".into()));
+    }
+    // Codex says itself what it never takes, before anything is recorded.
+    if let Some(why) = (request.provider == Provider::Codex && !taken)
+        .then(|| codex::refusal(request))
+        .flatten()
+    {
+        return Err(why);
+    }
+    // A steer names the turn it expects, or none: then it goes into the turn
+    // in progress when the client is asked, and is refused when there is none.
+    // Only a client that finds that turn itself takes one naming none.
+    if request.operation == Operation::Steer {
+        match request.expected_turn_id.as_deref() {
+            Some(id) if id.trim().is_empty() => {
+                return Err(Failure::InvalidInput("expectedTurnId".into()))
+            }
+            None if !request.provider.takes_steer() => {
+                return Err(Failure::Unsupported(format!(
+                    "{} sessions take no message into a turn in progress",
+                    request.provider.as_str()
+                )))
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }

@@ -103,7 +103,7 @@ export interface HUDConfig {
   /** A chosen Notch out of the notch (`drawnConfig`), and its logos anywhere. */
   notchOut: boolean;
   notchLogos: boolean;
-  notchDocked?: boolean; // Drawn only: that Notch, as a black pill (drawn-mode.ts).
+  notchDocked?: boolean; // Drawn only: that Notch, as a black pill (`drawnConfig`).
   /** In the notch, the dock's ends join the notch, which widens to hold
    * them; apart, each stays a bubble of its own beside it. */
   mergesBubbles: boolean;
@@ -141,7 +141,36 @@ export interface HUDConfig {
 
 export const defaultHUDConfig: HUDConfig = hudDefaults as HUDConfig;
 
-export { drawnConfig, restsInNotch } from "./drawn-mode.ts";
+/** Whether a dock rests in the notch: on the top edge of a notched screen,
+ * in the middle, where the host puts one dropped on the notch (snap.rs). */
+export function restsInNotch(
+  config: Pick<HUDConfig, "hasNotch" | "edge" | "offset">,
+): boolean {
+  return (
+    config.hasNotch &&
+    config.edge === "top" &&
+    Math.abs(config.offset - 0.5) < 1e-6
+  );
+}
+
+/** What the HUD draws: the mode the person chose, except that a Simple dock
+ * resting in the notch draws as the notch until it is dragged out (the
+ * host's `Screen::mode`), and a Notch dragged out of the notch draws at its
+ * edge as a dock of bare logos in the notch's shape: black, or on Liquid
+ * Glass at the notch's transparency, with its glow, which auto-hides as a
+ * Floating dock does. Dragging never changes the chosen mode. */
+export function drawnConfig<T extends HUDConfig>(config: T): T {
+  if (config.mode === "simple" && restsInNotch(config))
+    return { ...config, mode: "notch" };
+  if (config.mode === "notch" && config.notchOut)
+    return {
+      ...config,
+      mode: "simple",
+      notchDocked: true,
+      dockTransparency: config.clearGlass ? config.solidTransparency : 0,
+    };
+  return config;
+}
 
 export { HUD_METRICS } from "./hud-metrics.ts";
 

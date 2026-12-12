@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { horizontal, type HUDRect } from "../geometry";
 import { HUD_METRICS } from "../model";
@@ -9,7 +9,6 @@ import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
 import { usePanelServices } from "../PanelContext";
 import { darkensWithSee, hudGround } from "./hud-ground";
 import { useHUDGlass } from "./useHUDGlass";
-import { useInNotchRow } from "./useInNotchRow";
 import {
   GLASS_FADE,
   glassShape,
@@ -62,13 +61,28 @@ export function HUDExpandedSurface({
   entered: (optionDown?: boolean) => void;
   domExited: (event?: { relatedTarget?: EventTarget | null }) => void;
 }) {
-  const inNotchRow = useInNotchRow({
-    mode: config.mode,
-    hasNotch: config.hasNotch,
-    open,
-    peek,
-    reduceMotion,
-  });
+  // A hardware notch's row stays dark whatever the appearance, at rest and
+  // while a reminder shows its wings, so it stays one with the camera
+  // housing: black. What opens out of the row takes the look itself (Open
+  // HUDLook.inNotchRow). A closing panel keeps its own look while it shrinks and the row's takes over once it is
+  // back in the row; at once, a light panel would turn into a black block.
+  const atNotchRow =
+    config.mode === "notch" && config.hasNotch && !open && !peek;
+  const settle = reduceMotion ? 0 : HUD_METRICS.duration;
+  const [rowSettled, setRowSettled] = useState(atNotchRow);
+  useEffect(() => {
+    if (!atNotchRow) {
+      setRowSettled(false);
+      return;
+    }
+    if (settle === 0) {
+      setRowSettled(true);
+      return;
+    }
+    const timer = setTimeout(() => setRowSettled(true), settle * 1000);
+    return () => clearTimeout(timer);
+  }, [atNotchRow, settle]);
+  const inNotchRow = atNotchRow && rowSettled;
   const rowLight = inNotchRow ? false : light;
   // The frame's outline (border-box), and the body's width inside it and its
   // padding once the frame has its final size.

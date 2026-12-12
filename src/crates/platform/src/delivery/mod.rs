@@ -10,12 +10,11 @@ mod claude;
 mod codex;
 mod controls;
 pub use controls::{Holding, TurnControls};
-/// Codex with one engine alone chosen (agents `brand::Choice`).
-#[path = "codex/chosen.rs"]
-mod codex_chosen;
-/// The engine the person chose alone for Codex, where one is.
+/// The kind of engine the person chose alone for Codex, where one is (agents
+/// `brand::Choice`). With the command line alone, the desktop app is not asked
+/// to run a message: a thread nothing holds runs it in `codex exec`.
 pub fn codex_pinned() -> Option<agent_hud_agents::brand::Kind> {
-    codex_chosen::pinned()
+    crate::brand::chosen(&agent_hud_agents::codex::brand::BRAND).kind()
 }
 mod deepseek;
 mod files;
@@ -40,7 +39,6 @@ mod take_back;
 mod targets;
 pub mod undelivered;
 pub mod uploads;
-mod validate;
 // What sending and starting need from the operating system: private files
 // and folders, where apps and command lines are installed, and how a client
 // link opens. macOS and Linux share `unix.rs`.

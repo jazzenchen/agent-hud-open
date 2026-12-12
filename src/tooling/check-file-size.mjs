@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// Keeps source files small enough to read: no file's own code runs past 333
-// lines. Split a file that grows past it along its seams (components, hooks,
-// impl blocks, per-OS parts) rather than packing lines.
+// Keeps source files from growing too long to read: no file's own code runs
+// past 500 lines. Below that, length alone is no reason to split: a piece moves
+// to its own file when it is a concern of its own (a component, a per-OS part,
+// code others use), never to save a few lines, and a small helper with one
+// caller stays beside it. A file near the limit is split along such a seam,
+// not by packing lines.
 //
 // Counted: .rs, .ts, .tsx and .mjs under src/crates, src/apps and
 // src/packages. Not counted: test files (tests.rs, *_tests.rs, tests/,
@@ -19,7 +22,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const limit = 333;
+const limit = 500;
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const allowancesPath = join(
   root,
@@ -92,7 +95,7 @@ for (const [file, size] of Object.entries(sizes)) {
     console.error(
       allowances[file]
         ? `${file} has ${size} lines of its own, up from ${allowed}. Split it rather than grow it.`
-        : `${file} has ${size} lines of its own, over ${limit}. Split it along its seams.`,
+        : `${file} has ${size} lines of its own, over ${limit}. Split it where a concern of its own begins.`,
     );
   }
 }
