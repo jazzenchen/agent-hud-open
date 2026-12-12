@@ -1908,5 +1908,14 @@
   "In place for {{count}} agents_other": "Bei {{count, number}} Agenten vorhanden",
   "In place for {{count}} agents_one": "Bei {{count, number}} Agenten vorhanden",
   "{{count}} need attention_other": "{{count, number}} brauchen dich",
-  "{{count}} need attention_one": "{{count, number}} brauchen dich"
+  "{{count}} need attention_one": "{{count, number}} brauchen dich",
+  "Take over": "Übernehmen",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD kann Antigravity-Gespräche noch nicht übernehmen.",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code hat diese Sitzung in einem Terminal offen. Beenden Sie sie dort und übernehmen Sie sie dann.",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Die Claude-App hat diese Sitzung offen. Sie gibt sie nach 5 Minuten ohne Aktivität selbst frei; dann können Sie sie übernehmen.",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Eine Claude-Code-Hintergrundsitzung hat sie. Stoppen Sie sie mit claude stop und übernehmen Sie sie dann.",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex hat diese Sitzung in einem Terminal offen. Beenden Sie codex dort und übernehmen Sie sie dann.",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Die Codex-App behält diese Sitzung, bis sie 3 Stunden nicht angesehen wurde oder Sie die App beenden. Dann können Sie sie übernehmen.",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity hat dieses Gespräch offen. Beenden Sie Antigravity, ohne dass ein Gespräch läuft, und übernehmen Sie es dann.",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD konnte diese Sitzung nicht übernehmen. Schließen Sie sie im anderen Programm und versuchen Sie es erneut."
 }

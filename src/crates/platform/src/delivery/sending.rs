@@ -1,6 +1,7 @@
 //! Sending one message: checked, journaled before any client is asked, and
 //! read back or withdrawn by its request identity.
 use super::journal::{digest, read_attempt, write_attempt, Attempt};
+use super::validate::validate;
 use super::way::way_of;
 use super::*;
 use agent_hud_agents::brand::Means;
@@ -24,7 +25,9 @@ impl LocalClients {
         if let Some(refused) = self.codex_turn_refused(&request) {
             return Err(refused);
         }
-        validate(&request)?;
+        let taken = request.provider == Provider::Codex
+            && self.taken_over(Provider::Codex, &request.session_id);
+        validate(&request, taken)?;
         let gate = self.gate(request.provider, &request.session_id);
         let _guard = gate
             .lock()
@@ -65,7 +68,11 @@ impl LocalClients {
         let acp_mode = request.reasoning_effort.is_none()
             && request.permission.is_some()
             && self.to_server(request.provider, &request.session_id);
-        if request.sets_session() && !acp_mode && !self.claude_sets_effort(&request, asked.by) {
+        if request.sets_session()
+            && !acp_mode
+            && !taken
+            && !self.claude_sets_effort(&request, asked.by)
+        {
             return Err(Failure::Unsupported(format!(
                 "A message to {} cannot set a thinking or permission level",
                 request.provider.as_str()
@@ -152,10 +159,8 @@ impl LocalClients {
             },
             // Codex's transport is asked only where the brand has a way.
             Provider::Codex => match way {
-                Some(Err(why)) => Err(Failure::Unsupported(why)),
-                _ => self
-                    .codex
-                    .deliver(&self.paths.codex_data, &target, &request, self.timeout),
+                Some(Err(why)) if !taken => Err(Failure::Unsupported(why)),
+                _ => self.send_to_codex(&target, &request),
             },
             // Its ACP server for the sessions Agent HUD started with it;
             // its language server, while that switch is on, for the rest.
@@ -295,39 +300,4 @@ impl LocalClients {
             .as_ref()
             .ok_or_else(|| Failure::Unavailable(deepseek::UNAVAILABLE_REASON.into()))
     }
-}
-
-fn validate(request: &SendRequest) -> Result<()> {
-    if !valid_session_id(request.provider, &request.session_id)
-        || !valid_name(&request.request_id)
-        || (request.operation != Operation::Interrupt && request.text.trim().is_empty())
-        || request.text.len() > 1024 * 1024
-    {
-        return Err(Failure::InvalidInput("session/request/text".into()));
-    }
-    // Codex says itself what it never takes, before anything is recorded.
-    if let Some(why) = (request.provider == Provider::Codex)
-        .then(|| codex::refusal(request))
-        .flatten()
-    {
-        return Err(why);
-    }
-    // A steer names the turn it expects, or none: then it goes into the turn
-    // in progress when the client is asked, and is refused when there is none.
-    // Only a client that finds that turn itself takes one naming none.
-    if request.operation == Operation::Steer {
-        match request.expected_turn_id.as_deref() {
-            Some(id) if id.trim().is_empty() => {
-                return Err(Failure::InvalidInput("expectedTurnId".into()))
-            }
-            None if !request.provider.takes_steer() => {
-                return Err(Failure::Unsupported(format!(
-                    "{} sessions take no message into a turn in progress",
-                    request.provider.as_str()
-                )))
-            }
-            _ => {}
-        }
-    }
-    Ok(())
 }

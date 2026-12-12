@@ -1870,5 +1870,14 @@
   "Agent components": "Agent 元件",
   "Main settings": "主要設定",
   "In place for {{count}} agents_other": "{{count, number}} 個 Agent 都已安裝",
-  "{{count}} need attention_other": "{{count, number}} 個需要處理"
+  "{{count}} need attention_other": "{{count, number}} 個需要處理",
+  "Take over": "接管",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD 暫時還不能接管 Antigravity 的對話。",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code 正在終端機裡開著這個工作階段。先在那裡結束，再接管。",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Claude 應用程式正開著這個工作階段。它閒置 5 分鐘後會自動放開，之後就可以接管。",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "一個 Claude Code 背景工作階段佔著它。先用 claude stop 停掉，再接管。",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex 正在終端機裡開著這個工作階段。先在那裡結束 codex，再接管。",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 應用程式會一直佔著這個工作階段，直到 3 小時沒人看它，或你結束應用程式。之後就可以接管。",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity 正開著這個對話。結束 Antigravity，並確認沒有對話在執行，再接管。",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 沒能接管這個工作階段。先在另一個程式裡關掉它，再試一次。"
 }

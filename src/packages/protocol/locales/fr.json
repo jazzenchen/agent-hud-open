@@ -1908,5 +1908,14 @@
   "In place for {{count}} agents_other": "En place pour {{count, number}} agents",
   "In place for {{count}} agents_one": "En place pour {{count, number}} agents",
   "{{count}} need attention_other": "{{count, number}} à traiter",
-  "{{count}} need attention_one": "{{count, number}} à traiter"
+  "{{count}} need attention_one": "{{count, number}} à traiter",
+  "Take over": "Reprendre",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD ne peut pas encore reprendre les conversations d’Antigravity.",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code a cette session ouverte dans un terminal. Quittez-la là-bas, puis reprenez-la.",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "L’app Claude a cette session ouverte. Elle la libère d’elle-même après 5 minutes d’inactivité ; vous pourrez alors la reprendre.",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Une session d’arrière-plan de Claude Code la détient. Arrêtez-la avec claude stop, puis reprenez-la.",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex a cette session ouverte dans un terminal. Quittez codex là-bas, puis reprenez-la.",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "L’app Codex garde cette session jusqu’à 3 heures sans consultation, ou jusqu’à ce que vous quittiez l’app. Vous pourrez alors la reprendre.",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity a cette conversation ouverte. Quittez Antigravity, sans conversation en cours, puis reprenez-la.",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD n’a pas pu reprendre cette session. Fermez-la dans l’autre programme et réessayez."
 }

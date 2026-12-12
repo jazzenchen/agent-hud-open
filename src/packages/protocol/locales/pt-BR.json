@@ -1908,5 +1908,14 @@
   "In place for {{count}} agents_other": "Instalados em {{count, number}} agentes",
   "In place for {{count}} agents_one": "Instalados em {{count, number}} agentes",
   "{{count}} need attention_other": "{{count, number}} precisam de atenção",
-  "{{count}} need attention_one": "{{count, number}} precisam de atenção"
+  "{{count}} need attention_one": "{{count, number}} precisam de atenção",
+  "Take over": "Assumir",
+  "Agent HUD can't take Antigravity conversations over yet.": "O Agent HUD ainda não pode assumir conversas do Antigravity.",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "O Claude Code está com esta sessão aberta em um terminal. Saia dela lá e depois assuma.",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "O app do Claude está com esta sessão aberta. Ele a solta sozinho após 5 minutos ocioso; depois você pode assumir.",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Uma sessão em segundo plano do Claude Code está com ela. Pare-a com claude stop e depois assuma.",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "O Codex está com esta sessão aberta em um terminal. Saia do codex lá e depois assuma.",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "O app do Codex mantém esta sessão até ela ficar 3 horas sem ser vista ou até você fechar o app. Depois você pode assumir.",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "O Antigravity está com esta conversa aberta. Feche o Antigravity, sem nenhuma conversa em andamento, e depois assuma.",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "O Agent HUD não conseguiu assumir esta sessão. Feche-a no outro programa e tente de novo."
 }

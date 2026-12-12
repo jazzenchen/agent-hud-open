@@ -47,6 +47,14 @@ pub fn held_gone(language: Language) -> String {
         "This message was already delivered or handled elsewhere.",
     )
 }
+/// A takeover that did not happen: another program took the session
+/// meanwhile, or its client refused.
+pub fn takeover_failed(language: Language) -> String {
+    tr_in(
+        language,
+        "Agent HUD couldn't take this session over. Close it in the other program and try again.",
+    )
+}
 /// A click on something a message no longer offers.
 pub fn held_changed(language: Language) -> String {
     tr_in(

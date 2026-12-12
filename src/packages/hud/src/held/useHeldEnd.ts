@@ -146,7 +146,13 @@ export function useHeldEnd(
       ),
     /** Changes with everything that changes the panel's height. */
     shape: JSON.stringify([
-      messages.map(({ id, code, actions }) => [id, code, actions]),
+      messages.map(({ id, code, actions, takeover }) => [
+        id,
+        code,
+        actions,
+        takeover?.state,
+        takeover?.state === "held" ? takeover.holder : null,
+      ]),
       asked,
       failed,
       whole,

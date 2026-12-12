@@ -1908,5 +1908,14 @@
   "In place for {{count}} agents_other": "{{count, number}} ajanda kurulu",
   "In place for {{count}} agents_one": "{{count, number}} ajanda kurulu",
   "{{count}} need attention_other": "{{count, number}} ilgilenilmeli",
-  "{{count}} need attention_one": "{{count, number}} ilgilenilmeli"
+  "{{count}} need attention_one": "{{count, number}} ilgilenilmeli",
+  "Take over": "Devral",
+  "Agent HUD can't take Antigravity conversations over yet.": "Agent HUD henüz Antigravity konuşmalarını devralamıyor.",
+  "Claude Code has this session open in a terminal. Exit it there, then take it over.": "Claude Code bu oturumu bir terminalde açık tutuyor. Orada çıkın, sonra devralın.",
+  "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.": "Claude uygulaması bu oturumu açık tutuyor. 5 dakika boşta kalınca kendiliğinden bırakır; sonra devralabilirsiniz.",
+  "A Claude Code background session has it. Stop it with claude stop, then take it over.": "Bir Claude Code arka plan oturumu onu tutuyor. claude stop ile durdurun, sonra devralın.",
+  "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex bu oturumu bir terminalde açık tutuyor. Orada codex'ten çıkın, sonra devralın.",
+  "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex uygulaması bu oturumu 3 saat görüntülenmeyene ya da uygulamadan çıkana kadar tutar. Sonra devralabilirsiniz.",
+  "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity bu konuşmayı açık tutuyor. Çalışan bir konuşma yokken Antigravity'den çıkın, sonra devralın.",
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD bu oturumu devralamadı. Diğer programda kapatıp yeniden deneyin."
 }
