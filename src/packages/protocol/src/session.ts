@@ -36,6 +36,8 @@ export interface Session {
   clientId?: string;
   /** From Core: where the session's first (`init`) and latest prompts were typed, as `category:source` tags ("cli:iterm", "desktop:claude", "mobile:iphone"). Categories: desktop, cli, ide, mobile, mcp, sdk, others; a source nobody can tell is `others`. Null when unknown. */
   origins?: { init: string | null; latest: string | null };
+  /** From Core: the surface the session itself runs in, as a `category:source` tag like those of `origins` ("cli:others", "desktop:claude", "desktop:agenthud" for one Agent HUD runs). It is where a message sent to the session goes in, and stays when a prompt comes from elsewhere. */
+  surface?: string;
   /** From Core: the project id, the repository its worktrees share written with ~ ("unassigned" filters match none). */
   project?: string | null;
   startedAt?: string | null;

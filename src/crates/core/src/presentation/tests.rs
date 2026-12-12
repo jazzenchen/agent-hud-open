@@ -458,4 +458,7 @@ fn a_session_lists_where_its_first_and_latest_prompts_were_typed() {
         session["origins"],
         json!({"init":"cli:iterm","latest":"mobile:iphone"})
     );
+    // It still runs in the terminal's Claude Code, where the phone's prompt
+    // went in.
+    assert_eq!(session["surface"], "cli:others");
 }

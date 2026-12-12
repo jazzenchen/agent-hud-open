@@ -142,11 +142,13 @@ impl AgentHudCore {
     }
 }
 
-/// A session row's client: the name it shows, and the client whose switches
-/// it follows.
+/// A session row's client: the name it shows, the client whose switches it
+/// follows, and the surface it runs in as its log tells (the presentation
+/// adds what its hooks report).
 pub(crate) fn name_client(session: &mut Value, source: &str, client: Option<&str>) {
     if let Some(name) = crate::naming::clients::client_name(source, client) {
         session["client"] = json!(name);
     }
     session["clientId"] = json!(split::of_log(source, client));
+    session["surface"] = json!(crate::naming::surfaces::of_session(source, client, None).tag());
 }
