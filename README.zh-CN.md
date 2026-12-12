@@ -87,7 +87,7 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
   </picture>
 </p>
 
-安装并登录想要关注的 agent，Agent HUD 会自动发现它们。27 款都能看到 Token 与会话，下面四款功能齐全：
+安装并登录想要关注的 agent，Agent HUD 会自动发现它们。28 款都能看到 Token 与会话，下面四款功能齐全：
 
 | Agent | 额度 | 实时状态 | 批准 | 提问 | 回复 | 回到会话 | 互发消息 |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -104,7 +104,7 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 无论开启哪种方式或都不开启，「回到会话」都只能打开 Antigravity 或会话所在的文件夹，不能定位到具体对话；Agent HUD 也不会读取 Antigravity 保存的登录信息。两种方式都不开启时，会话、Token、实时状态以及来自 CLI 状态栏的额度仍可使用；Windows 上装不了状态栏，需要开启其中一种方式才能看到额度。详情见[我们向 Google 提的问题](https://github.com/google-antigravity/antigravity-cli/issues/2053)和 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
 
 <details>
-<summary><strong>其余 23 款 agent，以及每一款支持什么</strong></summary>
+<summary><strong>其余 24 款 agent，以及每一款支持什么</strong></summary>
 
 | Agent | Token 与会话 | 额度 | 实时状态 | 批准 | 提问 | 回复 | 回到会话 | 轮次与调用 | 互发消息 |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -135,6 +135,7 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 | **Cline** | ✓ | ✓ |  |  |  |  |  |  |  |
 | **Roo&nbsp;Code** | ✓ |  |  |  |  |  |  |  |  |
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
+| **Alma** | ✓ |  |  |  |  |  |  |  |  |
 
 互发消息标着**受限**的，消息只在这一轮结束时送到：空闲的会话收不到，要等你在那里再发起一轮。
 

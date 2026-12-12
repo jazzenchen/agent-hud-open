@@ -87,7 +87,7 @@ Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to y
   </picture>
 </p>
 
-Install and sign in to the agents you want to follow; Agent HUD finds them by itself. All 27 show tokens and sessions. These four do everything:
+Install and sign in to the agents you want to follow; Agent HUD finds them by itself. All 28 show tokens and sessions. These four do everything:
 
 | Agent | Quota | Live status | Approvals | Questions | Replies | One click back | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -104,7 +104,7 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 With either route or none, One click back opens Antigravity or the session's folder, not the exact conversation, and Agent HUD never reads Antigravity's saved sign-in. With no route on, sessions, tokens, live status and the quota from the CLI's status line still work; on Windows, where the status line cannot be installed, the quota needs one of the routes. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
-<summary><strong>The other 23 agents, and what works with each</strong></summary>
+<summary><strong>The other 24 agents, and what works with each</strong></summary>
 
 | Agent | Tokens and sessions | Quota | Live status | Approvals | Questions | Replies | One click back | Turns and calls | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -135,6 +135,7 @@ With either route or none, One click back opens Antigravity or the session's fol
 | **Cline** | ✓ | ✓ |  |  |  |  |  |  |  |
 | **Roo&nbsp;Code** | ✓ |  |  |  |  |  |  |  |  |
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
+| **Alma** | ✓ |  |  |  |  |  |  |  |  |
 
 **Limited** messaging means a message goes in only when one of the session's turns ends: an idle session does not get it until you start another turn there.
 

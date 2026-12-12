@@ -50,6 +50,7 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
         }
         "zcode" => name == "db.sqlite",
         "devin" | "goose" => name == "sessions.db",
+        "alma" => name == "chat_threads.db",
         _ if opencode(source).is_some_and(|store| name == store.database) => true,
         // Cursor's session headers, and the turn log its `stop` hook keeps.
         "cursor" => name == "state.vscdb" || agent_hud_agents::hooks::turn_log::accepts(path),
