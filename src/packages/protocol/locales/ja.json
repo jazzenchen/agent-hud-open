@@ -1894,5 +1894,19 @@
   "In Agent HUD only: {{clients}}": "Agent HUD でのみアーカイブ: {{clients}}",
   "Don't archive": "アーカイブしない",
   "Archive {{count}}_other": "{{count, number}} 件をアーカイブ",
-  "Archive {{count}} sessions_other": "{{count, number}} 件のセッションをアーカイブ"
+  "Archive {{count}} sessions_other": "{{count, number}} 件のセッションをアーカイブ",
+  "Which agents archive too": "一緒にアーカイブするエージェント",
+  "Archived there too": "一緒にアーカイブ",
+  "In Agent HUD only": "Agent HUD でのみアーカイブ",
+  "Archived there too: {{clients}}": "一緒にアーカイブ: {{clients}}",
+  "once open": "開いた後",
+  "needs Agent HUD's plugin": "Agent HUD のプラグインが必要",
+  "Archive · {{client}} too": "アーカイブ · {{client}} でも",
+  "Archive · {{client}} once open": "アーカイブ · {{client}} は開いた後",
+  "Archive · Agent HUD only": "アーカイブ · Agent HUD のみ",
+  "{{client}} is using it, archived there later": "{{client}} で使用中、後でアーカイブ",
+  "{{client}} isn't running, archived there later": "{{client}} が起動していません。後でアーカイブ",
+  "{{client}} didn't archive it · Agent HUD only": "{{client}} ではアーカイブされず · Agent HUD のみ",
+  "in use, archived later": "使用中、後でアーカイブ",
+  "not running, archived later": "未起動、後でアーカイブ"
 }

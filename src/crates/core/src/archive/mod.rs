@@ -34,10 +34,16 @@ pub(crate) type Key = (String, String);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum InClient {
-    /// Agent HUD alone put it away: its client cannot be told, or refused.
+    /// Agent HUD alone put it away: its client cannot be told.
     No,
+    /// Its client was told and did not: Agent HUD alone put it away.
+    Refused,
     /// Its client is still to archive it.
     Waiting,
+    /// The same, as it has the session in use.
+    InUse,
+    /// The same, as it does not run.
+    NotRunning,
     /// Its client archived it too.
     Archived,
 }
@@ -86,8 +92,8 @@ impl Put {
     /// Whether its client is still to be told.
     fn owed(&self) -> bool {
         match self.client {
-            InClient::No => false,
-            InClient::Waiting => !self.back,
+            InClient::No | InClient::Refused => false,
+            InClient::Waiting | InClient::InUse | InClient::NotRunning => !self.back,
             InClient::Archived => self.back,
         }
     }
@@ -98,7 +104,9 @@ impl Put {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Told {
     Done,
-    /// It has the session in use, or does not run: to be asked again.
+    /// It has the session in use: to be asked again, as after the next two.
+    InUse,
+    NotRunning,
     Later,
     /// It never will.
     Refused,
@@ -305,9 +313,19 @@ fn tell(rows: &mut BTreeMap<Key, Put>, key: &Key, archived: bool, told: Told, no
         return;
     };
     match (archived, told) {
-        (_, Told::Later) => put.tried_ms = now,
+        (_, Told::InUse | Told::NotRunning | Told::Later) => {
+            put.tried_ms = now;
+            // A client still to restore it has it archived, whatever keeps it.
+            if archived {
+                put.client = match told {
+                    Told::InUse => InClient::InUse,
+                    Told::NotRunning => InClient::NotRunning,
+                    _ => InClient::Waiting,
+                };
+            }
+        }
         (true, Told::Done) => put.client = InClient::Archived,
-        (true, Told::Refused) => put.client = InClient::No,
+        (true, Told::Refused) => put.client = InClient::Refused,
         // Restored, or its client knows no such session any more.
         (false, _) if put.back => {
             rows.remove(key);

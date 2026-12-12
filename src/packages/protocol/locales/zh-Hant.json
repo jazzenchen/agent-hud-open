@@ -1894,5 +1894,19 @@
   "In Agent HUD only: {{clients}}": "僅在 Agent HUD 中封存：{{clients}}",
   "Don't archive": "不封存",
   "Archive {{count}}_other": "封存 {{count, number}} 個",
-  "Archive {{count}} sessions_other": "封存 {{count, number}} 個工作階段"
+  "Archive {{count}} sessions_other": "封存 {{count, number}} 個工作階段",
+  "Which agents archive too": "哪些 Agent 會一併封存",
+  "Archived there too": "一併封存",
+  "In Agent HUD only": "僅在 Agent HUD 中封存",
+  "Archived there too: {{clients}}": "一併封存：{{clients}}",
+  "once open": "開啟後",
+  "needs Agent HUD's plugin": "需要 Agent HUD 外掛程式",
+  "Archive · {{client}} too": "封存 · {{client}} 也封存",
+  "Archive · {{client}} once open": "封存 · {{client}} 開啟後也封存",
+  "Archive · Agent HUD only": "封存 · 僅 Agent HUD",
+  "{{client}} is using it, archived there later": "{{client}} 正在使用，稍後封存",
+  "{{client}} isn't running, archived there later": "{{client}} 未執行，稍後封存",
+  "{{client}} didn't archive it · Agent HUD only": "{{client}} 未封存 · 僅在 Agent HUD 中封存",
+  "in use, archived later": "使用中，稍後封存",
+  "not running, archived later": "未執行，稍後封存"
 }

@@ -59,7 +59,7 @@ pub use antigravity::{
     desktop_installed as antigravity_desktop_installed, AntigravityTransport,
     NativeAntigravityTransport,
 };
-pub use archiving::Passed;
+pub use archiving::{Along, Passed};
 pub use choices::MessageChoices;
 pub use claude::ClaudeChannel;
 pub use codex::{

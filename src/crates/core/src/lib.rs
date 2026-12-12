@@ -62,7 +62,7 @@ pub(crate) use agent_hud_agents::claude::jobs as claude_jobs;
 pub use agent_hud_agents::grok::cache as grok_cache;
 #[cfg(test)]
 pub(crate) use agent_hud_agents::transcript::live as live_facts;
-pub use agent_hud_agents::{by_id, naming, protobuf, split};
+pub use agent_hud_agents::{by_id, naming, protobuf, split, ALL};
 pub(crate) use agent_hud_agents::{
     LiveLog, Log, TimelineBucket, Usage, DATA_VERSION, PARSER_VERSION,
 };

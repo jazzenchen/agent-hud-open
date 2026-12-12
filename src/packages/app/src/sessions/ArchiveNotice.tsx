@@ -2,7 +2,7 @@ import { Archive, X } from "lucide-react";
 import type { Snapshot } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import type { SessionArchive } from "../lib/use-archive";
-import { useInClient } from "./ArchivedList";
+import { useInClient } from "./archive-words";
 import { reveal } from "./SessionMotion";
 import { clipped, plain, row, type Theme } from "./SessionTheme";
 

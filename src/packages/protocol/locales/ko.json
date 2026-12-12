@@ -1894,5 +1894,19 @@
   "In Agent HUD only: {{clients}}": "Agent HUD에서만 보관: {{clients}}",
   "Don't archive": "보관 안 함",
   "Archive {{count}}_other": "{{count, number}}개 보관",
-  "Archive {{count}} sessions_other": "세션 {{count, number}}개 보관"
+  "Archive {{count}} sessions_other": "세션 {{count, number}}개 보관",
+  "Which agents archive too": "함께 보관하는 에이전트",
+  "Archived there too": "함께 보관",
+  "In Agent HUD only": "Agent HUD에서만 보관",
+  "Archived there too: {{clients}}": "함께 보관: {{clients}}",
+  "once open": "연 뒤",
+  "needs Agent HUD's plugin": "Agent HUD 플러그인 필요",
+  "Archive · {{client}} too": "보관 · {{client}}에서도",
+  "Archive · {{client}} once open": "보관 · {{client}}은(는) 연 뒤",
+  "Archive · Agent HUD only": "보관 · Agent HUD에서만",
+  "{{client}} is using it, archived there later": "{{client}} 사용 중, 나중에 보관",
+  "{{client}} isn't running, archived there later": "{{client}} 실행 중 아님, 나중에 보관",
+  "{{client}} didn't archive it · Agent HUD only": "{{client}}에서 보관되지 않음 · Agent HUD에서만",
+  "in use, archived later": "사용 중, 나중에 보관",
+  "not running, archived later": "실행 중 아님, 나중에 보관"
 }

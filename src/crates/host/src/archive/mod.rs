@@ -11,7 +11,7 @@ pub(crate) use proposals::tool;
 
 use crate::{backend::Backend, service::fair::Fair};
 use agent_hud_runtime::{
-    delivery::{LocalClients, Passed, Provider},
+    delivery::{Along, LocalClients, Passed, Provider},
     Requests,
 };
 use serde_json::{json, Value};
@@ -71,7 +71,8 @@ impl Archiver {
     /// A window's or a page's request: `archive` or `restore` with
     /// `sessions` (`{source, id}`), or `list`. The first two answer once the
     /// clients were told, with how each session archived stands in its own
-    /// (`inClient`); the lists have changed long before.
+    /// (`inClient`); the lists have changed long before. `list` also says of
+    /// every client whether its sessions are archived there too (`agents`).
     pub(crate) fn request(&self, action: &str, params: &Value) -> Result<Value, String> {
         let sessions = &params["sessions"];
         match action {
@@ -84,7 +85,11 @@ impl Archiver {
                 self.tell();
                 Ok(json!({"sessions":[]}))
             }
-            "list" => self.core("archived_sessions", json!({})),
+            "list" => {
+                let mut kept = self.core("archived_sessions", json!({}))?;
+                kept["agents"] = self.agents();
+                Ok(kept)
+            }
             _ => Err("Unknown archive request".into()),
         }
     }
@@ -100,7 +105,7 @@ impl Archiver {
                 json!({
                     "source": source,
                     "id": row["id"],
-                    "passes": self.passes(source),
+                    "passes": self.along(source, None).told(),
                     "asking": asking.is_some_and(|(client, id)| client == source && row["id"] == id),
                 })
             })
@@ -110,10 +115,31 @@ impl Archiver {
         Ok(())
     }
 
-    /// Whether the client of `source`'s sessions can be told.
-    fn passes(&self, source: &str) -> bool {
-        !self.demo
-            && Provider::parse(source).is_some_and(|provider| self.clients.archives(provider))
+    /// Whether the client of `source`'s sessions archives them too, or of
+    /// `session` alone: what is shown beforehand and what is done are one.
+    fn along(&self, source: &str, session: Option<&str>) -> Along {
+        match Provider::parse(source).filter(|_| !self.demo) {
+            Some(provider) => match session {
+                Some(session) => self.clients.along_session(provider, session),
+                None => self.clients.along(provider),
+            },
+            None => Along::No,
+        }
+    }
+
+    /// Every client whose sessions Agent HUD reads, and whether it archives
+    /// them too.
+    fn agents(&self) -> Value {
+        let mut known = BTreeMap::new();
+        let clients = agent_hud_runtime::session_clients().into_iter();
+        clients
+            .map(|(agent, name)| {
+                let along = *known
+                    .entry(agent)
+                    .or_insert_with(|| self.along(agent, None));
+                json!({"agent":agent,"name":name,"along":along})
+            })
+            .collect()
     }
 
     /// `sessions` as the archive has them now.
@@ -164,8 +190,8 @@ impl Archiver {
                 answers.push(json!({"source":source,"id":id,"archived":archived,"told":told}));
             }
         }
-        let later =
-            untold["later"] == true || answers.iter().any(|answer| answer["told"] == "later");
+        let settled = |answer: &Value| matches!(answer["told"].as_str(), Some("done" | "refused"));
+        let later = untold["later"] == true || !answers.iter().all(settled);
         if !answers.is_empty() {
             let _ = self.core("archive_told", json!({"sessions":answers}));
         }

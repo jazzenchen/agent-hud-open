@@ -210,8 +210,13 @@ keeps agent messages from taking it for a recipient.
   short-lived app-server (`thread/archive`, `thread/unarchive`, one for all the threads), DeepSeek Harness through Agent
   HUD's plugin (`archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7), Kimi Code through its KAP
   server (`:archive`, `:restore`). Nothing else is told, the Claude app and Claude Code included: neither has a way in,
-  and the app's own files are never written. `inClient` says how it stands there: `archived`, `waiting` (it has the
-  session in use or does not run: asked again after a minute) or `no`.
+  and the app's own files are never written. `inClient` says what became of it there: `archived`; `inUse`, `notRunning`
+  or `waiting` (no answer), each asked again after a minute; `refused`, where that client was told and did not; or `no`.
+- **What is said beforehand** comes from where the telling is decided (`delivery::Along`, `LocalClients::along` and
+  `along_session`), so no window keeps a list of its own: `yes`, `whenRunning`, `whenFree` (that client has this session
+  in use), `needsPlugin` (Harness without Agent HUD's plugin) or `no`. The archive button says it before the click, a
+  card keeps the two kinds apart, and the Archived view names every client under its kind (`archive` with `list`,
+  `agents`). A client joins those told only once archiving was tried in it on a real session.
 - **A restored session** is listed at once, though its client still has it archived; what the client is still to be told
   is kept across a relaunch. Harness accepts a message into a session it has archived and then drops it, so an archived
   session takes no message from Agent HUD until it is restored.

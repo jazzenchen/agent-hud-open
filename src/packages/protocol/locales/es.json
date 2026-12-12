@@ -1935,5 +1935,19 @@
   "Archive {{count}}_one": "Archivar {{count, number}}",
   "Archive {{count}}_other": "Archivar {{count, number}}",
   "Archive {{count}} sessions_one": "Archivar {{count, number}} sesión",
-  "Archive {{count}} sessions_other": "Archivar {{count, number}} sesiones"
+  "Archive {{count}} sessions_other": "Archivar {{count, number}} sesiones",
+  "Which agents archive too": "Qué agentes archivan también",
+  "Archived there too": "Se archivan también allí",
+  "In Agent HUD only": "Solo en Agent HUD",
+  "Archived there too: {{clients}}": "Se archivan también allí: {{clients}}",
+  "once open": "al abrirse",
+  "needs Agent HUD's plugin": "necesita el complemento de Agent HUD",
+  "Archive · {{client}} too": "Archivar · también en {{client}}",
+  "Archive · {{client}} once open": "Archivar · en {{client}} al abrirse",
+  "Archive · Agent HUD only": "Archivar · solo Agent HUD",
+  "{{client}} is using it, archived there later": "{{client}} la está usando, se archivará allí después",
+  "{{client}} isn't running, archived there later": "{{client}} no está abierto, se archivará allí después",
+  "{{client}} didn't archive it · Agent HUD only": "{{client}} no la archivó · solo en Agent HUD",
+  "in use, archived later": "en uso, se archivará después",
+  "not running, archived later": "no está abierto, se archivará después"
 }

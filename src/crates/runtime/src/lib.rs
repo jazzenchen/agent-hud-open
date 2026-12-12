@@ -49,6 +49,19 @@ pub use open::{open_cached_session, CachedOpen};
 pub fn agent_name(id: &str) -> Option<&'static str> {
     agent_hud_core::by_id(id).map(|agent| agent.name)
 }
+/// Every client whose sessions Agent HUD reads, in the agents' order: its
+/// agent's id and its own name ("Codex Desktop", "Codex CLI").
+pub fn session_clients() -> Vec<(&'static str, &'static str)> {
+    let agents = agent_hud_core::ALL.iter().filter(|agent| agent.sessions);
+    agents
+        .flat_map(|agent| {
+            let family = agent_hud_core::split::family(agent.id);
+            let own = family.is_empty().then_some((agent.id, agent.name));
+            own.into_iter()
+                .chain(family.iter().map(|client| (agent.id, client.name)))
+        })
+        .collect()
+}
 pub use routes::{brand_fittings, brand_rows, install_record as client_installs};
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,

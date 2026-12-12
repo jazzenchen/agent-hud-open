@@ -63,11 +63,16 @@ fn threads_are_archived_in_one_codex_and_one_in_use_is_left_for_later() {
     let held = fs::File::create(locks.join(format!("{HELD}.lock"))).unwrap();
     held.lock().unwrap();
     let threads = [HELD, FREE, GONE, "not a thread"].map(str::to_owned);
-    assert!(clients.archives(Provider::Codex));
+    assert_eq!(clients.along(Provider::Codex), Along::Yes);
+    assert_eq!(
+        [HELD, FREE].map(|thread| clients.along_session(Provider::Codex, thread)),
+        [Along::WhenFree, Along::Yes],
+        "as the card says before anything is archived"
+    );
     assert_eq!(
         clients.pass_archived(Provider::Codex, &threads, true),
         [
-            Passed::Later,
+            Passed::InUse,
             Passed::Done,
             Passed::Refused,
             Passed::Refused

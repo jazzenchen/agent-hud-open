@@ -8,6 +8,7 @@
   },
   "exports": {
     "./BotMark": "./src/BotMark.tsx",
+    "./archive-along": "./src/archive-along.ts",
     "./HUDArtwork": "./src/HUDArtwork.tsx",
     "./HUDGlow": "./src/HUDGlow.tsx",
     "./HUDScene": "./src/HUDScene.tsx",

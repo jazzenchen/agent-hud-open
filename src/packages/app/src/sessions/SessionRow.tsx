@@ -97,6 +97,7 @@ export function SessionRow({
   now,
   onSelect,
   onArchive,
+  archiveLabel,
   first,
   selected = false,
   arrived = false,
@@ -109,6 +110,8 @@ export function SessionRow({
   onSelect: () => void;
   /** Shown while the pointer or the keyboard is on the row. */
   onArchive: () => void;
+  /** What it will do: whether the session's own client archives it too. */
+  archiveLabel: string;
   first: boolean;
   /** The session the detail beside the list shows. */
   selected?: boolean;
@@ -125,6 +128,15 @@ export function SessionRow({
     () => (session.turnBars ? stackTurnBars(session.turnBars) : null),
     [session.turnBars],
   );
+  const chip: CSSProperties = {
+    height: 26,
+    borderRadius: 7,
+    display: "flex",
+    alignItems: "center",
+    color: theme.text,
+    background: theme.surface,
+    border: `1px solid ${theme.border}`,
+  };
   const line: CSSProperties = {
     color: theme.secondary,
     fontSize: 11,
@@ -252,29 +264,40 @@ export function SessionRow({
       </button>
       <button
         type="button"
-        aria-label={t("Archive")}
-        title={t("Archive")}
+        aria-label={archiveLabel}
         onClick={onArchive}
-        className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+        className="group/archive opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
         style={{
           ...plain,
+          ...chip,
           position: "absolute",
           // Over the turns' end, beside the figures.
           right: 14 + FIGURES_WIDTH + grid.gap - 6,
           top: "50%",
-          width: 28,
-          height: 28,
-          marginTop: -14,
-          borderRadius: 7,
-          display: "grid",
-          placeItems: "center",
-          color: theme.text,
-          background: theme.surface,
-          border: `1px solid ${theme.border}`,
+          width: 26,
+          marginTop: -13,
+          justifyContent: "center",
           transition: "opacity 120ms ease",
         }}
       >
-        <Archive size={14} />
+        {/* What the click will do, said while the button is pointed at. It
+            takes no click itself: the row under it still opens. */}
+        <span
+          className="hidden group-hover/archive:flex group-focus-visible/archive:flex"
+          style={{
+            ...chip,
+            display: undefined,
+            position: "absolute",
+            right: "calc(100% + 5px)",
+            padding: "0 9px",
+            fontSize: 11,
+            whiteSpace: "nowrap",
+            pointerEvents: "none",
+          }}
+        >
+          {archiveLabel}
+        </span>
+        <Archive size={13} />
       </button>
     </div>
   );

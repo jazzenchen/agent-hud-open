@@ -1894,5 +1894,19 @@
   "In Agent HUD only: {{clients}}": "仅在 Agent HUD 中归档：{{clients}}",
   "Don't archive": "不归档",
   "Archive {{count}}_other": "归档 {{count, number}} 个",
-  "Archive {{count}} sessions_other": "归档 {{count, number}} 个会话"
+  "Archive {{count}} sessions_other": "归档 {{count, number}} 个会话",
+  "Which agents archive too": "哪些 Agent 会一起归档",
+  "Archived there too": "一起归档",
+  "In Agent HUD only": "仅在 Agent HUD 中归档",
+  "Archived there too: {{clients}}": "一起归档：{{clients}}",
+  "once open": "打开后",
+  "needs Agent HUD's plugin": "需要 Agent HUD 插件",
+  "Archive · {{client}} too": "归档 · {{client}} 也归档",
+  "Archive · {{client}} once open": "归档 · {{client}} 打开后也归档",
+  "Archive · Agent HUD only": "归档 · 仅 Agent HUD",
+  "{{client}} is using it, archived there later": "{{client}} 正在使用，稍后归档",
+  "{{client}} isn't running, archived there later": "{{client}} 未运行，稍后归档",
+  "{{client}} didn't archive it · Agent HUD only": "{{client}} 未归档 · 仅在 Agent HUD 中归档",
+  "in use, archived later": "使用中，稍后归档",
+  "not running, archived later": "未运行，稍后归档"
 }

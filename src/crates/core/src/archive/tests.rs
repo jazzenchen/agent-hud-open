@@ -232,7 +232,8 @@ fn a_client_that_can_be_told_is_told_both_ways() {
         json!([{"source":"codex","id":A,"archived":true}])
     );
     assert_eq!(away(&mut core)[0]["inClient"], "waiting");
-    tell(&mut core, true, "later");
+    tell(&mut core, true, "inUse");
+    assert_eq!(away(&mut core)[0]["inClient"], "inUse");
     assert_eq!(untold(&mut core), json!([]), "asked again after a minute");
     let owed = core.request("archive_untold", json!({})).unwrap();
     assert_eq!(owed["later"], true, "which the host waits for");
@@ -314,7 +315,7 @@ fn a_client_that_refuses_leaves_it_put_away_here_alone() {
     listed(&mut core);
     archive(&mut core, "codex", A, true);
     tell(&mut core, true, "refused");
-    assert_eq!(away(&mut core)[0]["inClient"], "no");
+    assert_eq!(away(&mut core)[0]["inClient"], "refused");
     assert_eq!(untold(&mut core), json!([]));
     assert!(listed(&mut core).is_empty());
 }

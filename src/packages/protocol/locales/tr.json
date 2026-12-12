@@ -1935,5 +1935,19 @@
   "Archive {{count}}_one": "{{count, number}} oturumu arşivle",
   "Archive {{count}}_other": "{{count, number}} oturumu arşivle",
   "Archive {{count}} sessions_one": "{{count, number}} oturumu arşivle",
-  "Archive {{count}} sessions_other": "{{count, number}} oturumu arşivle"
+  "Archive {{count}} sessions_other": "{{count, number}} oturumu arşivle",
+  "Which agents archive too": "Hangi agent'lar da arşivliyor",
+  "Archived there too": "Orada da arşivlenir",
+  "In Agent HUD only": "Yalnızca Agent HUD'da",
+  "Archived there too: {{clients}}": "Orada da arşivlenir: {{clients}}",
+  "once open": "açılınca",
+  "needs Agent HUD's plugin": "Agent HUD eklentisi gerekir",
+  "Archive · {{client}} too": "Arşivle · {{client}} da",
+  "Archive · {{client}} once open": "Arşivle · {{client}} açılınca",
+  "Archive · Agent HUD only": "Arşivle · yalnızca Agent HUD",
+  "{{client}} is using it, archived there later": "{{client}} kullanıyor, orada sonra arşivlenecek",
+  "{{client}} isn't running, archived there later": "{{client}} çalışmıyor, orada sonra arşivlenecek",
+  "{{client}} didn't archive it · Agent HUD only": "{{client}} arşivlemedi · yalnızca Agent HUD'da",
+  "in use, archived later": "kullanımda, sonra arşivlenecek",
+  "not running, archived later": "çalışmıyor, sonra arşivlenecek"
 }

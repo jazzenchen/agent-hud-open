@@ -3,7 +3,7 @@
 //! again.
 use super::KapDriver;
 use crate::delivery::Passed;
-use crate::kap;
+use crate::kap::{self, KapError};
 
 impl KapDriver {
     pub(in crate::delivery) fn pass_archived(
@@ -12,7 +12,7 @@ impl KapDriver {
         archived: bool,
     ) -> Vec<Passed> {
         let Ok(server) = self.server() else {
-            return vec![Passed::Later; sessions.len()];
+            return vec![Passed::NotRunning; sessions.len()];
         };
         sessions
             .iter()
@@ -20,6 +20,7 @@ impl KapDriver {
                 |session| match server.archive(kap::server_session(session), archived) {
                     Ok(true) => Passed::Done,
                     Ok(false) => Passed::Refused,
+                    Err(KapError::InUse(_)) => Passed::InUse,
                     Err(_) => Passed::Later,
                 },
             )

@@ -6,7 +6,10 @@
 //!
 //! The call answers once the person does, or after `WAIT` says they still
 //! have it; the same call again then waits on the same card. What a person
-//! declined is not asked of them again for `DECLINED`.
+//! declined or left out is not asked of them again for `DECLINED`.
+//!
+//! Card and answers say of each session whether its own client archives it
+//! too, as `Archiver::along` has it.
 use super::Archiver;
 use agent_hud_runtime::l10n::tr;
 use serde_json::{json, Value};
@@ -22,13 +25,13 @@ pub(super) const TOOL: &str = "archive_sessions";
 const MOST: usize = 200;
 /// How long a call waits for the person: its relay gives up at 40 seconds.
 const WAIT: Duration = Duration::from_secs(25);
-/// How long the same proposal is answered as it was, with no new card.
+/// How long what the person declined is answered as it was, with no new card.
 const DECLINED: Duration = Duration::from_secs(600);
 /// How much of a reason a card shows.
 const REASON: usize = 500;
-/// How many sessions the question names, for a phone: it reads no list, and
-/// its records have a size.
-const NAMED: usize = 20;
+/// How many sessions of each kind the question names, for a phone: it reads
+/// no list, and its records have a size.
+const NAMED: usize = 12;
 /// How much of a title the question shows.
 const NAME: usize = 60;
 /// The card's one question, as its answers are keyed.
@@ -47,12 +50,14 @@ struct Proposal {
     asked: Asked,
     /// What the tool answers once the person has, and since when.
     answer: Option<(Value, Instant)>,
+    /// The sessions the person did not want archived.
+    declined: BTreeSet<(String, String)>,
 }
 
 /// The tool, as the relay lists it with agent messages.
 pub(crate) fn tool() -> Value {
     json!({"name":TOOL,"readOnly":false,
-        "description":"Propose sessions to archive in Agent HUD, such as finished ones the user wants out of the way. Use it only when the user asked for it. The user sees the whole list with your reason on one card and confirms it once, and may leave some out; nothing is archived before that. An archived session leaves Agent HUD's lists on this computer, on the web page and on the phone, and can be restored there; its conversation is kept, and it comes back by itself when something new happens in it. Codex, DeepSeek Harness and Kimi Code archive it in their own lists too; the Claude app, Claude Code and the other clients do not, so there it is archived in Agent HUD only. It never stops, closes or deletes a session. Pass all of them in one call, not one by one. The answer's state is archived (sessions lists each with inClient: archived, waiting while its client has it in use or does not run, or no for Agent HUD only; leftOut lists those the user left out), declined, or waitsForUser when the user has not answered yet: calling again with the same sessions waits on the same card. After declined, do not propose the same sessions again unless the user asks.",
+        "description":"Propose sessions to archive in Agent HUD, such as finished ones the user wants out of the way. Use it only when the user asked for it. The user sees the whole list with your reason on one card, split into the sessions whose own client archives them too and those archived in Agent HUD only, confirms it once, and may leave some out; nothing is archived before that. An archived session leaves Agent HUD's lists on this computer, on the web page and on the phone, and can be restored there; its conversation is kept, and it comes back by itself when something new happens in it. It never stops, closes or deletes a session. Pass all of them in one call, not one by one. Only some clients archive a session in their own list too, and the answer says it for each one: tell the user which did and which did not, and never say a client archived a session unless its inClient is archived. The answer's state is waitsForUser when the user has not answered yet (calling again with the same sessions waits on the same card), declined, or archived. While it waits, sessions lists each with its agent and along, what will happen in its own client: yes, whenRunning (once that client runs), whenFree (once that client lets go of the session), needsPlugin (Agent HUD only, as that client lacks Agent HUD's plugin) or no (Agent HUD only). Once archived, sessions lists each with inClient, what did happen: archived, inUse, notRunning or waiting (that client is still to do it; Agent HUD asks it again by itself), refused (that client would not; Agent HUD only) or no (Agent HUD only). leftOut lists those the user left out. After declined, do not propose the same sessions again unless the user asks.",
         "inputSchema":{"type":"object","properties":{
             "sessions":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":MOST,"description":"The ids of main sessions, from list_sessions or hud_sessions. Your own may be among them."},
             "reason":{"type":"string","description":"Why, in a few words the user reads on the card, in the user's language."}},
@@ -97,8 +102,18 @@ impl Archiver {
             return Ok(with_rest(answer));
         }
         if rows.is_empty() {
-            return Ok(with_rest(json!({"state":"nothingToArchive"})));
+            // Those of an earlier card the person has confirmed since, say.
+            let standing = told(&self.standing(&json!(already))?);
+            return Ok(with_rest(match standing.is_empty() {
+                true => json!({"state":"nothingToArchive"}),
+                false => json!({"state":"archived","sessions":standing,"leftOut":[]}),
+            }));
         }
+        let rows = self.foretold(rows);
+        let planned = rows.iter().map(|row| {
+            json!({"id":row["id"],"title":row["title"],"agent":row["agent"],"along":row["along"]})
+        });
+        let planned = planned.collect::<Vec<_>>();
         if self.proposals.add(&asked) {
             let reason = arguments["reason"].as_str().unwrap_or_default().trim();
             let reason = reason.chars().take(REASON).collect::<String>();
@@ -108,21 +123,24 @@ impl Archiver {
             }
         }
         let answer = self.proposals.wait(&asked, WAIT);
-        Ok(with_rest(
-            answer.unwrap_or_else(|| json!({"state":"waitsForUser"})),
-        ))
+        Ok(with_rest(answer.unwrap_or_else(
+            || json!({"state":"waitsForUser","sessions":planned}),
+        )))
+    }
+
+    /// `rows` with each one's agent by name, and whether that client
+    /// archives it too.
+    fn foretold(&self, mut rows: Vec<Value>) -> Vec<Value> {
+        for row in &mut rows {
+            let source = row["source"].as_str().unwrap_or_default().to_owned();
+            row["along"] = json!(self.along(&source, row["id"].as_str()));
+            row["agent"] = json!(agent_name(&source));
+        }
+        rows
     }
 
     /// Puts the card up, and archives what the person confirms on it.
     fn ask(self: &Arc<Self>, asked: &Asked, rows: Vec<Value>, reason: &str) -> Result<(), String> {
-        let rows = rows
-            .into_iter()
-            .map(|mut row| {
-                let source = row["source"].as_str().unwrap_or_default().to_owned();
-                row["passes"] = json!(self.passes(&source));
-                row
-            })
-            .collect::<Vec<_>>();
         let id = format!("archive:{}", uuid::Uuid::new_v4().simple());
         let now = chrono::Utc::now().timestamp_millis();
         let card = card((&asked.0, &asked.1), &rows, reason, now);
@@ -135,70 +153,96 @@ impl Archiver {
             .name("agenthud-archive-card".into())
             .spawn(move || {
                 let decision = ticket.response.recv().ok().flatten();
-                let answer = archiver.decided(&asked, &rows, decision.as_ref());
-                archiver.proposals.answer(&asked, answer);
+                let (answer, declined) = archiver.decided(&asked, &rows, decision.as_ref());
+                archiver.proposals.answer(&asked, answer, declined);
             })
             .map(drop)
             .map_err(|error| error.to_string())
     }
 
-    /// Does what the person decided, and says what the agent hears of it.
-    fn decided(&self, asked: &Asked, rows: &[Value], decision: Option<&Value>) -> Value {
+    /// Does what the person decided: what the agent hears of it, and the
+    /// sessions they did not want archived.
+    fn decided(
+        &self,
+        asked: &Asked,
+        rows: &[Value],
+        decision: Option<&Value>,
+    ) -> (Value, BTreeSet<(String, String)>) {
         let chosen = match chosen(rows, decision) {
             Choice::Archive(chosen) => chosen,
-            Choice::Declined(said) => return json!({"state":"declined","userSaid":said}),
+            Choice::Declined(said) => {
+                return (json!({"state":"declined","userSaid":said}), keys(rows))
+            }
         };
-        let left = rows
-            .iter()
-            .filter(|row| !chosen.contains(row))
-            .map(|row| row["id"].clone())
-            .collect::<Vec<_>>();
+        let left = rows.iter().filter(|row| !chosen.contains(row));
+        let left = left.cloned().collect::<Vec<_>>();
         let sessions = json!(chosen);
         let standing = self
             .put_away(&sessions, Some((&asked.0, &asked.1)))
             .and_then(|()| self.standing(&sessions));
-        match standing {
+        let answer = match standing {
             Ok(rows) => {
-                let rows = rows.iter().map(
-                    |row| json!({"id":row["id"],"title":row["title"],"inClient":row["inClient"]}),
-                );
-                json!({"state":"archived","sessions":rows.collect::<Vec<_>>(),"leftOut":left})
+                let left = left.iter().map(|row| row["id"].clone());
+                json!({"state":"archived","sessions":told(&rows),"leftOut":left.collect::<Vec<_>>()})
             }
             Err(reason) => json!({"state":"failed","reason":reason}),
-        }
+        };
+        (answer, keys(&left))
     }
 }
 
+/// Archived sessions as the agent hears of them: what each one's own client
+/// did.
+fn told(rows: &[Value]) -> Vec<Value> {
+    rows.iter()
+        .map(|row| {
+            let agent = agent_name(row["source"].as_str().unwrap_or_default());
+            json!({"id":row["id"],"title":row["title"],"agent":agent,"inClient":row["inClient"]})
+        })
+        .collect()
+}
+
 impl Proposals {
-    /// The answer the person gave to the same proposal, while it stands.
+    /// The answer the person gave when they declined the very sessions asked
+    /// about now, or left them out, while it stands.
     fn answered(&self, asked: &Asked) -> Option<Value> {
         let mut kept = self.lock();
         kept.retain(|proposal| {
             let answered = proposal.answer.as_ref();
             answered.is_none_or(|(_, at)| at.elapsed() < DECLINED)
         });
-        let same = kept.iter().find(|proposal| &proposal.asked == asked)?;
+        let (client, session, wanted) = asked;
+        let same = kept.iter().find(|proposal| {
+            (&proposal.asked.0, &proposal.asked.1) == (client, session)
+                && !wanted.is_empty()
+                && &proposal.declined == wanted
+        })?;
         same.answer.as_ref().map(|(answer, _)| answer.clone())
     }
     /// True where no card asks the same already.
     fn add(&self, asked: &Asked) -> bool {
         let mut kept = self.lock();
-        if kept.iter().any(|proposal| &proposal.asked == asked) {
+        let waits = |proposal: &Proposal| proposal.answer.is_none();
+        if kept.iter().any(|one| &one.asked == asked && waits(one)) {
             return false;
         }
+        // One confirmed before, of sessions that were restored since.
+        kept.retain(|proposal| &proposal.asked != asked);
         kept.push(Proposal {
             asked: asked.clone(),
             answer: None,
+            declined: BTreeSet::new(),
         });
         true
     }
     fn drop(&self, asked: &Asked) {
         self.lock().retain(|proposal| &proposal.asked != asked);
     }
-    fn answer(&self, asked: &Asked, answer: Value) {
+    fn answer(&self, asked: &Asked, answer: Value, declined: BTreeSet<(String, String)>) {
         for proposal in self.lock().iter_mut() {
             if &proposal.asked == asked {
                 proposal.answer = Some((answer.clone(), Instant::now()));
+                proposal.declined = declined.clone();
             }
         }
         self.changed.notify_all();
@@ -267,28 +311,66 @@ fn archive_label() -> String {
     tr("Archive")
 }
 
-/// The card: the list for the HUD to draw (`archive`), and the same as a
-/// question with two answers for a phone or a page that draws no list.
-fn card((client, session): (&str, &str), rows: &[Value], reason: &str, now: i64) -> Value {
-    let agent = agent_hud_runtime::agent_name(client).unwrap_or(client);
-    let title = agent_hud_runtime::l10n::tr!(count = rows.len(), "Archive {{count}} sessions");
-    let list = rows.iter().take(NAMED).map(|row| {
+fn agent_name(source: &str) -> &str {
+    agent_hud_runtime::agent_name(source).unwrap_or(source)
+}
+
+/// Whether a row's client archives it too, now or later.
+fn goes_along(row: &Value) -> bool {
+    !matches!(row["along"].as_str(), Some("no" | "needsPlugin") | None)
+}
+
+/// One kind of the proposed sessions in words: its agents, then the sessions.
+fn group(rows: &[&Value], heading: impl Fn(&str) -> String) -> String {
+    if rows.is_empty() {
+        return String::new();
+    }
+    let mut agents = Vec::new();
+    for row in rows {
+        let agent = row["agent"].as_str().unwrap_or_default();
+        if !agents.contains(&agent) {
+            agents.push(agent);
+        }
+    }
+    let named = rows.iter().take(NAMED).map(|row| {
         let name = row["title"].as_str().filter(|title| !title.is_empty());
         let name = name.map_or_else(|| tr("Untitled session"), str::to_owned);
         format!("• {}", name.chars().take(NAME).collect::<String>())
     });
     let more = rows.len().saturating_sub(NAMED);
     let more = (more > 0).then(|| agent_hud_runtime::l10n::tr!("+{{number}} more", number = more));
-    let question = std::iter::once(reason.to_owned())
-        .filter(|reason| !reason.is_empty())
-        .chain(list)
+    let heading = heading(&agents.join(agent_hud_runtime::l10n::list_separator()));
+    std::iter::once(heading)
+        .chain(named)
         .chain(more)
         .collect::<Vec<_>>()
-        .join("\n");
+        .join("\n")
+}
+
+/// The card: the list for the HUD to draw (`archive`), and the same as a
+/// question with two answers for a phone or a page that draws no list. Both
+/// keep the sessions whose client archives them too apart from the others.
+fn card((client, session): (&str, &str), rows: &[Value], reason: &str, now: i64) -> Value {
+    use agent_hud_runtime::l10n::tr;
+    let title = tr!(count = rows.len(), "Archive {{count}} sessions");
+    let (along, here): (Vec<_>, Vec<_>) = rows.iter().partition(|row| goes_along(row));
+    let question = [
+        reason.to_owned(),
+        group(&along, |agents| {
+            tr!("Archived there too: {{clients}}", clients = agents)
+        }),
+        group(&here, |agents| {
+            tr!("In Agent HUD only: {{clients}}", clients = agents)
+        }),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<_>>()
+    .join("\n\n");
     json!({
         "source": client,
         "client": client,
-        "vendor": agent,
+        "vendor": agent_name(client),
         "sessionId": session,
         "title": title,
         "summary": title,
@@ -353,34 +435,56 @@ mod tests {
     }
 
     #[test]
-    fn the_same_proposal_waits_on_one_card_and_keeps_its_answer() {
+    fn the_same_proposal_waits_on_one_card_and_a_no_is_not_asked_again() {
         let proposals = Proposals::default();
         let asked: Asked = ("claude".into(), "s".into(), keys(&rows()));
         assert!(proposals.add(&asked));
         assert!(!proposals.add(&asked), "no second card");
         assert_eq!(proposals.answered(&asked), None);
         assert_eq!(proposals.wait(&asked, Duration::ZERO), None);
-        proposals.answer(&asked, json!({"state":"declined"}));
+        let declined = json!({"state":"declined"});
+        proposals.answer(&asked, declined.clone(), asked.2.clone());
         assert_eq!(
             proposals.wait(&asked, Duration::ZERO),
-            Some(json!({"state":"declined"}))
+            Some(declined.clone())
         );
-        assert_eq!(
-            proposals.answered(&asked),
-            Some(json!({"state":"declined"}))
-        );
+        assert_eq!(proposals.answered(&asked), Some(declined));
     }
 
     #[test]
-    fn a_card_lists_the_sessions_for_a_phone_that_draws_only_questions() {
-        let card = card(("claude", "s"), &rows(), "Finished", 0);
-        assert_eq!(card["questions"][0]["question"], "Finished\n• a\n• b");
-        assert_eq!(card["archive"]["sessions"].as_array().unwrap().len(), 2);
+    fn what_was_left_out_is_not_asked_again_and_what_was_confirmed_may_be() {
+        let proposals = Proposals::default();
+        let asked: Asked = ("claude".into(), "s".into(), keys(&rows()));
+        let left: Asked = ("claude".into(), "s".into(), keys(&rows()[1..]));
+        assert!(proposals.add(&asked));
+        let archived = json!({"state":"archived","leftOut":["b"]});
+        proposals.answer(&asked, archived.clone(), left.2.clone());
+        assert_eq!(proposals.answered(&left), Some(archived));
+        assert_eq!(proposals.answered(&asked), None, "restored since");
+        assert!(proposals.add(&asked));
+    }
+
+    #[test]
+    fn a_card_keeps_the_sessions_archived_there_too_apart_from_the_others() {
+        let mut rows = rows();
+        for row in &mut rows {
+            row["agent"] = json!("Claude Code");
+            row["along"] = json!("no");
+        }
+        rows.push(
+            json!({"source":"codex","id":"c","title":"c","agent":"Codex","along":"whenFree"}),
+        );
+        let card = card(("claude", "s"), &rows, "Finished", 0);
+        assert_eq!(
+            card["questions"][0]["question"],
+            "Finished\n\nArchived there too: Codex\n• c\n\nIn Agent HUD only: Claude Code\n• a\n• b"
+        );
+        assert_eq!(card["archive"]["sessions"].as_array().unwrap().len(), 3);
         assert_eq!(card["hudOnly"], true, "shown while answers here are off");
         let many = vec![json!({"source":"claude","id":"a","title":"x".repeat(500)}); 200];
         let card = super::card(("claude", "s"), &many, "", 0);
         let question = card["questions"][0]["question"].as_str().unwrap();
-        assert_eq!(question.lines().count(), NAMED + 1);
+        assert_eq!(question.lines().count(), NAMED + 2);
         assert!(question.len() < 2_000, "it fits a phone's record");
     }
 }

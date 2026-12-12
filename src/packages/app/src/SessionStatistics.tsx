@@ -15,6 +15,7 @@ import type {
   Snapshot,
 } from "@agent-hud/protocol";
 import { ArchivedList } from "./sessions/ArchivedList";
+import { useArchiveLabel } from "./sessions/archive-words";
 import { ArchiveNotice } from "./sessions/ArchiveNotice";
 import { SessionAside } from "./sessions/SessionAside";
 import { NoSessionPicked, SessionBackBar } from "./sessions/SessionBackBar";
@@ -87,7 +88,13 @@ export default function SessionStatistics({
   const revision =
     snapshot.sessionsRevision ?? (snapshot.mode === "demo" ? now : 0);
   const list = useSessions(listQuery, revision, active, action);
-  const archive = useArchive(snapshot.archived?.revision, active, action);
+  // A client that started or quit since may archive along now, or no more.
+  const archive = useArchive(
+    `${snapshot.archived?.revision}:${revision}`,
+    active,
+    action,
+  );
+  const archiveLabel = useArchiveLabel(archive, snapshot.providers);
   const filtered = list.page?.items ?? [];
   const observed =
     snapshot.sessions.find((session) => session.id === selectedId) ??
@@ -211,6 +218,7 @@ export default function SessionStatistics({
           }
           onSelect={(id) => show(id)}
           onArchive={(session) => void archive.archive(session, session.title)}
+          archiveLabel={archiveLabel}
           theme={theme}
           selectedId={split ? selectedId : null}
           narrow={listRows > 0 && listRows < 500}

@@ -7,6 +7,7 @@ import type { Measure } from "./TurnBarsChart";
 import { KindsCard, ModelsCard } from "./BreakdownCards";
 import { DetailFigures } from "./SessionDetailFigures";
 import { DetailHeader } from "./SessionDetailHeader";
+import { useArchiveLabel } from "./archive-words";
 import { SessionTranscript } from "./SessionTranscript";
 import { TurnChartCard } from "./TurnChartCard";
 import { TurnPanel } from "./TurnPanel";
@@ -80,11 +81,17 @@ export function InlineDetail({
   // One model says nothing the figures do not (Open shows the card from two).
   const models = (detail?.models?.length ?? 0) > 1;
   const archived = archive?.isArchived(session) ?? false;
+  const archiveLabel = useArchiveLabel(
+    archive ?? { along: () => undefined },
+    snapshot.providers,
+  );
   // A sub-agent goes with its session, and a Project's thread is the app's.
   const putAway =
     archive && !session.parentId && !session.desktopProject
       ? {
-          label: archived ? t("Restore [session]") : t("Archive"),
+          label: archived
+            ? t("Restore [session]")
+            : archiveLabel(session.source),
           act: () =>
             void (archived
               ? archive.restore(session)

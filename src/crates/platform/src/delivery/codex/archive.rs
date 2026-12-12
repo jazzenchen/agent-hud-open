@@ -15,7 +15,8 @@ pub(super) fn pass(
     let waiting = threads
         .iter()
         .map(|thread| match valid_uuid(thread) {
-            true => Passed::Later,
+            true if free(thread) => Passed::Later,
+            true => Passed::InUse,
             false => Passed::Refused,
         })
         .collect::<Vec<_>>();
@@ -85,7 +86,7 @@ fn ask(server: &mut process::StdioServer, data: &Path, thread: &str, archived: b
 /// as `there` (archived) now.
 fn refusal(reason: &str, archived: bool, there: bool) -> Passed {
     if reason.contains("active writer") {
-        Passed::Later
+        Passed::InUse
     } else if archived == there {
         // Codex finds no thread to move: it is where it should be.
         Passed::Done
@@ -101,7 +102,7 @@ mod tests {
     #[test]
     fn codex_refusals_read_as_what_to_do_next() {
         let held = "thread 01a already has an active writer";
-        assert_eq!(refusal(held, true, false), Passed::Later);
+        assert_eq!(refusal(held, true, false), Passed::InUse);
         let missing = "no rollout found for thread id 01a";
         assert_eq!(refusal(missing, true, true), Passed::Done);
         assert_eq!(refusal(missing, true, false), Passed::Refused);

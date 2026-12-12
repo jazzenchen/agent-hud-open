@@ -4,14 +4,14 @@ import type { ArchiveProposal, RequestDecision } from "@agent-hud/protocol";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { listSeparator } from "@agent-hud/ui/format";
 import { HUDArtwork } from "../HUDArtwork";
-import { clientDisplayName } from "../IslandNews";
+import { goesAlong } from "../archive-along";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertFill, onAlertFill, permissionColors } from "../tokens";
 import { CardButton } from "./CardButton";
 
 /** Most the list grows to before it scrolls, in pixels. */
-const LIST_MAX_HEIGHT = 216;
+const LIST_MAX_HEIGHT = 264;
 
 const keyOf = (session: { source: string; id: string }) =>
   `${session.source}/${session.id}`;
@@ -20,8 +20,12 @@ const keyOf = (session: { source: string; id: string }) =>
 const folderOf = (cwd: string | null) =>
   cwd?.split(/[\\/]/).filter(Boolean).pop() ?? null;
 
+type Proposed = ArchiveProposal["sessions"][number];
+
 /** Sessions an agent proposes to archive: its reason, the whole list with
- * every one picked, and one confirmation for those still picked. */
+ * every one picked, and one confirmation for those still picked. Those whose
+ * own client archives them too stand apart from those archived in Agent HUD
+ * alone, each kind under the names of its agents. */
 export function PermissionArchiveCard({
   title,
   proposal,
@@ -49,13 +53,25 @@ export function PermissionArchiveCard({
   const ground = useGround(light);
   const controls = permissionColors(ground);
   const signal = alertFill("warning", ground);
-  const hereOnly = [
-    ...new Set(
-      picked
-        .filter((session) => !session.passes)
-        .map((session) => clientDisplayName(session.source)),
-    ),
-  ];
+  const groups = [
+    {
+      heading: (clients: string) =>
+        t("Archived there too: {{clients}}", { clients }),
+      sessions: sessions.filter((session) => goesAlong(session.along)),
+    },
+    {
+      heading: (clients: string) =>
+        t("In Agent HUD only: {{clients}}", { clients }),
+      sessions: sessions.filter((session) => !goesAlong(session.along)),
+    },
+  ].filter((group) => group.sessions.length > 0);
+  // What keeps a client that archives along from doing it at once.
+  const later = ({ along }: Proposed) =>
+    along === "whenFree"
+      ? t("in use, archived later")
+      : along === "whenRunning"
+        ? t("not running, archived later")
+        : null;
   const toggle = (key: string) =>
     setLeftOut((previous) => {
       const next = new Set(previous);
@@ -93,99 +109,130 @@ export function PermissionArchiveCard({
         role="group"
         aria-label={t("Sessions to archive")}
         style={{
-          ...cardColumn(0),
+          ...cardColumn(8),
           maxHeight: LIST_MAX_HEIGHT,
           overflowY: "auto",
-          borderRadius: 6,
-          background: light ? "rgba(0,0,0,0.045)" : "rgba(255,255,255,0.055)",
         }}
       >
-        {sessions.map((session) => {
-          const key = keyOf(session);
-          const chosen = !leftOut.has(key);
-          const folder = folderOf(session.cwd);
-          return (
-            <button
-              key={key}
-              type="button"
-              role="checkbox"
-              aria-checked={chosen}
-              disabled={disabled}
-              onClick={() => toggle(key)}
+        {groups.map((group) => (
+          <div
+            key={group.heading("")}
+            style={{ ...cardColumn(4), flexShrink: 0 }}
+          >
+            <div
               style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 7,
-                width: "100%",
-                minHeight: 26,
-                flexShrink: 0,
-                padding: "4px 8px",
-                border: 0,
-                background: "transparent",
-                color: "inherit",
-                textAlign: "left",
-                fontFamily: "inherit",
+                padding: "0 2px",
                 fontSize: 11,
-                cursor: disabled ? "default" : "pointer",
-                opacity: chosen ? 1 : 0.5,
-                transition: "opacity 140ms ease",
+                fontWeight: 500,
+                lineHeight: 1.4,
+                color: ink(0.72),
               }}
             >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 3,
-                  border: `1.2px solid ${chosen ? signal : ink(0.28)}`,
-                  background: chosen ? signal : "transparent",
-                  display: "inline-grid",
-                  placeItems: "center",
-                  flexShrink: 0,
-                }}
-              >
-                {chosen && (
-                  <Check size={7} strokeWidth={3} color={onAlertFill(ground)} />
-                )}
-              </span>
-              <HUDArtwork source={session.source} size={12} light={light} />
-              <span
-                style={{
-                  flex: "0 1 auto",
-                  minWidth: 40,
-                  color: ink(0.92),
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {session.title || t("Untitled session")}
-              </span>
-              {folder && (
-                <span
-                  style={{
-                    flex: "1 100 0",
-                    minWidth: 0,
-                    color: ink(0.45),
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {folder}
-                </span>
+              {group.heading(
+                [...new Set(group.sessions.map(({ agent }) => agent))].join(
+                  listSeparator(language),
+                ),
               )}
-            </button>
-          );
-        })}
+            </div>
+            <div
+              style={{
+                ...cardColumn(0),
+                borderRadius: 6,
+                background: light
+                  ? "rgba(0,0,0,0.045)"
+                  : "rgba(255,255,255,0.055)",
+              }}
+            >
+              {group.sessions.map((session) => {
+                const key = keyOf(session);
+                const chosen = !leftOut.has(key);
+                const folder = folderOf(session.cwd);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={chosen}
+                    disabled={disabled}
+                    onClick={() => toggle(key)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 7,
+                      width: "100%",
+                      minHeight: 26,
+                      flexShrink: 0,
+                      padding: "4px 8px",
+                      border: 0,
+                      background: "transparent",
+                      color: "inherit",
+                      textAlign: "left",
+                      fontFamily: "inherit",
+                      fontSize: 11,
+                      cursor: disabled ? "default" : "pointer",
+                      opacity: chosen ? 1 : 0.5,
+                      transition: "opacity 140ms ease",
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: 3,
+                        border: `1.2px solid ${chosen ? signal : ink(0.28)}`,
+                        background: chosen ? signal : "transparent",
+                        display: "inline-grid",
+                        placeItems: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {chosen && (
+                        <Check
+                          size={7}
+                          strokeWidth={3}
+                          color={onAlertFill(ground)}
+                        />
+                      )}
+                    </span>
+                    <HUDArtwork
+                      source={session.source}
+                      size={12}
+                      light={light}
+                    />
+                    <span
+                      style={{
+                        flex: "0 1 auto",
+                        minWidth: 40,
+                        color: ink(0.92),
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {session.title || t("Untitled session")}
+                    </span>
+                    {(later(session) ?? folder) && (
+                      <span
+                        style={{
+                          flex: "1 100 0",
+                          minWidth: 0,
+                          color: ink(0.45),
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {later(session) ?? folder}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
-      {hereOnly.length > 0 && (
-        <div style={{ fontSize: 10, lineHeight: 1.4, color: ink(0.5) }}>
-          {t("In Agent HUD only: {{clients}}", {
-            clients: hereOnly.join(listSeparator(language)),
-          })}
-        </div>
-      )}
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ flex: 1 }} />
         <CardButton

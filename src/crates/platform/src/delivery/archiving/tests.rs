@@ -33,7 +33,9 @@ fn only_clients_with_a_documented_way_are_told() {
         Provider::DeepSeek,
         Provider::Kimi,
     ] {
-        assert!(!clients.archives(provider), "{provider:?}");
+        let along = clients.along(provider);
+        assert!(!along.told(), "{provider:?}");
+        assert_eq!(along == Along::NeedsPlugin, provider == Provider::DeepSeek);
         assert_eq!(
             clients.pass_archived(provider, &["a".into()], true),
             [Passed::Refused]
@@ -46,16 +48,16 @@ fn kimi_is_told_over_kap_and_waits_while_it_does_not_run() {
     let fixture = StartFixture::new();
     let home = fixture.root.join("kimi-code");
     let off = clients(&fixture).with_kap(Some(KapDriver::at(&home, Access::with_route(None))));
-    assert!(!off.archives(Provider::Kimi), "its route is turned off");
+    assert_eq!(off.along(Provider::Kimi), Along::No, "its route is off");
     let clients = clients(&fixture).with_kap(Some(KapDriver::at(&home, ON)));
     let sessions = [
         "kimi:session_1:main".to_owned(),
         "kimi:session_2:main".into(),
     ];
-    assert!(clients.archives(Provider::Kimi));
+    assert_eq!(clients.along(Provider::Kimi), Along::WhenRunning);
     assert_eq!(
         clients.pass_archived(Provider::Kimi, &sessions, true),
-        [Passed::Later, Passed::Later]
+        [Passed::NotRunning, Passed::NotRunning]
     );
     let server = StandIn::start(&home, "kimi-code-desktop", |request| {
         if request.path.contains("session_2") {
@@ -115,16 +117,18 @@ fn harness_is_told_through_the_plugin_in_a_running_host() {
     crate::os::private_directory(&channel).unwrap();
     crate::os::private_directory(&channel.join("hosts")).unwrap();
     let clients = clients(&fixture).with_deepseek_channel(Some(channel.clone()));
-    assert!(clients.archives(Provider::DeepSeek));
+    let along = || clients.along(Provider::DeepSeek);
+    assert_eq!(along(), Along::WhenRunning);
     let sessions = [
         "deepseek:session-a".to_owned(),
         "deepseek:session-busy".into(),
         "deepseek:session-gone".into(),
     ];
     let tell = || clients.pass_archived(Provider::DeepSeek, &sessions, true);
-    assert_eq!(tell(), [Passed::Later; 3], "no host runs");
+    assert_eq!(tell(), [Passed::NotRunning; 3], "no host runs");
     checks_in(&channel, 6);
-    assert_eq!(tell(), [Passed::Later; 3], "its plugin cannot yet");
+    assert_eq!(tell(), [Passed::NotRunning; 3], "its plugin cannot yet");
+    assert_eq!(along(), Along::WhenRunning);
     harness(channel.clone(), |request| {
         assert_eq!(request["archived"], true);
         match request["sessionId"].as_str().unwrap() {
@@ -133,7 +137,8 @@ fn harness_is_told_through_the_plugin_in_a_running_host() {
             _ => json!({"takenAt":1,"refused":"unknown"}),
         }
     });
-    assert_eq!(tell(), [Passed::Done, Passed::Later, Passed::Refused]);
+    assert_eq!(along(), Along::Yes);
+    assert_eq!(tell(), [Passed::Done, Passed::InUse, Passed::Refused]);
     let left = fs::read_dir(channel.join("archives/77"));
     assert_eq!(left.map_or(0, Iterator::count), 0, "no request is left");
 }

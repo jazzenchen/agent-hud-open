@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ArchivedSession,
   ArchivedSessions,
+  ArchivingClient,
   NativeMethod,
   SessionKey,
 } from "@agent-hud/protocol";
@@ -23,16 +24,14 @@ const message = (error: unknown) =>
 export const sameSession = (a: SessionKey, b: SessionKey) =>
   a.source === b.source && a.id === b.id;
 
-/** The sessions archived in Agent HUD, read again as they change
- * (`revision`, the snapshot's), and archiving and restoring one. */
-export function useArchive(
-  revision: number | undefined,
-  active: boolean,
-  action: Action,
-) {
+/** The sessions archived in Agent HUD and which clients archive along, read
+ * again as they change (`revision`, the snapshot's), and archiving and
+ * restoring one. */
+export function useArchive(revision: string, active: boolean, action: Action) {
   const actionRef = useRef(action);
   actionRef.current = action;
   const [sessions, setSessions] = useState<ArchivedSession[] | null>(null);
+  const [agents, setAgents] = useState<ArchivingClient[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<ArchiveNote | null>(null);
   const [restoring, setRestoring] = useState<SessionKey[]>([]);
@@ -42,8 +41,10 @@ export function useArchive(
     void actionRef.current("archive", { action: "list" }).then(
       (value) => {
         if (stale) return;
-        const next = (value as ArchivedSessions).sessions;
+        const { sessions: next, agents: clients = [] } =
+          value as ArchivedSessions;
         setSessions(next);
+        setAgents(clients);
         setError(null);
         // The line follows its session: its client may have archived it
         // since, and a restored one has nothing left to say.
@@ -105,6 +106,11 @@ export function useArchive(
   const dismiss = useCallback(() => setNote(null), []);
   return {
     sessions,
+    /** Every client, and whether it archives its sessions along. */
+    agents,
+    /** Whether `source`'s client does; undefined until the computer said. */
+    along: (source: string) =>
+      agents.find((client) => client.agent === source)?.along,
     error,
     note,
     dismiss,

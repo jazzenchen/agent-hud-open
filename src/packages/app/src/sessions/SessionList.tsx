@@ -53,6 +53,7 @@ export function SessionList({
   onFlip,
   onSelect,
   onArchive,
+  archiveLabel,
   theme,
   selectedId = null,
   narrow = false,
@@ -70,6 +71,8 @@ export function SessionList({
   onSelect: (id: string) => void;
   /** Archives a session from its row. */
   onArchive: (session: Session) => void;
+  /** What archiving it will do, before it is done (`useArchiveLabel`). */
+  archiveLabel: (source: string) => string;
   theme: Theme;
   /** The session shown beside the list, marked in it. */
   selectedId?: string | null;
@@ -116,6 +119,7 @@ export function SessionList({
             theme={theme}
             onSelect={() => onSelect(session.id)}
             onArchive={() => onArchive(session)}
+            archiveLabel={archiveLabel(session.source)}
             arrived={arrived}
           />
         ))

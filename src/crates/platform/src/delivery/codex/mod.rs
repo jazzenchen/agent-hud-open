@@ -117,7 +117,9 @@ impl CodexTransport for NativeCodexTransport {
         )
     }
     fn archives(&self) -> bool {
-        self.queue.is_some()
+        self.queue
+            .as_ref()
+            .is_some_and(|route| !route.programs().is_empty())
     }
     fn archive(
         &self,
