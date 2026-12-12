@@ -166,6 +166,17 @@ pub fn from_log(agent: &str, client: Option<&str>, plugin: Option<&str>) -> Surf
     }
 }
 
+/// The surface a session itself runs in, whoever typed its prompts: the
+/// client its log names now (`client`); where the log names none, the caller
+/// of its latest hook (`hook`) when that tells a category, else the client's
+/// one interface. A message Agent HUD sends to the session goes in there.
+pub fn of_session(agent: &str, client: Option<&str>, hook: Option<&Surface>) -> Surface {
+    match hook.filter(|hook| hook.category != Category::Others) {
+        Some(hook) if client.is_none_or(str::is_empty) => hook.clone(),
+        _ => from_log(agent, client, None),
+    }
+}
+
 #[cfg(test)]
 #[path = "surfaces_tests.rs"]
 mod tests;

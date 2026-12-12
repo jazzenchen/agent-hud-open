@@ -157,6 +157,7 @@ fn the_demo_reads_through_the_real_parsers() {
     let s1 = rows.iter().find(|row| row["id"] == "s1").unwrap();
     assert_eq!(s1["origins"]["init"], "desktop:claude", "{}", s1["origins"]);
     assert_eq!(s1["origins"]["latest"], "desktop:claude");
+    assert_eq!(s1["surface"], "desktop:claude");
 
     // The statistics' top sessions name sessions: the hidden year of
     // tokens is named as work, never after the home folder or a client.

@@ -1060,14 +1060,17 @@ fn devin_sessions_take_their_client_from_the_hooks_and_count_once() {
         desktop["origins"],
         json!({"init":"desktop:devin","latest":"desktop:devin"})
     );
+    assert_eq!(desktop["surface"], "desktop:devin");
     assert_eq!(desktop["tokens"], 120);
     let cli = listed("c1");
     assert_eq!(cli["client"], "Devin CLI");
     assert_eq!(cli["origins"]["latest"], "cli:iterm");
+    assert_eq!(cli["surface"], "cli:iterm");
     // With hooks off nothing tells the two apart: the agent's own name.
     let unknown = listed("q1");
     assert!(unknown["client"].is_null(), "{unknown}");
     assert_eq!(unknown["origins"]["latest"], "others:devin");
+    assert_eq!(unknown["surface"], "others:devin");
 }
 
 /// A client that touches its database without adding to it leaves its

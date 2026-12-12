@@ -71,6 +71,10 @@ impl Presentation<'_> {
             .hooks
             .reports(&source, session["id"].as_str().unwrap_or(""));
         session["origins"] = surfaces::resolve(&source, prompts, client, &reports).json();
+        // Where the session itself runs, which stays as its prompts come
+        // from elsewhere.
+        let hook = reports.hook.as_ref().map(|report| &report.surface);
+        session["surface"] = json!(surfaces::of_session(&source, client, hook).tag());
         // A client the log does not name, its latest hook may: Devin CLI or
         // Devin Desktop, which share one session store.
         if session["client"].is_null() {
