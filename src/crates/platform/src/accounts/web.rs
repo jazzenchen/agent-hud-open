@@ -224,4 +224,27 @@ mod tests {
         assert!(save(&ctx, "qoder", &broken).is_err());
         assert!(status(&ctx, agents::account_provider("claude").unwrap()).is_none());
     }
+
+    #[test]
+    fn teleagent_and_doubao_keep_and_remove_web_sessions() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = context(&dir.path().join("td"));
+        for (provider, host) in [
+            ("teleagent", "agent.teleai.com.cn"),
+            ("doubao", "www.doubao.com"),
+        ] {
+            assert!(read(&ctx, provider, host).is_none());
+            save(&ctx, provider, &session(host)).unwrap();
+            assert_eq!(read(&ctx, provider, host), Some(session(host)));
+            let st = status(&ctx, agents::account_provider(provider).unwrap()).unwrap();
+            assert_eq!(st["sites"][0]["host"], host);
+            assert_eq!(st["sites"][0]["signedIn"], true);
+            assert!(
+                !st.to_string().contains("sid=1"),
+                "status must not leak cookies"
+            );
+            remove(&ctx, provider, host).unwrap();
+            assert!(read(&ctx, provider, host).is_none());
+        }
+    }
 }

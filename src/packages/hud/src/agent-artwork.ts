@@ -37,6 +37,7 @@ export const ORIGINAL_ARTWORK_FILES = {
   TRAE: "trae",
   "TRAE CN": "trae",
   TeleAgent: "teleagent",
+  豆包: "doubao",
 } as const;
 type OriginalVendor = keyof typeof ORIGINAL_ARTWORK_FILES;
 const vendors: Readonly<Record<string, OriginalVendor>> = {
@@ -74,6 +75,7 @@ const vendors: Readonly<Record<string, OriginalVendor>> = {
   trae: "TRAE",
   "trae-cn": "TRAE CN",
   teleagent: "TeleAgent",
+  doubao: "豆包",
 };
 const templates: ReadonlySet<OriginalVendor> = new Set([
   "Grok",
@@ -108,6 +110,7 @@ const aliases: Readonly<Record<string, string>> = {
   "opencode-dark": "opencode",
   qoderwork: "qoder-work",
   "qoder-dark": "qoder",
+  豆包: "doubao",
 };
 export function agentArtworkKey(source: string): string {
   const key = normalize(source);

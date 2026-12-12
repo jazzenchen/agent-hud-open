@@ -2,9 +2,9 @@
 use crate::hooks::{Hooks, Observer};
 use crate::{acp::Acp, Channel, Discovery, PerOs, Replies, Source};
 use crate::{
-    antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, droid, glm,
-    goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen, trae,
-    zcode,
+    antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, doubao, droid,
+    glm, goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen,
+    teleagent, trae, zcode,
 };
 
 /// What Agent HUD knows about one client. Each behaviour the contract names
@@ -77,6 +77,7 @@ pub static ALL: &[&Agent] = &[
     &opencode::KILO,
     &opencode::MIMO_CODE,
     &opencode::TELEAGENT,
+    &doubao::AGENT,
     &pi::OH_MY_PI,
     &droid::AGENT,
     &cline::CLINE,
@@ -118,6 +119,8 @@ pub static ACCOUNTS: &[&crate::account::Provider] = &[
     &crate::buddy::account::CODEBUDDY_CN,
     &trae::account::TRAE,
     &trae::account::TRAE_CN,
+    &teleagent::account::PROVIDER,
+    &doubao::account::PROVIDER,
 ];
 
 /// Where a session of `source` opens, as its agent says (`Discovery::session_target`):

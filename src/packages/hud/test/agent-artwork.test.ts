@@ -37,3 +37,18 @@ test("separate domestic providers keep distinct keys while sharing brand artwork
   assert.equal(agentArtwork("codebuddy-cn")?.file, "codebuddy");
   assert.equal(agentArtwork("minimax-code")?.file, "minimax");
 });
+
+test("TeleAgent and Doubao keep their colored marks", () => {
+  assert.equal(agentVendorName("teleagent"), "TeleAgent");
+  const teleagent = agentArtwork("teleagent");
+  assert.equal(teleagent?.file, "teleagent");
+  assert.equal(teleagent?.template, false);
+  assert.equal(teleagent?.tint, null);
+
+  assert.equal(agentVendorName("doubao"), "豆包");
+  const doubao = agentArtwork("doubao");
+  assert.equal(doubao?.file, "doubao");
+  assert.equal(doubao?.template, false);
+  assert.equal(doubao?.tint, null);
+  assert.equal(agentArtwork("豆包")?.file, "doubao");
+});

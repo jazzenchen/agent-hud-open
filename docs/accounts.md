@@ -30,6 +30,8 @@ The implementation follows the original Swift account readers:
 | TRAE, TRAE CN | Separate providers (`trae`, `trae-cn`). Each reads its own `User/globalStorage/storage.json` (`iCubeAuthInfo`, plain or `ByteCrypto` AES-128-CBC) in read-only mode without ever calling `ExchangeToken`; else a sign-in on `www.trae.ai` (`trae`) or `www.trae.cn` (`trae-cn`) in Agent HUD's window | Local sign-ins ask `POST /trae/api/v{1,2}/pay/ide_user_ent_usage` (falling back to `user_current_entitlement_list`) on the account's region host (`growsg-normal.trae.ai` / `ug-normal.trae.ai`, `us.trae.ai`, `myvu.trae.ai`, or `api.trae.cn`), enriched by `ide_user_pay_status`; web sign-ins trade the session via `GetUserToken` and ask `user_current_entitlement_list` |
 | ZCode        | Read-only `~/.zcode/v2/credentials.json` (`ZCODE_DATA_BASE_DIR` or `setting.json` `dataBaseDir`), decrypting `enc:v1:` AES-256-GCM credentials (`zcodejwttoken` and `oauth:*:user_info`) in memory | `GET https://zcode.z.ai/api/v1/zcode-plan/billing/balance?app_version=<version>` (reading the installed `ZCode.app` bundle version on macOS so newer plans and team subscriptions resolve properly): remaining credits and cycle quota |
 | MiniMax Code | Separate provider (`minimax-code`, distinct from the API-key `minimax` Coding Plan). Read-only `~/.minimax/auth/<env>/<region>/mcode-public/auth.json` and `auth-state.json` (`MINIMAX_DATA_DIR` / `MAVIS_DATA_DIR`), never calling `/oauth2/token` | `GET /backend/account/token_plan/remains_percent` on `api.minimaxi.com` (or `api.minimax.io` for global sign-ins), the endpoint MiniMax Code's own usage panel reads: the plan's 5-hour and weekly windows, parsed as the `minimax` reader's `model_remains` (a window MiniMax does not limit, status 3, gets no row). Then `GET /v1/api/user/info`, `POST /matrix/api/v1/user/get_user_extra_info`, and `POST /matrix/api/v1/commerce/get_membership_info` on `agent.minimax.cn` (or `agent.minimax.io`): name, plan tier and credit balance. Once the windows are read these three only add to them, and any that fails is left out; without a plan, they are the reading |
+| TeleAgent    | A sign-in on `agent.teleai.com.cn/meter/teleagent/user/portal/star-bill` in Agent HUD's own window (`WebSignIn`, sending the `operationToken` cookie as `X-Token`); never reads TeleAgent's encrypted desktop token or keychain items | `GET /meter/super-agent/user/portal/companyStore/userCenter` for remaining points and activity grants, enriched by `/user/portal/usage/stats/overview` (7-day daily pace) and `/user/portal/usage/stats/record` (90-day daily points history) |
+| Doubao       | A sign-in on `www.doubao.com` in Agent HUD's own window (`WebSignIn`); never reads Doubao's desktop cookies, `Local State` or keychain items | `POST /alice/commerce/sale/subscription/quota/summary/` and `POST /alice/commerce/sale/subscription/activity_reward_quota/` for personal subscription windows and activity gift pool, enriched by `POST /alice/commerce/usage/timeline/` for recent usage rows |
 
 Each provider states its own facts in its folder under `src/crates/agents/src/`
 (`agents::account::Provider`, listed in `agents::ACCOUNTS`): how it is read,
@@ -107,7 +109,8 @@ keeps the last reading and respects the server's retry delay.
 ## Web sign-in
 
 Some quotas are shown only on the vendor's own site: Qoder's model credits,
-WorkBuddy's credits and TRAE's usage. A provider states where the user may sign in for one
+WorkBuddy's credits, TRAE's usage, TeleAgent's points (`agent.teleai.com.cn`)
+and Doubao's quotas (`www.doubao.com`). A provider states where the user may sign in for one
 (`agents::account::WebSignIn`: each site's host, name and page). Nothing about
 it starts by itself:
 

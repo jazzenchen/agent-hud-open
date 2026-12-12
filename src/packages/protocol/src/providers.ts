@@ -1,6 +1,8 @@
 // Agents, their signed-in accounts and their balances.
 import type { EngineChoice } from "./brand-rows.ts";
 import type { QuotaPace, QuotaReadingLevel } from "./settings.ts";
+import type { PointsDetail, UsageDetail } from "./points-detail.ts";
+export type { PointsDetail, UsageDetail };
 
 export interface Provider {
   id: string;
@@ -261,6 +263,8 @@ export interface Account {
   warning?: string | null;
   /** From Core: what the client said otherwise. */
   notice?: string | null;
+  /** Usage rows the agent's own service reported, when it has no local token ledger. */
+  usageDetail?: UsageDetail | null;
   /** The clients whose sign-in read this account, by client id: more than
    * one when one account is signed in to in several and shown once. */
   readBy?: string[];
@@ -308,6 +312,7 @@ export interface BillingAccount {
   currency: string;
   planCredits?: number | null;
   rewardCredits?: number | null;
+  pointsDetail?: PointsDetail | null;
   resetAt?: string | null;
   notice: string | null;
   /** From Core (Open's AlertPolicy.balanceLevel): critical at or below zero or while the service refuses the balance, warning at or below its currency's line. */

@@ -16,6 +16,7 @@ import { dimensionsLabel, freshKinds, themeFor } from "./statistics/StatsTheme";
 import { useStatisticsEnd } from "./statistics/use-statistics-end";
 import { useProviderHighlight } from "./statistics/use-provider-highlight";
 import { quotaRows } from "./statistics/dashboard/QuotaRows";
+import { listedAgents } from "./statistics/listed-agents";
 import { TokenUsage } from "./statistics/TokenUsage";
 import { AgentCards } from "./statistics/AgentCards";
 import { FilterBar } from "./statistics/dashboard/FilterBar";
@@ -23,6 +24,7 @@ import { Figures, spanDays } from "./statistics/dashboard/Figures";
 import { ActivityCard } from "./statistics/dashboard/ActivityCard";
 import { AgentBreakdown } from "./statistics/dashboard/AgentBreakdown";
 import { PlanList } from "./statistics/dashboard/PlanList";
+import { subscriptionTiles } from "./statistics/dashboard/subscription-tiles";
 import { rangeText } from "./statistics/dashboard/range-text";
 import { usePendingLook } from "./statistics/dashboard/pending";
 import { pageStyle } from "./statistics/dashboard/Panel";
@@ -117,13 +119,7 @@ export default function Statistics({
       ),
     [quota, quotaDays.first, quotaDays.count, providers],
   );
-  const agents = useMemo(
-    () =>
-      (year?.providers ?? [])
-        .filter((provider) => provider.selectedTokens > 0)
-        .map((provider) => ({ id: provider.id, name: provider.name })),
-    [year],
-  );
+  const agents = useMemo(() => listedAgents(year, snapshot), [year, snapshot]);
   const names = useMemo(
     () =>
       new Map(
@@ -157,6 +153,14 @@ export default function Statistics({
     (account) =>
       !providers ||
       providers.some((id) => vendorKey(id) === vendorKey(account.vendor)),
+  );
+  const subscriptions = subscriptionTiles(
+    snapshot.accounts ?? [],
+    snapshot.quotas ?? [],
+    names,
+    plans,
+    billing,
+    providers,
   );
   return (
     <section
@@ -247,6 +251,7 @@ export default function Statistics({
           data={plans}
           agents={providers}
           balances={billing}
+          subscriptions={subscriptions}
           names={names}
           range={
             data && {
@@ -277,9 +282,12 @@ export default function Statistics({
             light={light}
             highlightedVendor={highlightedVendor}
             billing={snapshot.billing}
+            accounts={snapshot.accounts}
             quota={{ rows, live }}
             names={names}
             pending={pending}
+            dayFirst={quotaDays.first}
+            dayCount={quotaDays.count}
           />
         </div>
       </div>

@@ -1,8 +1,14 @@
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
-import { listCost, listPrice, moneyShort } from "@agent-hud/ui/format";
+import {
+  listCost,
+  listPrice,
+  moneyShort,
+  quotaPercentLabel,
+} from "@agent-hud/ui/format";
 import type { BillingAccount, PlanValueResponse } from "@agent-hud/protocol";
 import { vendorKey } from "@agent-hud/hud/model";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { shareAmount, type SubscriptionTile } from "./subscription-tiles";
 import { number, row, truncate, type StatsTheme } from "../StatsTheme";
 import { adviceText } from "../plan-value-text";
 import { Panel } from "./Panel";
@@ -16,6 +22,7 @@ export function PlanList({
   data,
   agents,
   balances,
+  subscriptions = [],
   names,
   range,
   highlighted,
@@ -27,6 +34,8 @@ export function PlanList({
   agents: string[] | null;
   /** API balances, beside the plans as what is left to spend. */
   balances: BillingAccount[];
+  /** Signed-in subscriptions not listed in the catalog price table (e.g. Doubao). */
+  subscriptions?: SubscriptionTile[];
   /** Agents' names by id, for the balances. */
   names: Map<string, string>;
   /** The page's range: each agent's worth in it at API prices, its days,
@@ -40,7 +49,7 @@ export function PlanList({
   light: boolean;
 }) {
   const t = useT();
-  const { language } = useFormat();
+  const { language, quotaDisplay = "consumed" } = useFormat();
   const tile = {
     display: "grid",
     alignContent: "start",
@@ -66,11 +75,14 @@ export function PlanList({
         },
       )}
     >
-      {data && !accounts.length && !balances.length && (
-        <span style={{ fontSize: 12, color: theme.secondary }}>
-          {t("No signed-in plan for this agent")}
-        </span>
-      )}
+      {data &&
+        !accounts.length &&
+        !balances.length &&
+        !subscriptions.length && (
+          <span style={{ fontSize: 12, color: theme.secondary }}>
+            {t("No signed-in plan for this agent")}
+          </span>
+        )}
       <div
         style={{
           display: "grid",
@@ -177,6 +189,72 @@ export function PlanList({
             </div>
           );
         })}
+        {subscriptions.map((subscription) => {
+          const pooled = subscription.windows.find(
+            (window) => window.used != null && window.capacity != null,
+          );
+          const headline =
+            pooled?.used != null && pooled.capacity != null
+              ? shareAmount(
+                  pooled.used,
+                  pooled.capacity,
+                  quotaDisplay,
+                  language,
+                )
+              : (subscription.plan ?? "—");
+          const detail = subscription.windows
+            .map((window) => {
+              const label = window.shortLabel || window.name;
+              return `${label} ${quotaPercentLabel(window.usedPercent, quotaDisplay)}`;
+            })
+            .join(" · ");
+          return (
+            <div
+              key={subscription.vendor}
+              id={`plan-${vendorKey(subscription.vendor)}`}
+              className="stats-reveal"
+              style={{
+                ...tile,
+                boxShadow:
+                  highlighted === vendorKey(subscription.vendor)
+                    ? `0 0 0 2px ${theme.secondary}`
+                    : "none",
+              }}
+            >
+              <div style={{ ...row, justifyContent: "space-between", gap: 10 }}>
+                <span style={{ ...row, gap: 7, minWidth: 0 }}>
+                  <HUDLogo
+                    source={subscription.vendor}
+                    size={15}
+                    light={light}
+                  />
+                  <span style={{ fontSize: 13, fontWeight: 600, flex: "none" }}>
+                    {subscription.name}
+                  </span>
+                  {subscription.plan && (
+                    <span
+                      style={{
+                        ...truncate,
+                        fontSize: 11,
+                        color: theme.secondary,
+                      }}
+                    >
+                      {subscription.plan}
+                    </span>
+                  )}
+                </span>
+                <span style={{ ...number, fontSize: 17, fontWeight: 600 }}>
+                  {headline}
+                </span>
+              </div>
+              {detail && (
+                <span style={{ fontSize: 11, color: theme.secondary }}>
+                  {detail}
+                </span>
+              )}
+            </div>
+          );
+        })}
         {balances.map((balance) => (
           <div
             key={balance.id}
@@ -214,7 +292,7 @@ export function PlanList({
           </div>
         ))}
       </div>
-      {data && (
+      {data && (accounts.length > 0 || balances.length > 0) && (
         <span style={{ fontSize: 10, color: theme.tertiary }}>
           {t(
             "Monthly list prices checked {{date}}. Calls through a relay or a coding plan are left out.",

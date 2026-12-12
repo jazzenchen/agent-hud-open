@@ -23,7 +23,8 @@ import { costHelp, costText } from "./cost-text";
 import { ModelList } from "./ModelList";
 import { Tween } from "./motion";
 import { Sparkline } from "./Sparkline";
-import { QuotaRows, type QuotaRow } from "./dashboard/QuotaRows";
+import { DailyPoints, DailyQuota } from "./CardDaily";
+import type { QuotaRow } from "./dashboard/QuotaRows";
 import { usePendingLook, type Pending } from "./dashboard/pending";
 import { moneyAmount } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
@@ -38,6 +39,8 @@ export const ProviderCard = memo(function ProviderCard({
   billing = [],
   quota,
   pending,
+  dayFirst,
+  dayCount,
 }: {
   provider: StatisticsProvider;
   total: number;
@@ -50,6 +53,9 @@ export const ProviderCard = memo(function ProviderCard({
   quota?: { rows: QuotaRow[]; live: Map<string, Quota> };
   /** The answers it waits for when a filter changes. */
   pending?: (Pending | null)[];
+  /** Date range on the statistics page, used to align daily points bar charts. */
+  dayFirst?: number;
+  dayCount?: number;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -257,30 +263,21 @@ export const ProviderCard = memo(function ProviderCard({
           total={provider.selectedTokens}
           theme={theme}
         />
-        {quota && quota.rows.length > 0 && (
-          <>
-            <div
-              style={{
-                background: theme.divider,
-                width: perRow === 1 ? 1 : "100%",
-                height: perRow === 1 ? "auto" : 1,
-              }}
-            />
-            <div style={{ display: "grid", gap: 4, minWidth: 0, flex: 1 }}>
-              <span style={{ fontSize: 11, color: theme.secondary }}>
-                {t("Quota by day")}
-              </span>
-              <QuotaRows
-                rows={quota.rows}
-                live={quota.live}
-                label={perRow >= 3 ? 64 : 84}
-                vendors={null}
-                theme={theme}
-                light={theme.light}
-              />
-            </div>
-          </>
-        )}
+        <DailyQuota
+          rows={quota?.rows ?? []}
+          live={quota?.live}
+          perRow={perRow}
+          theme={theme}
+          zh={language.startsWith("zh")}
+        />
+        <DailyPoints
+          billing={providerBilling}
+          dayFirst={dayFirst}
+          dayCount={dayCount}
+          perRow={perRow}
+          theme={theme}
+          zh={language.startsWith("zh")}
+        />
       </div>
     </Card>
   );

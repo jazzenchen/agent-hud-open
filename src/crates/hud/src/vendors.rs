@@ -29,6 +29,8 @@ pub struct Vendor<'a> {
     /// What an agent with no window and no balance shows instead: its last
     /// 24 hours at list prices, else their tokens (`recent_label`).
     pub usage: Option<String>,
+    /// Used only for TeleAgent's remaining-points bar so "show remaining" mode does not invert it twice.
+    pub points_share: bool,
     pub quotas: Vec<&'a Value>,
     pub sessions: Vec<&'a Value>,
 }
@@ -114,6 +116,22 @@ fn shortest<'a>(quotas: &[&'a Value], now_ms: i64) -> Option<(f64, &'a Value)> {
         .or_else(|| tightest(quotas, now_ms))
 }
 
+/// Reads TeleAgent's remaining points percentage when the agent has no regular quota windows.
+fn points_percent(snapshot: &Value, key: &str) -> Option<f64> {
+    list(snapshot, "billing")
+        .filter(|row| mark(row["vendor"].as_str().unwrap_or("")) == key)
+        .find_map(|row| {
+            row["pointsDetail"]["groups"]
+                .as_array()?
+                .iter()
+                .find_map(|group| {
+                    group["percent"]
+                        .as_f64()
+                        .filter(|percent| percent.is_finite() && *percent >= 0.0)
+                })
+        })
+}
+
 /// Every agent a resting HUD in `mode` shows without a list, one per mark; `mode` is
 /// "notch", "simple" or the bots' [`crate::presentation::QUEUE`].
 pub fn vendors<'a>(snapshot: &'a Value, mode: &str, now_ms: i64) -> Vec<Vendor<'a>> {
@@ -128,8 +146,11 @@ pub fn vendors<'a>(snapshot: &'a Value, mode: &str, now_ms: i64) -> Vec<Vendor<'
             let sessions: Vec<&Value> = list(snapshot, "sessions")
                 .filter(|s| mark(s["source"].as_str().unwrap_or("")) == key)
                 .collect();
-            let balance = quotas
+            let points_share = quotas
                 .is_empty()
+                .then(|| points_percent(snapshot, &key))
+                .flatten();
+            let balance = (quotas.is_empty() && points_share.is_none())
                 .then(|| {
                     list(snapshot, "billing")
                         .find(|b| mark(b["vendor"].as_str().unwrap_or("")) == key)
@@ -139,11 +160,12 @@ pub fn vendors<'a>(snapshot: &'a Value, mode: &str, now_ms: i64) -> Vec<Vendor<'
                 .then(|| deepseek_balances(snapshot, &Value::Null));
             Vendor {
                 name: vendor_name(&source),
-                used: tightest.map(|(used, _)| used),
+                used: tightest.map(|(used, _)| used).or(points_share),
                 held: held(&quotas, now_ms),
                 // An agent billed by balance alone takes its balance's level.
                 level: tightest
                     .and_then(|(_, q)| q["status"].as_str())
+                    .or(points_share.map(|_| "normal"))
                     .or_else(|| deepseek.as_ref().map(|(_, level)| *level))
                     .or_else(|| balance.and_then(|b| b["level"].as_str()))
                     .unwrap_or("stale"),
@@ -156,9 +178,10 @@ pub fn vendors<'a>(snapshot: &'a Value, mode: &str, now_ms: i64) -> Vec<Vendor<'
                         money_amount(&b["amount"], b["currency"].as_str().unwrap_or("USD"))
                     })
                 }),
-                usage: (quotas.is_empty() && balance.is_none())
+                usage: (quotas.is_empty() && balance.is_none() && points_share.is_none())
                     .then(|| recent_label(snapshot, &key))
                     .flatten(),
+                points_share: points_share.is_some(),
                 key,
                 quotas,
                 sessions,
@@ -197,7 +220,7 @@ pub fn configured<'a>(
                 .iter()
                 .any(|row| matches!(row, std::borrow::Cow::Owned(_)));
         let shown: Vec<&Value> = rows.iter().map(|row| row.as_ref()).collect();
-        if changed || shortest_first {
+        if !vendor.points_share && (changed || shortest_first) {
             let tightest = tightest(&shown, now_ms);
             // The switch moves only the number: the level, and with it every
             // colour, stays the tightest window's (held-reading.ts `windowReading`).
@@ -292,6 +315,7 @@ fn vendor_name(source: &str) -> String {
         "goose" => "Goose",
         "trae" => "TRAE",
         "trae-cn" => "TRAE CN",
+        "doubao" => "豆包",
         // Agents with no mark of their own here, by their own names.
         _ => agent_hud_core::naming::model_names::vendor_name(source),
     };

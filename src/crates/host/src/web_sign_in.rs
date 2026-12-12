@@ -147,15 +147,8 @@ fn popups(
     }
 }
 
-/// The `Cookie` header of `cookies`, as a request to the site would send it.
-fn header(cookies: &[tauri::webview::cookie::Cookie<'static>]) -> String {
-    cookies
-        .iter()
-        .filter(|cookie| !cookie.name().is_empty())
-        .map(|cookie| format!("{}={}", cookie.name(), cookie.value()))
-        .collect::<Vec<_>>()
-        .join("; ")
-}
+mod cookies;
+use cookies::site_cookie_header;
 
 #[tauri::command]
 pub(crate) async fn web_sign_in(
@@ -229,10 +222,9 @@ pub(crate) async fn web_sign_in(
                 let Some(window) = handle.get_webview_window(window.label()) else {
                     return;
                 };
-                let Ok(cookies) = window.cookies_for_url(site.clone()) else {
+                let Some(cookie) = site_cookie_header(&window, &site, &host) else {
                     continue;
                 };
-                let cookie = header(&cookies);
                 // Each new set of cookies is tried once; the page sets several
                 // while the user signs in.
                 if cookie.is_empty() || cookie == tried {
@@ -298,15 +290,5 @@ mod tests {
         assert!(secure(&"about:blank".parse().unwrap()));
         assert!(!secure(&"http://example.com/".parse().unwrap()));
         assert!(!secure(&"file:///etc/passwd".parse().unwrap()));
-    }
-
-    #[test]
-    fn the_cookie_header_joins_each_cookie_once() {
-        let cookies = vec![
-            tauri::webview::cookie::Cookie::new("sid", "abc"),
-            tauri::webview::cookie::Cookie::new("lang", "en"),
-        ];
-        assert_eq!(header(&cookies), "sid=abc; lang=en");
-        assert_eq!(header(&[]), "");
     }
 }

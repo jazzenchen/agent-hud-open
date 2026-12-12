@@ -8,8 +8,11 @@ import { agentArtworkKey, agentVendorName } from "./agent-artwork.ts";
 import { layoutMarks, restingAgents } from "./resting-agents.ts";
 import { recentLabel, recentUsage } from "./recent-usage.ts";
 import { balanceLevel, balanceText, visibleBalances } from "./balance-rows.ts";
-import { heldUsed, tightestWindow, windowReading } from "./held-reading.ts";
-import { shownRows } from "./quota-rows.ts";
+import { isPointsShareQuota, pointsShareQuota } from "./points-share.ts";
+import { heldUsed, tightestWindow } from "./held-reading.ts";
+import { followsShortestWindow, withShownWindows } from "./shown-windows.ts";
+
+export { followsShortestWindow, isPointsShareQuota };
 import type { GlowEffect, GlowStyle } from "./HUDGlow";
 import type { UsageStyle } from "./usage-meter/arcs";
 import {
@@ -212,22 +215,27 @@ export function vendorsFromSnapshot(
   const value = restingAgents(snapshot, mode).map((name) => {
     const key = vendorKey(name);
     const quotas = snapshot.quotas.filter((q) => vendorKey(q.vendor) === key);
-    const tightest = tightestWindow(quotas, now);
+    // Points remaining share is not a regular consumption quota; used to render the ring and number when no windows exist.
+    const pointsShare = quotas.some((q) => q.usedPercent != null)
+      ? null
+      : pointsShareQuota(snapshot, key);
+    const drawn = pointsShare ? [pointsShare] : quotas;
+    const tightest = tightestWindow(drawn, now);
     const sessions = snapshot.sessions.filter(
       (s) => vendorKey(s.source) === key,
     );
-    const balance = quotas.length
+    const balance = drawn.length
       ? undefined
       : snapshot.billing.find((b) => vendorKey(b.vendor) === key);
     const deepseekBalances =
-      key === "deepseek" && !quotas.length
+      key === "deepseek" && !drawn.length
         ? snapshot.billing.filter((b) => vendorKey(b.vendor) === key)
         : [];
     return {
       key,
       name: agentVendorName(name),
       used: tightest?.usedPercent ?? null,
-      heldUsed: heldUsed(quotas, now),
+      heldUsed: heldUsed(drawn, now),
       // An agent billed by balance alone takes its balance's level.
       level:
         tightest?.status ??
@@ -250,49 +258,16 @@ export function vendorsFromSnapshot(
         true,
       ),
       usage:
-        quotas.length || balance
+        drawn.length || balance
           ? null
           : recentLabel(recentUsage(snapshot, key), snapshotLanguage(snapshot)),
-      quotas,
+      quotas: drawn,
       sessions,
     };
   });
   if (!byMode) vendorProjections.set(snapshot, (byMode = new Map()));
   byMode.set(mode, value);
   return value;
-}
-
-/** An agent whose number and level follow the windows the panel shows: a row
- * the person hid there no longer sets them (Open #91). Its rings already draw
- * only those (`markWindows`). With the shortest window first, the number
- * follows that window instead of the tightest; the level does not. */
-function withShownWindows(
-  vendor: HUDVendor,
-  config: HUDConfig,
-  now: number,
-): HUDVendor {
-  const shown = shownRows(vendor.quotas, config.panelLayout);
-  const shortestFirst = followsShortestWindow(config);
-  return shown.length === vendor.quotas.length && !shortestFirst
-    ? vendor
-    : { ...vendor, ...windowReading(shown, now, shortestFirst) };
-}
-
-/** Whether a screen's numbers follow its shortest window: only where Settings
- * offers the switch, a Simple dock that writes numbers (HUDSection.tsx). A
- * Notch, or a dock without numbers, keeps the tightest (screen.rs
- * `shortest_window_first`). */
-export function followsShortestWindow(
-  config: Pick<
-    HUDConfig,
-    "mode" | "simpleStyle" | "showsNumbers" | "shortestWindowFirst"
-  >,
-): boolean {
-  return (
-    config.shortestWindowFirst &&
-    config.mode === "simple" &&
-    (config.simpleStyle === "numbers" || config.showsNumbers)
-  );
 }
 
 /** A window's short name, as Core names it (the Swift `shortName`). */
@@ -311,9 +286,11 @@ export function markUsed(vendor: HUDVendor): number | null {
 /** The number a Simple HUD writes beside a mark: its chosen window (`markUsed`), else its balance, else its last 24 hours (vendors.rs `meter_label`). */
 export function meterLabel(vendor: HUDVendor, display?: QuotaDisplay): string {
   const used = markUsed(vendor);
-  return used == null
-    ? (vendor.balanceShort ?? vendor.balance ?? vendor.usage ?? "--")
-    : quotaPercentLabel(used, display);
+  if (used == null) {
+    return vendor.balanceShort ?? vendor.balance ?? vendor.usage ?? "--";
+  }
+  if (vendor.quotas.some(isPointsShareQuota)) return quotaPercentLabel(used);
+  return quotaPercentLabel(used, display);
 }
 
 export { simpleNumberColor, statusColor } from "./mark-colors.ts";
