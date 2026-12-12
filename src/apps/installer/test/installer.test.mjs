@@ -5,6 +5,7 @@ import {
   assetPattern,
   chooseRelease,
   compareVersions,
+  fetchReleases,
   parseSums,
 } from "../lib/releases.mjs";
 import { currentTarget } from "../lib/target.mjs";
@@ -143,4 +144,41 @@ test("reads the options", () => {
   assert.equal(options.open, false);
   assert.equal(parseOptions([]).open, true);
   assert.throws(() => parseOptions(["--force"]));
+});
+
+test("looks up an explicitly requested release by tag rather than the latest page", async (t) => {
+  const older = beta(2);
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    calls.push(String(url));
+    return String(url).endsWith("/releases/tags/v0.6.0-beta.2")
+      ? Response.json(older)
+      : Response.json([beta(10)]);
+  });
+
+  const result = await fetchReleases({ token: "", version: "0.6.0-beta.2" });
+  assert.deepEqual(result, [older]);
+  assert.deepEqual(calls, [
+    "https://api.github.com/repos/jazzenchen/agent-hud-open/releases/tags/v0.6.0-beta.2",
+  ]);
+  assert.equal(
+    chooseRelease(result, mac, "0.6.0-beta.2")?.version,
+    "0.6.0-beta.2",
+  );
+});
+
+test("a missing release returns no candidates, while a forbidden lookup still fails", async (t) => {
+  const request = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 404 }),
+  );
+  assert.deepEqual(await fetchReleases({ token: "", version: "99.0.0" }), []);
+  request.mock.mockImplementation(
+    async () => new Response(null, { status: 403 }),
+  );
+  await assert.rejects(
+    fetchReleases({ token: "", version: "99.0.0" }),
+    /limiting requests/,
+  );
 });
