@@ -113,6 +113,15 @@ impl LocalClients {
             hook_capability(Provider::Kimi),
             hook_capability(Provider::Pi),
             hook_capability(Provider::OpenCode),
+            hook_capability(Provider::MuseCode),
+            Capability {
+                provider: Provider::Muse,
+                supported: true,
+                operations: vec![Operation::Automatic, Operation::Enqueue],
+                plugin_preparation: false,
+                automatic_installation: false,
+                notice: "Queues the message in personal Muse's bridge inbox, which the agent claims on its own schedule; it does not expire here.".into(),
+            },
         ]
     }
     /// Whether DeepSeek Harness session `session_id` runs a plugin that takes
@@ -161,6 +170,7 @@ impl LocalClients {
                         None
                     }
                     Provider::Antigravity => Some(false),
+                    Provider::Muse => self.muse_reachable(now),
                     provider if provider.uses_hook_channel() => Some(
                         hook_supported_on(provider, crate::os::OS)
                             && valid_session_id(provider, &target.session_id),
@@ -197,6 +207,15 @@ impl LocalClients {
                     }
                     Provider::Antigravity => Cow::Borrowed(
                         "Known cascade; local language server availability is verified at submission",
+                    ),
+                    Provider::Muse if reachable == Some(true) => Cow::Borrowed(
+                        "Muse's bridge reported just now; it claims its inbox on its own schedule",
+                    ),
+                    Provider::Muse if reachable.is_none() => Cow::Borrowed(
+                        "Muse's bridge reported within the hour; the message waits in its inbox",
+                    ),
+                    Provider::Muse => Cow::Borrowed(
+                        "Muse's bridge has not reported recently; the message would wait in its inbox",
                     ),
                     provider
                         if provider.uses_observer()
@@ -238,7 +257,25 @@ impl LocalClients {
 
     /// Whether a rewake hook waits in the session now (`hooks::rewake`): its
     /// client then takes a message at once, even while the session is idle.
+    /// Whether personal Muse's bridge heartbeat is fresh enough that a
+    /// message in its inbox will be claimed: under ten minutes, yes;
+    /// under an hour, it waits; older or never, no.
+    pub fn muse_reachable(&self, now: SystemTime) -> Option<bool> {
+        let updated = muse::muse_status(&self.muse_bridge())?.updated_at_ms?;
+        let age = millis(now) as i64 - updated;
+        if age < 10 * 60 * 1000 {
+            Some(true)
+        } else if age < 60 * 60 * 1000 {
+            None
+        } else {
+            Some(false)
+        }
+    }
+
     pub fn hook_waiting(&self, provider: Provider, session_id: &str) -> bool {
+        if provider == Provider::Muse {
+            return false;
+        }
         let data = self.deliveries.as_deref().unwrap_or(&self.paths.receipts);
         if provider.uses_observer() {
             return crate::hooks::mailbox::standing(
@@ -313,12 +350,13 @@ mod tests {
     use super::*;
     use agent_hud_agents::Os;
 
-    const POSIX_HOOK_PROVIDERS: [Provider; 5] = [
+    const POSIX_HOOK_PROVIDERS: [Provider; 6] = [
         Provider::Cursor,
         Provider::Trae,
         Provider::ZCode,
         Provider::Qoder,
         Provider::Kimi,
+        Provider::MuseCode,
     ];
 
     #[test]

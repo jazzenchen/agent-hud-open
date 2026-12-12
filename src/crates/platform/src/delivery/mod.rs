@@ -24,6 +24,7 @@ mod handoffs;
 mod journal;
 pub mod kap;
 pub mod models;
+mod muse;
 pub mod process;
 mod provider;
 mod reach;
@@ -70,6 +71,7 @@ pub use deepseek::DeepSeekChannel;
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
+pub use muse::{muse_bridge_directory, muse_status, MuseStatus};
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
@@ -215,6 +217,20 @@ pub struct SendRequest {
     /// route takes them as pictures; their paths are in `text` too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<PathBuf>,
+    /// Who sent the words, where the caller named itself: a recipient
+    /// reached through a mailbox file (personal Muse) reads it from the
+    /// file, beside the composed text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sender: Option<RequestSender>,
+}
+
+/// The session a message came from, as its client names it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestSender {
+    pub client: String,
+    pub session_id: String,
+    pub title: Option<String>,
 }
 impl SendRequest {
     /// Whether it names a thinking level or permission level, which only some
@@ -266,6 +282,9 @@ pub struct LocalClients {
     /// Kimi Code's KAP server; where it is set, Kimi's idle sessions are
     /// opened through it and never over ACP (`kap::KapDriver`).
     kap: Option<kap::KapDriver>,
+    /// Personal Muse's bridge folder; none, and its inbox is the one
+    /// under this computer's data home (`muse::muse_bridge_directory`).
+    muse_bridge: Option<PathBuf>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
     /// Each session's permission level as Agent HUD set it, by client and

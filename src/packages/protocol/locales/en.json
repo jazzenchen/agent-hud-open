@@ -161,5 +161,13 @@
   "In place for {{count}} agents_one": "In place for {{count, number}} agent",
   "In place for {{count}} agents_other": "In place for {{count, number}} agents",
   "{{count}} need attention_one": "{{count, number}} needs attention",
-  "{{count}} need attention_other": "{{count, number}} need attention"
+  "{{count}} need attention_other": "{{count, number}} need attention",
+  "Muse Code reports its quota windows only while a window is in use": "Muse Code reports its quota windows only while a window is in use",
+  "No Muse Code sign-in was found; run muse login to sign in": "No Muse Code sign-in was found; run muse login to sign in",
+  "Muse's bridge has not reported on this computer yet": "Muse's bridge has not reported on this computer yet",
+  "Muse's bridge last reported over an hour ago; its quota may be out of date": "Muse's bridge last reported over an hour ago; its quota may be out of date",
+  "Extra tokens left": "Extra tokens left",
+  "Muse's bridge reported just now; it claims its inbox on its own schedule.": "Muse's bridge reported just now; it claims its inbox on its own schedule.",
+  "Muse's bridge reported within the hour; the message waits in its inbox.": "Muse's bridge reported within the hour; the message waits in its inbox.",
+  "Muse's bridge has not reported recently; the message would wait in its inbox.": "Muse's bridge has not reported recently; the message would wait in its inbox."
 }

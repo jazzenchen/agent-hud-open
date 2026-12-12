@@ -438,6 +438,7 @@ mod tests {
                 expected_turn_id: None,
                 model: None,
                 images: Vec::new(),
+                sender: None,
                 permission: None,
                 reasoning_effort: None,
             })
@@ -494,6 +495,7 @@ mod tests {
                     expected_turn_id: None,
                     model: None,
                     images: Vec::new(),
+                    sender: None,
                     permission: None,
                     reasoning_effort: None,
                 })
@@ -567,6 +569,7 @@ mod tests {
                         expected_turn_id: None,
                         model: None,
                         images: Vec::new(),
+                        sender: None,
                         permission: None,
                         reasoning_effort: None,
                     })

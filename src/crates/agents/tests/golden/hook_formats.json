@@ -3770,6 +3770,75 @@
       "error": "This client does not support the requested hook"
     }
   },
+  "configuration/muse-code/--attention-hook": {
+    "input": {
+      "flag": "--attention-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "configuration/muse-code/--compaction-hook": {
+    "input": {
+      "flag": "--compaction-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "configuration/muse-code/--completion-hook": {
+    "input": {
+      "flag": "--completion-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "events": [
+        "Stop",
+        "UserPromptSubmit"
+      ],
+      "flag": "--completion-hook",
+      "relativePath": "muse/settings.json",
+      "source": "muse-code"
+    }
+  },
+  "configuration/muse-code/--permission-hook": {
+    "input": {
+      "flag": "--permission-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "configuration/muse-code/--rewake-hook": {
+    "input": {
+      "flag": "--rewake-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "configuration/muse-code/--session-origin-hook": {
+    "input": {
+      "flag": "--session-origin-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "configuration/muse-code/--unknown-hook": {
+    "input": {
+      "flag": "--unknown-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
   "configuration/qoder-cn/--attention-hook": {
     "input": {
       "flag": "--attention-hook",
@@ -4618,7 +4687,8 @@
         "goose",
         "trae",
         "trae-cn",
-        "kimi"
+        "kimi",
+        "muse-code"
       ],
       "HOOK_FLAGS": [
         "--permission-hook",
@@ -8502,6 +8572,144 @@
         "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
       },
       "source": "goose"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "event/matrix/muse-code/--attention-hook": {
+    "input": {
+      "flag": "--attention-hook",
+      "nowMs": 1760000000000,
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "Notification",
+        "message": "Claude needs your permission to use Bash",
+        "notification_type": "permission_prompt",
+        "session_id": "sess-1",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "event/matrix/muse-code/--compaction-hook": {
+    "input": {
+      "flag": "--compaction-hook",
+      "nowMs": 1760000000000,
+      "payload": {
+        "custom_instructions": "",
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PreCompact",
+        "session_id": "sess-1",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl",
+        "trigger": "auto"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "event/matrix/muse-code/--completion-hook": {
+    "input": {
+      "flag": "--completion-hook",
+      "nowMs": 1760000000000,
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "Stop",
+        "prompt_id": "prompt-7",
+        "session_id": "sess-1",
+        "stop_hook_active": false,
+        "transcript_path": "/Users/me/.codebuddy/projects/project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "atMs": 1760000000000,
+      "data": {
+        "model": null,
+        "stopHookActive": false,
+        "turnId": "prompt-7",
+        "workspace": "/Users/me/project"
+      },
+      "kind": "completion",
+      "sessionId": "muse-code:sess-1",
+      "source": "muse-code"
+    }
+  },
+  "event/matrix/muse-code/--permission-hook": {
+    "input": {
+      "flag": "--permission-hook",
+      "nowMs": 1760000000000,
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "session_id": "sess-1",
+        "tool_input": {
+          "command": "ls"
+        },
+        "tool_name": "Bash",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "event/matrix/muse-code/--rewake-hook": {
+    "input": {
+      "flag": "--rewake-hook",
+      "nowMs": 1760000000000,
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "SessionStart",
+        "model": "claude-opus-4-5",
+        "session_id": "sess-1",
+        "source": "startup",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "event/matrix/muse-code/--session-origin-hook": {
+    "input": {
+      "flag": "--session-origin-hook",
+      "nowMs": 1760000000000,
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "SessionStart",
+        "model": "claude-opus-4-5",
+        "session_id": "sess-1",
+        "source": "startup",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "error": "This client does not support the requested hook"
+    }
+  },
+  "event/matrix/muse-code/--unknown-hook": {
+    "input": {
+      "flag": "--unknown-hook",
+      "nowMs": 1760000000000,
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "SessionStart",
+        "model": "claude-opus-4-5",
+        "session_id": "sess-1",
+        "source": "startup",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
     },
     "output": {
       "error": "This client does not support the requested hook"
@@ -17262,6 +17470,91 @@
         "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook goose",
         "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook goose",
         "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook goose"
+      ],
+      "reinstallChanges": false,
+      "remove": {
+        "hooks": {}
+      },
+      "removeAgainChanges": false,
+      "removeRestoresStart": false,
+      "removedCommands": []
+    }
+  },
+  "patch-sequence/muse-code/--completion-hook/empty": {
+    "input": {
+      "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+      "flag": "--completion-hook",
+      "movedCommand": "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+      "source": "muse-code",
+      "start": {},
+      "steps": [
+        "install",
+        "install again",
+        "install moved",
+        "remove",
+        "remove again"
+      ]
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+                  "timeout": 10,
+                  "type": "command"
+                }
+              ]
+            }
+          ],
+          "UserPromptSubmit": [
+            {
+              "hooks": [
+                {
+                  "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+                  "timeout": 10,
+                  "type": "command"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "installedCommands": [
+        "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+        "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code"
+      ],
+      "move": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "command": "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+                  "timeout": 10,
+                  "type": "command"
+                }
+              ]
+            }
+          ],
+          "UserPromptSubmit": [
+            {
+              "hooks": [
+                {
+                  "command": "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+                  "timeout": 10,
+                  "type": "command"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "movedCommands": [
+        "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+        "'/Users/me/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code"
       ],
       "reinstallChanges": false,
       "remove": {
@@ -39332,6 +39625,44 @@
                 {
                   "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook goose",
                   "timeout": 5,
+                  "type": "command"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "remove": {}
+    }
+  },
+  "patch/muse-code/--completion-hook/empty": {
+    "input": {
+      "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+      "current": {},
+      "flag": "--completion-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "hookCommands": [],
+      "install": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+                  "timeout": 10,
+                  "type": "command"
+                }
+              ]
+            }
+          ],
+          "UserPromptSubmit": [
+            {
+              "hooks": [
+                {
+                  "command": "'/Applications/Agent HUD.app/Contents/MacOS/agent-hud' --completion-hook muse-code",
+                  "timeout": 10,
                   "type": "command"
                 }
               ]
@@ -69921,6 +70252,335 @@
       }
     }
   },
+  "request/muse-code/ask-user-question": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "session_id": "sess-1",
+        "tool_input": {
+          "questions": [
+            {
+              "header": "Database",
+              "multiSelect": false,
+              "options": [
+                {
+                  "description": "Relational, already deployed",
+                  "label": "Postgres"
+                },
+                {
+                  "description": "Embedded single file",
+                  "label": "SQLite"
+                }
+              ],
+              "question": "Which database should the service use?"
+            },
+            {
+              "header": "Tests",
+              "id": "q-tests",
+              "multiSelect": true,
+              "options": [
+                {
+                  "label": "Unit"
+                },
+                {
+                  "label": "Integration"
+                },
+                {
+                  "description": "",
+                  "label": "End-to-end"
+                }
+              ],
+              "question": "Which test suites should run before merging?"
+            }
+          ]
+        },
+        "tool_name": "AskUserQuestion",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
+  "request/muse-code/ask-user-question-lowercase": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "session_id": "sess-1",
+        "tool_input": {
+          "questions": [
+            {
+              "header": "Database",
+              "multiSelect": false,
+              "options": [
+                {
+                  "description": "Relational, already deployed",
+                  "label": "Postgres"
+                },
+                {
+                  "description": "Embedded single file",
+                  "label": "SQLite"
+                }
+              ],
+              "question": "Which database should the service use?"
+            },
+            {
+              "header": "Tests",
+              "id": "q-tests",
+              "multiSelect": true,
+              "options": [
+                {
+                  "label": "Unit"
+                },
+                {
+                  "label": "Integration"
+                },
+                {
+                  "description": "",
+                  "label": "End-to-end"
+                }
+              ],
+              "question": "Which test suites should run before merging?"
+            }
+          ]
+        },
+        "tool_name": "ask_user_question",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
+  "request/muse-code/bash": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "permission_suggestions": [
+          {
+            "behavior": "allow",
+            "destination": "localSettings",
+            "rules": [
+              {
+                "ruleContent": "npm test:*",
+                "toolName": "Bash"
+              }
+            ],
+            "type": "addRules"
+          },
+          {
+            "destination": "session",
+            "mode": "acceptEdits",
+            "type": "setMode"
+          }
+        ],
+        "session_id": "sess-1",
+        "tool_input": {
+          "command": "npm test",
+          "description": "Run the tests"
+        },
+        "tool_name": "Bash",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl",
+        "turn_id": "turn-1"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
+  "request/muse-code/empty-session": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "permission_suggestions": [
+          {
+            "behavior": "allow",
+            "destination": "localSettings",
+            "rules": [
+              {
+                "ruleContent": "npm test:*",
+                "toolName": "Bash"
+              }
+            ],
+            "type": "addRules"
+          },
+          {
+            "destination": "session",
+            "mode": "acceptEdits",
+            "type": "setMode"
+          }
+        ],
+        "session_id": "",
+        "tool_input": {
+          "command": "npm test",
+          "description": "Run the tests"
+        },
+        "tool_name": "Bash",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl",
+        "turn_id": "turn-1"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
+  "request/muse-code/exit-plan-mode": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "session_id": "sess-1",
+        "tool_input": {
+          "plan": "# Add a login page\n\n1. Create the form component\n2. Call the session API\n3. Cover both with tests"
+        },
+        "tool_name": "ExitPlanMode",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
+  "request/muse-code/exit-plan-mode-lowercase": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "session_id": "sess-1",
+        "tool_input": {
+          "plan": "# Add a login page\n\n1. Create the form component\n2. Call the session API\n3. Cover both with tests"
+        },
+        "tool_name": "exit_plan_mode",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
+  "request/muse-code/missing-session": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "permission_suggestions": [
+          {
+            "behavior": "allow",
+            "destination": "localSettings",
+            "rules": [
+              {
+                "ruleContent": "npm test:*",
+                "toolName": "Bash"
+              }
+            ],
+            "type": "addRules"
+          },
+          {
+            "destination": "session",
+            "mode": "acceptEdits",
+            "type": "setMode"
+          }
+        ],
+        "tool_input": {
+          "command": "npm test",
+          "description": "Run the tests"
+        },
+        "tool_name": "Bash",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl",
+        "turn_id": "turn-1"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
+  "request/muse-code/non-object": {
+    "input": {
+      "payload": [
+        "Bash",
+        "npm test"
+      ],
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "Hook payload must be a JSON object"
+      }
+    }
+  },
+  "request/muse-code/session-not-string": {
+    "input": {
+      "payload": {
+        "cwd": "/Users/me/project",
+        "hook_event_name": "PermissionRequest",
+        "permission_mode": "default",
+        "permission_suggestions": [
+          {
+            "behavior": "allow",
+            "destination": "localSettings",
+            "rules": [
+              {
+                "ruleContent": "npm test:*",
+                "toolName": "Bash"
+              }
+            ],
+            "type": "addRules"
+          },
+          {
+            "destination": "session",
+            "mode": "acceptEdits",
+            "type": "setMode"
+          }
+        ],
+        "session_id": 42,
+        "tool_input": {
+          "command": "npm test",
+          "description": "Run the tests"
+        },
+        "tool_name": "Bash",
+        "transcript_path": "/Users/me/.claude/projects/-Users-me-project/sess-1.jsonl",
+        "turn_id": "turn-1"
+      },
+      "source": "muse-code"
+    },
+    "output": {
+      "request": {
+        "error": "This client does not use a permission hook"
+      }
+    }
+  },
   "request/qoder-cn/ask-user-question": {
     "input": {
       "payload": {
@@ -94945,6 +95605,116 @@
       }
     }
   },
+  "windows/matrix/muse-code/--attention-hook": {
+    "input": {
+      "current": {},
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--attention-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "This client does not support the requested hook"
+      },
+      "remove": {
+        "error": "This client does not support the requested hook"
+      }
+    }
+  },
+  "windows/matrix/muse-code/--compaction-hook": {
+    "input": {
+      "current": {},
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--compaction-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "This client does not support the requested hook"
+      },
+      "remove": {
+        "error": "This client does not support the requested hook"
+      }
+    }
+  },
+  "windows/matrix/muse-code/--completion-hook": {
+    "input": {
+      "current": {},
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--completion-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "muse-code has no verified Windows hook launch contract; its configuration was not changed"
+      },
+      "remove": {}
+    }
+  },
+  "windows/matrix/muse-code/--permission-hook": {
+    "input": {
+      "current": {},
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--permission-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "This client does not support the requested hook"
+      },
+      "remove": {
+        "error": "This client does not support the requested hook"
+      }
+    }
+  },
+  "windows/matrix/muse-code/--rewake-hook": {
+    "input": {
+      "current": {},
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--rewake-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "This client does not support the requested hook"
+      },
+      "remove": {
+        "error": "This client does not support the requested hook"
+      }
+    }
+  },
+  "windows/matrix/muse-code/--session-origin-hook": {
+    "input": {
+      "current": {},
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--session-origin-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "This client does not support the requested hook"
+      },
+      "remove": {
+        "error": "This client does not support the requested hook"
+      }
+    }
+  },
+  "windows/matrix/muse-code/--unknown-hook": {
+    "input": {
+      "current": {},
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--unknown-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "This client does not support the requested hook"
+      },
+      "remove": {
+        "error": "This client does not support the requested hook"
+      }
+    }
+  },
   "windows/matrix/qoder-cn/--attention-hook": {
     "input": {
       "current": {},
@@ -96165,6 +96935,23 @@
       "remove": {
         "error": "This client does not support the requested hook"
       }
+    }
+  },
+  "windows/muse-code/--completion-hook/empty": {
+    "input": {
+      "current": {},
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "muse-code"
+    },
+    "output": {
+      "install": {
+        "error": "muse-code has no verified Windows hook launch contract; its configuration was not changed"
+      },
+      "remove": {}
     }
   },
   "windows/qoder-cn/--completion-hook/empty": {

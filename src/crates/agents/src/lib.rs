@@ -63,6 +63,8 @@ pub mod hermes;
 pub mod kimi;
 pub mod minimax;
 pub mod minimax_code;
+pub mod muse;
+pub mod muse_code;
 pub mod openclaw;
 pub mod opencode;
 pub mod pi;
@@ -114,6 +116,7 @@ pub const COMPLETION_SOURCES: &[&str] = &[
     "trae",
     "trae-cn",
     "kimi",
+    "muse-code",
 ];
 pub const HOOK_FLAGS: &[&str] = &[
     "--permission-hook",

@@ -247,6 +247,7 @@ impl Messaging {
             images: Vec::new(),
             permission: permission.map(str::to_owned),
             reasoning_effort: None,
+            sender: None,
         };
         let asked = Asked {
             by: By::Here,

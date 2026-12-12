@@ -80,6 +80,7 @@ fn request(provider: Provider) -> SendRequest {
         expected_turn_id: None,
         model: None,
         images: Vec::new(),
+        sender: None,
         permission: None,
         reasoning_effort: None,
     }
@@ -721,6 +722,7 @@ fn harness_request() -> SendRequest {
         expected_turn_id: None,
         model: None,
         images: Vec::new(),
+        sender: None,
         permission: None,
         reasoning_effort: None,
     }

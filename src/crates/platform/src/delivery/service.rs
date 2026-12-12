@@ -42,6 +42,7 @@ impl LocalClients {
             deliveries: None,
             acp: None,
             kap: None,
+            muse_bridge: None,
             access: Access::BUILT_IN,
             modes: Mutex::new(HashMap::new()),
             known: Mutex::default(),
@@ -77,6 +78,22 @@ impl LocalClients {
     /// for the starts that go through it too (`SessionStarts`).
     pub fn deepseek_channel(&self) -> Option<DeepSeekChannel> {
         self.deepseek.clone()
+    }
+    /// Personal Muse's messages wait in its bridge inbox
+    /// (`muse::leave`); where no folder is set, the one under this
+    /// computer's data home is used.
+    pub fn with_muse_bridge(mut self, directory: Option<PathBuf>) -> Self {
+        self.muse_bridge = directory.filter(|directory| directory.is_absolute());
+        self
+    }
+    /// The bridge folder personal Muse maintains on this computer.
+    pub fn muse_bridge(&self) -> PathBuf {
+        self.muse_bridge.clone().unwrap_or_else(|| {
+            let home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_default();
+            muse::muse_bridge_directory(&home)
+        })
     }
     /// Records, in the hook inbox under `data` (Agent HUD's data folder),
     /// which of Agent HUD's surfaces sent each prompt or started each
@@ -188,6 +205,7 @@ pub fn hook_session_key(provider: Provider, value: &str) -> Option<String> {
         }
         Provider::Pi => value.strip_prefix("pi:").unwrap_or(value),
         Provider::OpenCode => value.strip_prefix("opencode:").unwrap_or(value),
+        Provider::MuseCode => value.strip_prefix("muse-code:").unwrap_or(value),
         _ => return None,
     }
     .trim();
@@ -206,6 +224,9 @@ pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
         | Provider::Qoder
         | Provider::Kimi
         | Provider::Pi
-        | Provider::OpenCode => hook_session_key(provider, value).is_some(),
+        | Provider::OpenCode
+        | Provider::MuseCode => hook_session_key(provider, value).is_some(),
+        // The one cloud session, named by its bridge.
+        Provider::Muse => value.strip_prefix("muse:").is_some_and(valid_name),
     }
 }

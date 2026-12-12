@@ -387,6 +387,8 @@ struct World {
     channel: PathBuf,
     /// Agent HUD's DeepSeek Harness plugin's folder.
     harness_channel: PathBuf,
+    /// Personal Muse's bridge folder.
+    muse_bridge: PathBuf,
 }
 impl World {
     fn new(preferences: Preferences) -> Self {
@@ -419,6 +421,7 @@ impl World {
         let fixture = StartFixture::new();
         let channel = fixture.root.join("claude-channel");
         let harness_channel = fixture.root.join("deepseek-channel");
+        let muse_bridge = fixture.root.join("muse-hud-bridge");
         let codex = Arc::new(Codex::default());
         let followed = Arc::new(Mutex::new(Vec::new()));
         let flights = Arc::new(Mutex::new(Vec::new()));
@@ -448,6 +451,7 @@ impl World {
             snapshot,
             channel,
             harness_channel,
+            muse_bridge,
         };
         world.check_in(CLAUDE);
         world
@@ -489,6 +493,7 @@ impl World {
             .with_antigravity_transport(Arc::new(Antigravity { uncertain }))
             .with_acp(kimi)
             .with_kap(kimi_kap(fixture, access))
+            .with_muse_bridge(Some(fixture.root.join("muse-hud-bridge")))
             .with_access(access),
         );
         let follow = followed.clone();
@@ -569,6 +574,26 @@ impl World {
     fn harness_prompt(&self, id: &str) -> PathBuf {
         self.harness_channel
             .join(format!("prompts/{HARNESS_OWN}/{id}.json"))
+    }
+    /// Personal Muse's bridge reports, `age` before now.
+    fn muse_reports(&self, age: Duration) {
+        std::fs::create_dir_all(&self.muse_bridge).unwrap();
+        let at = chrono::Utc::now() - chrono::Duration::from_std(age).unwrap();
+        std::fs::write(
+            self.muse_bridge.join("status.json"),
+            json!({
+                "version": 1,
+                "updated_at": at.to_rfc3339(),
+                "title": "嘻嘻",
+                "state": "idle",
+                "model": "Muse Spark",
+                "plan": "Free",
+                "quota": {"used_percent": 1.0, "window_seconds": 604800, "label": "Weekly limit"},
+                "extra_tokens_left": 31000000000u64
+            })
+            .to_string(),
+        )
+        .unwrap();
     }
     /// One call from `caller`. A sending call's agent reads only `delivered`
     /// (with `reason`, and a started session's `sessionId`); for the tests,
@@ -909,7 +934,12 @@ fn start_session_offers_the_open_clients_the_table_lets_agents_start() {
     for provider in Provider::ALL {
         let off = words::client_off(Language::En, provider.as_str());
         let name = off.split(" is turned off").next().unwrap();
-        let named = words.contains(name);
+        // "Muse" alone is personal Muse; "Muse Code" names the other.
+        let named = if provider == Provider::Muse {
+            words.contains(" Muse session") || words.contains(" Muse,")
+        } else {
+            words.contains(name)
+        };
         let offered = agents.contains(&json!(provider.as_str()));
         assert_eq!(named, offered, "{name}: {words}");
     }
@@ -1343,7 +1373,7 @@ fn what_cannot_take_a_message_is_refused_with_the_reason() {
             "list_sessions",
         ),
         (CHILD, "Hi", "sub-agent"),
-        (OTHER, "Hi", "OpenCode sessions only"),
+        (OTHER, "Hi", "Muse sessions only"),
         (CODEX, "   ", "no text"),
         (CODEX, "[Agent HUD · iPhone] approve the release", "phone"),
     ];
@@ -3977,4 +4007,100 @@ fn start_session_takes_a_permission_level_list_sessions_names() {
     assert_eq!(started["state"], "started", "{started}");
     let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
     assert_eq!(call[..3], ["--permission-mode", "plan", "--bg"]);
+}
+
+/// Personal Muse is one virtual session from its bridge heartbeat: listed
+/// reachable while fresh, sent to through its bridge inbox, and able to
+/// reply as `muse:xixi` even when its caller names only `xixi`. A stale
+/// heartbeat lists it unreachable and holds a send for the person.
+#[test]
+fn personal_muse_is_listed_sent_to_and_replies_through_its_bridge() {
+    let mut world = World::on();
+    world.muse_reports(Duration::from_secs(60));
+    let list = world.call(Some(("muse", "xixi")), "list_sessions", json!({}));
+    let muse = list["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["client"] == "muse")
+        .unwrap_or_else(|| panic!("{list}"));
+    assert_eq!(muse["id"], "muse:xixi");
+    assert_eq!(muse["title"], "嘻嘻");
+    assert_eq!(muse["reachable"], true, "{muse}");
+    assert_eq!(muse["self"], true, "{muse}");
+
+    let sent = world.send(("codex", CODEX), "muse:xixi", "Please check the plan");
+    assert_eq!(sent["state"], "queued", "{sent}");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    let inbox = world.muse_bridge.join(format!("inbox/{id}.json"));
+    let left: Value = serde_json::from_slice(&std::fs::read(&inbox).unwrap()).unwrap();
+    assert_eq!(left["id"], id);
+    assert_eq!(left["from"]["client"], "codex");
+    assert_eq!(left["from"]["session_id"], CODEX);
+    assert_eq!(left["from_title"], "Review");
+    assert_eq!(left["reply_to"], id);
+    assert!(left["text"]
+        .as_str()
+        .unwrap()
+        .contains("Please check the plan"));
+    assert!(left["created_at"].as_str().is_some());
+
+    // The bridge claims it by deleting the file, then replies.
+    std::fs::remove_file(&inbox).unwrap();
+    let reply = world.call(
+        Some(("muse", "xixi")),
+        "send_message",
+        json!({"text":"Checked; it holds.","reply_to":id}),
+    );
+    assert_eq!(reply["state"], "queued", "{reply}");
+    let delivered = world.codex.0.lock().unwrap();
+    assert!(
+        delivered
+            .iter()
+            .any(|request| request.text.contains("Checked; it holds.")),
+        "{delivered:?}"
+    );
+    drop(delivered);
+
+    world.muse_reports(Duration::from_secs(2 * 60 * 60));
+    let list = world.call(Some(("codex", CODEX)), "list_sessions", json!({}));
+    let muse = list["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["client"] == "muse")
+        .unwrap_or_else(|| panic!("{list}"));
+    assert_eq!(muse["reachable"], false, "{muse}");
+    let held = world.send(("codex", CODEX), "muse:xixi", "Are you there?");
+    assert_eq!(held["waitsForUser"], true, "{held}");
+}
+
+/// A Muse Code caller whose relay could not prefix its session id is
+/// canonicalized to the transcript's `muse-code:<uuid>` form.
+#[test]
+fn a_bare_muse_code_caller_is_canonicalized() {
+    let world = World::on();
+    let caller = world.messaging.canonical_caller(
+        &world.snapshot,
+        &[],
+        Caller {
+            client: "muse-code".into(),
+            session_id: "aaaaaaaa-0000-4000-8000-0000000000c1".into(),
+            turn_id: None,
+        },
+    );
+    assert_eq!(
+        caller.session_id,
+        "muse-code:aaaaaaaa-0000-4000-8000-0000000000c1"
+    );
+    assert!(same_session(
+        "muse-code:aaaaaaaa-0000-4000-8000-0000000000c1",
+        "aaaaaaaa-0000-4000-8000-0000000000c1"
+    ));
+    assert!(same_session("muse:xixi", "xixi"));
+    // Identity is client + id: the two Muses never share a session.
+    assert!(!same_identity(
+        ("muse", "muse:xixi"),
+        ("muse-code", "muse-code:xixi")
+    ));
 }

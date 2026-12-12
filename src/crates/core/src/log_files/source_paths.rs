@@ -68,6 +68,9 @@ pub(crate) fn accepts_source(path: &Path, source: &str) -> bool {
             name.ends_with(".jsonl") && !path.components().any(|p| p.as_os_str() == "tool-results")
         }
         "kimi" => name == "wire.jsonl",
+        // A session, or a sub-agent's, beside the databases and spill
+        // folders Muse Code keeps in the same directory.
+        "muse-code" => name == "session.jsonl",
         "openclaw" => {
             path.parent()
                 .and_then(Path::file_name)

@@ -68,8 +68,8 @@ pub(super) fn with_caller(
     params
 }
 
-/// The session of an MCP call from TRAE, Cursor, WorkBuddy, ZCode, Qoder or
-/// Kimi, whose calls name no session: the main session whose hooks ran from
+/// The session of an MCP call from TRAE, Cursor, WorkBuddy, ZCode, Qoder,
+/// Kimi or Muse Code, whose calls name no session: the main session whose hooks ran from
 /// the process that started the relay (`hooks.pids`, noted by
 /// `platform::hooks::entry`). A command-line client runs one process per
 /// session, so that is exact; a desktop app runs one for all its chats, and

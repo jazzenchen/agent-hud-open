@@ -29,8 +29,8 @@ export const hostSchema = (
   },
 });
 /** The agent session that called, as its client names it and never as an argument the
- * agent writes: Codex and Antigravity in each call's `_meta`, Claude Code in the
- * environment it starts this relay with. DeepSeek Harness names neither: it runs one
+ * agent writes: Codex and Antigravity in each call's `_meta`, Claude Code and Muse Code in the
+ * environment each starts this relay with, personal Muse through its bridge. DeepSeek Harness names neither: it runs one
  * relay per host for all its sessions. For a call no client names, the relay says which
  * process started it (`parent`), and the app finds the session from what Agent HUD's
  * plugin in that Harness host noted. On Windows the app's `--mcp` launcher stays as
@@ -80,6 +80,29 @@ const claudeSession = () =>
     ? process.env.CLAUDE_CODE_SESSION_ID
     : undefined;
 export const caller = (meta: Record<string, unknown> | undefined) => {
+  // Muse Code names its session in the environment it starts this relay
+  // with; only a relay its own entry started may read it, as with Claude
+  // Code's variable above. The session id is qualified the way its
+  // transcripts name it.
+  if (startedBy === "muse-code") {
+    const session = process.env.MUSE_SESSION_ID;
+    if (session)
+      return {
+        client: "muse-code",
+        sessionId: session.startsWith("muse-code:")
+          ? session
+          : `muse-code:${session}`,
+        turnId: null,
+      };
+  }
+  // Personal Muse runs no local process: its bridge starts this relay
+  // with `--client=muse` and may name the session it speaks for.
+  if (startedBy === "muse")
+    return {
+      client: "muse",
+      sessionId: process.env.AGENTHUD_CALLER_SESSION || "muse:xixi",
+      turnId: null,
+    };
   const turn = parseTurnMetadata(meta?.["x-codex-turn-metadata"]);
   const turnId = typeof turn?.turn_id === "string" ? turn.turn_id : null;
   // Prefer client-qualified keys before generic `threadId`/`thread_id` so

@@ -178,7 +178,9 @@ impl SessionStarts {
             Provider::DeepSeek => self.starts_deepseek(),
             Provider::Antigravity if !self.antigravity_service() => self.agy().is_ok(),
             Provider::Antigravity => self.agy_program().is_some() || self.desktop(provider),
-            Provider::Pi | Provider::OpenCode => self.command(provider).is_some(),
+            Provider::Pi | Provider::OpenCode | Provider::MuseCode => {
+                self.command(provider).is_some()
+            }
             _ if self.kap_drives(provider).is_some() => self.starts_over_kap(provider),
             _ if provider.over_acp() => self.starts_over_acp(provider),
             Provider::Codex => self.can_start_codex(),

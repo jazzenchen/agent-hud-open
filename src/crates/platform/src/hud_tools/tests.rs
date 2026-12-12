@@ -488,3 +488,61 @@ fn pi_and_opencode_get_the_server_where_they_read_it() {
         assert!(!client.listed(&places));
     }
 }
+
+#[test]
+fn muse_code_gets_the_server_under_the_key_its_settings_already_use() {
+    let home = tempfile::tempdir().unwrap();
+    let places = places(home.path());
+    let folder = home.path().join(".config/muse");
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("settings.json");
+    assert!(Client::MuseCode.present(&places));
+    // No MCP key yet: the official mcp_servers shape goes in.
+    fs::write(&file, r#"{"model":"muse-spark-1.3"}"#).unwrap();
+    assert!(Client::MuseCode
+        .set_server(&places, Some(Path::new(APP)))
+        .unwrap());
+    assert!(Client::MuseCode.listed(&places));
+    assert!(!Client::MuseCode
+        .set_server(&places, Some(Path::new(APP)))
+        .unwrap());
+    let value: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(value["model"], "muse-spark-1.3");
+    assert!(value.get("mcpServers").is_none());
+    let entry = &value["mcp_servers"]["agent-hud"];
+    assert_eq!(entry["transport"], "stdio");
+    assert_eq!(entry["command"], APP);
+    assert_eq!(
+        entry["args"],
+        serde_json::json!(["--mcp", "--client=muse-code"])
+    );
+    assert_eq!(entry["mode"], "optional");
+    assert!(Client::MuseCode.set_server(&places, None).unwrap());
+    assert!(!Client::MuseCode.listed(&places));
+
+    // A file already on the Claude-shaped key keeps it: both keys together
+    // would stop Muse Code loading any MCP server.
+    fs::write(
+        &file,
+        r#"{"mcpServers":{"other":{"type":"stdio","command":"x","args":[]}}}"#,
+    )
+    .unwrap();
+    assert!(Client::MuseCode
+        .set_server(&places, Some(Path::new(APP)))
+        .unwrap());
+    let value: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert!(value.get("mcp_servers").is_none());
+    assert_eq!(value["mcpServers"]["other"]["command"], "x");
+    let entry = &value["mcpServers"]["agent-hud"];
+    assert_eq!(entry["type"], "stdio");
+    assert_eq!(entry["mode"], "optional");
+    assert!(Client::MuseCode.set_server(&places, None).unwrap());
+
+    // Both keys at once: refused, and the file is left as it was.
+    let both = r#"{"mcp_servers":{},"mcpServers":{}}"#;
+    fs::write(&file, both).unwrap();
+    assert!(Client::MuseCode
+        .set_server(&places, Some(Path::new(APP)))
+        .is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), both);
+}

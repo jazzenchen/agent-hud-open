@@ -20,7 +20,7 @@ pub fn entry(arguments: &[String]) -> Option<i32> {
     // The client whose entry started the server, as Agent HUD wrote it there;
     // never one inherited from whatever started that client.
     match started_by(arguments) {
-        Some(client) => command.env(STARTED_BY, client.id()),
+        Some(client) => command.env(STARTED_BY, client),
         None => command.env_remove(STARTED_BY),
     };
     Some(serve(command))
@@ -29,13 +29,22 @@ pub fn entry(arguments: &[String]) -> Option<i32> {
 const STARTED_BY: &str = "AGENTHUD_MCP_CLIENT";
 /// The client an entry names after `--mcp` (`Client::server_args`); none for
 /// an entry written before entries named one, or by hand.
-fn started_by(arguments: &[String]) -> Option<agent_hud_runtime::hud_tools::Client> {
+fn started_by(arguments: &[String]) -> Option<&'static str> {
     use agent_hud_runtime::hud_tools::{Client, CLIENT_ARGUMENT};
     arguments
         .iter()
         .skip(1)
         .find_map(|argument| argument.strip_prefix(CLIENT_ARGUMENT))
-        .and_then(Client::from_id)
+        .and_then(|id| {
+            // Personal Muse has no settings file Agent HUD edits, so it is
+            // no hud_tools Client and gets no Settings row; its bridge
+            // starts the relay with `--client=muse` by hand.
+            if id == "muse" {
+                Some("muse")
+            } else {
+                Client::from_id(id).map(|client| client.id())
+            }
+        })
 }
 // Each host runs the MCP server in the relay's place where it can.
 #[cfg(unix)]
@@ -59,12 +68,19 @@ mod tests {
             let arguments = std::iter::once("Agent HUD".to_owned())
                 .chain(client.server_args())
                 .collect::<Vec<_>>();
-            assert_eq!(started_by(&arguments), Some(client));
+            assert_eq!(started_by(&arguments), Some(client.id()));
         }
         let plain = ["Agent HUD".to_owned(), "--mcp".to_owned()];
         assert_eq!(started_by(&plain), None);
         let unknown = [plain[0].clone(), plain[1].clone(), "--client=other".into()];
         assert_eq!(started_by(&unknown), None);
         assert_eq!(Client::DeepSeek.server_args()[1], "--client=deepseek");
+        assert_eq!(Client::MuseCode.server_args()[1], "--client=muse-code");
+        let muse = [
+            "Agent HUD".to_owned(),
+            "--mcp".to_owned(),
+            "--client=muse".into(),
+        ];
+        assert_eq!(started_by(&muse), Some("muse"));
     }
 }

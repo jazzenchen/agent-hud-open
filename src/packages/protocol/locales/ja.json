@@ -599,7 +599,7 @@
   "Message paging is not available for this compact source; usage and calls remain available": "このコンパクトなソースではメッセージのページ表示を利用できません。使用量と呼び出しは引き続き表示できます",
   "Messages": "メッセージ",
   "Messages fade every": "メッセージが消えるまで",
-  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.": "メッセージを送れるのは Claude Code、Codex、DeepSeek Harness、Cursor、TRAE、WorkBuddy、ZCode、Qoder、Kimi Code、Pi、OpenCode のセッションのみです。",
+  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode, Muse Code and Muse sessions only.": "メッセージを送れるのは Claude Code、Codex、DeepSeek Harness、Cursor、TRAE、WorkBuddy、ZCode、Qoder、Kimi Code、Pi、OpenCode、Muse Code、Muse のセッションのみです。",
   "Metered context": "計測されたコンテキスト",
   "MiniMax Code authentication file has an unsupported format.": "MiniMax Code の認証ファイルが未対応の形式です。",
   "MiniMax Code reports no active plan or credit balance for this account.": "MiniMax Code はこのアカウントの有効なプランやクレジット残高を報告していません。",
@@ -1879,5 +1879,13 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex がターミナルでこのセッションを開いています。そこで codex を終了してから引き継いでください。",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex アプリは 3 時間表示されないか、アプリを終了するまでこのセッションを保持します。その後に引き継げます。",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity がこの会話を開いています。実行中の会話がない状態で Antigravity を終了してから引き継いでください。",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD はこのセッションを引き継げませんでした。別のプログラムで閉じてから、もう一度お試しください。"
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD はこのセッションを引き継げませんでした。別のプログラムで閉じてから、もう一度お試しください。",
+  "Muse Code reports its quota windows only while a window is in use": "Muse Code は、ウィンドウが使用中のときだけクォータウィンドウを報告します",
+  "No Muse Code sign-in was found; run muse login to sign in": "Muse Code のサインインが見つかりません。muse login を実行してサインインしてください",
+  "Muse's bridge has not reported on this computer yet": "Muse のブリッジはこのコンピュータでまだ報告していません",
+  "Muse's bridge last reported over an hour ago; its quota may be out of date": "Muse のブリッジの前回の報告は1時間以上前です。クォータが古い可能性があります",
+  "Extra tokens left": "残りの追加トークン",
+  "Muse's bridge reported just now; it claims its inbox on its own schedule.": "Muse のブリッジはたった今報告しました。受信箱は自分のスケジュールで確認します。",
+  "Muse's bridge reported within the hour; the message waits in its inbox.": "Muse のブリッジは1時間以内に報告しました。メッセージは受信箱で待機します。",
+  "Muse's bridge has not reported recently; the message would wait in its inbox.": "Muse のブリッジは最近報告していません。メッセージは受信箱で待機することになります。"
 }

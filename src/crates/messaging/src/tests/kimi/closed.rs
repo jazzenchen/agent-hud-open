@@ -230,6 +230,7 @@ fn an_agents_message_holds_back_none_behind_it() {
         images: Vec::new(),
         permission: None,
         reasoning_effort: None,
+        sender: None,
     };
     let asked = Asked {
         by: By::Here,

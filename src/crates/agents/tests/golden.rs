@@ -55,6 +55,7 @@ const SOURCES: &[&str] = &[
     "goose",
     "trae",
     "trae-cn",
+    "muse-code",
     "unknown-client",
 ];
 /// Every hook flag, and one the crate does not know.

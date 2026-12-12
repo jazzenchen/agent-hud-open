@@ -152,6 +152,7 @@ impl Messaging {
             images: Vec::new(),
             permission: None,
             reasoning_effort: None,
+            sender: None,
         };
         let message = Message {
             id: id.clone(),

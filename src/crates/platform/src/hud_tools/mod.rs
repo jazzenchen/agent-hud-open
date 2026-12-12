@@ -8,7 +8,7 @@ use std::{
 
 mod places;
 pub use places::Places;
-use places::{antigravity, opencode, pi, qoder, trae_mcp};
+use places::{antigravity, muse_code, opencode, pi, qoder, trae_mcp};
 mod codex_toml;
 mod deepseek;
 mod mcp_json;
@@ -43,10 +43,11 @@ pub enum Client {
     TraeCn,
     Pi,
     OpenCode,
+    MuseCode,
 }
 
 /// In the order Settings shows them.
-pub const CLIENTS: [Client; 13] = [
+pub const CLIENTS: [Client; 14] = [
     Client::ClaudeCode,
     Client::Codex,
     Client::Cursor,
@@ -60,6 +61,7 @@ pub const CLIENTS: [Client; 13] = [
     Client::TraeCn,
     Client::Pi,
     Client::OpenCode,
+    Client::MuseCode,
 ];
 
 impl Client {
@@ -83,6 +85,7 @@ impl Client {
             Self::TraeCn => "traeCn",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
+            Self::MuseCode => "muse-code",
         }
     }
 
@@ -111,6 +114,7 @@ impl Client {
             Self::TraeCn => "TRAE CN",
             Self::Pi => "Pi",
             Self::OpenCode => "OpenCode",
+            Self::MuseCode => "Muse Code",
         }
     }
 
@@ -138,7 +142,10 @@ impl Client {
             Self::TraeCn => places.home.join(".trae-cn").join("skills"),
             // Both read the Agent Skills folder Codex uses too, beside their
             // own: one copy there, never a second one they would both list.
-            Self::Pi | Self::OpenCode => places.home.join(".agents").join("skills"),
+            // Muse Code reads the shared Agent Skills folder too.
+            Self::Pi | Self::OpenCode | Self::MuseCode => {
+                places.home.join(".agents").join("skills")
+            }
         }
     }
 
@@ -156,6 +163,7 @@ impl Client {
             Self::TraeCn => Some(trae_mcp(places, "Trae CN")),
             Self::Pi => Some(pi(places).join("mcp.json")),
             Self::OpenCode => Some(opencode(places).join("opencode.json")),
+            Self::MuseCode => Some(muse_code(places).join("settings.json")),
             Self::ClaudeCode | Self::Codex => None,
         }
     }
@@ -191,6 +199,9 @@ impl Client {
             Self::TraeCn => places.home.join(".trae-cn").is_dir() || app("trae-cn", "Trae CN"),
             Self::Pi => pi(places).is_dir(),
             Self::OpenCode => opencode(places).is_dir(),
+            Self::MuseCode => {
+                muse_code(places).is_dir() || places.home.join(".local/share/muse").is_dir()
+            }
             Self::ClaudeCode | Self::Codex => false,
         }
     }
@@ -206,6 +217,7 @@ impl Client {
         match self {
             Self::ZCode => mcp_json::listed_zcode(text.as_deref()),
             Self::OpenCode => mcp_json::listed_opencode(text.as_deref()),
+            Self::MuseCode => mcp_json::listed_muse(text.as_deref()),
             Self::DeepSeek => deepseek::listed(text.as_deref()),
             Self::ClaudeCode | Self::Codex => false,
             _ => mcp_json::listed(text.as_deref()),
@@ -225,6 +237,7 @@ impl Client {
         let updated = match self {
             Self::ZCode => mcp_json::edit_zcode(self.name(), original.as_deref(), server)?,
             Self::OpenCode => mcp_json::edit_opencode(self.name(), original.as_deref(), server)?,
+            Self::MuseCode => mcp_json::edit_muse(self.name(), original.as_deref(), server)?,
             Self::DeepSeek => deepseek::edit(original.as_deref(), server)?,
             Self::ClaudeCode | Self::Codex => unreachable!("no settings file"),
             Self::Trae | Self::TraeCn => {

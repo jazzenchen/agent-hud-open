@@ -105,7 +105,7 @@ impl LocalClients {
         if request.provider == Provider::DeepSeek {
             self.deepseek()?.check_request(&request, now)?;
         }
-        if request.provider.uses_hook_channel() {
+        if request.provider.uses_hook_channel() && request.provider != Provider::Muse {
             self.hook_channel().check_hook_request(&request)?;
         }
         let mut receipt = Receipt {
@@ -189,7 +189,8 @@ impl LocalClients {
             | Provider::Qoder
             | Provider::Kimi
             | Provider::Pi
-            | Provider::OpenCode => {
+            | Provider::OpenCode
+            | Provider::MuseCode => {
                 // Only the session's own completion hook takes it, when a turn
                 // ends; nothing here reaches into the client.
                 hook_session_key(request.provider, &request.session_id)
@@ -204,6 +205,13 @@ impl LocalClients {
                         receipt.clone()
                     })
             }
+            // Personal Muse claims the file from its bridge inbox on its
+            // own schedule; nothing here reaches into a local process.
+            Provider::Muse => muse::leave(&self.muse_bridge(), &request, now).map(|state| {
+                receipt.state = state;
+                receipt.reason = None;
+                receipt.clone()
+            }),
         };
         match sent {
             Ok(value) => receipt = value,
@@ -272,11 +280,13 @@ impl LocalClients {
             | Provider::Qoder
             | Provider::Kimi
             | Provider::Pi
-            | Provider::OpenCode => {
+            | Provider::OpenCode
+            | Provider::MuseCode => {
                 let key = hook_session_key(provider, session_id)
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
                 self.hook_channel().cancel(&key, request_id)?
             }
+            Provider::Muse => muse::cancel(&self.muse_bridge(), request_id)?,
             Provider::Codex | Provider::Antigravity => {
                 return Err(Failure::Unsupported("Accepted Codex input cannot be withdrawn; interrupt its exact current turn with a new request identity".into()));
             }

@@ -39,6 +39,8 @@ fn client(client: &str) -> &'static str {
         "pi" => "Pi",
         "opencode" => "OpenCode",
         "grok-bot" => "Grok Bot",
+        "muse-code" => "Muse Code",
+        "muse" => "Muse",
         _ => "Codex",
     }
 }
@@ -58,7 +60,7 @@ fn reply_tool(language: Language, client: &str) -> String {
     let name = match client {
         // Their logs show the Claude Code naming for Agent HUD's tools.
         "claude" | "deepseek" | "kimi" | "qoder" | "qoder-cn" | "qoder-work" | "workbuddy"
-        | "codebuddy" | "zcode" => "mcp__agent-hud__send_message",
+        | "codebuddy" | "zcode" | "muse-code" => "mcp__agent-hud__send_message",
         "codex" => "mcp__agent_hud__send_message",
         _ => return tr_in(language, "agent-hud's send_message tool"),
     };
@@ -190,7 +192,7 @@ pub fn unknown(language: Language) -> String {
     )
 }
 pub fn other_client(language: Language) -> String {
-    tr_in(language, "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.")
+    tr_in(language, "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode, Muse Code and Muse sessions only.")
 }
 pub fn child(language: Language) -> String {
     tr_in(

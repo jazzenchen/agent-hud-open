@@ -109,6 +109,10 @@ impl LocalClients {
             let read = match (attempt.receipt.provider, &self.deepseek) {
                 (Provider::DeepSeek, Some(channel)) => channel.state(session, request, now)?,
                 (Provider::DeepSeek, None) => None,
+                // Personal Muse claims its inbox on its own schedule: a
+                // message there never expires here (below), and its going
+                // is the claim.
+                (Provider::Muse, _) => muse::state(&self.muse_bridge(), request)?,
                 (provider, _) if provider.uses_hook_channel() => {
                     match hook_session_key(provider, session) {
                         Some(key) => self.hook_channel().state(&key, request, now)?,
@@ -124,7 +128,9 @@ impl LocalClients {
                     attempt.receipt.reason = reason;
                     write_attempt(file, &attempt, false)?;
                 }
-            } else if millis(now).saturating_sub(attempt.receipt.at_ms) > 3_600_000 {
+            } else if attempt.receipt.provider != Provider::Muse
+                && millis(now).saturating_sub(attempt.receipt.at_ms) > 3_600_000
+            {
                 attempt.receipt.state = DeliveryState::Expired;
                 write_attempt(file, &attempt, false)?;
             }
