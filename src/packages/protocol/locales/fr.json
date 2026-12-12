@@ -755,6 +755,7 @@
   "One {{variable}} folder per line. Your default account is always read.": "Un dossier {{variable}} par ligne. Votre compte par défaut est toujours lu.",
   "Online": "En ligne",
   "Only observed usage in its known cycle is counted.": "Seul l’usage observé dans son cycle connu est compté.",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "À ce rythme, un quota complet équivaut à environ {{value}}. Du {{from}} au {{to}}, le compte a utilisé {{percent}} de son quota. L’utilisation et le coût sont estimés à partir des données de cet ordinateur uniquement. L’usage sur d’autres appareils compte aussi dans le quota.",
   "Only the installed Agent HUD can add HUD tools; this copy is at {{copy}}.": "Seul l’Agent HUD installé peut ajouter les outils HUD ; cette copie se trouve dans {{copy}}.",
   "Only the installed Agent HUD can install client hooks; this copy is at {{copy}}. Client settings are unchanged.": "Seul l’Agent HUD installé peut installer les hooks des clients ; cette copie se trouve dans {{copy}}. Les réglages des clients n’ont pas été modifiés.",
   "Only the provider's official HTTPS coding endpoint is supported": "Seul le point de terminaison HTTPS officiel du fournisseur pour le code est pris en charge",

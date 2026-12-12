@@ -746,6 +746,7 @@
   "One {{variable}} folder per line. Your default account is always read.": "每行一个 {{variable}} 文件夹，默认账户总会读取。",
   "Online": "在线",
   "Only observed usage in its known cycle is counted.": "只计入已知周期内观察到的用量。",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "按此速率，整周期额度约为 {{value}}。从 {{from}} 到 {{to}}，账号消耗了 {{percent}} 的额度。用量和费用仅依据本机数据估算。其他设备的用量也计入账号额度。",
   "Only the installed Agent HUD can add HUD tools; this copy is at {{copy}}.": "只有安装好的 Agent HUD 才能添加 HUD 工具，这一份在 {{copy}}。",
   "Only the installed Agent HUD can install client hooks; this copy is at {{copy}}. Client settings are unchanged.": "只有安装好的 Agent HUD 才能安装客户端回调，这一份在 {{copy}}。客户端设置未作改动。",
   "Only the provider's official HTTPS coding endpoint is supported": "只支持服务商官方的 HTTPS Coding Plan 地址",

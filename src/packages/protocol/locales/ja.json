@@ -746,6 +746,7 @@
   "One {{variable}} folder per line. Your default account is always read.": "{{variable}} フォルダを 1 行に 1 つ入力します。デフォルトのアカウントは常に読み込まれます。",
   "Online": "オンライン",
   "Only observed usage in its known cycle is counted.": "既知のサイクル内で記録された使用量のみを集計します。",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "このペースでは、割り当ての全量は約 {{value}} です。{{from}} から {{to}} までに、アカウントは割り当ての {{percent}} を使用しました。使用量と費用はこのコンピューターのデータのみから推定しています。他の端末での使用も割り当てに含まれます。",
   "Only the installed Agent HUD can add HUD tools; this copy is at {{copy}}.": "HUD ツールを追加できるのはインストール済みの Agent HUD だけです。このコピーは {{copy}} にあります。",
   "Only the installed Agent HUD can install client hooks; this copy is at {{copy}}. Client settings are unchanged.": "クライアントのフックをインストールできるのはインストール済みの Agent HUD だけです。このコピーは {{copy}} にあります。クライアントの設定は変更していません。",
   "Only the provider's official HTTPS coding endpoint is supported": "プロバイダ公式の HTTPS コーディングエンドポイントのみに対応しています",
