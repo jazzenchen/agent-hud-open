@@ -7,6 +7,8 @@ use tauri::Manager;
 mod glass;
 #[path = "macos_hotkey.rs"]
 mod hotkey;
+#[path = "macos_sight.rs"]
+mod sight;
 
 pub(crate) fn prepare(_app: &tauri::AppHandle) -> Result<(), String> {
     Ok(())
@@ -27,7 +29,8 @@ pub(crate) fn clip_shortcut(app: &tauri::AppHandle, shortcut: Option<crate::insp
 /// Settings, Statistics or a sign-in window is about to show: the app joins
 /// the Dock and app switcher, and the window comes to the desktop in front of
 /// the user. Without this, a window opened on another desktop (Space) takes
-/// the user back to that desktop instead.
+/// the user back to that desktop instead. From then on whether it is in
+/// sight decides whether its page is active.
 pub(crate) fn window_opened(window: &tauri::WebviewWindow) {
     let _ = window
         .app_handle()
@@ -48,7 +51,14 @@ pub(crate) fn window_opened(window: &tauri::WebviewWindow) {
             native.collectionBehavior()
                 | objc2_app_kit::NSWindowCollectionBehavior::MoveToActiveSpace,
         );
+        sight::watch(&handle, native);
     });
+}
+
+/// Whether Settings, Statistics or a sign-in window can be seen, as its
+/// occlusion state last said; one it has said nothing of yet is.
+pub(crate) fn in_sight(label: &str) -> bool {
+    sight::seen(label)
 }
 
 /// The app keeps a Dock icon only while Settings, Statistics or a sign-in
@@ -173,6 +183,21 @@ pub(crate) fn window_ground(
 /// offer the clear glass.
 pub(crate) fn glass_available() -> Option<&'static str> {
     glass::available().then_some("liquid")
+}
+
+/// The tint the person chose for Liquid Glass in System Settings →
+/// Appearance (`NSGlassTintAmount` in the global domain, 0 at its clearest),
+/// where this macOS keeps one and it has glass.
+pub(crate) fn glass_tint() -> Option<f64> {
+    if !glass::available() {
+        return None;
+    }
+    let defaults = objc2_foundation::NSUserDefaults::standardUserDefaults();
+    let key = objc2_foundation::NSString::from_str("NSGlassTintAmount");
+    // A missing key reads as 0 through -doubleForKey:, so it is asked first.
+    defaults.objectForKey(&key)?;
+    let tint = defaults.doubleForKey(&key);
+    tint.is_finite().then_some(tint)
 }
 
 pub(crate) fn toolbar_chrome<'a>(

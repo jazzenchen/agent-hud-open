@@ -39,25 +39,24 @@ pub(crate) fn engine_command<S: AsRef<OsStr>>(
     command.args(arguments);
     Ok(command)
 }
-/// The `PATH` the person's shell has now, as a login and interactive shell
-/// sets it (`.zprofile` and `.zshrc` alike): an app started from the Dock
-/// has neither, and one started before an install has the old one. Empty
-/// when the shell does not answer within a few seconds.
-pub(crate) fn shell_path() -> Vec<PathBuf> {
-    let (shell, fish) = login_shell();
-    let script = if fish {
-        "printf '\\n__AGENTHUD_PATH__%s__\\n' (string join : $PATH)"
-    } else {
-        "printf '\\n__AGENTHUD_PATH__%s__\\n' \"$PATH\""
-    };
+/// What the person's shell sets now, as a login and interactive shell sets
+/// it (`.zprofile` and `.zshrc` alike): its `PATH`'s folders and every other
+/// variable. An app started from the Dock has none of it, and one started
+/// before an install has the old one. Empty when the shell does not answer
+/// within a few seconds.
+pub(crate) fn shell_reading() -> super::ShellReading {
+    let (shell, _) = login_shell();
+    // `env -0` ends each variable with a zero byte, so a value may hold a
+    // line break; fish and the POSIX shells read this line alike.
+    let script = format!("printf '\\n{ENV_MARK}\\n'; env -0");
     let mut command = Command::new(shell);
     command
-        .args(["-ilc", script])
+        .args(["-ilc", &script])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null());
     let Ok(mut child) = command.spawn() else {
-        return Vec::new();
+        return super::ShellReading::default();
     };
     // Read on a thread: a start-up file may print more than a pipe holds,
     // and something it started may keep the pipe open after the shell ends.
@@ -66,7 +65,9 @@ pub(crate) fn shell_path() -> Vec<PathBuf> {
         std::thread::spawn(move || {
             use std::io::Read;
             let mut printed = Vec::new();
-            let _ = (&mut output).take(1024 * 1024).read_to_end(&mut printed);
+            let _ = (&mut output)
+                .take(4 * 1024 * 1024)
+                .read_to_end(&mut printed);
             let _ = sender.send(printed);
         });
     }
@@ -75,9 +76,11 @@ pub(crate) fn shell_path() -> Vec<PathBuf> {
     let _ = child.wait();
     printed
         .ok()
-        .map(|printed| shell_path_in(&String::from_utf8_lossy(&printed)))
+        .map(|printed| shell_reading_in(&printed))
         .unwrap_or_default()
 }
+
+const ENV_MARK: &str = "__AGENTHUD_ENV__";
 
 /// The person's shell, `$SHELL` or else `/bin/sh`, and whether it is fish,
 /// whose scripts are written its own way.
@@ -90,19 +93,36 @@ pub(crate) fn login_shell() -> (PathBuf, bool) {
     (shell, fish)
 }
 
-/// The folders in what [`shell_path`]'s script printed, among whatever the
-/// shell's start-up files printed around it.
-fn shell_path_in(printed: &str) -> Vec<PathBuf> {
-    printed
-        .lines()
-        .rev()
-        .find_map(|line| line.strip_prefix("__AGENTHUD_PATH__")?.strip_suffix("__"))
-        .map(|path| {
-            std::env::split_paths(path)
-                .filter(|folder| folder.is_absolute())
-                .collect()
-        })
-        .unwrap_or_default()
+/// What [`shell_reading`]'s script printed, after whatever the shell's
+/// start-up files printed before it. The shell's own bookkeeping (its folder,
+/// its depth, the last command) is left out: it is not the person's.
+pub(crate) fn shell_reading_in(printed: &[u8]) -> super::ShellReading {
+    let mark = format!("\n{ENV_MARK}\n");
+    let Some(at) = printed
+        .windows(mark.len())
+        .rposition(|window| window == mark.as_bytes())
+    else {
+        return super::ShellReading::default();
+    };
+    let mut reading = super::ShellReading::default();
+    for entry in printed[at + mark.len()..].split(|byte| *byte == 0) {
+        let entry = String::from_utf8_lossy(entry);
+        let Some((key, value)) = entry.split_once('=') else {
+            continue;
+        };
+        match key {
+            "" | "PWD" | "OLDPWD" | "SHLVL" | "_" => {}
+            "PATH" => {
+                reading.path = std::env::split_paths(value)
+                    .filter(|folder| folder.is_absolute())
+                    .collect();
+            }
+            _ => {
+                reading.variables.insert(key.to_owned(), value.to_owned());
+            }
+        }
+    }
+    reading
 }
 
 pub(super) fn executable(path: &Path) -> bool {
@@ -326,4 +346,74 @@ mod version_tests {
         assert_eq!(fs::read_to_string(&count).unwrap().lines().count(), 2);
         assert_eq!(version(&temp.path().join("gone")), None);
     }
+}
+
+#[cfg(test)]
+mod shell_tests {
+    use super::*;
+
+    /// What a start-up file printed before the mark is not read; values
+    /// may hold line breaks; the shell's own bookkeeping is left out and
+    /// `PATH` becomes folders.
+    #[test]
+    fn the_shells_variables_are_read_after_the_mark() {
+        let printed = b"Welcome!\nFOO=wrong\n__AGENTHUD_ENV__\nANTHROPIC_BASE_URL=https://relay.example\0MULTI=a\nb\0PWD=/somewhere\0SHLVL=2\0_=/usr/bin/env\0PATH=/opt/tool/bin:relative:/usr/bin\0EMPTY=\0";
+        let reading = shell_reading_in(printed);
+        assert_eq!(
+            reading.path,
+            [PathBuf::from("/opt/tool/bin"), PathBuf::from("/usr/bin")]
+        );
+        assert_eq!(
+            reading
+                .variables
+                .get("ANTHROPIC_BASE_URL")
+                .map(String::as_str),
+            Some("https://relay.example")
+        );
+        assert_eq!(
+            reading.variables.get("MULTI").map(String::as_str),
+            Some("a\nb")
+        );
+        assert_eq!(reading.variables.get("EMPTY").map(String::as_str), Some(""));
+        for gone in ["FOO", "PWD", "SHLVL", "_", "PATH"] {
+            assert!(!reading.variables.contains_key(gone), "{gone}");
+        }
+        assert_eq!(shell_reading_in(b"no mark here"), Default::default());
+    }
+}
+
+/// A script that runs `program` with `arguments` in `folder` and removes
+/// itself as it starts, readable and runnable only by this user: what a
+/// terminal window is opened on (`run_in_terminal`).
+pub(super) fn terminal_script(
+    program: &Path,
+    arguments: &[&str],
+    folder: &Path,
+    extension: &str,
+) -> Result<PathBuf, String> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let quote = |text: &str| format!("'{}'", text.replace('\'', "'\\''"));
+    let mut line = vec![quote(&program.to_string_lossy())];
+    line.extend(arguments.iter().map(|argument| quote(argument)));
+    let text = format!(
+        "#!/bin/sh\nrm -f \"$0\"\ncd {} || exit 1\nexec {}\n",
+        quote(&folder.to_string_lossy()),
+        line.join(" ")
+    );
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path =
+        std::env::temp_dir().join(format!("agenthud-{}-{at}{extension}", std::process::id()));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o700)
+        .open(&path)
+        .map_err(|_| "The terminal script could not be written".to_owned())?;
+    file.write_all(text.as_bytes())
+        .map_err(|_| "The terminal script could not be written".to_owned())?;
+    Ok(path)
 }

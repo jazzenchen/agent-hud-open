@@ -26,10 +26,12 @@ mod take_back;
 
 pub use channel::ClaudeChannel;
 pub use records::{
-    enable_arguments, enabled, install_arguments, installed, installed_at, installed_from,
-    installed_version, marketplace_folder, remove_arguments,
+    behind, enable_arguments, enabled, install_arguments, installed, installed_at, installed_from,
+    installed_version, marketplace_folder, remove_arguments, update_arguments,
 };
 pub use replies::ClaudeReplies;
+pub(crate) use sweep::queued;
+pub use sweep::QUEUED_LIFETIME;
 pub use take_back::{TakenBack, SETTLE, UNTAKEN_LIFETIME};
 
 /// A session that has not checked in for this long no longer runs the plugin.
@@ -43,7 +45,7 @@ pub const CLAIM_LIFETIME: Duration = Duration::from_secs(300);
 /// How Claude Code names the plugin once installed: plugin@marketplace.
 pub const PLUGIN_ID: &str = "agent-hud@agent-hud";
 /// The plugin's version this build writes (`.claude-plugin/plugin.json`).
-pub const PLUGIN_VERSION: &str = "1.1.0";
+pub const PLUGIN_VERSION: &str = "1.2.1";
 const SCRIPT: &str = include_str!("register.ts");
 
 /// Why words could not be left for a session.

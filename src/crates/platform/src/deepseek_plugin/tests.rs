@@ -1,6 +1,6 @@
 use super::asks::{self, Kind};
 use super::*;
-use crate::claude_plugin::{PromptState, Refusal};
+use crate::claude_plugin::{PromptState, Refusal, TakenBack};
 use crate::hud_tools::{Client, Places};
 use agent_hud_core::requests::Requests;
 use serde_json::json;
@@ -237,6 +237,65 @@ fn words_for_a_checked_in_session_wait_in_its_prompts_folder() {
     );
     channel.clear().unwrap();
     assert!(channel.loaded(now).is_empty());
+}
+
+/// Words that wait in Harness's own queue can still be withdrawn: the
+/// plugin takes them out and says so, or says a turn took them (Open #145).
+#[test]
+fn words_in_harness_queue_are_withdrawn_through_the_plugin() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = DeepSeekChannel::new(temp.path().join("channel"));
+    let now = SystemTime::now();
+    check_in(&channel, SESSION);
+    let folder = channel.directory().join("prompts").join(SESSION);
+    let queued = |id: &str| {
+        channel.leave(SESSION, id, "words", None, now).unwrap();
+        let body = json!({"takenAt": 2, "queuedAt": 2, "itemId": format!("item-{id}")});
+        fs::write(folder.join(format!("{id}.json")), body.to_string()).unwrap();
+    };
+    queued("q-1");
+    assert_eq!(
+        channel.state(SESSION, "q-1", now).unwrap(),
+        Some((PromptState::Taken, None)),
+        "queued, not started"
+    );
+    // A withdrawal waits for the plugin's word.
+    assert_eq!(
+        channel.take_back(SESSION, "q-1", now),
+        Ok(TakenBack::NotYet)
+    );
+    assert!(folder.join("q-1.cancel").exists());
+    assert_eq!(
+        channel.state(SESSION, "q-1", now).unwrap(),
+        Some((PromptState::CancelRequested, None))
+    );
+    let body = json!({"takenAt": 2, "queuedAt": 2, "itemId": "item-q-1", "cancelledAt": 3});
+    fs::write(folder.join("q-1.json"), body.to_string()).unwrap();
+    assert_eq!(channel.take_back(SESSION, "q-1", now), Ok(TakenBack::Yes));
+    // A turn took the next one first.
+    queued("q-2");
+    assert_eq!(
+        channel.cancel(SESSION, "q-2"),
+        Ok(PromptState::CancelRequested)
+    );
+    let body = json!({"takenAt": 2, "queuedAt": 2, "itemId": "item-q-2", "startedAt": 3});
+    fs::write(folder.join("q-2.json"), body.to_string()).unwrap();
+    assert_eq!(channel.take_back(SESSION, "q-2", now), Ok(TakenBack::No));
+    // A plugin that never answers leaves it unknown, never withdrawn.
+    queued("q-3");
+    assert_eq!(
+        channel.take_back(SESSION, "q-3", now),
+        Ok(TakenBack::NotYet)
+    );
+    let later = now + Duration::from_secs(31);
+    assert_eq!(
+        channel.take_back(SESSION, "q-3", later),
+        Ok(TakenBack::Unknown)
+    );
+    // Queued words outlast the minute taken words are kept.
+    channel.sweep(now + Duration::from_secs(120));
+    assert!(folder.join("q-3.json").exists());
+    assert!(!folder.join("q-2.json").exists(), "started words go");
 }
 
 /// A note as the plugin leaves it while `session` calls `tool`.

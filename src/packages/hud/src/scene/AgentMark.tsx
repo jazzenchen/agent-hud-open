@@ -46,6 +46,7 @@ export function AgentMark({
   setHovered,
   pin,
   compact,
+  ground,
 }: {
   vendor: HUDVendor;
   index: number;
@@ -54,6 +55,9 @@ export function AgentMark({
   strip: HUDRect;
   metrics: StripMetrics;
   light: boolean;
+  /** The ground the mark sits on, which rings its waiting dot; the notch's
+   * black, or the look's solid, where none is given. */
+  ground?: string;
   dragVisual: boolean;
   hovered: string | null;
   pointerInside: boolean;
@@ -87,6 +91,7 @@ export function AgentMark({
     />
   );
   const figure = config.mode === "simple" &&
+    !config.notchDocked &&
     (config.showsNumbers || config.simpleStyle === "numbers") && (
       <span
         style={{
@@ -146,17 +151,19 @@ export function AgentMark({
           ...parts?.mark,
         }}
       >
-        {config.mode === "simple" && isRingStyle(config.simpleStyle) && (
-          <MarkRing
-            style={config.simpleStyle}
-            items={markItems(vendor, quotaDisplay, config.panelLayout)}
-            size={metrics.mark}
-            ringWidth={config.ringWidth}
-            light={light}
-            reduceMotion={reduceMotion}
-            styles={parts?.ring}
-          />
-        )}
+        {config.mode === "simple" &&
+          !config.notchDocked &&
+          isRingStyle(config.simpleStyle) && (
+            <MarkRing
+              style={config.simpleStyle}
+              items={markItems(vendor, quotaDisplay, config.panelLayout)}
+              size={metrics.mark}
+              ringWidth={config.ringWidth}
+              light={light}
+              reduceMotion={reduceMotion}
+              styles={parts?.ring}
+            />
+          )}
         <BotMark
           source={vendor.name}
           size={metrics.logo}
@@ -237,7 +244,9 @@ export function AgentMark({
               height: 8,
               borderRadius: "50%",
               background: "#e9a16d",
-              boxShadow: `0 0 0 2px ${light ? "#f8f8fa" : "#000"}`,
+              // Cut out of the ground it sits on: over glass, see-through
+              // as that ground is, like a badge on the system's own glass.
+              boxShadow: `0 0 0 2px ${ground ?? (light ? "#f8f8fa" : "#000")}`,
             }}
           />
         )}

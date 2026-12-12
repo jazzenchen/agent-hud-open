@@ -8,6 +8,7 @@ import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertInk, alertText } from "../tokens";
 import { heldReason } from "./held-reason";
+import { takeoverHint } from "./takeover-words";
 import type { HeldEnd } from "./useHeldEnd";
 
 /** Longer words show their start, until the person asks for the rest. */
@@ -16,6 +17,8 @@ const SHORT_LINES = 6;
 
 const actionLabel = (action: HeldAction, t: ReturnType<typeof useT>) => {
   switch (action) {
+    case "takeOver":
+      return t("Take over");
     case "steer":
       return t("Put into this turn");
     case "queue":
@@ -143,6 +146,7 @@ export function HeldRow({
   const ground = useGround(light);
   const { id, from, to, text, code, stage, actions } = message;
   const reason = heldReason(code, clientDisplayName(to.client), t);
+  const hint = takeoverHint(message.takeover, t);
   const short = shortened(text);
   const whole = held.whole.includes(id);
   const busy = held.busy === id || stage === "sending";
@@ -233,6 +237,17 @@ export function HeldRow({
       >
         {reason}
       </div>
+      {hint && (
+        <div
+          style={{
+            ...quiet,
+            overflowWrap: "anywhere",
+            color: alertInk(0.55, ground),
+          }}
+        >
+          {hint}
+        </div>
+      )}
       {asked && (
         <div
           role="alert"
@@ -281,7 +296,12 @@ export function HeldRow({
               key={action}
               label={actionLabel(action, t)}
               // What sends it stands out; nothing else is offered first.
-              strong={index === 0 && (action === "steer" || action === "queue")}
+              strong={
+                index === 0 &&
+                (action === "takeOver" ||
+                  action === "steer" ||
+                  action === "queue")
+              }
               off={Boolean(held.busy)}
               light={light}
               onClick={() => held.choose(id, action, handoff)}

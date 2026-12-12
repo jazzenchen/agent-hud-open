@@ -63,7 +63,8 @@ impl<'a> Screen<'a> {
         self.value(key).as_bool().unwrap_or(false)
     }
 
-    pub(crate) fn text(&self, key: &str) -> String {
+    #[cfg(test)]
+    pub(super) fn text(&self, key: &str) -> String {
         self.value(key).as_str().unwrap_or("").to_owned()
     }
 
@@ -100,11 +101,13 @@ impl<'a> Screen<'a> {
     }
 
     /// The mode the HUD draws: the chosen one, except that a Simple dock
-    /// resting in the notch draws as the notch until it is dragged out
-    /// (drawn-mode.ts `drawnConfig`).
+    /// resting in the notch draws as the notch until it is dragged out, and a
+    /// Notch dragged out of the notch is placed as a dock folded to its logos
+    /// at its edge, in the notch's look (drawn-mode.ts `drawnConfig`).
     pub(crate) fn mode(&self) -> Mode {
         match self.chosen_mode() {
             Mode::Simple if self.rests_in_notch() => Mode::Notch,
+            Mode::Notch if self.flag("notchOut") => Mode::Simple,
             mode => mode,
         }
     }

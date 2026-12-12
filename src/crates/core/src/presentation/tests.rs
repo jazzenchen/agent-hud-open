@@ -166,6 +166,62 @@ fn a_background_job_returns_by_moving_into_the_desktop_app() {
     assert_eq!(target(&mut core, &id), Value::Null);
 }
 
+/// The session row as the snapshot lists it.
+fn row(core: &mut AgentHudCore, id: &str) -> Value {
+    core.read_projection_sources();
+    let snapshot = core.request("snapshot", json!({})).unwrap();
+    snapshot["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|session| session["id"] == id)
+        .cloned()
+        .expect("the session is listed")
+}
+
+#[test]
+fn a_waiting_job_with_no_request_here_names_the_question_its_own_prompt_asks() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let config = home.join(".claude");
+    let mut core = core(home);
+    let id = session_id();
+    let job = id[..8].to_owned();
+    transcript(home, &id, &["cli", "cli"]);
+    let state = config.join("jobs").join(&job).join("state.json");
+    write(
+        &state,
+        json!({"sessionId":id,"tempo":"blocked","block":{"questions":[
+            {"question":"Red or blue?","options":[{"label":"Red"},{"label":"Blue"}]}]}}),
+    );
+    write(
+        &config.join("sessions/101.json"),
+        json!({"pid":101,"sessionId":id,"kind":"bg","status":"idle","entrypoint":"cli"}),
+    );
+    core.ingest_hook_events(vec![origin(&id, "cli", Value::Null, 30_000)]);
+    // Not waiting yet: nothing to say.
+    assert!(row(&mut core, &id)["liveFacts"]["clientQuestion"].is_null());
+
+    // Claude Code's notification says it waits, and no request came here.
+    core.ingest_hook_events(vec![HookEvent {
+        source: "claude".into(),
+        session_id: id.clone(),
+        at_ms: Utc::now().timestamp_millis() + 1_000,
+        kind: "attention".into(),
+        data: json!({"message":"Claude needs your permission"}),
+    }]);
+    let session = row(&mut core, &id);
+    assert_eq!(session["state"], "waiting");
+    assert_eq!(
+        session["liveFacts"]["clientQuestion"],
+        json!({"job":job,"questions":[{"question":"Red or blue?","options":["Red","Blue"]}]})
+    );
+
+    // Answered in the job: it works again and asks nothing.
+    write(&state, json!({"sessionId":id,"tempo":"active"}));
+    assert!(row(&mut core, &id)["liveFacts"]["clientQuestion"].is_null());
+}
+
 /// A Codex rollout this client wrote, with one token count, now.
 fn codex_rollout(home: &Path, id: &str, source: &str, originator: &str) {
     let at = Utc::now().to_rfc3339();

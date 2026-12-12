@@ -174,8 +174,8 @@ impl Models {
 }
 
 /// Whether a message into a session it already runs can name the model it
-/// goes on in (`Abilities::model_per_message`). Codex's queue and Claude
-/// Code's channel carry words only.
+/// goes on in (`Abilities::model_per_message`). Codex's queue carries
+/// words only; Claude Code's plugin runs `/model` first (`slash`).
 pub fn per_message(provider: Provider) -> bool {
     provider.abilities().model_per_message
 }

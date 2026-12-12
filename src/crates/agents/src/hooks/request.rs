@@ -39,6 +39,11 @@ struct Question {
 struct QuestionOption {
     label: String,
     description: Option<String>,
+    /// Claude Code's text to show while this option is focused: a mockup, a
+    /// snippet or a list, kept as sent (its indentation is the layout). Left
+    /// out of the card when the ask has none, so older readers see no change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    preview: Option<String>,
 }
 
 fn tool_kind(tool: &str) -> &str {
@@ -78,6 +83,11 @@ fn questions(value: &Value) -> Option<Vec<Question>> {
                     Some(QuestionOption {
                         label: text(&o["label"])?.into(),
                         description: text(&o["description"]).map(str::to_owned),
+                        preview: o["preview"]
+                            .as_str()
+                            .map(|s| s.trim_end())
+                            .filter(|s| !s.trim().is_empty())
+                            .map(str::to_owned),
                     })
                 })
                 .collect::<Vec<_>>();

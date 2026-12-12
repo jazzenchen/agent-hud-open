@@ -104,7 +104,7 @@ pub(crate) fn application_places(home: &Path, _env: &Environment, name: &str) ->
 pub(crate) fn bundle_path(id: &str) -> Option<PathBuf> {
     registered_applications(id).into_iter().next()
 }
-pub(crate) use super::unix::{same_path, shell_path};
+pub(crate) use super::unix::{same_path, shell_reading};
 pub(crate) fn executable_dirs(home: &Path, env: &Environment) -> Vec<PathBuf> {
     let mut dirs = path_entries(env);
     dirs.extend([
@@ -231,3 +231,29 @@ pub(crate) fn codex_tools_cut() -> bool {
 
 #[cfg(test)]
 mod tests;
+
+/// What installs Claude Code's command line here, as its own page gives it.
+pub(crate) const CLAUDE_INSTALL: &str = "curl -fsSL https://claude.ai/install.sh | bash";
+
+/// Opens a Terminal window that runs `program` with `arguments` in `folder`,
+/// for the person to answer it there: a `.command` file Terminal opens as
+/// Finder would, which needs no permission to control Terminal. The file
+/// removes itself as it starts.
+pub(crate) fn run_in_terminal(
+    program: &Path,
+    arguments: &[&str],
+    folder: &Path,
+) -> Result<(), String> {
+    let script = super::unix::terminal_script(program, arguments, folder, ".command")?;
+    let opened = Command::new("/usr/bin/open")
+        .args(["-b", "com.apple.Terminal"])
+        .arg(&script)
+        .status()
+        .map_err(|_| "Terminal could not be opened".to_owned())?;
+    if opened.success() {
+        Ok(())
+    } else {
+        let _ = std::fs::remove_file(&script);
+        Err("Terminal could not be opened".into())
+    }
+}

@@ -7,6 +7,7 @@ use std::hash::{Hash, Hasher};
 mod detail;
 mod families;
 mod list;
+mod search;
 
 /// A log as the session list shows it, before its head is written. The
 /// session view needs core's projects and demo, so it lives in core.
@@ -62,6 +63,7 @@ impl AgentHudCore {
             self.requests.revision(),
             self.hook_events.clock_fingerprint(now),
             self.claude_desktop.processes.revision(),
+            crate::starters::revision(),
         );
         if self
             .sessions_checked
@@ -123,6 +125,7 @@ impl AgentHudCore {
         self.requests.revision().hash(&mut hash);
         self.hook_events.clock_fingerprint(now).hash(&mut hash);
         self.claude_desktop.processes.revision().hash(&mut hash);
+        crate::starters::revision().hash(&mut hash);
         unlisted.hash(&mut hash);
         (logs.len(), listed).hash(&mut hash);
         let fingerprint = hash.finish();

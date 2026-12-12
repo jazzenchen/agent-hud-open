@@ -87,10 +87,37 @@ export function hudLook(config: HUDConfig, systemLight: boolean) {
     config.appearance === "light" ||
     (config.appearance === "system" && systemLight);
   const light = readsLight(lightLook, config);
-  const dockLight = readsLight(lightLook, {
-    ...config,
-    solidTransparency: dockTransparency(config),
-  });
+  // A Notch out of the notch keeps the notch's black, off glass.
+  const dockLight =
+    !(config.notchDocked && dockTransparency(config) === 0) &&
+    readsLight(lightLook, {
+      ...config,
+      solidTransparency: dockTransparency(config),
+    });
   const see = 1 - config.solidTransparency;
   return { light, dockLight, ...hudGround(light, see, darkensWithSee(config)) };
+}
+
+/** The transparencies a screen's HUD draws with: as chosen, over the
+ * slider's whole range (at 100 % the glass alone, with no colour over it),
+ * and none at all where macOS is set to Reduce Transparency, which draws the
+ * HUD solid, glass and all, as macOS draws its own. */
+export function glassLook<
+  T extends Pick<
+    HUDConfig,
+    "clearGlass" | "solidTransparency" | "dockTransparency"
+  >,
+>(config: T, reducesTransparency: boolean): T {
+  if (!config.clearGlass || !reducesTransparency) return config;
+  return { ...config, solidTransparency: 0, dockTransparency: 0 };
+}
+
+/** The transparency the system's own Liquid Glass stands for, with Liquid
+ * Glass set to Match system: `tint` runs from 0 (the system's clearest, the
+ * clear glass alone) to 1 (fully tinted), which draws the clear glass under
+ * `SYSTEM_TINTED` of the look's colour, plainly tinted and still glass. */
+export const SYSTEM_TINTED = 0.7;
+
+export function glassTransparencyFromTint(tint: number): number {
+  return 1 - SYSTEM_TINTED * Math.min(1, Math.max(0, tint));
 }

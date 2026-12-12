@@ -9,6 +9,7 @@ mod codex_test_host;
 #[cfg(unix)]
 #[path = "tests/unix.rs"]
 mod codex_test_host;
+mod consent;
 mod kept;
 use codex_test_host::{mock_empty_codex_projects, CODEX_WITHOUT_DESKTOP};
 
@@ -1296,12 +1297,15 @@ fn codex_permission_levels_are_its_own_presets() {
         permission: Some(permission.into()),
         ..StartFixture::new().request()
     };
-    let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("auto"));
+    let params =
+        crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("auto"), None);
     assert_eq!(params["approvalPolicy"], "on-request");
     assert_eq!(params["sandbox"], "workspace-write");
-    let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("read-only"));
+    let params =
+        crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("read-only"), None);
     assert_eq!(params["sandbox"], "read-only");
-    let params = crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("danger"));
+    let params =
+        crate::delivery::codex::thread_start(&std::env::temp_dir(), &request("danger"), None);
     assert!(params.get("sandbox").is_none());
 }
 
@@ -1324,4 +1328,79 @@ fn a_start_that_names_no_level_runs_in_the_clients_own_default() {
         let preselected = level(provider);
         assert!(levels.iter().any(|l| Some(&l.id) == preselected.as_ref()));
     }
+}
+
+/// A started command line gets what the person's shell sets, as in their
+/// terminal: a sign-in variable only `.zshrc` names reaches Claude Code, the
+/// configured variables still win, and the shell's folders lead its `PATH`.
+#[test]
+fn started_command_lines_get_the_shell_environment() {
+    let fixture = StartFixture::new();
+    let mut config = fixture.config();
+    config
+        .environment
+        .insert("CONFIGURED".into(), "configured".into());
+    let shell_bin = fixture.home().join("shell-bin");
+    let shell = BTreeMap::from([
+        ("ANTHROPIC_AUTH_TOKEN".to_owned(), "from-zshrc".to_owned()),
+        ("CONFIGURED".to_owned(), "shell".to_owned()),
+    ]);
+    let env = super::commands::environment_given(&config, Some((vec![shell_bin.clone()], shell)));
+    assert_eq!(env["ANTHROPIC_AUTH_TOKEN"], "from-zshrc");
+    assert_eq!(env["CONFIGURED"], "configured");
+    let path = std::env::split_paths(&env["PATH"]).collect::<Vec<_>>();
+    assert_eq!(path.first(), Some(&shell_bin));
+    assert!(path.contains(&fixture.home().join(".local/bin")));
+    assert_eq!(
+        path.iter().filter(|folder| **folder == shell_bin).count(),
+        1,
+        "each folder once"
+    );
+    // Before the shell answered, the app's own environment as before.
+    let plain = super::commands::environment_given(&config, None);
+    assert!(!plain.contains_key("ANTHROPIC_AUTH_TOKEN"));
+    assert_eq!(plain["CONFIGURED"], "configured");
+}
+
+/// The copy of Claude Code inside the Claude desktop app has no sign-in of
+/// its own, so a session is never started with it: the person's own copy
+/// is taken, and with none there is no Claude to start.
+#[test]
+fn claude_starts_never_take_the_desktop_apps_copy() {
+    use crate::installs::{Program, Programs, Source};
+    let fixture = StartFixture::new();
+    let own = fixture.home().join(".local/bin/claude");
+    let carried = fixture.home().join("Claude.app/claude");
+    let programs = |found: Vec<Program>| Programs {
+        found,
+        ..Programs::default()
+    };
+    assert_eq!(
+        own_program(programs(vec![
+            Program {
+                path: carried.clone(),
+                source: Source::App
+            },
+            Program {
+                path: own.clone(),
+                source: Source::Folder
+            },
+        ])),
+        Some(own)
+    );
+    assert_eq!(
+        own_program(programs(vec![Program {
+            path: carried,
+            source: Source::App
+        }])),
+        None
+    );
+    let manual = fixture.home().join("chosen/claude");
+    assert_eq!(
+        own_program(programs(vec![Program {
+            path: manual.clone(),
+            source: Source::Manual
+        }])),
+        Some(manual)
+    );
 }

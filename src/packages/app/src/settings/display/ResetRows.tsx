@@ -1,13 +1,14 @@
-/* Back to defaults for the selected screen: the HUD's style, the panel's
- * layout, or just the position. Undo brings back what the last reset
- * replaced, until the page closes or another screen is picked. */
+/* Back to defaults for the selected screen: the HUD's style and its
+ * position, on the HUD page; the panel's layout, on the Panel page. Undo
+ * brings back what the last reset replaced, until the page closes or
+ * another screen is picked. */
 import { useRef, useState } from "react";
 import { defaultHUDConfig, type HUDConfig } from "@agent-hud/hud/model";
 import {
   addedSections,
   withAddedSection,
 } from "@agent-hud/hud/panel/added-sections";
-import { Row, Section } from "../SettingsPrimitives";
+import { Row } from "../SettingsPrimitives";
 import { SmallButton } from "../SettingsControls";
 import type { DisplayProps } from "./controls";
 
@@ -44,7 +45,6 @@ const styleKeys = [
   "restBarLength",
   "restBarThickness",
   "restBarColor",
-  "appearance",
   "solidTransparency",
   "dockTransparency",
   "mergesBubbles",
@@ -62,20 +62,11 @@ const layoutDefault = {
   panelOrder: defaultHUDConfig.panelOrder,
 };
 
-export function ResetSection({
-  config,
-  update,
-  t,
-  screenName,
-}: DisplayProps & {
-  /** Named only when there are several screens to tell apart. */
-  screenName?: string;
-}) {
+/** The HUD's style and its position, back to defaults: rows for a card. */
+export function ResetStyleRows({ config, update, t }: DisplayProps) {
   const previousStyle = useRef<Partial<HUDConfig> | null>(null);
-  const previousLayout = useRef<Partial<HUDConfig> | null>(null);
-  // The refs don't render; this does, so Undo enables and disables.
+  // The ref doesn't render; this does, so Undo enables and disables.
   const [revision, setRevision] = useState(0);
-
   const resetStyle = () => {
     previousStyle.current = Object.fromEntries(
       styleKeys.map((key) => [key, config[key]]),
@@ -96,6 +87,36 @@ export function ResetSection({
       setRevision(revision + 1);
     }
   };
+  const resetPosition = () =>
+    update({
+      edge: "top",
+      offset: config.hasNotch && config.mode !== "notch" ? 0 : 0.5,
+    });
+  return (
+    <>
+      <Row
+        title={t("Reset HUD style")}
+        subtitle={t("Mode, position, sizes, look and glow.")}
+      >
+        <SmallButton disabled={!previousStyle.current} onClick={revertStyle}>
+          {t("Undo")}
+        </SmallButton>
+        <SmallButton onClick={resetStyle}>{t("Reset")}</SmallButton>
+      </Row>
+      <Row
+        title={t("Reset position")}
+        subtitle={t("Back to the top of the screen.")}
+      >
+        <SmallButton onClick={resetPosition}>{t("Reset")}</SmallButton>
+      </Row>
+    </>
+  );
+}
+
+/** The panel's layout back to defaults: a row for a card. */
+export function ResetLayoutRow({ config, update, t }: DisplayProps) {
+  const previousLayout = useRef<Partial<HUDConfig> | null>(null);
+  const [revision, setRevision] = useState(0);
   const resetLayout = () => {
     previousLayout.current = {
       sessionList: config.sessionList,
@@ -127,54 +148,24 @@ export function ResetSection({
       setRevision(revision + 1);
     }
   };
-  const resetPosition = () =>
-    update({
-      edge: "top",
-      offset: config.hasNotch && config.mode !== "notch" ? 0 : 0.5,
-    });
-
-  // Whether this screen's panel already matches what "Panel layout" resets to.
+  // Whether this screen's panel already matches what the reset goes back to.
   const layoutIsDefault = Object.entries(layoutDefault).every(
     ([key, value]) =>
       JSON.stringify(config[key as keyof typeof layoutDefault]) ===
       JSON.stringify(value),
   );
-
-  const undo = t("Undo"),
-    reset = t("Reset");
   return (
-    <Section
-      title={t("Reset to defaults")}
-      footer={
-        screenName
-          ? t("These change {{screen}} only.", { screen: screenName })
-          : undefined
-      }
+    <Row
+      title={t("Reset panel layout")}
+      tag={layoutIsDefault ? undefined : t("Custom")}
+      subtitle={t("Sections, order and density.")}
     >
-      <Row
-        title={t("HUD style")}
-        subtitle={t("Mode, position, sizes, look and glow.")}
-      >
-        <SmallButton disabled={!previousStyle.current} onClick={revertStyle}>
-          {undo}
-        </SmallButton>
-        <SmallButton onClick={resetStyle}>{reset}</SmallButton>
-      </Row>
-      <Row
-        title={t("Panel layout")}
-        tag={layoutIsDefault ? undefined : t("Custom")}
-        subtitle={t("Sections, order and density.")}
-      >
-        <SmallButton disabled={!previousLayout.current} onClick={revertLayout}>
-          {undo}
-        </SmallButton>
-        <SmallButton disabled={layoutIsDefault} onClick={resetLayout}>
-          {reset}
-        </SmallButton>
-      </Row>
-      <Row title={t("Position")} subtitle={t("Back to the top of the screen.")}>
-        <SmallButton onClick={resetPosition}>{reset}</SmallButton>
-      </Row>
-    </Section>
+      <SmallButton disabled={!previousLayout.current} onClick={revertLayout}>
+        {t("Undo")}
+      </SmallButton>
+      <SmallButton disabled={layoutIsDefault} onClick={resetLayout}>
+        {t("Reset")}
+      </SmallButton>
+    </Row>
   );
 }

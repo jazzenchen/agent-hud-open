@@ -4,6 +4,7 @@ import type { Snapshot } from "@agent-hud/protocol";
 import { BotMark } from "@agent-hud/hud/BotMark";
 import {
   darkensWithSee,
+  glassLook,
   hudGround,
   readsLight,
 } from "@agent-hud/hud/hud-ground";
@@ -40,7 +41,10 @@ export function SmallHUDPreview({
   config: HUDConfig;
   active: boolean;
 }) {
-  const sample = { ...defaultHUDConfig, ...config, edge: "top" as const };
+  const sample = glassLook(
+    { ...defaultHUDConfig, ...config, edge: "top" as const },
+    false,
+  );
   const vendors = configuredVendors(snapshot, sample);
   const hasActiveVendor = vendors.some(
     (vendor) => vendor.working > 0 || vendor.waiting > 0,

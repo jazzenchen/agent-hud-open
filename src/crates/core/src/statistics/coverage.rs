@@ -141,6 +141,7 @@ pub(super) fn unavailable(query: &Query, ctx: &Context) -> Result<Value, String>
         unknown: Vec::new(),
         recached: Vec::new(),
         recached_from: i64::MIN,
+        kept: Default::default(),
     };
     build(query, &data, ctx, |_| None, |_| None, |_| None)
 }

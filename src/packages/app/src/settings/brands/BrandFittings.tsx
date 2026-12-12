@@ -38,29 +38,12 @@ interface Entry {
   fix: LaunchFix | null;
 }
 
-export function BrandFittings({
-  t,
-  row,
-  check,
-  fix: setRight,
-}: {
-  t: Translate;
-  row: BrandRow;
-  check: LaunchCheck | null;
-  /** Sets one thing right; answers what running sessions need now. */
-  fix: (
-    brand: string,
-    fitting: BrandFitting,
-    what: LaunchFix,
-  ) => Promise<string | null>;
-}) {
-  const [running, setRunning] = useState(false);
-  const [after, setAfter] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  if (!row.here || row.fittings.length === 0) return null;
-  // A thing the check does not look at (an opt-in hook, say) is left out:
-  // nothing is known of it, so nothing is said.
-  const entries: Entry[] = row.fittings.flatMap((fitting): Entry[] => {
+/** Each thing Agent HUD put into the agent, as the check at launch found it.
+ * A thing the check does not look at (an opt-in hook, say) is left out:
+ * nothing is known of it, so nothing is said. */
+function fittingEntries(row: BrandRow, check: LaunchCheck | null): Entry[] {
+  if (!row.here) return [];
+  return row.fittings.flatMap((fitting): Entry[] => {
     if (!check)
       return [{ fitting, badge: "checking", detail: null, fix: null }];
     const found = check.rows.find(
@@ -89,6 +72,34 @@ export function BrandFittings({
       },
     ];
   });
+}
+
+export function BrandFittings({
+  t,
+  row,
+  check,
+  fix: setRight,
+}: {
+  t: Translate;
+  row: BrandRow;
+  check: LaunchCheck | null;
+  /** Sets one thing right; answers what running sessions need now. */
+  fix: (
+    brand: string,
+    fitting: BrandFitting,
+    what: LaunchFix,
+  ) => Promise<string | null>;
+}) {
+  const [running, setRunning] = useState(false);
+  const [after, setAfter] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const entries = fittingEntries(row, check);
+  // All in place: a line in the capability card says so (BrandFittingsLine);
+  // still being checked: nothing yet, so the page does not jump.
+  if (
+    entries.every((entry) => entry.badge === "ok" || entry.badge === "checking")
+  )
+    return null;
   if (entries.length === 0) return null;
   const badges: Record<Badge, string> = {
     ok: t("In place"),
@@ -144,5 +155,33 @@ export function BrandFittings({
       </div>
       {after && !error && <div className="settings-footnote">{after}</div>}
     </section>
+  );
+}
+
+/** While everything Agent HUD added is in place: one line for the
+ * capability card, its things named, instead of a card of their own. */
+export function BrandFittingsLine({
+  t,
+  row,
+  check,
+}: {
+  t: Translate;
+  row: BrandRow;
+  check: LaunchCheck | null;
+}) {
+  const entries = fittingEntries(row, check);
+  if (!entries.length || entries.some((entry) => entry.badge !== "ok"))
+    return null;
+  return (
+    <div className="brand-can-line">
+      <span className="brand-can-label">{t("Installed")}</span>
+      <span className="brand-cans">
+        {entries.map(({ fitting }) => (
+          <span key={fitting} className="brand-can is-go">
+            {fittingName(t, fitting)}
+          </span>
+        ))}
+      </span>
+    </div>
   );
 }

@@ -34,8 +34,8 @@ mod versions;
 pub use applications::{
     application, application_given, client_application, set_application_paths, Application,
 };
-pub use programs::shell_path_reads;
 pub use programs::{programs, programs_given, set_program_paths};
+pub use programs::{shell_environment, shell_path_reads};
 pub use reminders::{need_version, set_signed_out};
 pub use versions::{older, version, version_numbers};
 
@@ -87,11 +87,11 @@ pub struct Given {
     /// The folders on the shell's `PATH` now, after the app's own.
     pub path: Vec<PathBuf>,
 }
-/// Reads the shell's `PATH` again and forgets the versions read. It starts
+/// Reads what the shell sets again and forgets the versions read. It starts
 /// the person's shell once (Windows reads the registry), so it is for
 /// launch, "Check again" and a changed setting, never a timer.
 pub fn refresh() {
-    programs::read_shell_path();
+    programs::read_shell();
     versions::forget();
 }
 

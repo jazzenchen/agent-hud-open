@@ -236,6 +236,13 @@ pub fn cannot_start(language: Language, which: &str) -> String {
         &[("client", &started(which))],
     )
 }
+/// The client's command line is not installed here; `install` installs it.
+pub fn not_installed(language: Language, which: &str, install: &str) -> String {
+    fill(
+        &tr_in(language, "Agent HUD cannot start a {{client}} session on this computer: its command line is not installed. Install it with `{{install}}` in a terminal, then try again."),
+        &[("client", &started(which)), ("install", &install)],
+    )
+}
 /// Agent HUD cannot drive the client over ACP now, for `reason`, a sentence
 /// of its own.
 pub fn acp_cannot_start(language: Language, which: &str, reason: &str) -> String {
@@ -279,4 +286,32 @@ pub fn folder(language: Language, folder: &str, folders: &[String]) -> String {
 /// a running Harness does it.
 pub fn deepseek_cannot_start(language: Language) -> String {
     tr_in(language, "Agent HUD cannot start a DeepSeek Harness session now: install Agent HUD's DeepSeek Harness plugin in Settings → Messages, and open DeepSeek Harness.")
+}
+
+/// `replaces` is not a list of message ids, or names too many.
+pub fn replaces_list(language: Language) -> String {
+    tr_in(
+        language,
+        "replaces takes a list of at most 20 message ids you sent to this session, so nothing was sent.",
+    )
+}
+/// `replaces` names a message that is not the caller's to this session.
+pub fn replaces_not_yours(language: Language, id: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "replaces names {{id}}, which is not a message you sent to this session, so nothing was sent.",
+        ),
+        &[("id", &id)],
+    )
+}
+/// A message its sender replaced with a later one before it went in.
+pub fn replaced_by(language: Language, id: &str) -> String {
+    fill(
+        &tr_in(
+            language,
+            "Its sender replaced it with {{id}}, so it was not delivered.",
+        ),
+        &[("id", &id)],
+    )
 }

@@ -134,16 +134,14 @@ impl Clients {
             // and an opt-in hook only once the user turned it on.
             let hooked = !enabled || launches(&source, crate::os::OS);
             let opted_in = self.opted_in.contains(&source);
-            // A client that stops running changed hooks until the user
-            // reviews them (Codex) keeps ours as they are; only a missing
-            // one goes in, and an older one when the user asks (`update`).
-            let kept = enabled && agent_hud_agents::hooks::asks_again(&source);
+            // Ours always name this copy: one another copy put in, or one
+            // older than this copy, is brought up to it, in a client that
+            // asks to review changed hooks again too (Codex). Hooks already
+            // as this copy writes them are left untouched, so a launch that
+            // changes nothing triggers no review (owner, 2026-12-11).
             // Every settings file, one per profile where the client keeps
             // them: a file that cannot be changed leaves the others to go in.
             for (flag, wanted) in flags(&source, opted_in).into_iter().filter(|_| hooked) {
-                if kept && wanted && ours_in(context, &source, flag) {
-                    continue;
-                }
                 for plan in install::install_plans(context, &source, flag, enabled && wanted) {
                     if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
                         errors.push(format!("{source}: {error}"));
@@ -372,11 +370,11 @@ mod tests {
         assert_eq!(on(Os::Windows), ["workbuddy"]);
     }
 
-    /// Codex stops running hooks that changed until the user reviews them:
-    /// at launch its older hooks stay as they are and only its button
-    /// (`update`) brings them up to this copy; other clients' go in at once.
+    /// Ours always name the copy that launched: Codex's hooks another copy
+    /// put in are brought up to this one at launch, though Codex then asks
+    /// for a review, and a launch with nothing to change leaves them alone.
     #[test]
-    fn codex_keeps_its_older_hooks_until_the_user_updates_them() {
+    fn launch_points_codex_hooks_at_this_copy() {
         use super::{Clients, InstallContext};
         use std::{collections::HashMap, fs};
         let temp = tempfile::tempdir().unwrap();
@@ -410,14 +408,18 @@ mod tests {
         first.install(true).unwrap();
         let written = fs::read(&file).unwrap();
         assert_eq!(state(&first), "there");
+        // The same copy again: nothing to change, nothing written.
+        let modified = fs::metadata(&file).unwrap().modified().unwrap();
+        clients_with("first owner").install(true).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), written);
+        assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), modified);
 
         let mut later = clients_with("later owner");
         assert_eq!(state(&later), "older");
         later.install(true).unwrap();
-        assert_eq!(fs::read(&file).unwrap(), written, "left as they were");
-        assert_eq!(state(&later), "older");
-        later.update("codex").unwrap();
-        assert_ne!(fs::read(&file).unwrap(), written);
+        let repointed = String::from_utf8(fs::read(&file).unwrap()).unwrap();
+        assert!(repointed.contains("later owner"));
+        assert!(!repointed.contains("first owner"));
         assert_eq!(state(&later), "there");
 
         // Missing, they go in at launch.

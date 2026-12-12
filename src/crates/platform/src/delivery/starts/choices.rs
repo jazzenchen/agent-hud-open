@@ -18,6 +18,10 @@ pub struct PermissionLevel {
     /// shown with a line saying so.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub never_asks: bool,
+    /// Refused until the person accepts the client's warning once
+    /// (`OfferedLevel::needs_consent`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_consent: bool,
 }
 
 /// What one way of starting a client (`StartApp`) takes.
@@ -136,6 +140,7 @@ impl SessionStarts {
             id: id.into(),
             name: name.into(),
             never_asks: false,
+            needs_consent: false,
         };
         let unasked = |id: &str, name: &str| PermissionLevel {
             never_asks: true,
@@ -147,7 +152,10 @@ impl SessionStarts {
                 level("acceptEdits", "Accept edits"),
                 level("plan", "Plan mode"),
                 unasked("auto", "Auto mode"),
-                unasked("bypassPermissions", "Bypass permissions"),
+                PermissionLevel {
+                    needs_consent: !self.bypass_consented(),
+                    ..unasked("bypassPermissions", "Bypass permissions")
+                },
             ],
             Provider::Codex => vec![
                 level("read-only", "Read Only"),

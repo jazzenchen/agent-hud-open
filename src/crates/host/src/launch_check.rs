@@ -6,9 +6,9 @@
 //! are on.
 //!
 //! Each fitting stands one of: there; added now; ours but older than this
-//! copy, left as it is (a client that stops running changed hooks until the
-//! person reviews them, Codex); turned off by the person in the client; or
-//! failed. The last three carry the one fix a button runs (`fix`): install,
+//! copy, which only a write that failed leaves (hooks are brought up to the
+//! copy that launched in every client, Codex too: owner, 2026-12-11);
+//! turned off by the person in the client; or failed. The last three carry the one fix a button runs (`fix`): install,
 //! update or turn on. Nothing the person turned off is turned on without
 //! that button (owner, 2026-12-06).
 //!

@@ -104,6 +104,22 @@ pub fn enable_arguments() -> Vec<String> {
     enable.into_iter().map(str::to_owned).collect()
 }
 
+/// Claude Code's arguments to copy the plugin's files from its folder again,
+/// once this build's version differs from the one it keeps: sessions load
+/// Claude Code's copy (`installPath`), never the folder. So `PLUGIN_VERSION`
+/// goes up whenever `register.ts` changes.
+pub fn update_arguments() -> Vec<String> {
+    let update = ["plugin", "update", PLUGIN_ID, "--scope", "user"];
+    update.into_iter().map(str::to_owned).collect()
+}
+
+/// Whether Claude Code keeps another version of the plugin than this
+/// build's, or lost its copy's files.
+pub fn behind(claude_config: &Path) -> bool {
+    installed_version(claude_config)
+        .is_some_and(|(version, here)| version != super::PLUGIN_VERSION || !here)
+}
+
 /// Claude Code's arguments to remove the plugin, then its marketplace.
 pub fn remove_arguments() -> [Vec<String>; 2] {
     [

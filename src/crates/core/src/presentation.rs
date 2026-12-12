@@ -2,6 +2,8 @@
 use super::*;
 use crate::naming::surfaces;
 
+mod family;
+
 pub(super) struct Presentation<'a> {
     hooks: &'a hook_events::HookEvidence,
     claude_desktop: &'a agent_hud_agents::claude::transcript::ClaudeDesktopIndex,
@@ -53,6 +55,9 @@ impl Presentation<'_> {
     ) {
         self.overlay_evidence(session, own_line, client, prompts);
         crate::clients::claude_processes::settle(session, self.claude_processes);
+        if session["source"] == "claude" {
+            self.job_question(session);
+        }
     }
     fn overlay_evidence(
         &self,
@@ -81,22 +86,7 @@ impl Presentation<'_> {
             .flatten()
             .and_then(|id| self.claude_desktop.targets.get(id))
             .cloned();
-        // The session that started this one from within the desktop app.
-        if let Some(starter) = claude
-            .then(|| session["id"].as_str())
-            .flatten()
-            .and_then(|id| self.claude_desktop.started_by.get(id))
-        {
-            session["startedBy"] = json!(starter);
-        }
-        // The session this one is its owner's side chat of.
-        if let Some(beside) = claude
-            .then(|| session["id"].as_str())
-            .flatten()
-            .and_then(|id| self.claude_desktop.side_chats.get(id))
-        {
-            session["sideChatOf"] = json!(beside);
-        }
+        self.family(session);
         // A way back the log itself gives; a client hook's origin, overlaid
         // next, replaces it. A Claude Code session opens in the desktop app's
         // tab only when it runs there (its entrypoint), and a Codex Desktop
@@ -201,6 +191,29 @@ impl Presentation<'_> {
                 session["liveFacts"]["lastEventAt"] = session["updatedAt"].clone();
                 session["liveFacts"]["observedAt"] = session["updatedAt"].clone();
             }
+        }
+    }
+    /// A background job waiting with no request here: its question went to
+    /// Claude Code's own prompt (the permission hook found no app, or was
+    /// told to leave it), which only `claude attach <job>` shows. The session
+    /// carries that question so a page can say what it asks and where to
+    /// answer it.
+    fn job_question(&self, session: &mut Value) {
+        if session["state"] != "waiting"
+            || session["liveFacts"]["requests"]
+                .as_array()
+                .is_some_and(|requests| !requests.is_empty())
+        {
+            return;
+        }
+        let Some(asking) = session["id"]
+            .as_str()
+            .and_then(|id| self.claude_jobs.asking(id))
+        else {
+            return;
+        };
+        if session["liveFacts"].is_object() {
+            session["liveFacts"]["clientQuestion"] = asking.clone();
         }
     }
     /// A Claude Code background job's own hooks name the command line and no

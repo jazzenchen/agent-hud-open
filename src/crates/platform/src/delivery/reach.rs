@@ -4,6 +4,13 @@
 use super::*;
 
 impl LocalClients {
+    /// Whether Agent HUD took session `session` over: its note is kept
+    /// beside the start receipts, in `<receipts>/starts` as both apps keep
+    /// them (`SessionStarts::take_over`).
+    pub fn taken_over(&self, provider: Provider, session: &str) -> bool {
+        let starts = self.paths.receipts.join("starts");
+        super::starts::takeover_noted(&starts, provider, session)
+    }
     /// Why a session of `provider` takes no message where the person chose
     /// one engine alone for it and that engine cannot take one (in English,
     /// its key in the translations); none where nothing is chosen or the
@@ -61,6 +68,22 @@ impl LocalClients {
                 .is_some_and(|acp| acp.is_own(provider, session_id));
         own || (closed_entirely(self.access, provider, Use::LocalService).is_none()
             && !antigravity::of_command_line(session_id))
+    }
+    /// Why Antigravity session `session_id` takes no message from the person
+    /// while Antigravity's messages are open, as a code
+    /// (`undelivered::NOT_STARTED_HERE`): Agent HUD did not start it with its
+    /// agy server, and the language server, which reaches the apps' own
+    /// conversations, is off (or it is the command line's). None where a
+    /// message can go in, so a page offers its box only where it can.
+    pub fn antigravity_refusal(&self, session_id: &str) -> Option<&'static str> {
+        let provider = Provider::Antigravity;
+        let own = self
+            .acp
+            .as_ref()
+            .is_some_and(|acp| acp.is_own(provider, session_id));
+        let service = closed_entirely(self.access, provider, Use::LocalService).is_none()
+            && !antigravity::of_command_line(session_id);
+        (!own && !service).then_some(super::undelivered::NOT_STARTED_HERE)
     }
     /// Whether Antigravity session `session_id` takes no message at all: a
     /// conversation of its command line's that Agent HUD did not start. Its

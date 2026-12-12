@@ -16,12 +16,13 @@ pub(super) fn run_resumed(
     data: &Path,
     thread: &str,
     text: &str,
+    settings: &[String],
 ) -> Result<()> {
     let mut environment = route.environment.clone();
     environment.insert("CODEX_HOME".into(), data.to_string_lossy().into_owned());
     let plan = process::CommandPlan {
         executable: route.program()?,
-        arguments: arguments(thread),
+        arguments: arguments_with(thread, settings),
         directory: thread_folder(data, thread),
         environment,
         timeout: Duration::from_secs(1),
@@ -38,6 +39,41 @@ pub(super) fn arguments(thread: &str) -> Vec<String> {
     ["exec", "resume", "--skip-git-repo-check", thread, "-"]
         .map(String::from)
         .to_vec()
+}
+
+/// [`arguments`] with `settings` (`settings`) before the thread.
+pub(super) fn arguments_with(thread: &str, settings: &[String]) -> Vec<String> {
+    let mut arguments = arguments(thread);
+    let at = arguments.len() - 2;
+    arguments.splice(at..at, settings.iter().cloned());
+    arguments
+}
+
+/// What `request` names for its turn, as `codex exec resume` takes it: the
+/// model (`-m`), the thinking level and the sandbox of its permission level
+/// (`-c`), for that run alone; `config.toml` is untouched. `codex exec`
+/// asks for no approval whatever it is told (tried 2026-12-12: it ran with
+/// `approval_policy` never), so a level's sandbox is what holds it.
+pub(super) fn settings(request: &SendRequest) -> Vec<String> {
+    let mut settings = Vec::new();
+    if let Some(model) = &request.model {
+        settings.extend(["-m".into(), model.clone()]);
+    }
+    if let Some(effort) = &request.reasoning_effort {
+        settings.extend([
+            "-c".into(),
+            format!("model_reasoning_effort={}", toml_text(effort)),
+        ]);
+    }
+    if let Some((_, sandbox)) = super::model_list::preset(request.permission.as_deref()) {
+        settings.extend(["-c".into(), format!("sandbox_mode={}", toml_text(sandbox))]);
+    }
+    settings
+}
+
+/// `value` as a TOML string, as `-c` reads it.
+fn toml_text(value: &str) -> String {
+    serde_json::to_string(value).unwrap_or_default()
 }
 
 /// The folder `thread` works in, as Codex's state database keeps it, where

@@ -90,13 +90,28 @@ export function stripMetrics(
       radius: config.hasNotch ? 12 : 10,
       centers: [],
     };
-  const size = clamp(config.simpleSize, 12, 60),
+  // A Notch out of the notch is as thick as the notch; without its logos it
+  // is as long, empty.
+  const thick = config.notchHeight;
+  if (config.notchDocked && !config.notchLogos) {
+    const long = config.notchWidth;
+    return {
+      ...stripMetrics({ ...config, mode: "notch" }, []),
+      width: horizontal ? long : thick,
+      height: horizontal ? thick : long,
+      radius: thick / 2,
+    };
+  }
+  // A Notch out of the notch draws its logos bare, as the notch shows no
+  // usage, at the shared Size.
+  const bare = Boolean(config.notchDocked),
+    size = clamp(config.simpleSize, 12, 60),
     style = config.simpleStyle,
-    ringed = isRingStyle(style),
-    numbers = style === "numbers" || config.showsNumbers;
+    ringed = !bare && isRingStyle(style),
+    numbers = !bare && (style === "numbers" || config.showsNumbers);
   // Rings take every mark's logo down to what the agent with the most rings leaves.
   const logo = Math.round(
-    style === "rings"
+    ringed && style === "rings"
       ? simpleLogoSize(
           size,
           usageArcs(
@@ -111,7 +126,7 @@ export function stripMetrics(
       : size * (ringed ? 0.55 : 0.68),
   );
   const mark = ringed ? size : logo;
-  const bar = style === "bars" ? Math.round(size * 1.09) : 0;
+  const bar = !bare && style === "bars" ? Math.round(size * 1.09) : 0;
   const font = Math.round(HUD_METRICS.dockTextSize * Math.max(1, size / 26));
   const labelGap = Math.round(size * 0.23);
   const gap = Math.round(
@@ -121,14 +136,13 @@ export function stripMetrics(
   );
   const tight = Math.max(3, Math.round(size * 0.18)),
     loose = Math.round(size * 0.45);
-  const left = ringed ? tight + 1 : loose,
+  // Across a Notch out of the notch, as little round its logos as a
+  // Docked strip keeps (rest.ts logoStrip).
+  const across = Math.max(3, Math.round(mark * 0.3));
+  const left = bare && !horizontal ? across : ringed ? tight + 1 : loose,
     right = numbers ? loose : left;
-  const padding = {
-    top: tight + (horizontal ? 0 : 3),
-    right,
-    bottom: tight + (horizontal ? 0 : 3),
-    left,
-  };
+  const ends = bare && horizontal ? across : tight + (horizontal ? 0 : 3);
+  const padding = { top: ends, right, bottom: ends, left };
   const labels = vendors.map((v) =>
     numbers ? labelWidth(meterLabel(v, display), font) : 0,
   );
@@ -156,9 +170,12 @@ export function stripMetrics(
     along += (horizontal ? widths[i] : mark) + gap;
     return center;
   });
+  // Room for the margin a dock keeps from its edge; a Notch out of the
+  // notch is flush with it (notchTabStyle).
+  const margin = bare ? 0 : 3;
   return {
-    width: width + (horizontal ? 0 : 3),
-    height: height + (horizontal ? 3 : 0),
+    width: width + (horizontal ? 0 : margin),
+    height: height + (horizontal ? margin : 0),
     gap,
     logo,
     mark,

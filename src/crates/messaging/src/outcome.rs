@@ -65,7 +65,7 @@ pub(crate) fn handed(result: Value) -> Value {
     if !result["sessionId"].is_null() {
         answer["sessionId"] = result["sessionId"].clone();
     }
-    for kept in ["id", "replies", "note"] {
+    for kept in ["id", "replies", "note", "replaced"] {
         if !result[kept].is_null() {
             answer[kept] = result[kept].clone();
         }

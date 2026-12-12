@@ -33,7 +33,10 @@ pub(crate) enum Work {
         /// For a reply steered into the turn waiting for it, or a message
         /// Agent HUD steers itself ("always"): the same words queued, with
         /// their fingerprint, should that turn have ended.
-        fallback: Option<(SendRequest, String)>,
+        fallback: Option<Box<(SendRequest, String)>>,
+        /// The sender's earlier messages these words replace, taken back
+        /// first (`replaces`).
+        replaces: Box<replaces::Replaces>,
     },
     Start {
         starts: Arc<SessionStarts>,
@@ -101,7 +104,9 @@ impl Pending {
                 clients,
                 request,
                 fallback,
+                replaces,
             } => {
+                replaces.withdraw(clients);
                 let receipt = send(clients, request);
                 if let Ok(receipt) = &receipt {
                     clients.delivered(receipt, &self.surface, now);
@@ -113,7 +118,7 @@ impl Pending {
                 let missed = receipt
                     .as_ref()
                     .is_ok_and(|receipt| held::proves_unsent(receipt, true));
-                if let (true, Some((queued, fingerprint))) = (missed, fallback) {
+                if let (true, Some((queued, fingerprint))) = (missed, fallback.as_deref()) {
                     let receipt = send(clients, queued);
                     if let Ok(receipt) = &receipt {
                         clients.delivered(receipt, &self.surface, now);
@@ -158,7 +163,7 @@ impl Pending {
     }
 
     /// Where the words go: a session, or a new one of a client.
-    fn target(&self) -> (&str, &str) {
+    pub(crate) fn target(&self) -> (&str, &str) {
         (&self.message.to.client, &self.message.to.session_id)
     }
 }
@@ -208,24 +213,6 @@ impl Messaging {
         }
     }
 
-    /// Marks `pending` as under way, for calls that must wait for it.
-    pub(crate) fn fly_out(&mut self, call: Option<&str>, pending: &Pending) {
-        let (client, session) = pending.target();
-        self.flying.push((
-            call.map(str::to_owned),
-            (!session.is_empty()).then(|| (client.to_owned(), session.to_owned())),
-        ));
-    }
-
-    /// Whether a delivery into this session is under way.
-    pub(crate) fn delivering_to(&self, client: &str, session: &str) -> bool {
-        self.flying.iter().any(|(_, target)| {
-            target
-                .as_ref()
-                .is_some_and(|(c, s)| same_identity((c, s), (client, session)))
-        })
-    }
-
     /// The call's last step, under the lock again: the journal's record and
     /// the plane. A sending call's answer, as `handed` puts it.
     pub fn finish(&mut self, pending: Pending, delivered: Delivered) -> Result<Value> {
@@ -241,6 +228,7 @@ impl Messaging {
             plane,
             draft,
             again,
+            work,
             ..
         } = pending;
         if let Some(at) = self.flying.iter().position(|(call, target)| {
@@ -304,7 +292,10 @@ impl Messaging {
             }
         }
         let recipient = message.to.clone();
-        let answer = receipt(&message, waits, language);
+        let mut answer = receipt(&message, waits, language);
+        if let Work::Send { replaces, .. } = &work {
+            self.replace_all(replaces, &mut answer, &message.id, language);
+        }
         self.journal.add(message, &text);
         if let Some((sender, to, from_left)) = plane {
             let to = if start { recipient } else { to };

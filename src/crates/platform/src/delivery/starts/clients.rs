@@ -9,6 +9,10 @@ use super::super::process::StdioServer;
 use super::handoff::job_state;
 use super::*;
 
+/// Why no Claude session starts without Claude Code's own command line: the
+/// copy inside the desktop app is never used (`StartConfig::claude`).
+pub(in crate::delivery) const CLAUDE_CLI_NEEDED: &str = "Claude Code's command line, installed and signed in (the copy inside the Claude desktop app has no sign-in of its own)";
+
 impl SessionStarts {
     pub(super) fn start_claude(
         &self,
@@ -18,7 +22,7 @@ impl SessionStarts {
         let executable = self
             .config
             .claude()
-            .ok_or_else(|| Failure::Unavailable("Claude Code executable".into()))?;
+            .ok_or_else(|| Failure::Unavailable(CLAUDE_CLI_NEEDED.into()))?;
         let mut arguments = Vec::new();
         if let Some(model) = &request.model {
             arguments.extend(["--model".into(), model.clone()]);
@@ -50,6 +54,9 @@ impl SessionStarts {
                 .map(str::trim)
                 .rfind(|line| !line.is_empty())
                 .map(|line| line.chars().take(400).collect::<String>());
+            if super::consent::wants_consent(&printed) {
+                return Err(Failure::Rejected(super::consent::BYPASS_UNCONSENTED.into()));
+            }
             return Err(Failure::Rejected(match why {
                 Some(why) => format!("Claude Code refused to start a background session: {why}"),
                 None => "Claude Code refused to start a background session".into(),
@@ -60,6 +67,8 @@ impl SessionStarts {
             let state = read_json(&job_state(&self.config.claude_config, job));
             if let Some(id) = state["sessionId"].as_str().filter(|id| valid_uuid(id)) {
                 return Ok(StartReceipt {
+                    code: None,
+                    words: None,
                     provider: Provider::Claude,
                     request_id: request.request_id.clone(),
                     session_id: Some(id.into()),
@@ -79,7 +88,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
-        project: Option<&str>,
+        project: Option<&codex::Project>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
         let executable = self
@@ -92,10 +101,7 @@ impl SessionStarts {
             &environment(&self.config),
             Duration::from_secs(20),
         )?;
-        let mut params = codex::thread_start(folder, request);
-        if let Some(project) = project {
-            params["projectId"] = serde_json::json!(project);
-        }
+        let params = codex::thread_start(folder, request, project);
         let value = server.mutation("thread/start", params)?;
         let id = value["thread"]["id"]
             .as_str()
@@ -136,6 +142,8 @@ impl SessionStarts {
             )
         })();
         Ok(StartReceipt {
+            code: None,
+            words: None,
             provider: Provider::Codex,
             request_id: request.request_id.clone(),
             session_id: Some(id.clone()),
@@ -161,7 +169,7 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<StartReceipt> {
-        if self.agy_starts() {
+        if self.agy_starts() && !self.antigravity_in_app(request) {
             // Its command line's route: `agy acp`, which keeps the session
             // apart from those the person's own `agy` runs, asks the person
             // before a tool and takes a later message. The headless run
@@ -231,6 +239,8 @@ impl SessionStarts {
                             .map(str::to_owned)
                     });
                 Ok(StartReceipt {
+                    code: None,
+                    words: None,
                     provider: Provider::Antigravity,
                     request_id: request.request_id.clone(),
                     session_id: id.clone(),

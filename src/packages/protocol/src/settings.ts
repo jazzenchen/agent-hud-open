@@ -175,7 +175,6 @@ export interface AppSettings {
   localKinds?: Record<string, "model" | "gateway">;
   approvalWaitMinutes?: ApprovalWaitMinutes;
   launchAtLogin: boolean;
-  appearanceFollowsScreen?: boolean;
   animations: boolean;
   hudVisible: boolean;
   showMenuBarIcon?: boolean;

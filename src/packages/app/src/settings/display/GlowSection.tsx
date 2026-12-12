@@ -1,64 +1,50 @@
-/* The glow: round the notch, and round the bar a Simple HUD leaves when it
- * auto-hides. Either way its colours are the agents' usage and it breathes
- * faster while one works. The notch picks a style and an effect up front,
- * every slider behind Fine-tune; a bar's glow is always the soft one, so it
- * shows only what that draws. A Simple HUD without a bar has no glow. */
-import { drawnConfig, type HUDConfig } from "@agent-hud/hud/model";
+/* The glow, one for both modes: round the notch, and round a Floating dock
+ * and what it leaves at its edge when it auto-hides (Docked or the bar). Its
+ * colours are the agents' usage and it breathes faster while one works. A
+ * style and an effect up front, every slider behind Fine-tune. */
+import type { HUDConfig } from "@agent-hud/hud/model";
 import { Menu, ToggleRow } from "../SettingsControls";
 import { MoreRows, Row, Section } from "../SettingsPrimitives";
 import { displayControls, type DisplayProps } from "./controls";
 
 export function GlowSection({ config, update, t }: DisplayProps) {
-  // A Simple dock resting in the notch draws as the notch, glow included.
-  const { mode } = drawnConfig(config);
-  const bar =
-    mode === "simple" && config.autoHide && config.restStyle === "bar";
-  if (mode === "simple" && !bar) return null;
   const { slider, toggle, pt, px, percent, seconds, rows } = displayControls({
     config,
     update,
     t,
   });
   // Every style but Soft draws a grid of marks, with its own sliders.
-  const grid = !bar && config.glowStyle !== "blur";
+  const grid = config.glowStyle !== "blur";
   return (
     <Section title={t("Glow")}>
       <ToggleRow
         title={t("Show glow")}
-        subtitle={
-          bar
-            ? t(
-                "Round the bar while the HUD is hidden: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.",
-              )
-            : t(
-                "Round the notch: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.",
-              )
-        }
+        subtitle={t(
+          "Round the HUD, and what it leaves at its edge when it hides: each agent's colour by its usage, yellow from 70% and red from 90%, breathing faster while one works.",
+        )}
         checked={config.glowEnabled}
         change={(glowEnabled) => update({ glowEnabled })}
       />
       {config.glowEnabled && (
         <>
-          {!bar && (
-            <Row title={t("Style")}>
-              <Menu
-                label={t("Glow style")}
-                value={config.glowStyle}
-                options={[
-                  ["blur", t("Soft")],
-                  ["dots", t("Dots")],
-                  ["ascii", t("ASCII  .:-=+*#%@")],
-                  ["blocks", t("Blocks  ░▒▓█")],
-                  ["braille", t("Braille  ⠁⠃⠇⡇⣿")],
-                  ["binary", t("Binary  0 1")],
-                ]}
-                change={(value) =>
-                  update({ glowStyle: value as HUDConfig["glowStyle"] })
-                }
-                width={160}
-              />
-            </Row>
-          )}
+          <Row title={t("Style")}>
+            <Menu
+              label={t("Glow style")}
+              value={config.glowStyle}
+              options={[
+                ["blur", t("Soft")],
+                ["dots", t("Dots")],
+                ["ascii", t("ASCII  .:-=+*#%@")],
+                ["blocks", t("Blocks  ░▒▓█")],
+                ["braille", t("Braille  ⠁⠃⠇⡇⣿")],
+                ["binary", t("Binary  0 1")],
+              ]}
+              change={(value) =>
+                update({ glowStyle: value as HUDConfig["glowStyle"] })
+              }
+              width={160}
+            />
+          </Row>
           <Row title={t("Effect")}>
             <Menu
               label={t("Glow effect")}

@@ -152,3 +152,84 @@ export function compactMark(
     },
   };
 }
+
+/** The shoulders a Docked strip grows where it meets its edge, as the notch
+ * meets the top of the screen (HUD_METRICS.collapsedFlare). */
+export const DOCKED_FLARE = 8;
+
+/** Where a Docked strip's two shoulders sit, outside its box against its
+ * edge, and the corner of each square the curve is cut round. */
+const SHOULDERS: Record<
+  HUDEdge,
+  [CSSProperties & { at: string }, CSSProperties & { at: string }]
+> = {
+  top: [
+    { left: "-100%", top: 0, at: "0% 100%" },
+    { right: "-100%", top: 0, at: "100% 100%" },
+  ],
+  bottom: [
+    { left: "-100%", bottom: 0, at: "0% 0%" },
+    { right: "-100%", bottom: 0, at: "100% 0%" },
+  ],
+  left: [
+    { top: "-100%", left: 0, at: "100% 0%" },
+    { bottom: "-100%", left: 0, at: "100% 100%" },
+  ],
+  right: [
+    { top: "-100%", right: 0, at: "0% 0%" },
+    { bottom: "-100%", right: 0, at: "0% 100%" },
+  ],
+};
+
+/** The two shoulders a Docked strip grows where it meets its edge, curving
+ * into the edge as the notch's do into the top of the screen, in the strip's
+ * own ground. Each is a square of `flare` points beside the strip, filled
+ * outside a circle of that radius. */
+export function dockedShoulders(
+  edge: HUDEdge,
+  flare: number,
+  fill: string,
+): CSSProperties[] {
+  return SHOULDERS[edge].map(({ at, ...place }) => {
+    const side = (value: unknown) => (value === "-100%" ? -flare : value);
+    return {
+      position: "absolute",
+      width: flare,
+      height: flare,
+      left: side(place.left),
+      right: side(place.right),
+      top: side(place.top),
+      bottom: side(place.bottom),
+      pointerEvents: "none",
+      background: `radial-gradient(circle at ${at}, transparent ${flare - 0.5}px, ${fill} ${flare}px)`,
+    } as CSSProperties;
+  });
+}
+
+/** A Notch out of the notch keeps the notch's shape: flush with its edge,
+ * filling its slot, square on that side and rounded as the notch is on the
+ * other, its shoulders (dockedShoulders) curving into the edge. */
+export function notchTabStyle(
+  edge: HUDEdge,
+  size: { width: number; height: number },
+): CSSProperties {
+  return {
+    width: size.width,
+    height: size.height,
+    marginTop: 0,
+    marginRight: 0,
+    marginBottom: 0,
+    marginLeft: 0,
+    borderRadius: innerCorners(edge, notchTabRadius(edge, size)),
+  };
+}
+
+/** The corners of a Notch out of the notch on its side away from the edge:
+ * the notch's own, at most half its thickness. */
+export function notchTabRadius(
+  edge: HUDEdge,
+  size: { width: number; height: number },
+): number {
+  const across = edge === "top" || edge === "bottom";
+  return Math.min(10, (across ? size.height : size.width) / 2);
+}

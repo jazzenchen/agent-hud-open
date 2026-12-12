@@ -1,11 +1,21 @@
 //! Project lookup and start offers for Windows Codex Desktop.
 use super::*;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
 type CatalogResult = Result<Vec<codex::Project>>;
+type Cached = Option<(std::time::Instant, CatalogResult)>;
+
+/// How long offers reuse a catalog before it is read again behind them.
+const OFFER_AGE: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 pub(super) struct ProjectCatalog {
-    cache: Mutex<Option<(std::time::Instant, CatalogResult)>>,
+    cache: Arc<Mutex<Cached>>,
+    /// A read for offers is under way, so another is not started.
+    refreshing: Arc<AtomicBool>,
     #[cfg(test)]
     fixture: Option<CatalogResult>,
 }
@@ -16,27 +26,52 @@ impl ProjectCatalog {
         self.fixture = Some(result);
     }
 
-    /// Offers can reuse a recent catalog; a start reads it again before
-    /// creating a thread so an old offer cannot assign the wrong project.
-    fn read(&self, config: &StartConfig, fresh: bool) -> CatalogResult {
+    /// Offers' answer and whether a read behind them is still under way, for
+    /// tests that run the real read.
+    #[cfg(test)]
+    pub(super) fn offered(&self, config: &StartConfig) -> (CatalogResult, bool) {
+        let result = self.cached(config);
+        (result, self.refreshing.load(Ordering::Acquire))
+    }
+
+    /// The catalog Codex Desktop gives now, kept for offers. A start reads it
+    /// here before creating a thread, so an old offer cannot assign the wrong
+    /// project. A cold `codex app-server` on Windows can take well over five
+    /// seconds to answer (#242), so the read waits as long as the start's
+    /// own requests do.
+    fn read(&self, config: &StartConfig) -> CatalogResult {
         #[cfg(test)]
         if let Some(result) = &self.fixture {
             return result.clone();
         }
-        let mut cache = self
+        read_into(&self.cache, config)
+    }
+
+    /// The last catalog read, at once. One older than `OFFER_AGE`, or none,
+    /// is read again on a thread of its own, so listing sessions never waits
+    /// for Codex Desktop (#242); offers take it once it is in.
+    fn cached(&self, config: &StartConfig) -> CatalogResult {
+        #[cfg(test)]
+        if let Some(result) = &self.fixture {
+            return result.clone();
+        }
+        let cached = self
             .cache
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some((read, result)) = cache.as_ref() {
-            if !fresh && read.elapsed() < Duration::from_secs(30) {
-                return result.clone();
-            }
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let due = cached
+            .as_ref()
+            .is_none_or(|(read, _)| read.elapsed() >= OFFER_AGE);
+        if due && !self.refreshing.swap(true, Ordering::AcqRel) {
+            let (cache, refreshing, config) =
+                (self.cache.clone(), self.refreshing.clone(), config.clone());
+            std::thread::spawn(move || {
+                let _ = read_into(&cache, &config);
+                refreshing.store(false, Ordering::Release);
+            });
         }
-        let result = codex::projects(config).map_err(|error| {
-            Failure::Unavailable(format!("Could not list Codex Desktop projects: {error}"))
-        });
-        *cache = Some((std::time::Instant::now(), result.clone()));
-        result
+        cached.map_or_else(|| Ok(Vec::new()), |(_, result)| result)
     }
 
     /// The client's recent folders, then each Codex Desktop project's root
@@ -49,7 +84,7 @@ impl ProjectCatalog {
         starts: &SessionStarts,
         recent: impl Iterator<Item = PathBuf>,
     ) -> Vec<String> {
-        let projects = self.read(&starts.config, false).unwrap_or_default();
+        let projects = self.cached(&starts.config).unwrap_or_default();
         let startable = |folder: &Path| codex::project_for_folder(&projects, folder).is_ok();
         let mut folders = starts.recent_folders(recent.filter(|folder| startable(folder)));
         for root in projects.iter().flat_map(codex::Project::roots) {
@@ -74,7 +109,7 @@ impl SessionStarts {
         &self,
         folder: &Path,
         request: &StartRequest,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<codex::Project>> {
         if request.model.is_some() {
             return Err(Failure::Unsupported(
                 "Codex Desktop runs the first queued message in its own model".into(),
@@ -91,7 +126,20 @@ impl SessionStarts {
         // The project that covers the folder, so the thread shows under it in
         // Codex Desktop; where none does, `thread/start` with only `cwd`, as
         // Codex Desktop itself starts a thread outside its projects (#237).
-        let projects = self.codex_projects.read(&self.config, true)?;
-        Ok(codex::project_for_folder(&projects, folder)?.map(str::to_owned))
+        let projects = self.codex_projects.read(&self.config)?;
+        Ok(codex::project_for_folder(&projects, folder)?.cloned())
     }
+}
+
+/// Reads the catalog and keeps it, without holding the cache while Codex
+/// answers.
+fn read_into(cache: &Mutex<Cached>, config: &StartConfig) -> CatalogResult {
+    let result = codex::projects(config).map_err(|error| {
+        Failure::Unavailable(format!("Could not list Codex Desktop projects: {error}"))
+    });
+    *cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+        Some((std::time::Instant::now(), result.clone()));
+    result
 }

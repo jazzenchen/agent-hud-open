@@ -10,6 +10,7 @@ import type {
   EngineChoice,
 } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
+import type { ReactNode } from "react";
 import { ToggleRight, User } from "lucide-react";
 import { Unavailable } from "../SettingsControls";
 
@@ -46,10 +47,10 @@ export function canName(t: Translate, can: BrandCan) {
 /** An engine choice in a word or two. */
 export function choiceName(t: Translate, choice: EngineChoice) {
   return {
-    smart: t("Smart (default)"),
-    desktop: t("Desktop app only"),
-    ide: t("IDE only"),
-    cli: t("Command line only"),
+    smart: t("Automatic"),
+    desktop: t("Desktop app"),
+    ide: t("IDE"),
+    cli: t("Command line"),
   }[choice];
 }
 
@@ -125,7 +126,16 @@ function showSwitches() {
   setTimeout(() => place.classList.remove("is-flash"), 1600);
 }
 
-export function BrandAbilities({ t, row }: { t: Translate; row: BrandRow }) {
+export function BrandAbilities({
+  t,
+  row,
+  more,
+}: {
+  t: Translate;
+  row: BrandRow;
+  /** A last line of the card: what Agent HUD added, while all is in place. */
+  more?: ReactNode;
+}) {
   const all = abilityStates(row);
   const line = (state: State, label: string) => {
     const these = all.filter((one) => one.state === state);
@@ -181,6 +191,7 @@ export function BrandAbilities({ t, row }: { t: Translate; row: BrandRow }) {
       {line("switch", t("Needs enabling"))}
       {line("chosen", t("Works with another engine"))}
       {line("no", t("Not supported"))}
+      {more}
     </div>
   );
 }

@@ -1,7 +1,7 @@
-// The tour's steps in Settings: the two pages worth a stop. Hooks, plugins
-// and HUD tools go into every agent by themselves now, so no step turns
-// them on. A product build adds its own after these
-// (`ProductGuide.steps`).
+// The tour's steps in Settings (owner, 2026-12-12): the Overview, how
+// approvals go, and the agents. Hooks, plugins and HUD tools go into every
+// agent by themselves, so no step turns them on. A product build adds its
+// own after these (`ProductGuide.steps`), before the Star.
 import type { SettingsStep } from "./plan";
 
 /** Marks English text as a catalog key; the guide translates it where it
@@ -10,20 +10,31 @@ const t = (key: string) => key;
 
 export const openSettingsSteps: SettingsStep[] = [
   {
-    id: "display-page",
-    page: "display",
-    // The screen picker shows only with more than one screen.
-    anchor: "screen-picker hud-mode",
-    title: t("How the HUD looks"),
-    body: t("Each screen gets its own style, size and effects."),
+    // What needs the person while something does, else how Agent HUD runs.
+    id: "overview-page",
+    page: "overview",
+    anchor: "overview-problems overview-status",
+    title: t("Start here"),
+    body: t(
+      "Where each part stands. When something needs you, such as an agent whose sign-in ended, it comes first here.",
+    ),
+  },
+  {
+    id: "approvals",
+    page: "agents",
+    anchor: "approvals",
+    title: t("How approvals go"),
+    body: t(
+      "Agents ask before they run a command or change a file. Ask every time and you approve on the HUD; Allow automatically and they go on without you.",
+    ),
   },
   {
     id: "agents-page",
-    page: "messages",
+    page: "agents",
     anchor: "agents-list",
-    title: t("Agents"),
+    title: t("Your agents"),
     body: t(
-      "Each agent has a page of its own: turn it on or off here, and see what Agent HUD found of it.",
+      "A row each, with its quota and its switch. Open one to choose its app and which accounts the panel shows.",
     ),
   },
 ];

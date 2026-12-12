@@ -26,15 +26,15 @@ pub(super) fn listed<'l>(
 
 /// The top of a session's family, by its source and id: the session it is a
 /// side chat of or was started from in the desktop app (`sideChatOf`,
-/// `startedBy`), and that one's, and so on up among the sessions listed.
-fn top<'a>(
-    desktop: &'a ClaudeDesktopIndex,
+/// `startedBy`), or started from through Agent HUD (`starters`, which may be
+/// another client's), and that one's, and so on up among the sessions listed.
+fn top(
+    desktop: &ClaudeDesktopIndex,
     ids: &HashSet<(&str, &str)>,
-    log: &'a LogHead,
-) -> (&'a str, &'a str) {
-    let source = log.source.as_str();
-    let above = |id: &str| {
-        (source == "claude")
+    log: &LogHead,
+) -> (String, String) {
+    let above = |(source, id): (&str, &str)| -> Option<(String, String)> {
+        let desktop = (source == "claude")
             .then(|| {
                 desktop
                     .side_chats
@@ -42,16 +42,18 @@ fn top<'a>(
                     .or_else(|| desktop.started_by.get(id))
             })
             .flatten()
-            .map(String::as_str)
-            .filter(|above| ids.contains(&(source, *above)))
+            .map(|above| (source.to_owned(), above.clone()));
+        desktop
+            .or_else(|| crate::starters::of(source, id))
+            .filter(|(source, above)| ids.contains(&(source.as_str(), above.as_str())))
     };
-    let mut top = log.id.as_str();
-    let mut seen = HashSet::from([top]);
-    while let Some(next) = above(top) {
-        if !seen.insert(next) {
+    let mut top = (log.source.clone(), log.id.clone());
+    let mut seen = HashSet::from([top.clone()]);
+    while let Some(next) = above((&top.0, &top.1)) {
+        if !seen.insert(next.clone()) {
             break;
         }
         top = next;
     }
-    (source, top)
+    top
 }

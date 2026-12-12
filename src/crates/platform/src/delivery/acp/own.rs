@@ -172,8 +172,11 @@ impl AcpDriver {
         let folder = match noted {
             Noted::In(folder) => folder,
             Noted::Nowhere => {
+                // The code leads, so the receipt says why in a code a page
+                // words (`undelivered::NOT_STARTED_HERE`).
                 let words = format!(
-                    "Agent HUD did not start this session through {}",
+                    "{}: Agent HUD did not start this session through {}",
+                    crate::delivery::undelivered::NOT_STARTED_HERE,
                     name(provider)
                 );
                 return Err(AcpError::Failed(words));

@@ -26,9 +26,15 @@ fn strip_width(
         Mode::Notch => notch_width,
         Mode::Simple => {
             let size = screen.number("simpleSize").clamp(12.0, 60.0);
-            let style = screen.simple_style();
+            // A Notch out of the notch draws its logos bare (geometry.ts `bare`),
+            // or without them, an empty pill as long as the notch.
+            let bare = screen.chosen_mode() == Mode::Notch;
+            if bare && !screen.flag("notchLogos") {
+                return if horizontal { notch_width } else { 40.0 };
+            }
+            let style = if bare { "" } else { screen.simple_style() };
             let rings = matches!(style, "rings" | "segments");
-            let numbers = screen.shows_numbers();
+            let numbers = !bare && screen.shows_numbers();
             let logo = (size * if rings { 0.55 } else { 0.68 }).round();
             let mark = if rings { size } else { logo };
             // geometry.ts `bar`: bars beside the logo, 1.09 marks long.

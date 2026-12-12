@@ -25,6 +25,8 @@
 //!   computer.
 //! - `"read"`: `{"path"}`, a file the agent read (a picture it looked at is
 //!   one), by where it lies on the computer.
+//! - `"session"`: a session the agent starts, offers or proposes in the Claude
+//!   desktop app, or a proposal it starts or withdraws: see `sessions`.
 //!
 //! Sizes are bounded here, before anything is kept: see the constants.
 use serde_json::{json, Value};
@@ -32,6 +34,7 @@ use serde_json::{json, Value};
 mod commands;
 mod edits;
 mod plan;
+mod sessions;
 
 use commands::{command, command_line, script, shell_output};
 use edits::{edit, notebook, patch, patch_text, write};
@@ -44,7 +47,7 @@ use plan::{plan_set, task_update, update_plan};
 /// from before a rule shows what the rule now reads. Raise it with every
 /// change to what a call reads as: a tool newly read, a field added or cut
 /// differently. `the_rules_version_is_raised_with_the_rules` holds the door.
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 /// The most of a command that is kept, in bytes.
 pub const COMMAND_BYTES: usize = 2 * 1024;
@@ -72,6 +75,9 @@ pub fn actions(name: &str, arguments: &Value) -> Vec<Value> {
         }
         _ => arguments,
     };
+    if let Some(found) = sessions::actions(name, arguments) {
+        return found;
+    }
     let tool = name.rsplit("__").next().unwrap_or(name);
     // Antigravity writes each argument as JSON inside a string. Other clients
     // share these tool names (an MCP server's `write_file`), so only where
@@ -225,6 +231,12 @@ pub fn result(text: Option<&str>, failed: bool, keep_output: bool) -> Value {
             .filter(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
         {
             result["task"] = json!(number);
+        }
+    }
+    // What the Claude desktop app answered a session call.
+    if let (false, Some(Value::Object(said))) = (keep_output, sessions::said(text, failed)) {
+        if let Some(result) = result.as_object_mut() {
+            result.extend(said);
         }
     }
     let limit = if keep_output {

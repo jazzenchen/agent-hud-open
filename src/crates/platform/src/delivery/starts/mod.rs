@@ -25,12 +25,14 @@ mod codex_host;
 #[path = "codex_projects_unix.rs"]
 mod codex_host;
 mod commands;
+mod consent;
 mod handoff;
 mod kap;
 mod offers;
 mod request;
 mod runs;
 mod start;
+mod takeover;
 mod trust;
 #[cfg(any(test, feature = "fixtures"))]
 pub(in crate::delivery) use trust::claude_key;
@@ -40,11 +42,16 @@ pub(crate) use antigravity_cli::read_head;
 pub use choices::{AppChoices, ClientChoices, PermissionLevel};
 use commands::client_environment;
 pub(super) use commands::environment;
+#[cfg(test)]
+use commands::own_program;
+pub use consent::{failure_words, refusal_code, BYPASS_UNCONSENTED};
 pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
 pub use offers::KeptRefusal;
-pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest};
+pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest, Unstarted};
+pub(in crate::delivery) use takeover::noted as takeover_noted;
+pub use takeover::{Hold, Holder, Takeover};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,15 +91,6 @@ impl StartConfig {
             environment: environment(self),
             applications: self.codex_applications(),
         })
-    }
-    /// Claude Code's command line now, as the install record has it: the
-    /// path set in Settings, else looked for at this use. A fixed one, as
-    /// tests give, is the only one; an empty fixed path says there is none.
-    pub fn claude(&self) -> Option<PathBuf> {
-        match &self.claude_executable {
-            Some(fixed) => (!fixed.as_os_str().is_empty()).then(|| fixed.clone()),
-            None => crate::os::find_engine(&self.home, &client_environment(self), "claude"),
-        }
     }
     /// Codex's command line now, looked for at this use, so the path set in
     /// Settings, one an update moved (a Windows Store package's folder names
@@ -149,6 +147,9 @@ pub struct SessionStarts {
     kap: Option<super::kap::KapDriver>,
     /// What Agent HUD has closed; tests of closed code open it.
     access: Access,
+    /// Whether the Antigravity app runs, while tests look for apps in
+    /// fixture folders (`applications`); otherwise its process says.
+    antigravity_app: bool,
 }
 impl SessionStarts {
     pub fn new(config: StartConfig, receipts: PathBuf) -> Result<Self> {
@@ -183,6 +184,7 @@ impl SessionStarts {
             acp: None,
             kap: None,
             access: Access::BUILT_IN,
+            antigravity_app: false,
         })
     }
     /// Harness sessions start through Agent HUD's plugin and the folder it

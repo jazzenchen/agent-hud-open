@@ -15,7 +15,7 @@ import { HUDInstructions } from "./scene/HUDInstructions";
 import { HUDMarkStrip } from "./scene/HUDMarkStrip";
 import { FlightLayer } from "./scene/FlightLayer";
 import type { HUDFlightCommand } from "./scene/flight-queue";
-import { NotchGlow } from "./scene/NotchSurface";
+import { SceneGlow } from "./scene/DockGlow";
 import {
   useHUDDrag,
   type HUDDragPreview,
@@ -146,7 +146,7 @@ export function HUDScene({
   flights,
   guide,
 }: HUDSceneProps) {
-  const { sourceConfig, config, movable } = useSceneConfig(
+  const { sourceConfig, config, chosenMode, movable } = useSceneConfig(
     supplied,
     dragPreview,
     onDragStart,
@@ -211,6 +211,7 @@ export function HUDScene({
   } = useHUDDrag({
     snapshot,
     sourceConfig,
+    chosenMode,
     notchFrame,
     screen,
     scene,
@@ -308,7 +309,6 @@ export function HUDScene({
     ends: { view: endView, counts },
   });
 
-  // A Simple dock that rests folds while nothing needs it.
   const rest = useRest({
     config,
     strip,
@@ -318,7 +318,6 @@ export function HUDScene({
     vendors,
     light,
     reduceMotion,
-    glow: { hidden: glowHidden, colors: glowColors, alert: glowFlash },
     gate: {
       open: open || pinned || state.phase !== "collapsed",
       pointerInside,
@@ -458,16 +457,14 @@ export function HUDScene({
             onHeight={setContentHeight}
           />
           <SceneBackdrop>{renderBackdrop}</SceneBackdrop>
-          {config.mode === "notch" && config.glowEnabled && !glowHidden && (
-            <NotchGlow
-              geometry={notchGeometry}
-              config={config}
-              vendors={vendors}
-              colors={glowColors}
-              reduceMotion={reduceMotion}
-              alert={glowFlash}
-            />
-          )}
+          <SceneGlow
+            {...{ config, edge, strip, metrics, rest, vendors, reduceMotion }}
+            notch={notchGeometry}
+            hidden={glowHidden}
+            colors={glowColors}
+            alert={glowFlash}
+            showing={!cardVisible && !dragVisual}
+          />
           <HoverFloor
             frame={cardVisible && pointerInside && !dragging ? heldFrame : null}
             native={Boolean(nativePointer)}
@@ -547,6 +544,7 @@ export function HUDScene({
               hovered={hovered}
               pointerInside={pointerInside}
               open={open}
+              enclosed={open && !detached}
               sender={sender}
               focusedVendor={focusedVendor}
               botDirections={botDirections}

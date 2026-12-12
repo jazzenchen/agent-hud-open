@@ -4,6 +4,7 @@
 import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
 import { defaultHUDConfig, type HUDConfig } from "@agent-hud/hud/model";
 import { usageStyle } from "@agent-hud/hud/usage-meter/arcs";
+import { glassTransparencyFromTint } from "@agent-hud/hud/hud-ground";
 
 export interface HUDScreenContext {
   id: string;
@@ -28,6 +29,7 @@ const globalKeys = [
   // screen while glass is tried through.
   "clearGlass",
   "glassStyle",
+  "glassFollowsSystem",
 ] as const satisfies readonly (keyof HUDConfig)[];
 const oldSharedPanelKeys = [
   "sessionList",
@@ -197,18 +199,37 @@ export function migrateHUDConfigStore(
         : {},
   };
 }
+/** One screen's configuration. `glassTint` is the system's own Liquid Glass
+ * tint (0 clearest, 1 fully tinted) where it keeps one: with Liquid Glass set
+ * to Match system, the screen draws the clear glass at the system's
+ * transparency (`glassTransparencyFromTint`), whatever its sliders and style
+ * were left at. */
 export function getScreenHUDConfig(
   store: HUDConfigStore,
   screen: HUDScreenContext,
+  glassTint: number | null = null,
 ): HUDConfig {
   const layout = store.layouts?.[screen.id] ?? store.sharedLayout ?? {};
   const hidden = new Set(layout.hiddenSections ?? []);
+  const global = pickSettings(store.global, globalKeys);
+  const follows =
+    glassTint !== null &&
+    Boolean(global.clearGlass) &&
+    (global.glassFollowsSystem ?? defaultHUDConfig.glassFollowsSystem);
+  const systemSee = follows ? glassTransparencyFromTint(glassTint) : null;
   return {
     ...defaultHUDConfig,
     mode: screen.hasNotch ? "notch" : "simple",
     ...screenSettings(store.screenDefaults),
     ...screenSettings(store.screens[screen.id]),
-    ...pickSettings(store.global, globalKeys),
+    ...global,
+    ...(systemSee !== null
+      ? {
+          glassStyle: "clear" as const,
+          solidTransparency: systemSee,
+          dockTransparency: systemSee,
+        }
+      : {}),
     monitorIndex: screen.monitorIndex,
     hasNotch: screen.hasNotch,
     panelLayout: layout,

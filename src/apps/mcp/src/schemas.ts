@@ -71,7 +71,6 @@ const hud = z
     simpleStyle: z.enum(["rings", "segments", "bars", "numbers"]).optional(),
     showNumbers: z.boolean().optional(),
     separateAgents: z.boolean().optional(),
-    appearance: z.enum(["dark", "light", "system"]).optional(),
     transparency: z.number().min(0).max(1).optional(),
     dockTransparency: z.number().min(0).max(1).optional(),
     clearGlass: z.boolean().optional(),
@@ -103,7 +102,6 @@ const hud = z
 const app = z
   .object({
     appearance: z.enum(["dark", "light", "system"]).optional(),
-    matchScreen: z.boolean().optional(),
     botLogos: z.boolean().optional(),
     showMenuBarIcon: z.boolean().optional(),
     language: z

@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 const joined = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-plugin-module-"));
 fs.writeFileSync(
   path.join(joined, "agent-hud.mjs"),
-  ["agent-hud.mjs", "agent-hud-inbox.mjs", "agent-hud-starts.mjs", "agent-hud-steer.mjs"]
+  ["agent-hud.mjs", "agent-hud-inbox.mjs", "agent-hud-starts.mjs", "agent-hud-steer.mjs", "agent-hud-queue.mjs"]
     .map((name) => fs.readFileSync(new URL(name, import.meta.url), "utf8"))
     .join(""),
 );
@@ -118,7 +118,7 @@ test("open sessions check in, subagents do not, and ended sessions say so", (t) 
   assert.deepEqual(files("sessions"), [`${session}.json`]);
   const checkIn = json("sessions", `${session}.json`);
   assert.equal(checkIn.host, 4242);
-  assert.equal(checkIn.channelVersion, 5);
+  assert.equal(checkIn.channelVersion, 6);
   assert.equal(typeof checkIn.at, "number");
   h.agents.delete(session);
   plugin.tick();
@@ -163,6 +163,67 @@ test("words left for a session are queued through the session controller", async
   assert.equal(typeof json("prompts", session, `${id}.json`).takenAt, "number");
   plugin.tick();
   assert.equal(sent.length, 2, "a taken prompt is never submitted again");
+});
+
+test("words behind a turn wait in Harness's queue, start when a turn takes them, and can be withdrawn there", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  const inbox = { nextTurn: [], nextStep: [] };
+  h.agents.set(session, { id: session, inbox });
+  const removed = [];
+  let lost = false;
+  h.ctx.controller = {
+    prompt: async (input) => {
+      inbox.nextTurn.push({ id: `item-${input.requestId}`, source: { kind: "user", rpcId: input.requestId } });
+      return { accepted: true };
+    },
+    updateQueue: async ({ sessionId, itemId, action }) => {
+      assert.equal(sessionId, session);
+      assert.deepEqual(action, { kind: "remove" });
+      if (lost) throw Object.assign(new Error("queued item is no longer pending"), { code: "session/queue-item-not-found" });
+      removed.push(itemId);
+      inbox.nextTurn = inbox.nextTurn.filter((item) => item.id !== itemId);
+      return { accepted: true };
+    },
+  };
+  const dir = path.join(channel, "prompts", session);
+  fs.mkdirSync(dir, { recursive: true });
+  const put = (id) =>
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, text: id, at: 1, expiresAt: Date.now() + 60_000 }));
+  for (const id of ["p-runs", "p-withdrawn", "p-crossed"]) put(id);
+  plugin.tick();
+  await until(() => json("prompts", session, "p-crossed.json").queuedAt);
+  for (const id of ["p-runs", "p-withdrawn", "p-crossed"]) {
+    const file = json("prompts", session, `${id}.json`);
+    assert.equal(file.itemId, `item-${id}`);
+    assert.equal(file.startedAt, undefined, "queued is not started");
+    assert.equal(typeof file.takenAt, "number");
+  }
+  // A turn takes the first; the person withdraws the second.
+  inbox.nextTurn = inbox.nextTurn.filter((item) => item.id !== "item-p-runs");
+  fs.writeFileSync(path.join(dir, "p-withdrawn.cancel"), "{}");
+  plugin.tick();
+  await until(() => json("prompts", session, "p-withdrawn.json").cancelledAt);
+  assert.equal(typeof json("prompts", session, "p-runs.json").startedAt, "number");
+  assert.deepEqual(removed, ["item-p-withdrawn"]);
+  assert.equal(json("prompts", session, "p-withdrawn.json").startedAt, undefined);
+  // A withdrawal that crosses the turn taking it: Harness refuses, and it started.
+  lost = true;
+  fs.writeFileSync(path.join(dir, "p-crossed.cancel"), "{}");
+  plugin.tick();
+  await until(() => json("prompts", session, "p-crossed.json").startedAt);
+  assert.equal(json("prompts", session, "p-crossed.json").cancelledAt, undefined);
+});
+
+test("words a turn takes at once, or on a Harness with no inbox to read, start as before", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  h.agents.set(session, { id: session, inbox: { nextTurn: [], nextStep: [] } });
+  h.ctx.controller = { prompt: async () => ({ accepted: true }) };
+  const dir = path.join(channel, "prompts", session);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "p-idle.json"), JSON.stringify({ id: "p-idle", text: "x", at: 1, expiresAt: Date.now() + 60_000 }));
+  plugin.tick();
+  await until(() => json("prompts", session, "p-idle.json").startedAt);
+  assert.equal(json("prompts", session, "p-idle.json").queuedAt, undefined);
 });
 
 /** Leaves a steer for `session`, as the app does (`leave_steer`). */
@@ -472,7 +533,7 @@ test("a named start uses a session-only model and effort; the host lists availab
     plugin.tick();
     return json("hosts", "4242.json").models;
   });
-  assert.equal(json("hosts", "4242.json").channelVersion, 5);
+  assert.equal(json("hosts", "4242.json").channelVersion, 6);
   assert.deepEqual(listed, {
     default: { provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" },
     groups: [{ id: "deepseek-official", name: "DeepSeek", models: [

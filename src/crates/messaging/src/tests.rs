@@ -1592,6 +1592,16 @@ fn a_deepseek_harness_session_starts_through_its_plugin_in_a_running_host() {
     assert_eq!(start["state"], "started", "{start}");
     // Named as list_sessions will name it, so its answer is found.
     assert_eq!(start["sessionId"], HARNESS_TWO);
+    // Kept as the new session's starter, past the journal's week, for the
+    // lists to show it under the session that asked.
+    let kept: Value = serde_json::from_slice(
+        &std::fs::read(world.fixture.root.join("data/messaging/started-by.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(kept["rows"][0]["source"], "deepseek");
+    assert_eq!(kept["rows"][0]["id"], HARNESS_TWO);
+    assert_eq!(kept["rows"][0]["starterSource"], "claude");
+    assert_eq!(kept["rows"][0]["starter"], CLAUDE);
     let asked = host.join().unwrap();
     assert_eq!(asked["cwd"], json!(world.fixture.home().join("project")));
     let text = asked["text"].as_str().unwrap();
@@ -3542,6 +3552,7 @@ mod kimi;
 mod known;
 mod models;
 mod pick_up;
+mod replaces;
 mod steer;
 
 /// The follow-up the journal kept for message `id`, and the words it carried

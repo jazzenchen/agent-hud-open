@@ -146,7 +146,11 @@ pub(super) fn run(app: &tauri::AppHandle) {
             // moves only the numbers beside a display's logos.
             let (id, has_notch) = planner.primary().unwrap_or(("", false));
             let screen = hud::Screen::new(&view, id, has_notch);
-            let appearance = screen.text("appearance");
+            // The app's one Appearance, as a HUD draft would change it.
+            let appearance = view["appDraft"]["appearance"]
+                .as_str()
+                .or_else(|| snapshot["settings"]["appearance"].as_str())
+                .unwrap_or("system");
             let agents =
                 vendors::configured(snapshot, screen.mode_name(), screen.layout(), now_ms, false);
             let state = tray::project(

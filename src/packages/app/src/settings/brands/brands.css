@@ -306,3 +306,11 @@
   background: color-mix(in srgb, #ff3b30 18%, transparent);
   color: var(--foreground);
 }
+/* On an agent's page under Agents, the heading of each part (Messages,
+   Quota): the page's own gap above it, and close over its first card. */
+.brand-part {
+  margin: 0 0 calc(-14px - var(--settings-room, 0px));
+  padding-inline: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}

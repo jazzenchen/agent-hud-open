@@ -222,6 +222,14 @@ pub(crate) fn glass_available() -> Option<&'static str> {
     crate::shell::glass_available()
 }
 
+/// How tinted the person has set the system's own Liquid Glass, from 0 (its
+/// clearest) to 1 (fully tinted), for the HUD's glass to start as see-through
+/// as theirs; none where the system keeps no such setting.
+#[tauri::command]
+pub(crate) fn system_glass_tint() -> Option<f64> {
+    crate::shell::glass_tint().map(|tint| tint.clamp(0., 1.))
+}
+
 #[cfg(test)]
 #[path = "appearance/tests.rs"]
 mod tests;

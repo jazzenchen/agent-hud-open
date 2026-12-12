@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 fn snapshot() -> Value {
     json!({
         "generatedAt": "2026-10-21T10:00:00Z",
-        "settings": {"appearance": "dark", "appearanceFollowsScreen": false, "showMenuBarIcon": true, "language": "en"},
+        "settings": {"appearance": "dark", "showMenuBarIcon": true, "language": "en"},
         "providers": [{"id": "claude", "name": "Claude"}, {"id": "codex", "name": "Codex"}],
         "quotas": [
             {"id": "acct1:claude-session", "vendor": "claude", "account": "a@example.com", "accountId": "acct1", "legacyWindowId": "acct1/claude-session", "usedPercent": 10, "status": "normal"},
@@ -221,11 +221,11 @@ fn a_style_is_kept_as_what_it_changes() {
     // A change keeps only what it changes; reset on a default screen is no draft.
     draft(
         &owner,
-        json!({"screen": "main", "hud": {"appearance": "light", "edge": "top"}}),
+        json!({"screen": "main", "hud": {"transparency": 0.5, "edge": "top"}}),
     );
     assert_eq!(
         owner.view()["store"]["screens"]["main"],
-        json!({"appearance": "light"})
+        json!({"solidTransparency": 0.5})
     );
     draft(&owner, json!({"screen": "side", "hud": {"reset": true}}));
     assert_eq!(drafts(&owner)["styles"], json!(["main"]));
@@ -393,12 +393,17 @@ fn style_fields_the_mode_or_glow_does_not_draw_are_refused() {
     assert!(error.contains("hud.glow.brightness: A \"simple\" HUD draws a glow only round the bar it leaves when it auto-hides, which only the person turns on in Settings, and the HUD of \"Display 2\" would be \"simple\" without one."), "{error}");
     let error = refused(
         &owner,
-        json!({"screen": "all", "hud": {"appearance": "light"}}),
+        json!({"screen": "all", "hud": {"transparency": 0.5}}),
     );
-    assert!(error.contains("hud.appearance sets the resting HUD of one screen, so the proposal needs that screen's key"), "{error}");
+    assert!(error.contains("hud.transparency sets the resting HUD of one screen, so the proposal needs that screen's key"), "{error}");
     let error = refused(
         &owner,
-        json!({"screen": "main", "hud": {"reset": true, "appearance": "light"}}),
+        json!({"screen": "main", "hud": {"appearance": "light"}}),
+    );
+    assert!(error.contains("hud has no property \"appearance\"; the HUD and its panel take the app's one Appearance, with its windows and the menu bar: app.appearance."), "{error}");
+    let error = refused(
+        &owner,
+        json!({"screen": "main", "hud": {"reset": true, "transparency": 0.5}}),
     );
     assert!(
         error.contains(
@@ -451,7 +456,7 @@ fn misreadings_are_refused_with_open_sentences() {
         &owner,
         json!({"style": {"appearance": "light", "width": 1000}, "blocks": {"claude": {"colour": "red"}}}),
     );
-    assert!(error.contains("style has no property \"appearance\"; the style takes spacing, separators and width. The HUD's appearance is hud.appearance, for one screen."), "{error}");
+    assert!(error.contains("style has no property \"appearance\"; the style takes spacing, separators and width. The panel's appearance is the app's one Appearance, app.appearance."), "{error}");
     assert!(
         error.contains("style.width is a whole number from 480 to 960."),
         "{error}"
@@ -530,11 +535,6 @@ fn app_delays_and_appearance_are_checked_as_settings_sets_them() {
     );
     assert!(error.contains("app.hover.delayMs: delayMs is a whole number of milliseconds from 0 to 1500 in steps of 50, as Settings sets it, which 1550 is not."), "{error}");
     assert!(error.contains("app.hover.collapseDelayMs: collapseDelayMs is a whole number of milliseconds from 0 to 1500 in steps of 50, as Settings sets it, which 225 is not."), "{error}");
-    let error = refused(
-        &owner,
-        json!({"app": {"appearance": "light", "matchScreen": true}}),
-    );
-    assert!(error.contains("app.appearance: appearance sets the app's windows and the menu-bar menu, and with matchScreen on, as it would be"), "{error}");
     let error = refused(&owner, json!({"app": {"language": "fr", "delayMs": 100}}));
     assert!(error.contains("app.language is read only: it is the Language chosen in Settings, which only Settings changes, \"en\" as get_hud lists it."), "{error}");
     assert!(
@@ -598,7 +598,7 @@ fn from_is_a_whole_proposal_of_a_version() {
     // shared layout it is a layout of its own.
     draft(
         &owner,
-        json!({"screen": "main", "hud": {"appearance": "light"}}),
+        json!({"screen": "main", "hud": {"transparency": 0.5}}),
     );
     assert_eq!(drafts(&owner)["styles"], json!(["main"]));
     draft(&owner, json!({"screen": "main", "from": "default"}));
@@ -1237,7 +1237,7 @@ fn antigravity_window_keys_keep_layout_across_accounts_and_accept_hashed_ids() {
     let ag_snapshot = |hash: &str, email: &str| {
         json!({
             "generatedAt": "2026-11-25T09:00:00Z",
-            "settings": {"appearance": "dark", "appearanceFollowsScreen": false, "showMenuBarIcon": true, "language": "en"},
+            "settings": {"appearance": "dark", "showMenuBarIcon": true, "language": "en"},
             "providers": [{"id": "antigravity", "name": "Antigravity", "detected": true, "enabled": true}],
             "quotas": [
                 {"id": format!("antigravity:{hash}:gemini-weekly"), "windowKey": "antigravity:gemini-weekly",

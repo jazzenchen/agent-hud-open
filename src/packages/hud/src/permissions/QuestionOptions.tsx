@@ -1,11 +1,12 @@
 import { useT } from "@agent-hud/ui/format-context";
-import type { RefObject } from "react";
-import { Check } from "lucide-react";
+import { useState, type RefObject } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import type { ApprovalQuestion } from "@agent-hud/protocol";
 import { alertFill, onAlertFill } from "../tokens";
 import { useGround } from "../ground";
 import { cardColumn } from "../card-column";
 import type { Draft } from "./PermissionQuestionCard";
+import { PreviewDrawer } from "./PreviewDrawer";
 
 /** A question's offered answers, to pick one or several, and the field for
  * an answer in one's own words. */
@@ -34,6 +35,13 @@ export function QuestionOptions({
 }) {
   const t = useT();
   const key = q.answerKey;
+  // The option whose preview drawer is open, on this question; one at a time,
+  // all shut until one is clicked open.
+  const [drawer, setDrawer] = useState<{ key: string; label: string } | null>(
+    null,
+  );
+  const opened = (label: string) =>
+    drawer?.key === key && drawer.label === label;
 
   const ink = (alpha: number) =>
     light ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
@@ -68,7 +76,7 @@ export function QuestionOptions({
     <div style={cardColumn(4)}>
       {q.options.map((option) => {
         const chosen = value.selected.includes(option.label);
-        return (
+        const button = (
           <button
             key={option.label}
             type="button"
@@ -95,8 +103,12 @@ export function QuestionOptions({
               width: "100%",
               padding: "6px 8px",
               borderRadius: 6,
-              border: `1px solid ${chosen ? "rgba(233,161,109,0.45)" : "transparent"}`,
-              background: chosen ? highlight : inset,
+              ...(option.preview
+                ? { border: 0, background: "transparent", flex: 1, minWidth: 0 }
+                : {
+                    border: `1px solid ${chosen ? "rgba(233,161,109,0.45)" : "transparent"}`,
+                    background: chosen ? highlight : inset,
+                  }),
               color: "inherit",
               textAlign: "left",
               cursor: disabled ? "default" : "pointer",
@@ -135,6 +147,56 @@ export function QuestionOptions({
               )}
             </span>
           </button>
+        );
+        if (!option.preview) return button;
+        // An option with a preview: the option, a small handle that opens
+        // its drawer, and the drawer under them, in one box.
+        const open = opened(option.label);
+        return (
+          <div
+            key={option.label}
+            style={{
+              ...cardColumn(0),
+              borderRadius: 6,
+              border: `1px solid ${chosen ? "rgba(233,161,109,0.45)" : "transparent"}`,
+              background: chosen ? highlight : inset,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "flex-start" }}>
+              {button}
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-label={option.label}
+                onClick={() =>
+                  setDrawer(open ? null : { key, label: option.label })
+                }
+                style={{
+                  flexShrink: 0,
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: 22,
+                  height: 18,
+                  margin: "5px 5px 0 0",
+                  borderRadius: 4,
+                  border: `1px solid ${ink(open ? 0.22 : 0.12)}`,
+                  background: open ? ink(0.08) : "transparent",
+                  color: ink(open ? 0.8 : 0.5),
+                  cursor: "pointer",
+                }}
+              >
+                <ChevronDown
+                  size={10}
+                  strokeWidth={2.4}
+                  style={{
+                    transform: open ? "rotate(180deg)" : undefined,
+                    transition: "transform 160ms ease",
+                  }}
+                />
+              </button>
+            </div>
+            {open && <PreviewDrawer text={option.preview} light={light} />}
+          </div>
         );
       })}
       {editingCustom ? (

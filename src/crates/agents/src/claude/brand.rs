@@ -18,8 +18,9 @@ use crate::l10n::tr;
 use crate::{Discovery, Location};
 
 /// Agent HUD's plugin, loaded in a session of either engine: it submits a
-/// message once the session is idle.
-static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle]);
+/// message once the session is idle, after running Claude Code's own
+/// `/model` and `/effort` where the message names a model or thinking level.
+static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle, Model]);
 /// A background job of the command line: a new session, in the model named
 /// for it, and in the permission mode it is given (`--permission-mode`).
 static RUN: Way = Way::new(Means::Run, &[Start, StartModel]).asks(Asks::Told);

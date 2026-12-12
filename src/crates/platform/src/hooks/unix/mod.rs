@@ -22,7 +22,7 @@ use std::{
 
 mod send;
 
-pub(crate) use send::send;
+pub(crate) use send::{exchange, send};
 
 fn identity(path: &Path) -> Option<(u64, u64)> {
     fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()))
@@ -216,10 +216,12 @@ fn serve(
         let _ = stream.write_all(b"\n");
         return;
     }
+    let waiting = || running.load(Ordering::Acquire) && !disconnected(&stream);
+    // An app that is going away says nothing: the hook then hands the request
+    // to the next app (`held`). A live app that leaves it to the client says so.
     let Some(response) =
-        super::wait_for_answer(&requests, &reminders, source, flag, payload, || {
-            running.load(Ordering::Acquire) && !disconnected(&stream)
-        })
+        super::wait_for_answer(&requests, &reminders, source, flag, payload, waiting)
+            .or_else(|| waiting().then(super::held::no_answer))
     else {
         return;
     };
@@ -281,3 +283,7 @@ fn disconnected(stream: &UnixStream) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "../held_transport_tests.rs"]
+mod held_tests;

@@ -3,8 +3,15 @@ import type { DockMemory, Direction } from "../bots/mark-director";
 import { horizontal, type HUDRect, type stripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
 import { Silhouette } from "./NotchSurface";
-import type { Rest } from "./rest";
-import { restingDockStyle } from "./rest-style";
+import { REST_MS, type Rest } from "./rest";
+import {
+  DOCKED_FLARE,
+  dockedShoulders,
+  notchTabRadius,
+  notchTabStyle,
+  restingDockStyle,
+  restTransition,
+} from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
@@ -14,8 +21,9 @@ import {
   dockTransparency,
   glassFill,
 } from "./hud-ground";
-import { usePanelServices } from "../PanelContext";
+import { usePanelServices, type GlassShape } from "../PanelContext";
 import { useHUDGlass } from "./useHUDGlass";
+import { flushGlassShape } from "./glass-shape";
 
 export function HUDMarkStrip({
   id,
@@ -31,6 +39,7 @@ export function HUDMarkStrip({
   hovered,
   pointerInside,
   open,
+  enclosed,
   sender,
   focusedVendor,
   botDirections,
@@ -55,6 +64,8 @@ export function HUDMarkStrip({
   hovered: string | null;
   pointerInside: boolean;
   open: boolean;
+  /** The full panel is open round the dock, which is then part of it. */
+  enclosed?: boolean;
   sender?: { source: string };
   focusedVendor?: HUDVendor;
   botDirections?: Record<string, Direction>;
@@ -70,7 +81,9 @@ export function HUDMarkStrip({
   const t = useT();
   // A Simple dock stands on its own transparency (hud-ground.ts), and, with
   // Clear glass where the system has glass, on glass once it is still: solid
-  // till then.
+  // till then. Folded to its logos it keeps its glass, reaching past the edge
+  // it is flush with, so the solid ground never stays (where the look turns
+  // dark past LIGHT_INK_TURNS_AT, that solid read as a black block).
   const { outline } = dockGround(config, light);
   const services = usePanelServices();
   const see = dockTransparency(config);
@@ -79,33 +92,77 @@ export function HUDMarkStrip({
       ? services?.glass
       : undefined;
   const dock = useRef<HTMLDivElement>(null);
+  const folded = rest?.folded ?? false;
+  const foldedLogos = folded && rest?.style === "logos";
+  const inPanel = Boolean(enclosed) && config.mode === "simple";
+  const place = `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`;
+  // Where the dock's glass lay when it was last out and still, for it to
+  // grow back there as the dock unfolds.
+  const unfolded = useRef<{ place: string; shape: GlassShape } | null>(null);
   const glassed = useHUDGlass({
     name: "dock",
     lay,
-    active: !dragVisual && !rest?.folded,
-    settleKey: `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`,
+    active: !folded || foldedLogos,
+    // Glass cannot follow a drag: hidden then, the dock never solid.
+    veiled: inPanel || dragVisual,
+    settleKey: `${place} ${folded}`,
+    // The glass folds and unfolds with the dock, on its CSS transition.
+    tween: reduceMotion ? 0 : REST_MS / 1000,
+    target: () => {
+      if (foldedLogos && rest) {
+        const scene = dock.current
+          ?.closest(".hud-scene")
+          ?.getBoundingClientRect();
+        if (!scene) return null;
+        return flushGlassShape(
+          {
+            left: scene.left + rest.shape.x,
+            top: scene.top + rest.shape.y,
+            width: rest.shape.width,
+            height: rest.shape.height,
+          },
+          rest.edge,
+          rest.logos.radius,
+        );
+      }
+      const last = unfolded.current;
+      return !folded && last?.place === place ? last.shape : null;
+    },
+    settled: (shape) => {
+      if (!folded) unfolded.current = { place, shape };
+    },
     dark: !light,
-    clear: config.glassStyle !== "regular",
+    clear: config.glassStyle === "clear",
     measure: () => {
       const box = dock.current?.getBoundingClientRect();
-      return box && box.width >= 1 && box.height >= 1
-        ? {
-            x: box.left,
-            y: box.top,
-            width: box.width,
-            height: box.height,
-            radius: metrics.radius,
-          }
-        : null;
+      if (!box || box.width < 1 || box.height < 1) return null;
+      if (foldedLogos && rest)
+        return flushGlassShape(box, rest.edge, rest.logos.radius);
+      // A Notch out of the notch is flush with its edge, as the notch is.
+      if (config.notchDocked)
+        return flushGlassShape(box, edge, notchTabRadius(edge, metrics));
+      return {
+        x: box.left,
+        y: box.top,
+        width: box.width,
+        height: box.height,
+        radius: metrics.radius,
+      };
     },
   });
-  const fill = glassFill(
-    light,
-    see,
-    Boolean(lay),
-    glassed,
-    darkensWithSee(config),
-  );
+  // A Notch out of the notch keeps the notch's black, glass or not.
+  // Off glass a Notch out of the notch keeps the notch's black.
+  const fill =
+    config.notchDocked && !lay
+      ? "#000"
+      : // Held or inside the panel its glass is only hidden: never solid.
+        glassFill(
+          light,
+          see,
+          Boolean(lay),
+          glassed || dragVisual || inPanel,
+          darkensWithSee(config),
+        );
 
   return (
     <>
@@ -162,12 +219,14 @@ export function HUDMarkStrip({
                   paddingBottom: metrics.padding.bottom,
                   paddingLeft: metrics.padding.left,
                   borderRadius: metrics.radius,
-                  // The dock keeps its own ground while a panel or card is
-                  // open; what opens is cut where the dock is.
-                  background: fill,
+                  // The dock keeps its own ground while a card is open,
+                  // which is cut where the dock is; the full panel takes it
+                  // in, and the panel's ground is the dock's.
+                  background: inPanel ? "transparent" : fill,
                   border: 0,
-                  boxShadow: `inset 0 0 0 1px ${outline}`,
+                  boxShadow: inPanel ? "none" : `inset 0 0 0 1px ${outline}`,
                   backdropFilter: undefined,
+                  ...(config.notchDocked ? notchTabStyle(edge, metrics) : {}),
                   ...restingDockStyle(rest),
                 }
               : {
@@ -178,31 +237,51 @@ export function HUDMarkStrip({
                 }),
           }}
         >
-          {vendors.map((vendor, index) => (
-            <AgentMark
-              key={vendor.key}
-              vendor={vendor}
-              index={index}
-              config={config}
-              edge={edge}
-              strip={strip}
-              metrics={metrics}
-              light={light}
-              dragVisual={dragVisual}
-              hovered={hovered}
-              pointerInside={pointerInside}
-              open={open}
-              sender={sender}
-              focusedVendor={focusedVendor}
-              botDirections={botDirections}
-              dockMemory={dockMemory}
-              nativePointer={nativePointer}
-              reduceMotion={reduceMotion}
-              setHovered={setHovered}
-              pin={pin}
-              compact={rest?.style === "logos" ? rest.folded : undefined}
-            />
-          ))}
+          {(config.notchDocked && !config.notchLogos ? [] : vendors).map(
+            (vendor, index) => (
+              <AgentMark
+                key={vendor.key}
+                ground={config.mode === "simple" ? fill : undefined}
+                vendor={vendor}
+                index={index}
+                config={config}
+                edge={edge}
+                strip={strip}
+                metrics={metrics}
+                light={light}
+                dragVisual={dragVisual}
+                hovered={hovered}
+                pointerInside={pointerInside}
+                open={open}
+                sender={sender}
+                focusedVendor={focusedVendor}
+                botDirections={botDirections}
+                dockMemory={dockMemory}
+                nativePointer={nativePointer}
+                reduceMotion={reduceMotion}
+                setHovered={setHovered}
+                pin={pin}
+                compact={rest?.style === "logos" ? rest.folded : undefined}
+              />
+            ),
+          )}
+          {config.mode === "simple" &&
+            // On glass, which is only ever a rounded box, the dock wears no
+            // shoulders: they would be its tint over nothing.
+            !lay &&
+            !inPanel &&
+            (rest?.style === "logos" || config.notchDocked) &&
+            dockedShoulders(edge, DOCKED_FLARE, fill).map((style, at) => (
+              <span
+                key={at}
+                aria-hidden="true"
+                style={{
+                  ...style,
+                  opacity: config.notchDocked || rest?.folded ? 1 : 0,
+                  transition: restTransition(["opacity"], reduceMotion),
+                }}
+              />
+            ))}
         </div>
       )}
     </>

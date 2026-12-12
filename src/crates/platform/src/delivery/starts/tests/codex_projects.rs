@@ -54,7 +54,8 @@ fn desktop_project_offers_and_lookup_choose_a_unique_deepest_root() {
             starts
                 .codex_start_project(&nested, &request)
                 .unwrap()
-                .as_deref(),
+                .as_ref()
+                .map(codex::Project::id),
             Some("child")
         );
         let parent_request = StartRequest {
@@ -192,7 +193,8 @@ fn a_folder_codex_ran_in_starts_with_no_project_where_none_covers_it() {
         starts
             .codex_start_project(&mirror, &in_mirror)
             .unwrap()
-            .as_deref(),
+            .as_ref()
+            .map(codex::Project::id),
         Some("g-p-1")
     );
 }
@@ -217,4 +219,25 @@ fn a_folder_two_projects_cover_alike_is_not_offered_to_codex() {
         .find(|offer| offer.provider == Provider::Codex)
         .unwrap();
     assert!(offer.folders.is_empty());
+}
+
+/// Listing sessions never waits for Codex Desktop's catalog (#242): offers
+/// answer from the last one read, at first none, and read it again behind
+/// them; the failed read is kept for the next offers, not retried at once.
+#[test]
+fn offers_answer_from_the_last_catalog_and_read_codex_behind_them() {
+    let fixture = StartFixture::new();
+    let config = fixture.config();
+    // Nothing at the Codex path, so the read behind the offers fails fast.
+    let catalog = super::super::codex_host::ProjectCatalog::default();
+    let (first, _) = catalog.offered(&config);
+    assert!(first.unwrap().is_empty());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while catalog.offered(&config).1 {
+        assert!(std::time::Instant::now() < deadline, "read never ended");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let (kept, again) = catalog.offered(&config);
+    assert!(kept.is_err());
+    assert!(!again, "a fresh failure is not read again at once");
 }

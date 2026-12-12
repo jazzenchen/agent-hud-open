@@ -45,13 +45,21 @@ impl ClaudeChannel {
                 "Claude plugin submits only once the current session is idle".into(),
             ));
         }
-        if request.text.starts_with('/') {
+        let command = slash::parse(&request.text).is_some();
+        if request.text.starts_with('/') && !command {
             return Err(Failure::Rejected(
                 "Claude plugins cannot submit slash commands".into(),
             ));
         }
         if !self.loaded(now).contains(&request.session_id) {
             return Err(Failure::Unavailable(UNAVAILABLE_REASON.into()));
+        }
+        // An older plugin would leave out what it does not know.
+        let switches = command || request.model.is_some() || request.reasoning_effort.is_some();
+        if switches && self.0.channel_version(&request.session_id) < Some(slash::SWITCHES_VERSION) {
+            return Err(Failure::Unsupported(
+                "This session's Agent HUD plugin is older: start a new session, or run /reload-plugins in Claude".into(),
+            ));
         }
         Ok(())
     }
@@ -88,11 +96,23 @@ impl ClaudeChannel {
         request: &SendRequest,
         now: SystemTime,
     ) -> Result<DeliveryState> {
-        self.0.leave(
+        // What the plugin runs before the words, or in their place.
+        let mut more = Vec::new();
+        if let Some(model) = &request.model {
+            more.push(("model", serde_json::json!(model)));
+        }
+        if let Some(effort) = &request.reasoning_effort {
+            more.push(("effort", serde_json::json!(effort)));
+        }
+        if let Some((name, args)) = slash::parse(&request.text) {
+            more.push(("command", serde_json::json!({"name": name, "args": args})));
+        }
+        self.0.leave_all(
             key,
             &request.request_id,
             &request.text,
             request.form == PromptForm::Own,
+            more,
             now,
         )?;
         Ok(DeliveryState::Waiting)
@@ -194,11 +214,19 @@ pub(super) fn models(claude_config: &std::path::Path) -> models::Models {
         .ok()
         .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
         .unwrap_or_default();
+    // `/effort`'s levels; a model that takes fewer is lowered by Claude Code.
+    let efforts = ["low", "medium", "high", "xhigh", "max"]
+        .map(|id| models::ReasoningEffort {
+            id: id.into(),
+            name: id.into(),
+            description: None,
+        })
+        .to_vec();
     let alias = |id: &str, name: &str| models::Model {
         id: id.into(),
         name: name.into(),
         quota: None,
-        supported_reasoning_efforts: None,
+        supported_reasoning_efforts: Some(efforts.clone()),
         default_reasoning_effort: None,
     };
     models::Models {

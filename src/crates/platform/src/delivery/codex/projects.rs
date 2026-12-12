@@ -3,12 +3,6 @@ use super::*;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug)]
-pub(crate) struct Project {
-    id: String,
-    roots: Vec<(PathBuf, PathBuf)>,
-}
-
 impl Project {
     pub(crate) fn new(id: String, roots: Vec<PathBuf>) -> Self {
         let roots = roots
@@ -20,10 +14,6 @@ impl Project {
             .collect();
         Self { id, roots }
     }
-
-    pub(crate) fn roots(&self) -> impl Iterator<Item = &Path> {
-        self.roots.iter().map(|(path, _)| path.as_path())
-    }
 }
 
 pub(crate) fn projects(config: &StartConfig) -> Result<Vec<Project>> {
@@ -34,7 +24,7 @@ pub(crate) fn projects(config: &StartConfig) -> Result<Vec<Project>> {
         &route.program()?,
         &config.codex_data,
         &route.environment,
-        Duration::from_secs(5),
+        Duration::from_secs(20),
     )?;
     let result = read_projects(|cursor| {
         server.request("project/list", json!({"cursor":cursor,"limit":100}))
@@ -87,9 +77,9 @@ fn read_projects(mut page: impl FnMut(Option<&str>) -> Result<Value>) -> Result<
 pub(crate) fn project_for_folder<'a>(
     projects: &'a [Project],
     folder: &Path,
-) -> Result<Option<&'a str>> {
+) -> Result<Option<&'a Project>> {
     let canonical = normalized(folder);
-    let mut best: Option<(usize, &str)> = None;
+    let mut best: Option<(usize, &Project)> = None;
     let mut ambiguous = false;
     for project in projects {
         for (_, root) in &project.roots {
@@ -98,12 +88,12 @@ pub(crate) fn project_for_folder<'a>(
             }
             let depth = root.components().count();
             match best {
-                None => best = Some((depth, &project.id)),
+                None => best = Some((depth, project)),
                 Some((current, _)) if depth > current => {
-                    best = Some((depth, &project.id));
+                    best = Some((depth, project));
                     ambiguous = false;
                 }
-                Some((current, id)) if depth == current && id != project.id.as_str() => {
+                Some((current, found)) if depth == current && found.id != project.id => {
                     ambiguous = true;
                 }
                 _ => {}
@@ -116,7 +106,7 @@ pub(crate) fn project_for_folder<'a>(
             folder.display()
         )));
     }
-    Ok(best.map(|(_, id)| id))
+    Ok(best.map(|(_, project)| project))
 }
 
 fn normalized(path: &Path) -> PathBuf {

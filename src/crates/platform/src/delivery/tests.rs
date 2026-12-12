@@ -8,6 +8,7 @@ use std::{
 };
 
 #[cfg(unix)]
+mod claude_switches;
 mod codex_queue;
 mod codex_way;
 mod known;

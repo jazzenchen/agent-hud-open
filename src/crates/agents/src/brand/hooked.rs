@@ -2,7 +2,8 @@
 //! what Agent HUD puts into them, and the words of their switch for other
 //! agents' messages.
 //!
-//! Their hooks run on macOS and Linux. A stop hook hands a waiting message
+//! Their hooks run on macOS and Linux (WorkBuddy's also on Windows, through
+//! Git Bash: `buddy::brand`). A stop hook hands a waiting message
 //! over when a turn ends, so an idle session takes one only after its next
 //! turn; none of them starts a session or stops a turn.
 //!

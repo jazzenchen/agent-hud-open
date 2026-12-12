@@ -3,13 +3,18 @@
 use super::*;
 
 impl ClaudeChannel {
-    /// Removes check-ins older than a day, and words taken a minute ago or
-    /// older than an hour. Words a sender claimed and has not handed over or
+    /// Removes check-ins and command lists older than a day, and words taken a minute ago or
+    /// older than an hour; words a client's own queue still holds stay for
+    /// `QUEUED_LIFETIME`, so they can still be withdrawn. Words a sender claimed and has not handed over or
     /// given back yet stay for `CLAIM_LIFETIME`. Where nothing took words
     /// that expired, the words go and their file says so for
     /// `UNTAKEN_LIFETIME` (`take_back`).
     pub fn sweep(&self, now: SystemTime) {
-        if let Ok(files) = fs::read_dir(self.directory().join("sessions")) {
+        // A session's list of commands goes with its check-in.
+        for folder in ["sessions", "commands"] {
+            let Ok(files) = fs::read_dir(self.directory().join(folder)) else {
+                continue;
+            };
             for entry in files.flatten() {
                 let path = entry.path();
                 if file_age(&path, now) > Duration::from_secs(86_400) {
@@ -39,6 +44,8 @@ impl ClaudeChannel {
                         let claimed = value["claimed"] == true && value.get("startedAt").is_none();
                         let kept = if claimed {
                             CLAIM_LIFETIME
+                        } else if queued(&value) {
+                            QUEUED_LIFETIME
                         } else {
                             Duration::from_secs(60)
                         };
@@ -60,4 +67,17 @@ impl ClaudeChannel {
             }
         }
     }
+}
+
+/// How long words a client's own queue holds stay, while nothing says they
+/// left it: their file is written again when they do.
+pub const QUEUED_LIFETIME: Duration = Duration::from_secs(86_400);
+
+/// Whether the file says its words wait in the client's own queue, which
+/// Harness's plugin can still take them out of (`queuedAt`, Open #145).
+pub(crate) fn queued(prompt: &Value) -> bool {
+    prompt.get("queuedAt").is_some()
+        && ["startedAt", "cancelledAt", "refused", "expiredAt"]
+            .iter()
+            .all(|key| prompt.get(*key).is_none())
 }

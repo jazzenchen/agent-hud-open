@@ -49,6 +49,7 @@ fn a_clients_cache_reads_share_its_price_and_re_caching_costs_at_list() {
             ),
         ],
         recached_from: to - 30 * DAY,
+        kept: Default::default(),
     };
     let (share, recached) = spending(&query, &data)["claude"];
     let price = |tokens: pricing::PriceTokens| {
@@ -125,6 +126,7 @@ fn a_range_counts_its_sessions_compares_with_the_stretch_before_and_prices_each_
         unknown: Vec::new(),
         recached: Vec::new(),
         recached_from: to - 30 * DAY,
+        kept: Default::default(),
     };
     let ctx = Context {
         pending: Vec::new(),
@@ -198,4 +200,104 @@ fn a_range_counts_its_sessions_compares_with_the_stretch_before_and_prices_each_
         "the month before is not loaded"
     );
     assert_eq!(report["heatmap"]["from"], iso(to - 30 * DAY));
+}
+
+/// A kept load brought up to date reads what a whole load would: calls added
+/// now, a call of days ago rewritten, a log the selection gained and one it
+/// lost, and the re-cached prompts after them.
+#[test]
+fn a_followed_load_reads_what_a_whole_load_would() {
+    use crate::metering::{write, write_marks, Event, Mark};
+    use agent_hud_agents::transcript::metering::MarkKind;
+    let db = rusqlite::Connection::open_in_memory().unwrap();
+    crate::database::schema(&db).unwrap();
+    let now = Utc::now().timestamp_millis();
+    let call = |key: &str, at: i64, input: u64, read: u64| Event {
+        key: key.into(),
+        model: "claude-sonnet-4-5".into(),
+        at,
+        usage: Usage {
+            input,
+            read,
+            output: 5,
+            ..Usage::default()
+        },
+        ..Event::default()
+    };
+    let calls = |path: &str, start: i64| {
+        let events = (0..12)
+            .map(|index| {
+                let read = if index % 4 == 3 { 0 } else { 3_000 };
+                call(&format!("k{index}"), start + index * 600_000, 2_000, read)
+            })
+            .collect::<Vec<_>>();
+        write(&db, path, "claude", &events).unwrap();
+        let prompt = Mark {
+            at: start,
+            kind: MarkKind::Prompt,
+        };
+        write_marks(&db, path, &[prompt]).unwrap();
+    };
+    calls("/logs/a.jsonl", now - 3 * DAY);
+    calls("/logs/b.jsonl", now - 2 * DAY);
+    let from = floor(now - 60 * DAY);
+    let mut paths = vec!["/logs/a.jsonl".to_string(), "/logs/b.jsonl".to_string()];
+    let mut kept = load::load(&db, &paths, 1, from).unwrap();
+    kept.recache(&db, &paths, from).unwrap();
+
+    let same = |kept: &mut Data, paths: &[String], revision: u64| {
+        assert!(kept.follow(&db, paths, revision).unwrap(), "followed");
+        kept.recache(&db, paths, from).unwrap();
+        let mut whole = load::load(&db, paths, revision, from).unwrap();
+        whole.recache(&db, paths, from).unwrap();
+        let rows = |data: &Data| {
+            let mut rows = data
+                .rows
+                .iter()
+                .map(|r| (r.contribution.clone(), r.model.clone(), r.at, r.tokens))
+                .collect::<Vec<_>>();
+            rows.sort_by(|a, b| (&a.0, &a.1, a.2).cmp(&(&b.0, &b.1, b.2)));
+            rows
+        };
+        assert_eq!(rows(kept), rows(&whole));
+        assert_eq!(kept.unknown, whole.unknown);
+        assert_eq!(kept.recached, whole.recached);
+        assert_eq!(kept.bounds, whole.bounds);
+        let firsts = |data: &Data| {
+            data.models
+                .values()
+                .map(|m| (m.id.clone(), m.first))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(firsts(kept), firsts(&whole));
+        assert_eq!(kept.revision, revision);
+    };
+    // Calls added now, one with no model, and one of a's from days ago
+    // rewritten: it lapses the cache of the call after it.
+    let mut added = call("k20", now - 60_000, 900, 0);
+    added.model = String::new();
+    write(
+        &db,
+        "/logs/a.jsonl",
+        "claude",
+        &[call("k12", now - 120_000, 2_000, 3_000), added],
+    )
+    .unwrap();
+    write(
+        &db,
+        "/logs/a.jsonl",
+        "claude",
+        &[call("k5", now - 3 * DAY + 3_000_000, 50, 0)],
+    )
+    .unwrap();
+    same(&mut kept, &paths, 2);
+    // Nothing written: the revision moves, the load stays.
+    same(&mut kept, &paths, 3);
+    // A log the selection gains, with calls from before the others'.
+    calls("/logs/c.jsonl", now - 5 * DAY);
+    paths.push("/logs/c.jsonl".into());
+    same(&mut kept, &paths, 4);
+    // And one it loses.
+    paths.retain(|path| path != "/logs/b.jsonl");
+    same(&mut kept, &paths, 5);
 }

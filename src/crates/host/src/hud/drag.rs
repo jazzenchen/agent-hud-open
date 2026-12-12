@@ -14,6 +14,9 @@ pub(super) struct DragState {
     pub(super) display: Display,
     pub(super) edge: Edge,
     pub(super) runs: DragRuns,
+    /// The person chose the Notch for this screen: on a screen without a
+    /// notch, the stand-in at the top centre is still where it goes home.
+    pub(super) chosen_notch: bool,
     pub(super) grab_fraction: f64,
     pub(super) preview: Option<HudPlacement>,
 }
@@ -35,6 +38,7 @@ pub async fn hud_drag_start(
     strip: InteractiveRegion,
     pointer: DragPointer,
     runs: DragRuns,
+    chosen_mode: Option<Mode>,
     windows: tauri::State<'_, HudWindows>,
 ) -> Result<(), String> {
     let shared = owner_for_window(&windows.0, &window)?;
@@ -133,8 +137,10 @@ pub async fn hud_drag_start(
             display,
             edge,
             // Where it lands decides what it draws: a Simple dock dropped at the
-            // notch draws as the notch HUD there, and dragged out it is Simple again.
+            // notch draws as the notch HUD there, and dragged out it is Simple
+            // again; a Notch dragged out keeps the notch's look at its edge.
             runs,
+            chosen_notch: chosen_mode == Some(Mode::Notch),
             grab_fraction: (grip / run).clamp(0.0, 1.0),
             preview: None,
         });

@@ -1,12 +1,15 @@
 import { useMemo } from "react";
 import { defaultHUDConfig, drawnConfig, type HUDConfig } from "../model";
 import type { HUDDragPreview, HUDDragStartArgs } from "./useHUDDrag";
+import { glassLook } from "./hud-ground";
+import { useReducesTransparency } from "./useReducesTransparency";
 
 /** A scene's configuration: the screen's own over the defaults, as the HUD
  * draws it (`sourceConfig`: a Simple dock resting in the notch draws as the
- * notch), then with a drag's preview over it (`config`). Only a Simple dock
- * is `movable`: a Notch HUD stays in the notch, and dragging never switches
- * the mode the person chose. */
+ * notch, and solid under Reduce Transparency, `glassLook`), then with a
+ * drag's preview over it (`config`). Both modes are `movable`: a Notch
+ * dragged out keeps its look at its edge, and dragging never switches the
+ * mode the person chose. */
 export function useSceneConfig(
   supplied: HUDConfig,
   dragPreview: HUDDragPreview | null | undefined,
@@ -16,14 +19,26 @@ export function useSceneConfig(
     () => ({ ...defaultHUDConfig, ...supplied }),
     [supplied],
   );
-  const sourceConfig = useMemo(() => drawnConfig(chosen), [chosen]);
-  const config = useMemo(
-    () => ({ ...sourceConfig, ...dragPreview }),
-    [sourceConfig, dragPreview],
+  const reduces = useReducesTransparency();
+  const sourceConfig = useMemo(
+    () => glassLook(drawnConfig(chosen), reduces),
+    [chosen, reduces],
   );
+  // While dragged, a chosen Notch previews where it would land: home in the
+  // notch, or out of it with the notch's look (`notchOut`).
+  const config = useMemo(() => {
+    if (!dragPreview) return sourceConfig;
+    if (chosen.mode !== "notch") return { ...sourceConfig, ...dragPreview };
+    const { mode, ...place } = dragPreview;
+    return glassLook(
+      drawnConfig({ ...chosen, ...place, notchOut: mode === "simple" }),
+      reduces,
+    );
+  }, [chosen, sourceConfig, dragPreview, reduces]);
   return {
     sourceConfig,
     config,
-    movable: chosen.mode === "notch" ? undefined : onDragStart,
+    chosenMode: chosen.mode,
+    movable: onDragStart,
   };
 }

@@ -28,6 +28,8 @@ export interface BrandListItem {
   quiet?: boolean;
   /** A short reading at the row's end, where it has no switch. */
   value?: string | null;
+  /** Other ids a link may open this agent's page by. */
+  aliases?: string[];
 }
 
 /** Whether the window is wide enough for the list and a page side by side. */
@@ -82,7 +84,9 @@ export function BrandSplit({
   // Side by side, some agent's page always shows: the first, until one is
   // chosen.
   const shown =
-    items.find((item) => item.id === chosen)?.id ??
+    items.find(
+      (item) => item.id === chosen || item.aliases?.includes(chosen ?? ""),
+    )?.id ??
     (wide ? (present[0] ?? quiet[0] ?? absent[0])?.id : undefined) ??
     null;
   const row = (item: BrandListItem) => (

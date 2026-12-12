@@ -106,6 +106,8 @@ impl SessionStarts {
         let provider = request.provider;
         let listed = |id: &str| format!("{}:{id}", provider.as_str());
         let receipt = |session: Option<String>, state: &str, reason: Option<String>| StartReceipt {
+            code: None,
+            words: None,
             provider,
             request_id: request.request_id.clone(),
             session_id: session,

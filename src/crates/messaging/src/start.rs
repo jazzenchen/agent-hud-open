@@ -81,6 +81,12 @@ impl Messaging {
                 words::acp_cannot_start(language, client, &off)
             } else if client == "deepseek" {
                 words::deepseek_cannot_start(language)
+            } else if let Some(install) = self
+                .starts
+                .missing(provider)
+                .and_then(|missing| missing.install)
+            {
+                words::not_installed(language, client, &install)
             } else {
                 words::cannot_start(language, client)
             };

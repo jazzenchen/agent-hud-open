@@ -1,42 +1,35 @@
-/* Settings → Display: the screen picked at the top, then, for that screen,
- * what its HUD shows at all, the resting HUD, its panel and what the panel
- * shows of each agent's quota, in what order; then what every screen
- * shares, and the resets. Each section lives in ./display. */
+/* Settings → HUD: the screen picked at the top, then, for that screen, the
+ * resting HUD's style, its usage, what it shows, auto-hide and glow. What
+ * the panel that opens from it shows is on the Panel page (./PanelPane).
+ * Each section lives in ./display. */
 import type { PanelLayout } from "@agent-hud/protocol";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
-import { Menu, ToggleRow } from "./SettingsControls";
+import { ToggleRow } from "./SettingsControls";
 import {
   Column,
   Columns,
   Page,
-  Row,
   Section,
   type SettingsPaneProps,
 } from "./SettingsPrimitives";
-import { AllScreensSection } from "./display/AllScreensSection";
-import { usesMacWords } from "../lib/host-os";
 import { GlowSection } from "./display/GlowSection";
 import { AutoHideSection } from "./display/RestRows";
-import { HUDSection } from "./display/HUDSection";
-import { PanelSection } from "./display/PanelSection";
-import { QuotaBlocks } from "./display/QuotaBlocks";
-import { ResetSection } from "./display/ResetSection";
+import { StyleSection, UsageSection } from "./display/HUDSection";
+import { AgentSelection } from "./display/AgentSelection";
+import { ScreenPicker } from "./display/ScreenPicker";
+import { displayControls } from "./display/controls";
 
 export function DisplayPane({
   snapshot,
   active = true,
   config: supplied,
   update,
-  action,
-  layout,
-  onLayout,
   monitors = [],
   selectedScreenId,
   onSelectScreen,
 }: SettingsPaneProps & {
-  /** The selected screen's panel layout, and the way to save it. */
   layout: PanelLayout;
   onLayout: (layout: PanelLayout) => Promise<unknown>;
   monitors?: NativeHUDMonitor[];
@@ -45,39 +38,20 @@ export function DisplayPane({
 }) {
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
-  const screenName = (monitor: NativeHUDMonitor) =>
-    monitor.name || t("Screen {{number}}", { number: monitor.index + 1 });
-  const selected =
-    monitors.length > 1
-      ? monitors.find((monitor) => monitor.screenId === selectedScreenId)
-      : undefined;
-  const several = monitors.length > 1;
   const shared = { config, update, t };
+  const { fadeSlide } = displayControls(shared);
   return (
     <Page>
-      {/* First, so it is plain which screen everything under it is for. */}
-      {several && (
-        <Section>
-          <Row
-            anchor="screen-picker"
-            title={t("Screen")}
-            subtitle={t("The screen whose HUD you're setting up.")}
-          >
-            <Menu
-              label={t("Screen")}
-              value={selectedScreenId}
-              options={monitors.map((monitor) => [
-                monitor.screenId,
-                screenName(monitor),
-              ])}
-              change={onSelectScreen}
-              width={200}
-            />
-          </Row>
-        </Section>
-      )}
+      <ScreenPicker
+        t={t}
+        monitors={monitors}
+        selectedScreenId={selectedScreenId}
+        onSelectScreen={onSelectScreen}
+      />
       <Columns>
         <Column>
+          <StyleSection snapshot={snapshot} active={active} {...shared} />
+          <UsageSection {...shared} />
           <Section
             title={t("On this screen")}
             footer={
@@ -113,6 +87,8 @@ export function DisplayPane({
                   checked={!config.hidesMessages}
                   change={(value) => update({ hidesMessages: !value })}
                 />
+                {!config.hidesMessages &&
+                  fadeSlide("messageFadeSeconds", t("Messages fade every"))}
                 <ToggleRow
                   title={t("Requests")}
                   subtitle={t(
@@ -129,27 +105,19 @@ export function DisplayPane({
                   checked={!config.hidesFlights}
                   change={(value) => update({ hidesFlights: !value })}
                 />
+                <AgentSelection
+                  snapshot={snapshot}
+                  config={config}
+                  update={update}
+                  t={t}
+                />
               </>
             )}
           </Section>
-          <HUDSection snapshot={snapshot} active={active} {...shared} />
-          <AutoHideSection {...shared} />
-          <GlowSection {...shared} />
         </Column>
         <Column>
-          <PanelSection {...shared} />
-          <QuotaBlocks
-            t={t}
-            snapshot={snapshot}
-            action={action}
-            layout={layout}
-            onLayout={onLayout}
-          />
-          <AllScreensSection mac={usesMacWords(snapshot)} {...shared} />
-          <ResetSection
-            {...shared}
-            screenName={selected ? screenName(selected) : undefined}
-          />
+          <AutoHideSection {...shared} />
+          <GlowSection {...shared} />
         </Column>
       </Columns>
     </Page>

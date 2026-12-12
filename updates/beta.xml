@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.6</title>
-      <pubDate>Wed, 09 Dec 2026 22:17:20 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.6</link>
-      <sparkle:version>522</sparkle:version>
-      <sparkle:shortVersionString>0.7.6</sparkle:shortVersionString>
+      <title>0.7.7</title>
+      <pubDate>Thu, 10 Dec 2026 03:40:19 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.7</link>
+      <sparkle:version>523</sparkle:version>
+      <sparkle:shortVersionString>0.7.7</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.6
+      <description sparkle:format="markdown"># Agent HUD 0.7.7
 
 ## Compatibility
 
@@ -64,39 +64,41 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### Codex
+### Agent messages
 
-- Every message to a Codex session goes through Codex's own queue. A session that no desktop app has open runs the message in `codex exec`; Agent HUD looks for a Codex with a queue at each send, the ChatGPT app's own first.
-- When another program has a Codex session open (the ChatGPT app or a terminal), a message to it waits in that program's queue, and the sender is told which program. If you stop that turn there, the message waits until you press Resume in that program.
-- Stop and Steer for a Codex turn are refused from outside, naming the program that has the session open: only it can stop or steer the turn.
-- The web page shows a mark on a Codex conversation; tap it to see which program has the session open.
+- A message held for you only because its session couldn't be reached now goes in by itself once that session's plugin checks in again, for example after `/reload-plugins` in Claude Code. Agent HUD tries once, within a day of its sending, and tells the sender it was sent (#239).
+- `send_message` takes `replaces`: up to 20 of the sender's own earlier messages to the same session. Each one that hasn't gone in yet is taken back before the new one is handed over, and the answer says what became of each (#145).
+- DeepSeek Harness: a message waiting in Harness's own queue behind a turn can be taken back there.
+- DeepSeek Harness: a session `start_session` starts keeps its own title instead of showing `[Agent HUD · …]` (#255).
+
+### Starting sessions
+
+- Codex: a thread started in a Codex Desktop project gets all of that project's roots as its workspace, so it can write in the project's other roots without asking (#246).
+- Codex on Windows: Codex Desktop's project list gets 20 seconds instead of 5, so a start no longer fails with "Could not list Codex Desktop projects: TimedOut". Listing sessions no longer waits for it (#242).
+- Antigravity: with both routes on and Smart (the default) chosen, a start that names no model or permission level goes to the Antigravity app while it runs, so the session shows there (#246).
 
 ### Quota readings
 
-- Settings shows one reading slider per agent, on the clock of the way that agent is read. Each clock can be read every 15 seconds to an hour, or only when you refresh, with a switch for its random spread.
-- Antigravity's `agy /usage` readings keep their own pace.
-- The panel's refresh icon stops as soon as the agents it asked for are read.
+- Grok Bot on macOS: Settings can let Agent HUD use Grok Bot's own sign-in to read its weekly quota when Cursor has no matching sign-in. It's off by default and asks for Keychain access (#257).
 
-### Statistics and the HUD's look
+### Speed
 
-- Statistics opens at 1080 × 776. Statistics and Settings have thin scroll bars that show only while an area scrolls.
-- A light see-through look turns towards the dark look as its transparency rises, with ink that stays readable over any desktop; Statistics' cards follow the same transparency.
-- A Simple dock's ink follows the dock's own transparency.
+- Statistics no longer reads its whole year again at every change in the usage records. It brings what it has up to date, in about 12 ms instead of 0.4 to 4.6 seconds.
+- On a Mac, Settings and Statistics ask for nothing while they can't be seen: on another desktop, minimized or covered. Statistics left open on another desktop took about half a core before.
+- Session search, quota history and Codex's archived logs are quicker to read (#205).
+- Near the HUD, the pointer is followed every 16 ms instead of 32 (#235).
 
 ### Windows
 
-- Settings, Statistics and the markup window draw their own title bar.
-- Glass on Windows: the HUD's pieces and Statistics lay Acrylic tinted by their ink.
+- When a display is unplugged, each HUD is set topmost again, so it no longer disappears while Windows still counts it as shown (#251).
+- WorkBuddy's hooks start through Git Bash, as WorkBuddy requires, so WorkBuddy takes messages on Windows too (#241).
+- Hooks find their parent processes without PowerShell, in about a tenth of a second instead of several seconds, so they no longer hold up a WorkBuddy turn.
 
-### Experimental
+### iPhone
 
-- Glass on a Mac: Settings → Experimental → Glass offers Off, Regular and Clear, and the glass is drawn inside its window, where it reads as Liquid Glass.
-
-### Fixes
-
-- A reply for an Antigravity app session is kept for it while only the `agy` route is on.
+- A Mac signed in to a different Apple ID than the iPhone gets its seat once the two are paired by QR code. This needs iPhone 1.7.21, now in App Review.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.6/Agent-HUD-0.7.6-arm64.dmg" length="61376215" type="application/octet-stream" sparkle:edSignature="Tmih1d1IqUaINpawuMNNVDvXraLo72m49CSXdNMnkvqTkKk93gwIE67fTM1EDsX0idzBGhiT4IdFO4ySvi2lAA==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.7/Agent-HUD-0.7.7-arm64.dmg" length="61521472" type="application/octet-stream" sparkle:edSignature="6t7VutWwxtY0HJelsNA8sI1VqCIM2YicfNYckkf8VK0+Sme9Lk0Ow5XwR+joGfyc5SBrJKhDGfIcUMMt+JKwAA==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>

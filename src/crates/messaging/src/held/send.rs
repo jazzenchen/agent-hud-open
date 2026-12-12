@@ -9,7 +9,7 @@ impl Messaging {
     /// settled by that id's receipt (`settle_try`), never made twice.
     pub(super) fn send_held(
         &mut self,
-        mut row: Held,
+        row: Held,
         steer: bool,
         host: &Host<'_>,
         now: i64,
@@ -27,6 +27,24 @@ impl Messaging {
         if self.delivering_to(&to.client, &to.session_id) {
             return Ok(HeldStep::Wait);
         }
+        let pending = self.plan_try(row, steer, ways.stuck, true, host, now)?;
+        Ok(HeldStep::Deliver(Box::new(pending)))
+    }
+
+    /// Plans one more try at `row`: the person's click (`person`), or Agent
+    /// HUD's own once the session it could not reach takes messages again
+    /// (`rejoin`). Only the person's counts the passes from it.
+    pub(super) fn plan_try(
+        &mut self,
+        mut row: Held,
+        steer: bool,
+        stuck: Option<String>,
+        person: bool,
+        host: &Host<'_>,
+        now: i64,
+    ) -> Result<deliver::Pending> {
+        let language = language(host.snapshot);
+        let to = row.message.to.clone();
         let request_id = row.next_request();
         row.tries += 1;
         row.request.request_id = request_id.clone();
@@ -47,13 +65,16 @@ impl Messaging {
             None => transcript::end(host.query, &to.session_id),
         };
         // The person's click is their word: the passes count from it.
-        message.chain = message.id.clone();
-        message.count = 1;
+        if person {
+            message.chain = message.id.clone();
+            message.count = 1;
+        }
         message.state = "queued".into();
         (message.reason, message.code) = (None, None);
         (message.turn, message.steered_into) = (None, None);
         (row.stage, row.at_ms) = (Stage::Sending, now);
         self.held.put(row.clone())?;
+        // It leaves the bubble it waited in, whoever sends it.
         let bubble = Party {
             client: HELD.into(),
             session_id: String::new(),
@@ -68,6 +89,7 @@ impl Messaging {
                 clients: self.clients.clone(),
                 request,
                 fallback: None,
+                replaces: Default::default(),
             },
             language,
             settles: None,
@@ -75,13 +97,13 @@ impl Messaging {
             text: row.text,
             draft: Some(Draft {
                 request: row.request,
-                stuck: ways.stuck,
+                stuck,
             }),
             again: true,
             message: row.message,
         };
         self.fly_out(pending.message.call.as_deref(), &pending);
-        Ok(HeldStep::Deliver(Box::new(pending)))
+        Ok(pending)
     }
 
     /// The words of `row` as a steer: labelled, whatever it is queued as.

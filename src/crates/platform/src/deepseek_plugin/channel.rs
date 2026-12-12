@@ -1,9 +1,7 @@
 //! The folder the plugin and the app share: check-ins and words for a
 //! session, the notes that name a call's session, and the module itself.
 use super::{file_name, CALL_LIFETIME, SCRIPT, STEER_LIFETIME};
-use crate::claude_plugin::{
-    file_age, millis, valid_name, write_json, ClaudeChannel, PromptState, Refusal, TakenBack,
-};
+use crate::claude_plugin::{file_age, millis, valid_name, write_json, ClaudeChannel, Refusal};
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
@@ -19,7 +17,7 @@ const LEFTOVER_LIFETIME: Duration = Duration::from_secs(86_400);
 #[derive(Clone, Debug)]
 pub struct DeepSeekChannel {
     pub(super) directory: PathBuf,
-    prompts: ClaudeChannel,
+    pub(super) prompts: ClaudeChannel,
 }
 
 impl DeepSeekChannel {
@@ -175,32 +173,6 @@ impl DeepSeekChannel {
     /// starts with a slash. Returns its identity.
     pub fn hand(&self, session: &str, text: &str, now: SystemTime) -> Result<String, Refusal> {
         self.prompts.hand(session, text, now)
-    }
-
-    /// How the words `id` left for `session` stand.
-    pub fn state(
-        &self,
-        session: &str,
-        id: &str,
-        now: SystemTime,
-    ) -> Result<Option<(PromptState, Option<String>)>, Refusal> {
-        self.prompts.state(session, id, now)
-    }
-
-    /// Asks the plugin not to submit `id`.
-    pub fn cancel(&self, session: &str, id: &str) -> Result<PromptState, Refusal> {
-        self.prompts.cancel(session, id)
-    }
-
-    /// Takes back the words `id` left for `session`. Harness's plugin takes
-    /// words without claiming them first.
-    pub fn take_back(
-        &self,
-        session: &str,
-        id: &str,
-        now: SystemTime,
-    ) -> Result<TakenBack, Refusal> {
-        self.prompts.take_back(session, id, false, now)
     }
 
     /// The session calling `tool` with `arguments` in the Harness host whose

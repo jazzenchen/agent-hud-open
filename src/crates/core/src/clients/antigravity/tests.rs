@@ -192,6 +192,102 @@ fn a_conversation_written_during_its_read_goes_on_from_the_tail() {
 }
 
 #[test]
+fn a_checkpoint_that_empties_the_write_ahead_log_reads_only_the_tail() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("antigravity");
+    fs::create_dir_all(root.join("conversations")).unwrap();
+    let path = root.join("conversations/c1.db");
+    let client = conversation(&path, 1..1201);
+    client
+        .query_row("PRAGMA journal_mode=WAL", [], |_| Ok(()))
+        .unwrap();
+    // Where the file system keeps no creation time, the file cannot be told
+    // from a new one, and a shorter database is read again whole.
+    if fs::metadata(&path).and_then(|m| m.created()).is_err() {
+        return;
+    }
+    let mut core = AgentHudCore::new(
+        vec![SourceRoot {
+            path: root.clone(),
+            provider: "antigravity",
+        }],
+        temp.path().join("hud"),
+    );
+    let read = |core: &mut AgentHudCore| {
+        core.file_changes(None);
+        let mut passes = 0;
+        let mut snapshot = Value::Null;
+        while passes == 0 || !core.reads.pending.is_empty() {
+            assert!(passes < 30, "the read did not finish");
+            snapshot = core.request("snapshot", json!({})).unwrap();
+            passes += 1;
+        }
+        let checkpoint = core.load_parser(&path).unwrap().0;
+        (
+            passes,
+            snapshot["totals"]["total"].clone(),
+            checkpoint.source_state["generation"].clone(),
+            checkpoint.length,
+        )
+    };
+    let (passes, _, generation, _) = read(&mut core);
+    assert_eq!(passes, 9);
+    add(&client, 1201..1206);
+    let (passes, _, _, grown) = read(&mut core);
+    assert_eq!(passes, 3);
+    // The checkpoint leaves the database and its emptied log shorter than
+    // the two were, and changes no row.
+    client
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .unwrap();
+    let (passes, total, same, shorter) = read(&mut core);
+    assert!(shorter < grown);
+    assert_eq!(passes, 3, "the tail of each table, not a whole read");
+    assert_eq!(same, generation);
+    assert_eq!(total, 1205 * 11);
+}
+
+#[test]
+fn a_conversation_in_a_new_file_is_read_whole_though_it_grew() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("antigravity");
+    fs::create_dir_all(root.join("conversations")).unwrap();
+    let path = root.join("conversations/c1.db");
+    drop(conversation(&path, 1..1201));
+    let made = |path: &Path| fs::metadata(path).and_then(|m| m.created());
+    let Ok(first) = made(&path) else {
+        return;
+    };
+    let mut core = AgentHudCore::new(
+        vec![SourceRoot {
+            path: root.clone(),
+            provider: "antigravity",
+        }],
+        temp.path().join("hud"),
+    );
+    let generation = |core: &mut AgentHudCore| {
+        core.file_changes(None);
+        let mut passes = 0;
+        while passes == 0 || !core.reads.pending.is_empty() {
+            assert!(passes < 30, "the read did not finish");
+            core.request("snapshot", json!({})).unwrap();
+            passes += 1;
+        }
+        let checkpoint = core.load_parser(&path).unwrap().0;
+        (passes, checkpoint.source_state["generation"].clone())
+    };
+    let (_, before) = generation(&mut core);
+    // The conversation is written anew, longer than the file it replaces.
+    fs::remove_file(&path).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    drop(conversation(&path, 1..1301));
+    assert_ne!(made(&path).unwrap(), first);
+    let (passes, after) = generation(&mut core);
+    assert_eq!(passes, 9, "a whole read, not the tail of the old one");
+    assert_ne!(after, before);
+}
+
+#[test]
 fn annotation_titles_decode_escaped_utf8_and_skip_other_title_words() {
     let temp = tempfile::tempdir().unwrap();
     let conversations = temp.path().join("conversations");

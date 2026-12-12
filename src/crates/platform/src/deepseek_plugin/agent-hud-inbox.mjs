@@ -6,7 +6,12 @@
 // In the folder the plugin shares with the app:
 // - prompts/<session>/<id>.json: words the app leaves for a session, which
 //   are queued as the session's next message, in the model they name, if any,
-//   or with mode steer go into its turn in progress (agent-hud-steer.mjs);
+//   or with mode steer go into its turn in progress (agent-hud-steer.mjs).
+//   Queued words wait in Harness's own queue while a turn runs: the file
+//   says so (`queuedAt`, with Harness's `itemId`) and gets `startedAt` only
+//   once they leave that queue for a turn. Until then a withdrawal the app
+//   leaves beside it (<id>.cancel) takes them out of the queue again
+//   (Harness's `updateQueue`), and the file says `cancelledAt` (Open #145);
 // - hosts/<host>.json: this host checks in with its sessions, so the app
 //   knows a host is there to start a session in, and with the models Harness
 //   offers and the one new sessions start in;
@@ -200,6 +205,7 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
 
   // ---- Words the app leaves for a session ----
   const { steer, stop } = steerer({ service, write, now, quietly, roots, waiting });
+  const { queuedItem, followQueued, queuedNow } = queueFollower({ fs, path, service, write, now, quietly, roots });
   const submit = (sessionId, file, prompt) => {
     if (prompt.mode === "steer") return steer(sessionId, file, prompt);
     if (prompt.mode === "stop") return stop(sessionId, file, prompt);
@@ -225,12 +231,16 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
         ),
       )
       .then(
-        (result) =>
+        (result) => {
+          if (result?.accepted === false)
+            return became({ refused: String(result?.reason ?? "refused") });
+          // Behind a turn in progress, they wait in Harness's queue; a turn
+          // that took them already, or a Harness that does not say, began.
+          const item = queuedItem(sessionId, String(prompt.id));
           became(
-            result?.accepted === false
-              ? { refused: String(result?.reason ?? "refused") }
-              : { startedAt: now() },
-          ),
+            typeof item === "string" ? { queuedAt: now(), itemId: item } : { startedAt: now() },
+          );
+        },
         (error) => became({ refused: String(error?.message ?? error) }),
       );
     queues.set(sessionId, next);
@@ -251,6 +261,10 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
         for (const entry of names) {
           const file = path.join(dir, entry);
           const prompt = read(file);
+          if (queuedNow(prompt)) {
+            quietly(() => followQueued(agent.id, file, prompt));
+            continue;
+          }
           if (
             !prompt ||
             typeof prompt.text !== "string" ||

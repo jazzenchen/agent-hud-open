@@ -40,9 +40,12 @@ impl Server {
                     wake();
                     return Some(response);
                 }
-                super::wait_for_answer(&requests, &reminders, source, flag, payload, || {
-                    active.load(Ordering::Acquire)
-                })
+                let waiting = || active.load(Ordering::Acquire);
+                // An app that is going away says nothing: the hook then hands
+                // the request to the next app (`held`). A live app that leaves
+                // it to the client says so.
+                super::wait_for_answer(&requests, &reminders, source, flag, payload, waiting)
+                    .or_else(|| waiting().then(super::held::no_answer))
             },
         );
         crate::os::pipe::Server::start(data, "hooks", PAYLOAD_LIMIT, PAYLOAD_LIMIT, handler)
@@ -52,28 +55,62 @@ impl Server {
         self.0.is_listening()
     }
 }
+/// A report to the app, and its reply. A permission request goes through
+/// `exchange` (`held::ask_app`), which can wait for the next app.
 pub(super) fn send(
     data: &Path,
     source: &str,
     flag: &str,
     payload: &Value,
 ) -> Result<Option<Value>, String> {
-    let mut transcript = if super::settles_in_transcript(source) && flag == "--permission-hook" {
-        super::transcript::Transcript::new(payload)
-    } else {
-        None
-    };
+    if flag == "--permission-hook" {
+        return Ok(super::held::ask_app(data, source, flag, payload));
+    }
     crate::os::pipe::request(
         data,
         "hooks",
         &json!({"source":source,"flag":flag,"payload":payload}),
         PAYLOAD_LIMIT,
         PAYLOAD_LIMIT,
-        Duration::from_secs(if flag == "--permission-hook" {
-            86405
-        } else {
-            3
-        }),
-        || transcript.as_mut().is_some_and(|watch| watch.settled()),
+        Duration::from_secs(3),
+        || false,
     )
 }
+
+/// One permission request handed to the app, and how the app answered it.
+/// An error means no app took it.
+pub(super) fn exchange(
+    data: &Path,
+    source: &str,
+    flag: &str,
+    payload: &Value,
+    settled: &mut dyn FnMut() -> bool,
+) -> Result<super::held::Exchange, String> {
+    use super::held::Exchange;
+    let limit = Duration::from_secs(86405);
+    let started = std::time::Instant::now();
+    let mut settled_here = false;
+    let response = crate::os::pipe::request(
+        data,
+        "hooks",
+        &json!({"source":source,"flag":flag,"payload":payload}),
+        PAYLOAD_LIMIT,
+        PAYLOAD_LIMIT,
+        limit,
+        || {
+            settled_here = settled();
+            settled_here
+        },
+    )?;
+    Ok(match response {
+        Some(response) => super::held::reply(response),
+        // Settled in the client's window, or past the deadline.
+        None if settled_here || started.elapsed() >= limit => Exchange::Nothing,
+        // The pipe closed with nothing: the app went away.
+        None => Exchange::Gone,
+    })
+}
+
+#[cfg(test)]
+#[path = "held_transport_tests.rs"]
+mod held_tests;

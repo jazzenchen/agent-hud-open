@@ -48,8 +48,13 @@ import { useOverlayScrollbars } from "../lib/use-overlay-scrollbars";
 const SettingsPane = lazy(() => import("../SettingsPanes"));
 
 type Page = string;
-/** Pages that moved: Agent plugins' rows are on each agent's own page. */
-const MOVED: Record<string, string> = { "agent-plugins": "agents" };
+/** Pages that moved: Agent plugins' rows are on each agent's own page, and
+ * Messages and Quota are one Agents page. */
+const MOVED: Record<string, string> = {
+  "agent-plugins": "agents",
+  messages: "agents",
+  quota: "agents",
+};
 
 /** The Settings window: the sidebar of pages, and the chosen page's header
  * and pane. */
@@ -106,7 +111,7 @@ export function SettingsWindow({
     () => sidebarPages(extensionPages, t, language),
     [extensionPages, t, language],
   );
-  const [page, setPage] = useState<Page>("display");
+  const [page, setPage] = useState<Page>("overview");
   // On Agents, the client whose page a link opened ("agents/claude"); on a
   // product's page, the part of it a link named ("remote/browser").
   const [agent, setAgent] = useState<string | null>(null);
@@ -271,17 +276,37 @@ export function SettingsWindow({
                         agentPlugins={agentPlugins}
                         request={extensionRequest}
                         agent={agent}
+                        statusRows={
+                          // On the Overview a product's part is rows of its
+                          // running card, not sections after the page.
+                          page === "overview"
+                            ? extensionPages
+                                .filter((item) => item.joins === "overview")
+                                .map((item) => (
+                                  <Fragment key={item.id}>
+                                    {item.render({
+                                      snapshot,
+                                      request: extensionRequest,
+                                    })}
+                                  </Fragment>
+                                ))
+                            : undefined
+                        }
                       />
-                      {/* A product's sections at the foot of a built-in page. */}
+                      {/* A product's sections at the foot of a built-in page,
+                          spaced as the page's own sections are. */}
                       {extensionPages
-                        .filter((item) => item.joins === page)
+                        .filter(
+                          (item) =>
+                            item.joins === page && item.joins !== "overview",
+                        )
                         .map((item) => (
-                          <Fragment key={item.id}>
+                          <div key={item.id} className="settings-page">
                             {item.render({
                               snapshot,
                               request: extensionRequest,
                             })}
-                          </Fragment>
+                          </div>
                         ))}
                     </Suspense>
                   </ViewErrorBoundary>

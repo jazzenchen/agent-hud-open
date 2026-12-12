@@ -39,10 +39,11 @@ fn list_models_says_what_each_client_offers_and_its_own_choice() {
     assert_eq!(harness["models"][1]["id"], "deepseek-official/deepseek-pro");
     assert_eq!(harness["models"][1]["name"], "DeepSeek · Pro");
     // Claude Code has no list to ask: its aliases, and no settings say more.
+    // Its plugin switches the session with `/model` first.
     let claude = &world.call(Some(me), "list_models", json!({"client":"claude"}))["clients"][0];
     assert_eq!(claude["aliases"], true);
     assert_eq!(claude["default"], Value::Null);
-    assert_eq!(claude["perMessage"], false);
+    assert_eq!(claude["perMessage"], true);
     assert_eq!(claude["models"][0]["id"], "opus");
 }
 

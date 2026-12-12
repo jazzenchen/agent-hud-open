@@ -24,6 +24,8 @@ pub struct ClaudeJobs {
     desktop: HashSet<String>,
     /// Sessions another live process holds, a terminal or an attached client.
     other: HashSet<String>,
+    /// Session → the questions its job waits on in Claude Code's own prompt.
+    asking: HashMap<String, Value>,
 }
 
 /// Where a background job's session is, for its way back.
@@ -81,6 +83,12 @@ impl ClaudeJobs {
                 continue;
             };
             if let Some(session) = state["sessionId"].as_str().filter(|s| uuid(s)) {
+                if !self.jobs.contains_key(session) {
+                    if let Some(questions) = blocked_questions(&state) {
+                        self.asking
+                            .insert(session.to_owned(), json!({"job":job,"questions":questions}));
+                    }
+                }
                 self.jobs.entry(session.to_owned()).or_insert(job);
             }
         }
@@ -96,6 +104,52 @@ impl ClaudeJobs {
             JobPlace::Job(json!({"kind":"claude-background-job","id":session,"job":job}))
         })
     }
+}
+
+impl ClaudeJobs {
+    /// The questions a background job's session waits on in Claude Code's
+    /// own prompt, with the job they are answered in (`claude attach <job>`):
+    /// what a job whose question never reached Agent HUD asks. None once a
+    /// desktop app took the session in, which shows its own prompt.
+    pub fn asking(&self, session: &str) -> Option<&Value> {
+        if self.desktop.contains(session) {
+            return None;
+        }
+        self.asking.get(session)
+    }
+}
+
+/// Questions a blocked job's state names: each with its option labels.
+const QUESTIONS: usize = 4;
+const OPTIONS: usize = 8;
+const TEXT: usize = 2048;
+fn blocked_questions(state: &Value) -> Option<Value> {
+    if state["tempo"] != "blocked" {
+        return None;
+    }
+    let text = |value: &Value| {
+        value
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.chars().take(TEXT).collect::<String>())
+    };
+    let questions = state["block"]["questions"]
+        .as_array()?
+        .iter()
+        .take(QUESTIONS)
+        .filter_map(|question| {
+            let options = question["options"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .take(OPTIONS)
+                .filter_map(|option| text(&option["label"]))
+                .collect::<Vec<_>>();
+            Some(json!({"question":text(&question["question"])?,"options":options}))
+        })
+        .collect::<Vec<_>>();
+    (!questions.is_empty()).then(|| json!(questions))
 }
 
 pub(super) fn small_file(path: &Path) -> Option<fs::Metadata> {
@@ -171,5 +225,47 @@ mod tests {
             json!({"pid":7,"sessionId":id,"kind":"daemon-worker"}),
         );
         assert!(matches!(read(&roots).place(id), Some(JobPlace::Job(_))));
+    }
+
+    #[test]
+    fn a_blocked_job_names_the_questions_it_waits_on() {
+        let temp = tempfile::tempdir().unwrap();
+        let config = temp.path().join(".claude");
+        let roots = vec![(config.join("projects"), "claude")];
+        let id = "11111111-2222-4333-8444-555555555555";
+        let read = |roots: &[(PathBuf, &'static str)]| {
+            let mut processes = ClaudeProcesses::default();
+            processes.refresh(roots, 0);
+            ClaudeJobs::read(roots, &processes)
+        };
+        write(
+            &config.join("jobs/abc123/state.json"),
+            json!({"sessionId":id,"tempo":"blocked","block":{"questions":[
+                {"question":" Red or blue? ","options":[{"label":"Red"},{"label":"Blue"},{"label":""}]},
+                {"question":"","options":[{"label":"Ignored"}]}
+            ]}}),
+        );
+        assert_eq!(
+            read(&roots).asking(id),
+            Some(
+                &json!({"job":"abc123","questions":[{"question":"Red or blue?","options":["Red","Blue"]}]})
+            )
+        );
+        // Answered: the job works again and asks nothing.
+        write(
+            &config.join("jobs/abc123/state.json"),
+            json!({"sessionId":id,"tempo":"active","block":{"questions":[{"question":"Red or blue?"}]}}),
+        );
+        assert_eq!(read(&roots).asking(id), None);
+        // A desktop app that took the session in shows its own prompt.
+        write(
+            &config.join("jobs/abc123/state.json"),
+            json!({"sessionId":id,"tempo":"blocked","block":{"questions":[{"question":"Red or blue?"}]}}),
+        );
+        write(
+            &config.join("sessions/7.json"),
+            json!({"pid":std::process::id(),"sessionId":id,"entrypoint":"claude-desktop","kind":"interactive"}),
+        );
+        assert_eq!(read(&roots).asking(id), None);
     }
 }

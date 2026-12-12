@@ -53,6 +53,26 @@ impl SessionStarts {
         let open = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine).is_none();
         first && open && self.agy().is_ok()
     }
+    /// Whether a Smart start goes to the running Antigravity app rather
+    /// than its command line (#246): the person then sees the session in
+    /// the app. Only with the language server's route open, no engine chosen
+    /// alone, and a start that names no model or permission level, which
+    /// are offered as the command line names them.
+    pub(super) fn antigravity_in_app(&self, request: &StartRequest) -> bool {
+        let named = request.model.is_some() || request.permission.is_some();
+        if named || pinned_kind().is_some() || !self.antigravity_service() {
+            return false;
+        }
+        match &self.applications {
+            Some(_) => self.antigravity_app,
+            None => crate::clients::antigravity::service::app_running(),
+        }
+    }
+    /// Tests say whether the Antigravity app runs.
+    #[cfg(any(test, feature = "fixtures"))]
+    pub fn set_antigravity_app(&mut self, running: bool) {
+        self.antigravity_app = running;
+    }
     pub(super) fn start_antigravity_headless(
         &self,
         folder: &Path,
@@ -106,6 +126,8 @@ impl SessionStarts {
                 }
             };
             return Ok(StartReceipt {
+                code: None,
+                words: None,
                 provider: Provider::Antigravity,
                 request_id: request.request_id.clone(),
                 session_id: id,

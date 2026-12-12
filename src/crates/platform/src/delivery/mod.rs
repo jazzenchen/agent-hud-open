@@ -29,6 +29,7 @@ pub mod process;
 mod provider;
 mod reach;
 mod sending;
+pub mod slash;
 mod way;
 /// Whether a phone may continue an agent's sessions, by its brand.
 pub use crate::brand::phone_continues as brand_phone_continues;
@@ -39,6 +40,7 @@ mod take_back;
 mod targets;
 pub mod undelivered;
 pub mod uploads;
+mod validate;
 // What sending and starting need from the operating system: private files
 // and folders, where apps and command lines are installed, and how a client
 // link opens. macOS and Linux share `unix.rs`.
@@ -73,10 +75,14 @@ pub use host::private_dir;
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
+pub use slash::SlashCommand;
+pub use starts::{failure_words, refusal_code as start_refusal_code};
 pub use starts::{
     installed_agy, AppChoices, ClaudeMove, ClientChoices, HandoffCheck, KeptRefusal,
     PermissionLevel, SessionStarts, StartApp, StartConfig, StartOffer, StartReceipt, StartRequest,
+    Unstarted, BYPASS_UNCONSENTED,
 };
+pub use starts::{Hold, Holder, Takeover};
 use std::{
     collections::HashMap,
     path::PathBuf,

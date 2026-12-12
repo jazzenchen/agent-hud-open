@@ -1,15 +1,17 @@
+import type { ReactNode } from "react";
 import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
 import type { NativeHUDMonitor } from "./lib/use-hud-geometry";
 import { useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
 import { DisplayPane } from "./settings/DisplayPane";
+import { PanelPane } from "./settings/PanelPane";
 import { ExperimentalPane } from "./settings/ExperimentalPane";
 import { GeneralPane } from "./settings/GeneralPane";
+import { OverviewPane } from "./settings/OverviewPane";
 import { LocalNetworkPane } from "./settings/LocalNetworkPane";
 import { PricesPane } from "./settings/PricesPane";
-import { MessagesPage } from "./settings/brands/MessagesPage";
-import { QuotaPage } from "./settings/brands/QuotaPage";
+import { AgentsPage } from "./settings/brands/AgentsPage";
 import { RelaysPane } from "./settings/RelaysPane";
 import { UpdatesPane } from "./settings/UpdatesPane";
 import type { SettingsPaneProps } from "./settings/SettingsPrimitives";
@@ -24,6 +26,7 @@ export default function SettingsPane({
   layout,
   onLayout,
   agent,
+  statusRows,
 }: {
   page: string;
   settingsProps: SettingsPaneProps;
@@ -43,28 +46,28 @@ export default function SettingsPane({
   // parts are placed in the new ones.
   /** On Agents, the client whose page a link opened. */
   agent?: string | null;
+  /** On the Overview, the product's rows of its running card. */
+  statusRows?: ReactNode;
 }) {
   const t = useT();
+  if (page === "overview")
+    return (
+      <OverviewPane
+        {...settingsProps}
+        layout={layout}
+        statusRows={statusRows}
+      />
+    );
   if (page === "general") return <GeneralPane {...settingsProps} />;
   if (page === "prices") return <PricesPane {...settingsProps} />;
   if (page === "relays") return <RelaysPane {...settingsProps} />;
-  if (page === "messages")
+  if (page === "agents")
     return (
-      <MessagesPage
+      <AgentsPage
         key={agent ?? ""}
         open={agent}
         snapshot={settingsProps.snapshot}
         action={settingsProps.action}
-      />
-    );
-  if (page === "quota")
-    return (
-      <QuotaPage
-        key={agent ?? ""}
-        open={agent}
-        snapshot={settingsProps.snapshot}
-        action={settingsProps.action}
-        active={settingsProps.active}
         layout={layout}
         onLayout={onLayout}
       />
@@ -72,9 +75,12 @@ export default function SettingsPane({
   if (page === "local-network") return <LocalNetworkPane {...settingsProps} />;
   if (page === "updates") return <UpdatesPane {...settingsProps} />;
   if (page === "experimental") return <ExperimentalPane {...settingsProps} />;
-  if (page === "display")
-    return ready && selectedId ? (
-      <DisplayPane
+  if (page === "display" || page === "panel") {
+    if (!ready || !selectedId)
+      return <LoadingState label={t("Reading displays…")} />;
+    const Pane = page === "panel" ? PanelPane : DisplayPane;
+    return (
+      <Pane
         key={selectedId}
         {...settingsProps}
         layout={layout}
@@ -83,8 +89,7 @@ export default function SettingsPane({
         selectedScreenId={selectedId}
         onSelectScreen={selectScreen}
       />
-    ) : (
-      <LoadingState label={t("Reading displays…")} />
     );
+  }
   return null;
 }

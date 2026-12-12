@@ -9,7 +9,12 @@ import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
 import { usePanelServices } from "../PanelContext";
 import { darkensWithSee, hudGround } from "./hud-ground";
 import { useHUDGlass } from "./useHUDGlass";
-import { glassShape } from "./glass-shape";
+import {
+  GLASS_FADE,
+  glassShape,
+  materialized,
+  panelGlassShapes,
+} from "./glass-shape";
 
 export function HUDExpandedSurface({
   config,
@@ -96,45 +101,68 @@ export function HUDExpandedSurface({
     opacity: 0,
   };
 
-  // What opens beside a Simple dock is cut where the dock is: it grows from behind the dock, the dock keeps its own
-  // ground whatever is open, and over a see-through look the two would darken each other (Open
-  // IslandRootView.outsidePanel). The usage panel too: it can be shorter than the dock, which then reaches past it.
+  // A card beside a Simple dock is cut where the dock is, so the two never darken each other (Open
+  // IslandRootView.outsidePanel); the full panel open round it is one piece with it (HUDMarkStrip).
+  const enclosed = config.mode === "simple" && open && !detached;
   const cut =
-    config.mode === "simple"
+    config.mode === "simple" && !enclosed
       ? outsideSimplePanel(strip, edge, metricsRadius)
       : undefined;
 
-  // With Clear glass on, where the system has glass and the look lets the
-  // desktop through, the panel opens solid and, once still, the glass goes
-  // behind it and its ground fades to the look's transparency; it is solid
-  // again the moment it moves or closes, as the glass cannot follow its
-  // tweens. Without Clear glass the panel is simply see-through.
+  // Over Clear glass where the look lets the desktop through, the glass follows the panel (useHUDGlass)
+  // and the ground takes the look's transparency over it; solid where it cannot (a drag).
   const services = usePanelServices();
   const lay =
     config.solidTransparency > 0 && config.clearGlass
       ? services?.glass
       : undefined;
+  // Over Liquid Glass a Simple panel or card fades with its glass (GLASS_FADE).
+  const materialize = Boolean(lay) && config.mode !== "notch";
+  const fadeFor = transition.duration ? GLASS_FADE : 0;
+  const { settled, appear, leave } = materialized(
+    frame,
+    fadeFor,
+    HUD_METRICS.ease,
+  );
   const surface = useRef<HTMLDivElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
   const cardRadius = Math.min(
     peek ? (simplePeek ? targetSize.height / 2 : 14) : 22,
     targetSize.height / 2,
   );
+  const shapeOptions = {
+    mode: config.mode,
+    detached,
+    whole: enclosed,
+    edge,
+    strip,
+    flare: surfaceFlare,
+    // A notch that shows a card without opening keeps its smaller corners.
+    radius: detached
+      ? cardRadius
+      : open || config.mode === "simple"
+        ? 26
+        : Math.max(metricsRadius, 14),
+  };
+  // Every mode's panel tweens to `frame`, in its holder's points.
+  const { endShape, collapsed } = panelGlassShapes(
+    () => holder.current,
+    frame,
+    shapeOptions,
+  );
   const glassed = useHUDGlass({
     name: "panel",
     lay,
-    active: cardVisible && open && !peek && !simplePeek && !dragging,
+    active: cardVisible && !dragging,
     settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
     dark: !light,
-    clear: config.glassStyle !== "regular",
-    measure: () =>
-      glassShape(surface.current, {
-        mode: config.mode,
-        detached,
-        edge,
-        strip,
-        flare: surfaceFlare,
-        radius: detached ? cardRadius : 26,
-      }),
+    clear: config.glassStyle === "clear",
+    measure: () => glassShape(surface.current, shapeOptions),
+    target: endShape,
+    collapsed: materialize ? endShape : collapsed,
+    from: materialize ? endShape : undefined,
+    tween: materialize ? fadeFor : transition.duration,
+    reshape: materialize ? 0 : undefined,
   });
   const ground = lay
     ? hudGround(
@@ -143,7 +171,7 @@ export function HUDExpandedSurface({
         darkensWithSee(config),
       ).fill
     : fill;
-  const fade = lay && glassed ? "280ms ease" : "0ms";
+  const fade = lay && glassed ? "140ms ease" : "0ms";
   const targetHit =
     config.mode === "notch"
       ? notchTarget
@@ -153,6 +181,7 @@ export function HUDExpandedSurface({
 
   return (
     <div
+      ref={holder}
       style={{
         position: "absolute",
         inset: 0,
@@ -176,41 +205,37 @@ export function HUDExpandedSurface({
                 ? false
                 : reduceMotion
                   ? false
-                  : detached
-                    ? {
-                        left: frame.x,
-                        top: frame.y,
-                        width: frame.width,
-                        height: frame.height,
-                        scaleX: simplePeek && !horizontal(edge) ? 0.2 : 0.86,
-                        scaleY: simplePeek && !horizontal(edge) ? 1 : 0.86,
-                        opacity: 0,
-                      }
-                    : from
+                  : materialize
+                    ? settled
+                    : detached
+                      ? {
+                          left: frame.x,
+                          top: frame.y,
+                          width: frame.width,
+                          height: frame.height,
+                          scaleX: simplePeek && !horizontal(edge) ? 0.2 : 0.86,
+                          scaleY: simplePeek && !horizontal(edge) ? 1 : 0.86,
+                          opacity: 0,
+                        }
+                      : from
             }
             animate={
               config.mode === "notch"
                 ? { opacity: 1 }
-                : {
-                    left: frame.x,
-                    top: frame.y,
-                    width: frame.width,
-                    height: frame.height,
-                    scaleX: 1,
-                    scaleY: 1,
-                    opacity: 1,
-                  }
+                : { ...settled, opacity: 1 }
             }
             variants={{
               gone: (moving: boolean) =>
                 moving
                   ? { opacity: 0, transition: { duration: 0 } }
-                  : reduceMotion || detached
-                    ? { opacity: 0, scaleX: 0.86, scaleY: 0.86 }
-                    : from,
+                  : materialize
+                    ? { ...settled, transition: leave }
+                    : reduceMotion || detached
+                      ? { opacity: 0, scaleX: 0.86, scaleY: 0.86 }
+                      : from,
             }}
             exit="gone"
-            transition={transition}
+            transition={materialize ? appear : transition}
             onPointerEnter={(e) => {
               if (!nativePointer) entered(e.altKey);
             }}

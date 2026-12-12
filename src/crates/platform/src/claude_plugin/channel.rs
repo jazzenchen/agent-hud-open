@@ -1,3 +1,5 @@
+mod listed;
+
 use super::{
     identity, millis, valid_name, write_json, write_private, PromptState, Refusal,
     CHECK_IN_LIFETIME, PROMPT_LIFETIME, SCRIPT,
@@ -85,6 +87,7 @@ impl ClaudeChannel {
         crate::os::channel_directory(&self.directory)?;
         crate::os::channel_directory(&self.directory.join("sessions"))?;
         crate::os::channel_directory(&self.directory.join("prompts"))?;
+        crate::os::channel_directory(&self.directory.join("commands"))?;
         let channel = serde_json::to_string(&self.directory.to_string_lossy()).unwrap();
         let files = [
             (
@@ -114,7 +117,7 @@ impl ClaudeChannel {
 
     /// Forgets every check-in and every word left, when the plugin is removed.
     pub fn clear(&self) -> Result<(), String> {
-        for name in ["sessions", "prompts"] {
+        for name in ["sessions", "prompts", "commands"] {
             match fs::remove_dir_all(self.directory.join(name)) {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -150,13 +153,26 @@ impl ClaudeChannel {
         more: Option<(&str, Value)>,
         now: SystemTime,
     ) -> Result<(), Refusal> {
+        self.leave_all(session, id, text, as_user, more.into_iter().collect(), now)
+    }
+
+    /// `leave`, with every field of `more` in the same file.
+    pub(crate) fn leave_all(
+        &self,
+        session: &str,
+        id: &str,
+        text: &str,
+        as_user: bool,
+        more: Vec<(&str, Value)>,
+        now: SystemTime,
+    ) -> Result<(), Refusal> {
         let file = self.prompt(session, id)?;
         if file.exists() {
             return Err(Refusal::IdentityConflict);
         }
         let at = millis(now);
         let mut prompt = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(PROMPT_LIFETIME.as_millis() as u64),"asUser":as_user});
-        if let Some((field, value)) = more {
+        for (field, value) in more {
             prompt[field] = value;
         }
         write_json(&file, &prompt)
@@ -275,7 +291,7 @@ impl ClaudeChannel {
             .join(format!("{id}.json")))
     }
 
-    pub(super) fn cancel_path(&self, session: &str, id: &str) -> Result<PathBuf, Refusal> {
+    pub(crate) fn cancel_path(&self, session: &str, id: &str) -> Result<PathBuf, Refusal> {
         Ok(self.prompt(session, id)?.with_extension("cancel"))
     }
 }

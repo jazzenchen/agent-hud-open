@@ -12,7 +12,8 @@ pub struct MessageChoices {
 
 impl LocalClients {
     /// What a message into `session` may name now: a model where its client
-    /// takes one with each message (`models::per_message`); a permission
+    /// takes one with each message (`models::per_message`), and a thinking
+    /// level too where Claude Code's plugin sets them first; a permission
     /// mode where it is
     /// reached through its client's ACP server. Nothing where Agent HUD has
     /// closed messages to it.
@@ -31,6 +32,29 @@ impl LocalClients {
             return MessageChoices {
                 permission: true,
                 ..MessageChoices::default()
+            };
+        }
+        // Claude Code's model and thinking level, set first by the
+        // session's own `/model` and `/effort`, where its plugin runs them
+        // (`slash`). Its permission mode has no such command: Shift+Tab in
+        // Claude itself.
+        if provider == Provider::Claude {
+            let channel =
+                crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone());
+            let runs = channel.channel_version(session) >= Some(slash::SWITCHES_VERSION);
+            return MessageChoices {
+                model: runs,
+                reasoning_effort: runs,
+                ..MessageChoices::default()
+            };
+        }
+        // A Codex thread Agent HUD took over runs each message in its own
+        // `codex exec`, which takes all three (`codex::deliver_own`).
+        if provider == Provider::Codex && self.taken_over(provider, session) {
+            return MessageChoices {
+                model: true,
+                reasoning_effort: true,
+                permission: true,
             };
         }
         MessageChoices {

@@ -3,12 +3,13 @@
 import type { ReactNode } from "react";
 import {
   Coins,
+  LayoutDashboard,
   Download,
   FlaskConical,
-  Gauge,
   MessagesSquare,
   Monitor,
   Network,
+  PanelTop,
   Puzzle,
   Settings2,
   Waypoints,
@@ -17,11 +18,23 @@ import type { Snapshot } from "@agent-hud/protocol";
 import { isChinese, type Language, type Translate } from "@agent-hud/ui/format";
 
 /** Sidebar groups, top to bottom; a gap separates them. */
-export const pageGroups = ["app", "agents", "devices", "about"] as const;
+export const pageGroups = [
+  "app",
+  "display",
+  "agents",
+  "devices",
+  "about",
+] as const;
 export type PageGroup = (typeof pageGroups)[number];
 /** The heading over a sidebar group that has one. */
 export function groupTitle(group: PageGroup, t: Translate): string | null {
-  return group === "agents" ? t("Agents") : null;
+  return group === "agents"
+    ? t("Agents")
+    : group === "display"
+      ? t("HUD display")
+      : group === "devices"
+        ? t("Remote")
+        : null;
 }
 const builtInPages = (
   t: Translate,
@@ -34,6 +47,16 @@ const builtInPages = (
   group: PageGroup;
 }[] => [
   {
+    // Where Settings opens (owner, 2026-12-12): what needs the person, and
+    // where each part stands.
+    id: "overview",
+    label: t("Overview"),
+    icon: LayoutDashboard,
+    color: "#5856d6",
+    description: t("Where Agent HUD stands, and what needs you."),
+    group: "app",
+  },
+  {
     id: "general",
     label: t("General"),
     icon: Settings2,
@@ -42,27 +65,32 @@ const builtInPages = (
     group: "app",
   },
   {
+    // The resting HUD; its id stays "display" for links and the guide.
     id: "display",
-    label: t("Display"),
+    label: "HUD",
     icon: Monitor,
     color: "#7c65e8",
-    description: t("The HUD and its panel on each screen."),
-    group: "app",
+    description: t("How the HUD looks on each screen, and what it shows."),
+    group: "display",
   },
   {
-    id: "messages",
-    label: t("Messages"),
+    id: "panel",
+    label: t("Panel"),
+    icon: PanelTop,
+    color: "#5856d6",
+    description: t("What the panel shows when it opens."),
+    group: "display",
+  },
+  {
+    // Messages and Quota, one page since 2026-12-12: each agent's row and
+    // its own page hold both.
+    id: "agents",
+    label: t("Agents"),
     icon: MessagesSquare,
     color: "#30b0c7",
-    description: t("Approvals, messages and each agent's engines."),
-    group: "agents",
-  },
-  {
-    id: "quota",
-    label: t("Quota"),
-    icon: Gauge,
-    color: "#34c759",
-    description: t("Where each agent's quota is read from."),
+    description: t(
+      "What Agent HUD does with each agent: messages, approvals and quota.",
+    ),
     group: "agents",
   },
   {
@@ -127,7 +155,8 @@ export interface AppExtensionPage {
   /** Built-in page id this page takes the place of, in its slot. */
   replaces?: string;
   /** Built-in page id whose foot this page's sections join (a feature still
-   * being tried out, under Experimental). It gets no sidebar row of its own. */
+   * being tried out, under Experimental). On "overview" it gives rows of the
+   * Overview's running card instead. It gets no sidebar row of its own. */
   joins?: string;
   /** Sidebar group of a page that replaces none; the last group if unset. */
   group?: PageGroup;

@@ -158,7 +158,7 @@ function ModeStep({
       <DragHint moving={moving} />
       <div style={{ display: "flex", gap: 8 }}>
         {option("notch", t("Notch"))}
-        {option("simple", t("Simple"))}
+        {option("simple", t("Floating"))}
       </div>
       <Actions>
         <Button size="sm" variant="ghost" onClick={back} className="mr-auto">

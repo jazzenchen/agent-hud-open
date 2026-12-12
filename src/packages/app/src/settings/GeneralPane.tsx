@@ -2,13 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { guideEvents } from "../guide/use-hud-guide";
-import {
-  Menu,
-  Segments,
-  SmallButton,
-  ToggleRow,
-  Unavailable,
-} from "./SettingsControls";
+import { Menu, Segments, SmallButton, ToggleRow } from "./SettingsControls";
 import { languages } from "@agent-hud/ui/format";
 import { useT } from "@agent-hud/ui/format-context";
 import {
@@ -23,7 +17,7 @@ import {
 import { usePending } from "./use-pending";
 import { usesMacWords } from "../lib/host-os";
 
-const appearanceKeys = ["appearance", "appearanceFollowsScreen", "language"];
+const appearanceKeys = ["appearance", "language"];
 const usageKeys = ["quotaDisplay"];
 const startupKeys = ["launchAtLogin", "showMenuBarIcon"];
 
@@ -53,7 +47,6 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
     ) : null;
 
   const settings = snapshot.settings;
-  const followsScreen = Boolean(settings.appearanceFollowsScreen);
   const login = snapshot.connection.system?.launchAtLogin;
   const loginReason = login?.supported
     ? undefined
@@ -67,41 +60,28 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
         ? t("This build can't find the login service.")
         : null;
 
-  const appearance = (
-    <Segments
-      label={t("Appearance")}
-      value={settings.appearance}
-      disabled={followsScreen}
-      options={[
-        ["system", t("System")],
-        ["light", t("Light")],
-        ["dark", t("Dark")],
-      ]}
-      change={setting("appearance")}
-    />
-  );
-
   return (
     <Page>
       <Columns>
         <Column>
           <Section title={t("Appearance & language")}>
-            <Row title={t("Appearance")}>
-              {followsScreen ? (
-                <Unavailable reason={t("Turn off Match screen to choose.")}>
-                  {appearance}
-                </Unavailable>
-              ) : (
-                appearance
-              )}
+            {/* One Appearance: the windows, the menu bar and every screen's
+                HUD and panel take it. */}
+            <Row
+              title={t("Appearance")}
+              subtitle={t("Windows, the menu bar and the HUD panel.")}
+            >
+              <Segments
+                label={t("Appearance")}
+                value={settings.appearance}
+                options={[
+                  ["system", t("System")],
+                  ["light", t("Light")],
+                  ["dark", t("Dark")],
+                ]}
+                change={setting("appearance")}
+              />
             </Row>
-            <ToggleRow
-              title={t("Match screen")}
-              tag={t("Experimental")}
-              subtitle={t("Windows take the HUD look of their screen.")}
-              checked={settings.appearanceFollowsScreen ?? false}
-              change={setting("appearanceFollowsScreen")}
-            />
             <Row title={t("Language")}>
               <Menu
                 label={t("Language")}
@@ -123,7 +103,7 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
           </Section>
           <Section title={t("Usage display")}>
             <Row title={t("Quota percentage")}>
-              <Menu
+              <Segments
                 label={t("Quota percentage")}
                 value={settings.quotaDisplay ?? "consumed"}
                 options={[

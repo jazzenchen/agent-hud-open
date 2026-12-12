@@ -105,6 +105,15 @@ fn sent(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<Usage> {
     })
 }
 
+/// The logs with calls from `since` on: the only ones whose re-cached
+/// prompts a stretch from then on can hold. `+contribution` keeps SQLite on
+/// the calls' date index; for DISTINCT it would walk every call by log.
+pub(crate) fn called_since(db: &Connection, since: i64) -> rusqlite::Result<HashSet<String>> {
+    db.prepare_cached("SELECT DISTINCT +contribution FROM usage_meter_event WHERE at_ms>=?1")?
+        .query_map([since], |row| row.get(0))?
+        .collect()
+}
+
 /// Prompt tokens sent again because the cache no longer held them
 /// (agent-hud-native-open `UsageLedger.recachedBuckets`): each call in a log that
 /// marks its prompts, against the call before it in that log, by the rule a

@@ -178,7 +178,7 @@ pub(super) fn handle_around(
                 payload[super::CLIENT_KEY] = json!(client);
             }
         }
-        if let Ok(Some(response)) = super::transport::send(data, source, flag, &payload) {
+        if let Some(response) = super::held::ask_app(data, source, flag, &payload) {
             let _ = serde_json::to_writer(&mut *output, &response);
             let _ = output.write_all(b"\n");
         }

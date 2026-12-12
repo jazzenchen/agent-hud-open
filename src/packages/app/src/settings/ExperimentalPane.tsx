@@ -5,13 +5,8 @@
  * lab, for trying the system's glass behind a window. */
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
-import { Segments, ToggleRow } from "./SettingsControls";
-import {
-  Page,
-  Row,
-  Section,
-  type SettingsPaneProps,
-} from "./SettingsPrimitives";
+import { ToggleRow } from "./SettingsControls";
+import { Page, Section, type SettingsPaneProps } from "./SettingsPrimitives";
 import { displayControls } from "./display/controls";
 import { BrowserRow } from "./experimental/BrowserRow";
 import { GlassLabRow } from "./experimental/GlassLabRow";
@@ -27,8 +22,8 @@ export function ExperimentalPane({
     t = useT();
   const { fadeSlide } = displayControls({ config, update, t });
   const bubble = config.clipboardBubble;
-  // Glass is on trial here, for every screen, until it has been tried
-  // through on every system.
+  // The window lab, for trying the system's glass; the glass itself is in
+  // Display.
   const glass = useGlassAvailable();
   return (
     <Page>
@@ -61,34 +56,6 @@ export function ExperimentalPane({
           {/* Either of the glass's two styles, never a mix: Liquid Glass's
               on a Mac, Acrylic tinted with the look or nearly not on
               Windows. */}
-          <Row
-            title={glass === "liquid" ? t("Liquid glass") : t("Frosted glass")}
-            subtitle={t(
-              "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
-            )}
-          >
-            <Segments
-              label={
-                glass === "liquid" ? t("Liquid glass") : t("Frosted glass")
-              }
-              value={config.clearGlass ? config.glassStyle : "off"}
-              options={[
-                ["off", t("Off [glass]")],
-                ["regular", t("Regular [glass]")],
-                ["clear", t("Clear [glass]")],
-              ]}
-              change={(value) =>
-                update(
-                  value === "off"
-                    ? { clearGlass: false }
-                    : {
-                        clearGlass: true,
-                        glassStyle: value as "regular" | "clear",
-                      },
-                )
-              }
-            />
-          </Row>
           <GlassLabRow t={t} />
         </Section>
       )}

@@ -227,6 +227,25 @@ fn a_message_goes_into_a_session_agent_hud_started() {
     clients.stop();
 }
 
+/// A page offers its box only where a message can go in: on agy alone, in
+/// the sessions Agent HUD started; with the language server on, in the
+/// apps' conversations too.
+#[test]
+fn only_sessions_a_message_can_reach_are_offered_one() {
+    use crate::delivery::undelivered::NOT_STARTED_HERE;
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let session = format!("antigravity:{CONVERSATION}");
+    let agy = || Access::with_route(Some(&AGY));
+    let others = clients(&fixture, &fake, agy());
+    assert_eq!(others.antigravity_refusal(&session), Some(NOT_STARTED_HERE));
+    let service = clients(&fixture, &fake, Access::with_route(Some(&LANGUAGE_SERVER)));
+    assert_eq!(service.antigravity_refusal(&session), None);
+    let own = started(&fixture, &fake, agy());
+    assert_eq!(own.antigravity_refusal(&session), None);
+    assert!(fake.log().is_empty(), "{:?}", fake.log());
+}
+
 /// A session Agent HUD did not start takes nothing, and the server is not
 /// asked about it; one the server turns down was not sent.
 #[test]
@@ -236,6 +255,9 @@ fn a_message_for_a_session_agent_hud_did_not_start_goes_nowhere() {
     let others = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
     let sent = others.send(message("m-1", Operation::Automatic)).unwrap();
     assert_eq!(sent.state, DeliveryState::Failed);
+    // Its own code, not "closed": the client may well have it open.
+    let code = crate::delivery::undelivered::code(&sent);
+    assert_eq!(code, Some(crate::delivery::undelivered::NOT_STARTED_HERE));
     assert!(sent.reason.unwrap().contains("did not start this session"));
     assert!(fake.log().is_empty(), "{:?}", fake.log());
     let words = "Session not found".to_owned();

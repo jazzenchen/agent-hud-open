@@ -46,4 +46,4 @@ tempfile = "3"
 # Mac HUD panels are selected before allocation, and the Windows runner and Linux window set are counted
 # atomically (Open #51); see docs/tao-panel-patch.md.
 [patch.crates-io]
-tao = { git = "https://github.com/jazzenchen/tao", rev = "e5c8659a4b91a44e806bafcd63ece1f11fcba503" }
+tao = { git = "https://github.com/jazzenchen/tao", rev = "dfa92ebb8c8400e4d9a404a7bdd5a78cdfdcc890" }
