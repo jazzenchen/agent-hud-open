@@ -102,7 +102,10 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             "account": title,
             "label": tr!("Extra tokens left"),
             "amount": extra,
-            "currency": "tokens",
+            // The unit every surface already renders as a plain number;
+            // "tokens" is not a currency code and Intl throws on it,
+            // which blanked the hover panel.
+            "currency": "credits",
         }));
     }
     reading.account = Some(json!({
@@ -175,7 +178,7 @@ mod tests {
         assert_eq!(reading.quotas[0]["usedPercent"], 1.0);
         assert_eq!(reading.quotas[0]["shortLabel"], "7d");
         assert_eq!(reading.billing[0]["amount"], 31_000_000_000f64);
-        assert_eq!(reading.billing[0]["currency"], "tokens");
+        assert_eq!(reading.billing[0]["currency"], "credits");
         let account = reading.account.unwrap();
         assert_eq!(account["label"], "嘻嘻");
         assert_eq!(account["plan"], "Free");

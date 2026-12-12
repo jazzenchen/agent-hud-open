@@ -6,7 +6,10 @@ import { locale as localeOf, type Language } from "./language.ts";
 type Amount = number | string;
 
 function isCredits(code: string) {
-  return code.toLowerCase() === "credits";
+  // Credits, and any other unit that is not a currency code Intl accepts
+  // (personal Muse's extra tokens once arrived as "tokens"): a plain
+  // number, never a RangeError that blanks the panel rendering it.
+  return code.toLowerCase() === "credits" || !/^[a-z]{3}$/i.test(code);
 }
 
 function currency(
