@@ -6,14 +6,23 @@ use agent_hud_core::requests::Requests;
 use serde_json::json;
 use std::sync::Arc;
 
+/// Starts an app's side of the channel. Another test starting a program can
+/// hold a copy of the lock the app before it just let go, for the moment
+/// between its fork and its exec, so a refusal is tried again for a while.
 fn start(data: &std::path::Path, requests: &Requests) -> Server {
-    Server::start(
-        data,
-        requests.clone(),
-        Arc::new(|| {}),
-        super::super::reminders::Reminders::default(),
-    )
-    .unwrap()
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        match Server::start(
+            data,
+            requests.clone(),
+            Arc::new(|| {}),
+            super::super::reminders::Reminders::default(),
+        ) {
+            Ok(server) => return server,
+            Err(error) if std::time::Instant::now() >= deadline => panic!("{error}"),
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
 }
 
 fn waiting(requests: &Requests) -> Option<String> {

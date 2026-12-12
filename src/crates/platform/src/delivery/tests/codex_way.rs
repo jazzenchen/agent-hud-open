@@ -229,7 +229,7 @@ fn only_a_taken_over_thread_takes_a_model_thinking_and_permission() {
         MessageChoices::default()
     );
     let starts = fixture.paths().receipts.join("starts");
-    std::fs::create_dir_all(&starts).unwrap(); // plain directory
+    crate::os::private_directory(&starts).unwrap();
     atomic_json(
         &starts.join(format!("takeover-Codex-{SESSION}.json")),
         &json!({"atMs": 1}),
