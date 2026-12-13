@@ -20,7 +20,9 @@ pub(super) fn enqueue_stdio(
 }
 
 /// [`enqueue_stdio`] with `programs` tried in turn ([`route::queue_order`]):
-/// one whose Codex has no queue gives way to the next.
+/// one whose Codex has no queue, or that does not start, as where an update
+/// has just taken its folder away (agent-hud-open#277), gives way to the
+/// next. One that starts and does not answer ends the send.
 pub(in crate::delivery) fn enqueue_through(
     programs: &[PathBuf],
     environment: &BTreeMap<String, String>,
@@ -29,8 +31,16 @@ pub(in crate::delivery) fn enqueue_through(
     timeout: Duration,
 ) -> Result<()> {
     let mut without_queue = Vec::new();
+    let mut unstarted = None;
     for program in programs {
-        let mut server = process::StdioServer::open(program, data, environment, timeout)?;
+        let mut server = match process::StdioServer::open(program, data, environment, timeout) {
+            Ok(server) => server,
+            Err(Failure::TimedOut) => return Err(Failure::TimedOut),
+            Err(failure) => {
+                unstarted.get_or_insert(failure);
+                continue;
+            }
+        };
         let answer = server.mutation("thread/queue/add", params.clone());
         server.finish();
         match answer {
@@ -43,7 +53,7 @@ pub(in crate::delivery) fn enqueue_through(
         }
     }
     Err(if without_queue.is_empty() {
-        Failure::Unavailable("Codex executable".into())
+        unstarted.unwrap_or_else(|| Failure::Unavailable("Codex executable".into()))
     } else {
         Failure::Unsupported(format!(
             "This Codex is too old to take a queued message ({}); Agent HUD needs Codex {QUEUE_FROM} or later: update Codex or set a newer copy in Settings",
