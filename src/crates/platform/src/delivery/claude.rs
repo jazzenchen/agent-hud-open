@@ -2,10 +2,13 @@
 //! plugin (`crate::claude_plugin`: its files, its install, its check-ins and
 //! the HUD's answers). Here a message goes into an existing session: a send
 //! is checked before it is journaled, left in the folder the plugin shares
-//! with the app, and read back for how it went.
+//! with the app, and read back for how it went. It waits for the session to
+//! be idle, or as a steer goes into the turn in progress (`steer`).
 use super::*;
 use crate::claude_plugin::{self as plugin, PromptState, Refusal};
 use std::{collections::HashSet, path::PathBuf, time::SystemTime};
+
+mod steer;
 
 /// The most characters ZCode takes from a hook's reply.
 const ZCODE_HOOK_TEXT: usize = 24_000;
@@ -40,9 +43,13 @@ impl ClaudeChannel {
     }
     /// Reject input that cannot be handed over before the caller journals a send.
     pub(super) fn check_request(&self, request: &SendRequest, now: SystemTime) -> Result<()> {
-        if request.operation != Operation::Automatic && request.operation != Operation::Enqueue {
+        let steer = request.operation == Operation::Steer;
+        if !steer
+            && request.operation != Operation::Automatic
+            && request.operation != Operation::Enqueue
+        {
             return Err(Failure::Unsupported(
-                "Claude plugin submits only once the current session is idle".into(),
+                "Claude's plugin submits a message once the session is idle or steers it into the turn in progress; it stops no turn".into(),
             ));
         }
         let command = slash::parse(&request.text).is_some();
@@ -54,6 +61,9 @@ impl ClaudeChannel {
         if !self.loaded(now).contains(&request.session_id) {
             return Err(Failure::Unavailable(UNAVAILABLE_REASON.into()));
         }
+        if steer {
+            return self.check_steer(request);
+        }
         // An older plugin would leave out what it does not know.
         let switches = command || request.model.is_some() || request.reasoning_effort.is_some();
         if switches && self.0.channel_version(&request.session_id) < Some(slash::SWITCHES_VERSION) {
@@ -63,8 +73,17 @@ impl ClaudeChannel {
         }
         Ok(())
     }
-    pub(super) fn leave(&self, request: &SendRequest, now: SystemTime) -> Result<DeliveryState> {
-        self.leave_key(&request.session_id, request, now)
+    /// Leaves the words for the plugin, to read back later how they went; a
+    /// steer is waited for, and names its turn.
+    pub(super) fn leave(
+        &self,
+        request: &SendRequest,
+        now: SystemTime,
+    ) -> Result<(DeliveryState, Option<String>)> {
+        if request.operation == Operation::Steer {
+            return self.steer(request, now);
+        }
+        Ok((self.leave_key(&request.session_id, request, now)?, None))
     }
     pub(super) fn check_hook_request(&self, request: &SendRequest) -> Result<()> {
         if request.operation != Operation::Automatic && request.operation != Operation::Enqueue {
@@ -200,6 +219,7 @@ pub(super) fn delivery(state: PromptState) -> DeliveryState {
         PromptState::CancelRequested => DeliveryState::CancelRequested,
         PromptState::Taken => DeliveryState::Taken,
         PromptState::Started => DeliveryState::Started,
+        PromptState::Steered => DeliveryState::Steered,
         PromptState::Refused => DeliveryState::Refused,
         PromptState::Cancelled => DeliveryState::Cancelled,
         PromptState::Expired => DeliveryState::Expired,

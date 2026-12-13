@@ -12,6 +12,12 @@ const CHECK_IN_EVERY = 5
 // so a session there checks in as 2, words only.
 const CHANNEL_VERSION = 3
 const WORDS_ONLY = 2
+// The first Claude Code that puts a plugin's prompt into the turn in progress
+// (`wait: false`). An earlier one would hold it until that turn ends, so a
+// session there does not say that it takes a steer (`steers`).
+const STEERS_FROM = [2, 1, 333]
+// The app's reason for a steer with no turn to go into (NO_TURN_TO_STEER).
+const NO_TURN = 'No turn is in progress to steer'
 // A command that has not run by then is given up, so the next message is not held.
 const COMMAND_MS = 60_000
 // Commands that open a picker when given nothing: in a background session
@@ -20,26 +26,44 @@ const PICKERS = ['model', 'effort']
 
 type Prompt = Record<string, unknown>
 
+/** Whether Claude Code `version` is at least `least`, part by part. */
+const from = (version: string, least: number[]) => {
+  const parts = (version.split('-')[0] ?? '').split('.').map(Number)
+  for (const [at, part] of least.entries()) {
+    const here = parts[at] ?? 0
+    if (here !== part) return here > part
+  }
+  return true
+}
+
 export const register: Register = on => {
   // Whether the main loop runs a turn now. A message waits in the channel
   // folder until it does not, and goes in one per turn: until then it can still
   // be withdrawn, and a person's own prompt typed meanwhile goes first
   // (agent-hud-open #145). A reload starts idle again.
   let running = false
+  // The main loop's turn in progress, once Claude Code has begun it: what a
+  // steer goes into. None where this Claude Code has no turn events.
+  let turn: string | undefined
+  let hearsTurns = false
+  // Steers Claude Code has and has not taken in yet, by their file, with what
+  // says that they never went in.
+  const entering = new Map<string, (reason: string) => Promise<void>>()
   // Whether a model switch now is one a message asked for: Claude Code then
   // asks no one whether to give up the cached conversation, as nobody is
   // there to answer in a background session.
   let switching = false
   try {
     on('turn.start', async ($, e, next) => {
-      if (e.agentId === undefined) running = true
+      if (e.agentId === undefined) { running = true; turn = e.turnId }
       return next(e)
     })
     // Answered, interrupted, refused or ended by an API error: idle all the same.
     on('turn.complete', async ($, e, next) => {
-      if (e.agentId === undefined) running = false
+      if (e.agentId === undefined) { running = false; turn = undefined }
       return next(e)
     })
+    hearsTurns = true
   } catch {
     // A Claude Code without turn events: messages go in at once, as before.
   }
@@ -54,6 +78,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     const { version } = await $.session.version()
+    const steers = hearsTurns && from(version, STEERS_FROM)
     let checking = false
     let ticks = 0
     let last = ''
@@ -127,6 +152,47 @@ export const register: Register = on => {
         try { await putBack(file, before, Boolean(model) || name === 'model', Boolean(effort) || name === 'effort') } catch {}
       }
     }
+    // Puts a steer's words into the turn in progress (`mode: 'steer'`). It
+    // begins no turn and ends none, so what waits for this turn to end goes on
+    // waiting. Claude Code takes the words in after the tool calls under way,
+    // however long those run, and the submit settles only then: until it does
+    // the file says that Claude Code has them (`queuedAt`) and for which turn
+    // (`steering`). It then names the turn they went into (`steeredInto`), by
+    // the prompt id the log and the hooks know it by; words that missed its
+    // last step begin the next turn, and name none. A turn stopped first has
+    // Claude Code drop them, which reads as refused. Returns once they are
+    // handed over, so steers go in in the order they were left.
+    const steer = async (path: string, prompt: Prompt, became: (what: Record<string, unknown>) => Promise<void>) => {
+      const text = String(prompt.text)
+      if (!steers) return became({ refused: 'This Claude Code takes no words into a turn in progress' })
+      const queuedAt = await $.clock.now()
+      const into = turn
+      let id = into
+      try { id = (await $.session.info()).promptId ?? into } catch {}
+      // With no turn to go into they would begin one: refused, never queued instead.
+      if (into === undefined || turn !== into) return became({ refused: NO_TURN })
+      entering.set(path, refused => became({ refused }))
+      const taken = (async () => prompt.asUser === true
+        ? $.prompt.submit({ text, asUser: true, wait: false })
+        : $.prompt.submit({ text, wait: false }))()
+      const noted = became({ queuedAt, steering: id })
+      void (async () => {
+        let went: Record<string, unknown>
+        try {
+          const dropped = ((await taken) as { drop?: unknown }).drop
+          const joined = turn === into
+          went = dropped === undefined
+            ? { startedAt: await $.clock.now(), ...(joined ? { steeredInto: id } : {}) }
+            : { refused: String(dropped) }
+        } catch (error) {
+          went = { refused: String(error) }
+        }
+        await noted
+        entering.delete(path)
+        await became(went)
+      })()
+      return noted
+    }
     // The slash commands the person can run here, for Agent HUD to offer.
     const listCommands = async (id: string) => {
       try {
@@ -145,7 +211,7 @@ export const register: Register = on => {
             const runs = await inTerminal()
             if (id !== last && runs) await listCommands(id)
             last = id
-            await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY }))
+            await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers }))
           }
           const folder = `${CHANNEL}/prompts/${id}`
           if (!(await $.fs.exists(folder))) return
@@ -169,8 +235,10 @@ export const register: Register = on => {
               await $.fs.write(path, JSON.stringify({ expiredAt: now }))
               continue
             }
-            // Held: nothing has taken it, so it can still be withdrawn.
-            if (running) continue
+            // Held: nothing has taken it, so it can still be withdrawn. A
+            // steer waits only for a turn about to begin.
+            const steering = prompt.mode === 'steer'
+            if (running && !(steering && turn !== undefined)) continue
             const takenAt = now
             // Claim before submit, so reloads never submit a prompt twice.
             await $.fs.write(path, JSON.stringify({ takenAt }))
@@ -180,6 +248,10 @@ export const register: Register = on => {
             // A cancellation crossing the claim is acknowledged if submit has not
             // begun; after submit the service truthfully refuses to promise withdrawal.
             if (await $.fs.exists(cancel)) { await became({ cancelledAt: await $.clock.now() }); continue }
+            if (steering) {
+              await steer(path, prompt, became)
+              continue
+            }
             // Its turn begins now: the next message waits for it to end.
             running = true
             const text = String(prompt.text)
@@ -225,6 +297,11 @@ export const register: Register = on => {
     return started
   })
   on('session.end', async ($, e, next) => {
+    // The process ends: what Claude Code had not taken in by now it never
+    // does, not even when the session is resumed.
+    if (!['clear', 'resume', 'unload'].includes(e.reason)) {
+      await Promise.all([...entering.values()].map(refuse => refuse('The session ended before it read this')))
+    }
     try { await $.fs.write(`${CHANNEL}/sessions/${e.sessionId}.json`, JSON.stringify({ ended: await $.clock.now() })) } catch {}
     return next(e)
   })

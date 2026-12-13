@@ -1,18 +1,21 @@
 //! A steer into a DeepSeek Harness session's turn in progress: left for
 //! Agent HUD's plugin, which alone can tell whether a turn runs, and waited
 //! for, so the send knows the turn it went into or why it was refused.
+use super::super::steer::{answered, Steer};
 use super::*;
-use crate::deepseek_plugin::STEER_LIFETIME;
 
 /// The plugin's channel version that takes a steer.
 const STEER_VERSION: u64 = 3;
 const OLD_STEER_PLUGIN: &str = "DeepSeek Harness runs an older Agent HUD plugin that cannot steer; restart DeepSeek Harness to load the new one";
-/// Past a steer's lifetime, how long its plugin's last look may take.
-const STEER_SLACK: Duration = Duration::from_secs(2);
 const STEER_NOT_TAKEN: &str =
     "DeepSeek Harness's plugin did not take the steer in time, so nothing was sent";
 
 impl DeepSeekChannel {
+    /// The turn the steer `request` went into.
+    pub(crate) fn steered_into(&self, session: &str, request: &str) -> Result<Option<String>> {
+        let turn = self.0.steered_into(bare(session), request);
+        turn.map_err(failure)
+    }
     /// Whether the plugin `session` last checked in from is new enough to
     /// take a steer.
     pub(crate) fn takes_steer(&self, session: &str) -> bool {
@@ -45,31 +48,10 @@ impl DeepSeekChannel {
         session: &str,
         request: &str,
     ) -> Result<(DeliveryState, Option<String>)> {
-        let deadline = Instant::now() + STEER_LIFETIME + STEER_SLACK;
-        loop {
-            let outcome = self.0.outcome(session, request).map_err(failure)?;
-            let outcome = outcome.unwrap_or_default();
-            if let Some(reason) = outcome["refused"].as_str() {
-                return Err(Failure::Rejected(reason.into()));
-            }
-            if let Some(turn) = outcome["steeredInto"].as_str() {
-                return Ok((DeliveryState::Steered, Some(turn.into())));
-            }
-            if outcome.get("startedAt").is_some() {
-                return Err(Failure::AcceptanceUncertain);
-            }
-            if outcome.get("expiredAt").is_some() || outcome.get("cancelledAt").is_some() {
-                return Err(Failure::Rejected(STEER_NOT_TAKEN.into()));
-            }
-            if Instant::now() >= deadline {
-                // Taken but not yet answered: it may still go in.
-                return Err(if outcome.get("takenAt").is_some() {
-                    Failure::AcceptanceUncertain
-                } else {
-                    Failure::Rejected(STEER_NOT_TAKEN.into())
-                });
-            }
-            std::thread::sleep(POLL);
+        let read = || self.0.outcome(session, request).map_err(failure);
+        match answered(read, STEER_NOT_TAKEN)? {
+            Steer::Into(turn) => Ok((DeliveryState::Steered, Some(turn))),
+            Steer::Began | Steer::Handed(_) => Err(Failure::AcceptanceUncertain),
         }
     }
 }

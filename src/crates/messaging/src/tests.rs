@@ -3387,17 +3387,22 @@ fn stored_a_steers_answer_is_read_from_the_turn_it_went_into() {
 #[test]
 fn a_steer_to_a_client_that_takes_none_is_refused_before_anything_is_sent() {
     let mut world = World::on();
+    let cursor = "cursor:session-1";
+    world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
+        {"id":cursor,"source":"cursor","title":"The page","state":"running","parentId":null,"updatedAt":"2026-10-22T00:58:00Z","liveFacts":{}}
+    ));
     let answer = world.call(
         Some(("codex", CODEX)),
         "send_message",
-        json!({"to":CLAUDE,"text":"Stop: the API is v2 now.","delivery":"steer"}),
+        json!({"to":cursor,"text":"Stop: the API is v2 now.","delivery":"steer"}),
     );
     assert_eq!(answer["state"], "refused");
     assert!(answer["reason"]
         .as_str()
         .unwrap()
-        .contains("Claude Code sessions cannot be steered"));
-    assert!(!world.channel.join(format!("prompts/{CLAUDE}")).exists());
+        .contains("Cursor sessions cannot be steered"));
+    let channel = world.fixture.root.join("client-receipts/hook-channel");
+    assert!(!channel.join("prompts").exists());
 }
 
 #[test]
@@ -3554,6 +3559,7 @@ mod models;
 mod pick_up;
 mod replaces;
 mod steer;
+mod steer_claude;
 
 /// The follow-up the journal kept for message `id`, and the words it carried
 /// into the Claude Code session `session`.

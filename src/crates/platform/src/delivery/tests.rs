@@ -8,6 +8,7 @@ use std::{
 };
 
 #[cfg(unix)]
+mod claude_steer;
 mod claude_switches;
 #[cfg(unix)]
 mod codex_archive;
@@ -1084,12 +1085,12 @@ exec sleep 30
 #[test]
 fn a_steer_naming_no_turn_is_refused_for_a_client_that_finds_no_turn_itself() {
     let fixture = Fixture::new();
-    fixture.checkin();
-    let service = fixture.service(Provider::Claude);
-    let mut steer = request(Provider::Claude);
+    let service = fixture.service(Provider::Cursor);
+    let mut steer = request(Provider::Cursor);
     steer.operation = Operation::Steer;
     assert!(matches!(service.send(steer), Err(Failure::Unsupported(_))));
-    assert!(!fixture.prompt().exists(), "nothing was left");
+    let hooks = fixture.paths().receipts.join("hook-channel/prompts");
+    assert!(!hooks.exists(), "nothing was left");
 }
 
 #[test]

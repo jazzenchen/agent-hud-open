@@ -1,8 +1,8 @@
 //! The folder the plugin and the app share: check-ins and words for a
 //! session, the notes that name a call's session, and the module itself.
-use super::{file_name, CALL_LIFETIME, SCRIPT, STEER_LIFETIME};
-use crate::claude_plugin::{file_age, millis, valid_name, write_json, ClaudeChannel, Refusal};
-use serde_json::{json, Value};
+use super::{file_name, CALL_LIFETIME, SCRIPT};
+use crate::claude_plugin::{file_age, valid_name, ClaudeChannel, Refusal};
+use serde_json::Value;
 use std::{
     collections::HashSet,
     fs,
@@ -79,7 +79,8 @@ impl DeepSeekChannel {
         text: &str,
         now: SystemTime,
     ) -> Result<(), Refusal> {
-        self.leave_for_turn(session, id, text, "steer", None, now)
+        self.prompts
+            .leave_for_turn(session, id, (text, false), "steer", None, now)
     }
 
     /// Leaves a stop for `session`'s turn in progress, under the caller's
@@ -95,28 +96,8 @@ impl DeepSeekChannel {
         turn: Option<&str>,
         now: SystemTime,
     ) -> Result<(), Refusal> {
-        self.leave_for_turn(session, id, "", "stop", turn, now)
-    }
-
-    fn leave_for_turn(
-        &self,
-        session: &str,
-        id: &str,
-        text: &str,
-        mode: &str,
-        turn: Option<&str>,
-        now: SystemTime,
-    ) -> Result<(), Refusal> {
-        let file = self.prompts.prompt(session, id)?;
-        if file.exists() {
-            return Err(Refusal::IdentityConflict);
-        }
-        let at = millis(now);
-        let mut prompt = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(STEER_LIFETIME.as_millis() as u64),"asUser":false,"mode":mode});
-        if let Some(turn) = turn {
-            prompt["turn"] = json!(turn);
-        }
-        write_json(&file, &prompt)
+        self.prompts
+            .leave_for_turn(session, id, ("", false), "stop", turn, now)
     }
 
     /// What the plugin wrote back for the words `id` left for `session`:
@@ -124,13 +105,12 @@ impl DeepSeekChannel {
     /// `startedAt`, or `stopped` (the turn a stop ended) with `stoppedAt`,
     /// or `refused`, or `expiredAt`. None when there is no file.
     pub fn outcome(&self, session: &str, id: &str) -> Result<Option<Value>, Refusal> {
-        match fs::read(self.prompts.prompt(session, id)?) {
-            Ok(data) => serde_json::from_slice(&data)
-                .map(Some)
-                .map_err(|e| Refusal::Protocol(e.to_string())),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
-        }
+        self.prompts.outcome(session, id)
+    }
+
+    /// The turn the steer `id` went into (`ClaudeChannel::steered_into`).
+    pub fn steered_into(&self, session: &str, id: &str) -> Result<Option<String>, Refusal> {
+        self.prompts.steered_into(session, id)
     }
 
     /// The process id of the Harness host that has `session` open: the one

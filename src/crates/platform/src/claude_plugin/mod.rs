@@ -2,7 +2,8 @@
 //! folder the plugin and the app share. Every session that loaded the plugin
 //! checks in there every five seconds; the app leaves words for a session as
 //! its user's next message, and the plugin submits them once the session is
-//! idle. Installing it is the user's own act in Settings, where the desktop
+//! idle, or as a steer, which goes into the turn in progress
+//! (`leave_steer`). Installing it is the user's own act in Settings, where the desktop
 //! host runs Claude Code's `plugin install`; nothing here runs a client.
 //!
 //! The HUD's answers to the Claude desktop app's questions go in this way
@@ -38,6 +39,9 @@ pub use take_back::{TakenBack, SETTLE, UNTAKEN_LIFETIME};
 pub const CHECK_IN_LIFETIME: Duration = Duration::from_secs(20);
 /// Words not taken within an hour expire.
 pub const PROMPT_LIFETIME: Duration = Duration::from_secs(3600);
+/// How long a steer may wait for the plugin to take it: past this the plugin
+/// drops it, so a steer the app gave up on never goes in late.
+pub const STEER_LIFETIME: Duration = Duration::from_secs(8);
 /// A prompt a sender claimed (`ClaudeChannel::claim`) and said nothing more
 /// of is kept this long, well past the minute or so its send may take, so
 /// it is still there to give back.
@@ -45,7 +49,7 @@ pub const CLAIM_LIFETIME: Duration = Duration::from_secs(300);
 /// How Claude Code names the plugin once installed: plugin@marketplace.
 pub const PLUGIN_ID: &str = "agent-hud@agent-hud";
 /// The plugin's version this build writes (`.claude-plugin/plugin.json`).
-pub const PLUGIN_VERSION: &str = "1.2.1";
+pub const PLUGIN_VERSION: &str = "1.3.0";
 const SCRIPT: &str = include_str!("register.ts");
 
 /// Why words could not be left for a session.
@@ -86,9 +90,13 @@ impl From<std::io::Error> for Refusal {
 pub enum PromptState {
     Waiting,
     CancelRequested,
-    /// Claimed by the plugin, which submits it once the session is idle.
+    /// Claimed by the plugin, which submits it once the session is idle, or
+    /// handed to Claude Code for its turn in progress, which has not taken it
+    /// in yet (`queuedAt`).
     Taken,
     Started,
+    /// It went into a turn in progress (`ClaudeChannel::steered_into`).
+    Steered,
     Refused,
     Cancelled,
     Expired,

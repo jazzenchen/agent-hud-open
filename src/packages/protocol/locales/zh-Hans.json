@@ -1584,7 +1584,7 @@
   "Always": "总是",
   "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "只有你让智能体插话时才插。其余消息等这一轮结束。",
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "智能体会不经询问打断其他会话正在进行的这一轮，用来纠正手上的工作。",
-  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "每条消息都直接插进 Codex 或 DeepSeek Harness 正在进行的这一轮。",
+  "Every message goes straight into a Claude Code, DeepSeek Harness or Antigravity turn in progress.": "每条消息都直接插进 Claude Code、DeepSeek Harness 或 Antigravity 正在进行的这一轮。",
   "Kimi Code's KAP server": "Kimi Code 的 KAP 服务",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "用户在 Agent HUD 中打开 {{route}}（“设置 → 智能体 → {{client}}”）后，Agent HUD 才会唤醒空闲的 {{client}} 会话；打开前会先说明风险。消息仍会在一轮结束后送达。",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.": "用户在 Agent HUD 中打开 {{route}}（“设置 → 智能体 → {{client}}”）后，Agent HUD 才会新建 {{client}} 会话；打开前会先说明风险。",

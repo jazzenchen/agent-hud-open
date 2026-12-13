@@ -49,9 +49,7 @@ pub const SCRIPT: &str = concat!(
 );
 /// A note older than this belongs to a call that ended without removing it.
 pub const CALL_LIFETIME: Duration = Duration::from_secs(120);
-/// How long a steer may wait for the plugin to take it: past this the plugin
-/// drops it, so a steer the app gave up on never goes in late.
-pub const STEER_LIFETIME: Duration = Duration::from_secs(8);
+pub use crate::claude_plugin::STEER_LIFETIME;
 /// Every version's row id starts with this.
 const ROW: &str = "agent-hud-plugin";
 

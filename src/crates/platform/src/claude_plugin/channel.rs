@@ -2,7 +2,7 @@ mod listed;
 
 use super::{
     identity, millis, valid_name, write_json, write_private, PromptState, Refusal,
-    CHECK_IN_LIFETIME, PROMPT_LIFETIME, SCRIPT,
+    CHECK_IN_LIFETIME, PROMPT_LIFETIME, SCRIPT, STEER_LIFETIME,
 };
 use agent_hud_agents::access::By;
 use serde_json::{json, Value};
@@ -178,6 +178,69 @@ impl ClaudeChannel {
         write_json(&file, &prompt)
     }
 
+    /// Leaves `text` for `session` to go into its turn in progress (a steer),
+    /// under the caller's identity `id`, as its user's own words (`as_user`)
+    /// or labelled: the plugin refuses it when no turn runs, and never queues
+    /// it instead. It is taken only within `STEER_LIFETIME`, so a steer never
+    /// lands late. The caller checks that the session is loaded and that its
+    /// plugin takes one (`takes_steer`).
+    pub fn leave_steer(
+        &self,
+        session: &str,
+        id: &str,
+        text: &str,
+        as_user: bool,
+        now: SystemTime,
+    ) -> Result<(), Refusal> {
+        self.leave_for_turn(session, id, (text, as_user), "steer", None, now)
+    }
+
+    /// What a plugin does to `session`'s turn in progress: puts words into it
+    /// (`mode` steer) or ends it (`stop`, DeepSeek Harness's alone), naming
+    /// the turn where the caller does.
+    pub(crate) fn leave_for_turn(
+        &self,
+        session: &str,
+        id: &str,
+        (text, as_user): (&str, bool),
+        mode: &str,
+        turn: Option<&str>,
+        now: SystemTime,
+    ) -> Result<(), Refusal> {
+        let file = self.prompt(session, id)?;
+        if file.exists() {
+            return Err(Refusal::IdentityConflict);
+        }
+        let at = millis(now);
+        let mut prompt = json!({"id":id,"text":text,"at":at,"expiresAt":at.saturating_add(STEER_LIFETIME.as_millis() as u64),"asUser":as_user,"mode":mode});
+        if let Some(turn) = turn {
+            prompt["turn"] = json!(turn);
+        }
+        write_json(&file, &prompt)
+    }
+
+    /// What the plugin wrote back for the words `id` left for `session`, as
+    /// it stands: `takenAt`, then for a steer `steeredInto` (the turn it went
+    /// into) with `startedAt`, or `refused`, or `expiredAt`. None when there
+    /// is no file.
+    pub fn outcome(&self, session: &str, id: &str) -> Result<Option<Value>, Refusal> {
+        match fs::read(self.prompt(session, id)?) {
+            Ok(data) => serde_json::from_slice(&data)
+                .map(Some)
+                .map_err(|e| Refusal::Protocol(e.to_string())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// The turn the steer `id` went into, by the prompt id Claude Code's log
+    /// and hooks know it by. None while it has not gone in, and for words
+    /// that began a turn of their own.
+    pub fn steered_into(&self, session: &str, id: &str) -> Result<Option<String>, Refusal> {
+        let outcome = self.outcome(session, id)?;
+        Ok(outcome.and_then(|outcome| outcome["steeredInto"].as_str().map(str::to_owned)))
+    }
+
     /// Who asked for the message `id`: an agent, unless its file says. One
     /// left before Agent HUD kept this does not, nor does an unreadable one.
     pub fn asked_by(&self, session: &str, id: &str) -> By {
@@ -222,12 +285,8 @@ impl ClaudeChannel {
         id: &str,
         now: SystemTime,
     ) -> Result<Option<(PromptState, Option<String>)>, Refusal> {
-        let value: Value = match fs::read(self.prompt(session, id)?) {
-            Ok(data) => {
-                serde_json::from_slice(&data).map_err(|e| Refusal::Protocol(e.to_string()))?
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error.into()),
+        let Some(value) = self.outcome(session, id)? else {
+            return Ok(None);
         };
         let reason = value
             .get("refused")
@@ -240,7 +299,10 @@ impl ClaudeChannel {
         } else if value.get("refused").is_some() {
             PromptState::Refused
         } else if value.get("startedAt").is_some() {
-            PromptState::Started
+            match value["steeredInto"].is_string() {
+                true => PromptState::Steered,
+                false => PromptState::Started,
+            }
         } else if value.get("takenAt").is_some() {
             PromptState::Taken
         } else if value
@@ -274,9 +336,11 @@ impl ClaudeChannel {
                 Ok(PromptState::CancelRequested)
             }
             PromptState::Cancelled | PromptState::Expired | PromptState::Refused => Ok(state),
-            PromptState::Taken | PromptState::Started => Err(Refusal::Unsupported(
-                "The plugin already took this input; it cannot be withdrawn safely".into(),
-            )),
+            PromptState::Taken | PromptState::Started | PromptState::Steered => {
+                Err(Refusal::Unsupported(
+                    "The plugin already took this input; it cannot be withdrawn safely".into(),
+                ))
+            }
         }
     }
 

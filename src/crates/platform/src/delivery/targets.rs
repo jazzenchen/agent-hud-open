@@ -79,7 +79,7 @@ impl LocalClients {
                 operations: vec![Operation::Automatic],
                 plugin_preparation: true,
                 automatic_installation: false,
-                notice: "Requires this plugin loaded in the existing session. Input waits for idle; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
+                notice: "Requires this plugin loaded in the existing session. Input waits for idle, or as a steer goes into the turn in progress after the tool calls under way; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
             },
             Capability {
                 provider: Provider::Codex,
@@ -114,6 +114,11 @@ impl LocalClients {
             hook_capability(Provider::Pi),
             hook_capability(Provider::OpenCode),
         ]
+    }
+    /// Whether Claude Code session `session_id` runs a plugin that puts words
+    /// into its turn in progress, in a Claude Code that takes them there.
+    pub fn claude_takes_steer(&self, session_id: &str) -> bool {
+        ClaudeChannel::new(self.paths.claude_channel.clone()).takes_steer(session_id)
     }
     /// Whether DeepSeek Harness session `session_id` runs a plugin that takes
     /// a steer; an older one refuses it until Harness restarts.

@@ -1,8 +1,9 @@
 //! What a person may do to a session's turn in progress from a page or a
 //! phone: put words into it (steer) and stop it, by what its client takes
-//! now. Neither Claude Code nor Codex takes either from outside: Codex
-//! takes messages only through its queue, and its turns are stopped and
-//! steered in the program that has it open (`codex_holding`).
+//! now. Claude Code takes words into its turn and no stop from outside.
+//! Codex takes neither: it takes messages only through its queue, and its
+//! turns are stopped and steered in the program that has it open
+//! (`codex_holding`).
 use super::*;
 
 /// Whether a turn in progress takes a steer, and a stop, now.
@@ -31,12 +32,29 @@ impl LocalClients {
                     .as_ref()
                     .is_some_and(|channel| channel.takes_stop(session)),
             },
+            Provider::Claude => TurnControls {
+                steer: self.claude_takes_steer(session),
+                stop: false,
+            },
             provider if self.to_server(provider, session) => TurnControls {
                 steer: false,
                 stop: self.acp_running(provider, session),
             },
             _ => TurnControls::default(),
         }
+    }
+    /// Whether the words of `request` may go into its session's turn in
+    /// progress now. Not where they name a model, a thinking or permission
+    /// level, or are one of Claude Code's slash commands: those run before a
+    /// turn, so such a message waits for this one to end.
+    pub fn steers(&self, request: &SendRequest) -> bool {
+        let before_a_turn = request.model.is_some()
+            || request.sets_session()
+            || (request.provider == Provider::Claude && slash::parse(&request.text).is_some());
+        !before_a_turn
+            && self
+                .turn_controls(request.provider, &request.session_id)
+                .steer
     }
 }
 

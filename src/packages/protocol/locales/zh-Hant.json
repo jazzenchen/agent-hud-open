@@ -1584,7 +1584,7 @@
   "Always": "總是",
   "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "只有你讓 Agent 插話時才插。其餘訊息等這一輪結束。",
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "Agent 會不經詢問打斷其他會話正在進行的這一輪，用來糾正手上的工作。",
-  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "每則訊息都直接插進 Codex 或 DeepSeek Harness 正在進行的這一輪。",
+  "Every message goes straight into a Claude Code, DeepSeek Harness or Antigravity turn in progress.": "每則訊息都直接插進 Claude Code、DeepSeek Harness 或 Antigravity 正在進行的這一輪。",
   "Kimi Code's KAP server": "Kimi Code 的 KAP 伺服器",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "使用者在 Agent HUD 中開啟 {{route}}（「設定 → Agent → {{client}}」）後，Agent HUD 才會喚醒閒置的 {{client}} 工作階段；開啟前會先說明風險。訊息仍會在一輪結束後送達。",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.": "使用者在 Agent HUD 中開啟 {{route}}（「設定 → Agent → {{client}}」）後，Agent HUD 才會新增 {{client}} 工作階段；開啟前會先說明風險。",

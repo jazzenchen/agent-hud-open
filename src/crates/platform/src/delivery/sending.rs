@@ -148,8 +148,9 @@ impl LocalClients {
             Provider::Claude => match way {
                 Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
                     .leave(&request, now)
-                    .map(|state| {
+                    .map(|(state, turn)| {
                         receipt.state = state;
+                        receipt.turn_id = turn;
                         receipt.reason = None;
                         receipt.clone()
                     }),

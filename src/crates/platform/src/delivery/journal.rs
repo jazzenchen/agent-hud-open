@@ -122,6 +122,11 @@ impl LocalClients {
                 if attempt.receipt.state != state || attempt.receipt.reason != reason {
                     attempt.receipt.state = state;
                     attempt.receipt.reason = reason;
+                    // The turn a steer went into; one that began a turn of
+                    // its own after all, or never went in, names none.
+                    if state != DeliveryState::Taken {
+                        attempt.receipt.turn_id = self.steered_into(&attempt.receipt)?;
+                    }
                     write_attempt(file, &attempt, false)?;
                 }
             } else if millis(now).saturating_sub(attempt.receipt.at_ms) > 3_600_000 {
@@ -163,6 +168,19 @@ impl LocalClients {
             write_attempt(file, &attempt, false)?;
         }
         Ok(attempt.receipt)
+    }
+    /// The turn the steer of `receipt` went into, as its plugin says.
+    fn steered_into(&self, receipt: &Receipt) -> Result<Option<String>> {
+        let (session, request) = (&receipt.session_id, &receipt.request_id);
+        match (receipt.state, receipt.provider) {
+            (DeliveryState::Steered, Provider::Claude) => {
+                ClaudeChannel::new(self.paths.claude_channel.clone()).steered_into(session, request)
+            }
+            (DeliveryState::Steered, Provider::DeepSeek) => {
+                self.deepseek()?.steered_into(session, request)
+            }
+            _ => Ok(None),
+        }
     }
     pub(super) fn attempt_path(&self, provider: Provider, session: &str, request: &str) -> PathBuf {
         self.paths.receipts.join(format!(

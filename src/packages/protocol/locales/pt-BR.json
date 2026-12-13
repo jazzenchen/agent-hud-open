@@ -1618,7 +1618,7 @@
   "Always": "Sempre",
   "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "Só quando você pedir a um agente. Fora isso, a mensagem espera o turno terminar.",
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "Os agentes interrompem o turno em andamento de outras sessões sem perguntar a você, para corrigir o trabalho.",
-  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "Cada mensagem entra direto em um turno em andamento do Codex ou do DeepSeek Harness.",
+  "Every message goes straight into a Claude Code, DeepSeek Harness or Antigravity turn in progress.": "Cada mensagem entra direto em um turno em andamento do Claude Code, do DeepSeek Harness ou do Antigravity.",
   "Kimi Code's KAP server": "Servidor KAP do Kimi Code",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "O Agent HUD só desperta uma sessão ociosa do {{client}} depois que o usuário ativa {{route}} no Agent HUD (Ajustes → Agentes → {{client}}), que antes explica os riscos. As mensagens continuam entrando quando um turno termina.",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.": "O Agent HUD só inicia sessões do {{client}} depois que o usuário ativa {{route}} no Agent HUD (Ajustes → Agentes → {{client}}), que antes explica os riscos.",

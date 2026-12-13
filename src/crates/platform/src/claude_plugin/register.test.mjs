@@ -22,7 +22,7 @@ async function plugin(channel) {
 }
 
 /** Claude Code as far as the plugin uses it, with session `s1`. */
-async function session({ surfaces = ["terminal"] } = {}) {
+async function session({ surfaces = ["terminal"], version = "2.1.346" } = {}) {
   const channel = fs.mkdtempSync(path.join(os.tmpdir(), "claude-channel-"));
   const hooks = new Map();
   const submitted = [];
@@ -35,7 +35,13 @@ async function session({ surfaces = ["terminal"] } = {}) {
   let clock = 1_000;
   let tick;
   const $ = {
-    session: { version: async () => ({ version: "2.1.331" }), id: async () => "s1", surfaces: async () => surfaces },
+    session: {
+      version: async () => ({ version }),
+      id: async () => "s1",
+      surfaces: async () => surfaces,
+      // The prompt the session is on, as its log and its hooks name it.
+      info: async () => ({ transcriptPath: "", promptId: "p1" }),
+    },
     clock: {
       now: async () => clock++,
       every: (_ms, fn) => {
@@ -103,6 +109,13 @@ async function session({ surfaces = ["terminal"] } = {}) {
         path.join(prompts, `${id}.json`),
         JSON.stringify({ id, text: `words of ${id}`, at, expiresAt: Date.now() + 3_600_000, ...more }),
       );
+    },
+    /** A steer, as `ClaudeChannel::leave_steer` leaves it. */
+    steer(id, at, more = {}) {
+      this.send(id, at, { expiresAt: Date.now() + 8_000, asUser: true, mode: "steer", ...more });
+    },
+    checkIn() {
+      return JSON.parse(fs.readFileSync(path.join(channel, "sessions", "s1.json"), "utf8"));
     },
     withdraw(id) {
       fs.writeFileSync(path.join(prompts, `${id}.cancel`), "{}");
@@ -236,4 +249,142 @@ test("a session in the Claude app runs no command: it checks in as words only an
   assert.deepEqual(claude.ran, []);
   await claude.poll();
   assert.deepEqual(claude.submitted.map((prompt) => prompt.text), ["words of m2"]);
+});
+
+test("a steer goes into the turn in progress, and what waits for that turn goes on waiting", async () => {
+  const claude = await session();
+  await claude.fire("turn.start", { text: "typed", turnId: "t1" });
+  claude.send("m1", 1);
+  claude.steer("s1", 2);
+  claude.steer("s2", 3, { asUser: false });
+  await claude.poll();
+  assert.deepEqual(
+    claude.submitted.map(({ settle, ...prompt }) => prompt),
+    [
+      { text: "words of s1", asUser: true, wait: false },
+      { text: "words of s2", wait: false },
+    ],
+    "the person's words stay theirs, an agent's keep the plugin's name",
+  );
+  // Claude Code has them, and takes them in once the tool call under way is done.
+  const handed = claude.state("s1");
+  assert.equal(typeof handed.takenAt, "number");
+  assert.equal(typeof handed.queuedAt, "number");
+  assert.equal(handed.steering, "p1");
+  assert.equal(handed.startedAt, undefined);
+  await claude.poll();
+  assert.equal(claude.submitted.length, 2, "each goes in once");
+  claude.submitted[0].settle({ text: "words of s1" });
+  await claude.poll();
+  const went = claude.state("s1");
+  assert.equal(went.steeredInto, "p1");
+  assert.equal(typeof went.startedAt, "number");
+  assert.equal(went.queuedAt, undefined);
+  assert.equal(claude.state("m1").takenAt, undefined, "the turn runs on: the message still waits");
+  await claude.fire("turn.complete", { reason: "answer", turnId: "t1" });
+  await claude.poll();
+  assert.equal(claude.submitted.at(-1).text, "words of m1");
+  assert.equal(claude.submitted.at(-1).wait, undefined);
+});
+
+test("a steer with no turn in progress is refused and never queued instead", async () => {
+  const claude = await session();
+  claude.steer("s1", 1);
+  await claude.poll();
+  assert.equal(claude.state("s1").refused, "No turn is in progress to steer");
+  // A sub-agent's turn is none to steer into.
+  await claude.fire("turn.start", { text: "", turnId: "a1", agentId: "agent-1" });
+  claude.steer("s2", 2);
+  await claude.poll();
+  assert.equal(claude.state("s2").refused, "No turn is in progress to steer");
+  assert.equal(claude.submitted.length, 0);
+  claude.send("m1", 3);
+  await claude.poll();
+  assert.equal(claude.submitted.length, 1, "the session is idle as before");
+});
+
+test("a steer waits for the turn a message is about to begin", async () => {
+  const claude = await session();
+  claude.send("m1", 1);
+  await claude.poll();
+  claude.steer("s1", 2);
+  await claude.poll();
+  assert.equal(claude.state("s1").takenAt, undefined);
+  await claude.fire("turn.start", { text: "words of m1", turnId: "t1" });
+  await claude.poll();
+  assert.equal(claude.submitted.at(-1).text, "words of s1");
+  assert.equal(claude.state("s1").steering, "p1");
+});
+
+test("a steer that missed the turn's last step names no turn: it began the next one", async () => {
+  const claude = await session();
+  await claude.fire("turn.start", { text: "typed", turnId: "t1" });
+  claude.steer("s1", 1);
+  await claude.poll();
+  await claude.fire("turn.complete", { reason: "answer", turnId: "t1" });
+  await claude.fire("turn.start", { text: "words of s1", turnId: "t2" });
+  claude.submitted[0].settle({ text: "words of s1" });
+  await claude.poll();
+  const went = claude.state("s1");
+  assert.equal(typeof went.startedAt, "number");
+  assert.equal(went.steeredInto, undefined);
+  assert.equal(claude.submitted.length, 1);
+  claude.send("m1", 2);
+  await claude.poll();
+  assert.equal(claude.submitted.length, 1, "that turn runs: the next message waits for it");
+});
+
+test("a steer Claude Code dropped, as when the person stops the turn, reads refused", async () => {
+  const claude = await session();
+  await claude.fire("turn.start", { text: "typed", turnId: "t1" });
+  claude.steer("s1", 1);
+  await claude.poll();
+  claude.submitted[0].settle({ drop: "the prompt was removed from the queue before it ran" });
+  await claude.poll();
+  assert.equal(claude.state("s1").refused, "the prompt was removed from the queue before it ran");
+  assert.equal(claude.state("s1").startedAt, undefined);
+});
+
+test("a steer still waiting as the session ends reads refused, but not over /clear", async () => {
+  const claude = await session();
+  await claude.fire("turn.start", { text: "typed", turnId: "t1" });
+  claude.steer("s1", 1);
+  await claude.poll();
+  await claude.fire("session.end", { reason: "clear", sessionId: "s1" });
+  assert.equal(claude.state("s1").refused, undefined);
+  await claude.fire("session.end", { reason: "other", sessionId: "s1" });
+  assert.equal(claude.state("s1").refused, "The session ended before it read this");
+});
+
+test("a steer can be withdrawn until it is taken, and a late one is dropped", async () => {
+  const claude = await session();
+  await claude.fire("turn.start", { text: "typed", turnId: "t1" });
+  claude.steer("s1", 1);
+  claude.withdraw("s1");
+  claude.steer("s2", 2, { expiresAt: 1 });
+  await claude.poll();
+  assert.equal(typeof claude.state("s1").cancelledAt, "number");
+  assert.equal(typeof claude.state("s2").expiredAt, "number");
+  assert.equal(claude.submitted.length, 0);
+});
+
+test("only a Claude Code that takes a prompt into its turn checks in as taking a steer", async () => {
+  for (const [version, steers] of [
+    ["2.1.332", false],
+    ["2.1.333", true],
+    ["2.2.0", true],
+    ["3.0.0-beta.1", true],
+    ["2.0.999", false],
+  ]) {
+    // In the Claude app too, where a session runs no command.
+    const claude = await session({ version, surfaces: ["desktop"] });
+    await claude.poll();
+    assert.equal(claude.checkIn().steers, steers, version);
+    assert.equal(claude.checkIn().channelVersion, 2);
+    await claude.fire("turn.start", { text: "typed", turnId: "t1" });
+    claude.steer("s1", 1);
+    await claude.poll();
+    assert.equal(claude.submitted.length, steers ? 1 : 0, version);
+    if (!steers) assert.match(claude.state("s1").refused, /takes no words into a turn/);
+  }
 });

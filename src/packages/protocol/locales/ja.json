@@ -1584,7 +1584,7 @@
   "Always": "常に",
   "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "エージェントに割り込むよう頼んだときだけ。それ以外のメッセージはターンの終わりを待ちます。",
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "エージェントは確認なしに他のセッションの進行中のターンに割り込み、作業を修正します。",
-  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "すべてのメッセージを Codex や DeepSeek Harness の進行中のターンにそのまま入れます。",
+  "Every message goes straight into a Claude Code, DeepSeek Harness or Antigravity turn in progress.": "すべてのメッセージを Claude Code、DeepSeek Harness、Antigravity の進行中のターンにそのまま入れます。",
   "Kimi Code's KAP server": "Kimi Code の KAP サーバー",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "ユーザーが Agent HUD で {{route}} をオンにするまで（設定 → エージェント → {{client}}）、Agent HUD はアイドル中の {{client}} セッションを起こしません。オンにする前にリスクを説明します。メッセージはターンの終わりには引き続き届きます。",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.": "ユーザーが Agent HUD で {{route}} をオンにするまで（設定 → エージェント → {{client}}）、Agent HUD は {{client}} のセッションを始めません。オンにする前にリスクを説明します。",

@@ -182,6 +182,26 @@ fn a_limit_reset_reads_seconds_or_milliseconds() {
     assert_eq!(reset(json!(1_792_000_000_000_i64)), Some(1_792_000_000_000));
 }
 
+/// A message Agent HUD's plugin steered into a turn is logged in the plugin's
+/// name, as the person's words or an agent's: both show as said to the agent.
+#[test]
+fn words_a_plugin_put_into_a_running_turn_show_as_those_typed_into_it() {
+    for origin in [
+        json!({"kind":"plugin","name":"agent-hud","asUser":true}),
+        json!({"kind":"plugin","name":"agent-hud"}),
+    ] {
+        let line = json!({"type":"attachment","uuid":"q1","timestamp":"2026-12-13T06:37:48Z","renderedRole":"system",
+            "attachment":{"type":"queued_command","prompt":"use v2","commandMode":"prompt","origin":origin,"sentAs":"system"}});
+        let said = (ITEMS.read)(&line, 0);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].is_prompt);
+        assert_eq!(said[0].role, items::LineRole::User);
+        assert_eq!(said[0].text.as_deref(), Some("use v2"));
+    }
+    let taken = json!({"type":"queue-operation","operation":"remove","timestamp":"2026-12-13T06:38:00Z","content":"use v2","reason":"absorbed_mid_turn"});
+    assert!((ITEMS.read)(&taken, 0).is_empty(), "told once");
+}
+
 #[test]
 fn words_typed_into_a_running_turn_show_with_or_without_a_picture() {
     let line = |prompt: Value| json!({"type":"attachment","uuid":"q1","timestamp":"2026-12-04T10:56:52Z","attachment":{"type":"queued_command","prompt":prompt,"origin":{"kind":"human"}}});

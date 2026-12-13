@@ -291,8 +291,8 @@ pub struct Abilities {
     pub takes: Takes,
     /// A message may go into the session's turn in progress
     /// (`Operation::Steer` naming no turn), and is refused when no turn runs:
-    /// Codex's desktop owner or command line, and DeepSeek Harness through
-    /// Agent HUD's plugin.
+    /// Claude Code and DeepSeek Harness through Agent HUD's plugin, and
+    /// Antigravity.
     pub steer: bool,
     /// A message into a session it already runs can name the model it goes
     /// on in: Antigravity takes a model with each message, and Harness's
@@ -359,7 +359,7 @@ mod tests {
         let hooks = [Cursor, Trae, WorkBuddy, ZCode, Qoder, Kimi, Pi, OpenCode];
         assert_eq!(with(Provider::uses_hook_channel), hooks);
         assert_eq!(with(Provider::uses_observer), [Pi, OpenCode]);
-        assert_eq!(with(Provider::takes_steer), [Antigravity, DeepSeek]);
+        assert_eq!(with(Provider::takes_steer), [Claude, Antigravity, DeepSeek]);
         assert_eq!(
             with(Provider::queues_in_channel),
             [&[Claude, DeepSeek][..], &hooks].concat()
@@ -385,8 +385,9 @@ mod tests {
     fn only_kimis_clients_differ_from_what_they_were() {
         use super::{Client::*, Idle, Starts, Takes};
         let was = |provider| match provider {
-            // Its plugin runs `/model` before the words (`slash`).
-            Claude => (Takes::Plugin, false, true, Starts::Agents),
+            // Its plugin runs `/model` before the words (`slash`), and puts
+            // a steer's into the turn in progress.
+            Claude => (Takes::Plugin, true, true, Starts::Agents),
             Codex => (Takes::App, false, false, Starts::Agents),
             // Its language server takes a message into a turn in progress.
             Antigravity => (Takes::App, true, true, Starts::Agents),

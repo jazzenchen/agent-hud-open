@@ -74,7 +74,7 @@ export function AgentMessagesRow({
       "Agents interrupt each other's turns without asking you, to correct work in progress.",
     ),
     always: t(
-      "Every message goes straight into a Codex or DeepSeek Harness turn in progress.",
+      "Every message goes straight into a Claude Code, DeepSeek Harness or Antigravity turn in progress.",
     ),
   }[steering];
   const startFolders = t("Folders agents may start sessions in");

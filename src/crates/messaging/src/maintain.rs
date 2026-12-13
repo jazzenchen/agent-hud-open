@@ -45,6 +45,11 @@ impl Messaging {
                 let state = delivered(receipt.state).to_owned();
                 if state != message.state {
                     message.state = state;
+                    // Claude Code takes a steer in once the tool calls under
+                    // way are done: only now is the turn it went into known.
+                    if receipt.state == DeliveryState::Steered {
+                        message.steered_into = receipt.turn_id.clone();
+                    }
                     message.reason = receipt.reason.clone();
                     message.code = delivery::undelivered::code(&receipt).map(str::to_owned);
                     changed = true;

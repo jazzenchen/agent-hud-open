@@ -1584,7 +1584,7 @@
   "Always": "항상",
   "Only when you ask an agent to. Otherwise a message waits for the turn to end.": "에이전트에게 끼어들라고 할 때만 끼어듭니다. 그 밖의 메시지는 턴이 끝나길 기다립니다.",
   "Agents interrupt each other's turns without asking you, to correct work in progress.": "에이전트가 묻지 않고 다른 세션의 진행 중인 턴에 끼어들어 작업을 바로잡습니다.",
-  "Every message goes straight into a Codex or DeepSeek Harness turn in progress.": "모든 메시지가 Codex나 DeepSeek Harness의 진행 중인 턴에 바로 들어갑니다.",
+  "Every message goes straight into a Claude Code, DeepSeek Harness or Antigravity turn in progress.": "모든 메시지가 Claude Code, DeepSeek Harness 또는 Antigravity의 진행 중인 턴에 바로 들어갑니다.",
   "Kimi Code's KAP server": "Kimi Code의 KAP 서버",
   "Agent HUD wakes an idle {{client}} session only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first. Messages still go in when a turn ends.": "사용자가 Agent HUD에서 {{route}}을(를) 켜야(설정 → 에이전트 → {{client}}) Agent HUD가 유휴 상태의 {{client}} 세션을 깨웁니다. 켜기 전에 위험을 먼저 설명합니다. 메시지는 턴이 끝날 때 계속 전달됩니다.",
   "Agent HUD starts {{client}} sessions only once the user turns on {{route}} in Agent HUD (Settings → Messages → {{client}}), which explains its risks first.": "사용자가 Agent HUD에서 {{route}}을(를) 켜야(설정 → 에이전트 → {{client}}) Agent HUD가 {{client}} 세션을 시작합니다. 켜기 전에 위험을 먼저 설명합니다.",
