@@ -49,9 +49,22 @@ pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
         "NULL"
     };
     // Alma keeps a trashed conversation's messages in `thread_trash`, so a
-    // conversation listed there is archived rather than gone.
-    let archived = if tables.contains("thread_trash") {
-        "EXISTS(SELECT 1 FROM thread_trash x WHERE x.thread_id=t.id)"
+    // conversation listed there is archived rather than gone. It is looked up
+    // by the call's own conversation, whether `chat_threads` keeps its row.
+    let trash = if tables.contains("thread_trash") {
+        sql_columns(db, "thread_trash")?
+    } else {
+        Default::default()
+    };
+    let trashed = |key: &str| {
+        if trash.contains("thread_id") && trash.contains(key) {
+            format!("(SELECT x.{key} FROM thread_trash x WHERE x.thread_id=u.thread_id)")
+        } else {
+            "NULL".into()
+        }
+    };
+    let archived = if trash.contains("thread_id") {
+        "EXISTS(SELECT 1 FROM thread_trash x WHERE x.thread_id=u.thread_id)"
     } else {
         "NULL"
     };
@@ -75,6 +88,9 @@ pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
         t("updated_at"),
         archived.to_owned(),
         t("model"),
+        trashed("deleted_at"),
+        trashed("title"),
+        u("id"),
     ]
     .join(",");
     let mut statement = db.prepare(&format!(
@@ -112,18 +128,26 @@ pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
             reasoning,
         };
         let id = format!("alma:{thread}");
-        let message = sql_text(row, 1).unwrap_or_else(|| format!("row-{last}"));
+        // A call by its own row: one message may hold more than one call.
+        let call = sql_text(row, 18)
+            .or_else(|| sql_text(row, 1))
+            .unwrap_or_else(|| format!("row-{last}"));
         records.push(Record {
-            title: sql_text(row, 10).filter(|title| title != UNTITLED),
+            title: sql_text(row, 10)
+                .or_else(|| sql_text(row, 17))
+                .filter(|title| title != UNTITLED),
             title_fallback: None,
             cwd: sql_text(row, 11),
             model: sql_model(sql_text(row, 3).or_else(|| sql_text(row, 15))),
-            key: format!("{id}:{message}"),
+            key: format!("{id}:{call}"),
             at,
             usage,
             parent: sql_text(row, 12).map(|parent| format!("alma:{parent}")),
             there: match row.get_ref(14)? {
-                ValueRef::Integer(flag) => Some(There::archived_if(flag != 0)),
+                ValueRef::Integer(0) => Some(There::Listed),
+                ValueRef::Integer(_) => Some(There::Archived(
+                    sql_text(row, 16).and_then(|date| metering::date_ms(&date)),
+                )),
                 _ => None,
             },
             updated: sql_text(row, 13).and_then(|date| metering::date_ms(&date)),
@@ -169,7 +193,7 @@ mod tests {
     #[test]
     fn a_call_carries_its_conversation_name_model_folder_and_tokens() {
         let page = read(&database(), &Value::Null).unwrap();
-        let call = by_key(&page, "alma:t1:m1");
+        let call = by_key(&page, "alma:t1:usage_1");
         assert_eq!(call.id, "alma:t1");
         assert_eq!(call.title.as_deref(), Some("Weekly plan"));
         assert_eq!(call.cwd.as_deref(), Some("D:/code/site"));
@@ -190,11 +214,47 @@ mod tests {
     #[test]
     fn a_trashed_conversation_is_archived_and_keeps_its_parent() {
         let page = read(&database(), &Value::Null).unwrap();
-        let call = by_key(&page, "alma:t3:m3");
-        assert_eq!(call.there, Some(There::Archived(None)));
+        let call = by_key(&page, "alma:t3:usage_3");
+        assert_eq!(call.there, Some(There::Archived(Some(1_796_698_800_000))));
         assert_eq!(call.parent.as_deref(), Some("alma:t1"));
         assert_eq!(call.title.as_deref(), Some("Old notes"));
         assert_eq!(call.model, "openai:gpt-6");
+    }
+
+    #[test]
+    fn a_conversation_in_the_trash_without_its_row_is_archived() {
+        let db = database();
+        db.execute_batch(
+            "DELETE FROM chat_threads WHERE id='t3';
+             INSERT INTO thread_trash VALUES ('t4','Gone notes','2026-12-08T03:00:00.000Z','{}');
+             INSERT INTO usage_records VALUES ('usage_5','m5','t4','openai:gpt-6','openai','2026-12-08',10,1,0,0,0,11,'2026-12-08T01:40:00.000Z','2026-12-08T01:40:00.000Z');",
+        )
+        .unwrap();
+        let page = read(&db, &Value::Null).unwrap();
+        for (thread, title) in [("alma:t3", "Old notes"), ("alma:t4", "Gone notes")] {
+            let call = page.records.iter().find(|r| r.id == thread).unwrap();
+            assert_eq!(
+                call.there,
+                Some(There::Archived(Some(1_796_698_800_000))),
+                "{thread}"
+            );
+            assert_eq!(call.title.as_deref(), Some(title), "{thread}");
+        }
+    }
+
+    #[test]
+    fn two_calls_of_one_message_count_apart() {
+        let db = database();
+        db.execute_batch("INSERT INTO usage_records VALUES ('usage_2b','m2','t1','zai-coding-plan:glm-5.3-flash','zai-coding-plan','2026-12-09',1200,80,0,0,0,1280,'2026-12-09T02:50:05.000Z','2026-12-09T02:51:13.373Z');")
+            .unwrap();
+        let page = read(&db, &Value::Null).unwrap();
+        let keys = page
+            .records
+            .iter()
+            .filter(|r| r.id == "alma:t1")
+            .map(|r| r.key.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(keys.len(), 3, "{keys:?}");
     }
 
     #[test]
@@ -203,7 +263,7 @@ mod tests {
         db.execute_batch("INSERT INTO usage_records VALUES ('usage_4','m4','t2','openai:gpt-6','openai','2026-12-10',10,1,0,0,0,11,'2026-12-10T12:11:00.000Z','2026-12-10T12:11:00.000Z');")
             .unwrap();
         let page = read(&db, &Value::Null).unwrap();
-        assert!(by_key(&page, "alma:t2:m4").title.is_none());
+        assert!(by_key(&page, "alma:t2:usage_4").title.is_none());
     }
 
     #[test]
@@ -217,7 +277,7 @@ mod tests {
         }
         db.execute_batch(&sql).unwrap();
         let first = read(&db, &Value::Null).unwrap();
-        assert!(first.records.iter().any(|r| r.key == "alma:t3:m3"));
+        assert!(first.records.iter().any(|r| r.key == "alma:t3:usage_3"));
         let cursor = first.cursor.unwrap();
         assert_eq!(cursor["after"], CALLS);
         assert!(first.watermark.is_none());
@@ -228,7 +288,7 @@ mod tests {
         assert!(second
             .records
             .iter()
-            .any(|r| r.key == format!("alma:t1:mx{}", CALLS - 1)));
+            .any(|r| r.key == format!("alma:t1:usage_x{}", CALLS - 1)));
     }
 
     #[test]
