@@ -22,6 +22,7 @@ mod flights;
 mod follow_up;
 mod held;
 mod journal;
+mod journal_file;
 mod listing;
 mod listing_codex;
 mod maintain;
