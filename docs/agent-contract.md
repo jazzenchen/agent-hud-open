@@ -156,7 +156,7 @@ its log is still there.
   - A Claude Code run that a session of the desktop app started from its shell
     took its entry point from there (`entrypointInherited`, since 2.1.341). It is
     the command line's, so it is listed, under the session its `derived-from`
-    line names.
+    line names. So is a session begun elsewhere that went on in such a shell.
   - A Codex rollout names what started its thread (`source`). Codex's app and
     `codex resume` list the threads of its terminal, its editors and its desktop
     app. A run of `codex exec`, a thread of `codex mcp-server` and one of unknown

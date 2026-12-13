@@ -9,10 +9,12 @@
 //!   (`via: subprocess`);
 //! - before that, only a prompt typed in a terminal tells
 //!   (`promptSource: typed`): the app hands its own over as `sdk`, and so
-//!   does `claude -p`, which of these transcripts then says nothing.
+//!   does `claude -p`, which of these transcripts then says nothing;
+//! - one begun elsewhere and gone on with from such a shell has another
+//!   entry point on its first prompt.
 //!
-//! Read from 834 transcripts on one Mac (2026-12-13): each of the six with
-//! the key was such a run, and no session the app lists had it.
+//! Read from 834 transcripts on one Mac (2026-12-13): each of the six that
+//! began with the key was such a run, and no session of the app's did.
 use crate::sessions::{Above, Link, Named, Start, There};
 use serde_json::Value;
 use std::io::{BufRead, Read};
@@ -48,11 +50,9 @@ pub fn look(log: &mut dyn BufRead) -> Start {
             // A command the session began with is a user's line too, and
             // does not say where it came from.
             Some("user") if !value["promptSource"].is_null() => {
-                // One begun in a terminal and taken into the app later has
-                // its own entry point on its first prompt.
-                let app = super::in_app(value["entrypoint"].as_str());
-                let inherited = value["entrypointInherited"] == true;
-                let run = app && (inherited || value["promptSource"] == "typed");
+                let run = value["entrypointInherited"] == true
+                    || value["promptSource"] == "typed"
+                    || !super::in_app(value["entrypoint"].as_str());
                 if !run {
                     return Start::Nothing;
                 }
@@ -121,11 +121,15 @@ mod tests {
         let after = says(&[command, prompt(json!({"promptSource":"typed"}))]);
         assert_eq!(after.there, There::Listed);
 
+        // One begun elsewhere, and gone on with from the app's shell.
+        let began = prompt(json!({"promptSource":"sdk","entrypoint":"sdk-cli"}));
+        let began = says(&[began, from("subprocess")]);
+        assert_eq!((began.there, began.above), (There::Listed, None));
+
         // The app's own, however it came to be, say nothing.
         for own in [
             json!({"promptSource":"sdk"}),
             json!({"promptSource":"system"}),
-            json!({"promptSource":"typed","entrypoint":"cli"}),
         ] {
             assert_eq!(look(&[from("launch"), prompt(own)]), Start::Nothing);
         }
