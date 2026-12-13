@@ -155,6 +155,16 @@ test("a list read while a row is struck changes nothing about it", () => {
   assert.equal(motion.of("b")!.phase, "waiting");
 });
 
+test("one the list never had is struck where it is shown, and gets no row", () => {
+  const { time, motion } = leaving();
+  motion.start({ id: "x" }, list);
+  assert.equal(motion.of("x")!.phase, "drawing", "the title of its own page");
+  assert.equal(ids(motion.shown(list)), "abcd");
+  motion.answer("x", { leaves: true });
+  time.pass(5000);
+  assert.equal(motion.of("x"), undefined);
+});
+
 test("a wiped row does not come back with a list that was read before", () => {
   const { time, motion, start } = leaving();
   const shows = (now: Row[]) => (motion.seen(now), ids(motion.shown(now)));

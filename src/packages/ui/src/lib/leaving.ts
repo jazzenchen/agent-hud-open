@@ -27,7 +27,7 @@ type Entry<T> = {
   late: number;
   /** Struck through: a row that is restored is only wiped. */
   struck: boolean;
-  /** The row it stood under, and its place, for a list that no longer has it. */
+  /** The row it stood under, and its place, for a list that no longer has it; -1 for one the list never had. */
   under: string | null;
   at: number;
   /** When it left, and since when the list is without it. */
@@ -117,9 +117,9 @@ export class Leaving<T> {
       late,
       struck,
       under,
-      at: Math.max(at, 0),
+      at,
       left: 0,
-      missing: null,
+      missing: at < 0 ? this.#clock.now() : null,
     };
     this.#entries.set(key, entry);
     if (struck) this.#timed(key, entry, this.#times().draw + late);
@@ -199,7 +199,7 @@ export class Leaving<T> {
     );
     const keys = new Set(rows.map(this.#keyOf));
     for (const [key, entry] of this.#entries) {
-      if (entry.phase === "gone" || keys.has(key)) continue;
+      if (entry.phase === "gone" || entry.at < 0 || keys.has(key)) continue;
       const under = rows.findIndex((item) => this.#keyOf(item) === entry.under);
       rows.splice(
         under >= 0 ? under + 1 : Math.min(entry.at, rows.length),

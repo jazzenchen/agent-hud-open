@@ -12,6 +12,7 @@ import type {
   ArchivedSession,
   ArchivedSessions,
   NativeMethod,
+  Session,
   SessionKey,
   SessionStanding,
 } from "@agent-hud/protocol";
@@ -149,8 +150,9 @@ export function useArchive(
       rowsRef.current.find((each) => sameSession(each.session, key));
     setSpoken(t("Archiving {{name}}", { name }));
     setNote(null);
-    const own = row(session);
-    if (own) leaving.start(own, rowsRef.current);
+    // One the list does not show is struck in its own page's title alone.
+    const own = { session: session as Session, day: null, list: "" };
+    leaving.start(row(session) ?? own, rowsRef.current);
     // The finished side sessions its client archives along leave with it,
     // each a little after the one before.
     const side = hereOnly
