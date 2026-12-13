@@ -375,7 +375,7 @@ impl Pair {
     fn windows_capable(&self) -> bool {
         matches!(
             self.source.as_str(),
-            "claude" | "codex" | "copilot" | "zcode"
+            "claude" | "codex" | "copilot" | "zcode" | "qoder"
         )
     }
 }
