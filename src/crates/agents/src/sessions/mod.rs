@@ -97,7 +97,16 @@ impl Action {
 }
 
 /// Looks at the start of a log (`Sessions::look`).
-pub type Look = fn(log: &std::path::Path) -> Result<Option<Named>, ()>;
+pub type Look = fn(log: &std::path::Path) -> Start;
+
+/// What the start of a log says of its session.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Start {
+    Says(Named),
+    Nothing,
+    /// It is too short to say yet.
+    Short,
+}
 
 /// An agent's answers about its sessions, and the actions it takes.
 pub struct Sessions {
@@ -114,8 +123,7 @@ pub struct Sessions {
     /// archived alone: its log then says.
     pub unnamed: Option<fn(client: Option<&str>) -> There>,
     /// What the log of such a session that cannot be told says at its start,
-    /// where it may tell after all: Err while it is too short to say, and
-    /// Ok(None) for one that says nothing.
+    /// where it may tell after all.
     pub look: Option<Look>,
     /// Who has it open.
     pub holder: Holder,

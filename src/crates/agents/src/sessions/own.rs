@@ -1,7 +1,7 @@
 //! The lists agents keep of their own sessions, beside the sessions' logs,
 //! as last read. Where one says something of a session, it is the agent's
 //! word on it, over what the log says.
-use super::There;
+use super::{Start, There};
 use crate::{claude::transcript::ClaudeDesktopIndex, deepseek::archived::ArchivedSessions};
 use std::{
     collections::HashMap,
@@ -51,7 +51,7 @@ pub struct OwnLists {
     /// (`Sessions::look`), by agent and id, with how long each log was when
     /// it was looked at. The start of a log does not change: one that said
     /// something, or nothing, is not looked at again.
-    left_out: HashMap<(String, String), (u64, Result<Option<Named>, ()>)>,
+    left_out: HashMap<(String, String), (u64, Start)>,
 }
 
 /// A session an agent's own list leaves out, and its log.
@@ -101,7 +101,7 @@ impl OwnLists {
         for one in sessions {
             let key = (one.source.to_owned(), one.id.to_owned());
             let known = self.left_out.get(&key);
-            if known.is_some_and(|(length, said)| said.is_ok() || *length == one.length) {
+            if known.is_some_and(|(length, said)| *said != Start::Short || *length == one.length) {
                 continue;
             }
             let sessions = crate::by_id(one.source).and_then(|agent| agent.sessions);
@@ -109,7 +109,7 @@ impl OwnLists {
                 continue;
             };
             let said = look(one.log);
-            told |= matches!(said, Ok(Some(_)));
+            told |= matches!(said, Start::Says(_));
             self.left_out.insert(key, (one.length, said));
         }
         told
@@ -118,7 +118,10 @@ impl OwnLists {
     /// What the log of a session `source`'s list leaves out said of it.
     pub fn said(&self, source: &str, id: &str) -> Option<&Named> {
         let key = (source.to_owned(), id.to_owned());
-        self.left_out.get(&key)?.1.as_ref().ok()?.as_ref()
+        match &self.left_out.get(&key)?.1 {
+            Start::Says(named) => Some(named),
+            _ => None,
+        }
     }
 
     /// The session `id` comes from, by `source`'s own list or the start of

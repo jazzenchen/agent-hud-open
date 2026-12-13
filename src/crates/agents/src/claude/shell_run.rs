@@ -13,7 +13,7 @@
 //!
 //! Read from 834 transcripts on one Mac (2026-12-13): each of the six with
 //! the key was such a run, and no session the app lists had it.
-use crate::sessions::{Above, Link, Named, There};
+use crate::sessions::{Above, Link, Named, Start, There};
 use serde_json::Value;
 use std::{
     fs::File,
@@ -22,25 +22,29 @@ use std::{
 };
 
 /// How far into a transcript its first prompt is looked for.
-const START: u64 = 1024 * 1024;
+const READ: u64 = 1024 * 1024;
 
 /// What the start of the transcript `log` says of its session: a run from a
-/// shell, with the session that started it. Err while it holds no whole
-/// prompt yet, Ok(None) for one that says nothing of the kind.
-pub fn look(log: &Path) -> Result<Option<Named>, ()> {
-    let file = File::open(log).map_err(|_| ())?;
-    let mut reader = BufReader::new(file.take(START));
+/// shell, with the session that started it. Too short while it holds no whole
+/// prompt yet.
+pub fn look(log: &Path) -> Start {
+    let Ok(file) = File::open(log) else {
+        return Start::Short;
+    };
+    let mut reader = BufReader::new(file.take(READ));
     let mut by = None;
     let mut line = Vec::new();
     loop {
         line.clear();
-        let read = reader.read_until(b'\n', &mut line).map_err(|_| ())?;
+        let Ok(read) = reader.read_until(b'\n', &mut line) else {
+            return Start::Short;
+        };
         if line.last() != Some(&b'\n') {
             // The end of what is written, or of what is looked at.
             return if read == 0 || reader.get_ref().limit() > 0 {
-                Err(())
+                Start::Short
             } else {
-                Ok(None)
+                Start::Nothing
             };
         }
         let Ok(value) = serde_json::from_slice::<Value>(&line) else {
@@ -56,14 +60,17 @@ pub fn look(log: &Path) -> Result<Option<Named>, ()> {
                 let app = super::in_app(value["entrypoint"].as_str());
                 let inherited = value["entrypointInherited"] == true;
                 let run = app && (inherited || value["promptSource"] == "typed");
-                return Ok(run.then(|| Named {
+                if !run {
+                    return Start::Nothing;
+                }
+                return Start::Says(Named {
                     there: There::Listed,
                     above: by.map(|id| Above {
                         source: super::AGENT.id.to_owned(),
                         id,
                         link: Link::Started,
                     }),
-                }));
+                });
             }
             _ => {}
         }
@@ -106,22 +113,25 @@ mod tests {
     fn a_run_from_the_apps_shell_is_the_command_lines_and_names_its_starter() {
         let temp = tempfile::tempdir().unwrap();
         let look = |lines: &[Value]| look(&transcript(temp.path(), lines));
+        let says = |lines: &[Value]| match look(lines) {
+            Start::Says(named) => named,
+            other => panic!("{other:?}"),
+        };
         let from = |via: &str| json!({"type":"derived-from","sessions":[{"type":"claude_code_session","id":BY,"via":via}]});
         let owner = json!({"type":"session-owner"});
         let inherited = prompt(json!({"entrypointInherited":true,"promptSource":"sdk"}));
-        let run = look(&[owner.clone(), from("subprocess"), inherited.clone()]);
-        let run = run.unwrap().unwrap();
+        let run = says(&[owner.clone(), from("subprocess"), inherited.clone()]);
         assert_eq!(run.there, There::Listed);
         let above = run.above.unwrap();
         assert_eq!((above.id.as_str(), above.link), (BY, Link::Started));
         // One with no session to name, and one typed in a terminal before
         // transcripts said it.
-        assert_eq!(look(&[inherited]).unwrap().unwrap().above, None);
-        let typed = look(&[prompt(json!({"promptSource":"typed"}))]);
-        assert_eq!(typed.unwrap().unwrap().there, There::Listed);
+        assert_eq!(says(&[inherited]).above, None);
+        let typed = says(&[prompt(json!({"promptSource":"typed"}))]);
+        assert_eq!(typed.there, There::Listed);
         let command = prompt(json!({"isMeta":true}));
-        let after = look(&[command, prompt(json!({"promptSource":"typed"}))]);
-        assert_eq!(after.unwrap().unwrap().there, There::Listed);
+        let after = says(&[command, prompt(json!({"promptSource":"typed"}))]);
+        assert_eq!(after.there, There::Listed);
 
         // The app's own, however it came to be, say nothing.
         for own in [
@@ -129,10 +139,10 @@ mod tests {
             json!({"promptSource":"system"}),
             json!({"promptSource":"typed","entrypoint":"cli"}),
         ] {
-            assert_eq!(look(&[from("launch"), prompt(own)]), Ok(None));
+            assert_eq!(look(&[from("launch"), prompt(own)]), Start::Nothing);
         }
         // Nothing said in it yet: looked at again once it has grown.
-        assert_eq!(look(&[owner]), Err(()));
-        assert_eq!(super::look(&temp.path().join("none.jsonl")), Err(()));
+        assert_eq!(look(&[owner]), Start::Short);
+        assert_eq!(super::look(&temp.path().join("none.jsonl")), Start::Short);
     }
 }
