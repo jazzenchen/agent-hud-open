@@ -16,6 +16,7 @@
 //! Only a person archives: by their click, or by confirming an agent's card.
 //! Asking again repeats what they asked for.
 mod asked;
+mod progress;
 mod proposals;
 
 pub(crate) use proposals::tool;
