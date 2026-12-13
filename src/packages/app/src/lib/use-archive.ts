@@ -51,8 +51,6 @@ export function useArchive(
   const looksRef = useRef(looks);
   looksRef.current = looks;
   useEffect(() => setLimit(FIRST), [search]);
-  // A client that started or quit since may archive along now, or no more.
-  useEffect(() => setLooks({}), [revision]);
   useEffect(() => {
     if (!active) return;
     let stale = false;
@@ -98,11 +96,11 @@ export function useArchive(
     [],
   );
 
-  /** Asks what archiving `session` does, for its button to say. */
+  /** Asks what archiving `session` does, for its button to say; asked each
+   * time it is pointed at, since its client may have started or quit. What
+   * was said before stands until then. */
   const look = useCallback(
     async (session: SessionKey) => {
-      const known = looksRef.current[keyOf(session)];
-      if (known) return known;
       const told = await ask("look", session).catch(() => undefined);
       if (told) setLooks((all) => ({ ...all, [keyOf(session)]: told }));
       return told;

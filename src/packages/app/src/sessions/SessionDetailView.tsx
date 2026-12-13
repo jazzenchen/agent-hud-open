@@ -90,7 +90,7 @@ export function InlineDetail({
   // A sub-agent goes with its session, and a Project's thread is the app's.
   const own = archive && !session.parentId && !session.desktopProject;
   const looked = own && !archived ? archive.looked(session) : undefined;
-  const look = own && !archived && !looked ? archive.look : null;
+  const look = own && !archived ? archive.look : null;
   useEffect(() => {
     void look?.({ source: session.source, id: session.id });
   }, [look, session.source, session.id]);
