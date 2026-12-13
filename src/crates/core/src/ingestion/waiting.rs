@@ -70,7 +70,7 @@ impl AgentHudCore {
 
     /// The cheap half of collection, between passes: a stat-only look at the
     /// logs clients hold open, whose writes can reach the watcher late, and at
-    /// Claude Desktop's session files. Reads no log; true when a pass is due.
+    /// the lists agents keep of their sessions. Reads no log; true when a pass is due.
     pub fn look(&mut self) -> bool {
         let active = self.active_logs();
         let mut due = self.reads.listing.stale(&self.provider_roots, &active);
@@ -79,9 +79,10 @@ impl AgentHudCore {
             // The pass rechecks the logs held open at once and reads them.
             self.reads.active_checked_at = None;
         }
-        // Archiving a session in Claude Desktop changes no log. Its files are
-        // stat-checked here and only the changed ones read again.
-        if self.claude_desktop.index.refresh(&self.provider_roots) {
+        // Archiving a session in an agent that keeps it in a list of its own
+        // changes no log. Those files are stat-checked here and only the
+        // changed ones read again.
+        if self.own_lists.refresh(&self.provider_roots) {
             self.usage_projection = None;
             due = true;
         }

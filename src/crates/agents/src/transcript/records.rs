@@ -1,5 +1,5 @@
 //! What a database source yields: one record per call, a page at a time.
-use crate::Usage;
+use crate::{sessions::There, Usage};
 use serde_json::Value;
 
 pub struct Record {
@@ -14,9 +14,9 @@ pub struct Record {
     pub at: i64,
     pub usage: Usage,
     pub parent: Option<String>,
-    /// Whether the client archived the session; None when the record does
-    /// not say, as a turn log's turns do not.
-    pub archived: Option<bool>,
+    /// Whether the session is there, as its client says; None when the
+    /// record does not say, as a turn log's turns do not.
+    pub there: Option<There>,
     pub updated: Option<i64>,
     /// How long the call itself took, where the client records it
     /// (`metering::Event::duration_ms`).

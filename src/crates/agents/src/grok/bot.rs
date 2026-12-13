@@ -1,6 +1,7 @@
 //! Grok Bot roster & session reader.
 use crate::grok::cache as grok_cache;
 use crate::naming::session_title;
+use crate::sessions::There;
 use crate::{
     transcript::records::{Page, Record},
     Usage,
@@ -63,7 +64,7 @@ pub fn read(path: &Path, cursor: &Value) -> rusqlite::Result<Page> {
             at,
             usage: Usage::default(),
             parent: None,
-            archived: Some(false),
+            there: Some(There::Listed),
             updated: None,
             duration_ms: None,
         });

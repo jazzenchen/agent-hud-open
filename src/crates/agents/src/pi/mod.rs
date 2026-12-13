@@ -1,6 +1,7 @@
 //! Pi, and Oh My Pi, its fork, which keeps Pi's session logs under a folder of
 //! its own and loads Pi's extensions.
 use crate::hooks::Observer;
+use crate::sessions::{said, Sessions};
 use crate::Discovery;
 use crate::{Location, Source};
 pub mod brand;
@@ -54,10 +55,21 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+/// A session that goes on from another names it, and is none of its children.
+static SESSIONS: Sessions = Sessions {
+    archived: said::ARCHIVE_NOT_FOUND,
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: said::NO_CHILDREN_FOUND,
+    unnamed: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "pi",
     name: "Pi",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: Some(&OBSERVER),
     channel: None,
@@ -113,7 +125,7 @@ static OH_MY_PI_DISCOVERY: Discovery = Discovery {
 pub static OH_MY_PI: Agent = Agent {
     id: "omp",
     name: "Oh My Pi",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: Some(&OH_MY_PI_OBSERVER),
     channel: None,

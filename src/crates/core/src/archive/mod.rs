@@ -150,6 +150,12 @@ impl Archive {
         self.get(source, id).is_some_and(|put| !put.back)
     }
 
+    /// When the person put it away, in milliseconds.
+    pub fn put_at(&self, source: &str, id: &str) -> Option<i64> {
+        let put = self.get(source, id).filter(|put| !put.back)?;
+        Some(put.at_ms)
+    }
+
     fn get(&self, source: &str, id: &str) -> Option<&Put> {
         self.rows.get(&(source.to_owned(), id.to_owned()))
     }
@@ -334,7 +340,7 @@ fn tell(rows: &mut BTreeMap<Key, Put>, key: &Key, archived: bool, told: Told, no
     }
 }
 
-/// What the usage projection keeps of the archive, by log.
+/// What the directory takes from the archive, by log.
 #[derive(Default)]
 pub(crate) struct Marks {
     away: HashSet<PathBuf>,
@@ -342,13 +348,14 @@ pub(crate) struct Marks {
 }
 
 impl Marks {
-    /// Whether `head` is put away, here or by its own client.
-    pub fn hides(&self, head: &LogHead) -> bool {
-        self.away.contains(&head.path) || (head.archived && !self.back.contains(&head.path))
-    }
     /// Whether the person put `head` away here.
     pub fn away(&self, head: &LogHead) -> bool {
         self.away.contains(&head.path)
+    }
+    /// Whether the person brought it back while its client still has it
+    /// archived.
+    pub fn back(&self, head: &LogHead) -> bool {
+        self.back.contains(&head.path)
     }
 }
 

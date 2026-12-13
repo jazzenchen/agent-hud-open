@@ -95,6 +95,10 @@ fn harness(channel: std::path::PathBuf, answer: fn(&Value) -> Value) {
         let folder = channel.join("archives/77");
         for _ in 0..1_000 {
             for file in fs::read_dir(&folder).into_iter().flatten().flatten() {
+                // Not one still being written beside its name, as the plugin.
+                if file.path().extension().is_none_or(|kind| kind != "json") {
+                    continue;
+                }
                 let Ok(data) = fs::read(file.path()) else {
                     continue;
                 };

@@ -1,0 +1,296 @@
+use super::*;
+use crate::{archive::Archive, AgentHudCore, Log, LogHead, SourceRoot};
+use agent_hud_agents::naming::surfaces::Surface;
+use serde_json::{json, Value};
+use std::fs;
+
+const DAY: i64 = 86_400_000;
+
+/// A session's id, told apart by its last digits.
+fn id(n: u32) -> String {
+    format!("5e55105e-0000-4000-8000-{n:012}")
+}
+
+struct Home {
+    temp: tempfile::TempDir,
+    now: i64,
+}
+
+impl Home {
+    fn new() -> Self {
+        Self {
+            temp: tempfile::tempdir().unwrap(),
+            now: chrono::Utc::now().timestamp_millis(),
+        }
+    }
+
+    fn core(&self) -> AgentHudCore {
+        let home = self.temp.path();
+        let roots = [
+            (home.join(".claude/projects"), "claude"),
+            (home.join(".codex/sessions"), "codex"),
+            (home.join(".codex/archived_sessions"), "codex"),
+        ];
+        let roots = roots.map(|(path, provider)| SourceRoot { path, provider });
+        let mut core = AgentHudCore::new(roots.into(), home.join("app"));
+        core.set_claude_desktop_bases(vec![home.join("Claude")]);
+        core
+    }
+
+    /// One turn of a Claude session, `days` ago, in the desktop app or the
+    /// command line; `parent` makes it that session's sub-agent.
+    fn claude(&self, n: u32, days: i64, client: &str, parent: Option<u32>) {
+        let at = self.now - days * DAY;
+        let folder = self.temp.path().join(".claude/projects/p");
+        let (file, session, side) = match parent {
+            None => (folder.join(format!("{}.jsonl", id(n))), id(n), false),
+            Some(parent) => {
+                let folder = folder.join(id(parent)).join("subagents");
+                (folder.join(format!("agent-{n}.jsonl")), id(parent), true)
+            }
+        };
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let line = |kind: &str, at: i64, message: Value| {
+            json!({"sessionId":session,"agentId":side.then(|| n.to_string()),"isSidechain":side,
+                "type":kind,"uuid":format!("{kind}{n}"),"timestamp":crate::iso(at),
+                "entrypoint":client,"cwd":"/w/app","message":message})
+            .to_string()
+        };
+        let text = [
+            line(
+                "user",
+                at,
+                json!({"role":"user","content":format!("Task {n}")}),
+            ),
+            line(
+                "assistant",
+                at + 1_000,
+                json!({"id":format!("m{n}"),"role":"assistant","model":"claude-fable-5","stop_reason":"end_turn",
+                    "content":[{"type":"text","text":"Done"}],"usage":{"input_tokens":1,"output_tokens":1}}),
+            ),
+        ];
+        fs::write(file, text.join("\n") + "\n").unwrap();
+    }
+
+    /// The desktop app's record of a session: open in a tab, or archived.
+    fn tab(&self, n: u32, archived: bool, started_by: Option<u32>) {
+        let tab = |n: u32| format!("local_{}", id(n + 1_000));
+        let mut meta = json!({"sessionId":tab(n),"cliSessionId":id(n),"isArchived":archived});
+        if archived {
+            meta["archiveSetAtMs"] = json!(self.now);
+        }
+        if let Some(by) = started_by {
+            meta["spawnedFrom"] = json!({"sessionId":tab(by)});
+        }
+        let folder = self
+            .temp
+            .path()
+            .join("Claude/claude-code-sessions/org/acct");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(format!("{}.json", tab(n))), meta.to_string()).unwrap();
+    }
+}
+
+fn read(core: &mut AgentHudCore, params: Value) -> (Vec<String>, Value) {
+    core.request("snapshot", json!({})).unwrap();
+    let page = core.request("session_directory", params).unwrap();
+    let rows = page["sessions"].as_array().unwrap();
+    let ids = rows
+        .iter()
+        .map(|row| row["id"].as_str().unwrap().to_owned());
+    (ids.collect(), page)
+}
+
+#[test]
+fn every_listed_session_is_there_whatever_its_age() {
+    let home = Home::new();
+    home.claude(1, 0, "claude-desktop", None);
+    home.claude(2, 90, "claude-desktop", None);
+    home.claude(3, 60, "claude-desktop", None);
+    home.claude(4, 30, "cli", None);
+    // Their logs say the app had them; the app's list no longer does.
+    home.claude(5, 40, "claude-desktop", None);
+    home.claude(6, 1, "claude-desktop", None);
+    home.tab(1, false, None);
+    home.tab(2, false, None);
+    home.tab(3, true, None);
+    let mut core = home.core();
+    let (all, page) = read(&mut core, json!({}));
+    assert_eq!(all, [id(1), id(4), id(2)], "the latest first");
+    assert_eq!(page["total"], 3);
+    assert_eq!(page["agents"]["claude"]["archives"], false);
+    assert_eq!(page["agents"]["claude"]["takes"], true);
+
+    // A reader with the last days from elsewhere takes the rest, and hears
+    // which of those days' sessions the directory leaves out.
+    let week = json!({"before":home.now - 7 * DAY});
+    let (older, page) = read(&mut core, week);
+    assert_eq!(older, [id(4), id(2)]);
+    assert_eq!(page["unlisted"], json!([{"source":"claude","id":id(6)}]));
+
+    // A search finds those nobody can tell of, and says so; never an
+    // archived one.
+    let (found, page) = read(&mut core, json!({"search":"task"}));
+    assert_eq!(found, [id(1), id(6), id(4), id(5), id(2)]);
+    assert_eq!(page["sessions"][1]["state"], "cannotTell");
+    assert_eq!(page["sessions"][0].get("state"), None);
+
+    // The lists of the last days go on showing it.
+    let recent = core.request("sessions", json!({})).unwrap();
+    let recent = recent["items"].as_array().unwrap();
+    assert!(recent.iter().any(|row| row["id"] == id(6)));
+}
+
+#[test]
+fn a_page_goes_on_where_the_last_one_ended() {
+    let home = Home::new();
+    for n in 1..=5 {
+        home.claude(n, i64::from(n), "cli", None);
+    }
+    let mut core = home.core();
+    let (first, page) = read(&mut core, json!({"limit":2}));
+    assert_eq!(page["nextOffset"], 2);
+    let (second, _) = read(&mut core, json!({"limit":2,"offset":2}));
+    let (last, page) = read(&mut core, json!({"limit":2,"offset":4}));
+    assert_eq!(page["nextOffset"], Value::Null);
+    assert_eq!(
+        [first, second, last].concat(),
+        (1..=5).map(id).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_parent_has_its_children_of_any_age() {
+    let home = Home::new();
+    home.claude(1, 0, "claude-desktop", None);
+    home.tab(1, false, None);
+    for (n, days) in [(11, 2), (12, 20), (13, 80)] {
+        home.claude(n, days, "claude-desktop", Some(1));
+    }
+    // Archived with its sub-agents, and one that another session started.
+    home.claude(2, 3, "claude-desktop", None);
+    home.claude(21, 3, "claude-desktop", Some(2));
+    home.tab(2, true, None);
+    home.claude(3, 30, "claude-desktop", None);
+    home.tab(3, false, Some(1));
+    let mut core = home.core();
+    let (all, page) = read(&mut core, json!({}));
+    assert_eq!(all, [id(1), id(3)], "a child is no row of its own");
+    assert_eq!(page["sessions"][0]["children"], 3);
+    assert_eq!(page["sessions"][1]["startedBy"], id(1));
+
+    let entry = core
+        .request("session_entry", json!({"source":"claude","id":id(1)}))
+        .unwrap();
+    assert_eq!(entry["state"], "listed");
+    assert_eq!(entry["session"]["id"], id(1));
+    let children = entry["children"].as_array().unwrap();
+    assert_eq!(children.len(), 3, "{children:?}");
+    assert!(children.iter().all(|child| child["parentId"] == id(1)));
+    let archived = core.request("session_entry", json!({"id":id(2)})).unwrap();
+    assert_eq!(archived["state"], "archived");
+    assert_eq!(archived["archivedAt"], crate::iso(home.now));
+    assert_eq!(
+        archived["can"]["restore"], false,
+        "only the app restores it"
+    );
+    let unknown = core.request("session_entry", json!({"id":"nobody"}));
+    assert_eq!(unknown.unwrap(), Value::Null);
+}
+
+#[test]
+fn a_session_whose_agent_cleared_its_log_stays_while_the_agent_lists_it() {
+    let home = Home::new();
+    home.claude(1, 40, "claude-desktop", None);
+    home.claude(2, 40, "cli", None);
+    home.tab(1, false, None);
+    let mut core = home.core();
+    assert_eq!(read(&mut core, json!({})).0.len(), 2);
+    let logs = home.temp.path().join(".claude/projects/p");
+    for n in [1, 2] {
+        fs::remove_file(logs.join(format!("{}.jsonl", id(n)))).unwrap();
+    }
+    core.file_changes(None);
+    let (left, page) = read(&mut core, json!({}));
+    assert_eq!(left, [id(1)], "the command line's went with its log");
+    assert_eq!(page["sessions"][0]["text"], "gone");
+    let entry = core.request("session_entry", json!({"id":id(1)})).unwrap();
+    assert_eq!(entry["text"], "gone");
+    assert_eq!(entry["state"], "listed");
+}
+
+#[test]
+fn one_put_away_here_comes_back_at_the_persons_word() {
+    let home = Home::new();
+    home.claude(1, 20, "cli", None);
+    let mut core = home.core();
+    assert_eq!(read(&mut core, json!({})).0, [id(1)]);
+    let one = json!({"sessions":[{"source":"claude","id":id(1)}]});
+    core.request("archive_sessions", one.clone()).unwrap();
+    assert!(read(&mut core, json!({})).0.is_empty());
+    assert!(read(&mut core, json!({"search":"task"})).0.is_empty());
+    let entry = core.request("session_entry", json!({"id":id(1)})).unwrap();
+    assert_eq!(entry["state"], "archived");
+    assert_eq!(
+        entry["can"],
+        json!({"archive":null,"restore":true,"take":false})
+    );
+    core.request("restore_sessions", one).unwrap();
+    assert_eq!(read(&mut core, json!({})).0, [id(1)]);
+}
+
+fn head(source: &'static str, there: There) -> LogHead {
+    let mut log = Log::new(format!("/logs/{source}.jsonl").into(), source);
+    log.id = format!("{source}:a");
+    log.set_there(there);
+    LogHead::from_log(&log)
+}
+
+#[test]
+fn archived_and_deleted_stand_apart_and_neither_is_listed() {
+    let heads = [
+        head("zcode", There::Deleted),
+        head("openclaw", There::Archived(Some(7))),
+        head("opencode", There::Listed),
+    ];
+    let folder = tempfile::tempdir().unwrap();
+    let archive = Archive::load(folder.path().join("archived.json"));
+    let logs = heads.iter().collect::<Vec<_>>();
+    let directory = Directory::new(&logs, &OwnLists::default(), &archive);
+    let states = logs.iter().map(|head| directory.state(&head.path));
+    assert_eq!(
+        states.collect::<Vec<_>>(),
+        [State::Deleted, State::Archived(Some(7)), State::Listed]
+    );
+    let listed = logs.iter().map(|head| directory.lists(head));
+    assert_eq!(listed.collect::<Vec<_>>(), [false, false, true]);
+    // An older build reads the one word it knows: neither is listed.
+    let kept = serde_json::to_value(&heads[0]).unwrap();
+    assert_eq!(kept["archived"], true);
+    let read = LogHead::decode(&kept.to_string()).unwrap();
+    assert_eq!(read.there(), There::Deleted);
+}
+
+#[test]
+fn what_can_be_done_follows_the_agents_own_word() {
+    assert_eq!(
+        can("codex", State::Listed),
+        json!({"archive":"agent","restore":false,"take":true})
+    );
+    assert_eq!(can("codex", State::Archived(None))["restore"], true);
+    assert_eq!(
+        can("antigravity", State::Listed),
+        json!({"archive":"here","restore":false,"take":false})
+    );
+    assert_eq!(can("antigravity", State::Archived(None))["restore"], false);
+    assert_eq!(
+        can("zcode", State::Deleted),
+        json!({"archive":null,"restore":false,"take":false})
+    );
+    let processes = agent_hud_agents::claude::processes::ClaudeProcesses::default();
+    assert_eq!(opened("codex", "x", &processes), Opened::Ask);
+    assert_eq!(opened("claude", "x", &processes), Opened::CannotTell);
+    assert_eq!(opened("kimi", "x", &processes), Opened::CannotTell);
+    let by = Opened::By(Surface::parse("cli:iterm").unwrap());
+    assert_eq!(by.json(), json!({"state":"open","by":"cli:iterm"}));
+}

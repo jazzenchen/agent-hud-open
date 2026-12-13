@@ -48,6 +48,9 @@ pub enum Passed {
 impl LocalClients {
     /// Whether `provider` archives a session of its own along with Agent HUD.
     pub fn along(&self, provider: Provider) -> Along {
+        if !provider.sessions().is_some_and(|s| s.archive.takes()) {
+            return Along::No;
+        }
         match provider {
             Provider::Codex if self.codex.archives() => Along::Yes,
             Provider::DeepSeek => self

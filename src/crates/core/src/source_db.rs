@@ -82,6 +82,9 @@ pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
     } else if source == "antigravity" {
         // 2: trajectory_metadata_blob cwd, parent_id, role, duration_ms, archived.
         2
+    } else if matches!(source, "zcode" | "openclaw") {
+        // 2: a deleted session is told from an archived one.
+        2
     } else {
         1
     }

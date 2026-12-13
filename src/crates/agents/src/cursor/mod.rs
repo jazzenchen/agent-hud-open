@@ -7,6 +7,7 @@ pub mod plans;
 pub mod sessions;
 mod sign_in;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::{Agent, Base, Discovery, Location, PerOs, Source, Support};
 
 /// Cursor's session headers, in its state database.
@@ -87,10 +88,20 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("the conversation's header: `isArchived`"),
+    deleted: said::DELETED_WITH_ITS_ROW,
+    parent: Answer::Log("the conversation that started it"),
+    unnamed: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "cursor",
     name: "Cursor",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

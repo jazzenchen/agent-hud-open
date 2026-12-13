@@ -79,7 +79,7 @@ fn agent_features(
     }
     // Live status comes from its sessions, or from its hooks alone (TRAE,
     // whose conversations are sealed).
-    if agent.sessions || agent.hooks.is_some() {
+    if agent.sessions.is_some() || agent.hooks.is_some() {
         features.add("live", None);
     }
     let hooks_ask = agent.hooks.is_some_and(|hooks| hooks.permission.is_some());

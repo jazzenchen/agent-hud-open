@@ -1,5 +1,6 @@
 //! DeepSeek.
 pub mod account;
+pub mod archived;
 mod balance;
 pub mod brand;
 mod hooks;
@@ -8,6 +9,7 @@ pub mod routes;
 pub mod settings;
 pub mod transcript;
 
+use crate::sessions::{said, Action, Answer, Sessions};
 use crate::Discovery;
 use crate::{Agent, Carries, Channel, PerOs, Support};
 use crate::{Location, Source};
@@ -118,10 +120,22 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+/// Harness does not say who has a session open: it only refuses to archive one
+/// in use.
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::List("`storages/workspace.json`: `archivedSessionIds`, with no time"),
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("`parentId` of its first line"),
+    unnamed: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: Action::Takes("Agent HUD's plugin: its `workspaceRegistry`"),
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "deepseek",
     name: "DeepSeek",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: Some(&PLUGIN),

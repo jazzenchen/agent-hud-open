@@ -1,6 +1,7 @@
 //! Antigravity SQLite session & usage reader.
 use crate::{staging, Usage};
 use agent_hud_agents::antigravity::proto as antigravity_proto;
+use agent_hud_agents::sessions::There;
 use agent_hud_agents::transcript::records::{Page, Record};
 use agent_hud_agents::transcript::sql_tables;
 use rusqlite::{params, Connection};
@@ -244,7 +245,7 @@ fn read_page(
                 reasoning: u.thinking.min(u.output),
             },
             parent: parent.clone(),
-            archived: Some(archived),
+            there: Some(There::archived_if(archived)),
             updated: None,
             duration_ms: turn.duration_ms,
         });
@@ -266,7 +267,7 @@ fn read_page(
                 at,
                 usage: Usage::default(),
                 parent,
-                archived: Some(archived),
+                there: Some(There::archived_if(archived)),
                 updated: None,
                 duration_ms: None,
             });

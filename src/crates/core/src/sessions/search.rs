@@ -1,21 +1,22 @@
 //! Case-folded session search with a zero-allocation ASCII fast path.
+use crate::{AgentHudCore, LogHead};
 
-pub(super) struct FoldedQuery {
+pub(crate) struct FoldedQuery {
     raw: String,
 }
 
 impl FoldedQuery {
-    pub(super) fn new(raw: &str) -> Self {
+    pub(crate) fn new(raw: &str) -> Self {
         Self {
             raw: raw.trim().to_lowercase(),
         }
     }
 
-    pub(super) fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.raw.is_empty()
     }
 
-    pub(super) fn matches(&self, haystack: &str) -> bool {
+    pub(crate) fn matches(&self, haystack: &str) -> bool {
         if self.raw.is_empty() {
             return true;
         }
@@ -33,7 +34,7 @@ impl FoldedQuery {
         haystack.to_lowercase().contains(&self.raw)
     }
 
-    pub(super) fn matches_any<'a>(
+    pub(crate) fn matches_any<'a>(
         &self,
         fields: impl IntoIterator<Item = Option<&'a str>>,
     ) -> bool {
@@ -42,6 +43,33 @@ impl FoldedQuery {
                 .into_iter()
                 .flatten()
                 .any(|field| self.matches(field))
+    }
+}
+
+impl AgentHudCore {
+    /// Whether a search finds the session: by its names, its folder or its
+    /// model.
+    pub(crate) fn session_matches(&self, search: &FoldedQuery, log: &LogHead) -> bool {
+        search.matches_any([
+            Some(log.id.as_str()),
+            Some(log.source.as_str()),
+            agent_hud_agents::by_id(&log.source).map(|agent| agent.name),
+            // The client as the list names it: "Codex Desktop".
+            crate::naming::clients::client_name(&log.source, log.client.as_deref()).as_deref(),
+            Some(log.title.as_str()),
+            Some(log.model.as_str()),
+            log.cwd.as_deref(),
+            self.usage_projection
+                .as_ref()
+                .and_then(|p| p.titles.get(&log.id))
+                .map(String::as_str),
+        ])
+            // The model as people read it: "Opus 4.5".
+            || (!log.model.is_empty()
+                && search.matches(&crate::naming::model_names::consumer_name(&format!(
+                    "{}-model:{}",
+                    log.source, log.model
+                ))))
     }
 }
 

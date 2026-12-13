@@ -10,6 +10,7 @@ pub mod transcript;
 mod usage;
 mod weekly;
 
+use crate::sessions::{said, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, PerOs, Source, Support};
@@ -58,10 +59,20 @@ static BOT_DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: said::ARCHIVE_NOT_FOUND,
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: said::NO_CHILDREN_FOUND,
+    unnamed: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static CLI: Agent = Agent {
     id: "grok-cli",
     name: "Grok CLI",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: None,
     channel: None,
@@ -77,7 +88,7 @@ pub static CLI: Agent = Agent {
 pub static BOT: Agent = Agent {
     id: "grok-bot",
     name: "Grok Bot",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: None,
     channel: None,

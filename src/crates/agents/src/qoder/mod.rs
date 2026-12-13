@@ -31,6 +31,7 @@ pub mod legacy;
 pub mod transcript;
 
 use crate::claude::transcript::{ITEMS, TURNS};
+use crate::sessions::{said, Answer, Sessions};
 use crate::{Agent, PerOs, Support};
 use crate::{Discovery, Location, Source};
 
@@ -122,10 +123,20 @@ static QODER_WORK_DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: said::ARCHIVE_NOT_FOUND,
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("the folder a sub-agent's log is in, `<session>/subagents`"),
+    unnamed: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static QODER: Agent = Agent {
     id: "qoder",
     name: "Qoder",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::QODER),
     observer: None,
     channel: None,
@@ -142,7 +153,7 @@ pub static QODER: Agent = Agent {
 pub static QODER_CN: Agent = Agent {
     id: "qoder-cn",
     name: "Qoder CN",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::QODER_CN),
     observer: None,
     channel: None,
@@ -158,7 +169,7 @@ pub static QODER_CN: Agent = Agent {
 pub static QODER_WORK: Agent = Agent {
     id: "qoder-work",
     name: "QoderWork",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::QODER_WORK),
     observer: None,
     channel: None,

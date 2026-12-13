@@ -72,9 +72,9 @@ impl crate::AgentHudCore {
         if remaining == 0 {
             self.catch_up_conversations();
         }
-        // Claude Desktop's archive and tabs are read every pass, as Open does,
-        // so archiving a session there needs no log change to show.
-        if self.claude_desktop.index.refresh(&self.provider_roots) {
+        // The lists agents keep of their own sessions are read every pass, so
+        // archiving a session there needs no log change to show.
+        if self.own_lists.refresh(&self.provider_roots) {
             self.usage_projection = None;
         }
         // So is Claude Code's process registry, so that a session whose

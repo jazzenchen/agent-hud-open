@@ -7,6 +7,7 @@
 //! A pass reads the calls after the last one read, then the sessions changed
 //! since the last pass, for their names, folders and archive state.
 //! agentsview's Goose reader (MIT) read the ledger the same way.
+use crate::sessions::There;
 use crate::transcript::{sql_column, sql_columns, sql_count, sql_tables, sql_text, sql_time};
 use crate::{
     transcript::records::{Page, Record},
@@ -213,11 +214,24 @@ fn record(
         at,
         usage,
         parent: field(2).map(|parent| format!("goose:{parent}")),
-        archived: Some(field(3).is_some()),
+        there: Some(match field(3) {
+            Some(at) => There::Archived(goose_time(&at)),
+            None => There::Listed,
+        }),
         updated: sql_time(row, from + SESSION_FIELDS.len(), true),
         duration_ms: None,
         id,
     }
+}
+
+/// When Goose says something happened: SQLite's own form, in UTC
+/// (`2026-12-01 10:20:30`), or a full date.
+fn goose_time(at: &str) -> Option<i64> {
+    crate::transcript::metering::date_ms(at).or_else(|| {
+        chrono::NaiveDateTime::parse_from_str(at, "%Y-%m-%d %H:%M:%S")
+            .ok()
+            .map(|at| at.and_utc().timestamp_millis())
+    })
 }
 
 /// A model with the route Goose's provider names, the vendors' own APIs
@@ -281,7 +295,7 @@ mod tests {
         );
         assert_eq!(call.title.as_deref(), Some("Fix the parser"));
         assert_eq!(call.cwd.as_deref(), Some("/Users/me/projects/app"));
-        assert_eq!(call.archived, Some(false));
+        assert_eq!(call.there, Some(There::Listed));
         assert_eq!(call.updated, Some(1_793_000_300_000));
         // A compaction is a call too.
         assert_eq!(by_key(&page, "goose:20261104_1:2").usage.output, 900);
@@ -301,7 +315,10 @@ mod tests {
         let page = read(&db, &Value::Null).unwrap();
         let session = by_key(&page, "goose:20261104_3:session");
         assert_eq!(session.usage.total(), 0, "the ledger holds its calls");
-        assert_eq!(session.archived, Some(true));
+        assert_eq!(
+            session.there,
+            Some(There::Archived(Some(1_793_000_050_000)))
+        );
         assert_eq!(
             session.title.as_deref(),
             Some("Old notes"),

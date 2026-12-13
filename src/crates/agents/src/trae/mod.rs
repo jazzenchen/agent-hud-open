@@ -46,7 +46,7 @@ static TRAE_CN_DISCOVERY: Discovery = Discovery {
 pub static TRAE: Agent = Agent {
     id: "trae",
     name: "TRAE",
-    sessions: false,
+    sessions: None,
     hooks: Some(&hooks::TRAE),
     observer: None,
     channel: None,
@@ -62,7 +62,7 @@ pub static TRAE: Agent = Agent {
 pub static TRAE_CN: Agent = Agent {
     id: "trae-cn",
     name: "TRAE CN",
-    sessions: false,
+    sessions: None,
     hooks: Some(&hooks::TRAE_CN),
     observer: None,
     channel: None,

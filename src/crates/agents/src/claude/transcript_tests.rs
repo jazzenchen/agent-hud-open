@@ -1,4 +1,5 @@
 use super::*;
+use crate::sessions::{Link, There};
 use crate::{transcript::metering, LiveLog, Log};
 use std::{fs, path::Path};
 
@@ -388,13 +389,14 @@ fn the_desktop_index_names_the_session_that_started_another() {
     let mut index = ClaudeDesktopIndex::default();
     index.set_bases(vec![base]);
     assert!(index.refresh(&[]));
-    assert_eq!(
-        index.started_by.get(started.1).map(String::as_str),
-        Some(starter.1)
-    );
-    assert_eq!(index.started_by.get(orphan.1), None);
-    assert_eq!(index.started_by.get(aside.1), None);
-    assert_eq!(index.started_by.get(starter.1), None);
+    let above = |id: &str| {
+        let above = index.list.named[id].above.as_ref()?;
+        Some((above.id.as_str(), above.link))
+    };
+    assert_eq!(above(started.1), Some((starter.1, Link::Started)));
+    assert_eq!(above(aside.1), Some((starter.1, Link::SideChat)));
+    assert_eq!(above(orphan.1), None);
+    assert_eq!(above(starter.1), None);
 }
 
 #[test]
@@ -475,7 +477,11 @@ fn project_child_metadata_distinguishes_standalone_invalid_archived_and_cowork_t
         Some(&ClaudeDesktopProjectWorker::Unknown)
     );
     assert!(!index.project_workers.contains_key(archived));
-    assert!(index.archived.contains(archived));
+    assert_eq!(
+        index.list.named[archived].there,
+        There::Archived(None),
+        "an archived tab, with no time"
+    );
     assert!(!index.project_workers.contains_key(cowork));
 }
 

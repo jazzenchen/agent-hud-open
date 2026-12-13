@@ -106,7 +106,7 @@ impl AgentHudCore {
         if !self.claude_projects_supported {
             return row;
         }
-        overlay_worker(&self.claude_desktop.index, &mut row, None);
+        overlay_worker(&self.own_lists.claude, &mut row, None);
         if row["desktopProject"].is_object() {
             row["title"] = json!(tr!("Project conversation"));
             row["state"] = json!("unverified");
@@ -115,7 +115,7 @@ impl AgentHudCore {
     }
 
     pub(crate) fn is_claude_project_worker(&self, log: &LogHead) -> bool {
-        self.claude_projects_supported && worker(&self.claude_desktop.index, log)
+        self.claude_projects_supported && worker(&self.own_lists.claude, log)
     }
 
     /// One conversation row per exact Project/thread pair, including offline
@@ -130,7 +130,7 @@ impl AgentHudCore {
             .into_iter()
             .filter(|log| self.is_claude_project_worker(log))
         {
-            let Some((project, thread)) = origin(&self.claude_desktop.index, log) else {
+            let Some((project, thread)) = origin(&self.own_lists.claude, log) else {
                 let mut row = unavailable(log);
                 row["desktopProject"]["localWorkerCount"] = json!(1);
                 let mut local = Local::default();
@@ -195,7 +195,7 @@ impl AgentHudCore {
             .listed_sessions()
             .into_iter()
             .filter(|log| {
-                if let Some((project, thread)) = origin(&self.claude_desktop.index, log) {
+                if let Some((project, thread)) = origin(&self.own_lists.claude, log) {
                     id(project, thread) == key
                 } else {
                     self.is_claude_project_worker(log)

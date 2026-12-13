@@ -15,6 +15,7 @@ mod session_limits;
 pub mod transcript;
 mod usage;
 
+use crate::sessions::{said, Action, Answer, Holder, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
@@ -46,10 +47,20 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("a rollout in `archived_sessions`; when is in `state_5.sqlite` alone, which is not read here"),
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("`parent_thread_id` of its first line"),
+    unnamed: None,
+    holder: Holder::Lock("`thread-writer-locks/<id>.lock`"),
+    archive: Action::Takes("its app-server: `thread/archive`, `thread/unarchive`"),
+    take: Action::Takes("Agent HUD's own Codex runs its turns"),
+};
+
 pub static AGENT: Agent = Agent {
     id: "codex",
     name: "Codex",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

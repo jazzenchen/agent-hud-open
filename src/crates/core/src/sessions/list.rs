@@ -133,22 +133,21 @@ impl AgentHudCore {
                     )
                     .is_some_and(|at| at >= now - days * 86_400_000)
         };
-        let scoped =
-            super::families::listed(&self.claude_desktop.index, &ids, &logs, window, |log| {
-                // Internal Project executors remain available by id and for usage,
-                // but their original conversation is the root list entry.
-                (!roots || parent.is_some() || !self.is_claude_project_worker(log))
-                    && if let Some(parent) = parent {
-                        log.live.parent_id.as_deref() == Some(parent)
-                    } else {
-                        !roots
-                            || log
-                                .live
-                                .parent_id
-                                .as_deref()
-                                .is_none_or(|id| !ids.contains(&(log.source.as_str(), id)))
-                    }
-            });
+        let scoped = super::families::listed(&self.own_lists, &ids, &logs, window, |log| {
+            // Internal Project executors remain available by id and for usage,
+            // but their original conversation is the root list entry.
+            (!roots || parent.is_some() || !self.is_claude_project_worker(log))
+                && if let Some(parent) = parent {
+                    log.live.parent_id.as_deref() == Some(parent)
+                } else {
+                    !roots
+                        || log
+                            .live
+                            .parent_id
+                            .as_deref()
+                            .is_none_or(|id| !ids.contains(&(log.source.as_str(), id)))
+                }
+        });
         let mut extras = if parent.is_none() && self.hook_events.revision() != 0 {
             let existing = self.known_sessions();
             self.hook_events
@@ -235,26 +234,7 @@ impl AgentHudCore {
                         .as_ref()
                         .is_none_or(|wanted| project_of(log.cwd.as_deref()) == *wanted)
                     && in_project(&Value::Null, log.cwd.as_deref())
-                    && (search.matches_any([
-                        Some(log.id.as_str()),
-                        Some(log.source.as_str()),
-                        agent_hud_agents::by_id(&log.source).map(|agent| agent.name),
-                        // The client as the list names it: "Codex Desktop".
-                        crate::naming::clients::client_name(&log.source, log.client.as_deref())
-                            .as_deref(),
-                        Some(log.title.as_str()),
-                        Some(log.model.as_str()),
-                        log.cwd.as_deref(),
-                        self.usage_projection
-                            .as_ref()
-                            .and_then(|p| p.titles.get(&log.id))
-                            .map(String::as_str),
-                    ])
-                        // The model as people read it: "Opus 4.5".
-                        || (!log.model.is_empty()
-                            && search.matches(&crate::naming::model_names::consumer_name(
-                                &format!("{}-model:{}", log.source, log.model),
-                            ))))
+                    && self.session_matches(&search, log)
             })
             .collect::<Vec<_>>();
         // Keep the complete history as cheap heads; serialize only this page.

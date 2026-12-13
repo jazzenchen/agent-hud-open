@@ -36,6 +36,11 @@ impl Provider {
             Self::OpenCode => "opencode",
         }
     }
+    /// What its agent says of its sessions and takes on them; None where its
+    /// sessions are not read.
+    pub fn sessions(self) -> Option<&'static agent_hud_agents::Sessions> {
+        agent_hud_agents::by_id(self.as_str())?.sessions
+    }
     pub fn parse(raw: &str) -> Option<Self> {
         match raw.trim() {
             "claude" => Some(Self::Claude),

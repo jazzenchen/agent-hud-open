@@ -24,6 +24,7 @@ pub mod transcript;
 mod usage;
 mod usage_record;
 
+use crate::sessions::{said, Action, Answer, Holder, Sessions, There};
 use crate::Discovery;
 use crate::{Agent, Replies};
 use crate::{Location, Source};
@@ -66,10 +67,33 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+/// A session the desktop app's list does not name: one of the command line's
+/// is listed, one that ran in the app cannot be told.
+fn unnamed(client: Option<&str>) -> There {
+    match client {
+        Some("claude-desktop" | "claude-desktop-3p" | "local-agent") => There::CannotTell,
+        _ => There::Listed,
+    }
+}
+
+/// Claude Code archives nothing; its desktop app does, in its own list, and a
+/// session its log says ran there that the list leaves out cannot be told: the
+/// app takes a deleted session's log away as a rule, and about 300 such logs
+/// stood on one Mac, most from one month (2026-12-13).
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::List("the desktop app's `local_*.json`: `isArchived`, `archiveSetAtMs`"),
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("a sub-agent's lines name its session; the desktop app's `spawnedFrom` one it started, or a side chat"),
+    unnamed: Some(unnamed),
+    holder: Holder::Registry("`sessions/<pid>.json`, one for each running process"),
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: Action::Takes("a background job of Claude Code's own"),
+};
+
 pub static AGENT: Agent = Agent {
     id: "claude",
     name: "Claude Code",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

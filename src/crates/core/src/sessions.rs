@@ -7,7 +7,7 @@ use std::hash::{Hash, Hasher};
 mod detail;
 mod families;
 mod list;
-mod search;
+pub(crate) mod search;
 
 /// A log as the session list shows it, before its head is written. The
 /// session view needs core's projects and demo, so it lives in core.
@@ -90,7 +90,8 @@ impl AgentHudCore {
         let mut unlisted = selected
             .iter()
             .filter(|log| {
-                (log.live.parent_id.is_some() && (log.gone || log.archived || log.live.is_internal))
+                (log.live.parent_id.is_some()
+                    && (log.live.is_internal || !projection.directory.lists(log)))
                     || projection.earlier.contains_key(&log.path)
             })
             .map(|log| (log.path.as_path(), log.usage.total(), log.list_cost))

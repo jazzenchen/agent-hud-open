@@ -1,5 +1,6 @@
 //! A log's persisted presentation head: what the session list shows of it without reading the log.
 use crate::{database::metering, LiveLog, Log, TimelineBucket, Usage};
+use agent_hud_agents::sessions::There;
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -63,8 +64,14 @@ pub(crate) struct LogHead {
     /// Missing source files retain their counted usage, but leave the session list.
     #[serde(default)]
     pub gone: bool,
+    /// What the log itself says of whether its client still lists it
+    /// (`Log::there`); the client's own list may say more (`directory`).
     #[serde(default)]
     pub archived: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deleted: bool,
     #[serde(default)]
     pub meter_target_at: Option<i64>,
     #[serde(default)]
@@ -126,6 +133,8 @@ impl LogHead {
             decoded_complete: log.decoded_complete,
             gone: false,
             archived: log.archived,
+            archived_at: log.archived_at,
+            deleted: log.deleted,
             meter_target_at: log.meter_target_at,
             buckets: log.buckets.clone(),
             list_cost: None,
@@ -139,6 +148,10 @@ impl LogHead {
         };
         head.prepare();
         head
+    }
+
+    pub fn there(&self) -> There {
+        There::kept(self.archived, self.archived_at, self.deleted)
     }
 
     pub fn decode(payload: &str) -> Result<Self, serde_json::Error> {

@@ -2,6 +2,7 @@
 //! keep it: its calls, their usage, and the model the task names.
 use super::transcript::{count, open, routed, side_json, text, time};
 use crate::naming::session_title::from_prompt;
+use crate::sessions::There;
 use crate::transcript::records::Record;
 use crate::Usage;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -204,7 +205,7 @@ pub(super) fn task(path: &Path, source: &str) -> Option<Vec<Record>> {
                 at: request.at,
                 usage: task_usage(source, &request),
                 parent: parent.clone(),
-                archived: Some(false),
+                there: Some(There::Listed),
                 updated: None,
                 duration_ms: None,
             })

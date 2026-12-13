@@ -10,6 +10,8 @@ const LOCAL_QUERIES: &[&str] = &[
     "statistics",
     "session_detail",
     "sessions",
+    "session_directory",
+    "session_entry",
     "usage_buckets",
     "quota_history",
     "plan_value",

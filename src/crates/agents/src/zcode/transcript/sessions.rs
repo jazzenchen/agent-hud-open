@@ -1,6 +1,7 @@
 //! Every session in ZCode's database, with what the desktop app's task list
 //! says of its task: the name the user gave it, and whether they archived or
 //! deleted it.
+use crate::sessions::There;
 use crate::transcript::{sql_column, sql_columns, sql_tables, sql_text, sql_time};
 use rusqlite::{Connection, OpenFlags};
 use std::{collections::HashMap, path::Path, time::Duration};
@@ -20,7 +21,7 @@ pub(super) struct Session {
     pub(super) title: Option<String>,
     pub(super) cwd: Option<String>,
     pub(super) parent: Option<String>,
-    pub(super) archived: bool,
+    pub(super) there: There,
     pub(super) at: Option<i64>,
     /// Something was said in it.
     pub(super) said: bool,
@@ -33,7 +34,8 @@ pub(super) struct Session {
 pub(super) struct Task {
     title: Option<String>,
     renamed: bool,
-    hidden: bool,
+    archived: bool,
+    deleted: bool,
 }
 
 /// Every session in the database, by its own id, with what the desktop app
@@ -103,9 +105,14 @@ pub(super) fn sessions(
             .into_iter()
             .flatten()
             .max();
-        let archived = sql_time(row, 9, false).is_some()
-            || sql_time(row, 10, false).is_some()
-            || task.is_some_and(|task| task.hidden);
+        let archived_at = sql_time(row, 9, false);
+        let there = if sql_time(row, 10, false).is_some() || task.is_some_and(|task| task.deleted) {
+            There::Deleted
+        } else if archived_at.is_some() || task.is_some_and(|task| task.archived) {
+            There::Archived(archived_at)
+        } else {
+            There::Listed
+        };
         let said = row.get::<_, Option<i64>>(11)?.unwrap_or(0) != 0;
         sessions.insert(
             id,
@@ -113,7 +120,7 @@ pub(super) fn sessions(
                 title,
                 cwd: sql_text(row, 3).or_else(|| sql_text(row, 4)),
                 parent,
-                archived,
+                there,
                 at,
                 said,
                 unsure: false,
@@ -187,7 +194,8 @@ fn read_tasks(path: &Path) -> rusqlite::Result<HashMap<String, Task>> {
             task.title = title;
             task.renamed |= renamed;
         }
-        task.hidden |= flag(row, 3) || flag(row, 4) || flag(row, 5);
+        task.archived |= flag(row, 3);
+        task.deleted |= flag(row, 4) || flag(row, 5);
     }
     Ok(tasks)
 }

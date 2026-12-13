@@ -154,8 +154,8 @@ impl AgentHudCore {
                 log.live.parent_id = record.parent.clone();
                 log.live.is_subagent = true;
             }
-            if let Some(archived) = record.archived {
-                log.archived = archived;
+            if let Some(there) = record.there {
+                log.set_there(there);
             }
             log.naming.name(0, record.title.as_deref());
             if let Some(fallback) = record.title_fallback {

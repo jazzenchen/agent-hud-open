@@ -16,7 +16,7 @@ static DISCOVERY: Discovery = Discovery {
 pub static AGENT: Agent = Agent {
     id: "ark",
     name: "Volcengine Ark",
-    sessions: false,
+    sessions: None,
     hooks: None,
     observer: None,
     channel: None,
