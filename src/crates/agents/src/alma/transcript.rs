@@ -9,6 +9,7 @@
 //! A pass reads the calls after the last one read, each carrying its
 //! conversation's name, folder, parent and last change. A conversation with no
 //! call yet has no tokens and no row here; it appears with its first call.
+use crate::sessions::There;
 use crate::transcript::{
     metering, sql_column, sql_columns, sql_count, sql_model, sql_tables, sql_text,
 };
@@ -121,8 +122,8 @@ pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
             at,
             usage,
             parent: sql_text(row, 12).map(|parent| format!("alma:{parent}")),
-            archived: match row.get_ref(14)? {
-                ValueRef::Integer(flag) => Some(flag != 0),
+            there: match row.get_ref(14)? {
+                ValueRef::Integer(flag) => Some(There::archived_if(flag != 0)),
                 _ => None,
             },
             updated: sql_text(row, 13).and_then(|date| metering::date_ms(&date)),
@@ -182,7 +183,7 @@ mod tests {
         assert_eq!(call.usage.reasoning, 38);
         assert_eq!(call.usage.total(), 63704);
         assert_eq!(call.updated, Some(1_796_784_673_368));
-        assert_eq!(call.archived, Some(false));
+        assert_eq!(call.there, Some(There::Listed));
         assert!(call.parent.is_none());
     }
 
@@ -190,7 +191,7 @@ mod tests {
     fn a_trashed_conversation_is_archived_and_keeps_its_parent() {
         let page = read(&database(), &Value::Null).unwrap();
         let call = by_key(&page, "alma:t3:m3");
-        assert_eq!(call.archived, Some(true));
+        assert_eq!(call.there, Some(There::Archived(None)));
         assert_eq!(call.parent.as_deref(), Some("alma:t1"));
         assert_eq!(call.title.as_deref(), Some("Old notes"));
         assert_eq!(call.model, "openai:gpt-6");

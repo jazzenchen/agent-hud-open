@@ -6,6 +6,7 @@
 pub mod brand;
 pub mod transcript;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::{Agent, Discovery, Location, PerOs, Source, Support};
 
 static SOURCES: [Source; 1] = [Source {
@@ -20,10 +21,23 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("its conversation's row in `thread_trash`, Alma's trash"),
+    deleted: Answer::CannotTell(
+        "what Alma keeps of a conversation emptied from its trash: not tried",
+    ),
+    parent: Answer::Log("its row in `chat_threads`: `parent_thread_id`"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::ARCHIVED_IN_ITS_APP,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "alma",
     name: "Alma",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: None,
     channel: None,

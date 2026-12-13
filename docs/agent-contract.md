@@ -223,7 +223,7 @@ asked, now or later, and `cannot` where `along` is `no`.
 | `cannot` | Why its agent does not archive it |
 | --- | --- |
 | `noArchive` | This program keeps no archive of its sessions: Claude Code's command line, Copilot CLI, Pi, Cline, CodeBuddy, Grok CLI, Devin CLI |
-| `appOnly` | Its app archives, and offers other programs no documented way: Cursor, Qoder, WorkBuddy, ZCode |
+| `appOnly` | Its app archives, and offers other programs no documented way: Alma, Cursor, Qoder, WorkBuddy, ZCode |
 | `needsKey` | It asks other programs for an API key: Factory Droid, Hermes |
 | `notYet` | Agent HUD does not do it for it yet. An agent is offered only after a try on a real session, and Goose, OpenClaw and OpenCode had none; nor had Antigravity's command line and IDE |
 | `needsUpdate` | The copy here is from before it had a way in |
