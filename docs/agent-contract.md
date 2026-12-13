@@ -209,6 +209,7 @@ asked, now or later, and `cannot` where `along` is `no`.
 | `codexServer` | A `codex app-server` started for it, and ended |
 | `harnessPlugin` | Agent HUD's plugin in DeepSeek Harness |
 | `kimiServer` | The local server of the Kimi Code that runs |
+| `kimiWeb` | A `kimi web --port 0 --json` started for it, as no Kimi Code runs, and ended |
 | `languageServer` | The local language server of the Antigravity app that runs |
 | `qwenServer` | A `qwen serve` started in the session's folder for it, and ended |
 

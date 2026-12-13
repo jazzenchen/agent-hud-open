@@ -40,6 +40,23 @@ fn a_registered_server_is_found_by_its_guide_and_the_desktop_app_first() {
     assert!(!format!("{found:?}").contains(stand_in::TOKEN));
 }
 
+/// `kimi web --json` prints where it is once it is ready.
+#[test]
+fn a_started_server_is_reached_where_it_says_and_only_on_this_computer() {
+    let ready = |origin: &str, token: &str| {
+        let line = json!({"origin":origin,"ws_url":"ws://x","token":token,
+            "kimi_agent_protocol_version":"1.0.0"});
+        Server::started(&line.to_string(), WAIT)
+    };
+    let server = ready("http://127.0.0.1:54123", "k").unwrap();
+    assert_eq!(server.origin(), "http://127.0.0.1:54123");
+    assert!(!format!("{server:?}").contains("\"k\""));
+    assert!(ready("http://192.168.1.2:54123", "k").is_none());
+    assert!(ready("http://127.0.0.1:54123@kimi.example", "k").is_none());
+    assert!(ready("http://127.0.0.1:54123", "").is_none());
+    assert!(Server::started("Kimi Code is ready", WAIT).is_none());
+}
+
 #[test]
 fn only_loopback_servers_whose_process_runs_are_registered() {
     let file = |host: &str, pid: u32| {

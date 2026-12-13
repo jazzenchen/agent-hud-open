@@ -1,5 +1,6 @@
 //! What the drivers are asked about and what they answer, the same for every
 //! agent.
+use super::super::process::Silent;
 use super::*;
 pub use agent_hud_agents::sessions::Cannot;
 
@@ -149,6 +150,8 @@ pub enum WayIn {
     KimiServer,
     /// The local language server of the Antigravity app that runs here.
     LanguageServer,
+    /// A `kimi web` Agent HUD starts for it, as none runs, and ends.
+    KimiWeb,
     /// A `qwen serve` Agent HUD starts for it, and ends.
     QwenServer,
 }
@@ -182,6 +185,19 @@ impl Came {
 
     const fn later(why: Why) -> Self {
         Self::Later { why, said: None }
+    }
+    /// `program` was started to be asked and did not get so far (`silent`):
+    /// one from before `since` had no way in, and whatever stopped another
+    /// would stop it again. One that was only slow is asked again.
+    pub(in crate::delivery) fn not_started(program: &Path, since: &str, silent: Silent) -> Self {
+        use crate::installs::{older, version};
+        match silent {
+            Silent::Late => Self::NO_ANSWER,
+            Silent::Ended if version(program).is_some_and(|here| older(&here, since)) => {
+                Self::cannot(Cannot::NeedsUpdate)
+            }
+            Silent::Ended => Self::REFUSED,
+        }
     }
     /// It was asked, and has no way in as it stands: the code is the reason.
     pub(in crate::delivery) fn cannot(why: Cannot) -> Self {

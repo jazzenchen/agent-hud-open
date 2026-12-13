@@ -9,7 +9,7 @@
 //! whatever the daemon would do.
 use super::super::{
     driver::{Along, Came, Cannot, SessionRef, WayIn},
-    starts::{read_json, StartConfig},
+    starts::{read_json, Finds, StartConfig},
 };
 use super::daemon::Daemon;
 use agent_hud_agents::qwen::running::{self, Running};
@@ -23,21 +23,16 @@ use std::{
 /// editors' alike: they share one home.
 pub(in crate::delivery) struct SessionDriver {
     config: StartConfig,
-    /// Looks for its command line, which tests name themselves.
-    finds: fn(&StartConfig) -> Option<PathBuf>,
+    finds: Finds,
 }
 
 impl SessionDriver {
-    pub fn new(config: StartConfig) -> Self {
-        Self::with(config, |config| config.program("qwen"))
-    }
-
-    pub(super) fn with(config: StartConfig, finds: fn(&StartConfig) -> Option<PathBuf>) -> Self {
+    pub fn new(config: StartConfig, finds: Finds) -> Self {
         Self { config, finds }
     }
 
     fn program(&self) -> Option<PathBuf> {
-        (self.finds)(&self.config)
+        (self.finds)(&self.config, "qwen")
     }
 
     /// Whether a Qwen Code that runs has `session` open.

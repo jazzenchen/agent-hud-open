@@ -260,7 +260,7 @@ until its own list or the session's log says the same, for at most five minutes.
   | --- | --- |
   | Codex | A short-lived app-server, one for all the threads: `thread/archive`, `thread/unarchive` |
   | DeepSeek Harness | Agent HUD's plugin: `archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7 |
-  | Kimi Code | Its KAP server: `:archive`, `:restore` |
+  | Kimi Code | Its KAP server: `:archive`, `:restore`. Where no Kimi Code runs, one started for it (2.7 and later) |
   | Claude desktop app | Agent HUD's plugin in another session open there (`docs/agent-messages.md`, Claude Code). Only for the sessions the app lists |
   | Antigravity | Its app's language server, while the app runs: `ConversationService/UpdateConversation`, after `GetConversation`. Only for the app's own conversations |
   | Qwen Code (0.20 and later) | A `qwen serve` started for it in the session's folder: `POST /sessions/archive`, `/sessions/unarchive` |

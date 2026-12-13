@@ -12,6 +12,15 @@ use std::{
 /// How long it has to end by itself, once told to.
 const ENDS_WITHIN: Duration = Duration::from_secs(5);
 
+/// Why an errand's program did not say what it was listened for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::delivery) enum Silent {
+    /// It ended by itself.
+    Ended,
+    /// It still ran when the time was up.
+    Late,
+}
+
 pub(in crate::delivery) struct Errand {
     child: Child,
     /// Ends its descendants with it, where the host can.
@@ -62,19 +71,24 @@ impl Errand {
         Ok(errand)
     }
 
-    /// The first thing it prints that `read` makes something of; None once
-    /// it ended, or `within` has passed.
-    pub fn says<T>(&self, within: Duration, read: impl Fn(&str) -> Option<T>) -> Option<T> {
+    /// The first thing it prints that `read` makes something of, `within`
+    /// this time.
+    pub fn says<T>(
+        &self,
+        within: Duration,
+        read: impl Fn(&str) -> Option<T>,
+    ) -> std::result::Result<T, Silent> {
         let deadline = Instant::now() + within;
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             match self.lines.recv_timeout(left) {
                 Ok(line) => {
                     if let Some(said) = read(&line) {
-                        return Some(said);
+                        return Ok(said);
                     }
                 }
-                Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return None,
+                Err(RecvTimeoutError::Timeout) => return Err(Silent::Late),
+                Err(RecvTimeoutError::Disconnected) => return Err(Silent::Ended),
             }
         }
     }
@@ -151,7 +165,8 @@ mod tests {
         // One that ended by itself says nothing more, at once.
         let ended = errand("ends");
         let began = Instant::now();
-        assert_eq!(ended.says(Duration::from_secs(30), |_| None::<()>), None);
+        let said = ended.says(Duration::from_secs(30), |_| None::<()>);
+        assert_eq!(said, Err(Silent::Ended));
         assert!(began.elapsed() < Duration::from_secs(20));
     }
 }

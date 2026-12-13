@@ -51,7 +51,7 @@ static SESSIONS: Sessions = Sessions {
     unnamed: None,
     look: None,
     holder: said::HOLDER_NOT_FOUND,
-    archive: Action::Takes("its KAP server, while it runs: `:archive`, `:restore`"),
+    archive: Action::Takes("its KAP server, or one started for it: `:archive`, `:restore`"),
     take: said::NOT_TAKEN_OVER,
 };
 

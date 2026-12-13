@@ -199,7 +199,9 @@ fn nothing_is_started_for_a_session_that_is_open_or_whose_folder_is_gone() {
     fs::create_dir_all(&registry).unwrap();
     fs::create_dir_all(&chats).unwrap();
     // No such program: it fails the test where it is started all the same.
-    let driver = SessionDriver::with(config.clone(), |_| Some(std::env::temp_dir().join("none")));
+    let driver = SessionDriver::new(config.clone(), |_, _| {
+        Some(std::env::temp_dir().join("none"))
+    });
     let open = session(A, &fixture.root);
     let gone = session(B, &fixture.root.join("gone"));
     assert_eq!(driver.along_session(&open), Along::Yes);
@@ -222,7 +224,7 @@ fn nothing_is_started_for_a_session_that_is_open_or_whose_folder_is_gone() {
     let beside = json!({"pid":pid,"session_id":A,"started_at":now as f64 / 1000.0});
     fs::write(chats.join(format!("{A}.runtime.json")), beside.to_string()).unwrap();
     assert_eq!(driver.along_session(&open), Along::WhenFree);
-    let none = SessionDriver::with(config, |_| None);
+    let none = SessionDriver::new(config, |_, _| None);
     assert_eq!(none.along(), Along::No(Cannot::NotInstalled));
     assert_eq!(none.along_session(&open), Along::No(Cannot::NotInstalled));
 }
@@ -234,7 +236,7 @@ fn nothing_is_started_for_a_session_that_is_open_or_whose_folder_is_gone() {
 fn the_real_one_archives_and_restores() {
     let fixture = StartFixture::new();
     let (config, home) = config(&fixture);
-    let driver = SessionDriver::with(config, |_| {
+    let driver = SessionDriver::new(config, |_, _| {
         let named = std::env::var_os("AGENT_HUD_TEST_QWEN").map(PathBuf::from);
         named.or_else(|| {
             let env = std::env::vars().collect();

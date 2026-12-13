@@ -20,7 +20,7 @@ mod children;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod children;
-pub(super) use errand::Errand;
+pub(super) use errand::{Errand, Silent};
 pub(super) use stdio::StdioServer;
 
 #[derive(Clone, Debug)]

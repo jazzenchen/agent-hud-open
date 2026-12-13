@@ -126,7 +126,7 @@ impl SessionDrivers {
             ),
             (
                 agents::qwen::AGENT.id,
-                Box::new(qwen::SessionDriver::new(config.clone())),
+                Box::new(qwen::SessionDriver::new(config.clone(), starts.finds())),
             ),
         ];
         if let Some(channel) = clients.deepseek.clone() {
@@ -134,7 +134,7 @@ impl SessionDrivers {
             drivers.push((agents::deepseek::AGENT.id, Box::new(driver)));
         }
         if let Some(server) = clients.kap.clone() {
-            let driver = kap::SessionDriver::new(server);
+            let driver = kap::SessionDriver::new(server, config.clone(), starts.finds());
             drivers.push((agents::kimi::AGENT.id, Box::new(driver)));
         }
         Self {

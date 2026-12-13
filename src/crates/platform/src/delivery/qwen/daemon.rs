@@ -25,6 +25,8 @@ use std::{
 /// How long it has to listen, and then to do what it is asked.
 const LISTENS_WITHIN: Duration = Duration::from_secs(20);
 const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
+/// The first version whose daemon archives.
+const SINCE: &str = "0.20.0";
 /// The most sessions it takes at once.
 const TOGETHER: usize = 100;
 
@@ -69,7 +71,7 @@ impl Daemon {
         let errand = Errand::start(&serve(config, program, folder, &key));
         let errand = errand.map_err(|_| Came::NO_ANSWER)?;
         let origin = errand.says(LISTENS_WITHIN, listens_at);
-        let origin = origin.ok_or(Came::NO_ANSWER)?;
+        let origin = origin.map_err(|silent| Came::not_started(program, SINCE, silent))?;
         Self::over(origin, key, Some(errand))
     }
 
