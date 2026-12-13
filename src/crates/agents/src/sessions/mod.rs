@@ -10,6 +10,7 @@
 mod own;
 
 pub use own::{Above, Entry, Link, Named, OwnList, OwnLists};
+use serde::Serialize;
 
 /// Whether a session is there, as its agent says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -82,49 +83,89 @@ pub enum Holder {
     CannotTell(&'static str),
 }
 
+/// Why an agent does not archive a session for Agent HUD, as a code the
+/// windows word (docs/agent-contract.md, "Acting on a session").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Cannot {
+    /// This program keeps no archive of its sessions: a command line whose
+    /// agent may have an app that does.
+    NoArchive,
+    /// Its app archives, and offers other programs no way to.
+    AppOnly,
+    /// It asks other programs for an API key, which the person would have to
+    /// give.
+    NeedsKey,
+    /// Agent HUD does not do it for this agent yet: its way in was not tried
+    /// on a real session.
+    NotYet,
+    /// The copy on this computer is from before it had a way in.
+    NeedsUpdate,
+    /// The command line Agent HUD would ask is not on this computer.
+    NotInstalled,
+    /// The agent is asked from the session's folder, which is gone.
+    FolderGone,
+    /// The person turned Agent HUD's way to this agent off.
+    TurnedOff,
+}
+
 /// Whether an agent takes an action on one of its sessions from Agent HUD.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     /// It does: through what.
     Takes(&'static str),
     /// It does, for the sessions its own list names (`Answer::List`) alone:
-    /// through what. They are those of `client`, one of its clients.
+    /// through what. They are those of `client`, one of its clients; the
+    /// others have no such thing (`Cannot::NoArchive`).
     Listed {
         client: &'static str,
         through: &'static str,
     },
-    /// It does not, or no way in was found: which.
-    No(&'static str),
+    /// It does, for the sessions of `client` alone, one of its clients:
+    /// through what. `others`: why not for the rest.
+    Client {
+        client: &'static str,
+        through: &'static str,
+        others: Cannot,
+    },
+    /// It does not, or no way in was found: why, and what is known of it.
+    No(Cannot, &'static str),
 }
 
 impl Action {
     /// Whether it takes it for any session at all.
     pub fn takes(self) -> bool {
-        !matches!(self, Self::No(_))
+        !matches!(self, Self::No(..))
     }
-    /// Whether it takes it for one session, which its agent's own list names
-    /// (`listed`) or not.
-    pub fn takes_one(self, listed: bool) -> bool {
+    /// Why it does not take it for one session, which its agent's own list
+    /// names (`listed`) or not, and which is `client`'s
+    /// (`crate::split::of_log`); None where it does.
+    pub fn cannot(self, listed: bool, client: &str) -> Option<Cannot> {
         match self {
-            Self::Takes(_) => true,
-            Self::Listed { .. } => listed,
-            Self::No(_) => false,
+            Self::Takes(_) => None,
+            Self::Listed { .. } => (!listed).then_some(Cannot::NoArchive),
+            Self::Client {
+                client: own,
+                others,
+                ..
+            } => (own != client).then_some(others),
+            Self::No(why, _) => Some(why),
+        }
+    }
+    /// The same for the sessions of `client`, whichever they are.
+    pub fn cannot_of(self, client: &str) -> Option<Cannot> {
+        match self {
+            Self::Listed { client: own, .. } => self.cannot(own == client, client),
+            _ => self.cannot(false, client),
         }
     }
     /// The client of `agent`'s that does it, by the name people know it by.
     pub fn done_by(self, agent: &'static crate::Agent) -> &'static str {
         match self {
-            Self::Listed { client, .. } => {
+            Self::Listed { client, .. } | Self::Client { client, .. } => {
                 crate::split::split_off(client).map_or(agent.name, |client| client.name)
             }
             _ => agent.name,
-        }
-    }
-    /// Whether it takes it for the sessions of `client`.
-    pub fn takes_of(self, client: &str) -> bool {
-        match self {
-            Self::Listed { client: own, .. } => own == client,
-            _ => self.takes(),
         }
     }
 }
@@ -169,7 +210,7 @@ pub struct Sessions {
 
 /// The reasons that are the same for many agents.
 pub(crate) mod said {
-    use super::{Action, Answer, Holder};
+    use super::{Action, Answer, Cannot, Holder};
 
     /// A database the sessions are rows of: one deleted leaves no row.
     pub const DELETED_WITH_ITS_ROW: Answer =
@@ -184,8 +225,18 @@ pub(crate) mod said {
         Answer::CannotTell("its sessions' parents: none is named in what is read");
     pub const HOLDER_NOT_FOUND: Holder =
         Holder::CannotTell("nothing found says which program has a session open");
-    pub const NO_WAY_TO_ARCHIVE: Action = Action::No("no way in was found");
-    pub const NOT_TAKEN_OVER: Action = Action::No("Agent HUD does not take its sessions over");
+    pub const KEEPS_NO_ARCHIVE: Action =
+        Action::No(Cannot::NoArchive, "it keeps no archive of these sessions");
+    pub const ARCHIVED_IN_ITS_APP: Action = Action::No(
+        Cannot::AppOnly,
+        "its app does it, and no documented way for another program was found",
+    );
+    pub const ASKS_FOR_A_KEY: Action = Action::No(
+        Cannot::NeedsKey,
+        "its local server does it, for who has an API key of its own",
+    );
+    pub const NOT_TAKEN_OVER: Action =
+        Action::No(Cannot::NotYet, "Agent HUD does not take its sessions over");
 }
 
 #[cfg(test)]

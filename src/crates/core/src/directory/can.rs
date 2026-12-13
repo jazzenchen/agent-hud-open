@@ -6,6 +6,7 @@ use agent_hud_agents::{
     claude::processes::ClaudeProcesses,
     naming::surfaces::{self, Surface},
     sessions::{Entry, Holder},
+    split,
 };
 use serde_json::{json, Value};
 
@@ -50,7 +51,12 @@ impl AgentHudCore {
     /// Agent HUD: `archive`, by its `agent` too or `here` alone; `restore`;
     /// `take` it over.
     pub(crate) fn may(&self, head: &LogHead, state: State) -> Value {
-        can(&head.source, state, self.entry(head).is_some())
+        can(
+            &head.source,
+            state,
+            self.entry(head).is_some(),
+            client(head),
+        )
     }
 
     /// The entry its agent's own list has of `head`'s session.
@@ -63,6 +69,7 @@ impl AgentHudCore {
         json!({
             "source": head.source,
             "id": head.id,
+            "client": client(head),
             "listedAs": self.entry(head).map(|entry| &entry.id),
             "folder": head.cwd,
             "below": self.own_lists.below(&head.source, &head.id),
@@ -109,11 +116,17 @@ impl AgentHudCore {
     }
 }
 
+/// The client `head`'s session is of, one of its agent's (`split`).
+fn client(head: &LogHead) -> &str {
+    split::of_log(&head.source, head.client.as_deref())
+}
+
 /// What may be done with a main session of `source` that stands so, which its
-/// agent's own list names (`listed`) or not.
-pub(super) fn can(source: &str, state: State, listed: bool) -> Value {
+/// agent's own list names (`listed`) or not, and which is `client`'s.
+pub(super) fn can(source: &str, state: State, listed: bool, client: &str) -> Value {
     let sessions = agent_hud_agents::by_id(source).and_then(|agent| agent.sessions);
-    let archives = sessions.is_some_and(|sessions| sessions.archive.takes_one(listed));
+    let archives =
+        sessions.is_some_and(|sessions| sessions.archive.cannot(listed, client).is_none());
     let takes = sessions.is_some_and(|sessions| sessions.take.takes());
     let there = matches!(state, State::Listed | State::Unlisted);
     json!({

@@ -69,7 +69,9 @@ pub use codex::{
     NativeCodexTransport, QueueRoute,
 };
 pub use deepseek::DeepSeekChannel;
-pub use driver::{Along, Came, Hold, Holder, SessionDrivers, SessionRef, Takeover, Why as NotNow};
+pub use driver::{
+    Along, Came, Cannot, Hold, Holder, SessionDrivers, SessionRef, Takeover, WayIn, Why as NotNow,
+};
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;

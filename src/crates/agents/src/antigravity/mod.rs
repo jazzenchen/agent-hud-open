@@ -18,7 +18,7 @@ pub mod statusline;
 pub mod transcript;
 mod usage;
 
-use crate::sessions::{said, Action, Answer, Holder, Sessions};
+use crate::sessions::{said, Action, Answer, Cannot, Holder, Sessions};
 use crate::Discovery;
 use crate::{Agent, Carries, Channel, PerOs, Support};
 use crate::{Location, Source};
@@ -159,8 +159,14 @@ static SESSIONS: Sessions = Sessions {
     unnamed: None,
     look: None,
     holder: Holder::Lock("the app's presence lock on the conversation"),
-    archive: said::NO_WAY_TO_ARCHIVE,
-    take: Action::No("its agy reads none of the app's lock, so one taken could be written by both"),
+    archive: Action::No(
+        Cannot::NotYet,
+        "its `ConversationService` has `UpdateConversation`",
+    ),
+    take: Action::No(
+        Cannot::NotYet,
+        "its agy reads none of the app's lock, so one taken could be written by both",
+    ),
 };
 
 pub static AGENT: Agent = Agent {

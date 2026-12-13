@@ -396,20 +396,23 @@ fn archived_and_deleted_stand_apart_and_neither_is_listed() {
 #[test]
 fn what_can_be_done_follows_the_agents_own_word() {
     assert_eq!(
-        can("codex", State::Listed, false),
+        can("codex", State::Listed, false, "codex"),
         json!({"archive":"agent","restore":false,"take":true})
     );
-    assert_eq!(can("codex", State::Archived(None), false)["restore"], true);
     assert_eq!(
-        can("antigravity", State::Listed, false),
+        can("codex", State::Archived(None), false, "codex")["restore"],
+        true
+    );
+    assert_eq!(
+        can("antigravity", State::Listed, false, "antigravity"),
         json!({"archive":"here","restore":false,"take":false})
     );
     assert_eq!(
-        can("antigravity", State::Archived(None), false)["restore"],
+        can("antigravity", State::Archived(None), false, "antigravity")["restore"],
         false
     );
     assert_eq!(
-        can("zcode", State::Deleted, false),
+        can("zcode", State::Deleted, false, "zcode"),
         json!({"archive":null,"restore":false,"take":false})
     );
     let processes = agent_hud_agents::claude::processes::ClaudeProcesses::default();

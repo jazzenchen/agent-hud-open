@@ -1,7 +1,7 @@
 //! DeepSeek Harness's driver. Archiving a session in Harness and restoring it
 //! are left for Agent HUD's plugin in a running host, and waited for. Nothing
 //! found says who has one open.
-use super::super::driver::{Along, Came, SessionRef};
+use super::super::driver::{Along, Came, SessionRef, WayIn};
 use super::*;
 use crate::deepseek_plugin::{Archived, ARCHIVE_LIFETIME};
 
@@ -56,6 +56,9 @@ impl SessionDriver {
 }
 
 impl crate::delivery::driver::SessionDriver for SessionDriver {
+    fn way_in(&self) -> Option<WayIn> {
+        Some(WayIn::HarnessPlugin)
+    }
     /// With the plugin in Harness, once a host runs one new enough.
     fn along(&self) -> Along {
         if !self.0.prepared() {

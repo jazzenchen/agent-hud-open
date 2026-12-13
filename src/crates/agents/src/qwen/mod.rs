@@ -3,7 +3,7 @@ pub mod brand;
 mod hooks;
 pub mod transcript;
 
-use crate::sessions::{said, Answer, Sessions};
+use crate::sessions::{said, Action, Answer, Cannot, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
@@ -30,7 +30,7 @@ static SESSIONS: Sessions = Sessions {
     unnamed: None,
     look: None,
     holder: said::HOLDER_NOT_FOUND,
-    archive: said::NO_WAY_TO_ARCHIVE,
+    archive: Action::No(Cannot::NotYet, "its daemon has `POST /sessions/archive`"),
     take: said::NOT_TAKEN_OVER,
 };
 

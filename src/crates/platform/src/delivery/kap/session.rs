@@ -1,7 +1,7 @@
 //! Kimi Code's driver: archiving a session in Kimi and restoring it, through
 //! its KAP server. Both can be asked twice, so an answer that got lost is
 //! asked for again. Who has a session open is not looked at.
-use super::super::driver::{Along, Came, SessionRef};
+use super::super::driver::{Along, Came, Cannot, SessionRef, WayIn};
 use super::{KapDriver, KapOff};
 use crate::kap::{self, KapError};
 
@@ -32,11 +32,14 @@ impl SessionDriver {
 }
 
 impl crate::delivery::driver::SessionDriver for SessionDriver {
+    fn way_in(&self) -> Option<WayIn> {
+        Some(WayIn::KimiServer)
+    }
     fn along(&self) -> Along {
         match self.0.off() {
             None => Along::Yes,
             Some(KapOff::NotRunning) => Along::WhenRunning,
-            Some(KapOff::Route) => Along::No,
+            Some(KapOff::Route) => Along::No(Cannot::TurnedOff),
         }
     }
     fn archive(&self, sessions: &[SessionRef]) -> Vec<Came> {

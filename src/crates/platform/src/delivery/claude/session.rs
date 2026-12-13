@@ -20,7 +20,7 @@
 //! from any folder it trusts, and goes on in the same conversation file; so
 //! a session whose own folder is gone (a worktree removed since) is opened in
 //! the folder its conversation was started in (`job_folder`).
-use super::super::driver::{record, Along, Came, Hold, Holder, Ours, SessionRef, HELD};
+use super::super::driver::{record, Along, Came, Hold, Holder, Ours, SessionRef, WayIn, HELD};
 use super::super::process::ProcessRunner;
 use super::super::starts::{plan, read_json, started_jobs, StartConfig, CLAUDE_CLI_NEEDED};
 use super::*;
@@ -134,6 +134,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     /// The Claude app does it, for the person who uses it.
     fn asks_for_a_person(&self) -> bool {
         true
+    }
+    fn way_in(&self) -> Option<WayIn> {
+        Some(WayIn::ClaudeSession)
     }
     fn along(&self) -> Along {
         self.app_archives(&[])

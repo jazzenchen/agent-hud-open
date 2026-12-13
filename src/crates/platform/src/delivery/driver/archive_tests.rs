@@ -28,25 +28,41 @@ fn sessions<const N: usize>(ids: [&str; N]) -> [SessionRef; N] {
     ids.map(SessionRef::new)
 }
 
+/// What stands in the way of archiving in each client, as the windows word
+/// it; a client that is not here is asked.
 #[test]
-fn only_clients_with_a_documented_way_are_told() {
+fn a_client_that_is_not_told_says_why_in_a_code_of_its_own() {
     let fixture = StartFixture::new();
     let drivers = drivers(&fixture, &clients(&fixture));
-    for provider in [
-        Provider::Claude,
-        Provider::Antigravity,
-        Provider::OpenCode,
-        Provider::Cursor,
-        // No Codex, plugin or KAP driver was given.
-        Provider::Codex,
-        Provider::DeepSeek,
-        Provider::Kimi,
+    let cannot = |agent: &str, client: &str| json!(drivers.along(agent, client).cannot());
+    for (agent, client, why) in [
+        ("claude", "claude", "noArchive"),
+        ("codebuddy", "codebuddy", "noArchive"),
+        ("copilot", "copilot", "noArchive"),
+        ("pi", "pi", "noArchive"),
+        ("cursor", "cursor", "appOnly"),
+        ("workbuddy", "workbuddy", "appOnly"),
+        ("zcode", "zcode", "appOnly"),
+        ("droid", "droid", "needsKey"),
+        ("hermes", "hermes", "needsKey"),
+        ("goose", "goose", "notYet"),
+        ("opencode", "opencode", "notYet"),
+        ("openclaw", "openclaw", "notYet"),
+        // No Codex was given, nor a driver for Harness and Kimi.
+        ("codex", "codex", "notInstalled"),
+        ("deepseek", "deepseek", "notYet"),
+        ("kimi", "kimi", "notYet"),
     ] {
-        assert_eq!(drivers.along(provider, provider.as_str()), Along::No);
+        assert_eq!(cannot(agent, client), json!(why), "{client}");
+        let along = drivers.along(agent, client);
+        assert_eq!(json!(along), json!("no"), "{client}");
+        assert_eq!(drivers.way_in(agent, along), None, "{client}");
         let one = sessions(["a"]);
-        assert_eq!(drivers.archive(provider, &one), [Came::Unsupported]);
-        assert_eq!(drivers.restore(provider, &one), [Came::Unsupported]);
+        assert_eq!(drivers.archive(agent, &one), [Came::Unsupported]);
+        assert_eq!(drivers.restore(agent, &one), [Came::Unsupported]);
     }
+    let app = drivers.along("claude", "claude-desktop");
+    assert_eq!(app, Along::NeedsPlugin);
 }
 
 #[test]
@@ -59,18 +75,18 @@ fn kimi_is_told_over_kap_and_waits_while_it_does_not_run() {
     };
     let off = at(Access::with_route(None));
     assert_eq!(
-        off.along(Provider::Kimi, "kimi"),
-        Along::No,
+        off.along("kimi", "kimi"),
+        Along::No(Cannot::TurnedOff),
         "its route is off"
     );
     let one = [SessionRef::new("kimi:session_1:main")];
-    let came = off.archive(Provider::Kimi, &one);
+    let came = off.archive("kimi", &one);
     assert_eq!(came, [Came::Unsupported], "and is waited for by nobody");
     let drivers = at(ON);
     let sessions = sessions(["kimi:session_1:main", "kimi:session_2:main"]);
-    assert_eq!(drivers.along(Provider::Kimi, "kimi"), Along::WhenRunning);
+    assert_eq!(drivers.along("kimi", "kimi"), Along::WhenRunning);
     assert_eq!(
-        drivers.archive(Provider::Kimi, &sessions),
+        drivers.archive("kimi", &sessions),
         [Came::NOT_RUNNING, Came::NOT_RUNNING]
     );
     let server = StandIn::start(&home, "kimi-code-desktop", |request| {
@@ -80,13 +96,10 @@ fn kimi_is_told_over_kap_and_waits_while_it_does_not_run() {
         stand_in::desktop(request)
     });
     assert_eq!(
-        drivers.archive(Provider::Kimi, &sessions),
+        drivers.archive("kimi", &sessions),
         [Came::Done, Came::REFUSED]
     );
-    assert_eq!(
-        drivers.restore(Provider::Kimi, &sessions[..1]),
-        [Came::Done]
-    );
+    assert_eq!(drivers.restore("kimi", &sessions[..1]), [Came::Done]);
     let paths = server
         .requests()
         .into_iter()
@@ -136,14 +149,14 @@ fn harness_is_told_through_the_plugin_in_a_running_host() {
     crate::os::private_directory(&channel.join("hosts")).unwrap();
     let clients = clients(&fixture).with_deepseek_channel(Some(channel.clone()));
     let drivers = drivers(&fixture, &clients);
-    let along = || drivers.along(Provider::DeepSeek, "deepseek");
+    let along = || drivers.along("deepseek", "deepseek");
     assert_eq!(along(), Along::WhenRunning);
     let sessions = sessions([
         "deepseek:session-a",
         "deepseek:session-busy",
         "deepseek:session-gone",
     ]);
-    let tell = || drivers.archive(Provider::DeepSeek, &sessions);
+    let tell = || drivers.archive("deepseek", &sessions);
     assert_eq!(tell(), [const { Came::NOT_RUNNING }; 3], "no host runs");
     checks_in(&channel, 6);
     assert_eq!(

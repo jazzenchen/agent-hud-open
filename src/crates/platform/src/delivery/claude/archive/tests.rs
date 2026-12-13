@@ -1,7 +1,7 @@
 //! Archiving in the Claude app, with the plugin's side played here: what it
 //! writes back are the app's own words (19.9903.1).
 use super::*;
-use crate::delivery::driver::SessionDriver as _;
+use crate::delivery::driver::{Cannot, SessionDriver as _};
 use crate::delivery::fixtures::StartFixture;
 use crate::delivery::Provider;
 use serde_json::{json, Value};
@@ -149,8 +149,11 @@ fn a_session_the_app_does_not_list_is_not_asked_about() {
     assert_eq!(app.driver.archive(&[terminal]), [Came::Unsupported]);
     assert!(got.lock().unwrap().is_empty());
     let archives = Provider::Claude.sessions().unwrap().archive;
-    assert!(archives.takes_one(true) && !archives.takes_one(false));
-    assert!(archives.takes_of("claude-desktop") && !archives.takes_of("claude"));
+    let not = Some(Cannot::NoArchive);
+    assert_eq!(archives.cannot(true, "claude-desktop"), None);
+    assert_eq!(archives.cannot(false, "claude"), not);
+    assert_eq!(archives.cannot_of("claude-desktop"), None);
+    assert_eq!(archives.cannot_of("claude"), not);
 }
 
 #[test]

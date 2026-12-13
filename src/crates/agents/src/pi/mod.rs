@@ -63,7 +63,7 @@ static SESSIONS: Sessions = Sessions {
     unnamed: None,
     look: None,
     holder: said::HOLDER_NOT_FOUND,
-    archive: said::NO_WAY_TO_ARCHIVE,
+    archive: said::KEEPS_NO_ARCHIVE,
     take: said::NOT_TAKEN_OVER,
 };
 

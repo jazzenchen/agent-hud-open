@@ -9,7 +9,7 @@
 //! with the model, thinking, approvals and sandbox it is given. The command
 //! line shows a thread another program holds read-only ("press R"), and the
 //! desktop app resumes it once it is free again.
-use super::super::driver::{record, Along, Came, Hold, Holder, Ours, SessionRef};
+use super::super::driver::{record, Along, Came, Cannot, Hold, Holder, Ours, SessionRef, WayIn};
 use super::*;
 
 /// The holder for a lock-holding program's name: the desktop app is named
@@ -95,10 +95,13 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
             _ => Ours::No,
         }
     }
+    fn way_in(&self) -> Option<WayIn> {
+        Some(WayIn::CodexServer)
+    }
     fn along(&self) -> Along {
         match self.transport.archives() {
             true => Along::Yes,
-            false => Along::No,
+            false => Along::No(Cannot::NotInstalled),
         }
     }
     fn along_session(&self, session: &SessionRef) -> Along {

@@ -278,7 +278,7 @@ fn what_an_agent_archived_is_kept_by_that_agent_alone() {
     archive(&mut core, "codex", A);
     assert_eq!(
         untold(&mut core),
-        json!([{"source":"codex","id":A,"listedAs":null,"folder":"/w/app","below":[]}])
+        json!([{"source":"codex","id":A,"client":"codex","listedAs":null,"folder":"/w/app","below":[]}])
     );
     assert_eq!(away(&mut core)[0]["inClient"], "waiting");
     tell(&mut core, true, "inUse");
