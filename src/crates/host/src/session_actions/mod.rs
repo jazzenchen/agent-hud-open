@@ -82,8 +82,8 @@ impl SessionActions {
         Ok(actions)
     }
 
-    /// One action of a person's on `sessions` (`{source, id}`): `archive`,
-    /// `restore`, `take` or `release`, or `look`, which does nothing. Each is
+    /// One action of a person's on `sessions` (`{source, id}`): `archive`
+    /// (in Agent HUD alone with `hereOnly`, as they chose), `restore`, `take` or `release`, or `look`, which does nothing. Each is
     /// answered alike: what came of it (`came`: `done`, `later` with `why`,
     /// `refused` or `unsupported`, with the agent's reason as `said`) and
     /// how the session stands now (`standing`). `ready` comes before a
@@ -101,7 +101,8 @@ impl SessionActions {
             .ok_or("sessions must be a list")?;
         match action {
             "archive" => {
-                self.put_away(sessions, None)?;
+                let here_only = params["hereOnly"] == true;
+                self.put_away(sessions, None, here_only)?;
                 self.standing(sessions, None)
             }
             "restore" => {
@@ -154,9 +155,14 @@ impl SessionActions {
         }
     }
 
-    /// Archives `sessions` here, then in their agents. `asking`: the session
-    /// whose agent asked for it, if it is among them.
-    fn put_away(&self, sessions: &[Value], asking: Option<(&str, &str)>) -> Result<(), String> {
+    /// Archives `sessions` here, then in their agents unless `here_only`.
+    /// `asking`: the session whose agent asked for it, if it is among them.
+    fn put_away(
+        &self,
+        sessions: &[Value],
+        asking: Option<(&str, &str)>,
+        here_only: bool,
+    ) -> Result<(), String> {
         let rows = sessions
             .iter()
             .map(|row| {
@@ -165,8 +171,22 @@ impl SessionActions {
                 json!({"source":row["source"],"id":row["id"],"asking":asked})
             })
             .collect::<Vec<_>>();
-        self.core("archive_sessions", json!({"sessions":rows}))?;
-        self.ask_owed();
+        let asked = json!({"sessions":rows,"hereOnly":here_only});
+        self.core("archive_sessions", asked)?;
+        if !here_only {
+            self.ask_owed();
+            return Ok(());
+        }
+        // Their agents are not asked, but what Agent HUD runs of them ends.
+        // One in the middle of a turn is listed again once that ends.
+        let _one = self.asking.lock().unwrap_or_else(PoisonError::into_inner);
+        for row in self.rows(sessions)? {
+            let source = row["source"].as_str().unwrap_or_default();
+            let provider = Provider::parse(source).filter(|_| !self.demo);
+            if let (Some(provider), Some(id)) = (provider, row["id"].as_str()) {
+                self.drivers.put_down(provider, id);
+            }
+        }
         Ok(())
     }
 

@@ -237,10 +237,14 @@ impl AgentHudCore {
 
     /// `sessions`: `{id, source, asking}`, with whether it is the one that
     /// asked. They leave the lists at once, and their agents are still to
-    /// archive them.
+    /// archive them, unless the person chose Agent HUD alone (`hereOnly`).
     fn archive_sessions(&mut self, params: &Value) -> Result<Value, String> {
         let now = Utc::now().timestamp_millis();
         self.refresh_sessions_revision(now);
+        let client = match params["hereOnly"] == true {
+            true => InClient::No,
+            false => InClient::Waiting,
+        };
         let mut known = false;
         let mut puts = Vec::new();
         for asked in wanted(params)? {
@@ -261,7 +265,7 @@ impl AgentHudCore {
                     true => Doing::Working,
                     false => Doing::Idle,
                 },
-                client: InClient::Waiting,
+                client,
                 said: None,
                 tried_ms: 0,
                 tries: 0,

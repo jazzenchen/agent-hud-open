@@ -169,20 +169,25 @@ impl SessionDrivers {
         let Some(driver) = self.of(provider) else {
             return vec![Came::Unsupported; sessions.len()];
         };
-        let held = |session: &SessionRef| match driver.ours(&session.id) {
-            Ours::No => None,
-            Ours::Busy => Some(Came::IN_USE),
-            Ours::Idle => self
-                .release(provider, &session.id)
-                .err()
-                .map(|_| Came::IN_USE),
-        };
+        let held =
+            |session: &SessionRef| (!self.put_down(provider, &session.id)).then_some(Came::IN_USE);
         self.each(
             provider,
             sessions,
             |session| held(session),
             |free| driver.archive(free),
         )
+    }
+
+    /// Hands `session` back if Agent HUD runs it, so nothing of ours goes on
+    /// running in an archived one. Whether it runs it no more: not while a
+    /// turn is under way.
+    pub fn put_down(&self, provider: Provider, session: &str) -> bool {
+        match self.of(provider).map_or(Ours::No, |d| d.ours(session)) {
+            Ours::No => true,
+            Ours::Busy => false,
+            Ours::Idle => self.release(provider, session).is_ok(),
+        }
     }
 
     /// Restores `sessions` of `provider` in it.

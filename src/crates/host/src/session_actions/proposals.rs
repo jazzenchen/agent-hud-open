@@ -172,7 +172,7 @@ impl SessionActions {
         let left = rows.iter().filter(|row| !chosen.contains(row));
         let left = left.cloned().collect::<Vec<_>>();
         let standing = self
-            .put_away(&chosen, Some((&asked.0, &asked.1)))
+            .put_away(&chosen, Some((&asked.0, &asked.1)), false)
             .and_then(|()| self.standing(&chosen, None));
         let answer = match standing {
             Ok(rows) => {

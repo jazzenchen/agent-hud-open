@@ -248,6 +248,26 @@ fn kept(home: &Path) -> Vec<Value> {
     )
 }
 
+/// The person chose Agent HUD alone: its agent is never asked, and it comes
+/// back by their word.
+#[test]
+fn one_archived_here_alone_is_not_passed_on() {
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    turn(home, A, now() - 60_000, true);
+    let mut core = core(home);
+    assert_eq!(listed(&mut core), [A]);
+    let asked = json!({"sessions":[{"source":"claude","id":A}],"hereOnly":true});
+    core.request("archive_sessions", asked).unwrap();
+    assert!(listed(&mut core).is_empty());
+    assert_eq!(away(&mut core)[0]["inClient"], "no");
+    let owed = core.request("archive_untold", json!({})).unwrap();
+    assert_eq!(owed, json!({"sessions":[],"later":null}));
+    let back = json!({"sessions":[{"source":"claude","id":A}]});
+    core.request("restore_sessions", back).unwrap();
+    assert_eq!(listed(&mut core), [A]);
+}
+
 #[test]
 fn what_an_agent_archived_is_kept_by_that_agent_alone() {
     let home = tempfile::tempdir().unwrap();

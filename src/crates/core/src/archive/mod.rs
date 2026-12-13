@@ -40,7 +40,7 @@ pub(crate) type Key = (String, String);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum InClient {
-    /// Its agent has no way to archive it.
+    /// Its agent has no way to archive it, or the person left it out.
     No,
     /// Its agent would not.
     Refused,
