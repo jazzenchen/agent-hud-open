@@ -22,7 +22,9 @@ pub(crate) use proposals::tool;
 
 use crate::{backend::Backend, service::fair::Fair};
 use agent_hud_runtime::{
-    delivery::{Along, By, Came, Holder, LocalClients, Provider, SessionDrivers, SessionRef},
+    delivery::{
+        Along, By, Came, Cannot, Holder, LocalClients, Provider, SessionDrivers, SessionRef,
+    },
     Requests,
 };
 use asked::{came_to, session_ref};
@@ -145,7 +147,7 @@ impl SessionActions {
         }
         let there = rows.iter().any(|row| row["inClient"] == "archived");
         // An agent's message is no person's word to their own app.
-        if there && by == By::Agent && self.drivers.asks_for_a_person(provider) {
+        if there && by == By::Agent && self.drivers.asks_for_a_person(source) {
             return Err(STILL_ARCHIVED.into());
         }
         self.bring_back(&session)?;
@@ -182,9 +184,8 @@ impl SessionActions {
         let _one = self.asking.lock().unwrap_or_else(PoisonError::into_inner);
         for row in self.rows(sessions)? {
             let source = row["source"].as_str().unwrap_or_default();
-            let provider = Provider::parse(source).filter(|_| !self.demo);
-            if let (Some(provider), Some(id)) = (provider, row["id"].as_str()) {
-                self.drivers.put_down(provider, id);
+            if let (false, Some(id)) = (self.demo, row["id"].as_str()) {
+                self.drivers.put_down(source, id);
             }
         }
         Ok(())
@@ -279,36 +280,40 @@ impl SessionActions {
     }
 
     /// `rows` with each one's agent by name, whether that client archives it
-    /// too (`along`), and what that waits for, where known (`waitsFor`).
+    /// too (`along`), which way it is asked (`wayIn`) or why it is not
+    /// (`cannot`), and what it waits for, where known (`waitsFor`).
     fn foretold(&self, mut rows: Vec<Value>) -> Vec<Value> {
         for row in &mut rows {
             let source = row["source"].as_str().unwrap_or_default().to_owned();
-            let provider = Provider::parse(&source).filter(|_| !self.demo);
-            let along = provider.map_or(Along::No, |provider| {
-                let asked = session_ref(&row["asked"]);
-                self.drivers.along_session(provider, &asked)
-            });
-            let held = || {
-                let id = row["id"].as_str().unwrap_or_default();
-                provider.and_then(|provider| self.drivers.held_by(provider, id))
-            };
+            let asked = session_ref(&row["asked"]);
+            let along = self.along(|drivers| drivers.along_session(&source, &asked));
+            let held = || self.drivers.held_by(&source, &asked.id);
             row["waitsFor"] = waits_for(along, held);
             row["along"] = json!(along);
+            row["wayIn"] = json!(self.drivers.way_in(&source, along));
+            row["cannot"] = json!(along.cannot());
             row["agent"] = json!(agent_name(&source));
         }
         rows
     }
 
+    /// What the drivers say of archiving; the demo reaches no client.
+    fn along(&self, ask: impl FnOnce(&SessionDrivers) -> Along) -> Along {
+        match self.demo {
+            true => Along::No(Cannot::NotYet),
+            false => ask(&self.drivers),
+        }
+    }
+
     /// Every client whose sessions Agent HUD reads, and whether it archives
-    /// them too.
+    /// them too, with `wayIn` and `cannot` as in `foretold`.
     fn agents(&self) -> Value {
         let clients = agent_hud_runtime::session_clients().into_iter();
         clients
             .map(|(agent, client, name)| {
-                let provider = Provider::parse(agent).filter(|_| !self.demo);
-                let along =
-                    provider.map_or(Along::No, |provider| self.drivers.along(provider, client));
+                let along = self.along(|drivers| drivers.along(agent, client));
                 json!({"agent":agent,"name":name,"along":along,
+                    "wayIn":self.drivers.way_in(agent, along),"cannot":along.cannot(),
                     "waitsFor":waits_for(along, || None)})
             })
             .collect()
@@ -348,10 +353,10 @@ impl SessionActions {
         }
         let mut answers = Vec::new();
         for (source, sessions) in groups {
-            let came = match Provider::parse(source).filter(|_| !self.demo) {
-                Some(provider) if archived => self.drivers.archive(provider, &sessions),
-                Some(provider) => self.drivers.restore(provider, &sessions),
-                None => vec![Came::Unsupported; sessions.len()],
+            let came = match self.demo {
+                true => vec![Came::Unsupported; sessions.len()],
+                false if archived => self.drivers.archive(source, &sessions),
+                false => self.drivers.restore(source, &sessions),
             };
             for (session, came) in sessions.iter().zip(came) {
                 let mut answer = json!(came);

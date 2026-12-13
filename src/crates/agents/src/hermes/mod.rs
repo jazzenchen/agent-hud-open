@@ -38,7 +38,7 @@ static SESSIONS: Sessions = Sessions {
     unnamed: None,
     look: None,
     holder: said::HOLDER_NOT_FOUND,
-    archive: said::NO_WAY_TO_ARCHIVE,
+    archive: said::ASKS_FOR_A_KEY,
     take: said::NOT_TAKEN_OVER,
 };
 

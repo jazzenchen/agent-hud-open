@@ -10,6 +10,7 @@ pub(super) fn session_ref(asked: &Value) -> SessionRef {
     let below = asked["below"].as_array().into_iter().flatten();
     SessionRef {
         id: text("id").unwrap_or_default(),
+        client: text("client"),
         listed_as: text("listedAs"),
         folder: text("folder").map(Into::into),
         below: below.filter_map(Value::as_str).map(str::to_owned).collect(),
@@ -37,10 +38,10 @@ mod tests {
 
     #[test]
     fn a_session_is_asked_about_as_its_agents_list_has_it() {
-        let asked =
-            json!({"source":"claude","id":"a","listedAs":"local_1","folder":"w","below":["b"]});
+        let asked = json!({"source":"claude","id":"a","client":"claude-desktop","listedAs":"local_1","folder":"w","below":["b"]});
         let session = session_ref(&asked);
         assert_eq!(session.id, "a");
+        assert_eq!(session.client.as_deref(), Some("claude-desktop"));
         assert_eq!(session.listed_as.as_deref(), Some("local_1"));
         assert_eq!(session.folder.unwrap(), std::path::Path::new("w"));
         assert_eq!(session.below, ["b"]);

@@ -68,20 +68,17 @@ fn threads_are_archived_in_one_codex_and_one_in_use_is_left_for_later() {
     let held = fs::File::create(locks.join(format!("{HELD}.lock"))).unwrap();
     held.lock().unwrap();
     let threads = [HELD, FREE, GONE, "not a thread"].map(SessionRef::new);
-    assert_eq!(drivers.along(Provider::Codex, "codex"), Along::Yes);
+    assert_eq!(drivers.along("codex", "codex"), Along::Yes);
     assert_eq!(
-        [0, 1].map(|at: usize| drivers.along_session(Provider::Codex, &threads[at])),
+        [0, 1].map(|at: usize| drivers.along_session("codex", &threads[at])),
         [Along::WhenFree, Along::Yes],
         "as the card says before anything is archived"
     );
     assert_eq!(
-        drivers.archive(Provider::Codex, &threads),
+        drivers.archive("codex", &threads),
         [Came::IN_USE, Came::Done, Came::REFUSED, Came::REFUSED]
     );
-    assert_eq!(
-        drivers.restore(Provider::Codex, &threads[1..2]),
-        [Came::Done]
-    );
+    assert_eq!(drivers.restore("codex", &threads[1..2]), [Came::Done]);
     assert_eq!(
         fs::read_to_string(&log).unwrap(),
         format!(
@@ -97,7 +94,7 @@ fn a_codex_that_cannot_archive_is_a_refusal() {
     let log = fixture.0.join("calls.log");
     let drivers = drivers(&fixture, codex(&fixture.0, "old", false, &log));
     assert_eq!(
-        drivers.archive(Provider::Codex, &[SessionRef::new(FREE)]),
+        drivers.archive("codex", &[SessionRef::new(FREE)]),
         [Came::REFUSED]
     );
 }

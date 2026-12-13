@@ -1,7 +1,7 @@
 //! OpenCode, and its forks Kilo Code and MiMo Code, which keep OpenCode's
 //! database under folders of their own and load OpenCode's plugins.
 use crate::hooks::Observer;
-use crate::sessions::{said, Answer, Sessions};
+use crate::sessions::{said, Action, Answer, Cannot, Sessions};
 use crate::Discovery;
 use crate::{Base, Location, Profiles, Source};
 pub mod brand;
@@ -85,7 +85,10 @@ static SESSIONS: Sessions = Sessions {
     unnamed: None,
     look: None,
     holder: said::HOLDER_NOT_FOUND,
-    archive: said::NO_WAY_TO_ARCHIVE,
+    archive: Action::No(
+        Cannot::NotYet,
+        "its service has `PATCH /api/session/{id}` since 2.1, read in its source and not tried; 1.x has no clean way to restore one",
+    ),
     take: said::NOT_TAKEN_OVER,
 };
 

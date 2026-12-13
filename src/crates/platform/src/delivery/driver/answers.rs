@@ -1,6 +1,7 @@
 //! What the drivers are asked about and what they answer, the same for every
 //! agent.
 use super::*;
+pub use agent_hud_agents::sessions::Cannot;
 
 /// The program that has a session open, so the person knows where to close
 /// it before Agent HUD may take it.
@@ -90,8 +91,7 @@ impl Takeover {
 /// Whether a client archives one of its sessions along with Agent HUD, as
 /// the windows, the cards and the agent tool say before anything is
 /// archived: they read it here, where the telling itself is decided.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Along {
     Yes,
     /// Once the client runs again.
@@ -99,21 +99,54 @@ pub enum Along {
     /// Once another session is open in the client: it is asked through one.
     /// Said as `whenRunning`, which a page from before knows, with what it
     /// waits for beside it (`waitsFor`).
-    #[serde(rename = "whenRunning")]
     WhenSession,
     /// Once the client lets go of this session (`along_session`).
     WhenFree,
     /// Not before Agent HUD's plugin is in the client.
     NeedsPlugin,
-    /// Never: the client has no way in for it.
-    No,
+    /// Never, as it stands now: why.
+    No(Cannot),
 }
 
 impl Along {
     /// Whether the client is told, now or later.
     pub fn told(self) -> bool {
-        !matches!(self, Self::NeedsPlugin | Self::No)
+        !matches!(self, Self::NeedsPlugin | Self::No(_))
     }
+    /// Why it never is, as a code the windows word.
+    pub fn cannot(self) -> Option<Cannot> {
+        match self {
+            Self::No(why) => Some(why),
+            _ => None,
+        }
+    }
+}
+
+impl Serialize for Along {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> std::result::Result<S::Ok, S::Error> {
+        to.serialize_str(match self {
+            Self::Yes => "yes",
+            Self::WhenRunning | Self::WhenSession => "whenRunning",
+            Self::WhenFree => "whenFree",
+            Self::NeedsPlugin => "needsPlugin",
+            Self::No(_) => "no",
+        })
+    }
+}
+
+/// Which way an agent is asked to archive a session, as a code the windows
+/// word: what the person reads before they choose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WayIn {
+    /// Agent HUD's plugin, in another session open in the Claude app.
+    ClaudeSession,
+    /// A `codex app-server` Agent HUD starts for it, and ends.
+    CodexServer,
+    /// Agent HUD's plugin in DeepSeek Harness.
+    HarnessPlugin,
+    /// The local server the Kimi Code that runs here has.
+    KimiServer,
 }
 
 /// What came of an action, the same answers for every agent and action.
@@ -175,6 +208,9 @@ pub enum Why {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SessionRef {
     pub id: String,
+    /// The client it is of, one of its agent's (`agents::split`); its
+    /// agent's id where that is one client.
+    pub client: Option<String>,
     /// Its id in the list its agent keeps, where that list names it by one
     /// of its own (`agents::sessions::Named`).
     pub listed_as: Option<String>,

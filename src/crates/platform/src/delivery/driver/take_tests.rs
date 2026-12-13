@@ -346,17 +346,17 @@ fn a_session_agent_hud_runs_is_handed_back_before_it_is_archived() {
     claude.calls.lock().unwrap().clear();
     // Not while its turn runs, which letting it go would end.
     job_runs(&path, "busy");
-    assert_eq!(drivers.archive(Provider::Claude, &asked), [Came::IN_USE]);
+    assert_eq!(drivers.archive("claude", &asked), [Came::IN_USE]);
     assert!(claude.calls.lock().unwrap().is_empty());
     // Claude Code's command line archives nothing; its job ends all the same.
     job_runs(&path, "idle");
-    let came = drivers.archive(Provider::Claude, &asked);
+    let came = drivers.archive("claude", &asked);
     assert_eq!(came, [Came::Unsupported]);
     assert_eq!(claude.calls.lock().unwrap().clone(), [["stop", JOB]]);
     assert!(!path.exists());
 
     drivers.take(Provider::Codex, &asked[0]);
-    drivers.archive(Provider::Codex, &asked);
+    drivers.archive("codex", &asked);
     assert_eq!(hold(&drivers, Provider::Codex), Hold::Free, "no note stays");
 }
 
@@ -366,7 +366,7 @@ fn a_job_agent_hud_did_not_start_is_left_running() {
     let (drivers, claude, path) = drivers(&fixture, "");
     let asked = [session(&fixture.home())];
     job_runs(&path, "idle");
-    drivers.archive(Provider::Claude, &asked);
+    drivers.archive("claude", &asked);
     assert!(claude.calls.lock().unwrap().is_empty());
     assert!(path.exists());
     // One it started for a phone or an agent is its own.
@@ -377,6 +377,6 @@ fn a_job_agent_hud_did_not_start_is_left_running() {
     };
     let kept = json!({"fingerprint": "f", "receipt": receipt});
     atomic_json(&fixture.receipts().join("start-Claude-r.json"), &kept).unwrap();
-    drivers.archive(Provider::Claude, &asked);
+    drivers.archive("claude", &asked);
     assert_eq!(claude.calls.lock().unwrap().clone(), [["stop", JOB]]);
 }

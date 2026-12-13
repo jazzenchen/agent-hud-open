@@ -86,21 +86,26 @@ static WORKBUDDY_DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
-static SESSIONS: Sessions = Sessions {
+const SESSIONS: Sessions = Sessions {
     archived: said::ARCHIVE_NOT_FOUND,
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("the session folder a sub-agent's log is in"),
     unnamed: None,
     look: None,
     holder: said::HOLDER_NOT_FOUND,
-    archive: said::NO_WAY_TO_ARCHIVE,
+    archive: said::KEEPS_NO_ARCHIVE,
     take: said::NOT_TAKEN_OVER,
+};
+static CODEBUDDY_SESSIONS: Sessions = SESSIONS;
+static WORKBUDDY_SESSIONS: Sessions = Sessions {
+    archive: said::ARCHIVED_IN_ITS_APP,
+    ..SESSIONS
 };
 
 pub static CODEBUDDY: Agent = Agent {
     id: "codebuddy",
     name: "CodeBuddy",
-    sessions: Some(&SESSIONS),
+    sessions: Some(&CODEBUDDY_SESSIONS),
     hooks: Some(&hooks::CODEBUDDY),
     observer: None,
     channel: None,
@@ -132,7 +137,7 @@ pub static CODEBUDDY_CN: Agent = Agent {
 pub static WORKBUDDY: Agent = Agent {
     id: "workbuddy",
     name: "WorkBuddy",
-    sessions: Some(&SESSIONS),
+    sessions: Some(&WORKBUDDY_SESSIONS),
     hooks: Some(&hooks::WORKBUDDY),
     observer: None,
     channel: None,
