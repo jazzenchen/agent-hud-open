@@ -304,7 +304,8 @@ export function SessionRow({
               alignItems: "flex-start",
               justifyContent: "center",
               height: "auto",
-              width: 300,
+              // What is free beside the button in the narrow list.
+              width: 250,
               padding: "6px 10px",
               lineHeight: 1.4,
               textAlign: "left",

@@ -125,7 +125,7 @@ HUD, once per usage projection.
 | State | What it is | Where it shows |
 | --- | --- | --- |
 | `listed` | Its agent lists it, and it is not put away here | Every list |
-| `archived` | Put away by its agent, or in Agent HUD alone | The Archived view |
+| `archived` | Archived by its agent, or in Agent HUD alone | The Archived view |
 | `deleted` | Its agent has it no more; its tokens still count | Nowhere |
 | `unlisted` | Its agent's own list leaves it out while its log is there: one its agent never lists, such as a `codex exec` run, or one that may have been deleted | A search; also the lists of the last days, as before there was a directory |
 
@@ -140,13 +140,15 @@ its own: it is listed where its parent is, whatever its own age.
   leaves out those active since, which the reader has from the lists of the last
   days. `unlisted` names the sessions in those lists that this one leaves out:
   the ones active since `held`, how far back the reader's go (`before`, unless
-  given). `search` finds them too, of any age (`state: "unlisted"`). `agents`
-  says once for each agent what it takes.
+  given). `search` finds them too, of any age (`state: "unlisted"`).
 - `session_entry {source, id}` gives one session of any age and any state: its
   row as `sessions` has it, `state`, `archivedAt`, `text`, `holder` (`nobody`;
   `open` and by which surface; `ask`, where only a lock says; `cannotTell`),
-  `can` (`archive`: by its `agent` too, or `here` alone; `restore`; `take`) and
-  its direct `children`. Null for one nobody knows.
+  `can` (`archive`: by its `agent` too, or `here` alone; `restore`; `take`),
+  `takes` (what its agent does besides as it archives it: the `worktree` it
+  deletes, the `sessions` it archives along), `asked` (how its driver is asked
+  about it), `inClient` and `said` of an archived one, and its direct
+  `children`. Null for one nobody knows.
 - `session_transcript {source, id, before?}` gives what was said, read from the
   agent's log now and kept nowhere: about 2 MB of it at a time, the latest
   first, each stretch from where a turn starts, as `conversation_feed` facts
@@ -232,30 +234,52 @@ None of these layouts has been checked on a machine with the client
 installed yet; the samples in `src/crates/agents/tests/fixtures/` are made up
 from each client's source.
 
-## Sessions archived in Agent HUD
+## Archived sessions
 
-The person archives a session from the Statistics window's Sessions page, a product's page, or an agent's card
-(`docs/agent-messages.md`, Archiving). `archived-sessions.json` beside `settings.json` keeps them (core's `archive`),
-not the ledger, which can be built again. An archived session and its sub-agents leave every list, count and phone
-record, whether or not its client archives it; its usage still counts. `archived_sessions` lists them, the latest
-first, from what each row showed when it was archived; `session_detail` still reads one, with `archived: true`, which
-keeps agent messages from taking it for a recipient.
+An agent's own archive is the truth: what it archived leaves every list, count and phone record here with its
+sub-agents, what it restores is listed again, and Agent HUD keeps nothing of it. Its usage still counts. Where each agent
+tells it is in its descriptor ([Sessions](agent-contract.md#sessions)).
 
-- **It comes back by itself** (`archive/news.rs`) on a prompt or a turn that began since, a question or approval asked
-  since, or any message since where nothing ran when it was archived. One archived mid-turn comes back when that turn
-  ends; the words on the way there bring nothing back. The session whose agent asked for the archiving is not brought
-  back by the end of that turn. One its own client restored comes back too, once its log had told it was archived.
-- **Its own client** is told by the host, with the application's lock let go (`delivery::archiving`): Codex through a
-  short-lived app-server (`thread/archive`, `thread/unarchive`, one for all the threads), DeepSeek Harness through Agent
-  HUD's plugin (`archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7), Kimi Code through its KAP
-  server (`:archive`, `:restore`). Nothing else is told, the Claude app and Claude Code included: neither has a way in,
-  and the app's own files are never written. `inClient` says what became of it there: `archived`; `inUse`, `notRunning`
-  or `waiting` (no answer), each asked again after a minute; `refused`, where that client was told and did not; or `no`.
-- **What is said beforehand** comes from where the telling is decided (`delivery::Along`, `LocalClients::along` and
-  `along_session`), so no window keeps a list of its own: `yes`, `whenRunning`, `whenFree` (that client has this session
-  in use), `needsPlugin` (Harness without Agent HUD's plugin) or `no`. The archive button says it before the click, a
-  card keeps the two kinds apart, and the Archived view names every client under its kind (`archive` with `list`,
-  `agents`). A client joins those told only once archiving was tried in it on a real session.
-- **A restored session** is listed at once, though its client still has it archived; what the client is still to be told
-  is kept across a relaunch. Harness accepts a message into a session it has archived and then drops it, so an archived
-  session takes no message from Agent HUD until it is restored.
+`archived-sessions.json` beside `settings.json` keeps only what no agent does (core's `archive`): the sessions the person
+archived in Agent HUD, from the Statistics window, a product's page or an agent's card (`docs/agent-messages.md`,
+Archiving), whose agent has no way to archive them (`no`), would not (`refused`), or is still to do it (`waiting`,
+`inUse`, `notRunning`), with that agent's reason (`said`). It is no part of the ledger, which can be built again. Such a
+session leaves the lists at once. Once its agent archived it the row is dropped; the agent's answer stands in memory
+until its own list or the session's log says the same, for at most five minutes.
+
+- **Archiving** goes through the host's one entry (`session_actions`) to the agent's driver
+  ([Acting on a session](agent-contract.md#acting-on-a-session)), with the application's lock let go. Only a person
+  starts one, by a click or by confirming an agent's card. An agent that cannot do it now is asked again after a minute,
+  and after two and then four where it has the session in use.
+
+  | Agent | Through |
+  | --- | --- |
+  | Codex | A short-lived app-server, one for all the threads: `thread/archive`, `thread/unarchive` |
+  | DeepSeek Harness | Agent HUD's plugin: `archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7 |
+  | Kimi Code | Its KAP server: `:archive`, `:restore` |
+  | Claude desktop app | Agent HUD's plugin in another session open there (`docs/agent-messages.md`, Claude Code). Only for the sessions the app lists |
+
+  Every other agent, Claude Code's command line among them, has no way in. No agent's own files are written.
+- **What the Claude app does besides.** It stops the session's process, deletes a worktree made for the session unless
+  something uncommitted is in it, and archives the side sessions that have finished or share that worktree. The archive
+  button, the card and a product's page say so before the click, as far as the app's own records tell (`takes`). It turns
+  down a session that works, is pinned or on screen, has a command running in its terminal, or may hold unsaved changes.
+- **Restoring** asks the agent that archived the session, and drops the row of any other. Nothing is kept of a restore
+  that failed: the session stays archived, and the answer says why. One whose agent has no way in offers no restoring
+  here.
+- **Coming back by itself** (`archive/news.rs`) is for the rows kept here alone: on a prompt or a turn that began since,
+  a question or approval asked since, or any message since where nothing ran when it was archived. One archived mid-turn
+  comes back when that turn ends; the words on the way there bring nothing back. The session whose agent asked for the
+  archiving is not brought back by the end of that turn. For the rest its agent decides.
+- **A message into an archived session** restores it first, then goes in. No agent does that itself (2026-12-13): Codex
+  0.172 refuses the message, Kimi Code 2.8 runs it and keeps the session archived, Harness 0.2.1 takes it and drops it.
+  Nothing is restored where the message could not go in all the same, as into a Claude Code session nothing runs, and an
+  agent's message restores nothing in the Claude app.
+- **The list** (`archived_sessions`, with `limit`, `search` and `sources`) is both kinds together, main sessions that
+  still have a log, the latest archived first. The time is Agent HUD's own, or the agent's where it keeps one; for Codex
+  its database's. One whose agent does not say stands where its last message puts it, with no time. Each row says where it
+  is archived (`inClient`, `archiver`) and whether it can be restored from here (`restores`). The snapshot says how many
+  there are and a number that changes with them (`archived`); no phone record lists them.
+- **What is said beforehand** is the driver's own answer (`Along`), so no window keeps a list of its own: `yes`,
+  `whenRunning`, `whenFree` (that client has this session in use), `needsPlugin` or `no`. A client joins those asked only
+  once archiving was tried in it on a real session.

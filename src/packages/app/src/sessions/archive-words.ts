@@ -6,12 +6,23 @@ import type {
 import { listSeparator } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 
+/** How many of the sessions archived along a button names. */
+const NAMED = 3;
+
 /** What archiving a session does, as its button says before the click:
  * whether the session's own client archives it too, and what that client does
  * besides. `look` is the computer's word on it; none yet, only the act. */
 export function useArchiveLabel() {
   const t = useT();
   const { language } = useFormat();
+  const named = (sessions: { title: string | null }[]) => {
+    const names = sessions
+      .slice(0, NAMED)
+      .map(({ title }) => title || t("Untitled session"));
+    const rest = sessions.length - names.length;
+    if (rest > 0) names.push(t("+{{number}} more", { number: rest }));
+    return names.join(listSeparator(language));
+  };
   return (
     look: SessionStanding | undefined,
   ): { label: string; besides: string[] } => {
@@ -25,9 +36,7 @@ export function useArchiveLabel() {
     if (look.takes?.sessions.length)
       besides.push(
         t("Finished side sessions are archived too: {{names}}", {
-          names: look.takes.sessions
-            .map(({ title }) => title || t("Untitled session"))
-            .join(listSeparator(language)),
+          names: named(look.takes.sessions),
         }),
       );
     switch (look.along) {

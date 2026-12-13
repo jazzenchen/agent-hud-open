@@ -56,7 +56,10 @@ export function ArchiveNotice({
           <span style={{ ...clipped, flex: "0 1 auto", fontWeight: 500 }}>
             {note.session.title || t("Untitled session")}
           </span>
-          <span style={{ ...clipped, flex: "1 0 0", color: theme.secondary }}>
+          <span
+            style={{ ...clipped, flex: "1 0 0", color: theme.secondary }}
+            title={words()}
+          >
             {words()}
           </span>
         </>

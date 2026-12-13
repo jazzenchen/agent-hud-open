@@ -38,11 +38,11 @@ mod tests {
     #[test]
     fn a_session_is_asked_about_as_its_agents_list_has_it() {
         let asked =
-            json!({"source":"claude","id":"a","listedAs":"local_1","folder":"/w","below":["b"]});
+            json!({"source":"claude","id":"a","listedAs":"local_1","folder":"w","below":["b"]});
         let session = session_ref(&asked);
         assert_eq!(session.id, "a");
         assert_eq!(session.listed_as.as_deref(), Some("local_1"));
-        assert_eq!(session.folder.unwrap(), std::path::Path::new("/w"));
+        assert_eq!(session.folder.unwrap(), std::path::Path::new("w"));
         assert_eq!(session.below, ["b"]);
         let bare = session_ref(&json!({"id":"a","listedAs":null,"folder":null,"below":[]}));
         assert_eq!(bare, SessionRef::new("a"));

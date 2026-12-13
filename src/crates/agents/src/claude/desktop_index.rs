@@ -323,8 +323,11 @@ fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
             .flatten()
             .filter(|id| id.strip_prefix("local_").is_some_and(uuid))
             .map(str::to_owned),
-        worktree: value["worktreePath"].is_string()
-            && value["spawnedFrom"]["sharedCheckout"] != true,
+        worktree: value["spawnedFrom"]["sharedCheckout"] != true
+            && (value["worktreePath"].is_string()
+                || value["folderWorktrees"]
+                    .as_array()
+                    .is_some_and(|extra| !extra.is_empty())),
         goes_along: value["spawnedFrom"]["sideSession"] == true
             && value["lineageDetached"] != true
             && value["isStarred"] != true,
