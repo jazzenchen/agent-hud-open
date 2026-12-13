@@ -7,8 +7,10 @@
 //!
 //! An answer an agent does not give is written out as such
 //! (`Answer::CannotTell`), never filled in with a likely one.
+mod kept;
 mod own;
 
+pub use kept::PLACES;
 pub use own::{Above, Entry, Link, Named, OwnList, OwnLists};
 use serde::Serialize;
 
@@ -221,6 +223,8 @@ pub(crate) mod said {
     pub const ARCHIVE_NOT_FOUND: Answer = Answer::CannotTell(
         "whether it archives sessions: nothing in what is read says so, and every session with a log counts as listed",
     );
+    pub const ARCHIVES_NONE: Answer =
+        Answer::Never("it keeps no archive of these sessions, so every one with a log is listed");
     pub const NO_CHILDREN_FOUND: Answer =
         Answer::CannotTell("its sessions' parents: none is named in what is read");
     pub const HOLDER_NOT_FOUND: Holder =

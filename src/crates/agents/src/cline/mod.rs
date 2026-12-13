@@ -138,7 +138,7 @@ static ROO_DISCOVERY: Discovery = Discovery {
 };
 
 static SESSIONS: Sessions = Sessions {
-    archived: said::ARCHIVE_NOT_FOUND,
+    archived: said::ARCHIVES_NONE,
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("the session folder a sub-agent's messages are in, or a task's parent"),
     unnamed: None,

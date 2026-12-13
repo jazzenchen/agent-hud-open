@@ -5,7 +5,7 @@ mod hooks;
 mod settings;
 pub mod transcript;
 
-use crate::sessions::{said, Sessions};
+use crate::sessions::{said, Answer, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
@@ -32,7 +32,7 @@ static DISCOVERY: Discovery = Discovery {
 };
 
 static SESSIONS: Sessions = Sessions {
-    archived: said::ARCHIVE_NOT_FOUND,
+    archived: Answer::List("its row in `state.db`: `archived`, with no time"),
     deleted: said::DELETED_WITH_ITS_ROW,
     parent: said::NO_CHILDREN_FOUND,
     unnamed: None,

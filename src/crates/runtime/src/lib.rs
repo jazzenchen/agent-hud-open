@@ -134,6 +134,7 @@ impl Runtime {
         core.set_client_discovery(platform.discover_clients());
         routes::follow(&mut core);
         core.set_claude_desktop_bases(platform.claude_desktop_bases());
+        core.set_own_list_places(platform.own_list_places());
         core.set_claude_pids(platform.claude_pids());
         core.set_claude_projects_supported(platform.claude_projects_supported());
         let legacy_database = platform.legacy_quota_database();

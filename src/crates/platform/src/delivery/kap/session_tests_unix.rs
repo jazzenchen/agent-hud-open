@@ -48,6 +48,7 @@ fn a_server_is_started_for_it_and_ended_where_none_runs() {
     let driver = driver(&fixture);
     assert_eq!(driver.along(), Along::Yes);
     assert_eq!(driver.way_in(), Some(WayIn::KimiWeb));
+    assert!(driver.asks_for_a_person(), "no agent's message starts one");
     let one = [SessionRef::new("kimi:session_1:main")];
     assert_eq!(driver.archive(&one), [Came::Done]);
     let started = fs::read_to_string(&pid).unwrap();

@@ -48,7 +48,8 @@ pub(in crate::delivery) trait SessionDriver: Send + Sync {
         Ours::No
     }
     /// Whether the agent is asked only on a person's word, never for an
-    /// agent's message: it is the person's own app that does it.
+    /// agent's message: it is the person's own app that does it, or a server
+    /// would be started for it.
     fn asks_for_a_person(&self) -> bool {
         false
     }

@@ -1,8 +1,8 @@
 //! The lists agents keep of their own sessions, beside the sessions' logs,
 //! as last read. Where one says something of a session, it is the agent's
 //! word on it, over what the log says.
-use super::{Start, There};
-use crate::{claude::transcript::ClaudeDesktopIndex, deepseek::archived::ArchivedSessions};
+use super::{kept::Kept, Start, There};
+use crate::claude::transcript::ClaudeDesktopIndex;
 use std::{
     collections::HashMap,
     io::BufRead,
@@ -62,7 +62,8 @@ pub struct OwnList {
 pub struct OwnLists {
     /// The Claude desktop app's tabs.
     pub claude: ClaudeDesktopIndex,
-    pub(super) deepseek: ArchivedSessions,
+    /// The files other agents keep of what they archived.
+    pub(super) kept: Kept,
     /// What the logs looked at say at their start (`Sessions::look`), by
     /// agent and id, with how long each log was then. The start of a log
     /// does not change: one that said something, or nothing, is not looked
@@ -71,18 +72,23 @@ pub struct OwnLists {
 }
 
 impl OwnLists {
+    /// Takes where this computer has the lists that lie beside no folder of
+    /// logs (`PLACES`).
+    pub fn set_places(&mut self, places: Vec<(PathBuf, &'static str)>) {
+        self.kept.set_places(places);
+    }
+
     /// Reads again what changed; true when that says something new.
     pub fn refresh(&mut self, roots: &[(PathBuf, &'static str)]) -> bool {
         let claude = self.claude.refresh(roots);
-        self.deepseek.refresh(roots) || claude
+        self.kept.refresh(roots) || claude
     }
 
     /// `source`'s own list, where it keeps one and it was found.
     pub fn of(&self, source: &str) -> Option<&OwnList> {
         let list = match source {
             "claude" => &self.claude.list,
-            "deepseek" => &self.deepseek.list,
-            _ => return None,
+            _ => self.kept.of(source)?,
         };
         (!list.named.is_empty()).then_some(list)
     }

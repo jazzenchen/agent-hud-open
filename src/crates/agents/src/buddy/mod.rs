@@ -87,7 +87,7 @@ static WORKBUDDY_DISCOVERY: Discovery = Discovery {
 };
 
 const SESSIONS: Sessions = Sessions {
-    archived: said::ARCHIVE_NOT_FOUND,
+    archived: said::ARCHIVES_NONE,
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("the session folder a sub-agent's log is in"),
     unnamed: None,
@@ -98,6 +98,8 @@ const SESSIONS: Sessions = Sessions {
 };
 static CODEBUDDY_SESSIONS: Sessions = SESSIONS;
 static WORKBUDDY_SESSIONS: Sessions = Sessions {
+    archived: Answer::List("its row in `workbuddy.db`: `status` is `archived`, with no time"),
+    deleted: Answer::List("its row in `workbuddy.db`: `deleted_at`"),
     archive: said::ARCHIVED_IN_ITS_APP,
     ..SESSIONS
 };

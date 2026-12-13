@@ -93,6 +93,11 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
             _ => WayIn::KimiServer,
         })
     }
+    /// Only where a server would be started: one that runs restores a
+    /// session for an agent's message too.
+    fn asks_for_a_person(&self) -> bool {
+        self.way_in() == Some(WayIn::KimiWeb)
+    }
     fn along(&self) -> Along {
         match self.server.off() {
             None => Along::Yes,

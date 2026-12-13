@@ -95,6 +95,9 @@ fn kimi_is_told_over_kap_and_waits_while_it_does_not_run() {
         drivers.archive("kimi", &sessions),
         [Came::NOT_RUNNING, Came::NOT_RUNNING]
     );
+    for (agent, person) in [("antigravity", true), ("qwen", true), ("kimi", false)] {
+        assert_eq!(drivers.asks_for_a_person(agent), person, "{agent}");
+    }
     let server = StandIn::start(&home, "kimi-code-desktop", |request| {
         if request.path.contains("session_2") {
             return stand_in::refused(40401, "session session_2 does not exist");

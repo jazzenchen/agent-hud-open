@@ -95,6 +95,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     fn way_in(&self) -> Option<WayIn> {
         Some(WayIn::QwenServer)
     }
+    fn asks_for_a_person(&self) -> bool {
+        true
+    }
     fn along(&self) -> Along {
         match self.program() {
             Some(_) => Along::Yes,
