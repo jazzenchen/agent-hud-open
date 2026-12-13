@@ -200,7 +200,8 @@ impl SessionDrivers {
 
     /// Asks the driver (`act`) of those of `sessions` that `before` does not
     /// answer and whose agent archives them, all at once: Codex is started
-    /// once for all.
+    /// once for all. Nothing is asked, and nothing is waited for, where the
+    /// agent has no way in here: its route is off, or it lacks the plugin.
     fn each(
         &self,
         provider: Provider,
@@ -208,10 +209,13 @@ impl SessionDrivers {
         before: impl Fn(&SessionRef) -> Option<Came>,
         act: impl FnOnce(&[SessionRef]) -> Vec<Came>,
     ) -> Vec<Came> {
+        let here = self
+            .of(provider)
+            .is_some_and(|driver| driver.along().told());
         let mut came = sessions
             .iter()
             .map(|session| match before(session) {
-                None if !self.archives(provider, session) => Some(Came::Unsupported),
+                None if !here || !self.archives(provider, session) => Some(Came::Unsupported),
                 came => came,
             })
             .collect::<Vec<_>>();

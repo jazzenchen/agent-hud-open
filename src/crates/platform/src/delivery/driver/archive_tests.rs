@@ -63,6 +63,9 @@ fn kimi_is_told_over_kap_and_waits_while_it_does_not_run() {
         Along::No,
         "its route is off"
     );
+    let one = [SessionRef::new("kimi:session_1:main")];
+    let came = off.archive(Provider::Kimi, &one);
+    assert_eq!(came, [Came::Unsupported], "and is waited for by nobody");
     let drivers = at(ON);
     let sessions = sessions(["kimi:session_1:main", "kimi:session_2:main"]);
     assert_eq!(drivers.along(Provider::Kimi, "kimi"), Along::WhenRunning);
