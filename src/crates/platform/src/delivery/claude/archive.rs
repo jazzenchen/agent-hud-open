@@ -63,7 +63,7 @@ impl SessionDriver {
     }
 
     /// Asks about `sessions` through the first of `askable` that takes them;
-    /// one that takes none is asked no more.
+    /// one that takes none, or cannot be reached, is asked no more.
     fn ask_about(
         &self,
         askable: &mut Vec<String>,
@@ -75,7 +75,10 @@ impl SessionDriver {
             .iter()
             .map(|session| unlisted(session).then_some(Came::Unsupported))
             .collect::<Vec<_>>();
-        while let Some(asked) = askable.first().cloned() {
+        while answers.iter().any(Option::is_none) {
+            let Some(asked) = askable.first().cloned() else {
+                break;
+            };
             let left = sessions
                 .iter()
                 .enumerate()
@@ -88,9 +91,6 @@ impl SessionDriver {
                     left.ok().map(|()| (at, id))
                 })
                 .collect::<Vec<_>>();
-            if left.is_empty() {
-                break;
-            }
             let (began, mut taken) = (Instant::now(), false);
             for (at, id) in left {
                 let answer = self.answer(&asked, &id, began);

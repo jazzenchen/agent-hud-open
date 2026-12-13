@@ -65,11 +65,13 @@ impl App {
         answer: impl Fn(&Value) -> Value + Send + 'static,
     ) -> std::sync::Arc<Mutex<Vec<Value>>> {
         self.checks_in(session, true);
-        let folder = self.channel.join("archives").join(session);
+        let channel = self.channel.clone();
+        let folder = channel.join("archives").join(session);
         let got = std::sync::Arc::new(Mutex::new(Vec::new()));
         let heard = got.clone();
         std::thread::spawn(move || {
-            for _ in 0..500 {
+            // As long as the test runs: a slow disk may keep it for long.
+            while channel.exists() {
                 for file in fs::read_dir(&folder).into_iter().flatten().flatten() {
                     let path = file.path();
                     if path.extension().is_none_or(|kind| kind != "json") {
@@ -158,6 +160,19 @@ fn one_that_closed_meanwhile_is_passed_over() {
     app.plugin(OPEN, |_| said(false, "Archived session x."));
     std::thread::sleep(Duration::from_millis(30));
     app.checks_in("11111111-0000-4000-8000-000000000008", true);
+    assert_eq!(app.driver.archive(&[listed(OLD)]), [Came::Done]);
+}
+
+/// A session that cannot be asked is passed over, not the end of it.
+#[test]
+fn one_that_cannot_be_reached_is_passed_over() {
+    let app = app();
+    app.plugin(OPEN, |_| said(false, "Archived session x."));
+    std::thread::sleep(Duration::from_millis(30));
+    let closed = "11111111-0000-4000-8000-000000000007";
+    app.checks_in(closed, true);
+    // Its folder cannot be made: a file has the name.
+    fs::write(app.channel.join("archives").join(closed), "").unwrap();
     assert_eq!(app.driver.archive(&[listed(OLD)]), [Came::Done]);
 }
 
