@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://agenthud.app">Website</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#community">WeChat group</a> · <a href="#supported-agents">Supported agents</a> · <a href="docs/README.md">Documentation</a>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.tr.md">Türkçe</a> · <a href="https://agenthud.app">Website</a> · <a href="https://discord.gg/cpTPDgWwXR">Discord</a> · <a href="#community">WeChat group</a> · <a href="#supported-agents">Supported agents</a> · <a href="docs/README.md">Documentation</a>
 </p>
 
 <p align="center">
