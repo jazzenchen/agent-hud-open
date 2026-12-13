@@ -33,6 +33,7 @@ jobs:
       - run: pnpm run test:ts
       - run: pnpm run test:mcp
       - run: pnpm run test:installer
+      - run: pnpm run test:plugins
 
   rust:
     name: Rust (${{ matrix.os }})
