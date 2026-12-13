@@ -96,6 +96,15 @@ export interface QuotaMetrics {
     paceDelta: number;
     status: "ahead" | "behind" | "onTrack";
   } | null;
+  /** An extrapolation from linked local usage and the quota change over the same
+   * interval. Amounts use the meter's list prices; null when prices are incomplete. */
+  capacityEstimate?: {
+    tokens: number;
+    amounts: Record<string, number> | null;
+    from: string;
+    to: string;
+    usedPercent: number;
+  };
   /** Specific missing facts, safe for display; absence must not be interpreted as zero. */
   unavailable?: Partial<Record<QuotaMeasure, string>>;
   /** Start of observed coverage; no usage before this timestamp is inferred. */

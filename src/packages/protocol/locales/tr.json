@@ -755,6 +755,7 @@
   "One {{variable}} folder per line. Your default account is always read.": "Her satıra bir {{variable}} klasörü. Varsayılan hesabınız her zaman okunur.",
   "Online": "Çevrimiçi",
   "Only observed usage in its known cycle is counted.": "Yalnızca bilinen döngüsündeki gözlemlenen kullanım sayılır.",
+  "At this rate, a full quota is about {{value}}. From {{from}} to {{to}}, the account used {{percent}} of its quota. Usage and costs are estimated from this computer only. Usage on other devices also counts toward the quota.": "Bu hızla tam kota yaklaşık {{value}} eder. Hesap, {{from}} ile {{to}} arasında kotasının {{percent}} kadarını kullandı. Kullanım ve maliyet yalnızca bu bilgisayarın verileriyle tahmin edilir. Diğer cihazlardaki kullanım da kotaya dâhildir.",
   "Only the installed Agent HUD can add HUD tools; this copy is at {{copy}}.": "HUD araçlarını yalnızca kurulu Agent HUD ekleyebilir; bu kopya {{copy}} konumunda.",
   "Only the installed Agent HUD can install client hooks; this copy is at {{copy}}. Client settings are unchanged.": "İstemci hook'larını yalnızca kurulu Agent HUD kurabilir; bu kopya {{copy}} konumunda. İstemci ayarları değiştirilmedi.",
   "Only the provider's official HTTPS coding endpoint is supported": "Yalnızca sağlayıcının resmî HTTPS kodlama uç noktası desteklenir",

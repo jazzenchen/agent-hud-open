@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addCatalog } from "@agent-hud/ui/format";
-import { quotaMetric } from "../src/quota-metrics.ts";
+import { quotaMetric, quotaMetricAvailability } from "../src/quota-metrics.ts";
 
 // The Chinese below is zh-Hans.json's.
 const locales = join(import.meta.dirname, "../../protocol/locales");
@@ -224,4 +224,75 @@ test("remaining quota changes the figure without changing readings, risk or othe
   const stale = quotaMetric(row({ status: "stale" }), "quota", now, remaining);
   assert.equal(stale.value, "60%");
   assert.match(stale.hint, /stale/);
+});
+
+test("capacity estimates extend consumed and cost hints without changing output speed", () => {
+  const metrics = {
+    consumed: { used: 150, capacity: null, unit: "tokens" },
+    observedFrom: "2026-10-21T08:00:00Z",
+    cost: { amounts: { USD: 3, CNY: 10 }, hours: 4 },
+    replyRate: { tokensPerSecond: 42.7, calls: 9, tokensOut: 1200 },
+  };
+  const capacityEstimate = {
+    tokens: 500,
+    amounts: { USD: 15, CNY: 50 },
+    from: "2026-10-21T08:00:00Z",
+    to: "2026-10-21T12:00:00Z",
+    usedPercent: 20,
+  };
+  const baseline = row({ metrics });
+  const projected = row({ metrics: { ...metrics, capacityEstimate } });
+
+  assert.deepEqual(
+    quotaMetric(projected, "tokens", now, en),
+    quotaMetric(baseline, "tokens", now, en),
+  );
+  const consumption = quotaMetric(projected, "consumed", now, en);
+  const [consumedHint, tokensLine] = consumption.hint.split("\n");
+  assert.equal(consumedHint, quotaMetric(baseline, "consumed", now, en).hint);
+  assert.match(
+    tokensLine,
+    /full quota is about 500.*08:00.*12:00.*account used 20%.*this computer only.*other devices also counts/,
+  );
+  const [costHint, costLine] = quotaMetric(
+    projected,
+    "cost",
+    now,
+    en,
+  ).hint.split("\n");
+  assert.equal(costHint, quotaMetric(baseline, "cost", now, en).hint);
+  assert.match(costLine, /50.*15.*account used 20%.*this computer only/);
+  assert.match(
+    quotaMetric(projected, "consumed", now, zh).hint,
+    /整周期额度.*账号消耗.*本机数据/,
+  );
+
+  for (const measure of ["consumed", "cost"] as const) {
+    assert.deepEqual(
+      quotaMetricAvailability([projected], measure, now, en),
+      quotaMetricAvailability([baseline], measure, now, en),
+    );
+  }
+
+  const missingPrices = row({
+    metrics: {
+      ...metrics,
+      capacityEstimate: { ...capacityEstimate, amounts: null },
+    },
+  });
+  assert.equal(
+    quotaMetric(missingPrices, "cost", now, en).hint,
+    quotaMetric(baseline, "cost", now, en).hint,
+  );
+  const credits = row({
+    metrics: {
+      ...metrics,
+      consumed: { used: 10, capacity: 50, unit: "credits" },
+      capacityEstimate,
+    },
+  });
+  assert.doesNotMatch(
+    quotaMetric(credits, "consumed", now, en).hint,
+    /full quota/,
+  );
 });
