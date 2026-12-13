@@ -153,6 +153,7 @@ fn a_server_with_no_token_on_its_command_line_takes_the_one_it_saved() {
     .unwrap();
     let saved = saved_tokens(root.path(), &HashMap::new());
     assert_eq!(saved.len(), 2);
+    assert_eq!(saved[&1].http, Some(57399));
     let server = "/Applications/Antigravity.app/Contents/Resources/bin/language_server";
     let found = super::parse_servers(
         vec![
@@ -188,7 +189,7 @@ fn a_server_with_no_token_on_its_command_line_takes_the_one_it_saved() {
         custom.to_string_lossy().into_owned(),
     )]);
     let custom_saved = saved_tokens(root.path(), &env);
-    assert_eq!(custom_saved.get(&10).map(String::as_str), Some("custom-10"));
+    assert_eq!(custom_saved[&10].token, "custom-10");
     assert!(!custom_saved.contains_key(&1));
 }
 

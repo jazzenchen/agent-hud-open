@@ -262,8 +262,13 @@ until its own list or the session's log says the same, for at most five minutes.
   | DeepSeek Harness | Agent HUD's plugin: `archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7 |
   | Kimi Code | Its KAP server: `:archive`, `:restore` |
   | Claude desktop app | Agent HUD's plugin in another session open there (`docs/agent-messages.md`, Claude Code). Only for the sessions the app lists |
+  | Antigravity | Its app's language server, while the app runs: `ConversationService/UpdateConversation`, after `GetConversation`. Only for the app's own conversations |
 
-  Every other agent, Claude Code's command line among them, has no way in. No agent's own files are written.
+  Every other agent, Claude Code's command line among them, has no way in, and a code says why
+  ([the way in](agent-contract.md#acting-on-a-session)). No agent's own files are written.
+- **Antigravity.** The conversation is looked at first; one whose turn runs waits. The write goes once, to the address
+  that has the conversation, and an answer that is lost is settled by looking again. It does not follow the switch for
+  messages through the language server, and it was played by a stand-in only: it is to be tried in the app.
 - **What the Claude app does besides.** It stops the session's process, deletes a worktree made for the session unless
   something uncommitted is in it, and archives the side sessions that have finished or share that worktree. The menu and
   the card say so before the click, where there is something to say (`takes`): a worktree the app has on record, in the

@@ -132,7 +132,7 @@ likely one.
 | Is it there | `archived`, `deleted` | `Answer::Log` (with its own log or record), `Answer::List` (in a list the agent keeps), `Answer::Never` (it has no such thing), `Answer::CannotTell` (nothing found says it) |
 | Whose child is it | `parent` | the same |
 | Who has it open | `holder` | `Holder::Registry` (the agent's registry of running processes, read with every pass), `Holder::Lock` (a lock, looked at for one session when a person asks), `Holder::CannotTell` |
-| May it be archived and restored; taken over and let go | `archive`, `take` | `Action::Takes` (through what), `Action::Listed` (through what, for the sessions its own list names alone: those of one of its clients), `Action::No` (why) |
+| May it be archived and restored; taken over and let go | `archive`, `take` | `Action::Takes` (through what), `Action::Listed` (through what, for the sessions its own list names alone: those of one of its clients), `Action::Client` (the same for one client's sessions, and why not the others), `Action::No` (why, as a code and in words) |
 
 For one session the agent's word is `There`: `Listed`, `Archived` (and when,
 where it says), `Deleted`, or `Unlisted`: its agent's list leaves it out while
@@ -180,14 +180,16 @@ An agent that takes an action has a driver,
 | --- | --- |
 | `holder` | Who has the session open now |
 | `ours` | Whether Agent HUD itself runs it, and whether a turn of it runs |
-| `along`, `along_session` | Whether an archive goes along in the agent now, as the windows say before the click |
+| `way_in` | Which way the agent is asked, as the windows say before the click |
+| `along`, `along_session` | Whether an archive goes along in the agent now, or why never (`Cannot`), as the windows say before the click |
 | `archive`, `restore` | Several sessions at once; what came of each |
 | `take`, `release` | Goes on with a session nobody has open, and lets it go |
 
 Every driver answers alike (`Came`): `Done`; `Later`, with why (in use, not
 running, no answer); `Refused`, with the agent's reason; `Unsupported`. A
 reason is a code the windows word, or the agent's own words.
-`SessionDrivers::of` is the only place that says which agent has a driver. The
+`SessionDrivers::new` is the only place that says which agent has a driver, by
+the agent's id: more agents archive than take messages (`Provider`). The
 rules are the same for all and stand in `SessionDrivers`: a session Agent HUD
 runs is handed back before it is archived, and a program a person has open is
 never ended for either.
@@ -196,6 +198,33 @@ The host's `session_actions` is the one entry above the drivers. The windows,
 a product's page, an agent's card, and a message into an archived session go
 through it, and none of them decides for itself what may be done. A session's
 `can` and `takes` come from the directory, `along` from its driver.
+
+**The way in, and why there is none.** Both are codes, worded in one table per
+surface. A row of `look` and of `list`'s `agents` has `wayIn` where the agent is
+asked, now or later, and `cannot` where `along` is `no`.
+
+| `wayIn` | The agent is asked through |
+| --- | --- |
+| `claudeSession` | Agent HUD's plugin in another session open in the Claude app |
+| `codexServer` | A `codex app-server` started for it, and ended |
+| `harnessPlugin` | Agent HUD's plugin in DeepSeek Harness |
+| `kimiServer` | The local server of the Kimi Code that runs |
+| `languageServer` | The local language server of the Antigravity app that runs |
+
+| `cannot` | Why its agent does not archive it |
+| --- | --- |
+| `noArchive` | This program keeps no archive of its sessions: Claude Code's command line, Copilot CLI, Pi, Cline, CodeBuddy, Grok CLI, Devin CLI |
+| `appOnly` | Its app archives, and offers other programs no documented way: Cursor, Qoder, WorkBuddy, ZCode |
+| `needsKey` | It asks other programs for an API key: Factory Droid, Hermes |
+| `notYet` | Agent HUD does not do it for it yet. An agent is offered only after a try on a real session, and Goose, OpenClaw and OpenCode had none; nor had Antigravity's command line and IDE |
+| `needsUpdate` | The copy here is from before it had a way in |
+| `notInstalled` | The command line that would be asked is not on this computer |
+| `folderGone` | It is asked from the session's folder, which is gone |
+| `turnedOff` | The person turned Agent HUD's way to it off |
+
+What an agent answers for good is in its descriptor (`Action::No`,
+`Action::Client`); what depends on this computer its driver says. `said` of a
+refusal may be such a code too.
 
 ## Changes are events
 

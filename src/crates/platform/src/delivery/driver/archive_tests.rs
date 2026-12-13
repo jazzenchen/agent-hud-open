@@ -45,6 +45,8 @@ fn a_client_that_is_not_told_says_why_in_a_code_of_its_own() {
         ("zcode", "zcode", "appOnly"),
         ("droid", "droid", "needsKey"),
         ("hermes", "hermes", "needsKey"),
+        ("antigravity", "antigravity-cli", "notYet"),
+        ("antigravity", "antigravity-ide", "notYet"),
         ("goose", "goose", "notYet"),
         ("opencode", "opencode", "notYet"),
         ("openclaw", "openclaw", "notYet"),
@@ -57,7 +59,11 @@ fn a_client_that_is_not_told_says_why_in_a_code_of_its_own() {
         let along = drivers.along(agent, client);
         assert_eq!(json!(along), json!("no"), "{client}");
         assert_eq!(drivers.way_in(agent, along), None, "{client}");
-        let one = sessions(["a"]);
+        let one = [SessionRef {
+            client: Some(client.into()),
+            ..SessionRef::new("a")
+        }];
+        assert_eq!(drivers.along_session(agent, &one[0]), along, "{client}");
         assert_eq!(drivers.archive(agent, &one), [Came::Unsupported]);
         assert_eq!(drivers.restore(agent, &one), [Came::Unsupported]);
     }

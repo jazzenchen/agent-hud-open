@@ -403,14 +403,21 @@ fn what_can_be_done_follows_the_agents_own_word() {
         can("codex", State::Archived(None), false, "codex")["restore"],
         true
     );
-    assert_eq!(
-        can("antigravity", State::Listed, false, "antigravity"),
-        json!({"archive":"here","restore":false,"take":false})
-    );
-    assert_eq!(
-        can("antigravity", State::Archived(None), false, "antigravity")["restore"],
-        false
-    );
+    // Antigravity's app archives its own, and not its command line's.
+    for (client, archive, restore) in [
+        ("antigravity", "agent", true),
+        ("antigravity-cli", "here", false),
+        ("antigravity-ide", "here", false),
+    ] {
+        assert_eq!(
+            can("antigravity", State::Listed, false, client),
+            json!({"archive":archive,"restore":false,"take":false})
+        );
+        assert_eq!(
+            can("antigravity", State::Archived(None), false, client)["restore"],
+            restore
+        );
+    }
     assert_eq!(
         can("zcode", State::Deleted, false, "zcode"),
         json!({"archive":null,"restore":false,"take":false})

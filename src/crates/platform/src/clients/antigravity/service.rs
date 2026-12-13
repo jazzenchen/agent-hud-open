@@ -9,6 +9,7 @@ use std::{
 };
 
 mod answers;
+mod conversations;
 mod discovery;
 mod kept;
 mod message;
@@ -32,6 +33,7 @@ pub(crate) fn app_running() -> bool {
 }
 
 use answers::answer_error;
+pub(crate) use conversations::{Conversations, Outcome};
 pub use kept::follow_routes;
 use kept::{check_open, service};
 

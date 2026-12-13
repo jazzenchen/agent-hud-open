@@ -147,6 +147,8 @@ pub enum WayIn {
     HarnessPlugin,
     /// The local server the Kimi Code that runs here has.
     KimiServer,
+    /// The local language server of the Antigravity app that runs here.
+    LanguageServer,
 }
 
 /// What came of an action, the same answers for every agent and action.
@@ -178,6 +180,13 @@ impl Came {
 
     const fn later(why: Why) -> Self {
         Self::Later { why, said: None }
+    }
+    /// It was asked, and has no way in as it stands: the code is the reason.
+    pub(in crate::delivery) fn cannot(why: Cannot) -> Self {
+        let code = serde_json::to_value(why).ok();
+        Self::Refused {
+            said: code.and_then(|code| code.as_str().map(str::to_owned)),
+        }
     }
     /// What came of taking a session or letting it go.
     pub(super) fn of<T>(result: &Result<T>) -> Self {
