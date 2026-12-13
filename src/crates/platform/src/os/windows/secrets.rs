@@ -24,6 +24,11 @@ impl Drop for Credential {
 }
 
 fn read_target(target: &str) -> Answer<String> {
+    read_decoded(target, |bytes| String::from_utf8(bytes.to_vec()).ok())
+}
+
+/// One generic credential, its bytes made a password by `decode`; else `Failed`.
+fn read_decoded(target: &str, decode: impl FnOnce(&[u8]) -> Option<String>) -> Answer<String> {
     let target: Vec<_> = target.encode_utf16().chain([0]).collect();
     let mut credential = std::ptr::null_mut();
     if unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut credential) } == 0 {
@@ -50,7 +55,19 @@ fn read_target(target: &str) -> Answer<String> {
             credential.CredentialBlobSize as usize,
         )
     };
-    String::from_utf8(bytes.to_vec()).map_or(Answer::Failed, Answer::Found)
+    decode(bytes).map_or(Answer::Failed, Answer::Found)
+}
+
+/// A stored password: UTF-16 where every other byte is zero, UTF-8 otherwise.
+fn utf16_or_utf8(bytes: &[u8]) -> Option<String> {
+    let wide = bytes.len().is_multiple_of(2) && bytes.iter().skip(1).step_by(2).all(|&b| b == 0);
+    if wide {
+        let pairs = bytes.as_chunks::<2>().0;
+        let units = pairs.iter().map(|pair| u16::from_le_bytes(*pair));
+        String::from_utf16(&units.collect::<Vec<_>>()).ok()
+    } else {
+        String::from_utf8(bytes.to_vec()).ok()
+    }
 }
 
 /// A desktop app's Chromium cookie: not decrypted on this host yet, so the
@@ -149,9 +166,13 @@ pub(crate) fn unseal_safe_storage(
         .map_or(Answer::Failed, Answer::Found)
 }
 
-/// Another app's keychain-style password: not read on this host yet.
-pub(crate) fn app_secret(_service: &str, _account: &str) -> Answer<String> {
-    Answer::Unsupported
+/// ZCode's encryption key: a generic credential named `<account>.<service>`,
+/// stored as UTF-16. Other apps' items are not read on this host yet.
+pub(crate) fn app_secret(service: &str, account: &str) -> Answer<String> {
+    if service != "ZCode Credential Encryption" {
+        return Answer::Unsupported;
+    }
+    read_decoded(&format!("{account}.{service}"), utf16_or_utf8)
 }
 
 #[cfg(test)]
@@ -186,5 +207,17 @@ mod tests {
         let _cleanup = Cleanup(wide);
         assert_eq!(read_target(&target), Answer::Found("fixture-令牌".into())); // l10n-ignore: test data
         assert_eq!(stored_secret("unrelated-service"), Answer::Unsupported);
+    }
+
+    #[test]
+    fn zcode_key_is_read_from_its_utf16_entry_only() {
+        const SERVICE: &str = "ZCode Credential Encryption";
+        assert_eq!(app_secret(SERVICE, "no-such-entry"), Answer::Missing);
+        assert_eq!(app_secret("unrelated-service", ""), Answer::Unsupported);
+        // The 32-byte key in base64url without padding, as ZCode's keyring stores it.
+        let encoded = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+        let wide: Vec<_> = encoded.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(utf16_or_utf8(&wide), Some(encoded.into()));
+        assert_eq!(utf16_or_utf8(b"plain"), Some("plain".into()));
     }
 }
