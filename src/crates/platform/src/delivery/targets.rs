@@ -333,10 +333,9 @@ mod tests {
     use super::*;
     use agent_hud_agents::Os;
 
-    const POSIX_HOOK_PROVIDERS: [Provider; 5] = [
+    const POSIX_HOOK_PROVIDERS: [Provider; 4] = [
         Provider::Cursor,
         Provider::Trae,
-        Provider::ZCode,
         Provider::Qoder,
         Provider::Kimi,
     ];
@@ -359,7 +358,12 @@ mod tests {
                     assert!(cap.notice.contains("Windows"), "{}", cap.notice);
                 }
             }
-            for provider in [Provider::Pi, Provider::OpenCode, Provider::WorkBuddy] {
+            for provider in [
+                Provider::Pi,
+                Provider::OpenCode,
+                Provider::WorkBuddy,
+                Provider::ZCode,
+            ] {
                 let cap = hook_capability_on(provider, os);
                 assert!(cap.supported, "{provider:?} on {os:?}");
                 assert!(cap.automatic_installation, "{provider:?} on {os:?}");

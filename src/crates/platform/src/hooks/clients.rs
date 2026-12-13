@@ -365,9 +365,9 @@ mod tests {
                 .collect()
         };
         assert_eq!(on(Os::MacOs), clients);
-        // WorkBuddy's hooks launch through Git Bash on Windows; the rest join
-        // once they are checked (Open #89).
-        assert_eq!(on(Os::Windows), ["workbuddy"]);
+        // WorkBuddy's hooks launch through Git Bash on Windows, ZCode's from
+        // its `process` runner; the rest join once they are checked.
+        assert_eq!(on(Os::Windows), ["workbuddy", "zcode"]);
     }
 
     /// Ours always name the copy that launched: Codex's hooks another copy

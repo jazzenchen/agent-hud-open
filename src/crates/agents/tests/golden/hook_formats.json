@@ -84744,6 +84744,897 @@
       "removeRestoresStart": false
     }
   },
+  "windows-sequence/zcode/--completion-hook/empty": {
+    "input": {
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--completion-hook",
+      "movedExecutable": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+      "source": "zcode",
+      "start": {},
+      "steps": [
+        "install",
+        "install again",
+        "install moved",
+        "remove",
+        "remove again"
+      ]
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "installedCommands": [],
+      "move": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "reinstallChanges": false,
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      },
+      "removeAgainChanges": false,
+      "removeRestoresStart": false
+    }
+  },
+  "windows-sequence/zcode/--completion-hook/foreign": {
+    "input": {
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--completion-hook",
+      "movedExecutable": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+      "source": "zcode",
+      "start": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        "install",
+        "install again",
+        "install moved",
+        "remove",
+        "remove again"
+      ]
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "installedCommands": [],
+      "move": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "reinstallChanges": false,
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "removeAgainChanges": false,
+      "removeRestoresStart": true
+    }
+  },
+  "windows-sequence/zcode/--completion-hook/owned-posix": {
+    "input": {
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--completion-hook",
+      "movedExecutable": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+      "source": "zcode",
+      "start": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        "install",
+        "install again",
+        "install moved",
+        "remove",
+        "remove again"
+      ]
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "installedCommands": [],
+      "move": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "reinstallChanges": false,
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      },
+      "removeAgainChanges": false,
+      "removeRestoresStart": false
+    }
+  },
+  "windows-sequence/zcode/--permission-hook/empty": {
+    "input": {
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--permission-hook",
+      "movedExecutable": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+      "source": "zcode",
+      "start": {},
+      "steps": [
+        "install",
+        "install again",
+        "install moved",
+        "remove",
+        "remove again"
+      ]
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "installedCommands": [],
+      "move": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "reinstallChanges": false,
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      },
+      "removeAgainChanges": false,
+      "removeRestoresStart": false
+    }
+  },
+  "windows-sequence/zcode/--permission-hook/foreign": {
+    "input": {
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--permission-hook",
+      "movedExecutable": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+      "source": "zcode",
+      "start": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        "install",
+        "install again",
+        "install moved",
+        "remove",
+        "remove again"
+      ]
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "installedCommands": [],
+      "move": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "reinstallChanges": false,
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "removeAgainChanges": false,
+      "removeRestoresStart": true
+    }
+  },
+  "windows-sequence/zcode/--permission-hook/owned-posix": {
+    "input": {
+      "executable": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+      "flag": "--permission-hook",
+      "movedExecutable": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+      "source": "zcode",
+      "start": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --permission-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "steps": [
+        "install",
+        "install again",
+        "install moved",
+        "remove",
+        "remove again"
+      ]
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "installedCommands": [],
+      "move": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "D:\\Apps\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "reinstallChanges": false,
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      },
+      "removeAgainChanges": false,
+      "removeRestoresStart": false
+    }
+  },
   "windows/antigravity/--completion-hook/empty": {
     "input": {
       "current": {},
@@ -96100,7 +96991,56 @@
     },
     "output": {
       "install": {
-        "error": "zcode has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
       },
       "remove": {}
     }
@@ -96114,7 +97054,26 @@
     },
     "output": {
       "install": {
-        "error": "zcode has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
       },
       "remove": {}
     }
@@ -96475,11 +97434,80 @@
       "remove": {}
     }
   },
-  "windows/zcode/--completion-hook/empty": {
+  "windows/zcode/--completion-hook/duplicates": {
     "input": {
-      "current": {},
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  },
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "type": "command"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  },
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "type": "command"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  },
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "type": "command"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
       "executables": {
         "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
         "remove": null
       },
       "flag": "--completion-hook",
@@ -96487,16 +97515,2457 @@
     },
     "output": {
       "install": {
-        "error": "zcode has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
       },
-      "remove": {}
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  "text"
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      }
     }
   },
-  "windows/zcode/--permission-hook/empty": {
+  "windows/zcode/--completion-hook/empty": {
     "input": {
       "current": {},
       "executables": {
         "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {}
+    }
+  },
+  "windows/zcode/--completion-hook/empty-path-args": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/foreign": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/foreign-exec-args": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 5,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/odd-entries": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              }
+            ],
+            "Stop": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              }
+            ],
+            "UserPromptSubmit": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/owned-command-windows": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/owned-exec-args": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/owned-posix": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --completion-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/owned-process": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PostToolUse": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "Stop": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ],
+            "UserPromptSubmit": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--completion-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--completion-hook/root-array": {
+    "input": {
+      "current": [],
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--completion-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "install-empty-path": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "install-newline-path": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "install-quoted-path": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "remove": {
+        "error": "Unrecognized hook configuration layout"
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/duplicates": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  },
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --permission-hook zcode",
+                    "type": "command"
+                  },
+                  "text"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
         "remove": null
       },
       "flag": "--permission-hook",
@@ -96504,9 +99973,1103 @@
     },
     "output": {
       "install": {
-        "error": "zcode has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  },
+                  "text"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  "text"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/empty": {
+    "input": {
+      "current": {},
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
       },
       "remove": {}
+    }
+  },
+  "windows/zcode/--permission-hook/empty-path-args": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/foreign": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--hook"
+                    ],
+                    "command": "C:\\Tools\\audit.exe",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/foreign-exec-args": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ]
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 86400,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "other-client"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook"
+                    ],
+                    "command": "C:\\Tools\\other.exe",
+                    "type": "command"
+                  },
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "exec": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/odd-entries": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "type": "command"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              },
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "type": "process"
+                  }
+                ],
+                "matcher": ""
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              "text",
+              {
+                "matcher": "Bash"
+              },
+              {
+                "hooks": "not-a-list"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/owned-command-windows": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --permission-hook zcode",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand c3RhbGU=",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/owned-exec-args": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/owned-posix": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "command": "'C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe' --permission-hook zcode",
+                    "timeout": 600,
+                    "type": "command"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeout": 600,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/owned-process": {
+    "input": {
+      "current": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\me\\AppData\\Local\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "install-empty-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-newline-path": {
+        "error": "The Windows hook executable path is invalid"
+      },
+      "install-quoted-path": {
+        "hooks": {
+          "enabled": true,
+          "events": {
+            "PermissionRequest": [
+              {
+                "hooks": [
+                  {
+                    "args": [
+                      "--permission-hook",
+                      "zcode"
+                    ],
+                    "command": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+                    "timeoutMs": 60000,
+                    "type": "process"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "remove": {
+        "hooks": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "windows/zcode/--permission-hook/root-array": {
+    "input": {
+      "current": [],
+      "executables": {
+        "install": "C:\\Program Files\\Agent HUD\\agent-hud.exe",
+        "install-empty-path": "",
+        "install-newline-path": "C:\\Agent HUD\nagent-hud.exe",
+        "install-quoted-path": "C:\\Users\\O'Brien\\Agent HUD\\agent-hud.exe",
+        "remove": null
+      },
+      "flag": "--permission-hook",
+      "source": "zcode"
+    },
+    "output": {
+      "install": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "install-empty-path": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "install-newline-path": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "install-quoted-path": {
+        "error": "Unrecognized hook configuration layout"
+      },
+      "remove": {
+        "error": "Unrecognized hook configuration layout"
+      }
     }
   }
 }
