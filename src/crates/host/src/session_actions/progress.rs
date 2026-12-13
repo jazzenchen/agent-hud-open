@@ -1,7 +1,7 @@
 //! An agent's card once the person confirmed it (`proposals`): it stays
 //! while the agents are asked, and strikes each session through as its own
 //! agent has answered.
-use super::proposals::{goes_along, keys};
+use super::{card::goes_along, proposals::keys};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeSet,

@@ -16,8 +16,10 @@
 //! Only a person archives: by their click, or by confirming an agent's card.
 //! Asking again repeats what they asked for.
 mod asked;
+mod card;
 mod progress;
 mod proposals;
+mod ways;
 
 pub(crate) use proposals::tool;
 
@@ -285,7 +287,10 @@ impl SessionActions {
 
     /// `rows` with each one's agent by name, whether that client archives it
     /// too (`along`), which way it is asked (`wayIn`) or why it is not
-    /// (`cannot`), and what it waits for, where known (`waitsFor`).
+    /// (`cannot`), and what it waits for, where known (`waitsFor`); its
+    /// client's own name (`clientName`), and the command that opens it again
+    /// there, if one does (`reopens`). The windows word all of it, `ways` for
+    /// a phone.
     fn foretold(&self, mut rows: Vec<Value>) -> Vec<Value> {
         for row in &mut rows {
             let source = row["source"].as_str().unwrap_or_default().to_owned();
@@ -297,6 +302,10 @@ impl SessionActions {
             row["wayIn"] = json!(self.drivers.way_in(&source, along));
             row["cannot"] = json!(along.cannot());
             row["agent"] = json!(agent_name(&source));
+            let client = asked.client.as_deref().unwrap_or(&source);
+            let name = agent_hud_runtime::client_name(client);
+            row["clientName"] = json!(name.unwrap_or_else(|| agent_name(&source)));
+            row["reopens"] = json!(agent_hud_runtime::reopened_by(client));
         }
         rows
     }

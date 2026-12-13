@@ -2,7 +2,7 @@ import { useEffect, type CSSProperties } from "react";
 import type { Session } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import type { SessionArchive } from "../lib/use-archive";
-import { ArchiveMenu, useArchiveMenu } from "./ArchiveMenu";
+import { ArchiveMenu } from "./ArchiveMenu";
 import { useInClient } from "./archive-words";
 import { plain, type Theme } from "./SessionTheme";
 
@@ -23,7 +23,6 @@ export function SessionPutAway({
 }) {
   const t = useT();
   const inClient = useInClient();
-  const menu = useArchiveMenu(archive, session);
   const listed = !archived;
   const look = archive.look;
   useEffect(() => {
@@ -42,12 +41,12 @@ export function SessionPutAway({
     return (
       <ArchiveMenu
         session={session}
+        client={client}
         archive={archive}
-        menu={menu}
         light={theme.light}
       >
         <button type="button" style={button}>
-          {menu.label}
+          {t("Archive")}
         </button>
       </ArchiveMenu>
     );

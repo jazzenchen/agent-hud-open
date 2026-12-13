@@ -6,25 +6,28 @@ import type {
 import { listSeparator } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { goesAlong } from "@agent-hud/hud/archive-along";
+import { archiveWays } from "@agent-hud/hud/archive-ways";
 
 /** How many of the sessions archived along are named. */
 const NAMED = 3;
 
-/** The two ways to archive a session: in its own client too (`there`), with
- * what that waits for and what that client does besides, or in Agent HUD
- * alone. */
-export interface ArchiveChoice {
-  there: string;
-  notes: string[];
-  here: string;
+/** One way to archive a session: what it is called, and what it does or why
+ * it cannot be chosen. */
+export interface ArchiveWay {
+  label: string;
+  lines: string[];
+  offered: boolean;
+  /** The computer is still being asked. */
+  asking?: boolean;
 }
 
-/** What the person chooses between as they archive a session, by the
- * computer's word on it (`look`); null where there is nothing to choose, as
- * its client archives none. */
+/** The two ways to archive a session, in its own client too and in Agent HUD
+ * alone, each with what it does. `look` is the computer's word on it:
+ * undefined while it is asked, null where it did not answer. */
 export function useArchiveChoice() {
   const t = useT();
   const { language } = useFormat();
+  const ways = archiveWays(t);
   const named = (sessions: { title: string | null }[]) => {
     const names = sessions
       .slice(0, NAMED)
@@ -33,51 +36,53 @@ export function useArchiveChoice() {
     if (rest > 0) names.push(t("+{{number}} more", { number: rest }));
     return names.join(listSeparator(language));
   };
-  /** What it waits for before its client archives it. */
-  const waits = ({ along, archiver: client, waitsFor }: SessionStanding) => {
-    switch (along) {
-      case "whenRunning":
-        return waitsFor === "session"
-          ? t("Archived there once another session is open in {{client}}", {
-              client,
-            })
-          : t("{{client}} archives it too once open", { client });
-      case "whenFree":
-        switch (waitsFor) {
-          case "codexApp":
-            return t(
-              "The Codex app has it open, archived there once it lets go",
-            );
-          case "codexCli":
-            return t(
-              "Codex has it open in a terminal, archived there once you exit it",
-            );
-          default:
-            return t("{{client}} is using it, archived there once it lets go", {
-              client,
-            });
-        }
-      default:
-        return null;
-    }
-  };
-  return (look: SessionStanding | undefined): ArchiveChoice | null => {
-    if (!look || !goesAlong(look.along)) return null;
-    const notes = [
-      waits(look),
-      look.takes?.worktree
-        ? t("Its worktree is deleted, unless it has uncommitted changes")
-        : null,
-      look.takes?.sessions.length
-        ? t("Finished side sessions are archived too: {{names}}", {
-            names: named(look.takes.sessions),
-          })
-        : null,
-    ];
+  const besides = ({ takes }: SessionStanding) => [
+    ...(takes?.worktree
+      ? [t("Its worktree is deleted, unless it has uncommitted changes")]
+      : []),
+    ...(takes?.sessions.length
+      ? [
+          t("Finished side sessions are archived too: {{names}}", {
+            names: named(takes.sessions),
+          }),
+        ]
+      : []),
+  ];
+  return (
+    look: SessionStanding | null | undefined,
+    client: string,
+  ): { there: ArchiveWay; here: ArchiveWay } => {
+    const here = {
+      label: t("Agent HUD only"),
+      lines: [ways.stays(look ?? { clientName: client })],
+      offered: true,
+    };
+    if (!look)
+      return {
+        there: {
+          label: t("Archive in its client too"),
+          lines: [
+            look === null ? t("Couldn't check right now") : t("Checking…"),
+          ],
+          offered: false,
+          asking: look === undefined,
+        },
+        here,
+      };
+    const offered = goesAlong(look.along);
     return {
-      there: t("Archive in {{client}} too", { client: look.archiver }),
-      notes: notes.filter((note) => note !== null),
-      here: t("Agent HUD only"),
+      there: {
+        label: offered
+          ? t("Archive in {{client}} too", { client: look.archiver })
+          : t("Can't be archived in {{client}}", {
+              client: look.clientName ?? look.archiver,
+            }),
+        lines: offered
+          ? [...ways.lines(look), ...besides(look)]
+          : ways.lines(look),
+        offered,
+      },
+      here,
     };
   };
 }

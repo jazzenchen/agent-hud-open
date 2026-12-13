@@ -16,8 +16,12 @@
 //! Card and answers say of each session whether its own client archives it
 //! too (`SessionActions::foretold`), and the card what that client does
 //! besides (`takes`).
-use super::{agent_name, progress::Progress, SessionActions};
-use agent_hud_runtime::l10n::tr;
+use super::{
+    agent_name,
+    card::{answers, card, QUESTION},
+    progress::Progress,
+    SessionActions,
+};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeSet,
@@ -38,13 +42,6 @@ const DECLINED: Duration = Duration::from_secs(600);
 const SEEN: Duration = Duration::from_millis(700);
 /// How much of a reason a card shows.
 const REASON: usize = 500;
-/// How many sessions of each kind the question names, for a phone: it reads
-/// no list, and its records have a size.
-const NAMED: usize = 12;
-/// How much of a title the question shows.
-const NAME: usize = 60;
-/// The card's one question, as its answers are keyed.
-const QUESTION: &str = "archive";
 
 /// The sessions of a proposal, with the one that made it.
 type Asked = (String, String, BTreeSet<(String, String)>);
@@ -328,161 +325,19 @@ fn chosen(rows: &[Value], decision: Option<&Value>) -> Choice {
     let answer = &decision["answers"][QUESTION];
     let said = answer["custom"].as_str().map(str::trim);
     let said = said.filter(|said| !said.is_empty()).map(str::to_owned);
-    let yes = archive_labels(rows);
-    let picked = yes.iter().position(|label| answer["selected"][0] == *label);
+    let picked = answers(rows)
+        .into_iter()
+        .find(|yes| answer["selected"][0] == yes.label);
     match picked.filter(|_| said.is_none()) {
-        Some(at) => Choice::Archive(rows.to_vec(), at == 1),
+        Some(yes) => Choice::Archive(rows.to_vec(), yes.here_only),
         None => Choice::Declined(said),
     }
-}
-
-/// The answers that archive `rows`: in the clients that archive theirs too,
-/// by name, then in Agent HUD alone; one answer where no client does.
-fn archive_labels(rows: &[Value]) -> Vec<String> {
-    use agent_hud_runtime::l10n::{list_separator, tr};
-    let mut clients = Vec::new();
-    for row in rows.iter().filter(|row| goes_along(row)) {
-        let client = row["archiver"].as_str().unwrap_or_default();
-        if !clients.contains(&client) {
-            clients.push(client);
-        }
-    }
-    if clients.is_empty() {
-        return vec![tr("Archive")];
-    }
-    let client = clients.join(list_separator());
-    vec![
-        tr!("Archive in {{client}} too", client = client),
-        tr("Agent HUD only"),
-    ]
-}
-
-/// What the clients do besides archiving `rows`, for the card to say before
-/// anything is archived: worktrees they delete, and side sessions of those
-/// listed that they archive along (`takes`), by name, but for one the
-/// `card` lists itself.
-fn besides(rows: &[&Value], card: &[Value]) -> Vec<String> {
-    let takes = |row: &&&Value| row["takes"].is_object();
-    let rows = rows.iter().filter(takes).collect::<Vec<_>>();
-    let worktrees = rows.iter().filter(|row| row["takes"]["worktree"] == true);
-    let worktrees = worktrees.count();
-    let mut along = Vec::new();
-    for session in rows
-        .iter()
-        .flat_map(|row| row["takes"]["sessions"].as_array())
-        .flatten()
-    {
-        let name = session["title"].as_str().map(str::to_owned);
-        let name = name.unwrap_or_else(|| tr("Untitled session"));
-        if card.iter().all(|row| row["id"] != session["id"]) && !along.contains(&name) {
-            along.push(name);
-        }
-    }
-    let mut said = Vec::new();
-    if worktrees > 0 {
-        said.push(tr!(
-            count = worktrees,
-            "{{count}} worktrees without uncommitted changes are deleted"
-        ));
-    }
-    if !along.is_empty() {
-        let names = along.join(agent_hud_runtime::l10n::list_separator());
-        said.push(tr!(
-            "Finished side sessions are archived too: {{names}}",
-            names = names
-        ));
-    }
-    said
-}
-
-/// Whether a row's client archives it too, now or later.
-pub(super) fn goes_along(row: &Value) -> bool {
-    !matches!(row["along"].as_str(), Some("no" | "needsPlugin") | None)
-}
-
-/// One kind of the proposed sessions in words: its agents, then the sessions.
-fn group(rows: &[&Value], heading: impl Fn(&str) -> String) -> String {
-    if rows.is_empty() {
-        return String::new();
-    }
-    let mut agents = Vec::new();
-    for row in rows {
-        let agent = row["agent"].as_str().unwrap_or_default();
-        if !agents.contains(&agent) {
-            agents.push(agent);
-        }
-    }
-    let named = rows.iter().take(NAMED).map(|row| {
-        let name = row["title"].as_str().filter(|title| !title.is_empty());
-        let name = name.map_or_else(|| tr("Untitled session"), str::to_owned);
-        format!("• {}", name.chars().take(NAME).collect::<String>())
-    });
-    let more = rows.len().saturating_sub(NAMED);
-    let more = (more > 0).then(|| agent_hud_runtime::l10n::tr!("+{{number}} more", number = more));
-    let heading = heading(&agents.join(agent_hud_runtime::l10n::list_separator()));
-    std::iter::once(heading)
-        .chain(named)
-        .chain(more)
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// The card: the list for the HUD to draw (`archive`), and the same as a
-/// question with its answers for a phone or a page that draws no list. Both
-/// keep the sessions whose client archives them too apart from the others.
-fn card((client, session): (&str, &str), rows: &[Value], reason: &str, now: i64) -> Value {
-    use agent_hud_runtime::l10n::tr;
-    let title = tr!(count = rows.len(), "Archive {{count}} sessions");
-    let (along, here): (Vec<_>, Vec<_>) = rows.iter().partition(|row| goes_along(row));
-    let question = [
-        reason.to_owned(),
-        group(&along, |agents| {
-            tr!("Archived there too: {{clients}}", clients = agents)
-        }),
-        besides(&along, rows).join("\n"),
-        group(&here, |agents| {
-            tr!("In Agent HUD only: {{clients}}", clients = agents)
-        }),
-    ]
-    .into_iter()
-    .filter(|part| !part.is_empty())
-    .collect::<Vec<_>>()
-    .join("\n\n");
-    json!({
-        "source": client,
-        "client": client,
-        "vendor": agent_name(client),
-        "sessionId": session,
-        "title": title,
-        "summary": title,
-        "toolName": TOOL,
-        "kind": "question",
-        "hudOnly": true,
-        "input": "",
-        "detail": null,
-        "cwd": null,
-        "createdAt": chrono::DateTime::from_timestamp_millis(now).map(|at| at.to_rfc3339()),
-        "allowsAlways": false,
-        "stays": true,
-        "archive": {"reason":reason,"sessions":rows},
-        "questions": [{
-            "id": null,
-            "answerKey": QUESTION,
-            "header": null,
-            "question": question,
-            "options": archive_labels(rows)
-                .into_iter()
-                .chain([tr("Don't archive")])
-                .map(|label| json!({"label":label,"description":null}))
-                .collect::<Vec<_>>(),
-            "multiSelect": false,
-        }],
-    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agent_hud_runtime::l10n::tr;
 
     fn rows() -> Vec<Value> {
         ["a", "b"]
@@ -500,7 +355,7 @@ mod tests {
         assert_eq!(declined(None), None, "the card was left");
         let no = json!({"kind":"answer","answers":{"archive":{"selected":[tr("Don't archive")]}}});
         assert_eq!(declined(Some(no)), None);
-        let wrote = json!({"kind":"answer","answers":{"archive":{"selected":[tr("Archive")],"custom":"Only the old ones"}}});
+        let wrote = json!({"kind":"answer","answers":{"archive":{"selected":["Agent HUD only"],"custom":"Only the old ones"}}});
         assert_eq!(declined(Some(wrote)).as_deref(), Some("Only the old ones"));
     }
 
@@ -508,13 +363,10 @@ mod tests {
     fn the_whole_list_or_what_the_person_kept_of_it_is_archived() {
         let rows = rows();
         let ids = |decision: Value| match chosen(&rows, Some(&decision)) {
-            Choice::Archive(rows, here_only) => {
-                assert!(!here_only);
-                rows.iter().map(|row| row["id"].clone()).collect()
-            }
+            Choice::Archive(rows, _) => rows.iter().map(|row| row["id"].clone()).collect(),
             Choice::Declined(_) => vec![],
         };
-        let yes = json!({"kind":"answer","answers":{"archive":{"selected":[tr("Archive")]}}});
+        let yes = json!({"kind":"answer","answers":{"archive":{"selected":["Agent HUD only"]}}});
         assert_eq!(ids(yes), ["a", "b"]);
         let some = json!({"kind":"archive","sessions":[{"source":"claude","id":"b"},{"source":"codex","id":"a"}]});
         assert_eq!(ids(some), ["b"], "only a session the card lists");
@@ -525,7 +377,10 @@ mod tests {
     #[test]
     fn the_person_chooses_once_whether_the_clients_archive_too() {
         let mut rows = rows();
-        assert_eq!(archive_labels(&rows), ["Archive"], "nothing to choose");
+        let only = answers(&rows);
+        assert_eq!(only.len(), 1, "no client would");
+        assert_eq!(only[0].label, "Agent HUD only");
+        assert!(only[0].here_only);
         rows[0]["along"] = json!("whenRunning");
         rows[0]["archiver"] = json!("Claude Desktop");
         rows.push(json!({"source":"codex","id":"c","along":"yes","archiver":"Codex"}));
@@ -556,6 +411,12 @@ mod tests {
         let picked =
             json!({"kind":"archive","sessions":[{"source":"codex","id":"c"}],"hereOnly":true});
         assert_eq!(alone(picked), Some((1, true)));
+        // Each answer says what it does, of each client once.
+        assert_eq!(
+            options[0]["description"],
+            "Claude Desktop isn't open, archived once it is\nCodex archives it, and no longer lists it"
+        );
+        assert_eq!(options[2]["description"], Value::Null);
     }
 
     #[test]
@@ -586,40 +447,5 @@ mod tests {
         assert_eq!(proposals.answered(&left), Some(archived));
         assert_eq!(proposals.answered(&asked), None, "restored since");
         assert!(proposals.add(&asked));
-    }
-
-    #[test]
-    fn a_card_keeps_the_sessions_archived_there_too_apart_from_the_others() {
-        let mut rows = rows();
-        for row in &mut rows {
-            row["agent"] = json!("Claude Code");
-            row["along"] = json!("no");
-        }
-        rows.push(
-            json!({"source":"codex","id":"c","title":"c","agent":"Codex","archiver":"Codex","along":"whenFree"}),
-        );
-        let card = card(("claude", "s"), &rows, "Finished", 0);
-        assert_eq!(
-            card["questions"][0]["question"],
-            "Finished\n\nArchived there too: Codex\n• c\n\nIn Agent HUD only: Claude Code\n• a\n• b"
-        );
-        assert_eq!(card["archive"]["sessions"].as_array().unwrap().len(), 3);
-        // What its client does besides is said before anything is archived:
-        // a worktree it deletes, and a side session the card does not list.
-        rows[2]["takes"] =
-            json!({"worktree":true,"sessions":[{"id":"a","title":"a"},{"id":"d","title":"Side"}]});
-        let card = super::card(("claude", "s"), &rows, "", 0);
-        let question = card["questions"][0]["question"].as_str().unwrap();
-        let first = question.split("\n\nIn Agent HUD only").next().unwrap();
-        assert_eq!(
-            first,
-            "Archived there too: Codex\n• c\n\n1 worktree without uncommitted changes is deleted\nFinished side sessions are archived too: Side"
-        );
-        assert_eq!(card["hudOnly"], true, "shown while answers here are off");
-        let many = vec![json!({"source":"claude","id":"a","title":"x".repeat(500)}); 200];
-        let card = super::card(("claude", "s"), &many, "", 0);
-        let question = card["questions"][0]["question"].as_str().unwrap();
-        assert_eq!(question.lines().count(), NAMED + 2);
-        assert!(question.len() < 2_000, "it fits a phone's record");
     }
 }

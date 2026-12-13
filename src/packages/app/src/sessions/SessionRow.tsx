@@ -9,7 +9,7 @@ import type { SessionArchive } from "../lib/use-archive";
 import { Tween, useTween } from "../statistics/motion";
 import { FIGURES_WIDTH, useRowGrid } from "./SessionListSection";
 import { accountAt, moneyAt, reveal, tokensAt } from "./SessionMotion";
-import { ArchiveMenu, useArchiveMenu } from "./ArchiveMenu";
+import { ArchiveMenu } from "./ArchiveMenu";
 import { TurnSparkline } from "./TurnSparkline";
 import {
   clipped,
@@ -124,7 +124,6 @@ export function SessionRow({
   const { language } = useFormat();
   const [hovered, setHovered] = useState(false);
   const [fresh] = useState(arrived);
-  const menu = useArchiveMenu(archive, session);
   const motion = archive.leaving.of(rowKey(session));
   const grid = useRowGrid();
   const money = sessionMoney(session);
@@ -289,13 +288,13 @@ export function SessionRow({
       )}
       <ArchiveMenu
         session={session}
+        client={client}
         archive={archive}
-        menu={menu}
         light={theme.light}
       >
         <button
           type="button"
-          aria-label={menu.label}
+          aria-label={t("Archive")}
           className="group/archive opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
           style={{
             ...plain,
@@ -311,25 +310,23 @@ export function SessionRow({
             ...(motion && { visibility: "hidden" }),
           }}
         >
-          {/* What the click will do, said while the button is pointed at. It
-              takes no click itself: the row under it still opens. */}
-          {!menu.open && (
-            <span
-              className="hidden group-hover/archive:flex group-focus-visible/archive:flex"
-              style={{
-                ...chip,
-                display: undefined,
-                position: "absolute",
-                right: "calc(100% + 5px)",
-                padding: "0 9px",
-                fontSize: 11,
-                whiteSpace: "nowrap",
-                pointerEvents: "none",
-              }}
-            >
-              {menu.label}
-            </span>
-          )}
+          {/* What it is called, said while it is pointed at. It takes no
+              click itself: the row under it still opens. */}
+          <span
+            className="hidden group-hover/archive:flex group-focus-visible/archive:flex group-data-[state=open]/archive:hidden"
+            style={{
+              ...chip,
+              display: undefined,
+              position: "absolute",
+              right: "calc(100% + 5px)",
+              padding: "0 9px",
+              fontSize: 11,
+              whiteSpace: "nowrap",
+              pointerEvents: "none",
+            }}
+          >
+            {t("Archive")}
+          </span>
           <Archive size={13} />
         </button>
       </ArchiveMenu>

@@ -71,7 +71,9 @@ export function useArchive(
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<ArchiveNote | null>(null);
   const [busy, setBusy] = useState<SessionKey[]>([]);
-  const [looks, setLooks] = useState<Record<string, SessionStanding>>({});
+  const [looks, setLooks] = useState<Record<string, SessionStanding | null>>(
+    {},
+  );
   useEffect(() => setLimit(FIRST), [search]);
   useEffect(() => {
     if (!active) return;
@@ -123,14 +125,14 @@ export function useArchive(
     [],
   );
 
-  /** Asks what archiving `session` does, for its button to say; asked each
-   * time it is pointed at, since its client may have started or quit. What
-   * was said before stands until then. */
+  /** Asks what archiving `session` does, for its menu to say; asked each time
+   * it is pointed at or opened, since its client may have started or quit.
+   * What was said before stands until then. */
   const look = useCallback(
     async (session: SessionKey) => {
       const told = await ask("look", session).catch(() => undefined);
-      if (told) setLooks((all) => ({ ...all, [rowKey(session)]: told }));
-      return told;
+      const key = rowKey(session);
+      setLooks((all) => ({ ...all, [key]: told ?? all[key] ?? null }));
     },
     [ask],
   );
@@ -193,11 +195,6 @@ export function useArchive(
       setSpoken(`${name}: ${reason}`);
     }
   };
-  const cannot = useCallback(
-    (reason: string) => setNote({ kind: "failed", reason }),
-    [],
-  );
-
   const restore = async (session: Titled) => {
     const name = named(session);
     const key = rowKey(session);
@@ -243,14 +240,13 @@ export function useArchive(
     spoken,
     more: () => setLimit((shown) => shown * 2),
     look,
-    /** What archiving a session does; undefined until `look` has it. */
+    /** What archiving a session does: undefined until `look` was asked, null
+     * where it had no answer. */
     looked: (session: SessionKey) => looks[rowKey(session)],
     error,
     note,
     dismiss,
     archive,
-    /** Says why a session could not be archived. */
-    cannot,
     restore,
     /** Whether a session is being restored now. */
     isRestoring: (session: SessionKey) =>

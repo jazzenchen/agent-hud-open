@@ -49,6 +49,7 @@ pub use open::{open_cached_session, CachedOpen};
 pub fn agent_name(id: &str) -> Option<&'static str> {
     agent_hud_core::by_id(id).map(|agent| agent.name)
 }
+pub use agent_hud_core::split::{name_of as client_name, reopened_by};
 /// Every client whose sessions Agent HUD reads, in the agents' order: its
 /// agent's id and its own name ("Codex Desktop", "Codex CLI").
 pub fn session_clients() -> Vec<(&'static str, &'static str, &'static str)> {

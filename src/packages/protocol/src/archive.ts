@@ -17,6 +17,23 @@ export type Along = "yes" | "whenRunning" | "whenFree" | "needsPlugin" | "no";
  * `whenFree`). */
 export type WaitsFor = "session" | "codexApp" | "codexCli";
 
+/** What archiving one session does, before it is done: whether its client
+ * archives it too, as codes the windows word (`archive-ways`). */
+export interface ArchiveWays {
+  along: Along;
+  waitsFor?: WaitsFor | null;
+  /** The way its client is asked (`WayIn` in the engine), and why it is not
+   * where it never is (`Cannot`). One nobody here knows has a line too. */
+  wayIn?: string | null;
+  cannot?: string | null;
+  /** The client that archives it, by name ("Claude Desktop"). */
+  archiver: string;
+  /** The session's own client, which may be another ("Claude Code"). */
+  clientName?: string;
+  /** The command that opens the session there again, where one does. */
+  reopens?: string | null;
+}
+
 /** A client whose sessions Agent HUD reads: its agent (a session's
  * `source`), its own name, and whether it archives along. */
 export interface ArchivingClient {
@@ -79,12 +96,11 @@ export interface SessionCame {
 
 /** One session of an action's answer: what came of it, and how it stands. */
 export type SessionStanding = SessionCame &
-  Omit<ArchivedSession, "archivedAt" | "inClient" | "restores"> & {
+  Omit<ArchivedSession, "archivedAt" | "inClient" | "restores"> &
+  ArchiveWays & {
     archived: boolean;
     inClient?: InClient;
     restores?: boolean;
-    along: Along;
-    waitsFor?: WaitsFor | null;
     takes: ArchiveTakes | null;
   };
 
@@ -99,16 +115,13 @@ export interface ArchiveProposal {
   };
   /** The agent's reason, in its own words; empty when it gave none. */
   reason: string;
-  sessions: (SessionKey & {
-    title: string | null;
-    client: string | null;
-    cwd: string | null;
-    /** Its agent's name. */
-    agent: string;
-    /** The client that would archive it, by name ("Claude Desktop"). */
-    archiver: string;
-    along: Along;
-    waitsFor?: WaitsFor | null;
-    takes?: ArchiveTakes | null;
-  })[];
+  sessions: (SessionKey &
+    ArchiveWays & {
+      title: string | null;
+      client: string | null;
+      cwd: string | null;
+      /** Its agent's name. */
+      agent: string;
+      takes?: ArchiveTakes | null;
+    })[];
 }

@@ -7,6 +7,7 @@ import { Struck } from "@agent-hud/ui/components/moving-row";
 import type { Motion } from "@agent-hud/ui/lib/leaving";
 import { HUDArtwork } from "../HUDArtwork";
 import { besidesArchiving, goesAlong } from "../archive-along";
+import { archiveWays, ofEach } from "../archive-ways";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertFill, onAlertFill, permissionColors } from "../tokens";
@@ -30,8 +31,9 @@ type Proposed = ArchiveProposal["sessions"][number];
 /** Sessions an agent proposes to archive: its reason, the whole list with
  * every one picked, and one confirmation for those still picked. Those whose
  * own client archives them too stand apart from those archived in Agent HUD
- * alone, each kind under the names of its agents; where there are any, the
- * person chooses once for all of them whether those clients do. */
+ * alone, each kind under the names of its agents, and the person chooses once
+ * for all of them whether those clients do. Each of the two ways says what it
+ * does; where no client can, the first stays in sight and says why. */
 export function PermissionArchiveCard({
   title,
   proposal,
@@ -54,22 +56,23 @@ export function PermissionArchiveCard({
   const [alone, setAlone] = useState(false);
   const { reason, progress } = proposal;
   // Once confirmed, here or on a phone, it shows what was chosen there.
-  const hereOnly = progress?.hereOnly ?? alone;
+  const some = proposal.sessions.some(({ along }) => goesAlong(along));
+  const hereOnly = progress?.hereOnly ?? (alone || !some);
   const has = (keys: { source: string; id: string }[], key: string) =>
     keys.some((each) => keyOf(each) === key);
   const keeps = (key: string) =>
     progress ? has(progress.chosen, key) : !leftOut.has(key);
-  // The clients that would archive theirs too, by name.
-  const clients = [
-    ...new Set(
-      proposal.sessions
-        .filter(({ along }) => goesAlong(along))
-        .map(({ archiver }) => archiver),
-    ),
-  ];
-  const sessions = hereOnly
-    ? proposal.sessions.map((session) => ({ ...session, along: "no" as const }))
-    : proposal.sessions;
+  // Chosen for Agent HUD alone, all of them stand there.
+  const sessions =
+    hereOnly && some
+      ? proposal.sessions.map((session) => ({
+          ...session,
+          along: "no" as const,
+        }))
+      : proposal.sessions;
+  const { lines, stayEach } = archiveWays(t);
+  const going = proposal.sessions.filter(({ along }) => goesAlong(along));
+  const staying = proposal.sessions.filter(({ along }) => !goesAlong(along));
   const picked = sessions.filter((session) => keeps(keyOf(session)));
 
   const ink = (alpha: number) =>
@@ -81,11 +84,14 @@ export function PermissionArchiveCard({
     {
       heading: (clients: string) =>
         t("Archived there too: {{clients}}", { clients }),
+      why: [],
       sessions: sessions.filter((session) => goesAlong(session.along)),
     },
     {
       heading: (clients: string) =>
         t("In Agent HUD only: {{clients}}", { clients }),
+      // Why those clients do not; where none does, the first way says it.
+      why: some ? ofEach(staying, lines) : [],
       sessions: sessions.filter((session) => !goesAlong(session.along)),
     },
   ].filter((group) => group.sessions.length > 0);
@@ -102,8 +108,12 @@ export function PermissionArchiveCard({
         return null;
     }
   };
+  const joined = (names: string[]) =>
+    [...new Set(names)].join(listSeparator(language));
   // What the clients do besides, for those still picked.
-  const besides = besidesArchiving(picked);
+  const besides = besidesArchiving(
+    going.filter((session) => keeps(keyOf(session))),
+  );
   const also = [
     besides.worktrees > 0 &&
       t("{{count}} worktrees without uncommitted changes are deleted", {
@@ -116,6 +126,28 @@ export function PermissionArchiveCard({
           .join(listSeparator(language)),
       }),
   ].filter((line) => line !== false);
+  const ways = [
+    {
+      alone: false,
+      offered: some,
+      label: some
+        ? t("Archive in {{client}} too", {
+            client: joined(going.map(({ archiver }) => archiver)),
+          })
+        : t("Can't be archived in {{client}}", {
+            client: joined(
+              staying.map((one) => one.clientName ?? one.archiver),
+            ),
+          }),
+      lines: some ? [...ofEach(going, lines), ...also] : ofEach(staying, lines),
+    },
+    {
+      alone: true,
+      offered: true,
+      label: t("Agent HUD only"),
+      lines: stayEach(proposal.sessions),
+    },
+  ];
   const toggle = (key: string) =>
     setLeftOut((previous) => {
       const next = new Set(previous);
@@ -177,6 +209,19 @@ export function PermissionArchiveCard({
                   listSeparator(language),
                 ),
               )}
+              {group.why.map((line) => (
+                <span
+                  key={line}
+                  style={{
+                    display: "block",
+                    fontWeight: 400,
+                    color: ink(0.55),
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {line}
+                </span>
+              ))}
             </div>
             <div
               style={{
@@ -283,82 +328,61 @@ export function PermissionArchiveCard({
           </div>
         ))}
       </div>
-      {also.length > 0 && (
-        <div
-          style={{
-            ...cardColumn(2),
-            padding: "0 2px",
-            fontSize: 11,
-            lineHeight: 1.4,
-            color: ink(0.72),
-            overflowWrap: "anywhere",
-          }}
-        >
-          {also.map((line) => (
-            <div key={line}>{line}</div>
-          ))}
-        </div>
-      )}
-      {clients.length > 0 && (
-        <div
-          role="radiogroup"
-          aria-label={t("Where to archive them")}
-          style={cardColumn(0)}
-        >
-          {[
-            {
-              alone: false,
-              label: t("Archive in {{client}} too", {
-                client: clients.join(listSeparator(language)),
-              }),
-            },
-            { alone: true, label: t("Agent HUD only") },
-          ].map(({ alone, label }) => (
-            <button
-              key={label}
-              type="button"
-              role="radio"
-              aria-checked={hereOnly === alone}
-              disabled={disabled}
-              onClick={() => setAlone(alone)}
+      <div
+        role="radiogroup"
+        aria-label={t("Where to archive them")}
+        style={cardColumn(2)}
+      >
+        {ways.map(({ alone, offered, label, lines }) => (
+          <button
+            key={label}
+            type="button"
+            role="radio"
+            aria-checked={hereOnly === alone}
+            disabled={disabled || !offered}
+            onClick={() => setAlone(alone)}
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 7,
+              padding: "3px 2px",
+              border: 0,
+              background: "transparent",
+              color: ink(hereOnly === alone ? 0.92 : 0.55),
+              textAlign: "left",
+              fontFamily: "inherit",
+              fontSize: 11,
+              lineHeight: 1.4,
+              cursor: disabled || !offered ? "default" : "pointer",
+              transition: "color 140ms ease",
+            }}
+          >
+            <span
+              aria-hidden="true"
               style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 7,
-                minHeight: 24,
-                padding: "3px 2px",
-                border: 0,
-                background: "transparent",
-                color: ink(hereOnly === alone ? 0.92 : 0.55),
-                textAlign: "left",
-                fontFamily: "inherit",
-                fontSize: 11,
-                lineHeight: 1.4,
-                cursor: disabled ? "default" : "pointer",
-                transition: "color 140ms ease",
+                width: 12,
+                height: 12,
+                marginTop: 2,
+                boxSizing: "border-box",
+                borderRadius: "50%",
+                border:
+                  hereOnly === alone
+                    ? `4px solid ${signal}`
+                    : `1.2px solid ${ink(offered ? 0.28 : 0.14)}`,
+                flexShrink: 0,
               }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 12,
-                  height: 12,
-                  boxSizing: "border-box",
-                  borderRadius: "50%",
-                  border:
-                    hereOnly === alone
-                      ? `4px solid ${signal}`
-                      : `1.2px solid ${ink(0.28)}`,
-                  flexShrink: 0,
-                }}
-              />
-              <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                {label}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+            />
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+              {label}
+              {lines.map((line) => (
+                <span key={line} style={{ display: "block", color: ink(0.55) }}>
+                  {line}
+                </span>
+              ))}
+            </span>
+          </button>
+        ))}
+      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ flex: 1 }} />
         <CardButton
