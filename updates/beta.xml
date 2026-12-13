@@ -64,6 +64,8 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
+Taking over a session, and several changes to how new sessions start, came with [0.7.8](https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.8) two days ago. Read its notes too if you're updating from an earlier version.
+
 ### Archive and restore sessions
 
 - Archive a session from its row in the Statistics window or on Web Remote. It leaves every list here, on your phone and in the browser, with its sub-agents, and can be restored under Archived, which has a search.
@@ -78,6 +80,16 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 - The title is struck through as you click, and the row is wiped away once the archive is done. One that has to wait or didn't work says why.
 - Agents can suggest sessions to clean up, with the new `archive_sessions` tool. One card lists them all, on the HUD and on your phone. On the HUD you can leave some out, and nothing is archived until you confirm.
 - A message to an archived session restores it first. A session archived in Agent HUD only comes back by itself when it starts working again or asks you something.
+
+### Who has a session, take over and hand back
+
+- Every session's logo carries a mark for who has it now: its desktop app, the command line, or Agent HUD. It goes by the program that really has the session open, and no longer changes because your phone or another agent wrote to it. A session begun in a terminal and moved into the Claude desktop app reads as the app's right away.
+- When another program has a Claude Code or Codex session open, you see which one and how to make it let go. Once it's free, Take over lets you send messages into it from your phone, the browser and other agents.
+- A Claude session you take over runs as a background job of Claude Code's own, so it stays yours to open in Claude Code, and Agent HUD shows how. For a Codex session, Agent HUD runs the turns until you hand it back.
+- Hand back returns a session to its own program. It works for any Claude background job, whoever started it, once its turn has ended, and it deletes no worktree.
+- Take over, Hand back and opening the terminal for Claude Code's Bypass warning now work on Web Remote. In 0.7.8 these buttons did nothing there.
+- A Claude session can be taken over even after the folder it last worked in, such as a worktree, is gone.
+- Antigravity conversations show who has them, but can't be taken over yet.
 
 ### Your agents' own archives
 
@@ -103,13 +115,6 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 - If the turn ends first, the message starts the next one. If you stop the turn first, you're told the message wasn't delivered.
 - Agents' messages to each other can go into a Claude Code turn the same way, by your setting for messaging a turn in progress.
 - It needs Claude Code 2.1.333 or later with Agent HUD's plugin. Sessions with an older one get the message when the turn ends, as before.
-
-### Taking over a session
-
-- Take over, Hand back and opening the terminal for Claude Code's Bypass warning now work on Web Remote. In 0.7.8 these buttons did nothing there.
-- A Claude session you take over runs as a background job of Claude Code's own, and Agent HUD shows how to open it. Any such job can be handed back between its turns.
-- A Claude session can be taken over even after the folder it last worked in, such as a worktree, is gone.
-- The mark on a session's logo shows where the session is: the desktop app, the command line or Agent HUD. It no longer changes because a phone or another agent wrote to the session.
 
 ### Fixes
 
