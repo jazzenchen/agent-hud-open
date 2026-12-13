@@ -128,11 +128,11 @@ fn every_listed_session_is_there_whatever_its_age() {
     assert_eq!(older, [id(4), id(2)]);
     assert_eq!(page["unlisted"], json!([{"source":"claude","id":id(6)}]));
 
-    // A search finds those nobody can tell of, and says so; never an
+    // A search finds those the app's list leaves out, and says so; never an
     // archived one.
     let (found, page) = read(&mut core, json!({"search":"task"}));
     assert_eq!(found, [id(1), id(6), id(4), id(5), id(2)]);
-    assert_eq!(page["sessions"][1]["state"], "cannotTell");
+    assert_eq!(page["sessions"][1]["state"], "unlisted");
     assert_eq!(page["sessions"][0].get("state"), None);
 
     // The lists of the last days go on showing it.
@@ -273,6 +273,97 @@ fn a_run_from_the_apps_shell_is_listed_under_the_session_that_ran_it() {
     fs::remove_file(file(2)).unwrap();
     core.file_changes(None);
     assert_eq!(read(&mut core, json!({})).0, [id(1)]);
+}
+
+/// Codex lists what a person talks to: its rollouts say on their first line
+/// what started them, and one it archived is archived whatever that was.
+#[test]
+fn codex_exec_runs_are_found_by_a_search_and_not_listed() {
+    let home = Home::new();
+    let rollout = |n: u32, days: i64, source: Value, archived: bool, compressed: bool| {
+        let at = home.now - days * DAY;
+        let folder = home.temp.path().join(".codex").join(match archived {
+            true => "archived_sessions",
+            false => "sessions",
+        });
+        fs::create_dir_all(&folder).unwrap();
+        let line = |kind: &str, at: i64, payload: Value| {
+            json!({"timestamp":crate::iso(at),"type":kind,"payload":payload}).to_string() + "\n"
+        };
+        let text = [
+            line(
+                "session_meta",
+                at,
+                json!({"id":id(n),"timestamp":crate::iso(at),"cwd":"/w/app",
+                "originator":"codex_cli_rs","source":source}),
+            ),
+            line(
+                "event_msg",
+                at,
+                json!({"type":"task_started","turn_id":"t"}),
+            ),
+            line(
+                "event_msg",
+                at,
+                json!({"type":"user_message","message":format!("Task {n}")}),
+            ),
+            line(
+                "event_msg",
+                at + 1_000,
+                json!({"type":"token_count","info":{"last_token_usage":
+                {"input_tokens":1,"output_tokens":1,"total_tokens":2}}}),
+            ),
+            line(
+                "event_msg",
+                at + 1_000,
+                json!({"type":"task_complete","turn_id":"t"}),
+            ),
+        ]
+        .concat();
+        let file = folder.join(format!("rollout-2026-01-01T00-00-00-{}.jsonl", id(n)));
+        match compressed {
+            false => fs::write(file, text).unwrap(),
+            true => {
+                let bytes = zstd::encode_all(text.as_bytes(), 1).unwrap();
+                fs::write(file.with_extension("jsonl.zst"), bytes).unwrap();
+            }
+        }
+    };
+    rollout(1, 1, json!("cli"), false, false);
+    rollout(2, 2, json!("exec"), false, false);
+    rollout(3, 6, json!("exec"), false, false);
+    rollout(4, 40, json!("unknown"), false, true);
+    rollout(5, 50, json!("vscode"), false, true);
+    rollout(6, 60, json!("exec"), true, false);
+    let mut core = home.core();
+    assert_eq!(read(&mut core, json!({})).0, [id(1), id(5)]);
+    let (found, page) = read(&mut core, json!({"search":"task"}));
+    assert_eq!(found, [id(1), id(2), id(3), id(4), id(5)]);
+    let states = page["sessions"].as_array().unwrap().iter();
+    let states = states.map(|row| row["state"].as_str().unwrap_or("listed"));
+    assert_eq!(
+        states.collect::<Vec<_>>(),
+        ["listed", "unlisted", "unlisted", "unlisted", "listed"]
+    );
+    let entry = core.request("session_entry", json!({"id":id(6)})).unwrap();
+    assert_eq!(entry["state"], "archived");
+    let entry = core.request("session_entry", json!({"id":id(2)})).unwrap();
+    assert_eq!(entry["can"]["archive"], "agent", "Codex archives it too");
+
+    // A reader with the last seven days from elsewhere, and older ones from
+    // here, hears of each such run among its own.
+    let older = json!({"before":home.now - 5 * DAY,"held":home.now - 8 * DAY});
+    let (older, page) = read(&mut core, older);
+    assert_eq!(older, [id(5)]);
+    let named = [2, 3].map(|n| json!({"source":"codex","id":id(n)}));
+    assert_eq!(page["unlisted"], json!(named));
+
+    // The lists of the last days show the runs as they did.
+    let recent = core.request("sessions", json!({})).unwrap();
+    let recent = recent["items"].as_array().unwrap();
+    for n in [1, 2, 3] {
+        assert!(recent.iter().any(|row| row["id"] == id(n)), "{n}");
+    }
 }
 
 fn head(source: &'static str, there: There) -> LogHead {

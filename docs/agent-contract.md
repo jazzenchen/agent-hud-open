@@ -135,7 +135,8 @@ likely one.
 | May it be archived and restored; taken over and let go | `archive`, `take` | `Action::Takes` (through what), `Action::No` (why) |
 
 For one session the agent's word is `There`: `Listed`, `Archived` (and when,
-where it says), `Deleted`, or `CannotTell`.
+where it says), `Deleted`, or `Unlisted`: its agent's list leaves it out while
+its log is still there.
 
 - **With the log.** A reader that learns it from the log or its database says
   so on the log (`Log::set_there`) or the record (`Record::there`). A database
@@ -148,12 +149,19 @@ where it says), `Deleted`, or `CannotTell`.
   says goes over what the log says. `Sessions::unnamed` says what a session is
   that the list leaves out. For Claude Code that depends on where the session
   ran: one of the command line's is listed, since it archives nothing; one whose
-  transcript names the desktop app cannot be told, while it is still there.
-- **At the start of its log.** Such a session may tell after all:
-  `Sessions::look` reads the start of its log, once. A Claude Code run that a
-  session of the app started from its shell took its entry point from there
-  (`entrypointInherited`, since 2.1.341). It is the command line's, so it is
-  listed, under the session its `derived-from` line names.
+  transcript names the desktop app is `Unlisted`.
+- **At the start of its log.** `Sessions::look` reads it, once, for a session
+  its agent's list leaves out, or, where the agent keeps no list read here, for
+  every listed one.
+  - A Claude Code run that a session of the desktop app started from its shell
+    took its entry point from there (`entrypointInherited`, since 2.1.341). It is
+    the command line's, so it is listed, under the session its `derived-from`
+    line names.
+  - A Codex rollout names what started its thread (`source`). Codex's app and
+    `codex resume` list the threads of its terminal, its editors and its desktop
+    app. A run of `codex exec`, a thread of `codex mcp-server` and one of unknown
+    source are `Unlisted`, as they are there. No rollout names the session that
+    started such a run.
 - **A log that is gone** is a deleted session for every agent, unless the
   agent's own list still names it: then its agent only cleared the text.
 

@@ -10,10 +10,10 @@
 //! - a child is listed where its parent is, whatever its own age;
 //! - an archived session is in the Archived view alone, a deleted one
 //!   nowhere;
-//! - one its agent cannot tell of is found by a search and not listed on
+//! - one its agent's list leaves out is found by a search and not listed on
 //!   the page, which shows every age. The lists of the last days show it.
-use crate::{archive::Archive, demo::is_demo, starters, AgentHudCore, LogHead};
-use agent_hud_agents::sessions::{Above, LeftOut, Link, OwnLists, There};
+use crate::{archive::Archive, compressed, demo::is_demo, starters, AgentHudCore, LogHead};
+use agent_hud_agents::sessions::{Above, Link, OwnLists, There};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -38,9 +38,8 @@ pub(crate) enum State {
     PutAway,
     /// Its agent has it no more.
     Deleted,
-    /// Its agent does not list it and does not say why, while its log is
-    /// still there.
-    CannotTell,
+    /// Its agent's list leaves it out, while its log is still there.
+    Unlisted,
 }
 
 impl State {
@@ -50,13 +49,14 @@ impl State {
             Self::Listed => "listed",
             Self::Archived(_) | Self::PutAway => "archived",
             Self::Deleted => "deleted",
-            Self::CannotTell => "cannotTell",
+            Self::Unlisted => "unlisted",
         }
     }
 }
 
 /// What the agent of `head`'s session says of it: its own list first, then
-/// its log, which, once gone, says the session is gone too.
+/// its log, which, once gone, says the session is gone too. Of one neither
+/// archived nor deleted the log's start has the last word.
 pub(crate) fn told(own: &OwnLists, head: &LogHead) -> There {
     // The demo's sessions are archived or not as the sample has them.
     if is_demo(&head.path) {
@@ -68,37 +68,43 @@ pub(crate) fn told(own: &OwnLists, head: &LogHead) -> There {
     if head.gone {
         return There::Deleted;
     }
-    if let Some(said) = own.said(&head.source, &head.id) {
-        return said.there;
+    let there = own
+        .unnamed(&head.source, head.client.as_deref())
+        .unwrap_or_else(|| head.there());
+    match own.said(&head.source, &head.id) {
+        Some(said) if matches!(there, There::Listed | There::Unlisted) => said.there,
+        _ => there,
     }
-    own.unnamed(&head.source, head.client.as_deref())
-        .unwrap_or_else(|| head.there())
 }
 
 impl AgentHudCore {
-    /// Looks at the start of the logs of the sessions nobody can tell of:
-    /// some say what their agent's list does not (`OwnLists::look`).
-    pub(crate) fn look_at_left_out(&mut self) {
+    /// Looks at the start of the logs that may say there what nothing else
+    /// does (`Sessions::look`), each once.
+    pub(crate) fn look_at_starts(&mut self) {
         let own = &self.own_lists;
-        let left_out = self.logs.values().filter(|head| {
+        let due = self.logs.values().filter(|head| {
             head.live.parent_id.is_none()
                 && !head.live.is_internal
-                && told(own, head) == There::CannotTell
+                && !head.gone
+                && own.looks_at(&head.source, &head.id, head.length, told(own, head))
         });
-        let logs = left_out
+        let due = due
             .map(|head| {
                 let log = head.origin_path.as_ref().unwrap_or(&head.path);
-                let key = (head.source.clone(), head.id.clone());
-                (key, log.clone(), head.length)
+                (
+                    log.clone(),
+                    head.source.clone(),
+                    head.id.clone(),
+                    head.length,
+                )
             })
             .collect::<Vec<_>>();
-        let logs = logs.iter().map(|((source, id), log, length)| LeftOut {
-            source,
-            id,
-            log,
-            length: *length,
-        });
-        self.own_lists.look(logs);
+        for (log, source, id, length) in due {
+            // One that can't be read now is asked again on the next pass.
+            if let Ok(mut text) = compressed::text(&log) {
+                self.own_lists.look(&source, &id, length, &mut text);
+            }
+        }
     }
 }
 
@@ -119,7 +125,7 @@ impl Directory {
                 There::Archived(_) if here.back(head) => return None,
                 There::Archived(at) => State::Archived(at),
                 There::Deleted => State::Deleted,
-                There::CannotTell => State::CannotTell,
+                There::Unlisted => State::Unlisted,
             };
             Some((head.path.clone(), state))
         });
@@ -133,9 +139,9 @@ impl Directory {
     }
 
     /// Whether the lists of the last days show `head`'s session: its agent
-    /// lists it or cannot tell, and its log is there.
+    /// lists it or leaves it out, and its log is there.
     pub fn lists(&self, head: &LogHead) -> bool {
-        !head.gone && matches!(self.state(&head.path), State::Listed | State::CannotTell)
+        !head.gone && matches!(self.state(&head.path), State::Listed | State::Unlisted)
     }
 }
 

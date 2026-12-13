@@ -108,7 +108,7 @@ fn the_claude_apps_list_tells_listed_archived_and_unknown_sessions_apart() {
     assert_eq!(there(2, "claude-desktop"), Some(There::Archived(Some(7))));
     assert_eq!(there(3, "cli"), Some(There::Archived(Some(9))));
     assert_eq!(there(4, "claude-desktop"), Some(There::Listed));
-    assert_eq!(there(9, "claude-desktop"), Some(There::CannotTell));
+    assert_eq!(there(9, "claude-desktop"), Some(There::Unlisted));
     assert_eq!(there(9, "cli"), Some(There::Listed));
     assert_eq!(lists.unnamed("codex", None), None, "its log says");
 }

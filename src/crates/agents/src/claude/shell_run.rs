@@ -15,11 +15,7 @@
 //! the key was such a run, and no session the app lists had it.
 use crate::sessions::{Above, Link, Named, Start, There};
 use serde_json::Value;
-use std::{
-    fs::File,
-    io::{BufRead, BufReader, Read},
-    path::Path,
-};
+use std::io::{BufRead, Read};
 
 /// How far into a transcript its first prompt is looked for.
 const READ: u64 = 1024 * 1024;
@@ -27,11 +23,8 @@ const READ: u64 = 1024 * 1024;
 /// What the start of the transcript `log` says of its session: a run from a
 /// shell, with the session that started it. Too short while it holds no whole
 /// prompt yet.
-pub fn look(log: &Path) -> Start {
-    let Ok(file) = File::open(log) else {
-        return Start::Short;
-    };
-    let mut reader = BufReader::new(file.take(READ));
+pub fn look(log: &mut dyn BufRead) -> Start {
+    let mut reader = log.take(READ);
     let mut by = None;
     let mut line = Vec::new();
     loop {
@@ -41,7 +34,7 @@ pub fn look(log: &Path) -> Start {
         };
         if line.last() != Some(&b'\n') {
             // The end of what is written, or of what is looked at.
-            return if read == 0 || reader.get_ref().limit() > 0 {
+            return if read == 0 || reader.limit() > 0 {
                 Start::Short
             } else {
                 Start::Nothing
@@ -89,15 +82,12 @@ fn starter(line: &Value) -> Option<String> {
 mod tests {
     use super::*;
     use serde_json::json;
-    use std::{fs, path::PathBuf};
 
     const BY: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-    fn transcript(folder: &Path, lines: &[Value]) -> PathBuf {
-        let file = folder.join("run.jsonl");
-        let lines = lines.iter().map(Value::to_string).collect::<Vec<_>>();
-        fs::write(&file, lines.join("\n") + "\n").unwrap();
-        file
+    fn look(lines: &[Value]) -> Start {
+        let lines = lines.iter().map(|line| format!("{line}\n"));
+        super::look(&mut lines.collect::<String>().as_bytes())
     }
 
     fn prompt(more: Value) -> Value {
@@ -111,8 +101,6 @@ mod tests {
 
     #[test]
     fn a_run_from_the_apps_shell_is_the_command_lines_and_names_its_starter() {
-        let temp = tempfile::tempdir().unwrap();
-        let look = |lines: &[Value]| look(&transcript(temp.path(), lines));
         let says = |lines: &[Value]| match look(lines) {
             Start::Says(named) => named,
             other => panic!("{other:?}"),
@@ -143,6 +131,6 @@ mod tests {
         }
         // Nothing said in it yet: looked at again once it has grown.
         assert_eq!(look(&[owner]), Start::Short);
-        assert_eq!(super::look(&temp.path().join("none.jsonl")), Start::Short);
+        assert_eq!(look(&[]), Start::Short);
     }
 }

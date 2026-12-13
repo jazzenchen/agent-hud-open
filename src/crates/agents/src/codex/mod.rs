@@ -12,6 +12,7 @@ pub mod process;
 pub mod providers;
 mod quota_ways;
 mod session_limits;
+mod sources;
 pub mod transcript;
 mod usage;
 
@@ -52,7 +53,7 @@ static SESSIONS: Sessions = Sessions {
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("`parent_thread_id` of its first line"),
     unnamed: None,
-    look: None,
+    look: Some(sources::look),
     holder: Holder::Lock("`thread-writer-locks/<id>.lock`"),
     archive: Action::Takes("its app-server: `thread/archive`, `thread/unarchive`"),
     take: Action::Takes("Agent HUD's own Codex runs its turns"),

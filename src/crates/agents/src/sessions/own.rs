@@ -3,10 +3,7 @@
 //! word on it, over what the log says.
 use super::{Start, There};
 use crate::{claude::transcript::ClaudeDesktopIndex, deepseek::archived::ArchivedSessions};
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashMap, io::BufRead, path::PathBuf};
 
 /// What a session is to the one it comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -47,19 +44,11 @@ pub struct OwnLists {
     /// The Claude desktop app's tabs.
     pub claude: ClaudeDesktopIndex,
     pub(super) deepseek: ArchivedSessions,
-    /// What the logs of the sessions a list leaves out say at their start
-    /// (`Sessions::look`), by agent and id, with how long each log was when
-    /// it was looked at. The start of a log does not change: one that said
-    /// something, or nothing, is not looked at again.
-    left_out: HashMap<(String, String), (u64, Start)>,
-}
-
-/// A session an agent's own list leaves out, and its log.
-pub struct LeftOut<'a> {
-    pub source: &'a str,
-    pub id: &'a str,
-    pub log: &'a Path,
-    pub length: u64,
+    /// What the logs looked at say at their start (`Sessions::look`), by
+    /// agent and id, with how long each log was then. The start of a log
+    /// does not change: one that said something, or nothing, is not looked
+    /// at again.
+    starts: HashMap<String, HashMap<String, (u64, Start)>>,
 }
 
 impl OwnLists {
@@ -93,32 +82,36 @@ impl OwnLists {
         Some(unnamed(client))
     }
 
-    /// Looks at the start of the logs of `sessions`, each once, and again
-    /// only while one was too short to say and has grown since. True when
-    /// one said something new.
-    pub fn look<'a>(&mut self, sessions: impl IntoIterator<Item = LeftOut<'a>>) -> bool {
-        let mut told = false;
-        for one in sessions {
-            let key = (one.source.to_owned(), one.id.to_owned());
-            let known = self.left_out.get(&key);
-            if known.is_some_and(|(length, said)| *said != Start::Short || *length == one.length) {
-                continue;
-            }
-            let sessions = crate::by_id(one.source).and_then(|agent| agent.sessions);
-            let Some(look) = sessions.and_then(|sessions| sessions.look) else {
-                continue;
-            };
-            let said = look(one.log);
-            told |= matches!(said, Start::Says(_));
-            self.left_out.insert(key, (one.length, said));
-        }
-        told
+    /// Whether the start of a log of `source`'s is still to be looked at:
+    /// its session is one its agent's own list does not name, for an agent
+    /// that keeps none any, `there` is where it stands by the rest, and
+    /// `length` how long the log is.
+    pub fn looks_at(&self, source: &str, id: &str, length: u64, there: There) -> bool {
+        let Some(sessions) = crate::by_id(source).and_then(|agent| agent.sessions) else {
+            return false;
+        };
+        let asked = match sessions.unnamed {
+            Some(_) => There::Unlisted,
+            None => There::Listed,
+        };
+        let known = || self.starts.get(source)?.get(id);
+        sessions.look.is_some()
+            && there == asked
+            && known().is_none_or(|(then, said)| *said == Start::Short && *then != length)
     }
 
-    /// What the log of a session `source`'s list leaves out said of it.
+    /// Looks at the start of such a log, and keeps what it says.
+    pub fn look(&mut self, source: &str, id: &str, length: u64, log: &mut dyn BufRead) {
+        let sessions = crate::by_id(source).and_then(|agent| agent.sessions);
+        if let Some(look) = sessions.and_then(|sessions| sessions.look) {
+            let starts = self.starts.entry(source.to_owned()).or_default();
+            starts.insert(id.to_owned(), (length, look(log)));
+        }
+    }
+
+    /// What the start of a session's log said of it.
     pub fn said(&self, source: &str, id: &str) -> Option<&Named> {
-        let key = (source.to_owned(), id.to_owned());
-        match &self.left_out.get(&key)?.1 {
+        match &self.starts.get(source)?.get(id)?.1 {
             Start::Says(named) => Some(named),
             _ => None,
         }

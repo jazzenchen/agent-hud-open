@@ -35,14 +35,16 @@ fn agent(source: &str) -> Value {
 impl AgentHudCore {
     /// The sessions the directory lists, the latest first. `before`, in
     /// milliseconds, leaves out those active since, which the reader has
-    /// from the lists of the last days, and names in `unlisted` the ones of
-    /// those that the directory does not list. `search` also finds the
-    /// sessions whose agent cannot tell of them, of any age. A child is no
-    /// row of its own: its parent says how many it has.
+    /// from the lists of the last days. Those lists hold what its agent's
+    /// own leaves out as well, so `unlisted` names such sessions active
+    /// since `held` (`before`, unless given), as far back as the lists go.
+    /// `search` finds these too, of any age. A child is no row of its own:
+    /// its parent says how many it has.
     pub(crate) fn session_directory(&mut self, params: &Value) -> Result<Value, String> {
         let now = wall_clock_ms();
         self.refresh_sessions_revision(now);
         let before = params["before"].as_i64();
+        let held = params["held"].as_i64().or(before);
         let search = FoldedQuery::new(params["search"].as_str().unwrap_or(""));
         let offset = params["offset"].as_u64().unwrap_or(0) as usize;
         let limit = params["limit"].as_u64().unwrap_or(500).clamp(1, PAGE) as usize;
@@ -71,8 +73,8 @@ impl AgentHudCore {
             let later = before.is_some_and(|before| at >= before);
             match state {
                 State::Listed => {}
-                State::CannotTell if !search.is_empty() => {}
-                State::CannotTell if later => {
+                State::Unlisted if !search.is_empty() => {}
+                State::Unlisted if held.is_some_and(|held| at >= held) => {
                     unlisted.push(json!({"source":head.source,"id":head.id}));
                     continue;
                 }

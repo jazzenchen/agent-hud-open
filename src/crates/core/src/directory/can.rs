@@ -52,7 +52,7 @@ pub(crate) fn can(source: &str, state: State) -> Value {
         sessions.is_some_and(|sessions| action(sessions).takes())
     };
     let archives = takes(|sessions| sessions.archive);
-    let there = matches!(state, State::Listed | State::CannotTell);
+    let there = matches!(state, State::Listed | State::Unlisted);
     json!({
         "archive": there.then_some(if archives { "agent" } else { "here" }),
         "restore": match state {

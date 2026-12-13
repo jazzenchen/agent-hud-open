@@ -29,6 +29,18 @@ pub(super) fn counterpart(path: &Path) -> PathBuf {
         PathBuf::from(format!("{text}.zst"))
     }
 }
+/// A log's text from its start, decoded where it is compressed.
+pub(super) fn text(path: &Path) -> io::Result<BufReader<Box<dyn Read>>> {
+    let file = File::open(path)?;
+    let text: Box<dyn Read> = if is_archive(path) {
+        let mut decoder = zstd::stream::read::Decoder::new(file)?;
+        decoder.window_log_max(27)?; // As `Archives` reads.
+        Box::new(decoder)
+    } else {
+        Box::new(file)
+    };
+    Ok(BufReader::new(text))
+}
 #[cfg(test)]
 thread_local! {
     static HEADER_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };

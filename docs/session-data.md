@@ -127,7 +127,7 @@ HUD, once per usage projection.
 | `listed` | Its agent lists it, and it is not put away here | Every list |
 | `archived` | Put away by its agent, or in Agent HUD alone | The Archived view |
 | `deleted` | Its agent has it no more; its tokens still count | Nowhere |
-| `cannotTell` | Its agent's own list leaves it out while its log is there, and the log does not say why | A search; also the lists of the last days, as before there was a directory |
+| `unlisted` | Its agent's own list leaves it out while its log is there: one its agent never lists, such as a `codex exec` run, or one that may have been deleted | A search; also the lists of the last days, as before there was a directory |
 
 The lists of the last days (the HUD, the Mac's Sessions page, what phones read)
 keep their scopes; the directory has no time limit. A sub-agent is no entry of
@@ -137,10 +137,11 @@ its own: it is listed where its parent is, whatever its own age.
   in few words each, the latest first: `source`, `id`, `title`, `at`, `cwd`,
   `client`, `surface`, `startedBy` and `startedBySource` or `sideChatOf`, how
   many `children`, `text: "gone"` where the agent cleared its log. `before`
-  leaves out those active since, which the reader has from elsewhere, and names
-  in `unlisted` the ones of those the directory does not list. `search` also
-  finds the sessions nobody can tell of (`state: "cannotTell"`). `agents` says
-  once for each agent what it takes.
+  leaves out those active since, which the reader has from the lists of the last
+  days. `unlisted` names the sessions in those lists that this one leaves out:
+  the ones active since `held`, how far back the reader's go (`before`, unless
+  given). `search` finds them too, of any age (`state: "unlisted"`). `agents`
+  says once for each agent what it takes.
 - `session_entry {source, id}` gives one session of any age and any state: its
   row as `sessions` has it, `state`, `archivedAt`, `text`, `holder` (`nobody`;
   `open` and by which surface; `ask`, where only a lock says; `cannotTell`),

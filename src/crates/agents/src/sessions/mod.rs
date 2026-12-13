@@ -9,7 +9,7 @@
 //! (`Answer::CannotTell`), never filled in with a likely one.
 mod own;
 
-pub use own::{Above, LeftOut, Link, Named, OwnList, OwnLists};
+pub use own::{Above, Link, Named, OwnList, OwnLists};
 
 /// Whether a session is there, as its agent says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -21,9 +21,10 @@ pub enum There {
     Archived(Option<i64>),
     /// Its agent has it no more. A log left behind still counts its tokens.
     Deleted,
-    /// Its agent keeps a list of its sessions and this one, whose log is
-    /// still there, is not in it: whether it was deleted is not known.
-    CannotTell,
+    /// Its agent's list leaves it out, while its log is still there: one its
+    /// agent never lists, or one that may have been deleted. Nothing says
+    /// it was archived.
+    Unlisted,
 }
 
 impl There {
@@ -48,7 +49,7 @@ impl There {
     /// archived, and whether it was deleted rather.
     pub fn keep(self) -> (bool, Option<i64>, bool) {
         match self {
-            Self::Listed | Self::CannotTell => (false, None, false),
+            Self::Listed | Self::Unlisted => (false, None, false),
             Self::Archived(at) => (true, at, false),
             Self::Deleted => (true, None, true),
         }
@@ -96,8 +97,8 @@ impl Action {
     }
 }
 
-/// Looks at the start of a log (`Sessions::look`).
-pub type Look = fn(log: &std::path::Path) -> Start;
+/// Looks at the start of a log (`Sessions::look`), given its text.
+pub type Look = fn(log: &mut dyn std::io::BufRead) -> Start;
 
 /// What the start of a log says of its session.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,8 +123,9 @@ pub struct Sessions {
     /// client its log names. None where it keeps no such list, or one of the
     /// archived alone: its log then says.
     pub unnamed: Option<fn(client: Option<&str>) -> There>,
-    /// What the log of such a session that cannot be told says at its start,
-    /// where it may tell after all.
+    /// What a log says at its start of where its session stands. Asked of
+    /// the sessions its agent's list leaves out (`unnamed`), or where it
+    /// keeps none that is read here, of every one listed.
     pub look: Option<Look>,
     /// Who has it open.
     pub holder: Holder,

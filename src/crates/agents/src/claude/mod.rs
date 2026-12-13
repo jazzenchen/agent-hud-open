@@ -69,11 +69,11 @@ static DISCOVERY: Discovery = Discovery {
 };
 
 /// A session the desktop app's list does not name: one of the command line's
-/// is listed, one whose log names the app cannot be told, unless its start
-/// does (`shell_run`).
+/// is listed, one whose log names the app is not, unless the log's start
+/// says it is the command line's too (`shell_run`).
 fn unnamed(client: Option<&str>) -> There {
     match in_app(client) {
-        true => There::CannotTell,
+        true => There::Unlisted,
         false => There::Listed,
     }
 }
@@ -87,8 +87,8 @@ fn in_app(entrypoint: Option<&str>) -> bool {
 }
 
 /// Claude Code archives nothing; its desktop app does, in its own list. A
-/// session whose log names the app and that the list leaves out cannot be
-/// told. On one Mac (2026-12-13) 309 such logs stood: 289 were last active
+/// session whose log names the app and that the list leaves out may have been
+/// deleted there. On one Mac (2026-12-13) 309 such logs stood: 289 were last active
 /// before the app's data folder, and its list with it, was made anew, so the
 /// list never had them; 19 were runs from a shell of the app's (`shell_run`).
 static SESSIONS: Sessions = Sessions {
