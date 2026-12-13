@@ -1,16 +1,17 @@
 //! Qwen Code.
 pub mod brand;
 mod hooks;
+pub mod running;
 pub mod transcript;
 
-use crate::sessions::{said, Action, Answer, Cannot, Sessions};
+use crate::sessions::{said, Action, Answer, Holder, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
 
 static SOURCES: [Source; 1] = [Source {
     reads_as: "qwen",
-    location: Location::home(&["QWEN_RUNTIME_DIR", "QWEN_HOME"], &[".qwen"], "projects"),
+    location: running::PROJECTS,
 }];
 static DISCOVERY: Discovery = Discovery {
     storage: &[Location::home(&["QWEN_HOME"], &[".qwen"], "projects")],
@@ -29,8 +30,10 @@ static SESSIONS: Sessions = Sessions {
     parent: said::NO_CHILDREN_FOUND,
     unnamed: None,
     look: None,
-    holder: said::HOLDER_NOT_FOUND,
-    archive: Action::No(Cannot::NotYet, "its daemon has `POST /sessions/archive`"),
+    holder: Holder::CannotTell(
+        "its own files say which process has a session open (`running`), and only archiving looks there",
+    ),
+    archive: Action::Takes("its daemon, started for it: `POST /sessions/archive`, `/unarchive`"),
     take: said::NOT_TAKEN_OVER,
 };
 

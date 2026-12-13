@@ -124,13 +124,17 @@ impl SessionDrivers {
                 agents::antigravity::AGENT.id,
                 Box::new(antigravity::SessionDriver::new(config.home.clone())),
             ),
+            (
+                agents::qwen::AGENT.id,
+                Box::new(qwen::SessionDriver::new(config.clone(), starts.finds())),
+            ),
         ];
         if let Some(channel) = clients.deepseek.clone() {
             let driver = deepseek::SessionDriver::new(channel);
             drivers.push((agents::deepseek::AGENT.id, Box::new(driver)));
         }
         if let Some(server) = clients.kap.clone() {
-            let driver = kap::SessionDriver::new(server);
+            let driver = kap::SessionDriver::new(server, config.clone(), starts.finds());
             drivers.push((agents::kimi::AGENT.id, Box::new(driver)));
         }
         Self {

@@ -122,6 +122,9 @@ pub enum HandoffCheck {
 /// Windows Store packages.
 const DESKTOP_CACHE_TTL: Duration = Duration::from_secs(60);
 
+/// Looks for a client's command line by the name its descriptor gives.
+pub(super) type Finds = fn(&StartConfig, &str) -> Option<PathBuf>;
+
 pub struct SessionStarts {
     config: StartConfig,
     receipts: PathBuf,
@@ -196,6 +199,14 @@ impl SessionStarts {
     /// the folder of receipts and notes, and how a command line is run.
     pub(super) fn parts(&self) -> (&StartConfig, &Path, &Arc<dyn ProcessRunner>) {
         (&self.config, &self.receipts, &self.runner)
+    }
+    /// Where the session drivers look for a client's command line: tests
+    /// that name the commands (`set_commands`) find none of this computer's.
+    pub(super) fn finds(&self) -> Finds {
+        match &self.commands {
+            None => |config, name| config.program(name),
+            Some(_) => |_, _| None,
+        }
     }
     /// Tests run the code behind a closed use; the app never does.
     #[cfg(any(test, feature = "fixtures"))]

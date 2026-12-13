@@ -8,6 +8,7 @@ use std::{
     time::Instant,
 };
 
+mod errand;
 mod printing;
 mod stdio;
 // Reading a child's pipes without blocking, and ending its descendants with
@@ -19,6 +20,7 @@ mod children;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod children;
+pub(super) use errand::{Errand, Silent};
 pub(super) use stdio::StdioServer;
 
 #[derive(Clone, Debug)]

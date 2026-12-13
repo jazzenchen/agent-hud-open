@@ -116,23 +116,26 @@ impl Server {
         }
     }
 
-    /// A new session in `folder`, then `text` as its first prompt. It joins
-    /// the workspace the person already has for that folder, the desktop
-    /// app's own first; else Kimi makes one for the folder.
+    /// A new session in `folder`, then `text` as its first prompt.
     pub fn start(&self, folder: &Path, prompt_id: &str, text: &str) -> Result<Started, KapError> {
+        let session = self.create(folder)?;
+        let prompt = self.prompt(&session, prompt_id, text);
+        Ok(Started { session, prompt })
+    }
+
+    /// A new session in `folder`, with no prompt yet: its id. It joins the
+    /// workspace the person already has for that folder, the desktop app's
+    /// own first; else Kimi makes one for the folder.
+    pub(crate) fn create(&self, folder: &Path) -> Result<String, KapError> {
         let root = folder.to_string_lossy().into_owned();
         let body = match self.workspace(folder)? {
             Some(id) => json!({"workspace_id": id, "workspace_root": root}),
             None => json!({"workspace_root": root}),
         };
         let data = self.call(self.client.post(self.url("/sessions")).json(&body))?;
-        let session = data["id"]
-            .as_str()
-            .filter(|id| !id.is_empty())
-            .ok_or_else(|| KapError::Uncertain("Kimi Code's answer named no session".into()))?
-            .to_owned();
-        let prompt = self.prompt(&session, prompt_id, text);
-        Ok(Started { session, prompt })
+        let session = data["id"].as_str().filter(|id| !id.is_empty());
+        let unnamed = || KapError::Uncertain("Kimi Code's answer named no session".into());
+        session.map(str::to_owned).ok_or_else(unnamed)
     }
 
     /// The person's workspace whose root is `folder`.

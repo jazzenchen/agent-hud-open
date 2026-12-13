@@ -262,10 +262,20 @@ until its own list or the session's log says the same, for at most five minutes.
   | --- | --- |
   | Codex | A short-lived app-server, one for all the threads: `thread/archive`, `thread/unarchive` |
   | DeepSeek Harness | Agent HUD's plugin: `archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7 |
-  | Kimi Code | Its KAP server: `:archive`, `:restore` |
+  | Kimi Code | Its KAP server: `:archive`, `:restore`. Where no Kimi Code runs, one started for it (2.7 and later) |
   | Claude desktop app | Agent HUD's plugin in another session open there (`docs/agent-messages.md`, Claude Code). Only for the sessions the app lists |
+  | Antigravity | Its app's language server, while the app runs: `ConversationService/UpdateConversation`, after `GetConversation`. Only for the app's own conversations |
+  | Qwen Code (0.20 and later) | A `qwen serve` started for it in the session's folder: `POST /sessions/archive`, `/sessions/unarchive` |
 
-  Every other agent, Claude Code's command line among them, has no way in. No agent's own files are written.
+  Every other agent, Claude Code's command line among them, has no way in, and a code says why
+  ([the way in](agent-contract.md#acting-on-a-session)). No agent's own files are written.
+- **Qwen Code.** Its daemon archives a session a terminal has open, whose next message then begins a second log of it
+  that Qwen can neither archive nor restore (tried, 0.24.3 and 0.28.6). So one a running Qwen has open waits, by the
+  files it writes for others (`agents::qwen::running`). The daemon is started in the session's folder, as Qwen keeps
+  its sessions by it: where that is gone there is no way in.
+- **Antigravity.** The conversation is looked at first; one whose turn runs waits. The write goes once, to the address
+  that has the conversation, and an answer that is lost is settled by looking again. It does not follow the switch for
+  messages through the language server, and it was played by a stand-in only: it is to be tried in the app.
 - **What the list shows meanwhile** (`packages/ui/src/lib/leaving.ts`, with its look in `global.css`; Web Remote has the
   same file). The title is struck through at the click and the line breathes while the entry has not answered. Archived,
   the row is wiped and its height closes; one its agent is still to take, or would not, says why for a second first; one
