@@ -148,16 +148,7 @@ mod tests {
 
     #[test]
     fn talk_matches_os_hook_support_for_every_message_client() {
-        let posix_only = [
-            "cursor",
-            "trae",
-            "trae-cn",
-            "codebuddy",
-            "qoder",
-            "qoder-cn",
-            "qoder-work",
-            "kimi",
-        ];
+        let posix_only = ["cursor", "trae", "trae-cn", "codebuddy", "kimi"];
         // Antigravity too, on its language server's route
         // (`a_closed_feature_is_not_listed_and_says_why`).
         let everywhere = [
@@ -168,6 +159,9 @@ mod tests {
             "opencode",
             "workbuddy",
             "zcode",
+            "qoder",
+            "qoder-cn",
+            "qoder-work",
         ];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
             let features = client_features_on(os, Access::BUILT_IN);

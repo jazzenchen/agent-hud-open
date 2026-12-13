@@ -333,12 +333,7 @@ mod tests {
     use super::*;
     use agent_hud_agents::Os;
 
-    const POSIX_HOOK_PROVIDERS: [Provider; 4] = [
-        Provider::Cursor,
-        Provider::Trae,
-        Provider::Qoder,
-        Provider::Kimi,
-    ];
+    const POSIX_HOOK_PROVIDERS: [Provider; 3] = [Provider::Cursor, Provider::Trae, Provider::Kimi];
 
     #[test]
     fn hook_capabilities_match_hook_launch_support_on_every_os() {
@@ -363,6 +358,7 @@ mod tests {
                 Provider::OpenCode,
                 Provider::WorkBuddy,
                 Provider::ZCode,
+                Provider::Qoder,
             ] {
                 let cap = hook_capability_on(provider, os);
                 assert!(cap.supported, "{provider:?} on {os:?}");
@@ -382,7 +378,13 @@ mod tests {
         };
         let targets = POSIX_HOOK_PROVIDERS
             .into_iter()
-            .chain([Provider::Pi, Provider::OpenCode, Provider::WorkBuddy])
+            .chain([
+                Provider::Pi,
+                Provider::OpenCode,
+                Provider::WorkBuddy,
+                Provider::ZCode,
+                Provider::Qoder,
+            ])
             .map(|provider| SessionTarget {
                 provider,
                 session_id: format!("{}:s1", provider.as_str()),
