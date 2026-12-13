@@ -1,6 +1,7 @@
 //! ZCode's (`id: "zcode"`) read-only local account reader.
 //! Opens `~/.zcode/v2/credentials.json` (`enc:v1:` and `enc:v2:` AES-256-GCM credentials)
-//! in memory and queries `https://zcode.z.ai/api/v1/zcode-plan/billing/balance`.
+//! in memory, reads the coding plans it holds a sign-in for (`coding_plan`) and else
+//! queries `https://zcode.z.ai/api/v1/zcode-plan/billing/balance`.
 use crate::account::{
     account_id, read_json_bounded, status, Answer, Host, HttpFailure, HttpRequest, Provider,
     Reading, Unread,
@@ -10,6 +11,7 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+mod coding_plan;
 mod credentials;
 use credentials::{detect_version, extract_profile, str_field, v2_dir, Opener, MAX_JSON};
 
@@ -43,6 +45,16 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     }
 
     let (uid, email, name) = extract_profile(&creds, &opener, &jwt);
+    if let Some(reading) = coding_plan::read(
+        host,
+        &creds,
+        &opener,
+        uid.as_deref(),
+        email.as_deref(),
+        name.as_deref(),
+    )? {
+        return Ok(reading);
+    }
     let version = detect_version(host);
     let url = format!("{BALANCE_URL}?app_version={version}");
     let bearer = format!("Bearer {}", jwt.trim());

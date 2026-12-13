@@ -208,6 +208,30 @@ fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unr
     }
     Ok(result)
 }
+
+/// A GLM Coding Plan read with a sign-in instead of a key, as ZCode reads its
+/// own (`crate::zcode::account`): its windows on the plan's platform `base`,
+/// under `id`. None when the account has no such plan.
+pub(crate) fn signed_in_plan(
+    body: &Value,
+    base: &str,
+    id: &str,
+) -> Option<Result<(Vec<Value>, Option<String>), String>> {
+    if zcode::no_plan(body) {
+        return None;
+    }
+    let entry = Credential {
+        provider: "zcode",
+        base: base.to_owned(),
+        key: String::new(),
+        organization: None,
+        project: None,
+        clients: HashSet::new(),
+        device: None,
+    };
+    Some(parse::parse(body, &entry, id))
+}
+
 /// The open agents' plans are read as one source whose sessions are
 /// OpenCode's, Kimi's, GLM's, Pi's and ZCode's.
 const OPEN_AGENTS: &[&str] = &["opencode", "kimi", "glm", "pi", "zcode"];
