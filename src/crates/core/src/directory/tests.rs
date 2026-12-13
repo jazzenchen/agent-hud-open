@@ -239,6 +239,42 @@ fn one_put_away_here_comes_back_at_the_persons_word() {
     assert_eq!(read(&mut core, json!({})).0, [id(1)]);
 }
 
+/// A `claude -p` a session of the app ran in its shell names the app as its
+/// entry point and is in no list of the app's. Its log says whose it was.
+#[test]
+fn a_run_from_the_apps_shell_is_listed_under_the_session_that_ran_it() {
+    let home = Home::new();
+    home.claude(1, 0, "claude-desktop", None);
+    home.tab(1, false, None);
+    home.claude(2, 1, "claude-desktop", None);
+    home.claude(3, 1, "claude-desktop", None);
+    let file = |n: u32| {
+        let folder = home.temp.path().join(".claude/projects/p");
+        folder.join(format!("{}.jsonl", id(n)))
+    };
+    let from = json!({"type":"derived-from","sessionId":id(2),"sessions":[
+        {"type":"claude_code_session","id":id(1),"via":"subprocess"}]});
+    let run = fs::read_to_string(file(2)).unwrap();
+    let run = run.replacen(
+        r#""type":"user""#,
+        r#""entrypointInherited":true,"promptSource":"sdk","type":"user""#,
+        1,
+    );
+    assert!(run.contains("entrypointInherited"));
+    fs::write(file(2), format!("{from}\n{run}")).unwrap();
+    let mut core = home.core();
+    let (all, page) = read(&mut core, json!({}));
+    assert_eq!(all, [id(1), id(2)], "the third says nothing of itself");
+    assert_eq!(page["sessions"][1]["startedBy"], id(1));
+    let later = json!({"before":home.now - 5 * DAY});
+    let (_, page) = read(&mut core, later);
+    assert_eq!(page["unlisted"], json!([{"source":"claude","id":id(3)}]));
+    // Its agent took the log away: the run went with it.
+    fs::remove_file(file(2)).unwrap();
+    core.file_changes(None);
+    assert_eq!(read(&mut core, json!({})).0, [id(1)]);
+}
+
 fn head(source: &'static str, there: There) -> LogHead {
     let mut log = Log::new(format!("/logs/{source}.jsonl").into(), source);
     log.id = format!("{source}:a");

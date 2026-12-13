@@ -12,8 +12,8 @@
 //!   nowhere;
 //! - one its agent cannot tell of is found by a search and not listed on
 //!   the page, which shows every age. The lists of the last days show it.
-use crate::{archive::Archive, demo::is_demo, starters, LogHead};
-use agent_hud_agents::sessions::{Above, Link, OwnLists, There};
+use crate::{archive::Archive, demo::is_demo, starters, AgentHudCore, LogHead};
+use agent_hud_agents::sessions::{Above, LeftOut, Link, OwnLists, There};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -68,8 +68,38 @@ pub(crate) fn told(own: &OwnLists, head: &LogHead) -> There {
     if head.gone {
         return There::Deleted;
     }
+    if let Some(said) = own.said(&head.source, &head.id) {
+        return said.there;
+    }
     own.unnamed(&head.source, head.client.as_deref())
         .unwrap_or_else(|| head.there())
+}
+
+impl AgentHudCore {
+    /// Looks at the start of the logs of the sessions nobody can tell of:
+    /// some say what their agent's list does not (`OwnLists::look`).
+    pub(crate) fn look_at_left_out(&mut self) {
+        let own = &self.own_lists;
+        let left_out = self.logs.values().filter(|head| {
+            head.live.parent_id.is_none()
+                && !head.live.is_internal
+                && told(own, head) == There::CannotTell
+        });
+        let logs = left_out
+            .map(|head| {
+                let log = head.origin_path.as_ref().unwrap_or(&head.path);
+                let key = (head.source.clone(), head.id.clone());
+                (key, log.clone(), head.length)
+            })
+            .collect::<Vec<_>>();
+        let logs = logs.iter().map(|((source, id), log, length)| LeftOut {
+            source,
+            id,
+            log,
+            length: *length,
+        });
+        self.own_lists.look(logs);
+    }
 }
 
 /// Where each session stands, as of the usage projection that holds it: kept

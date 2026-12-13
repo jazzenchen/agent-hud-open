@@ -127,7 +127,7 @@ HUD, once per usage projection.
 | `listed` | Its agent lists it, and it is not put away here | Every list |
 | `archived` | Put away by its agent, or in Agent HUD alone | The Archived view |
 | `deleted` | Its agent has it no more; its tokens still count | Nowhere |
-| `cannotTell` | Its agent's own list leaves it out while its log is there | A search; also the lists of the last days, as before there was a directory |
+| `cannotTell` | Its agent's own list leaves it out while its log is there, and the log does not say why | A search; also the lists of the last days, as before there was a directory |
 
 The lists of the last days (the HUD, the Mac's Sessions page, what phones read)
 keep their scopes; the directory has no time limit. A sub-agent is no entry of

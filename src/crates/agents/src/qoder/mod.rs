@@ -128,6 +128,7 @@ static SESSIONS: Sessions = Sessions {
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("the folder a sub-agent's log is in, `<session>/subagents`"),
     unnamed: None,
+    look: None,
     holder: said::HOLDER_NOT_FOUND,
     archive: said::NO_WAY_TO_ARCHIVE,
     take: said::NOT_TAKEN_OVER,

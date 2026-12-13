@@ -127,6 +127,7 @@ static SESSIONS: Sessions = Sessions {
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("`parentId` of its first line"),
     unnamed: None,
+    look: None,
     holder: said::HOLDER_NOT_FOUND,
     archive: Action::Takes("Agent HUD's plugin: its `workspaceRegistry`"),
     take: said::NOT_TAKEN_OVER,

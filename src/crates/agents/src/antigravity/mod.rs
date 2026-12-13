@@ -157,6 +157,7 @@ static SESSIONS: Sessions = Sessions {
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("`parent_id` of its trajectory"),
     unnamed: None,
+    look: None,
     holder: Holder::Lock("the app's presence lock on the conversation"),
     archive: said::NO_WAY_TO_ARCHIVE,
     take: Action::No("its agy reads none of the app's lock, so one taken could be written by both"),

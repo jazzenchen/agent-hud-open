@@ -20,6 +20,7 @@ mod quota_ways;
 mod quota_windows;
 mod registry_file;
 pub mod routes;
+pub mod shell_run;
 pub mod transcript;
 mod usage;
 mod usage_record;
@@ -68,23 +69,34 @@ static DISCOVERY: Discovery = Discovery {
 };
 
 /// A session the desktop app's list does not name: one of the command line's
-/// is listed, one that ran in the app cannot be told.
+/// is listed, one whose log names the app cannot be told, unless its start
+/// does (`shell_run`).
 fn unnamed(client: Option<&str>) -> There {
-    match client {
-        Some("claude-desktop" | "claude-desktop-3p" | "local-agent") => There::CannotTell,
-        _ => There::Listed,
+    match in_app(client) {
+        true => There::CannotTell,
+        false => There::Listed,
     }
 }
 
-/// Claude Code archives nothing; its desktop app does, in its own list, and a
-/// session its log says ran there that the list leaves out cannot be told: the
-/// app takes a deleted session's log away as a rule, and about 300 such logs
-/// stood on one Mac, most from one month (2026-12-13).
+/// Whether a transcript's entry point names the desktop app.
+fn in_app(entrypoint: Option<&str>) -> bool {
+    matches!(
+        entrypoint,
+        Some("claude-desktop" | "claude-desktop-3p" | "local-agent")
+    )
+}
+
+/// Claude Code archives nothing; its desktop app does, in its own list. A
+/// session whose log names the app and that the list leaves out cannot be
+/// told. On one Mac (2026-12-13) 309 such logs stood: 289 were last active
+/// before the app's data folder, and its list with it, was made anew, so the
+/// list never had them; 19 were runs from a shell of the app's (`shell_run`).
 static SESSIONS: Sessions = Sessions {
     archived: Answer::List("the desktop app's `local_*.json`: `isArchived`, `archiveSetAtMs`"),
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("a sub-agent's lines name its session; the desktop app's `spawnedFrom` one it started, or a side chat"),
     unnamed: Some(unnamed),
+    look: Some(shell_run::look),
     holder: Holder::Registry("`sessions/<pid>.json`, one for each running process"),
     archive: said::NO_WAY_TO_ARCHIVE,
     take: Action::Takes("a background job of Claude Code's own"),

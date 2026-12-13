@@ -154,6 +154,7 @@ impl AgentHudCore {
     pub(crate) fn read_projection_sources(&mut self) {
         self.projection_sources = self.projection_sources.wrapping_add(1);
         self.own_lists.refresh(&self.provider_roots);
+        self.look_at_left_out();
         // A hook can bring this pass on without a collection: the jobs are
         // placed by the processes as they are now.
         self.claude_desktop

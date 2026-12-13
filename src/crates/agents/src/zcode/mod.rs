@@ -37,6 +37,7 @@ static SESSIONS: Sessions = Sessions {
     deleted: Answer::Log("its row: `time_deleted`; its task: `deleted`, `cli_deleted`"),
     parent: Answer::Log("its row: `parent_id`, or its task's link"),
     unnamed: None,
+    look: None,
     holder: said::HOLDER_NOT_FOUND,
     archive: said::NO_WAY_TO_ARCHIVE,
     take: said::NOT_TAKEN_OVER,

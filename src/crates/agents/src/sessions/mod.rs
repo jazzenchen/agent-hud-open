@@ -9,7 +9,7 @@
 //! (`Answer::CannotTell`), never filled in with a likely one.
 mod own;
 
-pub use own::{Above, Link, Named, OwnList, OwnLists};
+pub use own::{Above, LeftOut, Link, Named, OwnList, OwnLists};
 
 /// Whether a session is there, as its agent says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -96,6 +96,9 @@ impl Action {
     }
 }
 
+/// Looks at the start of a log (`Sessions::look`).
+pub type Look = fn(log: &std::path::Path) -> Result<Option<Named>, ()>;
+
 /// An agent's answers about its sessions, and the actions it takes.
 pub struct Sessions {
     /// Is it there: how the agent says it archived a session.
@@ -110,6 +113,10 @@ pub struct Sessions {
     /// client its log names. None where it keeps no such list, or one of the
     /// archived alone: its log then says.
     pub unnamed: Option<fn(client: Option<&str>) -> There>,
+    /// What the log of such a session that cannot be told says at its start,
+    /// where it may tell after all: Err while it is too short to say, and
+    /// Ok(None) for one that says nothing.
+    pub look: Option<Look>,
     /// Who has it open.
     pub holder: Holder,
     /// Archiving a session there, and restoring it.
