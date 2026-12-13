@@ -11,9 +11,11 @@
 use crate::service::fair::Fair;
 use crate::{activity, backend::Backend, extension::Delivery, tools::Published};
 use agent_hud_messaging::{
-    hand_over, Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns,
+    hand_over, not_restored, Delivered, Host, Messaging, Pending, Places, Preferences, Step, Turns,
 };
-use agent_hud_runtime::delivery::{Handoffs, LocalClients, SessionStarts};
+use agent_hud_runtime::delivery::{
+    Handoffs, LocalClients, SessionDrivers, SessionStarts, SessionTarget,
+};
 use serde_json::Value;
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
@@ -139,7 +141,7 @@ impl AgentMessages {
             .as_array_mut()
             .filter(|tools| !tools.is_empty())
         {
-            listed.push(crate::archive::tool());
+            listed.push(crate::session_actions::tool());
         }
         tools
     }
@@ -149,12 +151,22 @@ impl AgentMessages {
         self.clients.clone()
     }
 
+    /// What acts on a session in its own agent.
+    pub(crate) fn drivers(&self) -> Arc<SessionDrivers> {
+        self.lock().drivers()
+    }
+
     /// One tool call from the relay: `{name, arguments, caller}`. Its words
     /// are handed over with the messages' lock let go, so a slow client (a
     /// Codex app-server started for one message on Windows) holds up only
     /// the calls that must wait for it: the same call, `call_result` for it,
-    /// and the next message into the same session.
-    pub(crate) fn call(&self, params: &Value) -> Result<Value, String> {
+    /// and the next message into the same session. One that is archived is
+    /// restored first (`restore`), with the lock let go as well.
+    pub(crate) fn call(
+        &self,
+        params: &Value,
+        restore: &dyn Fn(&SessionTarget) -> bool,
+    ) -> Result<Value, String> {
         let snapshot = self.snapshot()?;
         // The sender's commit, with the messages not yet locked (#105).
         let params = &agent_hud_messaging::with_sender_commit(params, &snapshot);
@@ -186,6 +198,7 @@ impl AgentMessages {
         }
         let now = chrono::Utc::now().timestamp_millis();
         let mut messaging = self.lock();
+        let mut restored = false;
         loop {
             match messaging.begin(params, &host, now) {
                 Step::Answer(answer) => {
@@ -199,6 +212,14 @@ impl AgentMessages {
                         .delivered
                         .wait(messaging)
                         .unwrap_or_else(PoisonError::into_inner);
+                }
+                Step::Restore(session) => {
+                    drop(messaging);
+                    if restored || !restore(&session) {
+                        return Ok(not_restored(&snapshot));
+                    }
+                    restored = true;
+                    messaging = self.lock();
                 }
                 Step::Deliver(pending) => {
                     drop(messaging);
@@ -283,7 +304,7 @@ impl AgentMessages {
         hand_over(planned, now, deliver, move |pending, delivered| {
             let _ = owner.lock().finish(pending, delivered);
             owner.delivered.notify_all();
-            let _ = owner.held(None);
+            let _ = owner.held(None, &|_| false);
         });
     }
 

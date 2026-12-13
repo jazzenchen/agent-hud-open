@@ -13,6 +13,9 @@ pub enum HeldStep {
     Done,
     /// A delivery into the same session is under way: try again once it ends.
     Wait,
+    /// Its session to take over with the lock let go, so that the message can
+    /// be sent. Where that fails, `not_taken` is what the person is told.
+    Take(SessionTarget),
     /// Words to hand over with the lock let go, then `finish`.
     Deliver(Box<deliver::Pending>),
 }
@@ -159,7 +162,7 @@ impl Messaging {
                 Ok(HeldStep::Done)
             }
             ("queue" | "steer", Stage::Parked) => self.send_held(row, action == "steer", host, now),
-            ("takeOver", Stage::Parked | Stage::Queued) => self.take_over_held(&row, host),
+            ("takeOver", Stage::Parked | Stage::Queued) => self.held_session(&row, language),
             _ => Err(words::held_changed(language)),
         }
     }

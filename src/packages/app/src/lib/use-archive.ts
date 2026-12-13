@@ -2,115 +2,171 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ArchivedSession,
   ArchivedSessions,
-  ArchivingClient,
   NativeMethod,
   SessionKey,
+  SessionStanding,
 } from "@agent-hud/protocol";
 
 type Action = (
   method: NativeMethod,
   params?: Record<string, unknown>,
 ) => Promise<unknown>;
+type Titled = SessionKey & { title: string | null };
 
 /** What was just done with a session, for the line over the list. */
 export type ArchiveNote =
-  | { kind: "archiving"; session: SessionKey; title: string }
+  | { kind: "archiving"; session: Titled }
   | { kind: "archived"; session: ArchivedSession }
+  /** Its own client archived it and did not restore it. */
+  | { kind: "notRestored"; session: SessionStanding }
   | { kind: "failed"; reason: string };
+
+/** How many archived sessions are read first; each "more" doubles it. */
+const FIRST = 50;
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 export const sameSession = (a: SessionKey, b: SessionKey) =>
   a.source === b.source && a.id === b.id;
+const keyOf = ({ source, id }: SessionKey) => `${source}/${id}`;
 
-/** The sessions archived in Agent HUD and which clients archive along, read
- * again as they change (`revision`, the snapshot's), and archiving and
- * restoring one. */
-export function useArchive(revision: string, active: boolean, action: Action) {
+/** The archived sessions a search finds, read again as they change
+ * (`revision`), and what archiving a session does, archiving and restoring
+ * one: all of it the computer's word (`session_action`). */
+export function useArchive(
+  revision: string,
+  active: boolean,
+  search: string,
+  action: Action,
+) {
   const actionRef = useRef(action);
   actionRef.current = action;
-  const [sessions, setSessions] = useState<ArchivedSession[] | null>(null);
-  const [agents, setAgents] = useState<ArchivingClient[]>([]);
+  const [list, setList] = useState<ArchivedSessions | null>(null);
+  const [limit, setLimit] = useState(FIRST);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<ArchiveNote | null>(null);
   const [restoring, setRestoring] = useState<SessionKey[]>([]);
+  const [looks, setLooks] = useState<Record<string, SessionStanding>>({});
+  const looksRef = useRef(looks);
+  looksRef.current = looks;
+  useEffect(() => setLimit(FIRST), [search]);
+  // A client that started or quit since may archive along now, or no more.
+  useEffect(() => setLooks({}), [revision]);
   useEffect(() => {
     if (!active) return;
     let stale = false;
-    void actionRef.current("archive", { action: "list" }).then(
-      (value) => {
+    const read = async () => {
+      try {
+        const next = (await actionRef.current("session_action", {
+          action: "list",
+          limit,
+          search,
+        })) as ArchivedSessions;
         if (stale) return;
-        const { sessions: next, agents: clients = [] } =
-          value as ArchivedSessions;
-        setSessions(next);
-        setAgents(clients);
+        setList(next);
         setError(null);
         // The line follows its session: its client may have archived it
         // since, and a restored one has nothing left to say.
+        if (search) return;
         setNote((shown) => {
           if (shown?.kind !== "archived") return shown;
-          const now = next.find((row) => sameSession(row, shown.session));
+          const now = next.sessions.find((row) =>
+            sameSession(row, shown.session),
+          );
           return now ? { kind: "archived", session: now } : null;
         });
-      },
-      (failure: unknown) => {
+      } catch (failure) {
         if (!stale) setError(message(failure));
-      },
-    );
+      }
+    };
+    const timer = window.setTimeout(() => void read(), search ? 80 : 0);
     return () => {
       stale = true;
+      window.clearTimeout(timer);
     };
-  }, [revision, active]);
+  }, [revision, active, limit, search]);
 
-  const archive = useCallback(async (session: SessionKey, title: string) => {
-    const key = { source: session.source, id: session.id };
-    setNote({ kind: "archiving", session: key, title });
-    try {
-      const done = (await actionRef.current("archive", {
-        action: "archive",
-        sessions: [key],
-      })) as ArchivedSessions;
-      setNote((shown) => {
-        // Another session was archived meanwhile: its line stays.
-        if (shown?.kind !== "archiving" || !sameSession(shown.session, key))
-          return shown;
-        const row = done.sessions[0];
-        return row ? { kind: "archived", session: row } : null;
-      });
-    } catch (failure) {
-      setNote({ kind: "failed", reason: message(failure) });
-    }
-  }, []);
+  const ask = useCallback(
+    async (what: "look" | "archive" | "restore", session: SessionKey) => {
+      const answer = (await actionRef.current("session_action", {
+        action: what,
+        sessions: [{ source: session.source, id: session.id }],
+      })) as { sessions: SessionStanding[] };
+      return answer.sessions[0];
+    },
+    [],
+  );
 
-  const restore = useCallback(async (session: SessionKey) => {
-    const key = { source: session.source, id: session.id };
-    setRestoring((keys) => [...keys, key]);
-    try {
-      await actionRef.current("archive", {
-        action: "restore",
-        sessions: [key],
-      });
-      setNote((shown) =>
-        shown?.kind === "archived" && sameSession(shown.session, key)
-          ? null
-          : shown,
-      );
-    } catch (failure) {
-      setNote({ kind: "failed", reason: message(failure) });
-    } finally {
-      setRestoring((keys) => keys.filter((other) => !sameSession(other, key)));
-    }
-  }, []);
+  /** Asks what archiving `session` does, for its button to say. */
+  const look = useCallback(
+    async (session: SessionKey) => {
+      const known = looksRef.current[keyOf(session)];
+      if (known) return known;
+      const told = await ask("look", session).catch(() => undefined);
+      if (told) setLooks((all) => ({ ...all, [keyOf(session)]: told }));
+      return told;
+    },
+    [ask],
+  );
+
+  const archive = useCallback(
+    async (session: Titled) => {
+      // A click faster than the answer: what goes with the session is said
+      // first, and the next click archives it.
+      if (!looksRef.current[keyOf(session)] && (await look(session))?.takes)
+        return;
+      setNote({ kind: "archiving", session });
+      try {
+        const done = await ask("archive", session);
+        setNote((shown) => {
+          // Another session was archived meanwhile: its line stays.
+          if (
+            shown?.kind !== "archiving" ||
+            !sameSession(shown.session, session)
+          )
+            return shown;
+          return done?.archived
+            ? { kind: "archived", session: done as unknown as ArchivedSession }
+            : null;
+        });
+      } catch (failure) {
+        setNote({ kind: "failed", reason: message(failure) });
+      }
+    },
+    [ask, look],
+  );
+
+  const restore = useCallback(
+    async (session: SessionKey) => {
+      setRestoring((keys) => [...keys, session]);
+      try {
+        const now = await ask("restore", session);
+        setNote((shown) => {
+          if (now?.archived) return { kind: "notRestored", session: now };
+          return shown?.kind === "archived" &&
+            sameSession(shown.session, session)
+            ? null
+            : shown;
+        });
+      } catch (failure) {
+        setNote({ kind: "failed", reason: message(failure) });
+      } finally {
+        setRestoring((keys) =>
+          keys.filter((other) => !sameSession(other, session)),
+        );
+      }
+    },
+    [ask],
+  );
 
   const dismiss = useCallback(() => setNote(null), []);
   return {
-    sessions,
-    /** Every client, and whether it archives its sessions along. */
-    agents,
-    /** Whether `source`'s client does; undefined until the computer said. */
-    along: (source: string) =>
-      agents.find((client) => client.agent === source)?.along,
+    list,
+    more: () => setLimit((shown) => shown * 2),
+    look,
+    /** What archiving a session does; undefined until `look` has it. */
+    looked: (session: SessionKey) => looks[keyOf(session)],
     error,
     note,
     dismiss,
@@ -119,8 +175,6 @@ export function useArchive(revision: string, active: boolean, action: Action) {
     /** Whether a session is being restored now. */
     isRestoring: (session: SessionKey) =>
       restoring.some((key) => sameSession(key, session)),
-    isArchived: (session: SessionKey) =>
-      sessions?.some((row) => sameSession(row, session)) ?? false,
   };
 }
 export type SessionArchive = ReturnType<typeof useArchive>;

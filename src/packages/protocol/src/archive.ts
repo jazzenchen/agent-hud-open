@@ -1,10 +1,10 @@
-// The sessions the person archived in Agent HUD, and those an agent proposes
-// to archive.
+// The archived sessions, what may be done with one, and the sessions an agent
+// proposes to archive.
 
-/** How a session archived in Agent HUD stands in its own client: archived
- * there too; still to be, as that client has it in use (`inUse`), does not run
- * or did not answer (`waiting`); or in Agent HUD alone, as that client was
- * told and did not (`refused`) or cannot be told (`no`). */
+/** How an archived session stands in its own client: archived there, whoever
+ * asked for it; still to be, as that client has it in use (`inUse`), does not
+ * run or did not answer (`waiting`); or in Agent HUD alone, as that client
+ * would not (`refused`) or has no way to (`no`). */
 export type InClient =
   "archived" | "inUse" | "notRunning" | "waiting" | "refused" | "no";
 
@@ -27,6 +27,14 @@ export interface SessionKey {
   id: string;
 }
 
+/** What a client does besides archiving a session: deletes a worktree made
+ * for it, unless something uncommitted is in it, and archives these sessions
+ * along, which came from it and have finished. */
+export interface ArchiveTakes {
+  worktree: boolean;
+  sessions: { id: string; title: string | null }[];
+}
+
 export interface ArchivedSession extends SessionKey {
   title: string | null;
   client: string | null;
@@ -34,17 +42,45 @@ export interface ArchivedSession extends SessionKey {
   project: string | null;
   model: string | null;
   lastMessageAt: string | null;
-  archivedAt: string;
+  /** The client that archives it, by name ("Claude Desktop"). */
+  archiver: string;
+  /** Null where its client archived it and does not say when. */
+  archivedAt: string | null;
   inClient: InClient;
+  /** Why its client did not archive it: a code `useInClient` words, else that
+   * client's own words. */
+  said?: string;
+  /** Whether it can be restored from here. */
+  restores: boolean;
 }
 
-/** What the `archive` request's `list` answers, the latest archived first,
- * and its `archive`, with the sessions just archived alone. */
+/** What the `session_action` request's `list` (`limit`, `search`) answers, the
+ * latest archived first. */
 export interface ArchivedSessions {
   sessions: ArchivedSession[];
-  /** With `list`: every client, and whether it archives along. */
-  agents?: ArchivingClient[];
+  /** How many there are, beyond `limit` too. */
+  total: number;
+  /** Every client, and whether it archives along. */
+  agents: ArchivingClient[];
 }
+
+/** What came of an action on a session, the same for every agent: not now
+ * (`later`, with `why`), as its agent would not, or as it has no such thing. */
+export interface SessionCame {
+  came: "done" | "later" | "refused" | "unsupported";
+  why?: "inUse" | "notRunning" | "noAnswer";
+  said?: string;
+}
+
+/** One session of an action's answer: what came of it, and how it stands. */
+export type SessionStanding = SessionCame &
+  Omit<ArchivedSession, "archivedAt" | "inClient" | "restores"> & {
+    archived: boolean;
+    inClient?: InClient;
+    restores?: boolean;
+    along: Along;
+    takes: ArchiveTakes | null;
+  };
 
 /** The sessions an agent's card proposes to archive. */
 export interface ArchiveProposal {
@@ -57,5 +93,6 @@ export interface ArchiveProposal {
     /** Its agent's name. */
     agent: string;
     along: Along;
+    takes?: ArchiveTakes | null;
   })[];
 }

@@ -1,7 +1,7 @@
+//! Archiving in each agent and restoring there, through one interface.
+use super::super::{fixtures::StartFixture, kap::KapDriver};
 use super::*;
 use crate::claude_plugin::write_json;
-use crate::delivery::fixtures::StartFixture;
-use crate::delivery::{kap::KapDriver, LocalClientPaths};
 use crate::kap::stand_in::{self, StandIn};
 use agent_hud_agents::access::Access;
 use agent_hud_agents::kimi::kap::KAP;
@@ -19,10 +19,19 @@ fn clients(fixture: &StartFixture) -> LocalClients {
     LocalClients::new(paths, Vec::new()).unwrap()
 }
 
+/// The drivers over `clients`, with the starts of the fixture.
+fn drivers(fixture: &StartFixture, clients: &LocalClients) -> SessionDrivers {
+    SessionDrivers::new(clients, &fixture.starts())
+}
+
+fn sessions<const N: usize>(ids: [&str; N]) -> [SessionRef; N] {
+    ids.map(SessionRef::new)
+}
+
 #[test]
 fn only_clients_with_a_documented_way_are_told() {
     let fixture = StartFixture::new();
-    let clients = clients(&fixture);
+    let drivers = drivers(&fixture, &clients(&fixture));
     for provider in [
         Provider::Claude,
         Provider::Antigravity,
@@ -33,13 +42,10 @@ fn only_clients_with_a_documented_way_are_told() {
         Provider::DeepSeek,
         Provider::Kimi,
     ] {
-        let along = clients.along(provider);
-        assert!(!along.told(), "{provider:?}");
-        assert_eq!(along == Along::NeedsPlugin, provider == Provider::DeepSeek);
-        assert_eq!(
-            clients.pass_archived(provider, &["a".into()], true),
-            [Passed::Refused]
-        );
+        assert_eq!(drivers.along(provider, provider.as_str()), Along::No);
+        let one = sessions(["a"]);
+        assert_eq!(drivers.archive(provider, &one), [Came::Unsupported]);
+        assert_eq!(drivers.restore(provider, &one), [Came::Unsupported]);
     }
 }
 
@@ -47,17 +53,22 @@ fn only_clients_with_a_documented_way_are_told() {
 fn kimi_is_told_over_kap_and_waits_while_it_does_not_run() {
     let fixture = StartFixture::new();
     let home = fixture.root.join("kimi-code");
-    let off = clients(&fixture).with_kap(Some(KapDriver::at(&home, Access::with_route(None))));
-    assert_eq!(off.along(Provider::Kimi), Along::No, "its route is off");
-    let clients = clients(&fixture).with_kap(Some(KapDriver::at(&home, ON)));
-    let sessions = [
-        "kimi:session_1:main".to_owned(),
-        "kimi:session_2:main".into(),
-    ];
-    assert_eq!(clients.along(Provider::Kimi), Along::WhenRunning);
+    let at = |access| {
+        let clients = clients(&fixture).with_kap(Some(KapDriver::at(&home, access)));
+        drivers(&fixture, &clients)
+    };
+    let off = at(Access::with_route(None));
     assert_eq!(
-        clients.pass_archived(Provider::Kimi, &sessions, true),
-        [Passed::NotRunning, Passed::NotRunning]
+        off.along(Provider::Kimi, "kimi"),
+        Along::No,
+        "its route is off"
+    );
+    let drivers = at(ON);
+    let sessions = sessions(["kimi:session_1:main", "kimi:session_2:main"]);
+    assert_eq!(drivers.along(Provider::Kimi, "kimi"), Along::WhenRunning);
+    assert_eq!(
+        drivers.archive(Provider::Kimi, &sessions),
+        [Came::NOT_RUNNING, Came::NOT_RUNNING]
     );
     let server = StandIn::start(&home, "kimi-code-desktop", |request| {
         if request.path.contains("session_2") {
@@ -66,12 +77,12 @@ fn kimi_is_told_over_kap_and_waits_while_it_does_not_run() {
         stand_in::desktop(request)
     });
     assert_eq!(
-        clients.pass_archived(Provider::Kimi, &sessions, true),
-        [Passed::Done, Passed::Refused]
+        drivers.archive(Provider::Kimi, &sessions),
+        [Came::Done, Came::REFUSED]
     );
     assert_eq!(
-        clients.pass_archived(Provider::Kimi, &sessions[..1], false),
-        [Passed::Done]
+        drivers.restore(Provider::Kimi, &sessions[..1]),
+        [Came::Done]
     );
     let paths = server
         .requests()
@@ -121,17 +132,22 @@ fn harness_is_told_through_the_plugin_in_a_running_host() {
     crate::os::private_directory(&channel).unwrap();
     crate::os::private_directory(&channel.join("hosts")).unwrap();
     let clients = clients(&fixture).with_deepseek_channel(Some(channel.clone()));
-    let along = || clients.along(Provider::DeepSeek);
+    let drivers = drivers(&fixture, &clients);
+    let along = || drivers.along(Provider::DeepSeek, "deepseek");
     assert_eq!(along(), Along::WhenRunning);
-    let sessions = [
-        "deepseek:session-a".to_owned(),
-        "deepseek:session-busy".into(),
-        "deepseek:session-gone".into(),
-    ];
-    let tell = || clients.pass_archived(Provider::DeepSeek, &sessions, true);
-    assert_eq!(tell(), [Passed::NotRunning; 3], "no host runs");
+    let sessions = sessions([
+        "deepseek:session-a",
+        "deepseek:session-busy",
+        "deepseek:session-gone",
+    ]);
+    let tell = || drivers.archive(Provider::DeepSeek, &sessions);
+    assert_eq!(tell(), [const { Came::NOT_RUNNING }; 3], "no host runs");
     checks_in(&channel, 6);
-    assert_eq!(tell(), [Passed::NotRunning; 3], "its plugin cannot yet");
+    assert_eq!(
+        tell(),
+        [const { Came::NOT_RUNNING }; 3],
+        "its plugin cannot yet"
+    );
     assert_eq!(along(), Along::WhenRunning);
     harness(channel.clone(), |request| {
         assert_eq!(request["archived"], true);
@@ -142,7 +158,7 @@ fn harness_is_told_through_the_plugin_in_a_running_host() {
         }
     });
     assert_eq!(along(), Along::Yes);
-    assert_eq!(tell(), [Passed::Done, Passed::InUse, Passed::Refused]);
+    assert_eq!(tell(), [Came::Done, Came::IN_USE, Came::REFUSED]);
     let left = fs::read_dir(channel.join("archives/77"));
     assert_eq!(left.map_or(0, Iterator::count), 0, "no request is left");
 }

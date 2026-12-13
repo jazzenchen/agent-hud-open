@@ -4,6 +4,7 @@ pub mod brand;
 mod hook_review;
 mod hooks;
 pub use hooks::SETUP;
+pub mod archived;
 mod limits;
 mod live;
 mod pi_usage;

@@ -25,11 +25,12 @@ use std::{
     time::{Instant, SystemTime},
 };
 
-mod archive;
 mod catalog;
+mod session;
 mod start;
 mod steer;
 mod stop;
+pub(in crate::delivery) use session::SessionDriver;
 
 pub(super) const UNAVAILABLE_REASON: &str =
     "DeepSeek Harness plugin check-in is missing or expired";

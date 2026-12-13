@@ -168,5 +168,7 @@
   "Archive {{count}}_one": "Archive {{count, number}}",
   "Archive {{count}}_other": "Archive {{count, number}}",
   "Archive {{count}} sessions_one": "Archive {{count, number}} session",
-  "Archive {{count}} sessions_other": "Archive {{count, number}} sessions"
+  "Archive {{count}} sessions_other": "Archive {{count, number}} sessions",
+  "{{count}} worktrees without uncommitted changes are deleted_one": "{{count, number}} worktree without uncommitted changes is deleted",
+  "{{count}} worktrees without uncommitted changes are deleted_other": "{{count, number}} worktrees without uncommitted changes are deleted"
 }

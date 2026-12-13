@@ -97,6 +97,7 @@ export function SessionRow({
   now,
   onSelect,
   onArchive,
+  onLook,
   archiveLabel,
   first,
   selected = false,
@@ -110,8 +111,11 @@ export function SessionRow({
   onSelect: () => void;
   /** Shown while the pointer or the keyboard is on the row. */
   onArchive: () => void;
-  /** What it will do: whether the session's own client archives it too. */
-  archiveLabel: string;
+  /** Asks what it does, as the button is pointed at. */
+  onLook: () => void;
+  /** What it does: whether the session's own client archives it too, and what
+   * that client does besides. */
+  archiveLabel: { label: string; besides: string[] };
   first: boolean;
   /** The session the detail beside the list shows. */
   selected?: boolean;
@@ -264,7 +268,9 @@ export function SessionRow({
       </button>
       <button
         type="button"
-        aria-label={archiveLabel}
+        aria-label={[archiveLabel.label, ...archiveLabel.besides].join(". ")}
+        onPointerEnter={onLook}
+        onFocus={onLook}
         onClick={onArchive}
         className="group/archive opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
         style={{
@@ -293,9 +299,26 @@ export function SessionRow({
             fontSize: 11,
             whiteSpace: "nowrap",
             pointerEvents: "none",
+            ...(archiveLabel.besides.length > 0 && {
+              flexDirection: "column",
+              alignItems: "flex-start",
+              justifyContent: "center",
+              height: "auto",
+              width: 300,
+              padding: "6px 10px",
+              lineHeight: 1.4,
+              textAlign: "left",
+              whiteSpace: "normal",
+              zIndex: 1,
+            }),
           }}
         >
-          {archiveLabel}
+          {archiveLabel.label}
+          {archiveLabel.besides.map((line) => (
+            <span key={line} style={{ color: theme.secondary }}>
+              {line}
+            </span>
+          ))}
         </span>
         <Archive size={13} />
       </button>

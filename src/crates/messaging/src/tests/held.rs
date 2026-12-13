@@ -981,8 +981,16 @@ fn a_message_to_a_session_nothing_runs_offers_a_takeover_until_a_terminal_has_it
     world.maintain(SENT + 40 * SECOND);
     let shown = &world.shown()[0];
     assert_eq!(shown["id"], json!(id));
-    assert_eq!(shown["takeover"], json!({"state": "free", "takes": true}));
+    assert_eq!(
+        shown["takeover"],
+        json!({"state": "free", "takes": true, "runsThere": true})
+    );
     assert_eq!(shown["actions"][0], json!("takeOver"));
+    // The host takes it, through its one entry to that.
+    let HeldStep::Take(session) = world.click(&id, "takeOver", SENT + 41 * SECOND).unwrap() else {
+        panic!("the session is to be taken over");
+    };
+    assert_eq!(session.session_id, CLAUDE);
 
     // Claude Code runs it in a terminal again: this process stands in.
     let registry = world.fixture.home().join(".claude/sessions/1.json");

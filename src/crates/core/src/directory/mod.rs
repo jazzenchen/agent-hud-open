@@ -23,18 +23,20 @@ mod can;
 mod page;
 
 #[cfg(test)]
+use can::can;
+pub(crate) use can::opened;
+#[cfg(test)]
 pub(crate) use can::Opened;
-pub(crate) use can::{can, opened};
 
 /// Where a session stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum State {
     /// Its agent lists it, and it is not put away here.
     Listed,
-    /// Put away by its agent, and when, where it says: only that agent
-    /// brings it back.
+    /// Archived by its agent, and when, where it says: only that agent
+    /// restores it.
     Archived(Option<i64>),
-    /// Put away here alone, whatever its agent says.
+    /// Archived here alone, as its agent cannot, would not or has not yet.
     PutAway,
     /// Its agent has it no more.
     Deleted,
@@ -43,6 +45,10 @@ pub(crate) enum State {
 }
 
 impl State {
+    pub fn archived(self) -> bool {
+        matches!(self, Self::Archived(_) | Self::PutAway)
+    }
+
     /// As the pages read it.
     pub fn name(self) -> &'static str {
         match self {
@@ -119,13 +125,15 @@ impl Directory {
     pub fn new(logs: &[&LogHead], own: &OwnLists, archive: &Archive) -> Self {
         let here = archive.marks(logs);
         let states = logs.iter().filter_map(|head| {
-            let state = match told(own, head) {
-                _ if here.away(head) => State::PutAway,
-                There::Listed => return None,
-                There::Archived(_) if here.back(head) => return None,
-                There::Archived(at) => State::Archived(at),
-                There::Deleted => State::Deleted,
-                There::Unlisted => State::Unlisted,
+            let state = match (told(own, head), here.answered(head)) {
+                (There::Deleted, _) => State::Deleted,
+                (There::Archived(None), Some((true, at))) => State::Archived(Some(at)),
+                (There::Archived(at), Some((true, _)) | None) => State::Archived(at),
+                (_, Some((true, at))) => State::Archived(Some(at)),
+                (There::Archived(_), Some((false, _))) => return None,
+                _ if here.here(head) => State::PutAway,
+                (There::Unlisted, _) => State::Unlisted,
+                (There::Listed, _) => return None,
             };
             Some((head.path.clone(), state))
         });

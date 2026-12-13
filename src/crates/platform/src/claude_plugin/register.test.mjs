@@ -22,7 +22,7 @@ async function plugin(channel) {
 }
 
 /** Claude Code as far as the plugin uses it, with session `s1`. */
-async function session({ surfaces = ["terminal"], version = "2.1.346" } = {}) {
+async function session({ surfaces = ["terminal"], version = "2.1.346", app } = {}) {
   const channel = fs.mkdtempSync(path.join(os.tmpdir(), "claude-channel-"));
   const hooks = new Map();
   const submitted = [];
@@ -79,6 +79,14 @@ async function session({ surfaces = ["terminal"], version = "2.1.346" } = {}) {
         return command === "context" ? { context: ["## Context Usage"] } : {};
       },
     },
+    // The Claude app's session tools, in a session it runs (`app`).
+    mcp: {
+      call: async (server, tool, args) => {
+        if (!app || server !== "ccd_session_mgmt") throw new Error(`No MCP server named ${server}`);
+        const { text, isError = false } = await app(tool, args);
+        return { content: [{ type: "text", text }], isError };
+      },
+    },
     prompt: {
       submit: (args) => {
         let settle;
@@ -116,6 +124,13 @@ async function session({ surfaces = ["terminal"], version = "2.1.346" } = {}) {
     },
     checkIn() {
       return JSON.parse(fs.readFileSync(path.join(channel, "sessions", "s1.json"), "utf8"));
+    },
+    /** A session to archive or restore, as `ClaudeChannel::ask_archive` leaves it. */
+    archive(id, request) {
+      const file = path.join(channel, "archives", "s1", `${id}.json`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ at: 1, expiresAt: Date.now() + 5_000, ...request }));
+      return () => JSON.parse(fs.readFileSync(file, "utf8"));
     },
     withdraw(id) {
       fs.writeFileSync(path.join(prompts, `${id}.cancel`), "{}");
@@ -386,5 +401,66 @@ test("only a Claude Code that takes a prompt into its turn checks in as taking a
     await claude.poll();
     assert.equal(claude.submitted.length, steers ? 1 : 0, version);
     if (!steers) assert.match(claude.state("s1").refused, /takes no words into a turn/);
+  }
+});
+
+test("a session of the Claude app's asks the app to archive another, and says what it answered", async () => {
+  const called = [];
+  const claude = await session({
+    surfaces: ["desktop"],
+    app: (tool, args) => {
+      called.push([tool, args]);
+      if (tool === "get_session") return { text: "{}" };
+      if (args.session_id === "local_busy") return { text: "Session local_busy was not archived: it is still working.", isError: true };
+      if (args.session_id === "local_lost") throw new Error("Connection closed");
+      return { text: `${tool} ${args.session_id}` };
+    },
+  });
+  await claude.poll();
+  assert.equal(claude.checkIn().archives, true);
+  assert.deepEqual(called.splice(0), [["get_session", { session_id: "self" }]]);
+  const done = claude.archive("a1", { session: "local_a", archived: true });
+  const back = claude.archive("a2", { session: "local_b", archived: false });
+  const busy = claude.archive("a3", { session: "local_busy", archived: true });
+  const lost = claude.archive("a4", { session: "local_lost", archived: true });
+  const late = claude.archive("a5", { session: "local_c", archived: true, expiresAt: 1 });
+  // A turn that runs here does not hold it up: no words go in.
+  await claude.fire("turn.start", { text: "typed", turnId: "t1" });
+  await claude.poll();
+  await claude.poll();
+  assert.deepEqual(called, [
+    // Which session and why, and nothing on who approved it.
+    ["archive_session", { session_id: "local_a", reason: "Archived in Agent HUD" }],
+    ["unarchive_session", { session_id: "local_b" }],
+    ["archive_session", { session_id: "local_busy", reason: "Archived in Agent HUD" }],
+    ["archive_session", { session_id: "local_lost", reason: "Archived in Agent HUD" }],
+  ]);
+  assert.deepEqual([done().said, done().isError], ["archive_session local_a", false]);
+  assert.equal(back().said, "unarchive_session local_b");
+  assert.deepEqual([busy().isError, busy().said.includes("still working")], [true, true]);
+  assert.match(lost().failed, /Connection closed/);
+  assert.equal(late().takenAt, undefined, "not once it has expired");
+  assert.equal(claude.submitted.length, 0);
+});
+
+test("a session outside the Claude app does not say it can ask the app", async () => {
+  // A terminal's is not even asked; `claude -p` draws nowhere, and is asked a few times.
+  for (const [surfaces, most] of [
+    [["terminal"], 0],
+    [[], 12],
+  ]) {
+    let looks = 0;
+    const claude = await session({
+      surfaces,
+      app: () => {
+        looks++;
+        throw new Error("No MCP server named ccd_session_mgmt");
+      },
+    });
+    const asked = claude.archive("a1", { session: "local_a", archived: true });
+    for (let look = 0; look < 66; look++) await claude.poll();
+    assert.equal(claude.checkIn().archives, false);
+    assert.equal(asked().takenAt, undefined);
+    assert.equal(looks, most);
   }
 });

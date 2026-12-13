@@ -38,6 +38,7 @@ pub fn look(log: &mut dyn BufRead) -> Start {
         Some("exec" | "mcp" | "unknown") => Start::Says(Named {
             there: There::Unlisted,
             above: None,
+            entry: None,
         }),
         _ => Start::Nothing,
     }

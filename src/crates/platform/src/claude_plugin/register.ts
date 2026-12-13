@@ -20,6 +20,13 @@ const STEERS_FROM = [2, 1, 333]
 const NO_TURN = 'No turn is in progress to steer'
 // A command that has not run by then is given up, so the next message is not held.
 const COMMAND_MS = 60_000
+// The Claude app's own session tools, which only a session the app runs has.
+// One there says so as it checks in (`archives`), and Agent HUD then asks the
+// app through it to archive or restore a session the person chose there
+// (`archives/<this session>/<id>.json`).
+const APP = 'ccd_session_mgmt'
+// How many check-ins look for them: the app connects them as a session starts.
+const APP_LOOKS = 12
 // Commands that open a picker when given nothing: in a background session
 // nobody answers it, and every later message waits behind it.
 const PICKERS = ['model', 'effort']
@@ -82,6 +89,45 @@ export const register: Register = on => {
     let checking = false
     let ticks = 0
     let last = ''
+    let archives = false
+    let looks = 0
+    // Whether the app's session tools are here: asked of the one that only
+    // tells of this session.
+    const findApp = async () => {
+      looks++
+      try {
+        archives = (await $.mcp.call(APP, 'get_session', { session_id: 'self' })).isError !== true
+      } catch {}
+    }
+    // Asks the app to archive or restore each session left for that, and
+    // writes back what it said: it has the last word, and is told nothing but
+    // which session.
+    const askApp = async (id: string) => {
+      const folder = `${CHANNEL}/archives/${id}`
+      if (!archives || !(await $.fs.exists(folder))) return
+      for (const entry of await $.fs.list(folder)) {
+        if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
+        const path = `${folder}/${entry.name}`
+        const request = JSON.parse(await $.fs.read(path))
+        const takenAt = await $.clock.now()
+        if (request.takenAt !== undefined || typeof request.session !== 'string' || typeof request.archived !== 'boolean' || !(request.expiresAt > takenAt)) continue
+        // Claimed first, so a reload never asks twice.
+        await $.fs.write(path, JSON.stringify({ takenAt }))
+        // Never awaited: the app may take a while, and check-ins go on.
+        void (async () => {
+          let came: Record<string, unknown>
+          try {
+            const { content, isError } = request.archived
+              ? await $.mcp.call(APP, 'archive_session', { session_id: request.session, reason: 'Archived in Agent HUD' })
+              : await $.mcp.call(APP, 'unarchive_session', { session_id: request.session })
+            came = { isError, said: content.map(block => block.text ?? '').join('\n') }
+          } catch (error) {
+            came = { failed: String(error) }
+          }
+          try { await $.fs.write(path, JSON.stringify({ takenAt, ...came })) } catch {}
+        })()
+      }
+    }
     // Claude Code keeps `/model` and `/effort` as the person's choice for new
     // sessions too; a message changes only its own session, so what the
     // user's settings held before is put back.
@@ -211,8 +257,10 @@ export const register: Register = on => {
             const runs = await inTerminal()
             if (id !== last && runs) await listCommands(id)
             last = id
-            await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers }))
+            if (!runs && !archives && looks < APP_LOOKS) await findApp()
+            await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives }))
           }
+          await askApp(id)
           const folder = `${CHANNEL}/prompts/${id}`
           if (!(await $.fs.exists(folder))) return
           const entries = (await $.fs.list(folder)).filter(entry => entry.kind === 'file' && entry.name.endsWith('.json'))

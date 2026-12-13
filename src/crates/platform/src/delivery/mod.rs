@@ -4,7 +4,6 @@
 //! second engine or installs clients.
 pub mod acp;
 mod antigravity;
-mod archiving;
 mod asked;
 mod choices;
 mod claude;
@@ -18,6 +17,7 @@ pub fn codex_pinned() -> Option<agent_hud_agents::brand::Kind> {
     crate::brand::chosen(&agent_hud_agents::codex::brand::BRAND).kind()
 }
 mod deepseek;
+mod driver;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
@@ -60,7 +60,6 @@ pub use antigravity::{
     desktop_installed as antigravity_desktop_installed, AntigravityTransport,
     NativeAntigravityTransport,
 };
-pub use archiving::{Along, Passed};
 pub use choices::MessageChoices;
 pub use claude::ClaudeChannel;
 pub use codex::{
@@ -70,6 +69,7 @@ pub use codex::{
     NativeCodexTransport, QueueRoute,
 };
 pub use deepseek::DeepSeekChannel;
+pub use driver::{Along, Came, Hold, Holder, SessionDrivers, SessionRef, Takeover, Why as NotNow};
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
@@ -83,7 +83,6 @@ pub use starts::{
     PermissionLevel, SessionStarts, StartApp, StartConfig, StartOffer, StartReceipt, StartRequest,
     Unstarted, BYPASS_UNCONSENTED,
 };
-pub use starts::{Hold, Holder, Takeover};
 use std::{
     collections::HashMap,
     path::PathBuf,

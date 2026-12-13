@@ -166,6 +166,16 @@ impl Messaging {
         if from_index && reachable == false {
             return Ok(refused_as(reason::UNREACHABLE, &why).into());
         }
+        // An archived session is restored before its message: no agent does
+        // that for one, and some drop the message.
+        if target["archived"] == true {
+            return Ok(Prepared::Restore(SessionTarget {
+                provider: provider(client),
+                session_id: to.into(),
+                thread_id: None,
+                parent_id: None,
+            }));
+        }
         let mut barrier = (reachable == false).then(|| (reason::UNREACHABLE, why.clone()));
         let stuck = reachable.is_null().then_some(why);
         let (chain, count) = self.next_pass(caller, host, replied.as_ref());

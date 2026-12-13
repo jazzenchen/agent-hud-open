@@ -6,7 +6,6 @@ use agent_hud_hud::{bots, presentation, vendors};
 
 mod activity;
 mod appearance;
-mod archive;
 mod auxiliary;
 mod backend;
 mod capture;
@@ -33,6 +32,7 @@ mod placement;
 mod requests;
 mod screens;
 mod service;
+mod session_actions;
 mod shell;
 mod system;
 mod tools;

@@ -23,6 +23,16 @@ impl ClaudeChannel {
                 }
             }
         }
+        // Requests nobody came back for: the app was closed meanwhile.
+        for folder in subfolders(&self.directory().join("archives")) {
+            for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if file_age(&path, now) > Duration::from_secs(3_600) {
+                    let _ = fs::remove_file(path);
+                }
+            }
+            let _ = fs::remove_dir(folder);
+        }
         if let Ok(folders) = fs::read_dir(self.directory().join("prompts")) {
             for folder in folders.flatten() {
                 if let Ok(files) = fs::read_dir(folder.path()) {
@@ -69,6 +79,11 @@ impl ClaudeChannel {
             }
         }
     }
+}
+
+fn subfolders(folder: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    entries.map(|entry| entry.path()).collect()
 }
 
 /// How long words a client's own queue holds stay, while nothing says they

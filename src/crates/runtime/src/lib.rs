@@ -51,16 +51,21 @@ pub fn agent_name(id: &str) -> Option<&'static str> {
 }
 /// Every client whose sessions Agent HUD reads, in the agents' order: its
 /// agent's id and its own name ("Codex Desktop", "Codex CLI").
-pub fn session_clients() -> Vec<(&'static str, &'static str)> {
+pub fn session_clients() -> Vec<(&'static str, &'static str, &'static str)> {
     let agents = agent_hud_core::ALL
         .iter()
         .filter(|agent| agent.sessions.is_some());
     agents
         .flat_map(|agent| {
             let family = agent_hud_core::split::family(agent.id);
-            let own = family.is_empty().then_some((agent.id, agent.name));
-            own.into_iter()
-                .chain(family.iter().map(|client| (agent.id, client.name)))
+            let own = family
+                .is_empty()
+                .then_some((agent.id, agent.id, agent.name));
+            own.into_iter().chain(
+                family
+                    .iter()
+                    .map(|client| (agent.id, client.id, client.name)),
+            )
         })
         .collect()
 }

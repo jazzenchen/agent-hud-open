@@ -1,14 +1,14 @@
 //! What the directory answers: every listed session, a page at a time and
 //! in few words each, so a list of every age stays light; and one session
 //! in full, with its children.
-use super::{came_from, can, opened, State};
+use super::{came_from, opened, State};
 use crate::{
     iso, metering, presentation::Presentation, sessions::search::FoldedQuery,
     snapshot::wall_clock_ms, AgentHudCore, LogHead,
 };
-use agent_hud_agents::sessions::{Holder, Link};
+use agent_hud_agents::sessions::Link;
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::HashMap;
 
 /// How many sessions one page holds at most.
 const PAGE: u64 = 2_000;
@@ -16,20 +16,6 @@ const PAGE: u64 = 2_000;
 /// Whether a log is an agent's at work for another session.
 fn child(head: &LogHead) -> bool {
     head.live.is_subagent || head.live.parent_id.is_some()
-}
-
-/// What an agent takes, said once for all its sessions.
-fn agent(source: &str) -> Value {
-    let sessions = agent_hud_agents::by_id(source).and_then(|agent| agent.sessions);
-    json!({
-        "archives": sessions.is_some_and(|sessions| sessions.archive.takes()),
-        "takes": sessions.is_some_and(|sessions| sessions.take.takes()),
-        "holder": match sessions.map(|sessions| sessions.holder) {
-            Some(Holder::Registry(_)) => "registry",
-            Some(Holder::Lock(_)) => "ask",
-            Some(Holder::CannotTell(_)) | None => "cannotTell",
-        },
-    })
 }
 
 impl AgentHudCore {
@@ -102,13 +88,6 @@ impl AgentHudCore {
             };
             other.cmp(at).then_with(|| key(a).cmp(&key(b)))
         });
-        let agents = rows
-            .iter()
-            .filter_map(|(_, row)| row["source"].as_str())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .map(|source| (source.to_owned(), agent(source)))
-            .collect::<BTreeMap<_, _>>();
         let total = rows.len();
         let sessions = rows.into_iter().map(|(_, row)| row);
         let sessions = sessions.skip(offset).take(limit).collect::<Vec<_>>();
@@ -119,7 +98,6 @@ impl AgentHudCore {
             "total": total,
             "nextOffset": (next < total).then_some(next),
             "unlisted": unlisted,
-            "agents": agents,
         }))
     }
 
@@ -205,7 +183,9 @@ impl AgentHudCore {
 
     /// One session, whatever its age and wherever it stands: its row as the
     /// lists give it, its state, who has it open, what may be done with it
-    /// and its children. None of one nobody knows.
+    /// (`can`), what archiving it does in its agent besides (`takes`), how
+    /// that agent is asked about it (`asked`), and its children. None of one
+    /// nobody knows.
     pub(crate) fn session_entry(&mut self, params: &Value) -> Result<Value, String> {
         let id = params["id"].as_str().ok_or("Session ID is required")?;
         let source = params["source"].as_str();
@@ -246,19 +226,21 @@ impl AgentHudCore {
             })
             .collect::<Vec<_>>();
         children.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
-        let archived_at = match state {
-            State::Archived(at) => at,
-            State::PutAway => self.archive.put_at(&head.source, &head.id),
-            _ => None,
-        };
-        Ok(json!({
+        let archived_at = self.archived_at(head, state, &mut HashMap::new());
+        let mut entry = json!({
             "session": row,
             "state": state.name(),
             "archivedAt": archived_at.map(iso),
             "text": if head.gone { "gone" } else { "here" },
             "holder": opened(&head.source, id, &self.claude_desktop.processes).json(),
-            "can": if child(head) { Value::Null } else { can(&head.source, state) },
+            "can": if child(head) { Value::Null } else { self.may(head, state) },
             "children": children.into_iter().map(|(_, row)| row).collect::<Vec<_>>(),
-        }))
+        });
+        if !child(head) {
+            entry["asked"] = self.asked_as(head);
+            entry["takes"] = self.archive_takes(head, now);
+            self.say_where(head, state, &mut entry);
+        }
+        Ok(entry)
     }
 }

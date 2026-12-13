@@ -2,6 +2,7 @@
 //! short-lived app-server (`thread/archive`, `thread/unarchive`), one for all
 //! the threads asked about. Codex turns down a thread a program has open, so
 //! one whose writer lock is held is not asked about now.
+use super::super::driver::Came;
 use super::*;
 
 pub(super) fn pass(
@@ -10,14 +11,14 @@ pub(super) fn pass(
     threads: &[String],
     archived: bool,
     timeout: Duration,
-) -> Vec<Passed> {
+) -> Vec<Came> {
     let free = |thread: &String| valid_uuid(thread) && !(archived && thread_open(data, thread));
     let waiting = threads
         .iter()
         .map(|thread| match valid_uuid(thread) {
-            true if free(thread) => Passed::Later,
-            true => Passed::InUse,
-            false => Passed::Refused,
+            true if free(thread) => Came::NO_ANSWER,
+            true => Came::IN_USE,
+            false => Came::REFUSED,
         })
         .collect::<Vec<_>>();
     if !threads.iter().any(free) {
@@ -30,13 +31,13 @@ pub(super) fn pass(
         else {
             continue;
         };
-        let mut passed = waiting.clone();
-        for (thread, passed) in threads.iter().zip(&mut passed) {
+        let mut came = waiting.clone();
+        for (thread, came) in threads.iter().zip(&mut came) {
             if !free(thread) {
                 continue;
             }
             match ask(&mut server, data, thread, archived) {
-                Asked::Passed(answer) => *passed = answer,
+                Asked::Came(answer) => *came = answer,
                 Asked::TooOld => {
                     server.finish();
                     too_old = true;
@@ -46,17 +47,17 @@ pub(super) fn pass(
             }
         }
         server.finish();
-        return passed;
+        return came;
     }
     match too_old {
         // No Codex here knows how.
-        true => vec![Passed::Refused; threads.len()],
+        true => vec![Came::REFUSED; threads.len()],
         false => waiting,
     }
 }
 
 enum Asked {
-    Passed(Passed),
+    Came(Came),
     /// This Codex has no such request.
     TooOld,
     /// The server stopped answering.
@@ -70,13 +71,13 @@ fn ask(server: &mut process::StdioServer, data: &Path, thread: &str, archived: b
     };
     let params = serde_json::json!({"threadId":thread});
     match server.request(method, params) {
-        Ok(_) => Asked::Passed(Passed::Done),
+        Ok(_) => Asked::Came(Came::Done),
         Err(Failure::Rejected(reason)) => {
             let unknown = reason.contains("unknown variant") || reason.contains("not support");
             if unknown && reason.contains(method) {
                 return Asked::TooOld;
             }
-            Asked::Passed(refusal(&reason, archived, thread_archived(data, thread)))
+            Asked::Came(refusal(&reason, archived, thread_archived(data, thread)))
         }
         Err(_) => Asked::Lost,
     }
@@ -84,14 +85,14 @@ fn ask(server: &mut process::StdioServer, data: &Path, thread: &str, archived: b
 
 /// What Codex's `reason` for turning it down means, where the thread stands
 /// as `there` (archived) now.
-fn refusal(reason: &str, archived: bool, there: bool) -> Passed {
+fn refusal(reason: &str, archived: bool, there: bool) -> Came {
     if reason.contains("active writer") {
-        Passed::InUse
+        Came::IN_USE
     } else if archived == there {
         // Codex finds no thread to move: it is where it should be.
-        Passed::Done
+        Came::Done
     } else {
-        Passed::Refused
+        Came::REFUSED
     }
 }
 
@@ -102,11 +103,11 @@ mod tests {
     #[test]
     fn codex_refusals_read_as_what_to_do_next() {
         let held = "thread 01a already has an active writer";
-        assert_eq!(refusal(held, true, false), Passed::InUse);
+        assert_eq!(refusal(held, true, false), Came::IN_USE);
         let missing = "no rollout found for thread id 01a";
-        assert_eq!(refusal(missing, true, true), Passed::Done);
-        assert_eq!(refusal(missing, true, false), Passed::Refused);
+        assert_eq!(refusal(missing, true, true), Came::Done);
+        assert_eq!(refusal(missing, true, false), Came::REFUSED);
         let restored = "no archived rollout found for thread id 01a";
-        assert_eq!(refusal(restored, false, false), Passed::Done);
+        assert_eq!(refusal(restored, false, false), Came::Done);
     }
 }

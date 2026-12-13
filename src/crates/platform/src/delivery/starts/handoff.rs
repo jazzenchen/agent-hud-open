@@ -11,37 +11,16 @@ impl SessionStarts {
         let cutoff = SystemTime::now()
             .checked_sub(Duration::from_secs(7 * 86_400))
             .unwrap_or(UNIX_EPOCH);
-        let mut rows = Vec::new();
-        let Ok(entries) = fs::read_dir(&self.receipts) else {
-            return rows;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let named = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("start-Claude-") && name.ends_with(".json"));
-            let recent = entry
-                .metadata()
-                .and_then(|meta| meta.modified())
-                .is_ok_and(|modified| modified >= cutoff);
-            if !named || !recent {
-                continue;
-            }
-            let Ok(receipt) =
-                serde_json::from_value::<StartReceipt>(read_json(&path)["receipt"].clone())
-            else {
-                continue;
-            };
-            if receipt.provider == Provider::Claude
-                && receipt.handoff_pending
-                && receipt.state == "started"
-                && receipt.session_id.as_deref().is_some_and(valid_uuid)
-                && receipt.job_id.as_deref().is_some_and(valid_name)
-            {
-                rows.push(receipt);
-            }
-        }
+        let mut rows = receipts_since(&self.receipts, cutoff)
+            .into_iter()
+            .filter(|receipt| {
+                receipt.provider == Provider::Claude
+                    && receipt.handoff_pending
+                    && receipt.state == "started"
+                    && receipt.session_id.as_deref().is_some_and(valid_uuid)
+                    && receipt.job_id.as_deref().is_some_and(valid_name)
+            })
+            .collect::<Vec<_>>();
         rows.sort_by(|a, b| a.request_id.cmp(&b.request_id));
         rows
     }
@@ -169,6 +148,38 @@ impl ClaudeMove {
         receipt.reason = None;
         save_receipt(&self.receipts, receipt)
     }
+}
+
+/// What the starts of Claude Code sessions left, those written at or after
+/// `since`.
+fn receipts_since(receipts: &Path, since: SystemTime) -> Vec<StartReceipt> {
+    let Ok(entries) = fs::read_dir(receipts) else {
+        return Vec::new();
+    };
+    let named = |path: &Path| {
+        let name = path.file_name().and_then(|name| name.to_str());
+        name.is_some_and(|name| name.starts_with("start-Claude-") && name.ends_with(".json"))
+    };
+    entries
+        .flatten()
+        .filter(|entry| {
+            let written = entry.metadata().and_then(|meta| meta.modified());
+            named(&entry.path()) && written.is_ok_and(|written| written >= since)
+        })
+        .filter_map(|entry| {
+            let kept = read_json(&entry.path())["receipt"].take();
+            serde_json::from_value(kept).ok()
+        })
+        .collect()
+}
+
+/// The Claude Code sessions Agent HUD started as background jobs.
+pub(in crate::delivery) fn started_jobs(receipts: &Path) -> Vec<String> {
+    receipts_since(receipts, UNIX_EPOCH)
+        .into_iter()
+        .filter(|receipt| receipt.job_id.is_some())
+        .filter_map(|receipt| receipt.session_id)
+        .collect()
 }
 
 pub(super) fn job_state(claude_config: &Path, job: &str) -> PathBuf {

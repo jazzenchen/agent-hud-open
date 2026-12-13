@@ -1,10 +1,10 @@
 //! A held message whose session another program has, or had: where the
 //! person lets go of it, and the click that takes a free one over into
-//! Agent HUD (`SessionStarts::take_over`), after which the message can be
-//! sent. Agent HUD never ends another program's process to take it.
+//! Agent HUD, which the host does (`HeldStep::Take`), after which the
+//! message can be sent.
 use super::super::*;
 use super::*;
-use agent_hud_platform::delivery::{Hold, Holder, Takeover};
+use agent_hud_platform::delivery::{Hold, Takeover};
 
 impl Messaging {
     /// Where `row`'s session stands for a takeover, for a message nothing
@@ -21,41 +21,29 @@ impl Messaging {
             return None;
         }
         let provider = Provider::parse(&row.message.to.client)?;
-        let takeover = self.starts.takeover(provider, &row.message.to.session_id)?;
+        let takeover = self
+            .drivers
+            .takeover(provider, &row.message.to.session_id)?;
         match takeover.hold {
-            // Agent HUD has it already, or a background job of Claude Code's,
-            // which takes messages: the message goes the usual way.
-            Hold::Ours
-            | Hold::Held {
-                holder: Holder::ClaudeBackground,
-                ..
-            } => None,
+            // Agent HUD has it already, or what has it takes messages: the
+            // message goes the usual way.
+            ref hold if hold.taken() => None,
             // Free, and sent as it is: nothing to take.
             Hold::Free if sendable => None,
             _ => Some(takeover),
         }
     }
 
-    /// The person's click on "Take over" for `row`'s session: taken only
-    /// while no other program has it. The message stays, to be sent.
-    pub(super) fn take_over_held(&mut self, row: &Held, host: &Host<'_>) -> Result<HeldStep> {
-        let language = language(host.snapshot);
+    /// The person's click on "Take over" for `row`'s session, which the host
+    /// takes. The message stays, to be sent.
+    pub(super) fn held_session(&self, row: &Held, language: Language) -> Result<HeldStep> {
         let to = &row.message.to;
         let provider = Provider::parse(&to.client).ok_or_else(|| words::held_changed(language))?;
-        let extras = self.live_extras(host);
-        let folder = find_in_any(host.snapshot, &extras, &to.client, &to.session_id)
-            .and_then(|session| session["cwd"].as_str())
-            .map(std::path::PathBuf::from)
-            .ok_or_else(|| words::takeover_failed(language))?;
-        match self.starts.take_over(provider, &to.session_id, &folder) {
-            Ok(_) => Ok(HeldStep::Done),
-            Err(why) => {
-                eprintln!(
-                    "Agent HUD takeover of {} {}: {why}",
-                    to.client, to.session_id
-                );
-                Err(words::takeover_failed(language))
-            }
-        }
+        Ok(HeldStep::Take(SessionTarget {
+            provider,
+            session_id: to.session_id.clone(),
+            thread_id: None,
+            parent_id: None,
+        }))
     }
 }

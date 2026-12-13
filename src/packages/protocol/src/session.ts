@@ -1,4 +1,5 @@
 // Sessions as lists and the HUD show them, and the Sessions page's query.
+import type { ArchivedSession } from "./archive.ts";
 import type { StatisticsTokens } from "./statistics.ts";
 
 export type SessionState = "running" | "waiting" | "idle" | "unverified";
@@ -71,8 +72,12 @@ export interface Session {
   contextPercent: number | null;
   logPath: string | null;
   parentId: string | null;
-  /** From Core, in a session's detail: it is archived in Agent HUD. */
+  /** From Core, in a session's detail: it is archived, and how it stands in
+   * its own client. */
   archived?: boolean;
+  inClient?: ArchivedSession["inClient"];
+  said?: string;
+  restores?: boolean;
   navigationTarget?: unknown;
   /** Present for Claude Desktop Code Project threads. */
   desktopProject?: DesktopProjectSession;

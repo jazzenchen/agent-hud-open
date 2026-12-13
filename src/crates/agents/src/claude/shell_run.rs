@@ -63,6 +63,7 @@ pub fn look(log: &mut dyn BufRead) -> Start {
                         id,
                         link: Link::Started,
                     }),
+                    entry: None,
                 });
             }
             _ => {}

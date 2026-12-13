@@ -99,7 +99,7 @@ export function SessionListControls({
   const t = useT();
   const { language } = useFormat();
   const bar = useClipUnderBar<HTMLDivElement>();
-  // What is archived is one short list: a search is enough for it.
+  // A search is enough for what is archived.
   const putAway = arrangement === "archived";
   const sources = page?.sources ?? [];
   const projects = (page?.projects ?? []).filter(

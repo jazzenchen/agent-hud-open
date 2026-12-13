@@ -19,18 +19,14 @@ export type TakeoverHolder =
 
 /** Where a held message's session stands for a takeover: free to take,
  * held by another program, or already Agent HUD's. `takes` is false for a
- * client whose sessions are not taken over yet, and `job` is the Claude Code
- * background job that has it. */
-export type Takeover =
-  | { state: "free"; takes: boolean }
-  | {
-      state: "held";
-      holder: TakeoverHolder;
-      name?: string;
-      job?: string;
-      takes: boolean;
-    }
-  | { state: "ours"; takes: boolean };
+ * client whose sessions are not taken over yet, `runsThere` says that a taken
+ * one runs in its agent's own background job, and `job` is the one that has
+ * it. */
+export type Takeover = { takes: boolean; runsThere: boolean } & (
+  | { state: "free" }
+  | { state: "held"; holder: TakeoverHolder; name?: string; job?: string }
+  | { state: "ours" }
+);
 
 export interface HeldMessage {
   id: string;

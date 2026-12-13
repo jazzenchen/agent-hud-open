@@ -92,15 +92,23 @@ export default function SessionStatistics({
   const archive = useArchive(
     `${snapshot.archived?.revision}:${revision}`,
     active,
+    arrangement === "archived" ? query.trim() : "",
     action,
   );
-  const archiveLabel = useArchiveLabel(archive, snapshot.providers);
+  const archiveLabel = useArchiveLabel();
   const filtered = list.page?.items ?? [];
   const observed =
     snapshot.sessions.find((session) => session.id === selectedId) ??
     filtered.find((session) => session.id === selectedId);
   const turn = pick?.kind === "turn" ? pick.id : null;
-  const state = useSessionDetail(selectedId, observed, active, action, turn);
+  const state = useSessionDetail(
+    selectedId,
+    observed,
+    active,
+    action,
+    turn,
+    snapshot.archived?.revision,
+  );
   const { detail } = state;
   const selected = observed ?? detail?.session;
   const parent =
@@ -180,20 +188,16 @@ export default function SessionStatistics({
         query={query}
         onQuery={setQuery}
         page={list.page}
-        archived={archive.sessions?.length ?? snapshot.archived?.total ?? 0}
+        archived={archive.list?.total ?? snapshot.archived?.total ?? 0}
         theme={theme}
         stickyTop={0}
       >
-        <ArchiveNotice
-          archive={archive}
-          providers={snapshot.providers}
-          theme={theme}
-        />
+        <ArchiveNotice archive={archive} theme={theme} />
       </SessionListControls>
       {arrangement === "archived" ? (
         <ArchivedList
           archive={archive}
-          search={query}
+          searching={Boolean(query.trim())}
           providers={snapshot.providers}
           theme={theme}
           selectedId={split ? selectedId : null}
@@ -217,8 +221,9 @@ export default function SessionStatistics({
             })
           }
           onSelect={(id) => show(id)}
-          onArchive={(session) => void archive.archive(session, session.title)}
-          archiveLabel={archiveLabel}
+          onArchive={(session) => void archive.archive(session)}
+          archiveLabel={(session) => archiveLabel(archive.looked(session))}
+          onLook={(session) => void archive.look(session)}
           theme={theme}
           selectedId={split ? selectedId : null}
           narrow={listRows > 0 && listRows < 500}

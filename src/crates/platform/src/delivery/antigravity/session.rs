@@ -1,4 +1,5 @@
-//! Antigravity: whether the app has let go of a conversation.
+//! Antigravity's driver: whether the app has let go of a conversation. No
+//! way to archive one was found.
 //!
 //! Tried on 2026-12-12 (Antigravity 2.39, agy 1.5.29): while the app has a
 //! conversation open, its language server holds an `flock` on
@@ -9,7 +10,9 @@
 //! runs and nothing holds its presence lock. Taken over with the app
 //! closed, agy went on with the whole history, and the app, opened again,
 //! showed agy's turn and went on from it.
+use super::super::driver::{Hold, Holder};
 use super::*;
+use std::fs;
 
 /// The app's own data folder under the Gemini folder.
 const APP_FOLDER: &str = "antigravity";
@@ -46,27 +49,39 @@ fn locked(lock: &Path) -> bool {
     }
 }
 
-pub(super) fn hold(starts: &SessionStarts, session: &str) -> Option<Hold> {
-    let conversation = antigravity_cascade_id(session);
-    if !valid_uuid(conversation) {
-        return None;
+/// The conversations of Antigravity's app.
+pub(in crate::delivery) struct SessionDriver {
+    home: PathBuf,
+}
+
+impl SessionDriver {
+    pub fn new(home: PathBuf) -> Self {
+        Self { home }
     }
-    let presence = starts
-        .config
-        .home
-        .join(".gemini")
-        .join(APP_FOLDER)
-        .join("presence")
-        .join(format!("{conversation}.lock"));
-    let app_runs = crate::os::processes()
-        .map(|processes| processes.iter().any(|process| serves_app(&process.command)))
-        // Not knowing is not leave to take it.
-        .unwrap_or(true);
-    Some(if app_runs || locked(&presence) {
-        Hold::held(Holder::AntigravityApp, None)
-    } else {
-        Hold::Free
-    })
+}
+
+impl crate::delivery::driver::SessionDriver for SessionDriver {
+    fn holder(&self, session: &str) -> Option<Hold> {
+        let conversation = antigravity_cascade_id(session);
+        if !valid_uuid(conversation) {
+            return None;
+        }
+        let presence = self
+            .home
+            .join(".gemini")
+            .join(APP_FOLDER)
+            .join("presence")
+            .join(format!("{conversation}.lock"));
+        let app_runs = crate::os::processes()
+            .map(|processes| processes.iter().any(|process| serves_app(&process.command)))
+            // Not knowing is not leave to take it.
+            .unwrap_or(true);
+        Some(if app_runs || locked(&presence) {
+            Hold::held(Holder::AntigravityApp, None)
+        } else {
+            Hold::Free
+        })
+    }
 }
 
 #[cfg(test)]

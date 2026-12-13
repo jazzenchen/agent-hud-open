@@ -15,7 +15,9 @@ mod cascade_config;
 mod command_line;
 mod model_list;
 mod picker;
+mod session;
 pub(super) use model_list::models;
+pub(in crate::delivery) use session::SessionDriver;
 // The systems differ in the service a start picks.
 #[cfg(unix)]
 #[path = "unix.rs"]

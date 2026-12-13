@@ -45,6 +45,7 @@ impl ArchivedSessions {
                 let named = Named {
                     there: There::Archived(None),
                     above: None,
+                    entry: None,
                 };
                 (format!("{}:{id}", super::AGENT.id), named)
             });

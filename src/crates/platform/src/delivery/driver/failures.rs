@@ -1,6 +1,7 @@
 //! Why a takeover or a hand-back failed, kept beside the start receipts in
 //! `takeover-failures.json`, the newest last: the page and the HUD say only
 //! that it did not work, and what an installed app prints is lost.
+use super::super::starts::read_json;
 use super::*;
 
 const FILE: &str = "takeover-failures.json";
@@ -36,7 +37,7 @@ pub(super) fn keep(receipts: &Path, what: &str, provider: Provider, session: &st
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::super::fixtures::StartFixture;
+    use super::super::super::fixtures::StartFixture;
     use super::*;
 
     #[test]

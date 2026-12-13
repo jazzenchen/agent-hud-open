@@ -75,12 +75,10 @@ impl UsageProjection {
     pub(crate) fn lists(&self, head: &LogHead) -> bool {
         self.directory.lists(head) && self.counts_as_session(head)
     }
-    /// Whether the person put the session of the selected log away in Agent
-    /// HUD: no list shows it, but it can be read and brought back.
-    pub(crate) fn put_away(&self, head: &LogHead) -> bool {
-        !head.gone
-            && self.directory.state(&head.path) == crate::directory::State::PutAway
-            && self.counts_as_session(head)
+    /// Whether the session of the selected log is archived, by its agent or
+    /// in Agent HUD: no list shows it, but it can be read and restored.
+    pub(crate) fn archived(&self, head: &LogHead) -> bool {
+        !head.gone && self.directory.state(&head.path).archived() && self.counts_as_session(head)
     }
     /// Whether the selected log is a session's own: not internal (Codex's
     /// guardian reviews) and no earlier segment of one.

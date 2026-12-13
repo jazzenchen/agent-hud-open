@@ -80,9 +80,15 @@ export function DetailHeader({
   reveal: (() => void) | null;
   revealDisabled?: boolean;
   revealLabel: string;
-  /** Archiving the session, or restoring one that is; none for a session
-   * Agent HUD cannot archive. */
-  putAway?: { label: string; act: () => void; busy: boolean } | null;
+  /** Archiving the session, or restoring one that is, with how that is done
+   * where it is not from here; none for a session Agent HUD cannot archive. */
+  putAway?: {
+    label: string;
+    /** What its client does besides, said under the title before the click. */
+    besides: string[];
+    act: (() => void) | null;
+    busy: boolean;
+  } | null;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -121,11 +127,11 @@ export function DetailHeader({
         {putAway && (
           <button
             type="button"
-            disabled={putAway.busy}
-            onClick={putAway.act}
+            disabled={putAway.busy || !putAway.act}
+            onClick={putAway.act ?? undefined}
             style={{
               ...plain,
-              color: theme.action,
+              color: putAway.act ? theme.action : theme.secondary,
               fontSize: 11,
               flexShrink: 0,
               paddingTop: 4,
@@ -152,6 +158,21 @@ export function DetailHeader({
           </button>
         )}
       </div>
+      {putAway && putAway.besides.length > 0 && (
+        <div
+          style={{
+            color: theme.secondary,
+            fontSize: 11,
+            lineHeight: 1.4,
+            textAlign: "right",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {putAway.besides.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      )}
       <div
         style={{
           ...row,

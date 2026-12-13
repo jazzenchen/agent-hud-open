@@ -1,3 +1,4 @@
+import { Button } from "@agent-hud/ui/components/button";
 import { Card } from "@agent-hud/ui/components/card";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { Snapshot } from "@agent-hud/protocol";
@@ -31,17 +32,18 @@ function archivedTime(at: string, language: Language): string {
   ).format(time);
 }
 
-/** The sessions archived in Agent HUD, the latest first, each to restore. */
+/** The archived sessions a search finds, the latest first, each to restore
+ * where its own client lets Agent HUD. */
 export function ArchivedList({
   archive,
-  search,
+  searching,
   providers,
   theme,
   selectedId,
   onSelect,
 }: {
   archive: SessionArchive;
-  search: string;
+  searching: boolean;
   providers: Snapshot["providers"];
   theme: Theme;
   selectedId: string | null;
@@ -49,14 +51,8 @@ export function ArchivedList({
 }) {
   const t = useT();
   const { language } = useFormat();
-  const inClient = useInClient(providers);
-  const wanted = search.trim().toLocaleLowerCase();
-  const sessions = archive.sessions?.filter((session) =>
-    [session.title, session.cwd, sessionClient(session, providers)].some(
-      (text) => text?.toLocaleLowerCase().includes(wanted),
-    ),
-  );
-  if (!sessions)
+  const inClient = useInClient();
+  if (!archive.list)
     return archive.error ? (
       <div role="alert" style={{ color: theme.secondary, fontSize: 12 }}>
         {archive.error}
@@ -64,13 +60,14 @@ export function ArchivedList({
     ) : (
       <RowsPlaceholder count={3} theme={theme} />
     );
-  const agents = <ArchivingAgents agents={archive.agents} theme={theme} />;
+  const { sessions, total } = archive.list;
+  const agents = <ArchivingAgents agents={archive.list.agents} theme={theme} />;
   if (sessions.length === 0)
     return (
       <>
         <Card style={card(theme)} className={reveal}>
           <span style={{ color: theme.secondary, fontSize: 12 }}>
-            {wanted ? t("No matching sessions") : t("No archived sessions")}
+            {searching ? t("No matching sessions") : t("No archived sessions")}
           </span>
         </Card>
         {agents}
@@ -126,9 +123,10 @@ export function ArchivedList({
                   {[
                     session.project && projectName(session.project, language),
                     sessionClient(session, providers),
-                    t("Archived {{time}}", {
-                      time: archivedTime(session.archivedAt, language),
-                    }),
+                    session.archivedAt &&
+                      t("Archived {{time}}", {
+                        time: archivedTime(session.archivedAt, language),
+                      }),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -139,25 +137,36 @@ export function ArchivedList({
                   {inClient(session)}
                 </span>
               </button>
-              <button
-                type="button"
-                disabled={restoring}
-                onClick={() => void archive.restore(session)}
-                style={{
-                  ...plain,
-                  color: theme.action,
-                  fontSize: 12,
-                  flexShrink: 0,
-                  opacity: restoring ? 0.5 : 1,
-                  cursor: restoring ? "default" : "pointer",
-                }}
-              >
-                {t("Restore [session]")}
-              </button>
+              {session.restores && (
+                <button
+                  type="button"
+                  disabled={restoring}
+                  onClick={() => void archive.restore(session)}
+                  style={{
+                    ...plain,
+                    color: theme.action,
+                    fontSize: 12,
+                    flexShrink: 0,
+                    opacity: restoring ? 0.5 : 1,
+                    cursor: restoring ? "default" : "pointer",
+                  }}
+                >
+                  {t("Restore [session]")}
+                </button>
+              )}
             </div>
           );
         })}
       </Card>
+      {sessions.length < total && (
+        <div style={{ ...row, justifyContent: "center", paddingTop: 12 }}>
+          <Button variant="outline" size="sm" onClick={archive.more}>
+            {t("Load more ({{remaining}} remaining)", {
+              remaining: total - sessions.length,
+            })}
+          </Button>
+        </div>
+      )}
       {agents}
     </>
   );

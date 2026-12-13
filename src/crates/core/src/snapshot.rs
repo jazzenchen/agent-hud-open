@@ -154,7 +154,6 @@ impl crate::AgentHudCore {
         self.claude_desktop.processes.revision().hash(&mut hash);
         crate::starters::revision().hash(&mut hash);
         self.settings.to_string().hash(&mut hash);
-        self.archive.revision().hash(&mut hash);
         self.source_notice.hash(&mut hash);
         self.storage_issue.hash(&mut hash);
         self.reads.pending.len().hash(&mut hash);

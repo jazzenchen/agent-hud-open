@@ -3,7 +3,11 @@
 //! word on it, over what the log says.
 use super::{Start, There};
 use crate::{claude::transcript::ClaudeDesktopIndex, deepseek::archived::ArchivedSessions};
-use std::{collections::HashMap, io::BufRead, path::PathBuf};
+use std::{
+    collections::HashMap,
+    io::BufRead,
+    path::{Path, PathBuf},
+};
 
 /// What a session is to the one it comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -30,6 +34,21 @@ pub struct Above {
 pub struct Named {
     pub there: There,
     pub above: Option<Above>,
+    /// Its entry in that list, where the agent is asked about the session by
+    /// it (`Action::Listed`).
+    pub entry: Option<Entry>,
+}
+
+/// A session's entry in its agent's own list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Entry {
+    pub id: String,
+    /// Archiving it there deletes a worktree made for it, unless something
+    /// uncommitted is in it.
+    pub worktree: bool,
+    /// Once it has finished, it is archived there along with the session it
+    /// comes from.
+    pub goes_along: bool,
 }
 
 /// An agent's own list, by the ids sessions have here.
@@ -74,12 +93,69 @@ impl OwnLists {
         Some(self.of(source)?.named.get(id)?.there)
     }
 
+    /// The entry `source`'s own list has of the session `id`.
+    pub fn entry(&self, source: &str, id: &str) -> Option<&Entry> {
+        self.of(source)?.named.get(id)?.entry.as_ref()
+    }
+
     /// What a session is that `source`'s own list leaves out and whose log
     /// names `client` (`Sessions::unnamed`); None where its log says.
     pub fn unnamed(&self, source: &str, client: Option<&str>) -> Option<There> {
         self.of(source)?;
         let unnamed = crate::by_id(source)?.sessions?.unnamed?;
         Some(unnamed(client))
+    }
+
+    /// The sessions that come from the session `id` of `source`, theirs too.
+    pub fn below(&self, source: &str, id: &str) -> Vec<&str> {
+        self.descend(source, id, |_, _| true)
+    }
+
+    /// Those that its agent archives along with it, as far as that list
+    /// says (`Entry::goes_along`) and `may` agrees: one that does not go
+    /// keeps its own.
+    pub fn goes_along(&self, source: &str, id: &str, may: impl Fn(&str) -> bool) -> Vec<&str> {
+        self.descend(source, id, |below, named| {
+            named.there == There::Listed
+                && named.entry.as_ref().is_some_and(|entry| entry.goes_along)
+                && may(below)
+        })
+    }
+
+    fn descend(&self, source: &str, id: &str, takes: impl Fn(&str, &Named) -> bool) -> Vec<&str> {
+        let Some(list) = self.of(source) else {
+            return Vec::new();
+        };
+        let mut found = Vec::<&str>::new();
+        let mut from = vec![id];
+        while let Some(parent) = from.pop() {
+            for (below, named) in &list.named {
+                let above = named.above.as_ref().is_some_and(|above| above.id == parent);
+                if above && below != id && !found.contains(&below.as_str()) && takes(below, named) {
+                    found.push(below);
+                    from.push(below);
+                }
+            }
+        }
+        found.sort_unstable();
+        found
+    }
+
+    /// The folder of `source`'s data that `log` is in, where its database
+    /// knows when a session was archived and the log does not.
+    pub fn archive_home<'a>(&self, source: &str, log: &'a Path) -> Option<&'a Path> {
+        match source {
+            "codex" => log.parent()?.parent(),
+            _ => None,
+        }
+    }
+
+    /// When the sessions of such a folder were archived, in milliseconds.
+    pub fn archived_times(&self, source: &str, home: &Path) -> HashMap<String, i64> {
+        match source {
+            "codex" => crate::codex::archived::times(home),
+            _ => HashMap::new(),
+        }
     }
 
     /// Whether the start of a log of `source`'s is still to be looked at:

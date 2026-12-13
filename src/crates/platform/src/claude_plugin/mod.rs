@@ -8,7 +8,8 @@
 //!
 //! The HUD's answers to the Claude desktop app's questions go in this way
 //! (`ClaudeReplies`); a product build may leave its own messages with
-//! `leave`, and reads how they went with `state`.
+//! `leave`, and reads how they went with `state`. A session of the Claude
+//! app is archived and restored there the same way (`archives`).
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
@@ -19,12 +20,14 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+mod archives;
 mod channel;
 mod records;
 mod replies;
 mod sweep;
 mod take_back;
 
+pub use archives::{AppAnswer, ARCHIVE_LIFETIME};
 pub use channel::ClaudeChannel;
 pub use records::{
     behind, enable_arguments, enabled, install_arguments, installed, installed_at, installed_from,
@@ -49,7 +52,7 @@ pub const CLAIM_LIFETIME: Duration = Duration::from_secs(300);
 /// How Claude Code names the plugin once installed: plugin@marketplace.
 pub const PLUGIN_ID: &str = "agent-hud@agent-hud";
 /// The plugin's version this build writes (`.claude-plugin/plugin.json`).
-pub const PLUGIN_VERSION: &str = "1.3.0";
+pub const PLUGIN_VERSION: &str = "1.4.0";
 const SCRIPT: &str = include_str!("register.ts");
 
 /// Why words could not be left for a session.

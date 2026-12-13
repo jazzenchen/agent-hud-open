@@ -22,6 +22,9 @@ pub enum Step {
     Answer(Result<Value>),
     /// A delivery it must not overtake is under way: begin again once one ends.
     Wait,
+    /// The session it goes to is archived: restore it with the lock let go,
+    /// then begin again. Where that fails, `not_restored` is the answer.
+    Restore(SessionTarget),
     /// Words to hand over with the lock let go, then `finish`.
     Deliver(Box<Pending>),
 }
@@ -175,6 +178,7 @@ impl Messaging {
         match self.begin(params, host, now) {
             Step::Answer(answer) => answer,
             Step::Wait => Err("A delivery is still under way".into()),
+            Step::Restore(_) => Ok(not_restored(host.snapshot)),
             Step::Deliver(pending) => {
                 let delivered = pending.deliver(now);
                 self.finish(*pending, delivered)
@@ -206,6 +210,7 @@ impl Messaging {
             }
             Err(error) => Step::Answer(Err(error)),
             Ok(Prepared::Wait) => Step::Wait,
+            Ok(Prepared::Restore(session)) => Step::Restore(session),
             Ok(Prepared::Deliver(pending)) => {
                 self.fly_out(call, &pending);
                 Step::Deliver(pending)
@@ -309,9 +314,16 @@ impl Messaging {
 }
 
 /// What `send` and `start` leave to their call.
+/// The answer to a message whose session (`Step::Restore`) stayed archived.
+pub fn not_restored(snapshot: &Value) -> Value {
+    let why = words::still_archived(language(snapshot));
+    handed(refused_as(super::reason::UNREACHABLE, &why))
+}
+
 pub(crate) enum Prepared {
     Answer(Value),
     Wait,
+    Restore(SessionTarget),
     Deliver(Box<Pending>),
 }
 impl From<Value> for Prepared {

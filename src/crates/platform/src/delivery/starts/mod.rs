@@ -32,7 +32,6 @@ mod offers;
 mod request;
 mod runs;
 mod start;
-mod takeover;
 mod trust;
 #[cfg(any(test, feature = "fixtures"))]
 pub(in crate::delivery) use trust::claude_key;
@@ -40,18 +39,18 @@ mod workspaces;
 pub use antigravity_cli::installed_agy;
 pub(crate) use antigravity_cli::read_head;
 pub use choices::{AppChoices, ClientChoices, PermissionLevel};
+pub(super) use clients::CLAUDE_CLI_NEEDED;
 use commands::client_environment;
-pub(super) use commands::environment;
 #[cfg(test)]
 use commands::own_program;
+pub(super) use commands::{environment, plan};
 pub use consent::{failure_words, refusal_code, BYPASS_UNCONSENTED};
+pub(super) use handoff::started_jobs;
 pub use handoff::ClaudeMove;
 #[cfg(test)]
 pub(super) use offers::started;
 pub use offers::KeptRefusal;
 pub use request::{OfferedLevel, StartApp, StartOffer, StartReceipt, StartRequest, Unstarted};
-pub(in crate::delivery) use takeover::noted as takeover_noted;
-pub use takeover::{Hold, Holder, Takeover};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -193,6 +192,11 @@ impl SessionStarts {
         self.deepseek = channel;
         self
     }
+    /// What the session drivers share with the starts: the clients' places,
+    /// the folder of receipts and notes, and how a command line is run.
+    pub(super) fn parts(&self) -> (&StartConfig, &Path, &Arc<dyn ProcessRunner>) {
+        (&self.config, &self.receipts, &self.runner)
+    }
     /// Tests run the code behind a closed use; the app never does.
     #[cfg(any(test, feature = "fixtures"))]
     pub fn with_access(mut self, access: Access) -> Self {
@@ -318,7 +322,7 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
 }
 
 /// A JSON file under 1 MiB, or null when it is missing, larger or not JSON.
-fn read_json(path: &Path) -> Value {
+pub(super) fn read_json(path: &Path) -> Value {
     fs::read(path)
         .ok()
         .filter(|bytes| bytes.len() < 1024 * 1024)

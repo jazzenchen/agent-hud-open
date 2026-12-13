@@ -86,7 +86,8 @@ fn in_app(entrypoint: Option<&str>) -> bool {
     )
 }
 
-/// Claude Code archives nothing; its desktop app does, in its own list. A
+/// Claude Code archives nothing; its desktop app does, in its own list, and
+/// takes an archive of a session that list names from one of its own sessions. A
 /// session whose log names the app and that the list leaves out may have been
 /// deleted there. On one Mac (2026-12-13) 309 such logs stood: 289 were last active
 /// before the app's data folder, and its list with it, was made anew, so the
@@ -98,7 +99,10 @@ static SESSIONS: Sessions = Sessions {
     unnamed: Some(unnamed),
     look: Some(shell_run::look),
     holder: Holder::Registry("`sessions/<pid>.json`, one for each running process"),
-    archive: said::NO_WAY_TO_ARCHIVE,
+    archive: Action::Listed {
+        client: crate::split::CLAUDE_DESKTOP,
+        through: "Agent HUD's plugin in a session open in the desktop app: the app's own `archive_session` and `unarchive_session`",
+    },
     take: Action::Takes("a background job of Claude Code's own"),
 };
 

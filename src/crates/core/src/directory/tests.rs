@@ -118,8 +118,6 @@ fn every_listed_session_is_there_whatever_its_age() {
     let (all, page) = read(&mut core, json!({}));
     assert_eq!(all, [id(1), id(4), id(2)], "the latest first");
     assert_eq!(page["total"], 3);
-    assert_eq!(page["agents"]["claude"]["archives"], false);
-    assert_eq!(page["agents"]["claude"]["takes"], true);
 
     // A reader with the last days from elsewhere takes the rest, and hears
     // which of those days' sessions the directory leaves out.
@@ -190,10 +188,7 @@ fn a_parent_has_its_children_of_any_age() {
     let archived = core.request("session_entry", json!({"id":id(2)})).unwrap();
     assert_eq!(archived["state"], "archived");
     assert_eq!(archived["archivedAt"], crate::iso(home.now));
-    assert_eq!(
-        archived["can"]["restore"], false,
-        "only the app restores it"
-    );
+    assert_eq!(archived["can"]["restore"], true, "the app is asked");
     let unknown = core.request("session_entry", json!({"id":"nobody"}));
     assert_eq!(unknown.unwrap(), Value::Null);
 }
@@ -401,17 +396,20 @@ fn archived_and_deleted_stand_apart_and_neither_is_listed() {
 #[test]
 fn what_can_be_done_follows_the_agents_own_word() {
     assert_eq!(
-        can("codex", State::Listed),
+        can("codex", State::Listed, false),
         json!({"archive":"agent","restore":false,"take":true})
     );
-    assert_eq!(can("codex", State::Archived(None))["restore"], true);
+    assert_eq!(can("codex", State::Archived(None), false)["restore"], true);
     assert_eq!(
-        can("antigravity", State::Listed),
+        can("antigravity", State::Listed, false),
         json!({"archive":"here","restore":false,"take":false})
     );
-    assert_eq!(can("antigravity", State::Archived(None))["restore"], false);
     assert_eq!(
-        can("zcode", State::Deleted),
+        can("antigravity", State::Archived(None), false)["restore"],
+        false
+    );
+    assert_eq!(
+        can("zcode", State::Deleted, false),
         json!({"archive":null,"restore":false,"take":false})
     );
     let processes = agent_hud_agents::claude::processes::ClaudeProcesses::default();
@@ -420,4 +418,77 @@ fn what_can_be_done_follows_the_agents_own_word() {
     assert_eq!(opened("kimi", "x", &processes), Opened::CannotTell);
     let by = Opened::By(Surface::parse("cli:iterm").unwrap());
     assert_eq!(by.json(), json!({"state":"open","by":"cli:iterm"}));
+}
+
+/// The Claude app archives its own sessions alone, and more than the one
+/// asked about: what that is stands in its list.
+#[test]
+fn what_the_app_archives_along_is_known_before() {
+    let home = Home::new();
+    for n in 1..=7 {
+        home.claude(n, 1, "claude-desktop", None);
+    }
+    home.claude(8, 1, "cli", None);
+    home.tab(1, false, None);
+    home.tab(2, false, Some(1));
+    home.tab(3, false, Some(2));
+    home.tab(4, false, Some(1));
+    home.tab(5, false, Some(1));
+    home.tab(6, true, Some(1));
+    let folder = home
+        .temp
+        .path()
+        .join("Claude/claude-code-sessions/org/acct");
+    let edit = |n: u32, change: fn(&mut Value)| {
+        let file = folder.join(format!("local_{}.json", id(n + 1_000)));
+        let mut meta = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        change(&mut meta);
+        fs::write(file, meta.to_string()).unwrap();
+    };
+    // One of its own making, with a worktree; the rest were started from it.
+    edit(1, |meta| {
+        meta["worktreePath"] = json!("/w/.claude/worktrees/a")
+    });
+    for n in [2, 3, 4, 5, 6] {
+        edit(n, |meta| meta["spawnedFrom"]["sideSession"] = json!(true));
+    }
+    edit(4, |meta| meta["lineageDetached"] = json!(true));
+    edit(5, |meta| meta["isStarred"] = json!(true));
+    let mut core = home.core();
+    core.request("refresh", json!({})).unwrap();
+    let mut entry = |n: u32| {
+        core.request("session_entry", json!({"source":"claude","id":id(n)}))
+            .unwrap()
+    };
+    let app = entry(1);
+    assert_eq!(app["can"]["archive"], "agent");
+    assert_eq!(app["asked"]["listedAs"], format!("local_{}", id(1_001)));
+    assert_eq!(
+        app["asked"]["below"],
+        json!([id(2), id(3), id(4), id(5), id(6)]),
+        "none of them is asked to archive it"
+    );
+    assert_eq!(app["takes"]["worktree"], true);
+    let along = app["takes"]["sessions"].as_array().unwrap();
+    let along = along
+        .iter()
+        .map(|one| one["id"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        along,
+        [json!(id(2)), json!(id(3))],
+        "not one moved to the top level, pinned or archived already"
+    );
+    assert_eq!(app["takes"]["sessions"][0]["title"], "Task 2");
+    assert_eq!(entry(3)["takes"], Value::Null, "nothing more");
+    let archived = entry(6);
+    assert_eq!(archived["inClient"], "archived");
+    assert_eq!(archived["can"]["restore"], true);
+    // One the app does not list, and the command line's, are Agent HUD's.
+    for n in [7, 8] {
+        let here = entry(n);
+        assert_eq!(here["can"]["archive"], "here");
+        assert_eq!(here["asked"]["listedAs"], Value::Null);
+        assert_eq!(here["takes"], Value::Null);
+    }
 }

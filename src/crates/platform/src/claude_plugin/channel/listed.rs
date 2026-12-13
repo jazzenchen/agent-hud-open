@@ -1,6 +1,7 @@
 //! What the plugin in a session says of it beside its check-in: which
-//! channel version it runs, whether it takes a steer, and the slash commands
-//! Claude Code lists there.
+//! channel version it runs, whether it takes a steer, whether it can ask the
+//! Claude app to archive a session, and the slash commands Claude Code lists
+//! there.
 use super::super::valid_name;
 use super::ClaudeChannel;
 use serde_json::Value;
@@ -22,6 +23,14 @@ impl ClaudeChannel {
     pub fn takes_steer(&self, session: &str) -> bool {
         self.check_in(session)
             .is_some_and(|check_in| check_in["steers"] == true)
+    }
+
+    /// Whether the plugin in `session` can ask the Claude app to archive a
+    /// session or to restore one (`archives` of its check-in): only one in a
+    /// session the app runs, where its own session tools are.
+    pub(crate) fn archives(&self, session: &str) -> bool {
+        self.check_in(session)
+            .is_some_and(|check_in| check_in["archives"] == true)
     }
 
     /// The last check-in of `session`, however long ago; none once it ended.

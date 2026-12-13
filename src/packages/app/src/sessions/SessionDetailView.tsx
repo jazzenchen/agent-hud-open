@@ -1,13 +1,13 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Card } from "@agent-hud/ui/components/card";
 import { sessionClient } from "../lib/sessions";
-import type { SessionArchive } from "../lib/use-archive";
+import { sameSession, type SessionArchive } from "../lib/use-archive";
 import type { Session, SessionDetail, Snapshot } from "@agent-hud/protocol";
 import type { Measure } from "./TurnBarsChart";
 import { KindsCard, ModelsCard } from "./BreakdownCards";
 import { DetailFigures } from "./SessionDetailFigures";
 import { DetailHeader } from "./SessionDetailHeader";
-import { useArchiveLabel } from "./archive-words";
+import { useArchiveLabel, useInClient } from "./archive-words";
 import { SessionTranscript } from "./SessionTranscript";
 import { TurnChartCard } from "./TurnChartCard";
 import { TurnPanel } from "./TurnPanel";
@@ -80,25 +80,47 @@ export function InlineDetail({
       0) > 0;
   // One model says nothing the figures do not (Open shows the card from two).
   const models = (detail?.models?.length ?? 0) > 1;
-  const archived = archive?.isArchived(session) ?? false;
-  const archiveLabel = useArchiveLabel(
-    archive ?? { along: () => undefined },
-    snapshot.providers,
-  );
+  // Core's word for a session opened from the archive; the list's for one
+  // archived while it is open.
+  const archived =
+    archive?.list?.sessions.find((row) => sameSession(row, session)) ??
+    (detail?.session.archived ? detail.session : undefined);
+  const archiveLabel = useArchiveLabel();
+  const inClient = useInClient();
   // A sub-agent goes with its session, and a Project's thread is the app's.
-  const putAway =
-    archive && !session.parentId && !session.desktopProject
+  const own = archive && !session.parentId && !session.desktopProject;
+  const looked = own && !archived ? archive.looked(session) : undefined;
+  const look = own && !archived && !looked ? archive.look : null;
+  useEffect(() => {
+    void look?.({ source: session.source, id: session.id });
+  }, [look, session.source, session.id]);
+  const putAway = () => {
+    if (!own) return null;
+    const busy = archive.isRestoring(session);
+    if (!archived)
+      return {
+        ...archiveLabel(looked),
+        act: () => void archive.archive(session),
+        busy,
+      };
+    return archived.restores === false
       ? {
-          label: archived
-            ? t("Restore [session]")
-            : archiveLabel(session.source),
-          act: () =>
-            void (archived
-              ? archive.restore(session)
-              : archive.archive(session, session.title)),
-          busy: archive.isRestoring(session),
+          label: inClient({
+            archiver: client,
+            inClient: archived.inClient ?? "archived",
+            restores: false,
+          }),
+          besides: [],
+          act: null,
+          busy,
         }
-      : null;
+      : {
+          label: t("Restore [session]"),
+          besides: [],
+          act: () => void archive.restore(session),
+          busy,
+        };
+  };
   return (
     <div style={stack}>
       <div key={session.id} className={fadeIn} style={stack}>
@@ -120,7 +142,7 @@ export function InlineDetail({
           revealDisabled={Boolean(
             session.desktopProject && !session.desktopProject.openAvailable,
           )}
-          putAway={putAway}
+          putAway={putAway()}
           revealLabel={
             session.desktopProject?.openLabel ??
             (session.navigationTarget

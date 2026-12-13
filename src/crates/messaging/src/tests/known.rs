@@ -134,3 +134,54 @@ fn an_indexed_sub_agent_or_archived_session_is_still_unknown() {
     }
     assert!(world.newest().is_none());
 }
+
+/// A message to an archived session has it restored first: no agent does that
+/// for one, and Harness drops the message. Nothing is sent before.
+#[test]
+fn a_message_to_an_archived_session_has_it_restored_first() {
+    const OLD: &str = "01a10000-0000-7000-8000-0000000000a4";
+    let mut world = World::on();
+    let archived = |restores: bool| json!({"id":OLD,"source":"codex","title":"Old","parentId":null,"archived":true,"restores":restores,"state":"idle"});
+    let message = json!({"name":"send_message","arguments":{"to":OLD,"text":"One more thing"},
+        "caller":{"client":"claude","sessionId":CLAUDE,"turnId":null}});
+    let begin = |world: &mut World| {
+        let query = world.transcripts.query();
+        let host = Host {
+            snapshot: &world.snapshot,
+            query: &query,
+            conversations: None,
+        };
+        world.messaging.begin(&message, &host, 1_792_600_000_000)
+    };
+    world.indexed(archived(false));
+    let Step::Answer(Ok(answer)) = begin(&mut world) else {
+        panic!("only its own app restores it");
+    };
+    assert_eq!(answer["reason"], words::unknown(Language::En));
+
+    world.indexed(archived(true));
+    let Step::Restore(session) = begin(&mut world) else {
+        panic!("it is restored first");
+    };
+    assert_eq!(
+        (session.provider, session.session_id.as_str()),
+        (Provider::Codex, OLD)
+    );
+    assert!(world.newest().is_none());
+    // It stayed archived: the sender hears so, and nothing was sent.
+    let answer = world.raw(
+        Some(("claude", CLAUDE)),
+        "send_message",
+        message["arguments"].clone(),
+    );
+    assert_eq!(answer["delivered"], false);
+    assert_eq!(answer["reason"], words::still_archived(Language::En));
+    assert!(world.newest().is_none());
+
+    world.indexed(json!({"id":OLD,"source":"codex","title":"Old","parentId":null,"state":"idle"}));
+    match begin(&mut world) {
+        Step::Deliver(_) => {}
+        Step::Answer(answer) => panic!("{answer:?}"),
+        _ => panic!("it waits for nothing"),
+    }
+}

@@ -1,8 +1,8 @@
 //! The data service: the Backend, the hooks, the product extension and the
 //! phone share, started with the collector worker and stopped on exit.
 use crate::{
-    archive::Archiver, backend::Backend, claude_plugin, coordinator, extension, messages, phones,
-    tools,
+    backend::Backend, claude_plugin, coordinator, extension, messages, phones,
+    session_actions::SessionActions, tools,
 };
 use agent_hud_runtime::Runtime;
 use std::sync::{
@@ -68,7 +68,7 @@ impl Service {
             error: None,
             tools: None,
             messages: None,
-            archive: None,
+            actions: None,
             extension: extension.clone(),
             share: None,
         }));
@@ -95,7 +95,7 @@ impl Service {
             let snapshots = Arc::downgrade(&backend);
             let queries = snapshots.clone();
             let answers = snapshots.clone();
-            let archives = snapshots.clone();
+            let actions = snapshots.clone();
             let events = app.clone();
             let updates = app.clone();
             let routes = app.clone();
@@ -122,15 +122,15 @@ impl Service {
                         serde_json::json!({"id":id,"decision":decision}),
                     )
                 }),
-                archive: Arc::new(move |action, params| {
-                    let archiver = archives.upgrade().ok_or("Application is stopping")?;
-                    let archiver = archiver
+                session_action: Arc::new(move |action, params| {
+                    let actions = actions.upgrade().ok_or("Application is stopping")?;
+                    let actions = actions
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
-                        .archive
+                        .actions
                         .clone()
                         .ok_or("Application data is loading")?;
-                    archiver.request(action, &params)
+                    actions.act(action, &params)
                 }),
                 publish: Arc::new(move |value| {
                     use tauri::Emitter;
@@ -150,18 +150,18 @@ impl Service {
             tools_directory,
             requests.clone(),
         )?;
-        let archiver = Archiver::start(
+        let actions = SessionActions::start(
             app.clone(),
             Arc::downgrade(&backend),
-            messages.clients(),
+            (messages.clients(), messages.drivers()),
             requests,
             app.state::<crate::AppState>().demo,
         )?;
-        tools.set_owners(Arc::clone(&messages), Arc::clone(&archiver));
+        tools.set_owners(Arc::clone(&messages), Arc::clone(&actions));
         {
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             backend.messages = Some(messages);
-            backend.archive = Some(archiver);
+            backend.actions = Some(actions.clone());
         }
         // Before the first collection pass, so a Claude desktop question the
         // app can answer never shows first as one it cannot: the product's own

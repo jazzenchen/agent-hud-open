@@ -38,49 +38,49 @@ for line in sys.stdin:
     script
 }
 
-fn clients(fixture: &Fixture, executable: PathBuf) -> LocalClients {
+fn drivers(fixture: &Fixture, executable: PathBuf) -> SessionDrivers {
     let queue = Some(QueueRoute {
         executable: Some(executable),
         environment: [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into(),
         applications: Vec::new(),
     });
-    LocalClients::with_transport(
+    let clients = LocalClients::with_transport(
         fixture.paths(),
         Vec::new(),
         Arc::new(NativeCodexTransport { queue }),
         Duration::from_secs(10),
     )
-    .unwrap()
+    .unwrap();
+    let starts = crate::delivery::fixtures::StartFixture::new();
+    let mut config = starts.config();
+    config.codex_data = fixture.paths().codex_data;
+    let starts = SessionStarts::new(config, fixture.paths().receipts.join("starts")).unwrap();
+    SessionDrivers::new(&clients, &starts)
 }
 
 #[test]
 fn threads_are_archived_in_one_codex_and_one_in_use_is_left_for_later() {
     let fixture = Fixture::new();
     let log = fixture.0.join("calls.log");
-    let clients = clients(&fixture, codex(&fixture.0, "current", true, &log));
+    let drivers = drivers(&fixture, codex(&fixture.0, "current", true, &log));
     let locks = fixture.paths().codex_data.join("thread-writer-locks");
     fs::create_dir_all(&locks).unwrap(); // plain directory
     let held = fs::File::create(locks.join(format!("{HELD}.lock"))).unwrap();
     held.lock().unwrap();
-    let threads = [HELD, FREE, GONE, "not a thread"].map(str::to_owned);
-    assert_eq!(clients.along(Provider::Codex), Along::Yes);
+    let threads = [HELD, FREE, GONE, "not a thread"].map(SessionRef::new);
+    assert_eq!(drivers.along(Provider::Codex, "codex"), Along::Yes);
     assert_eq!(
-        [HELD, FREE].map(|thread| clients.along_session(Provider::Codex, thread)),
+        [0, 1].map(|at: usize| drivers.along_session(Provider::Codex, &threads[at])),
         [Along::WhenFree, Along::Yes],
         "as the card says before anything is archived"
     );
     assert_eq!(
-        clients.pass_archived(Provider::Codex, &threads, true),
-        [
-            Passed::InUse,
-            Passed::Done,
-            Passed::Refused,
-            Passed::Refused
-        ]
+        drivers.archive(Provider::Codex, &threads),
+        [Came::IN_USE, Came::Done, Came::REFUSED, Came::REFUSED]
     );
     assert_eq!(
-        clients.pass_archived(Provider::Codex, &threads[1..2], false),
-        [Passed::Done]
+        drivers.restore(Provider::Codex, &threads[1..2]),
+        [Came::Done]
     );
     assert_eq!(
         fs::read_to_string(&log).unwrap(),
@@ -95,9 +95,9 @@ fn threads_are_archived_in_one_codex_and_one_in_use_is_left_for_later() {
 fn a_codex_that_cannot_archive_is_a_refusal() {
     let fixture = Fixture::new();
     let log = fixture.0.join("calls.log");
-    let clients = clients(&fixture, codex(&fixture.0, "old", false, &log));
+    let drivers = drivers(&fixture, codex(&fixture.0, "old", false, &log));
     assert_eq!(
-        clients.pass_archived(Provider::Codex, &[FREE.to_owned()], true),
-        [Passed::Refused]
+        drivers.archive(Provider::Codex, &[SessionRef::new(FREE)]),
+        [Came::REFUSED]
     );
 }

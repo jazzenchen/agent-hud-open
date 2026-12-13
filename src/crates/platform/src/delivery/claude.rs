@@ -8,7 +8,10 @@ use super::*;
 use crate::claude_plugin::{self as plugin, PromptState, Refusal};
 use std::{collections::HashSet, path::PathBuf, time::SystemTime};
 
+mod archive;
+mod session;
 mod steer;
+pub(in crate::delivery) use session::SessionDriver;
 
 /// The most characters ZCode takes from a hook's reply.
 const ZCODE_HOOK_TEXT: usize = 24_000;

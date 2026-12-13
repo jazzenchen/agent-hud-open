@@ -6,10 +6,10 @@ use super::*;
 impl LocalClients {
     /// Whether Agent HUD took session `session` over: its note is kept
     /// beside the start receipts, in `<receipts>/starts` as both apps keep
-    /// them (`SessionStarts::take_over`).
+    /// them (`SessionDrivers::take`).
     pub fn taken_over(&self, provider: Provider, session: &str) -> bool {
         let starts = self.paths.receipts.join("starts");
-        super::starts::takeover_noted(&starts, provider, session)
+        super::driver::record::noted(&starts, provider, session)
     }
     /// Why a session of `provider` takes no message where the person chose
     /// one engine alone for it and that engine cannot take one (in English,

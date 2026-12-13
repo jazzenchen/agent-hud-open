@@ -42,10 +42,10 @@ impl AgentHudCore {
                 .collect(),
             None => self.listed_sessions(),
         };
-        // One the person put away is read as it was, until they restore it.
+        // An archived one is read as it was, until it is restored.
         let put_away = |log: &&LogHead| {
             let projection = self.usage_projection.as_ref();
-            log.id == id && projection.is_some_and(|kept| kept.put_away(log))
+            log.id == id && projection.is_some_and(|kept| kept.archived(log))
         };
         let selected = logs.iter().copied().find(|log| log.id == id);
         let archived = selected.is_none();
@@ -164,6 +164,12 @@ impl AgentHudCore {
             .as_ref()
             .and_then(|p| p.titles.get(id))
             .cloned();
+        // Where an archived one is archived; a sub-agent goes with its session.
+        let mut place = json!({});
+        let kept = self.usage_projection.as_ref();
+        if let Some(kept) = kept.filter(|_| archived && selected.live.parent_id.is_none()) {
+            self.say_where(selected, kept.directory.state(&path), &mut place);
+        }
         let (log, bytes) = self.load_parser(&path)?;
         let mut session = log_session(&log, now, child);
         self.presentation(now).overlay(
@@ -182,6 +188,9 @@ impl AgentHudCore {
         }
         if archived {
             session["archived"] = json!(true);
+            for (key, value) in place.as_object().unwrap() {
+                session[key] = value.clone();
+            }
         }
         session["startedAt"] = started_at
             .or_else(|| log.live.started_at())

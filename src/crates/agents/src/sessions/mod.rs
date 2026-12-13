@@ -9,7 +9,7 @@
 //! (`Answer::CannotTell`), never filled in with a likely one.
 mod own;
 
-pub use own::{Above, Link, Named, OwnList, OwnLists};
+pub use own::{Above, Entry, Link, Named, OwnList, OwnLists};
 
 /// Whether a session is there, as its agent says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -87,13 +87,45 @@ pub enum Holder {
 pub enum Action {
     /// It does: through what.
     Takes(&'static str),
+    /// It does, for the sessions its own list names (`Answer::List`) alone:
+    /// through what. They are those of `client`, one of its clients.
+    Listed {
+        client: &'static str,
+        through: &'static str,
+    },
     /// It does not, or no way in was found: which.
     No(&'static str),
 }
 
 impl Action {
+    /// Whether it takes it for any session at all.
     pub fn takes(self) -> bool {
-        matches!(self, Self::Takes(_))
+        !matches!(self, Self::No(_))
+    }
+    /// Whether it takes it for one session, which its agent's own list names
+    /// (`listed`) or not.
+    pub fn takes_one(self, listed: bool) -> bool {
+        match self {
+            Self::Takes(_) => true,
+            Self::Listed { .. } => listed,
+            Self::No(_) => false,
+        }
+    }
+    /// The client of `agent`'s that does it, by the name people know it by.
+    pub fn done_by(self, agent: &'static crate::Agent) -> &'static str {
+        match self {
+            Self::Listed { client, .. } => {
+                crate::split::split_off(client).map_or(agent.name, |client| client.name)
+            }
+            _ => agent.name,
+        }
+    }
+    /// Whether it takes it for the sessions of `client`.
+    pub fn takes_of(self, client: &str) -> bool {
+        match self {
+            Self::Listed { client: own, .. } => own == client,
+            _ => self.takes(),
+        }
     }
 }
 

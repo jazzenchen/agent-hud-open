@@ -11,8 +11,9 @@
 //! Agent HUD starts neither. One driver per app, made where `LocalClients`
 //! is (`LocalClients::with_kap`) and shared with `SessionStarts`. Where it is
 //! there, Kimi's ACP server is never used for Kimi, whatever else is.
-mod archive;
+mod session;
 mod wake;
+pub(in crate::delivery) use session::SessionDriver;
 pub(in crate::delivery) use wake::as_acp;
 #[cfg(test)]
 mod tests;

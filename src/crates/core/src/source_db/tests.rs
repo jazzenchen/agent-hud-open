@@ -492,9 +492,13 @@ fn a_completion_for_an_archived_session_puts_no_placeholder_in_its_place() {
     assert_eq!(placeholders(&snapshot["sessions"]), ["cursor:unknown"]);
     let listed = backend.request("sessions", json!({"scope":"all"})).unwrap();
     assert_eq!(placeholders(&listed["items"]), ["cursor:unknown"]);
-    assert!(backend
+    // It can be read, and says that it is archived, and where.
+    let kept = backend
         .request("session_detail", json!({"id":"cursor:kept"}))
-        .is_err());
+        .unwrap();
+    assert_eq!(kept["session"]["archived"], true);
+    assert_eq!(kept["session"]["inClient"], "archived");
+    assert_eq!(kept["session"]["restores"], false, "Cursor has no way in");
 }
 
 #[test]

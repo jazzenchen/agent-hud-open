@@ -1,7 +1,7 @@
 //! The Claude desktop app's session index: archived sessions, tabs, Project workers, answer boxes.
 use super::answer_box::ClaudeAnswerBox;
 use super::transcript::uuid;
-use crate::sessions::{Above, Link, Named, OwnList, There};
+use crate::sessions::{Above, Entry, Link, Named, OwnList, There};
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
@@ -58,6 +58,12 @@ struct DesktopTab {
     started_by: Option<String>,
     /// The tab this one is a side chat of, by that tab's own id.
     beside: Option<String>,
+    /// The app deletes its worktree with it: one of its own, not one it
+    /// shares with the tab that started it.
+    worktree: bool,
+    /// The app archives it along with the tab it was started from, once it
+    /// has finished or where both share a worktree.
+    goes_along: bool,
     /// The next-step box the app drew under its latest answer.
     answer_box: Option<ClaudeAnswerBox>,
 }
@@ -192,12 +198,23 @@ impl ClaudeDesktopIndex {
                 true => There::Archived(tab.archived_at),
                 false => There::Listed,
             };
-            let known = named
-                .entry(tab.cli_id.clone())
-                .or_insert(Named { there, above: None });
+            // One open in several tabs has no one entry to ask the app about.
+            let entry =
+                (tab.kind == "claude-desktop" && !ambiguous.contains(&tab.cli_id)).then(|| Entry {
+                    id: tab.stem.clone(),
+                    worktree: tab.worktree,
+                    goes_along: tab.goes_along,
+                });
+            let known = named.entry(tab.cli_id.clone()).or_insert(Named {
+                there,
+                above: None,
+                entry: entry.clone(),
+            });
             // Archived from several tabs: since the latest.
             if let (There::Archived(at), There::Archived(other)) = (&mut known.there, there) {
-                *at = (*at).max(other);
+                if other > *at {
+                    (*at, known.entry) = (other, entry);
+                }
             }
             known.above = known.above.take().or(above);
         }
@@ -306,6 +323,11 @@ fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
             .flatten()
             .filter(|id| id.strip_prefix("local_").is_some_and(uuid))
             .map(str::to_owned),
+        worktree: value["worktreePath"].is_string()
+            && value["spawnedFrom"]["sharedCheckout"] != true,
+        goes_along: value["spawnedFrom"]["sideSession"] == true
+            && value["lineageDetached"] != true
+            && value["isStarred"] != true,
         answer_box: (kind == "claude-desktop")
             .then(|| ClaudeAnswerBox::read(&value["answerBox"]))
             .flatten(),

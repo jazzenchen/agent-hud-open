@@ -1,7 +1,11 @@
-use super::super::super::fixtures::StartFixture;
-use super::super::super::process::{CommandPlan, Launched, ProcessOutput};
+//! Who has a session, taking it over, handing it back, and handing it back
+//! before it is archived.
+use super::super::fixtures::StartFixture;
+use super::super::process::{CommandPlan, Launched, ProcessOutput, ProcessRunner};
+use super::super::starts::read_json;
 use super::*;
 use serde_json::json;
+use std::fs;
 
 const SESSION: &str = "29eb4d0a-9e2a-46c5-b72f-d40a5a3a7df9";
 const JOB: &str = "29eb4d0a";
@@ -76,7 +80,7 @@ fn in_background() -> Hold {
     }
 }
 
-fn starts(fixture: &StartFixture, prints: &str) -> (SessionStarts, Arc<Claude>, PathBuf) {
+fn drivers(fixture: &StartFixture, prints: &str) -> (SessionDrivers, Arc<Claude>, PathBuf) {
     let path = fixture.home().join(".claude/sessions/1.json");
     let claude = Arc::new(Claude {
         calls: Mutex::new(Vec::new()),
@@ -87,18 +91,35 @@ fn starts(fixture: &StartFixture, prints: &str) -> (SessionStarts, Arc<Claude>, 
     });
     let starts =
         SessionStarts::with_runner(fixture.config(), fixture.receipts(), claude.clone()).unwrap();
-    (starts, claude, path)
+    let clients = LocalClients::new(
+        LocalClientPaths {
+            claude_channel: fixture.root.join("claude-channel"),
+            codex_data: fixture.config().codex_data,
+            receipts: fixture.receipts(),
+        },
+        Vec::new(),
+    );
+    let drivers = SessionDrivers::new(&clients.unwrap(), &starts);
+    (drivers, claude, path)
 }
 
-fn hold(starts: &SessionStarts, provider: Provider) -> Hold {
-    starts.takeover(provider, SESSION).unwrap().hold
+fn hold(drivers: &SessionDrivers, provider: Provider) -> Hold {
+    drivers.takeover(provider, SESSION).unwrap().hold
+}
+
+/// The session, working in `folder`.
+fn session(folder: &Path) -> SessionRef {
+    SessionRef {
+        folder: Some(folder.to_path_buf()),
+        ..SessionRef::new(SESSION)
+    }
 }
 
 #[test]
 fn a_claude_session_is_held_by_whichever_live_process_has_it() {
     let fixture = StartFixture::new();
-    let (starts, _, path) = starts(&fixture, "");
-    assert_eq!(hold(&starts, Provider::Claude), Hold::Free);
+    let (drivers, _, path) = drivers(&fixture, "");
+    assert_eq!(hold(&drivers, Provider::Claude), Hold::Free);
     for (kind, entrypoint, held) in [
         (
             "interactive",
@@ -115,8 +136,8 @@ fn a_claude_session_is_held_by_whichever_live_process_has_it() {
         ("bg", "claude-desktop", in_background()),
     ] {
         registry(&path, kind, entrypoint);
-        assert_eq!(hold(&starts, Provider::Claude), held);
-        assert!(!starts
+        assert_eq!(hold(&drivers, Provider::Claude), held);
+        assert!(!drivers
             .takeover(Provider::Claude, SESSION)
             .unwrap()
             .may_take());
@@ -127,27 +148,26 @@ fn a_claude_session_is_held_by_whichever_live_process_has_it() {
         &json!({"pid": 999_999, "sessionId": SESSION, "kind": "interactive"}),
     )
     .unwrap();
-    assert_eq!(hold(&starts, Provider::Claude), Hold::Free);
+    assert_eq!(hold(&drivers, Provider::Claude), Hold::Free);
 }
 
 #[test]
 fn a_free_claude_session_goes_on_as_claude_codes_own_job_until_it_is_stopped() {
     let fixture = StartFixture::new();
-    let (starts, claude, path) = starts(
+    let (drivers, claude, path) = drivers(
         &fixture,
         &format!("backgrounded · {JOB} (idle — send a prompt to start)\n"),
     );
     let folder = fixture.home().join("project");
-    let taken = starts
-        .take_over(Provider::Claude, SESSION, &folder)
-        .unwrap();
+    let (came, taken) = drivers.take(Provider::Claude, &session(&folder));
+    assert_eq!(came, Came::Done);
     // Its process is in the registry only after the command ended, and
     // whoever asks next finds it there.
-    assert_eq!(taken.hold, in_background());
+    assert_eq!(taken.unwrap().hold, in_background());
     assert!(path.exists());
-    assert_eq!(hold(&starts, Provider::Claude), in_background());
+    assert_eq!(hold(&drivers, Provider::Claude), in_background());
     // It is Claude Code's, not Agent HUD's.
-    assert!(!starts.taken_over(Provider::Claude, SESSION));
+    assert!(!drivers.taken_over(Provider::Claude, SESSION));
     // Nothing but the one command: a job it had before is woken, and no
     // worktree of its is removed.
     let calls = claude.calls.lock().unwrap().clone();
@@ -155,35 +175,33 @@ fn a_free_claude_session_goes_on_as_claude_codes_own_job_until_it_is_stopped() {
     // In the session's own folder, which is there.
     assert_eq!(claude.folders.lock().unwrap()[0], Some(folder.clone()));
     // Taking it again changes nothing.
-    let again = starts
-        .take_over(Provider::Claude, SESSION, &folder)
-        .unwrap();
-    assert_eq!(again.hold, in_background());
+    let (_, again) = drivers.take(Provider::Claude, &session(&folder));
+    assert_eq!(again.unwrap().hold, in_background());
     assert_eq!(claude.calls.lock().unwrap().len(), 1);
 
-    starts.hand_back(Provider::Claude, SESSION).unwrap();
+    drivers.release(Provider::Claude, SESSION).unwrap();
     assert!(!path.exists());
     assert_eq!(claude.calls.lock().unwrap()[1..], [vec!["stop", JOB]]);
-    assert_eq!(hold(&starts, Provider::Claude), Hold::Free);
+    assert_eq!(hold(&drivers, Provider::Claude), Hold::Free);
     // Nothing has it: nothing to stop.
-    starts.hand_back(Provider::Claude, SESSION).unwrap();
+    drivers.release(Provider::Claude, SESSION).unwrap();
     assert_eq!(claude.calls.lock().unwrap().len(), 2);
 }
 
 #[test]
 fn a_job_in_a_turn_or_another_programs_session_is_not_stopped() {
     let fixture = StartFixture::new();
-    let (starts, claude, path) = starts(&fixture, "");
+    let (drivers, claude, path) = drivers(&fixture, "");
     for status in ["busy", "waiting"] {
         atomic_json(
             &path,
             &json!({"pid": std::process::id(), "sessionId": SESSION, "kind": "bg", "jobId": JOB, "status": status}),
         )
         .unwrap();
-        assert!(starts.hand_back(Provider::Claude, SESSION).is_err());
+        assert!(drivers.release(Provider::Claude, SESSION).is_err());
     }
     registry(&path, "interactive", "cli");
-    starts.hand_back(Provider::Claude, SESSION).unwrap();
+    drivers.release(Provider::Claude, SESSION).unwrap();
     assert!(claude.calls.lock().unwrap().is_empty());
     assert!(path.exists());
     // A job just started has no status yet: no turn of its runs.
@@ -192,23 +210,21 @@ fn a_job_in_a_turn_or_another_programs_session_is_not_stopped() {
         &json!({"pid": std::process::id(), "sessionId": SESSION, "kind": "bg", "jobId": JOB}),
     )
     .unwrap();
-    starts.hand_back(Provider::Claude, SESSION).unwrap();
+    drivers.release(Provider::Claude, SESSION).unwrap();
     assert!(!path.exists());
 }
 
 #[test]
 fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began() {
     let fixture = StartFixture::new();
-    let (starts, claude, _) = starts(
+    let (drivers, claude, _) = drivers(
         &fixture,
         &format!("backgrounded · {JOB} (idle — send a prompt to start)\n"),
     );
     let gone = fixture.home().join("project/worktrees/removed");
     // Nothing says where its conversation began: nothing is run.
-    let refused = starts
-        .take_over(Provider::Claude, SESSION, &gone)
-        .unwrap_err();
-    assert!(matches!(refused, Failure::Unavailable(_)));
+    let (refused, _) = drivers.take(Provider::Claude, &session(&gone));
+    assert!(matches!(refused, Came::Refused { said: Some(_) }));
     assert!(claude.calls.lock().unwrap().is_empty());
     // Why is kept, since nobody else says.
     let kept = read_json(&fixture.receipts().join("takeover-failures.json"));
@@ -230,7 +246,8 @@ fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began()
     ]
     .map(|line| line.to_string());
     fs::write(&file, lines.join("\n")).unwrap();
-    starts.take_over(Provider::Claude, SESSION, &gone).unwrap();
+    let (came, _) = drivers.take(Provider::Claude, &session(&gone));
+    assert_eq!(came, Came::Done);
     let calls = claude.calls.lock().unwrap().clone();
     assert_eq!(calls, vec![vec!["--bg", "--resume", SESSION]]);
     assert_eq!(claude.folders.lock().unwrap().clone(), vec![Some(began)]);
@@ -239,57 +256,51 @@ fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began()
 #[test]
 fn a_claude_session_another_process_holds_is_not_taken() {
     let fixture = StartFixture::new();
-    let (starts, claude, path) = starts(&fixture, "");
+    let (drivers, claude, path) = drivers(&fixture, "");
     registry(&path, "interactive", "cli");
-    let refused = starts
-        .take_over(Provider::Claude, SESSION, &fixture.home())
-        .unwrap_err();
-    assert!(matches!(refused, Failure::Rejected(why) if why.starts_with(HELD)));
+    let (refused, _) = drivers.take(Provider::Claude, &session(&fixture.home()));
+    assert_eq!(refused, Came::IN_USE);
     assert!(claude.calls.lock().unwrap().is_empty());
 }
 
 #[test]
 fn a_copy_claude_code_ran_instead_is_stopped_and_removed() {
     let fixture = StartFixture::new();
-    let (starts, claude, _) = starts(
+    let (drivers, claude, _) = drivers(
         &fixture,
         "note: session 29eb4d0a is open in another Claude Code process, so this started a copy as e530f973.\nbackgrounded · e530f973\n",
     );
-    let refused = starts
-        .take_over(Provider::Claude, SESSION, &fixture.home())
-        .unwrap_err();
-    assert!(matches!(refused, Failure::Rejected(_)));
+    let (refused, _) = drivers.take(Provider::Claude, &session(&fixture.home()));
+    assert_eq!(refused, Came::IN_USE);
     let calls = claude.calls.lock().unwrap().clone();
     assert_eq!(calls[1], vec!["stop", "e530f973"]);
     assert_eq!(calls[2], vec!["rm", "e530f973"]);
-    assert!(!starts.taken_over(Provider::Claude, SESSION));
+    assert!(!drivers.taken_over(Provider::Claude, SESSION));
 }
 
 #[test]
 fn a_free_codex_thread_is_noted_as_agent_huds_until_handed_back() {
     let fixture = StartFixture::new();
-    let (starts, _, _) = starts(&fixture, "");
-    assert_eq!(hold(&starts, Provider::Codex), Hold::Free);
-    starts
-        .take_over(Provider::Codex, SESSION, &fixture.home())
-        .unwrap();
-    assert_eq!(hold(&starts, Provider::Codex), Hold::Ours);
-    assert!(starts.taken_over(Provider::Codex, SESSION));
-    starts.hand_back(Provider::Codex, SESSION).unwrap();
-    assert_eq!(hold(&starts, Provider::Codex), Hold::Free);
+    let (drivers, _, _) = drivers(&fixture, "");
+    assert_eq!(hold(&drivers, Provider::Codex), Hold::Free);
+    let (came, taken) = drivers.take(Provider::Codex, &session(&fixture.home()));
+    assert_eq!((came, taken.unwrap().hold), (Came::Done, Hold::Ours));
+    assert_eq!(hold(&drivers, Provider::Codex), Hold::Ours);
+    assert!(drivers.taken_over(Provider::Codex, SESSION));
+    drivers.release(Provider::Codex, SESSION).unwrap();
+    assert_eq!(hold(&drivers, Provider::Codex), Hold::Free);
 }
 
 #[test]
 fn antigravity_is_shown_but_not_taken_yet() {
     let fixture = StartFixture::new();
-    let (starts, _, _) = starts(&fixture, "");
-    let shown = starts.takeover(Provider::Antigravity, SESSION).unwrap();
+    let (drivers, _, _) = drivers(&fixture, "");
+    let shown = drivers.takeover(Provider::Antigravity, SESSION).unwrap();
     assert!(!shown.takes);
     assert!(!shown.may_take());
-    assert!(starts
-        .take_over(Provider::Antigravity, SESSION, &fixture.home())
-        .is_err());
-    assert!(starts.takeover(Provider::DeepSeek, SESSION).is_none());
+    let (came, _) = drivers.take(Provider::Antigravity, &session(&fixture.home()));
+    assert!(matches!(came, Came::Unsupported | Came::IN_USE));
+    assert!(drivers.takeover(Provider::DeepSeek, SESSION).is_none());
 }
 
 #[test]
@@ -297,15 +308,75 @@ fn a_takeover_reads_as_its_state_and_whether_it_takes() {
     for (hold, read) in [
         (
             Hold::held(Holder::CodexApp, Some("ChatGPT".into())),
-            json!({"state": "held", "holder": "codexApp", "name": "ChatGPT", "takes": true}),
+            json!({"state": "held", "holder": "codexApp", "name": "ChatGPT", "takes": true, "runsThere": false}),
         ),
         (
             in_background(),
-            json!({"state": "held", "holder": "claudeBackground", "job": JOB, "takes": true}),
+            json!({"state": "held", "holder": "claudeBackground", "job": JOB, "takes": true, "runsThere": false}),
         ),
-        (Hold::Ours, json!({"state": "ours", "takes": true})),
+        (
+            Hold::Ours,
+            json!({"state": "ours", "takes": true, "runsThere": false}),
+        ),
     ] {
-        let shown = Takeover { hold, takes: true };
+        let shown = Takeover {
+            hold,
+            takes: true,
+            runs_there: false,
+        };
         assert_eq!(serde_json::to_value(&shown).unwrap(), read);
     }
+}
+
+/// A background job of Claude Code's has the session; its status is `status`.
+fn job_runs(path: &Path, status: &str) {
+    let process = json!({"pid": std::process::id(), "sessionId": SESSION, "kind": "bg", "entrypoint": "cli", "jobId": JOB, "status": status});
+    atomic_json(path, &process).unwrap();
+}
+
+#[test]
+fn a_session_agent_hud_runs_is_handed_back_before_it_is_archived() {
+    let fixture = StartFixture::new();
+    let (drivers, claude, path) = drivers(
+        &fixture,
+        &format!("backgrounded · {JOB} (idle — send a prompt to start)\n"),
+    );
+    let asked = [session(&fixture.home())];
+    drivers.take(Provider::Claude, &asked[0]);
+    claude.calls.lock().unwrap().clear();
+    // Not while its turn runs, which letting it go would end.
+    job_runs(&path, "busy");
+    assert_eq!(drivers.archive(Provider::Claude, &asked), [Came::IN_USE]);
+    assert!(claude.calls.lock().unwrap().is_empty());
+    // Claude Code's command line archives nothing; its job ends all the same.
+    job_runs(&path, "idle");
+    let came = drivers.archive(Provider::Claude, &asked);
+    assert_eq!(came, [Came::Unsupported]);
+    assert_eq!(claude.calls.lock().unwrap().clone(), [["stop", JOB]]);
+    assert!(!path.exists());
+
+    drivers.take(Provider::Codex, &asked[0]);
+    drivers.archive(Provider::Codex, &asked);
+    assert_eq!(hold(&drivers, Provider::Codex), Hold::Free, "no note stays");
+}
+
+#[test]
+fn a_job_agent_hud_did_not_start_is_left_running() {
+    let fixture = StartFixture::new();
+    let (drivers, claude, path) = drivers(&fixture, "");
+    let asked = [session(&fixture.home())];
+    job_runs(&path, "idle");
+    drivers.archive(Provider::Claude, &asked);
+    assert!(claude.calls.lock().unwrap().is_empty());
+    assert!(path.exists());
+    // One it started for a phone or an agent is its own.
+    let receipt = StartReceipt {
+        session_id: Some(SESSION.into()),
+        job_id: Some(JOB.into()),
+        ..StartReceipt::blank(Provider::Claude, "r".into())
+    };
+    let kept = json!({"fingerprint": "f", "receipt": receipt});
+    atomic_json(&fixture.receipts().join("start-Claude-r.json"), &kept).unwrap();
+    drivers.archive(Provider::Claude, &asked);
+    assert_eq!(claude.calls.lock().unwrap().clone(), [["stop", JOB]]);
 }

@@ -4,7 +4,7 @@ import type { ArchiveProposal, RequestDecision } from "@agent-hud/protocol";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { listSeparator } from "@agent-hud/ui/format";
 import { HUDArtwork } from "../HUDArtwork";
-import { goesAlong } from "../archive-along";
+import { besidesArchiving, goesAlong } from "../archive-along";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertFill, onAlertFill, permissionColors } from "../tokens";
@@ -72,6 +72,20 @@ export function PermissionArchiveCard({
       : along === "whenRunning"
         ? t("not running, archived later")
         : null;
+  // What the clients do besides, for those still picked.
+  const besides = besidesArchiving(picked);
+  const also = [
+    besides.worktrees > 0 &&
+      t("{{count}} worktrees without uncommitted changes are deleted", {
+        count: besides.worktrees,
+      }),
+    besides.sessions.length > 0 &&
+      t("Finished side sessions are archived too: {{names}}", {
+        names: besides.sessions
+          .map((session) => session.title || t("Untitled session"))
+          .join(listSeparator(language)),
+      }),
+  ].filter((line) => line !== false);
   const toggle = (key: string) =>
     setLeftOut((previous) => {
       const next = new Set(previous);
@@ -233,6 +247,22 @@ export function PermissionArchiveCard({
           </div>
         ))}
       </div>
+      {also.length > 0 && (
+        <div
+          style={{
+            ...cardColumn(2),
+            padding: "0 2px",
+            fontSize: 11,
+            lineHeight: 1.4,
+            color: ink(0.72),
+            overflowWrap: "anywhere",
+          }}
+        >
+          {also.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ flex: 1 }} />
         <CardButton

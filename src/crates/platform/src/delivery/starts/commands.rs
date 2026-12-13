@@ -57,7 +57,7 @@ pub(super) fn client_environment(config: &StartConfig) -> HashMap<String, String
         .chain(environment(config))
         .collect()
 }
-pub(super) fn plan(
+pub(in crate::delivery) fn plan(
     config: &StartConfig,
     executable: &Path,
     arguments: Vec<String>,

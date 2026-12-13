@@ -84,17 +84,17 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_agent_engine(&app, &params);
         }
-        // What the person archives or restores. Clients are told after the
-        // lists changed, and never with the Backend lock held.
-        if method == "archive" {
-            let archiver = backend
+        // What the person does with sessions. Their agents are asked after
+        // the lists changed, and never with the Backend lock held.
+        if method == "session_action" {
+            let actions = backend
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .archive
+                .actions
                 .clone()
                 .ok_or("Application data is loading")?;
             let action = params["action"].as_str().unwrap_or_default();
-            return archiver.request(action, &params);
+            return actions.act(action, &params);
         }
         if method == "brand_rows" {
             if !in_settings {

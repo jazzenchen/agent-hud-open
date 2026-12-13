@@ -1949,5 +1949,19 @@
   "{{client}} isn't running, archived there later": "{{client}} läuft nicht, wird dort später archiviert",
   "{{client}} didn't archive it · Agent HUD only": "{{client}} hat sie nicht archiviert · nur in Agent HUD",
   "in use, archived later": "in Benutzung, später archiviert",
-  "not running, archived later": "läuft nicht, später archiviert"
+  "not running, archived later": "läuft nicht, später archiviert",
+  "This session is archived, and Agent HUD couldn't restore it, so nothing was sent.": "This session is archived, and Agent HUD couldn't restore it, so nothing was sent.",
+  "{{count}} worktrees without uncommitted changes are deleted_one": "{{count, number}} worktree without uncommitted changes is deleted",
+  "{{count}} worktrees without uncommitted changes are deleted_other": "{{count, number}} worktrees without uncommitted changes are deleted",
+  "Finished side sessions are archived too: {{names}}": "Finished side sessions are archived too: {{names}}",
+  "Its worktree is deleted, unless it has uncommitted changes": "Its worktree is deleted, unless it has uncommitted changes",
+  "Archived in {{client}}, restore it there": "Archived in {{client}}, restore it there",
+  "Still working in {{client}}, archived there later": "Still working in {{client}}, archived there later",
+  "Pinned or on screen in {{client}}, archived there later": "Pinned or on screen in {{client}}, archived there later",
+  "A command runs in its {{client}} terminal, archived there later": "A command runs in its {{client}} terminal, archived there later",
+  "{{client}} didn't archive it, it may have unsaved changes · Agent HUD only": "{{client}} didn't archive it, it may have unsaved changes · Agent HUD only",
+  "{{client}} didn't archive it, it is set to keep awake there · Agent HUD only": "{{client}} didn't archive it, it is set to keep awake there · Agent HUD only",
+  "{{client}} didn't archive it: {{reason}} · Agent HUD only": "{{client}} didn't archive it: {{reason}} · Agent HUD only",
+  "Open {{client}} to restore it": "Open {{client}} to restore it",
+  "{{client}} didn't restore it": "{{client}} didn't restore it"
 }

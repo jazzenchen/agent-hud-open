@@ -127,6 +127,21 @@ impl LocalClients {
             .as_ref()
             .is_some_and(|channel| channel.takes_steer(session_id))
     }
+    /// Whether a message can go into session `session` as it is now: a client
+    /// whose plugin takes it has to have the session open.
+    pub fn takes_words(&self, provider: Provider, session: &str) -> bool {
+        let now = SystemTime::now();
+        match provider {
+            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
+                .loaded(now)
+                .contains(session),
+            Provider::DeepSeek => self
+                .deepseek
+                .as_ref()
+                .is_some_and(|channel| channel.runs(deepseek::bare(session), now)),
+            _ => true,
+        }
+    }
     pub fn targets(&self, now: SystemTime) -> Vec<ReachableTarget> {
         let loaded = ClaudeChannel::new(self.paths.claude_channel.clone()).loaded(now);
         let harness = self

@@ -88,6 +88,7 @@ impl ClaudeChannel {
         crate::os::channel_directory(&self.directory.join("sessions"))?;
         crate::os::channel_directory(&self.directory.join("prompts"))?;
         crate::os::channel_directory(&self.directory.join("commands"))?;
+        crate::os::channel_directory(&self.directory.join("archives"))?;
         let channel = serde_json::to_string(&self.directory.to_string_lossy()).unwrap();
         let files = [
             (
@@ -117,7 +118,7 @@ impl ClaudeChannel {
 
     /// Forgets every check-in and every word left, when the plugin is removed.
     pub fn clear(&self) -> Result<(), String> {
-        for name in ["sessions", "prompts", "commands"] {
+        for name in ["sessions", "prompts", "commands", "archives"] {
             match fs::remove_dir_all(self.directory.join(name)) {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}

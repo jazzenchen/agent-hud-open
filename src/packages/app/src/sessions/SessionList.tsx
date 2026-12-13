@@ -8,6 +8,7 @@ import type { useSessions } from "../lib/use-sessions";
 import { DayHeader, RowGrid, rowGridFor } from "./SessionListSection";
 import { reveal, useSettled } from "./SessionMotion";
 import { ListPlaceholder, RowsPlaceholder } from "./SessionPlaceholders";
+import type { useArchiveLabel } from "./archive-words";
 import { SessionRow } from "./SessionRow";
 import { TodayCard } from "./TodayCard";
 import {
@@ -53,6 +54,7 @@ export function SessionList({
   onFlip,
   onSelect,
   onArchive,
+  onLook,
   archiveLabel,
   theme,
   selectedId = null,
@@ -71,8 +73,12 @@ export function SessionList({
   onSelect: (id: string) => void;
   /** Archives a session from its row. */
   onArchive: (session: Session) => void;
-  /** What archiving it will do, before it is done (`useArchiveLabel`). */
-  archiveLabel: (source: string) => string;
+  /** Asks what archiving it does, as its button is pointed at. */
+  onLook: (session: Session) => void;
+  /** What archiving it does, before it is done (`useArchiveLabel`). */
+  archiveLabel: (
+    session: Session,
+  ) => ReturnType<ReturnType<typeof useArchiveLabel>>;
   theme: Theme;
   /** The session shown beside the list, marked in it. */
   selectedId?: string | null;
@@ -119,7 +125,8 @@ export function SessionList({
             theme={theme}
             onSelect={() => onSelect(session.id)}
             onArchive={() => onArchive(session)}
-            archiveLabel={archiveLabel(session.source)}
+            onLook={() => onLook(session)}
+            archiveLabel={archiveLabel(session)}
             arrived={arrived}
           />
         ))

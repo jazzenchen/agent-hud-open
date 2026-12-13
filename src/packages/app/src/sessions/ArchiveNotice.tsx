@@ -1,8 +1,7 @@
 import { Archive, X } from "lucide-react";
-import type { Snapshot } from "@agent-hud/protocol";
 import { useT } from "@agent-hud/ui/format-context";
 import type { SessionArchive } from "../lib/use-archive";
-import { useInClient } from "./archive-words";
+import { useInClient, useNotRestored } from "./archive-words";
 import { reveal } from "./SessionMotion";
 import { clipped, plain, row, type Theme } from "./SessionTheme";
 
@@ -10,26 +9,33 @@ import { clipped, plain, row, type Theme } from "./SessionTheme";
  * client archived it too, and the way to take it back. */
 export function ArchiveNotice({
   archive,
-  providers,
   theme,
 }: {
   archive: SessionArchive;
-  providers: Snapshot["providers"];
   theme: Theme;
 }) {
   const t = useT();
-  const inClient = useInClient(providers);
+  const inClient = useInClient();
+  const notRestored = useNotRestored();
   const { note } = archive;
   if (!note) return null;
-  const title =
-    note.kind === "archived"
-      ? note.session.title
-      : note.kind === "archiving"
-        ? note.title
-        : null;
+  const words = () => {
+    switch (note.kind) {
+      case "archiving":
+        return t("Archiving…");
+      case "archived":
+        return inClient(note.session);
+      case "notRestored":
+        return notRestored(note.session);
+    }
+  };
   return (
     <div
-      role={note.kind === "failed" ? "alert" : "status"}
+      role={
+        note.kind === "archiving" || note.kind === "archived"
+          ? "status"
+          : "alert"
+      }
       className={reveal}
       style={{
         ...row,
@@ -48,16 +54,14 @@ export function ArchiveNotice({
       ) : (
         <>
           <span style={{ ...clipped, flex: "0 1 auto", fontWeight: 500 }}>
-            {title || t("Untitled session")}
+            {note.session.title || t("Untitled session")}
           </span>
           <span style={{ ...clipped, flex: "1 0 0", color: theme.secondary }}>
-            {note.kind === "archived"
-              ? inClient(note.session)
-              : t("Archiving…")}
+            {words()}
           </span>
         </>
       )}
-      {note.kind === "archived" && (
+      {note.kind === "archived" && note.session.restores && (
         <button
           type="button"
           disabled={archive.isRestoring(note.session)}

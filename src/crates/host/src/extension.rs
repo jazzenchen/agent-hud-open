@@ -86,10 +86,12 @@ pub struct HostContext {
     pub snapshot: ReadSnapshot,
     pub query: Query,
     pub answer: Answer,
-    /// Archives sessions in Agent HUD and in those clients that take it, or
-    /// restores them: `archive` or `restore` with `sessions` (`{source, id}`),
-    /// or `list`. It may take seconds, as clients are told.
-    pub archive: Query,
+    /// One action of a person's on sessions, the one entry for all of them:
+    /// `archive`, `restore`, `take`, `release` or `look`, with `sessions`
+    /// (`{source, id}`), or `list` of what is archived; and `ready` with one
+    /// of them, before a message of a person's goes into it. It may take
+    /// seconds, as the sessions' own agents are asked.
+    pub session_action: Query,
     pub publish: Publish,
     pub update: ShowUpdate,
     pub web_routes: ShowWebRoutes,
