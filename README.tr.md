@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/art/workbench.png" alt="Bir tarayıcı penceresinde, bu bilgisayarın kendi adresinde açılmış Agent HUD sayfası. Solda bilgisayarın oturumları projeye göre gruplanmış, her biri kendi ajanının logosuyla; ikisinde 1 bekliyor işareti var. Ortada bir Claude Code sohbeti: yanıt kutusunun üstünde ödeme testlerini çalıştırma isteği ve Reddet ile İzin ver düğmeleri. Sağda yedi adımın dördü tamamlanmış Görevler sekmesi, yanında Değişiklikler ve Dosyalar. Sol altta her ajanın kotası veya bakiyesi." width="838"><br>
+  <img src="docs/art/workbench.png" alt="Bir tarayıcı penceresinde, bu bilgisayarın kendi adresinde açılmış Agent HUD sayfası. Solda bilgisayarın oturumları projeye göre gruplanmış, her biri kendi ajanının logosuyla; başka bir oturumdan başlatılan oturum onun altında listelenmiş, ikisinde 1 bekliyor işareti var. Ortada bir Claude Code sohbeti: ödeme testlerini çalıştırma isteği ve Reddet ile İzin ver düğmeleri, yanıt kutusunun altında da model, düşünme ve izin seçenekleri. Sağda Zaman çizelgesi sekmesi: oturumun turları tek bir çizgide, diğer ajanlarla mesajları bu çizgiden dallanıyor, birlikte katlanan dalların yerinde +2 yazıyor. Sol altta her ajanın kotası veya bakiyesi." width="838"><br>
   <sub>Her ajanın oturumları tek sayfada, kendi bilgisayarınızdan sunulur · Örnek veri</sub>
 </p>
 
@@ -57,7 +57,7 @@ Veya [sürümü](https://agenthud.app/mac) indirin. Agent HUD işinize yarıyors
 **Karar gerektiğinde ilerlemeye devam edin.** iPhone'da ilerlemeyi kontrol edin, yanıtları okuyun ve sohbete devam edin. Bir ajan yalnızca sizin karar verebileceğiniz bir noktaya ulaştığında, soruyu orada yanıtlarsınız.
 
 <p align="center">
-  <img src="docs/art/phone.png" alt="iPhone'da Agent HUD. Ana Ekran: kotalarıyla ajanlar ve onay bekleyen bir istek. Oturumlar: bugünün token'ları ve oturumlar. Açılmış bir iPhone Duo'da İstatistikler." width="838">
+  <img src="docs/art/phone.png" alt="iPhone'da Agent HUD. Ana Ekran: Claude'un haftalık limiti ve onay bekleyen bir istek. Oturumlar: bugünün token'ları ve projeye göre oturumlar; başka bir oturumdan başlatılan oturum onun altında listelenmiş. Bir oturumun sayfası: Sohbet, Zaman çizelgesi, Görevler ve Değişiklikler sekmeleri ve sohbetin içindeki istek." width="838">
 </p>
 
 ## Bileğinizde.
@@ -87,7 +87,7 @@ Veya [sürümü](https://agenthud.app/mac) indirin. Agent HUD işinize yarıyors
   </picture>
 </p>
 
-Takip etmek istediğiniz ajanları kurun ve oturum açın; Agent HUD onları kendisi bulur. 27 ajanın tümü token'ları ve oturumları gösterir. Şu dördü her şeyi yapar:
+Takip etmek istediğiniz ajanları kurun ve oturum açın; Agent HUD onları kendisi bulur. 28 ajanın tümü token'ları ve oturumları gösterir. Şu dördü her şeyi yapar:
 
 | Ajan | Kota | Canlı durum | Onaylar | Sorular | Yanıtlar | Tek tıkla geri dönüş | Ajan mesajları |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -104,7 +104,7 @@ Takip etmek istediğiniz ajanları kurun ve oturum açın; Agent HUD onları ken
 Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri dönüş tam sohbeti değil, Antigravity'yi veya oturumun klasörünü açar ve Agent HUD, Antigravity'nin kayıtlı giriş bilgilerini hiçbir zaman okumaz. Hiçbir yol açık değilken oturumlar, token'lar, canlı durum ve CLI'ın durum satırından gelen kota yine çalışır; durum satırının kurulamadığı Windows'ta kota için yollardan biri gerekir. Daha fazlası: [Google'a sorduğumuz soru](https://github.com/google-antigravity/antigravity-cli/issues/2053) ve [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
-<summary><strong>Diğer 23 ajan ve her biriyle neler çalıştığı</strong></summary>
+<summary><strong>Diğer 24 ajan ve her biriyle neler çalıştığı</strong></summary>
 
 | Ajan | Token'lar ve oturumlar | Kota | Canlı durum | Onaylar | Sorular | Yanıtlar | Tek tıkla geri dönüş | Turlar ve çağrılar | Ajan mesajları |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -119,7 +119,7 @@ Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri d
 | **OpenCode** | ✓ | ✓ |  |  |  | ✓ | ✓ |  | ✓ |
 | **Kilo&nbsp;Code** | ✓ |  |  |  |  | ✓ | ✓ |  |  |
 | **MiMo&nbsp;Code** | ✓ |  |  |  |  | ✓ | ✓ |  |  |
-| **Kimi** | ✓ | ✓ | ✓ |  |  | ✓ |  |  | Sınırlı |
+| **Kimi** | ✓ | ✓ | ✓ |  |  | ✓ |  |  | ✓ |
 | **Pi** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | ✓ |
 | **Oh&nbsp;My&nbsp;Pi** | ✓ |  | ✓ |  |  | ✓ | ✓ |  |  |
 | **OpenClaw** | ✓ |  |  |  |  |  |  |  |  |
@@ -135,8 +135,11 @@ Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri d
 | **Cline** | ✓ | ✓ |  |  |  |  |  |  |  |
 | **Roo&nbsp;Code** | ✓ |  |  |  |  |  |  |  |  |
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
+| **Alma** | ✓ |  |  |  |  |  |  |  |  |
 
 **Sınırlı** mesajlaşma, bir mesajın yalnızca oturumun turlarından biri bittiğinde içeri girmesi anlamına gelir: boşta olan bir oturum, siz orada başka bir tur başlatana kadar onu almaz.
+
+**Kimi**: Kimi Code uygulaması veya `kimi web` açıkken, boşta olan bir Kimi Code oturumu mesajı hemen alır ve ajanlar yeni Kimi Code oturumları başlatabilir. Bu varsayılan olarak açıktır; durdurmak için Ayarlar → Ajanlar → Kimi Code bölümünde Kimi Code'un KAP sunucusunu kapatın. Agent HUD, [Kimi'nin diğer ajanlar için belgelediği protokol olan KAP'ı](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html) kullanır ve Kimi Code'u hiçbir zaman kendisi başlatmaz. Kapalıyken ya da Kimi Code kapalıyken, mesaj oturumun turlarından biri bittiğinde içeri girer.
 
 Ayrıca: **GLM Coding Plan**, **OpenCode Go**, **MiniMax** ve **Volcengine Ark** plan kotaları. Qoder, Qoder CN ve QoderWork'ü içerir; TRAE, TRAE CN'yi içerir ve Devin, CLI ile Devin Desktop'ı içerir. Codex CLI onayları kancasının Codex içinde güvenilmiş olmasını gerektirir (Codex uygulamasınınki hiçbir şey gerektirmez), DeepSeek Harness onayları ve soruları Agent HUD'un eklentisini gerektirir (Settings → Agent plugins) ve Copilot'ın onayları ile kotası Settings içinden ayrı ayrı açılır. Qoder, WorkBuddy ve TRAE kotaları, Agent HUD'un kendi penceresinde sağlayıcının sitesinde oturum açtığınızda görünür. TRAE token bildirmez, bu nedenle yalnızca oturumları görünür ve genel kancalarını açtığınızda Agent HUD'un kancalarını çalıştırır. Qoder token'ları ve dolayısıyla turlarını yalnızca kendi anahtarınızdaki bir model için veya `QODER_EXPOSE_TOKEN_USAGE` ayarlıyken kaydeder. Bir terminal bölmesine geri atlama iTerm2 gerektirir ve Cursor bir bulut ajanının sohbetini açar ancak yalnızca yerel bir sohbetin klasörünü açar. DeepSeek Harness'ın tek tıkla geri dönüşü macOS ve Windows'ta oturumun kendisini değil masaüstü uygulamasının penceresini öne getirir; Windows'ta bağlantı şimdiden oturumu adlandırır, Harness desteklediğinde hazır olsun diye. [Ajan mesajları](https://agenthud.app/docs/en/mcp/messaging/) altında Sınırlı olarak işaretlenen bir ajan, mesajı boşta iken değil yalnızca turlarından biri bittiğinde alır ve yeni bir oturumda başlatılamaz; yalnızca etkileşimli bir Qoder CLI oturumu boşta iken alır. OpenCode 2, Qoder CN ve QoderWork ajan mesajlarını göndermeden alır. Factory Droid'in kotası bir Factory API anahtarı gerektirir ve Devin'in kotaları CLI'ının yerel önbelleğinden gelir. Cursor'ın token'ları Cursor 3.27 veya üzeri sürümlerden gelir. Grok Bot'un botları Cursor'ın sunucularında çalışır ve bu sunucular her botun günlük token'larını bildirir; SuperGrok ile birleştirilmiş bir hesap hiç bildirmez, bu nedenle yalnızca oturumları görünür. Grok Bot'un haftalık kotası, Cursor Bot'un hesabına giriş yapmışken aynı sunuculardan, aksi halde yalnızca kullanım sırasında yenilediği Bot'un kendi önbelleğinden gelir. SuperGrok ile birleştirilmiş bir hesabın Cursor ve Grok Bot için tek bir haftalık limiti vardır ve Cursor'ın bloğu bunu Cursor'ın yaptığı gibi gösterir.
 
