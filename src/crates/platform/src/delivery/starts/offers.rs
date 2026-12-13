@@ -231,17 +231,23 @@ impl SessionStarts {
     pub fn update_offers_ref(&self) -> &[StartOffer] {
         &self.offers
     }
-    pub(super) fn project_folder(&self, path: &str) -> Option<PathBuf> {
-        let expanded = if path == "~" {
+    /// The folder an offer names. An offer is written from the folder to
+    /// start in, so it is read back as it is: a Harness workspace that is a
+    /// worktree, Codex's own included, starts in that worktree.
+    pub(super) fn offered_path(&self, offered: &str) -> Option<PathBuf> {
+        let expanded = if offered == "~" {
             self.config.home.clone()
-        } else if let Some(tail) = path.strip_prefix("~/") {
+        } else if let Some(tail) = offered.strip_prefix("~/") {
             self.config.home.join(tail)
         } else {
-            PathBuf::from(path)
+            PathBuf::from(offered)
         };
-        if !expanded.is_absolute() {
-            return None;
-        }
+        expanded.is_absolute().then_some(expanded)
+    }
+    /// The project a session in `path` belongs to: a Claude Code worktree's
+    /// repository. None for Codex's own worktrees, which are no project.
+    pub(super) fn project_folder(&self, path: &str) -> Option<PathBuf> {
+        let expanded = self.offered_path(path)?;
         if expanded.starts_with(self.config.home.join(".codex/worktrees")) {
             return None;
         }
@@ -271,19 +277,27 @@ impl SessionStarts {
         if let Some(known) = folders.iter().find(|known| known.as_str() == folder) {
             return Some(known.clone());
         }
-        let wanted = self.folder_key(folder)?;
-        folders
-            .iter()
-            .find(|known| self.folder_key(known).as_deref() == Some(wanted.as_str()))
+        // The folder itself first, since an offer may be a worktree (a
+        // Harness workspace); then the project it belongs to.
+        [self.offered_path(folder), self.project_folder(folder)]
+            .into_iter()
+            .flatten()
+            .map(|wanted| Self::folder_key(&wanted))
+            .find_map(|wanted| {
+                folders.iter().find(|known| {
+                    self.offered_path(known)
+                        .is_some_and(|known| Self::folder_key(&known) == wanted)
+                })
+            })
             .cloned()
     }
     /// How this host tells two spellings of one folder apart: its path with
     /// every link followed (a directory junction, a symbolic link), as the
     /// file system itself compares folder names.
-    fn folder_key(&self, folder: &str) -> Option<String> {
-        let path = self.project_folder(folder)?;
-        let path = path.canonicalize().unwrap_or(path);
-        Some(crate::os::comparable_folder(&path.to_string_lossy()))
+    fn folder_key(path: &Path) -> String {
+        let followed = path.canonicalize();
+        let path = followed.as_deref().unwrap_or(path);
+        crate::os::comparable_folder(&path.to_string_lossy())
     }
     pub(super) fn written(&self, path: &Path) -> String {
         if path == self.config.home {
