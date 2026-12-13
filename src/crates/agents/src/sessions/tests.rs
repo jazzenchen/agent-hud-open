@@ -50,7 +50,7 @@ fn a_log_keeps_the_three_states_apart() {
 #[test]
 fn an_openclaw_log_says_by_its_name_what_became_of_its_session() {
     let there = |name: &str| {
-        let mut log = Log::new(Path::new("/agents/main/sessions").join(name), "openclaw");
+        let mut log = Log::new(Path::new("sessions").join(name), "openclaw");
         log.openclaw(&json!({"type":"session"}));
         assert_eq!(log.id, "openclaw:abc", "{name}");
         log.there()
