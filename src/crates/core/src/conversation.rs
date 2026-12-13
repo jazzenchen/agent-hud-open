@@ -4,7 +4,9 @@ use super::*;
 use agent_hud_agents::transcript::items::{self, LineItem};
 use agent_hud_agents::transcript::turns::{self, TurnStart, Turns};
 
+mod older;
 mod page;
+pub(crate) mod replay;
 mod segments;
 
 pub(super) use page::page;

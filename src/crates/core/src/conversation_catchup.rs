@@ -3,6 +3,7 @@
 //! behind (a failed write, a crash between the two, a store made after the
 //! ledger); the spans it lacks are noted here and read again later, never the
 //! whole log.
+use crate::conversation::replay::{replay, Stretch};
 use crate::conversation_feed::{Batch, Fact, Sink};
 use crate::AgentHudCore;
 use agent_hud_agents::transcript::Log;
@@ -140,7 +141,7 @@ impl AgentHudCore {
                 crate::conversation::turn_start_before(&source, &path, from)
             };
             match replay(&source, &path, start, from, to, log) {
-                Ok(facts) => {
+                Ok(Stretch { facts, .. }) => {
                     budget = budget.saturating_sub(to.saturating_sub(start.unwrap_or(from)));
                     let batch = Batch {
                         source: source.clone(),
@@ -164,97 +165,4 @@ impl AgentHudCore {
             }
         }
     }
-}
-
-/// The facts of `path` between `start` (the line that starts the turn that
-/// holds `from`, or None to begin at the first whole line after `from`) and
-/// `to`, read with the client's own turn and item rules only: no usage, no
-/// live state. A turn ends where the next begins; the last one ends as the
-/// session's live facts say.
-fn replay(
-    source: &str,
-    path: &Path,
-    start: Option<u64>,
-    from: u64,
-    to: u64,
-    log: &crate::checkpoints::LogHead,
-) -> Result<Vec<Fact>, String> {
-    use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
-    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let begin = start.unwrap_or(from);
-    // Offsets address a compressed log's decoded text, which has no seeking.
-    let text: Box<dyn Read> = if crate::compressed::is_archive(path) {
-        let mut decoded = zstd::stream::read::Decoder::new(file).map_err(|e| e.to_string())?;
-        std::io::copy(&mut (&mut decoded).take(begin), &mut std::io::sink())
-            .map_err(|e| e.to_string())?;
-        Box::new(decoded)
-    } else {
-        file.seek(SeekFrom::Start(begin))
-            .map_err(|e| e.to_string())?;
-        Box::new(file)
-    };
-    let mut reader = BufReader::new(text.take(to.saturating_sub(begin)));
-    let mut offset = begin;
-    if start.is_none() && from > 0 {
-        let mut partial = Vec::new();
-        offset += reader
-            .read_until(b'\n', &mut partial)
-            .map_err(|e| e.to_string())? as u64;
-    }
-    let turns = agent_hud_agents::transcript::turns::of(source);
-    let rule = agent_hud_agents::transcript::items::of(source);
-    let mut gathered = crate::conversation_collect::Gathered::default();
-    let mut turn: Option<String> = None;
-    let mut line = Vec::new();
-    loop {
-        line.clear();
-        let read = reader
-            .read_until(b'\n', &mut line)
-            .map_err(|e| e.to_string())? as u64;
-        if read == 0 || line.last() != Some(&b'\n') {
-            break;
-        }
-        let here = offset;
-        offset += read;
-        if line.len() > crate::MAX_LINE {
-            continue;
-        }
-        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&line) else {
-            continue;
-        };
-        let at_ms = crate::conversation_collect::timestamp(&value);
-        let entries = (rule.read)(&value, here);
-        let mut starts = false;
-        if let Some(begun) = (turns.start)(&value) {
-            let begins = begun.whole || begun.started.is_some() || turn.is_none();
-            if begins && begun.turn.is_some() && begun.turn != turn {
-                if let Some(ended) = turn.take() {
-                    gathered.facts.push(Fact::TurnEnded {
-                        turn: ended,
-                        at_ms,
-                        outcome: None,
-                    });
-                }
-                turn = begun.turn.clone();
-                starts = true;
-                gathered.started(
-                    turn.clone().unwrap_or_default(),
-                    entries.iter().find(|entry| entry.is_prompt),
-                    at_ms,
-                );
-            }
-        }
-        gathered.entries(&log.source, &entries, &turn, here, at_ms, starts);
-    }
-    let last = log.live.turns.back();
-    if let (Some(open), Some(last)) = (&turn, last) {
-        if last.id.as_deref() == Some(open) && !last.running {
-            gathered.facts.push(Fact::TurnEnded {
-                turn: open.clone(),
-                at_ms: None,
-                outcome: last.outcome.clone(),
-            });
-        }
-    }
-    Ok(gathered.facts)
 }

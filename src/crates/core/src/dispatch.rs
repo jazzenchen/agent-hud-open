@@ -80,6 +80,7 @@ impl AgentHudCore {
             "sessions" => self.sessions(params),
             "session_directory" => self.session_directory(&params),
             "session_entry" => self.session_entry(&params),
+            "session_transcript" => self.session_transcript(&params),
             "session_detail" => self.session_detail(params),
             _ => Err(format!("{method} is not supported by the local runtime")),
         }
