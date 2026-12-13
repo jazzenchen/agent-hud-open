@@ -149,6 +149,8 @@ pub enum WayIn {
     KimiServer,
     /// The local language server of the Antigravity app that runs here.
     LanguageServer,
+    /// A `qwen serve` Agent HUD starts for it, and ends.
+    QwenServer,
 }
 
 /// What came of an action, the same answers for every agent and action.

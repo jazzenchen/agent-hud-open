@@ -19,6 +19,20 @@ pub(super) fn prepare(
 /// it is.
 pub(super) fn detach(_command: &mut std::process::Command) {}
 
+/// How a program started for one errand runs (`errand`): its job ends it, and
+/// what it started, as the app closes the job or is gone.
+pub(super) fn tethered(executable: &Path, arguments: &[String]) -> Result<std::process::Command> {
+    crate::os::engine_command(executable, arguments).map_err(Failure::Unsupported)
+}
+
+/// Whether what `tethered` started ends once its input closes. Nothing tells it to: its job ends it.
+pub(super) const ENDS_BY_ITSELF: bool = false;
+
+/// Ends what `tethered` started, at once; closing its job ends the rest.
+pub(super) fn cut(child: &mut Child) {
+    let _ = child.kill();
+}
+
 /// A temporary app-server may be launched by an npm cmd/Node shim. Closing its
 /// job terminates the shim and descendants; killing only Child would leave the
 /// server behind. Assign immediately after spawn, before any protocol request.

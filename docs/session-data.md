@@ -263,9 +263,14 @@ until its own list or the session's log says the same, for at most five minutes.
   | Kimi Code | Its KAP server: `:archive`, `:restore` |
   | Claude desktop app | Agent HUD's plugin in another session open there (`docs/agent-messages.md`, Claude Code). Only for the sessions the app lists |
   | Antigravity | Its app's language server, while the app runs: `ConversationService/UpdateConversation`, after `GetConversation`. Only for the app's own conversations |
+  | Qwen Code (0.20 and later) | A `qwen serve` started for it in the session's folder: `POST /sessions/archive`, `/sessions/unarchive` |
 
   Every other agent, Claude Code's command line among them, has no way in, and a code says why
   ([the way in](agent-contract.md#acting-on-a-session)). No agent's own files are written.
+- **Qwen Code.** Its daemon archives a session a terminal has open, whose next message then begins a second log of it
+  that Qwen can neither archive nor restore (tried, 0.24.3 and 0.28.6). So one a running Qwen has open waits, by the
+  files it writes for others (`agents::qwen::running`). The daemon is started in the session's folder, as Qwen keeps
+  its sessions by it: where that is gone there is no way in.
 - **Antigravity.** The conversation is looked at first; one whose turn runs waits. The write goes once, to the address
   that has the conversation, and an answer that is lost is settled by looking again. It does not follow the switch for
   messages through the language server, and it was played by a stand-in only: it is to be tried in the app.

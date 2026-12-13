@@ -124,6 +124,10 @@ impl SessionDrivers {
                 agents::antigravity::AGENT.id,
                 Box::new(antigravity::SessionDriver::new(config.home.clone())),
             ),
+            (
+                agents::qwen::AGENT.id,
+                Box::new(qwen::SessionDriver::new(config.clone())),
+            ),
         ];
         if let Some(channel) = clients.deepseek.clone() {
             let driver = deepseek::SessionDriver::new(channel);

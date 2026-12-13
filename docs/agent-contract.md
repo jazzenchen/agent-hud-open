@@ -210,6 +210,7 @@ asked, now or later, and `cannot` where `along` is `no`.
 | `harnessPlugin` | Agent HUD's plugin in DeepSeek Harness |
 | `kimiServer` | The local server of the Kimi Code that runs |
 | `languageServer` | The local language server of the Antigravity app that runs |
+| `qwenServer` | A `qwen serve` started in the session's folder for it, and ended |
 
 | `cannot` | Why its agent does not archive it |
 | --- | --- |
@@ -221,6 +222,11 @@ asked, now or later, and `cannot` where `along` is `no`.
 | `notInstalled` | The command line that would be asked is not on this computer |
 | `folderGone` | It is asked from the session's folder, which is gone |
 | `turnedOff` | The person turned Agent HUD's way to it off |
+
+A server of an agent's own is started only for a person's click, in the
+environment its sessions start in (`starts::environment`), on loopback with a
+key made up for it where it takes one, and ends with the request, whatever
+comes of it and also when the app is gone first (`delivery/process/errand.rs`).
 
 What an agent answers for good is in its descriptor (`Action::No`,
 `Action::Client`); what depends on this computer its driver says. `said` of a

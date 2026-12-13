@@ -27,6 +27,7 @@ pub mod kap;
 pub mod models;
 pub mod process;
 mod provider;
+mod qwen;
 mod reach;
 mod sending;
 pub mod slash;
