@@ -83,7 +83,11 @@ pub static WORKBUDDY: Hooks = Hooks {
     session: None,
     launch: PerOs {
         macos: Support::Verified(Launch::Command),
-        windows: Support::Unverified(Launch::Command),
+        // Checked on a Windows 11 bench with WorkBuddy 5.12.3: its hooks run
+        // through Git Bash, turn events land with pids, and a message queued
+        // by send_message was handed over by the stop hook at the next turn's
+        // end and answered in the session (#241, #253).
+        windows: Support::Verified(Launch::Command),
         linux: Support::Unverified(Launch::Command),
     },
 };

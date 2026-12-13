@@ -3,9 +3,9 @@
 //! runs Agent HUD's rewake hook, which hands a waiting message to an idle
 //! session.
 use crate::hooks::{
-    stop, Began, Begin, Completed, Completion, Hooks, Layout, Permission, Reply, Rewake, POSIX_ONLY,
+    stop, Began, Begin, Completed, Completion, Hooks, Launch, Layout, Permission, Reply, Rewake,
 };
-use crate::{text, Location};
+use crate::{text, Location, PerOs, Support};
 use serde_json::Value;
 
 const PERMISSION: Permission = Permission {
@@ -80,7 +80,15 @@ pub static QODER: Hooks = Hooks {
     rewake: Some(REWAKE),
     prefixed_sessions: false,
     session: None,
-    launch: POSIX_ONLY,
+    launch: PerOs {
+        macos: Support::Verified(Launch::Command),
+        // The exec form was checked on Windows 11 with Qoder Desktop 0.6.6:
+        // argv arrives unsplit, the stdin payload is complete, exit 2 carries
+        // a message into the session, and asyncRewake wakes an idle one
+        // (#253).
+        windows: Support::Verified(Launch::CommandArgs),
+        linux: Support::Unverified(Launch::Command),
+    },
 };
 
 pub static QODER_CN: Hooks = Hooks {
@@ -100,7 +108,12 @@ pub static QODER_CN: Hooks = Hooks {
     rewake: Some(REWAKE),
     prefixed_sessions: false,
     session: None,
-    launch: POSIX_ONLY,
+    launch: PerOs {
+        macos: Support::Verified(Launch::Command),
+        // The same schema as Qoder's, not yet checked on a CN install.
+        windows: Support::Unverified(Launch::CommandArgs),
+        linux: Support::Unverified(Launch::Command),
+    },
 };
 
 pub static QODER_WORK: Hooks = Hooks {
@@ -117,7 +130,12 @@ pub static QODER_WORK: Hooks = Hooks {
     rewake: None,
     prefixed_sessions: false,
     session: None,
-    launch: POSIX_ONLY,
+    launch: PerOs {
+        macos: Support::Verified(Launch::Command),
+        // Not checked in QoderWork's Windows app either.
+        windows: Support::Unverified(Launch::CommandArgs),
+        linux: Support::Unverified(Launch::Command),
+    },
 };
 
 fn began(payload: &Value) -> Option<Began> {
