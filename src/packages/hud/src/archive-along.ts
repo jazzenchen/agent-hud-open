@@ -5,6 +5,10 @@ import type { Along, ArchiveProposal } from "@agent-hud/protocol";
 export const goesAlong = (along: Along | undefined) =>
   along !== undefined && along !== "needsPlugin" && along !== "no";
 
+/** Whether such a client does it only later: once it is open, or lets go. */
+export const waits = (along: Along | undefined) =>
+  along === "whenRunning" || along === "whenFree";
+
 /** What the clients do besides archiving `sessions`: how many worktrees they
  * delete, and the side sessions not among them that they archive along. */
 export function besidesArchiving(sessions: ArchiveProposal["sessions"]) {

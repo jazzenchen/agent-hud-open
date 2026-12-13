@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Archive, Check, LoaderCircle } from "lucide-react";
+import { Archive, Ban, Check, Clock, LoaderCircle } from "lucide-react";
 import type { ArchiveProposal, RequestDecision } from "@agent-hud/protocol";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { listSeparator } from "@agent-hud/ui/format";
 import { Struck } from "@agent-hud/ui/components/moving-row";
 import type { Motion } from "@agent-hud/ui/lib/leaving";
 import { HUDArtwork } from "../HUDArtwork";
-import { besidesArchiving, goesAlong } from "../archive-along";
+import { besidesArchiving, goesAlong, waits } from "../archive-along";
 import { archiveWays } from "../archive-ways";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
@@ -130,6 +130,8 @@ export function PermissionArchiveCard({
     {
       alone: false,
       offered: some,
+      // Every client that does it does it later.
+      later: some && going.every(({ along }) => waits(along)),
       label: some
         ? t("Archive in {{client}} too", {
             client: joined(going.map(({ archiver }) => archiver)),
@@ -144,6 +146,7 @@ export function PermissionArchiveCard({
     {
       alone: true,
       offered: true,
+      later: false,
       label: t("Agent HUD only"),
       lines: stayEach(proposal.sessions),
     },
@@ -318,6 +321,17 @@ export function PermissionArchiveCard({
                           whiteSpace: "nowrap",
                         }}
                       >
+                        {waits(session.along) && (
+                          <Clock
+                            aria-hidden="true"
+                            size={9}
+                            style={{
+                              display: "inline",
+                              marginRight: 4,
+                              verticalAlign: "-1px",
+                            }}
+                          />
+                        )}
                         {later(session) ?? folder}
                       </span>
                     )}
@@ -333,7 +347,7 @@ export function PermissionArchiveCard({
         aria-label={t("Where to archive them")}
         style={cardColumn(2)}
       >
-        {ways.map(({ alone, offered, label, lines }) => (
+        {ways.map(({ alone, offered, later, label, lines }) => (
           <button
             key={label}
             type="button"
@@ -353,7 +367,11 @@ export function PermissionArchiveCard({
               fontFamily: "inherit",
               fontSize: 11,
               lineHeight: 1.4,
-              cursor: disabled || !offered ? "default" : "pointer",
+              cursor: !offered
+                ? "not-allowed"
+                : disabled
+                  ? "default"
+                  : "pointer",
               transition: "color 140ms ease",
             }}
           >
@@ -372,14 +390,41 @@ export function PermissionArchiveCard({
                 flexShrink: 0,
               }}
             />
-            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-              {label}
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+              <span style={offered ? undefined : { color: ink(0.32) }}>
+                {label}
+              </span>
+              {later && (
+                <>
+                  {" "}
+                  <Clock
+                    role="img"
+                    aria-label={t("Later")}
+                    size={10}
+                    color={ink(0.55)}
+                    style={{
+                      display: "inline",
+                      marginLeft: 2,
+                      verticalAlign: "-1px",
+                    }}
+                  />
+                </>
+              )}
               {lines.map((line) => (
                 <span key={line} style={{ display: "block", color: ink(0.55) }}>
                   {line}
                 </span>
               ))}
             </span>
+            {!offered && (
+              <Ban
+                role="img"
+                aria-label={t("Unavailable")}
+                size={12}
+                color={ink(0.45)}
+                style={{ flexShrink: 0, marginTop: 2 }}
+              />
+            )}
           </button>
         ))}
       </div>

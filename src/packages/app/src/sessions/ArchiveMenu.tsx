@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { Archive } from "lucide-react";
+import { Archive, Ban, Clock } from "lucide-react";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { SessionKey } from "@agent-hud/protocol";
 import {
@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@agent-hud/ui/components/dropdown-menu";
+import { useT } from "@agent-hud/ui/format-context";
 import type { SessionArchive } from "../lib/use-archive";
 import { useArchiveChoice, type ArchiveWay } from "./archive-words";
 
@@ -54,8 +55,11 @@ export function ArchiveMenu({
   );
 }
 
+/** One way, as it stands: done at once, later (a clock by its name), still
+ * asked about (its line breathes), or not to be chosen (dimmed, and marked at
+ * its end). Its line is to be read in every state, so it is never dimmed. */
 function Way({
-  way,
+  way: { label, lines, state },
   icon,
   onChoose,
 }: {
@@ -63,31 +67,49 @@ function Way({
   icon: ReactNode;
   onChoose: () => void;
 }) {
+  const t = useT();
+  const cannot = state === "cannot";
   return (
     <DropdownMenuItem
-      // Its reason is to be read, so only its mark is dimmed.
-      className="items-start text-xs data-[disabled]:opacity-100"
-      disabled={!way.offered}
+      className={`items-start text-xs data-[disabled]:pointer-events-auto data-[disabled]:opacity-100 ${cannot ? "cursor-not-allowed" : ""}`}
+      disabled={cannot || state === "asking"}
       onSelect={onChoose}
     >
       <span
-        className={`mt-px grid size-3.5 shrink-0 place-items-center ${way.offered ? "" : "opacity-45"}`}
+        className={`mt-px grid size-3.5 shrink-0 place-items-center ${cannot ? "opacity-35 grayscale" : ""}`}
       >
         {icon}
       </span>
-      <span className="min-w-0 wrap-anywhere">
-        <span className={way.offered ? undefined : "text-muted-foreground"}>
-          {way.label}
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <span className={cannot ? "text-muted-foreground/60" : undefined}>
+          {label}
         </span>
-        {way.lines.map((line) => (
+        {state === "waits" && (
+          <>
+            {" "}
+            <Clock
+              role="img"
+              aria-label={t("Later")}
+              className="ml-0.5 inline size-3 -translate-y-px"
+            />
+          </>
+        )}
+        {lines.map((line) => (
           <span
             key={line}
-            className={`mt-0.5 block text-[11px] text-muted-foreground ${way.asking ? "breathes" : ""}`}
+            className={`mt-0.5 block text-[11px] text-muted-foreground ${state === "asking" ? "breathes" : ""}`}
           >
             {line}
           </span>
         ))}
       </span>
+      {cannot && (
+        <Ban
+          role="img"
+          aria-label={t("Unavailable")}
+          className="mt-px size-3.5 opacity-70"
+        />
+      )}
     </DropdownMenuItem>
   );
 }

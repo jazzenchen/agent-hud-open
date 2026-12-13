@@ -1923,7 +1923,7 @@
   "{{client}} is using it, archived once it lets go": "{{client}} 正在使用，放开后归档",
   "The Claude app archives it, then lists it under its Archived": "由 Claude 应用归档，之后在它的「已归档」里",
   "No longer listed in the Codex app or command line": "Codex 应用和命令行里都不再列出",
-  "Through Antigravity's local service, so it has to be open. Google doesn't support other apps using it": "通过 Antigravity 的本机服务，它需开着。Google 不支持第三方应用调用这个服务",
+  "Archived through Antigravity's local service. Google doesn't support other apps using it": "通过 Antigravity 的本机服务归档。Google 不支持第三方应用调用这个服务",
   "Agent HUD starts {{client}} in the background for it, then closes it. No longer listed there": "Agent HUD 在后台临时启动 {{client}} 来归档，完成后关闭，之后那里不再列出",
   "{{client}} archives it, and no longer lists it": "由 {{client}} 归档，之后那里不再列出",
   "{{client}} needs Agent HUD's plugin first": "要先在 {{client}} 里装上 Agent HUD 插件",

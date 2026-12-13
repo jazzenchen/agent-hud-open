@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ArchiveWays } from "@agent-hud/protocol";
 import { addCatalog, translator } from "@agent-hud/ui/format";
+import { waits } from "../src/archive-along.ts";
 import { archiveWays } from "../src/archive-ways.ts";
 
 const locales = join(import.meta.dirname, "../../protocol/locales");
@@ -79,6 +80,17 @@ test("what it waits for comes before what its client then does", () => {
     ),
     ["Codex 应用正开着它，放开后归档", "Codex 应用和命令行里都不再列出"],
   );
+});
+
+test("Antigravity says only what happens while it runs, and first what it waits for while it does not", () => {
+  const { lines } = archiveWays(translator("zh-Hans"));
+  const at = (along: "yes" | "whenRunning") =>
+    lines(session({ along, wayIn: "languageServer", archiver: "Antigravity" }));
+  const by =
+    "通过 Antigravity 的本机服务归档。Google 不支持第三方应用调用这个服务";
+  assert.deepEqual(at("yes"), [by]);
+  assert.deepEqual(at("whenRunning"), ["Antigravity 没有打开，打开后归档", by]);
+  assert.deepEqual([waits("yes"), waits("whenRunning")], [false, true]);
 });
 
 test("a card says it of each client once, and what stays", () => {

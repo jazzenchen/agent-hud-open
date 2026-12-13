@@ -36,7 +36,7 @@ export function archiveWays(t: Translate) {
         return t("No longer listed in the Codex app or command line");
       case "languageServer":
         return t(
-          "Through Antigravity's local service, so it has to be open. Google doesn't support other apps using it",
+          "Archived through Antigravity's local service. Google doesn't support other apps using it",
         );
       // A server of its own, started for this alone.
       case "kimiWeb":

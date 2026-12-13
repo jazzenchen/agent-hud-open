@@ -44,7 +44,7 @@ fn does(row: &Value) -> Vec<String> {
         )),
         Some("codexServer") => Some(tr("No longer listed in the Codex app or command line")),
         Some("languageServer") => Some(tr(
-            "Through Antigravity's local service, so it has to be open. Google doesn't support other apps using it",
+            "Archived through Antigravity's local service. Google doesn't support other apps using it",
         )),
         // A server of its own, started for this alone.
         Some("kimiWeb" | "qwenServer") => Some(tr!(
@@ -195,6 +195,11 @@ mod tests {
             ]
         );
         assert_eq!(said[5], ["Kimi Code isn't open, archived once it is"]);
+        // Antigravity says only what happens while it runs.
+        assert_eq!(
+            said[2],
+            ["Archived through Antigravity's local service. Google doesn't support other apps using it"]
+        );
         let why = |code: Value| lines(&json!({"along":"no","cannot":code,"clientName":"Droid"}));
         let codes = [
             "noArchive",

@@ -5,7 +5,7 @@ import type {
 } from "@agent-hud/protocol";
 import { listSeparator } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
-import { goesAlong } from "@agent-hud/hud/archive-along";
+import { goesAlong, waits } from "@agent-hud/hud/archive-along";
 import { archiveWays } from "@agent-hud/hud/archive-ways";
 
 /** How many of the sessions archived along are named. */
@@ -16,10 +16,12 @@ const NAMED = 3;
 export interface ArchiveWay {
   label: string;
   lines: string[];
-  offered: boolean;
-  /** The computer is still being asked. */
-  asking?: boolean;
+  state: WayState;
 }
+/** Whether a way can be chosen: it can and is done at once, it can and waits
+ * for something first, the computer is still being asked, or it cannot. Each
+ * looks different before a word is read (`ArchiveMenu`). */
+export type WayState = "now" | "waits" | "asking" | "cannot";
 
 /** The two ways to archive a session, in its own client too and in Agent HUD
  * alone, each with what it does. `look` is the computer's word on it:
@@ -55,7 +57,7 @@ export function useArchiveChoice() {
     const here = {
       label: t("Agent HUD only"),
       lines: [ways.stays(look ?? { clientName: client })],
-      offered: true,
+      state: "now" as const,
     };
     if (!look)
       return {
@@ -64,8 +66,7 @@ export function useArchiveChoice() {
           lines: [
             look === null ? t("Couldn't check right now") : t("Checking…"),
           ],
-          offered: false,
-          asking: look === undefined,
+          state: look === null ? "cannot" : "asking",
         },
         here,
       };
@@ -80,7 +81,7 @@ export function useArchiveChoice() {
         lines: offered
           ? [...ways.lines(look), ...besides(look)]
           : ways.lines(look),
-        offered,
+        state: !offered ? "cannot" : waits(look.along) ? "waits" : "now",
       },
       here,
     };
