@@ -251,6 +251,13 @@ pub(super) fn set_ignore_cursor(
     regions: &[InteractiveRegion],
 ) -> Result<(), String> {
     if surface(window.label()).is_none() {
+        // Refused for want of layer-shell (GNOME), the HUD window was made
+        // but never shown, so GTK has given it no window of its own yet. tao
+        // takes that window for granted when it ignores the cursor, and the
+        // app ended there. Nothing shows, so nothing is passed through.
+        if edge_hud_unsupported().is_some() {
+            return Ok(());
+        }
         return super::generic::set_ignore_cursor(window, ignored, regions);
     }
     let rectangles: Option<Vec<_>> = ignored.then(|| {
