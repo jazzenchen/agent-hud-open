@@ -1,8 +1,10 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Archive } from "lucide-react";
 import type { Session } from "@agent-hud/protocol";
+import { Struck } from "@agent-hud/ui/components/moving-row";
 import { stackTurnBars } from "../lib/session-charts";
 import { sessionHelp, sessionWhere } from "../lib/sessions";
+import { rowKey } from "../lib/listed-rows";
 import type { SessionArchive } from "../lib/use-archive";
 import { Tween, useTween } from "../statistics/motion";
 import { FIGURES_WIDTH, useRowGrid } from "./SessionListSection";
@@ -123,6 +125,7 @@ export function SessionRow({
   const [hovered, setHovered] = useState(false);
   const [fresh] = useState(arrived);
   const menu = useArchiveMenu(archive, session);
+  const motion = archive.leaving.of(rowKey(session));
   const grid = useRowGrid();
   const money = sessionMoney(session);
   const bars = useMemo(
@@ -178,8 +181,10 @@ export function SessionRow({
         }}
       >
         <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
-          <strong style={{ ...clipped, fontSize: 13, fontWeight: 600 }}>
-            {session.title || t("Untitled session")}
+          <strong style={{ minWidth: 0, fontSize: 13, fontWeight: 600 }}>
+            <Struck motion={motion} ink={theme.secondary}>
+              {session.title || t("Untitled session")}
+            </Struck>
           </strong>
           <span style={{ ...line, ...clipped }}>
             {sessionWhere(session, client).join(" · ")}
@@ -263,6 +268,25 @@ export function SessionRow({
           <ContextFigure session={session} theme={theme} />
         </span>
       </button>
+      {motion?.why && (
+        // Why its client has not archived it yet, where its button was, for
+        // a moment before the row goes.
+        <span
+          className={reveal}
+          style={{
+            ...chip,
+            position: "absolute",
+            right: 14 + FIGURES_WIDTH + grid.gap - 6,
+            top: "50%",
+            marginTop: -13,
+            padding: "0 9px",
+            fontSize: 11,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {motion.why}
+        </span>
+      )}
       <ArchiveMenu
         session={session}
         archive={archive}
@@ -284,6 +308,7 @@ export function SessionRow({
             marginTop: -13,
             justifyContent: "center",
             transition: "opacity 120ms ease",
+            ...(motion && { visibility: "hidden" }),
           }}
         >
           {/* What the click will do, said while the button is pointed at. It

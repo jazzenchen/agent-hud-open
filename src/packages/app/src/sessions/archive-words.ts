@@ -154,6 +154,39 @@ export function useInClient() {
   };
 }
 
+/** Why its client has not archived a session, in the few words a row shows
+ * for a moment as it leaves; none where it has, or cannot. */
+export function useBecause() {
+  const t = useT();
+  return ({
+    inClient,
+    said,
+  }: Pick<SessionStanding, "inClient" | "said">): string | undefined => {
+    const codes: Record<string, () => string> = {
+      working: () => t("Still working"),
+      open: () => t("Pinned or on screen"),
+      terminal: () => t("A command is running"),
+      noSession: () => t("No other session open"),
+      unsaved: () => t("May have unsaved changes"),
+      keepAwake: () => t("Set to keep awake"),
+    };
+    const known = said && codes[said];
+    if (known) return known();
+    switch (inClient) {
+      case "inUse":
+        return t("In use");
+      case "notRunning":
+        return t("Not running");
+      case "waiting":
+        return t("Waiting for an answer");
+      case "refused":
+        return t("Not archived there");
+      default:
+        return undefined;
+    }
+  };
+}
+
 /** Why a session stayed archived in its own client. */
 export function useNotRestored() {
   const t = useT();

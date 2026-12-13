@@ -3,6 +3,9 @@ import { ChevronRight } from "lucide-react";
 import { Card } from "@agent-hud/ui/components/card";
 import { Button } from "@agent-hud/ui/components/button";
 import type { Session, Snapshot } from "@agent-hud/protocol";
+import { MovingRow } from "@agent-hud/ui/components/moving-row";
+import type { Motion } from "@agent-hud/ui/lib/leaving";
+import { byDay, rowKey } from "../lib/listed-rows";
 import { sessionClient } from "../lib/sessions";
 import type { SessionArchive } from "../lib/use-archive";
 import type { useSessions } from "../lib/use-sessions";
@@ -82,18 +85,27 @@ export function SessionList({
   const today = dayStart(now);
   const filtered = list.page?.items ?? [];
   const partial = Boolean(list.page && filtered.length < list.page.total);
-  // Core files every matching session under the day of its last message,
-  // in the list's order, so each day takes the next of the loaded rows.
   const days = list.page?.days ?? [];
-  let next = 0;
-  const grouped = days
-    .map((day) => {
-      const sessions = filtered.slice(next, next + day.sessions);
-      next += day.sessions;
-      const key = day.start === null ? earlier : Date.parse(day.start);
-      return { key, day, sessions };
-    })
-    .filter((group) => group.sessions.length > 0);
+  // A row that is leaving is drawn only in the list it was archived from.
+  const rows = archive.rows.filter((each) => each.list === list.page?.key);
+  const shown = rows.map(({ session }) => session);
+  const grouped = byDay(rows, days).map((group) => ({
+    ...group,
+    key: group.day.start === null ? earlier : Date.parse(group.day.start),
+  }));
+  const { leaving } = archive;
+  // A day whose last sessions are leaving goes with them.
+  const ends = (sessions: Session[]): Motion | undefined => {
+    const phases = sessions.map((each) => leaving.of(rowKey(each))?.phase);
+    const all = (...these: string[]) =>
+      phases.every((phase) => phase && these.includes(phase));
+    const phase = all("closing")
+      ? "closing"
+      : all("wiping", "closing")
+        ? "wiping"
+        : null;
+    return phase ? { phase, struck: false, late: 0 } : undefined;
+  };
   const todayFigures = days.find(
     (day) => day.start !== null && Date.parse(day.start) === today,
   );
@@ -106,20 +118,30 @@ export function SessionList({
         marginBottom: noMargin ? 0 : 18,
       }}
       rows={(arrived) =>
-        sessions.map((session, index) => (
-          <SessionRow
-            key={session.id}
-            session={session}
-            client={sessionClient(session, providers)}
-            first={index === 0}
-            selected={session.id === selectedId}
-            now={now}
-            theme={theme}
-            onSelect={() => onSelect(session.id)}
-            archive={archive}
-            arrived={arrived}
-          />
-        ))
+        sessions.map((session, index) => {
+          const key = rowKey(session);
+          const comes = leaving.comes(key);
+          return (
+            <MovingRow
+              key={session.id}
+              motion={ends(sessions) ? undefined : leaving.of(key)}
+              comes={comes}
+              onCame={() => leaving.came(key)}
+            >
+              <SessionRow
+                session={session}
+                client={sessionClient(session, providers)}
+                first={index === 0}
+                selected={session.id === selectedId}
+                now={now}
+                theme={theme}
+                onSelect={() => onSelect(session.id)}
+                archive={archive}
+                arrived={arrived && !comes}
+              />
+            </MovingRow>
+          );
+        })
       }
     />
   );
@@ -165,7 +187,7 @@ export function SessionList({
         <TodayCard day={todayFigures} theme={theme} onSelect={onSelect} />
       )}
       {arrangement === "active"
-        ? filtered.length > 0 && (
+        ? shown.length > 0 && (
             <div className={reveal}>
               <DayHeader
                 title={t("Last 24 hours")}
@@ -175,57 +197,59 @@ export function SessionList({
                 theme={theme}
                 chevron={null}
               />
-              {cards(filtered)}
+              {cards(shown)}
             </div>
           )
         : grouped.map((group) => {
             const open = (group.key === today) !== flipped.has(group.key);
             const money = sessionMoney(group.day);
             return (
-              <div key={group.key} className={reveal}>
-                <DayHeader
-                  title={titleForDay(group.key, today, language)}
-                  count={group.day.sessions}
-                  open={open}
-                  folded={[
-                    money.value !== null ? moneyText(money, language) : null,
-                    group.day.tokens > 0 ? compact(group.day.tokens) : "—",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  theme={theme}
-                  onToggle={() => onFlip(group.key)}
-                  chevron={
-                    <ChevronRight
-                      size={10}
-                      style={{
-                        transform: open ? "rotate(90deg)" : "rotate(0deg)",
-                        alignSelf: "center",
-                        flexShrink: 0,
-                        transition:
-                          "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
-                      }}
-                    />
-                  }
-                />
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateRows: open ? "1fr" : "0fr",
-                    opacity: open ? 1 : 0,
-                    marginBottom: open ? 18 : 0,
-                    transition:
-                      "grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, margin-bottom 220ms ease",
-                  }}
-                >
-                  <div style={{ overflow: "hidden", minHeight: 0 }}>
-                    {cards(group.sessions, true)}
+              <MovingRow key={group.key} motion={ends(group.sessions)}>
+                <div className={reveal}>
+                  <DayHeader
+                    title={titleForDay(group.key, today, language)}
+                    count={group.day.sessions}
+                    open={open}
+                    folded={[
+                      money.value !== null ? moneyText(money, language) : null,
+                      group.day.tokens > 0 ? compact(group.day.tokens) : "—",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    theme={theme}
+                    onToggle={() => onFlip(group.key)}
+                    chevron={
+                      <ChevronRight
+                        size={10}
+                        style={{
+                          transform: open ? "rotate(90deg)" : "rotate(0deg)",
+                          alignSelf: "center",
+                          flexShrink: 0,
+                          transition:
+                            "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
+                        }}
+                      />
+                    }
+                  />
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateRows: open ? "1fr" : "0fr",
+                      opacity: open ? 1 : 0,
+                      marginBottom: open ? 18 : 0,
+                      transition:
+                        "grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, margin-bottom 220ms ease",
+                    }}
+                  >
+                    <div style={{ overflow: "hidden", minHeight: 0 }}>
+                      {cards(group.sessions, true)}
+                    </div>
                   </div>
                 </div>
-              </div>
+              </MovingRow>
             );
           })}
-      {list.page && filtered.length === 0 && !list.error && (
+      {list.page && shown.length === 0 && !list.error && (
         <Card style={card(theme)} className={reveal}>
           <span style={{ color: theme.secondary, fontSize: 12 }}>
             {filtering

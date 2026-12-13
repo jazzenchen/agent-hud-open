@@ -1,6 +1,8 @@
 import { useState, type CSSProperties } from "react";
 import { Card } from "@agent-hud/ui/components/card";
 import { sessionClient } from "../lib/sessions";
+import type { Motion } from "@agent-hud/ui/lib/leaving";
+import { rowKey } from "../lib/listed-rows";
 import { sameSession, type SessionArchive } from "../lib/use-archive";
 import type { Session, SessionDetail, Snapshot } from "@agent-hud/protocol";
 import type { Measure } from "./TurnBarsChart";
@@ -22,6 +24,13 @@ const stack: CSSProperties = {
   flexDirection: "column",
   gap: 12,
 };
+
+/** The line through the open session's title stands while its archiving is
+ * awaited, and goes back if it failed. Once archived, the page says so. */
+const awaited = (motion?: Motion) =>
+  motion && ["drawing", "waiting", "undoing"].includes(motion.phase)
+    ? motion
+    : undefined;
 
 /** A session's page: its header and figures, its turns, where its tokens
  * went, its sub-agents and its conversation. A picked turn opens under the
@@ -108,6 +117,7 @@ export function InlineDetail({
           revealDisabled={Boolean(
             session.desktopProject && !session.desktopProject.openAvailable,
           )}
+          motion={awaited(archive?.leaving.of(rowKey(session)))}
           putAway={
             own && (
               <SessionPutAway

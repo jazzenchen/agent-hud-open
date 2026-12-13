@@ -90,6 +90,13 @@ export type SessionStanding = SessionCame &
 
 /** The sessions an agent's card proposes to archive. */
 export interface ArchiveProposal {
+  /** How far the sessions the person confirmed are, while the card shows it:
+   * those they chose, and which of them are archived. */
+  progress?: {
+    chosen: SessionKey[];
+    hereOnly: boolean;
+    archived: SessionKey[];
+  };
   /** The agent's reason, in its own words; empty when it gave none. */
   reason: string;
   sessions: (SessionKey & {

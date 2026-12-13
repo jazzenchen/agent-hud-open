@@ -48,7 +48,7 @@ export function RequestActions({
     }
   };
 
-  const disabled = !onDecision || pending;
+  const disabled = !onDecision || pending || Boolean(request.answered);
   const isQuestion = request.kind === "question";
   const isPlan = request.kind === "plan";
 

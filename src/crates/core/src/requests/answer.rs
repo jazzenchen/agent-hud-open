@@ -26,7 +26,7 @@ impl Requests {
     }
     pub fn answer(&self, id: &str, decision: &Value, now_ms: i64) -> Result<(), String> {
         self.expire(now_ms);
-        let (item, response) = {
+        let (sender, response) = {
             let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
             let index = state
                 .pending
@@ -42,19 +42,37 @@ impl Requests {
                     request.response(decision)?
                 }
                 Content::Native(view) => {
+                    if view["answered"] == true {
+                        return Err(tr!("This request is no longer waiting"));
+                    }
                     validate_native_decision(view, decision)?;
                     (decision.get("kind").and_then(Value::as_str) != Some("leave"))
                         .then(|| decision.clone())
                 }
             };
-            let item = state.pending.remove(index).expect("pending index exists");
-            if matches!(&item.content, Content::Native(_)) {
-                state.dismissed.insert(id.into());
-            }
             state.revision = state.revision.wrapping_add(1);
-            (item, response)
+            // A card that shows what comes of the answer (`stays`) is its
+            // adapter's to take away (`settle_native`); nothing answers it
+            // twice.
+            let shows = match &mut state.pending[index].content {
+                Content::Native(view) if view["stays"] == true && response.is_some() => {
+                    view["answered"] = Value::Bool(true);
+                    true
+                }
+                _ => false,
+            };
+            match shows {
+                true => (state.pending[index].sender.clone(), response),
+                false => {
+                    let item = state.pending.remove(index).expect("pending index exists");
+                    if matches!(&item.content, Content::Native(_)) {
+                        state.dismissed.insert(id.into());
+                    }
+                    (item.sender, response)
+                }
+            }
         };
-        let delivered = item.sender.send(response).is_ok();
+        let delivered = sender.send(response).is_ok();
         self.wake();
         if delivered {
             Ok(())

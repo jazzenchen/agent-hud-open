@@ -3,12 +3,17 @@ import { Archive, Check, LoaderCircle } from "lucide-react";
 import type { ArchiveProposal, RequestDecision } from "@agent-hud/protocol";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { listSeparator } from "@agent-hud/ui/format";
+import { Struck } from "@agent-hud/ui/components/moving-row";
+import type { Motion } from "@agent-hud/ui/lib/leaving";
 import { HUDArtwork } from "../HUDArtwork";
 import { besidesArchiving, goesAlong } from "../archive-along";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertFill, onAlertFill, permissionColors } from "../tokens";
 import { CardButton } from "./CardButton";
+
+/** A session that is archived: its line is drawn, and stands. */
+const STRUCK: Motion = { phase: "drawing", struck: true, late: 0 };
 
 /** Most the list grows to before it scrolls, in pixels. */
 const LIST_MAX_HEIGHT = 264;
@@ -46,8 +51,14 @@ export function PermissionArchiveCard({
   const t = useT();
   const { language } = useFormat();
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
-  const [hereOnly, setHereOnly] = useState(false);
-  const { reason } = proposal;
+  const [alone, setAlone] = useState(false);
+  const { reason, progress } = proposal;
+  // Once confirmed, here or on a phone, it shows what was chosen there.
+  const hereOnly = progress?.hereOnly ?? alone;
+  const has = (keys: { source: string; id: string }[], key: string) =>
+    keys.some((each) => keyOf(each) === key);
+  const keeps = (key: string) =>
+    progress ? has(progress.chosen, key) : !leftOut.has(key);
   // The clients that would archive theirs too, by name.
   const clients = [
     ...new Set(
@@ -59,7 +70,7 @@ export function PermissionArchiveCard({
   const sessions = hereOnly
     ? proposal.sessions.map((session) => ({ ...session, along: "no" as const }))
     : proposal.sessions;
-  const picked = sessions.filter((session) => !leftOut.has(keyOf(session)));
+  const picked = sessions.filter((session) => keeps(keyOf(session)));
 
   const ink = (alpha: number) =>
     light ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
@@ -178,7 +189,8 @@ export function PermissionArchiveCard({
             >
               {group.sessions.map((session) => {
                 const key = keyOf(session);
-                const chosen = !leftOut.has(key);
+                const chosen = keeps(key);
+                const archived = progress && has(progress.archived, key);
                 const folder = folderOf(session.cwd);
                 return (
                   <button
@@ -243,7 +255,12 @@ export function PermissionArchiveCard({
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {session.title || t("Untitled session")}
+                      <Struck
+                        motion={archived ? STRUCK : undefined}
+                        ink={ink(0.55)}
+                      >
+                        {session.title || t("Untitled session")}
+                      </Struck>
                     </span>
                     {(later(session) ?? folder) && (
                       <span
@@ -303,7 +320,7 @@ export function PermissionArchiveCard({
               role="radio"
               aria-checked={hereOnly === alone}
               disabled={disabled}
-              onClick={() => setHereOnly(alone)}
+              onClick={() => setAlone(alone)}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -368,7 +385,7 @@ export function PermissionArchiveCard({
             fontVariantNumeric: "tabular-nums",
           }}
         >
-          {pending ? (
+          {pending || progress ? (
             <LoaderCircle size={9} className="animate-spin" />
           ) : (
             <Archive size={9} strokeWidth={2.4} />

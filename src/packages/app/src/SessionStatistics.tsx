@@ -7,6 +7,7 @@ import {
 } from "react";
 import { systemTimeZone } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { listedRows } from "./lib/listed-rows";
 import { useArchive } from "./lib/use-archive";
 import { useSessionDetail, useSessions } from "./lib/use-sessions";
 import type {
@@ -93,6 +94,7 @@ export default function SessionStatistics({
     active,
     arrangement === "archived" ? query.trim() : "",
     action,
+    useMemo(() => listedRows(list.page), [list.page]),
   );
   const filtered = list.page?.items ?? [];
   const observed =
@@ -189,9 +191,7 @@ export default function SessionStatistics({
         archived={archive.list?.total ?? snapshot.archived?.total ?? 0}
         theme={theme}
         stickyTop={0}
-      >
-        <ArchiveNotice archive={archive} theme={theme} />
-      </SessionListControls>
+      />
       {arrangement === "archived" ? (
         <ArchivedList
           archive={archive}
@@ -225,6 +225,7 @@ export default function SessionStatistics({
           narrow={listRows > 0 && listRows < 500}
         />
       )}
+      <ArchiveNotice archive={archive} theme={theme} />
     </>
   );
   // The session, under a way back: to the parent session, or (where the

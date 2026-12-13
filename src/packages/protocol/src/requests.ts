@@ -64,6 +64,8 @@ export interface Approval {
   /** Sessions the agent proposes to archive; the same card is a question
    * with two answers where no list is drawn. */
   archive?: ArchiveProposal;
+  /** From Core: it was answered, and shows what comes of that. */
+  answered?: boolean;
   plan?: string | null;
   answersQuestion?: boolean;
   /** From Core: why a question can be answered only in the client's own

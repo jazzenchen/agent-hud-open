@@ -264,6 +264,12 @@ until its own list or the session's log says the same, for at most five minutes.
   | Claude desktop app | Agent HUD's plugin in another session open there (`docs/agent-messages.md`, Claude Code). Only for the sessions the app lists |
 
   Every other agent, Claude Code's command line among them, has no way in. No agent's own files are written.
+- **What the list shows meanwhile** (`packages/ui/src/lib/leaving.ts`, with its look in `global.css`; Web Remote has the
+  same file). The title is struck through at the click and the line breathes while the entry has not answered. Archived,
+  the row is wiped and its height closes; one its agent is still to take, or would not, says why for a second first; one
+  that failed stands again as it was. No timer stands in for an answer: the times there only let a step already begun be
+  seen to its end. A row keeps its place and its step whatever list is read meanwhile, and one that left does not come
+  back with a list read before. A restored session is wiped from the archive and written into the list.
 - **What the Claude app does besides.** It stops the session's process, deletes a worktree made for the session unless
   something uncommitted is in it, and archives the side sessions that have finished or share that worktree. The menu and
   the card say so before the click, where there is something to say (`takes`): a worktree the app has on record, in the

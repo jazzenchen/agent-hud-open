@@ -2,9 +2,11 @@ import { Button } from "@agent-hud/ui/components/button";
 import { Card } from "@agent-hud/ui/components/card";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { Snapshot } from "@agent-hud/protocol";
+import { MovingRow } from "@agent-hud/ui/components/moving-row";
 import { dateFormat, type Language } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { sessionClient } from "../lib/sessions";
+import { rowKey } from "../lib/listed-rows";
 import type { SessionArchive } from "../lib/use-archive";
 import { useInClient } from "./archive-words";
 import { ArchivingAgents } from "./ArchivingAgents";
@@ -60,7 +62,8 @@ export function ArchivedList({
     ) : (
       <RowsPlaceholder count={3} theme={theme} />
     );
-  const { sessions, total } = archive.list;
+  const { total } = archive.list;
+  const sessions = archive.archivedRows ?? archive.list.sessions;
   const agents = <ArchivingAgents agents={archive.list.agents} theme={theme} />;
   if (sessions.length === 0)
     return (
@@ -82,79 +85,83 @@ export function ArchivedList({
         {sessions.map((session, index) => {
           const restoring = archive.isRestoring(session);
           const selected = session.id === selectedId;
+          const key = rowKey(session);
           return (
-            <div
-              key={`${session.source}/${session.id}`}
-              style={{
-                ...row,
-                gap: 12,
-                padding: "10px 14px 9px",
-                borderTop: index === 0 ? 0 : `1px solid ${theme.divider}`,
-                background: selected ? theme.pick : "transparent",
-                transition: "background-color 140ms ease",
-              }}
-            >
-              <button
-                type="button"
-                aria-current={selected || undefined}
-                onClick={() => onSelect(session.id)}
+            <MovingRow key={key} motion={archive.restoring.of(key)}>
+              <div
                 style={{
-                  ...plain,
-                  flex: 1,
-                  minWidth: 0,
-                  display: "grid",
-                  gap: 4,
+                  ...row,
+                  gap: 12,
+                  padding: "10px 14px 9px",
+                  borderTop: index === 0 ? 0 : `1px solid ${theme.divider}`,
+                  background: selected ? theme.pick : "transparent",
+                  transition: "background-color 140ms ease",
                 }}
               >
-                <span style={{ ...row, gap: 6, minWidth: 0 }}>
-                  <HUDLogo
-                    source={session.source}
-                    size={13}
-                    light={theme.light}
-                  />
-                  <strong style={{ ...clipped, fontSize: 13, fontWeight: 600 }}>
-                    {session.title || t("Untitled session")}
-                  </strong>
-                </span>
-                <span
-                  style={{ ...clipped, color: theme.secondary, fontSize: 11 }}
-                  title={session.cwd ?? undefined}
-                >
-                  {[
-                    session.project && projectName(session.project, language),
-                    sessionClient(session, providers),
-                    session.archivedAt &&
-                      t("Archived {{time}}", {
-                        time: archivedTime(session.archivedAt, language),
-                      }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <span
-                  style={{ ...clipped, color: theme.secondary, fontSize: 11 }}
-                >
-                  {inClient(session)}
-                </span>
-              </button>
-              {session.restores && (
                 <button
                   type="button"
-                  disabled={restoring}
-                  onClick={() => void archive.restore(session)}
+                  aria-current={selected || undefined}
+                  onClick={() => onSelect(session.id)}
                   style={{
                     ...plain,
-                    color: theme.action,
-                    fontSize: 12,
-                    flexShrink: 0,
-                    opacity: restoring ? 0.5 : 1,
-                    cursor: restoring ? "default" : "pointer",
+                    flex: 1,
+                    minWidth: 0,
+                    display: "grid",
+                    gap: 4,
                   }}
                 >
-                  {t("Restore [session]")}
+                  <span style={{ ...row, gap: 6, minWidth: 0 }}>
+                    <HUDLogo
+                      source={session.source}
+                      size={13}
+                      light={theme.light}
+                    />
+                    <strong
+                      style={{ ...clipped, fontSize: 13, fontWeight: 600 }}
+                    >
+                      {session.title || t("Untitled session")}
+                    </strong>
+                  </span>
+                  <span
+                    style={{ ...clipped, color: theme.secondary, fontSize: 11 }}
+                    title={session.cwd ?? undefined}
+                  >
+                    {[
+                      session.project && projectName(session.project, language),
+                      sessionClient(session, providers),
+                      session.archivedAt &&
+                        t("Archived {{time}}", {
+                          time: archivedTime(session.archivedAt, language),
+                        }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span
+                    style={{ ...clipped, color: theme.secondary, fontSize: 11 }}
+                  >
+                    {inClient(session)}
+                  </span>
                 </button>
-              )}
-            </div>
+                {session.restores && (
+                  <button
+                    type="button"
+                    disabled={restoring}
+                    className={restoring ? "breathes" : undefined}
+                    onClick={() => void archive.restore(session)}
+                    style={{
+                      ...plain,
+                      color: theme.action,
+                      fontSize: 12,
+                      flexShrink: 0,
+                      cursor: restoring ? "default" : "pointer",
+                    }}
+                  >
+                    {t("Restore [session]")}
+                  </button>
+                )}
+              </div>
+            </MovingRow>
           );
         })}
       </Card>

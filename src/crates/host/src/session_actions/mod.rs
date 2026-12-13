@@ -102,7 +102,7 @@ impl SessionActions {
         match action {
             "archive" => {
                 let here_only = params["hereOnly"] == true;
-                self.put_away(sessions, None, here_only)?;
+                self.put_away(sessions, None, here_only, &|_| {})?;
                 self.standing(sessions, None)
             }
             "restore" => {
@@ -157,11 +157,13 @@ impl SessionActions {
 
     /// Archives `sessions` here, then in their agents unless `here_only`.
     /// `asking`: the session whose agent asked for it, if it is among them.
+    /// `came` hears of them as each one's agent has answered.
     fn put_away(
         &self,
         sessions: &[Value],
         asking: Option<(&str, &str)>,
         here_only: bool,
+        came: &dyn Fn(&[Value]),
     ) -> Result<(), String> {
         let rows = sessions
             .iter()
@@ -174,9 +176,10 @@ impl SessionActions {
         let asked = json!({"sessions":rows,"hereOnly":here_only});
         self.core("archive_sessions", asked)?;
         if !here_only {
-            self.ask_owed();
+            self.ask_owed(came);
             return Ok(());
         }
+        came(sessions);
         // Their agents are not asked, but what Agent HUD runs of them ends.
         // One in the middle of a turn is listed again once that ends.
         let _one = self.asking.lock().unwrap_or_else(PoisonError::into_inner);
@@ -204,7 +207,7 @@ impl SessionActions {
             self.core("restore_sessions", json!({"sessions":here}))?;
         }
         let asked = rows.iter().filter(there).map(|row| row["asked"].clone());
-        let answers = self.ask_agents(&asked.collect::<Vec<_>>(), false);
+        let answers = self.ask_agents(&asked.collect::<Vec<_>>(), false, &|_| {});
         if !answers.is_empty() {
             self.core("archive_told", json!({"sessions":answers}))?;
         }
@@ -321,11 +324,12 @@ impl SessionActions {
 
     /// Asks the agents to archive what they are still to, and keeps what came
     /// of it. When the next one is to be asked again, if any.
-    fn ask_owed(&self) -> Option<Duration> {
+    fn ask_owed(&self, came: &dyn Fn(&[Value])) -> Option<Duration> {
         let _one = self.asking.lock().unwrap_or_else(PoisonError::into_inner);
         let owed = || self.core("archive_untold", json!({})).ok();
         let due = owed()?;
-        let answers = self.ask_agents(due["sessions"].as_array().map_or(&[], Vec::as_slice), true);
+        let sessions = due["sessions"].as_array().map_or(&[][..], Vec::as_slice);
+        let answers = self.ask_agents(sessions, true, came);
         let later = match answers.is_empty() {
             true => due,
             false => {
@@ -339,8 +343,14 @@ impl SessionActions {
 
     /// Asks the agents of `sessions` to archive them, or to restore them:
     /// what came of each, with the session. Those of one agent go together:
-    /// Codex is started once for all.
-    fn ask_agents(&self, sessions: &[Value], archived: bool) -> Vec<Value> {
+    /// Codex is started once for all. `came` hears each agent's answers as
+    /// they are there.
+    fn ask_agents(
+        &self,
+        sessions: &[Value],
+        archived: bool,
+        came: &dyn Fn(&[Value]),
+    ) -> Vec<Value> {
         let mut groups = BTreeMap::<&str, Vec<SessionRef>>::new();
         for session in sessions {
             let source = session["source"].as_str().unwrap_or_default();
@@ -348,18 +358,20 @@ impl SessionActions {
         }
         let mut answers = Vec::new();
         for (source, sessions) in groups {
-            let came = match Provider::parse(source).filter(|_| !self.demo) {
+            let first = answers.len();
+            let said = match Provider::parse(source).filter(|_| !self.demo) {
                 Some(provider) if archived => self.drivers.archive(provider, &sessions),
                 Some(provider) => self.drivers.restore(provider, &sessions),
                 None => vec![Came::Unsupported; sessions.len()],
             };
-            for (session, came) in sessions.iter().zip(came) {
-                let mut answer = json!(came);
+            for (session, said) in sessions.iter().zip(said) {
+                let mut answer = json!(said);
                 answer["source"] = json!(source);
                 answer["id"] = json!(session.id);
                 answer["archived"] = json!(archived);
                 answers.push(answer);
             }
+            came(&answers[first..]);
         }
         answers
     }
@@ -411,6 +423,6 @@ fn ask_when_woken(owner: &Weak<SessionActions>, woken: &mpsc::Receiver<()>) {
         let Some(actions) = owner.upgrade() else {
             return;
         };
-        later = actions.ask_owed();
+        later = actions.ask_owed(&|_| {});
     }
 }

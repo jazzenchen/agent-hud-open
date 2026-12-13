@@ -735,6 +735,111 @@ html:is(
     transform: none;
   }
 }
+/* A row that leaves a list or comes into one, by its step (lib/leaving.ts,
+   which sets the lengths). Its title is struck through and the line breathes
+   while the answer is awaited; then the row is wiped along it and its height
+   closes. Web Remote's index.css draws the same. */
+@property --struck {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+[data-struck] {
+  color: var(--struck-ink);
+  transition: color var(--draw);
+  background: linear-gradient(
+      color-mix(in srgb, currentColor calc(var(--struck) * 100%), transparent) 0
+        0
+    )
+    no-repeat 0 54% / 100% max(1px, 0.08em);
+}
+[data-struck="drawing"] {
+  animation: strike var(--draw) ease-out var(--late) backwards;
+}
+[data-struck="waiting"] {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+[data-struck="undoing"] {
+  color: inherit;
+  animation: strike var(--draw) ease-in reverse forwards;
+}
+@keyframes strike {
+  from {
+    background-size: 0 max(1px, 0.08em);
+  }
+}
+@keyframes breathe {
+  50% {
+    --struck: 0.35;
+  }
+}
+.breathes {
+  animation: breathes 1.4s ease-in-out infinite;
+}
+@keyframes breathes {
+  50% {
+    opacity: 0.35;
+  }
+}
+.moving {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+.moving > * {
+  min-height: 0;
+  mask: linear-gradient(90deg, transparent 47%, #000 53%) no-repeat 0 0 / 220%
+    100%;
+  mask-image: none;
+}
+.moving[data-motion="wiping"] {
+  pointer-events: none;
+}
+.moving[data-motion="wiping"] > * {
+  mask-image: linear-gradient(90deg, transparent 47%, #000 53%);
+  animation: wipe var(--wipe) ease-in-out forwards;
+}
+.moving[data-motion="closing"] {
+  animation: close var(--close) ease-in-out forwards;
+}
+.moving[data-motion="closing"] > * {
+  overflow: hidden;
+  visibility: hidden;
+}
+.moving[data-appears] {
+  animation: close var(--close) ease-in-out reverse backwards;
+}
+.moving[data-appears] > * {
+  mask-image: linear-gradient(90deg, #000 47%, transparent 53%);
+  animation: wipe var(--wipe) ease-in-out var(--close) both;
+}
+@keyframes wipe {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@keyframes close {
+  to {
+    grid-template-rows: 0fr;
+  }
+}
+/* Without motion: struck at once, and the row fades. */
+@media (prefers-reduced-motion: reduce) {
+  [data-struck],
+  .breathes,
+  .moving,
+  .moving > * {
+    animation: none !important;
+    mask-image: none !important;
+  }
+  .moving[data-motion="wiping"] > * {
+    opacity: 0;
+    transition: opacity 200ms !important;
+  }
+}
 /* A loading heatmap's dots: a wave rippling across them. */
 .stats-dot {
   animation: stats-wave 1.6s ease-in-out infinite;

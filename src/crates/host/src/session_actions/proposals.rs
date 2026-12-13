@@ -6,6 +6,9 @@
 //! its sessions too, the person chooses once for the whole card whether it
 //! does.
 //!
+//! Once confirmed the card stays while the agents answer, with a line
+//! through each session that is archived (`progress`), and then goes.
+//!
 //! The call answers once the person does, or after `WAIT` says they still
 //! have it; the same call again then waits on the same card. What a person
 //! declined or left out is not asked of them again for `DECLINED`.
@@ -30,6 +33,9 @@ const MOST: usize = 200;
 const WAIT: Duration = Duration::from_secs(25);
 /// How long what the person declined is answered as it was, with no new card.
 const DECLINED: Duration = Duration::from_secs(600);
+/// How long the card stands once its last session is struck through: the
+/// line takes a moment to draw (the windows' `lib/leaving`).
+const SEEN: Duration = Duration::from_millis(700);
 /// How much of a reason a card shows.
 const REASON: usize = 500;
 /// How many sessions of each kind the question names, for a phone: it reads
@@ -143,27 +149,39 @@ impl SessionActions {
         let card = card((&asked.0, &asked.1), &rows, reason, now);
         let ticket = self
             .requests
-            .register_native(id, card, now)
+            .register_native(id.clone(), card.clone(), now)
             .ok_or("The card could not be shown")?;
         let (actions, asked) = (Arc::clone(self), asked.clone());
         std::thread::Builder::new()
             .name("agenthud-archive-card".into())
             .spawn(move || {
                 let decision = ticket.response.recv().ok().flatten();
-                let (answer, declined) = actions.decided(&asked, &rows, decision.as_ref());
+                let show = |progress: Value| {
+                    let mut card = card.clone();
+                    card["answered"] = json!(true);
+                    card["archive"]["progress"] = progress;
+                    actions.requests.refresh_native(&id, card);
+                };
+                let (answer, declined) = actions.decided(&asked, &rows, decision.as_ref(), &show);
+                let archived = answer["state"] == "archived";
                 actions.proposals.answer(&asked, answer, declined);
+                if archived {
+                    std::thread::sleep(SEEN);
+                }
+                actions.requests.settle_native(&id);
             })
             .map(drop)
             .map_err(|error| error.to_string())
     }
 
     /// Does what the person decided: what the agent hears of it, and the
-    /// sessions they did not want archived.
+    /// sessions they did not want archived. `show` hears how far it is.
     fn decided(
         &self,
         asked: &Asked,
         rows: &[Value],
         decision: Option<&Value>,
+        show: &dyn Fn(Value),
     ) -> (Value, BTreeSet<(String, String)>) {
         let (chosen, here_only) = match chosen(rows, decision) {
             Choice::Archive(chosen, here_only) => (chosen, here_only),
@@ -173,8 +191,15 @@ impl SessionActions {
         };
         let left = rows.iter().filter(|row| !chosen.contains(row));
         let left = left.cloned().collect::<Vec<_>>();
+        let progress = Progress::new(&chosen, here_only);
+        show(progress.shown());
+        let came = |answers: &[Value]| {
+            if progress.came(answers) {
+                show(progress.shown());
+            }
+        };
         let standing = self
-            .put_away(&chosen, Some((&asked.0, &asked.1)), here_only)
+            .put_away(&chosen, Some((&asked.0, &asked.1)), here_only, &came)
             .and_then(|()| self.standing(&chosen, None));
         let answer = match standing {
             Ok(rows) => {
@@ -185,6 +210,46 @@ impl SessionActions {
         };
         (answer, keys(&left))
     }
+}
+
+/// How far the sessions the person confirmed are, for the card: which those
+/// are (`chosen`), whether in Agent HUD alone (`hereOnly`), and which are done
+/// with (`archived`). One whose agent has no way in is so at once.
+struct Progress {
+    chosen: Vec<Value>,
+    here_only: bool,
+    archived: Mutex<BTreeSet<(String, String)>>,
+}
+
+impl Progress {
+    fn new(chosen: &[Value], here_only: bool) -> Self {
+        let here = chosen.iter().filter(|row| here_only || !goes_along(row));
+        let here = here.cloned().collect::<Vec<_>>();
+        Self {
+            chosen: chosen.iter().map(named).collect(),
+            here_only,
+            archived: Mutex::new(keys(&here)),
+        }
+    }
+    /// Whether `answers` say something new of them: others may be asked
+    /// about at the same time.
+    fn came(&self, answers: &[Value]) -> bool {
+        let mut archived = self.archived.lock().unwrap_or_else(PoisonError::into_inner);
+        let before = archived.len();
+        archived.extend(keys(answers).intersection(&keys(&self.chosen)).cloned());
+        archived.len() != before
+    }
+    fn shown(&self) -> Value {
+        let archived = self.archived.lock().unwrap_or_else(PoisonError::into_inner);
+        let archived = archived
+            .iter()
+            .map(|(source, id)| json!({"source":source,"id":id}));
+        json!({"chosen":self.chosen,"hereOnly":self.here_only,"archived":archived.collect::<Vec<_>>()})
+    }
+}
+
+fn named(row: &Value) -> Value {
+    json!({"source":row["source"],"id":row["id"]})
 }
 
 /// Archived sessions as the agent hears of them: what each one's own client
@@ -438,6 +503,7 @@ fn card((client, session): (&str, &str), rows: &[Value], reason: &str, now: i64)
         "cwd": null,
         "createdAt": chrono::DateTime::from_timestamp_millis(now).map(|at| at.to_rfc3339()),
         "allowsAlways": false,
+        "stays": true,
         "archive": {"reason":reason,"sessions":rows},
         "questions": [{
             "id": null,
@@ -530,6 +596,36 @@ mod tests {
         let picked =
             json!({"kind":"archive","sessions":[{"source":"codex","id":"c"}],"hereOnly":true});
         assert_eq!(alone(picked), Some((1, true)));
+    }
+
+    /// The card strikes each session through as its own agent has answered;
+    /// what else is asked about at the same time is none of its business.
+    #[test]
+    fn the_card_shows_each_session_as_its_agent_answers() {
+        let row = |source: &str, id: &str, along: &str| json!({"source":source,"id":id,"title":id,"along":along});
+        let chosen = [
+            row("codex", "a", "yes"),
+            row("claude", "b", "whenRunning"),
+            row("cursor", "c", "no"),
+        ];
+        let progress = Progress::new(&chosen, false);
+        let archived = || {
+            let shown = progress.shown();
+            let rows = shown["archived"].as_array().unwrap().iter();
+            rows.map(|one| one["id"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(progress.shown()["chosen"].as_array().unwrap().len(), 3);
+        assert_eq!(archived(), ["c"], "its agent is not asked");
+        assert!(!progress.came(&[row("codex", "another", "yes")]));
+        assert!(progress.came(&[row("codex", "a", "yes")]));
+        assert_eq!(archived(), ["a", "c"]);
+        assert!(progress.came(&[row("claude", "b", "yes")]));
+        assert!(!progress.came(&[row("claude", "b", "yes")]), "once");
+        assert_eq!(archived(), ["b", "a", "c"]);
+        let alone = Progress::new(&chosen, true).shown();
+        assert_eq!(alone["archived"].as_array().unwrap().len(), 3);
+        assert_eq!(alone["hereOnly"], true);
     }
 
     #[test]
