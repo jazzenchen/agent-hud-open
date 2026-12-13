@@ -107,17 +107,22 @@ export function HUDExpandedSurface({
     detached &&
     !content.request &&
     !content.event;
-  const prewarming =
-    !dragging && !cardVisible && hoverPhase === "opening" && !willSimplePeek;
-  const renderContent = cardVisible || prewarming;
-  // Track whether this mounted card was ever revealed so a pre-warmed card that
-  // aborts during the hover delay unmounts at 0 ms without expanding into clicks.
+  // Whether the mounted card was revealed, until it has left: one only
+  // pre-warmed leaves at once, and one still closing is not pre-warmed again,
+  // which would hide it mid-way.
   const wasShownRef = useRef(false);
   if (cardVisible) wasShownRef.current = true;
   const wasShown = wasShownRef.current;
-  useEffect(() => {
-    if (!renderContent) wasShownRef.current = false;
-  }, [renderContent]);
+  const hasLeft = () => {
+    wasShownRef.current = false;
+  };
+  const prewarming =
+    !dragging &&
+    !cardVisible &&
+    !wasShown &&
+    hoverPhase === "opening" &&
+    !willSimplePeek;
+  const renderContent = cardVisible || prewarming;
 
   // A card beside a Simple dock is cut where the dock is, so the two never darken each other (Open
   // IslandRootView.outsidePanel); the full panel open round it is one piece with it (HUDMarkStrip).
@@ -214,6 +219,7 @@ export function HUDExpandedSurface({
       <AnimatePresence
         initial={false}
         custom={{ moving: dragging, shown: wasShown }}
+        onExitComplete={hasLeft}
       >
         {(config.mode === "notch" || renderContent) && (
           <motion.div
@@ -309,7 +315,7 @@ export function HUDExpandedSurface({
                 />
               </svg>
             )}
-            <AnimatePresence initial={false}>
+            <AnimatePresence initial={false} onExitComplete={hasLeft}>
               {renderContent && (
                 <motion.div
                   key="surface-content"
