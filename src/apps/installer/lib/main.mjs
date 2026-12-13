@@ -23,6 +23,9 @@ export async function main(argv) {
     );
   }
   const releases = await fetchReleases({ version: options.release });
+  if (options.release && !releases.length) {
+    throw new Error(`There is no release ${options.release}`);
+  }
   const release = chooseRelease(releases, target, options.release);
   if (!release) {
     throw new Error(

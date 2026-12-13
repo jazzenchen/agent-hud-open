@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { main } from "../lib/main.mjs";
 import { parseOptions } from "../lib/options.mjs";
 import {
   assetPattern,
@@ -181,4 +182,16 @@ test("a missing release returns no candidates, while a forbidden lookup still fa
     fetchReleases({ token: "", version: "99.0.0" }),
     /limiting requests/,
   );
+});
+
+test("says a missing release does not exist, not that it lacks a build", async (t) => {
+  if (!currentTarget()) return t.skip("no build for this system");
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 404 }),
+  );
+  await assert.rejects(main(["--release", "99.0.0"]), {
+    message: "There is no release 99.0.0",
+  });
 });
