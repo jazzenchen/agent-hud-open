@@ -90,6 +90,7 @@ export function useArchiveChoice() {
 /** Where a session is archived: in its own client, or why in Agent HUD alone. */
 export function useInClient() {
   const t = useT();
+  const { cannot } = archiveWays(t);
   return (
     session: Pick<
       ArchivedSession,
@@ -150,7 +151,8 @@ export function useInClient() {
           default:
             return t(
               "{{client}} didn't archive it: {{reason}} · Agent HUD only",
-              { client, reason: said },
+              // Its driver's code for it, or its own words.
+              { client, reason: cannot(said, client) ?? said },
             );
         }
       case "no":

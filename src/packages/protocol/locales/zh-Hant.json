@@ -1937,6 +1937,7 @@
   "{{client}} can't be asked from here": "{{client}} can't be asked from here",
   "Still opens with {{command}}": "Still opens with {{command}}",
   "{{client}}'s own list stays as it is": "{{client}}'s own list stays as it is",
+  "{{client}}: {{line}}": "{{client}}：{{line}}",
   "Their own lists stay as they are": "Their own lists stay as they are",
   "Archived there once another session is open in {{client}}": "Archived there once another session is open in {{client}}",
   "No other session is open in {{client}}, archived there later": "No other session is open in {{client}}, archived there later",

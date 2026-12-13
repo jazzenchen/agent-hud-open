@@ -1937,6 +1937,7 @@
   "{{client}} can't be asked from here": "从这里没法让 {{client}} 归档",
   "Still opens with {{command}}": "仍可用 {{command}} 打开",
   "{{client}}'s own list stays as it is": "{{client}} 的列表不变",
+  "{{client}}: {{line}}": "{{client}}：{{line}}",
   "Their own lists stay as they are": "它们各自的列表不变",
   "Archived there once another session is open in {{client}}": "{{client}} 里有别的会话打开后归档",
   "No other session is open in {{client}}, archived there later": "{{client}} 里没有打开别的会话，稍后归档",

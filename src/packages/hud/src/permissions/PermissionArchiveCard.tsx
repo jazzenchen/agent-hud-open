@@ -7,7 +7,7 @@ import { Struck } from "@agent-hud/ui/components/moving-row";
 import type { Motion } from "@agent-hud/ui/lib/leaving";
 import { HUDArtwork } from "../HUDArtwork";
 import { besidesArchiving, goesAlong } from "../archive-along";
-import { archiveWays, ofEach } from "../archive-ways";
+import { archiveWays } from "../archive-ways";
 import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertFill, onAlertFill, permissionColors } from "../tokens";
@@ -70,7 +70,7 @@ export function PermissionArchiveCard({
           along: "no" as const,
         }))
       : proposal.sessions;
-  const { lines, stayEach } = archiveWays(t);
+  const { lines, stayEach, ofEach } = archiveWays(t);
   const going = proposal.sessions.filter(({ along }) => goesAlong(along));
   const staying = proposal.sessions.filter(({ along }) => !goesAlong(along));
   const picked = sessions.filter((session) => keeps(keyOf(session)));

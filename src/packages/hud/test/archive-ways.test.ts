@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ArchiveWays } from "@agent-hud/protocol";
 import { addCatalog, translator } from "@agent-hud/ui/format";
-import { archiveWays, ofEach } from "../src/archive-ways.ts";
+import { archiveWays } from "../src/archive-ways.ts";
 
 const locales = join(import.meta.dirname, "../../protocol/locales");
 addCatalog(
@@ -56,6 +56,15 @@ test("every way in and every reason has a line of its own", () => {
   }
 });
 
+test("a code is told from an agent's own words", () => {
+  const { cannot } = archiveWays(translator("en"));
+  assert.equal(
+    cannot("needsUpdate", "Qwen Code"),
+    "Update Qwen Code first, this version can't",
+  );
+  assert.equal(cannot("Session x not found.", "Codex"), null);
+});
+
 test("what it waits for comes before what its client then does", () => {
   const { lines } = archiveWays(translator("zh-Hans"));
   assert.deepEqual(
@@ -72,7 +81,7 @@ test("what it waits for comes before what its client then does", () => {
 });
 
 test("a card says it of each client once, and what stays", () => {
-  const { lines, stayEach } = archiveWays(translator("en"));
+  const { lines, stayEach, ofEach } = archiveWays(translator("en"));
   const codex = session({
     wayIn: "codexServer",
     archiver: "Codex",

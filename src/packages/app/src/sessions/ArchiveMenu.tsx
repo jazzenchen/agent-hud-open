@@ -38,7 +38,7 @@ export function ArchiveMenu({
       <DropdownMenuTrigger asChild onPointerEnter={look} onFocus={look}>
         {children}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" collisionPadding={8} className="w-72">
         <Way
           way={there}
           icon={<HUDLogo source={session.source} size={14} light={light} />}

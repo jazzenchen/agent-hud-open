@@ -85,6 +85,10 @@ fn why_not(row: &Value) -> String {
     }
 }
 
+fn named(client: &str, line: &str) -> String {
+    tr!("{{client}}: {{line}}", client = client, line = line)
+}
+
 /// What stays as it was once the session is archived in Agent HUD alone.
 pub(super) fn stays(row: &Value) -> String {
     let client = row["clientName"].as_str().unwrap_or_default();
@@ -118,7 +122,7 @@ pub(super) fn stay_each(rows: &[Value]) -> Vec<String> {
     };
     let opened = opened.into_iter().map(|row| {
         let client = row["clientName"].as_str().unwrap_or_default();
-        format!("{client}: {}", stays(row))
+        named(client, &stays(row))
     });
     lists.into_iter().chain(opened).collect()
 }
@@ -144,7 +148,7 @@ pub(super) fn of_each(rows: &[&Value], words: impl Fn(&Value) -> Vec<String>) ->
     let line = |(client, words): (String, Vec<String>)| match several {
         // One that names its client needs no name before it.
         true if words[0].contains(&client) => words.join(" "),
-        true => format!("{client}: {}", words.join(" ")),
+        true => named(&client, &words.join(" ")),
         false => words.join("\n"),
     };
     said.into_iter().map(line).collect()

@@ -44,11 +44,10 @@ export function archiveWays(t: Translate) {
           : t("{{client}} archives it, and no longer lists it", { client });
     }
   };
-  const whyNot = ({ along, cannot, clientName, archiver }: ArchiveWays) => {
-    const client = clientName ?? archiver;
-    if (along === "needsPlugin")
-      return t("{{client}} needs Agent HUD's plugin first", { client });
-    switch (cannot) {
+  /** Why an agent does not archive a session, by its code (`Cannot`); null
+   * for one nobody here knows. */
+  const cannot = (code: string | null | undefined, client: string) => {
+    switch (code) {
       case "noArchive":
         return t("This command line has no archive");
       case "appOnly":
@@ -70,8 +69,17 @@ export function archiveWays(t: Translate) {
           client,
         });
       default:
-        return t("{{client}} can't be asked from here", { client });
+        return null;
     }
+  };
+  const whyNot = (ways: ArchiveWays) => {
+    const client = ways.clientName ?? ways.archiver;
+    if (ways.along === "needsPlugin")
+      return t("{{client}} needs Agent HUD's plugin first", { client });
+    return (
+      cannot(ways.cannot, client) ??
+      t("{{client}} can't be asked from here", { client })
+    );
   };
   /** What its client does, or what that waits for; or why it does not. */
   const lines = (ways: ArchiveWays): string[] => {
@@ -91,6 +99,29 @@ export function archiveWays(t: Translate) {
       : t("{{client}}'s own list stays as it is", {
           client: clientName ?? "",
         });
+  const of = (client: string, line: string) =>
+    t("{{client}}: {{line}}", { client, line });
+  /** `words` of each client once, each named where the sessions are of
+   * several. */
+  const ofEach = <S extends ArchiveWays>(
+    sessions: S[],
+    words: (session: S) => string[],
+  ): string[] => {
+    const said = new Map<string, { client: string; lines: string[] }>();
+    for (const session of sessions) {
+      const client = goesAlong(session.along)
+        ? session.archiver
+        : (session.clientName ?? session.archiver);
+      const lines = words(session);
+      said.set(`${client}\n${lines.join("\n")}`, { client, lines });
+    }
+    const all = [...said.values()];
+    if (all.length < 2) return all.flatMap(({ lines }) => lines);
+    return all.map(({ client, lines }) =>
+      // One that names its client needs no name before it.
+      lines[0].includes(client) ? lines.join(" ") : of(client, lines.join(" ")),
+    );
+  };
   /** The same for several sessions: one line for all the lists, and how the
    * sessions of a client are opened that has a command for it. */
   const stayEach = (sessions: ArchiveWays[]): string[] => {
@@ -104,30 +135,8 @@ export function archiveWays(t: Translate) {
       ...(lists.length > 1
         ? [t("Their own lists stay as they are")]
         : lists.map(([, one]) => stays(one))),
-      ...opened.map(([client, one]) => `${client}: ${stays(one)}`),
+      ...opened.map(([client, one]) => of(client, stays(one))),
     ];
   };
-  return { lines, stays, stayEach };
-}
-
-/** `words` of each client once, each named where the sessions are of
- * several. */
-export function ofEach<S extends ArchiveWays>(
-  sessions: S[],
-  words: (session: S) => string[],
-): string[] {
-  const said = new Map<string, { client: string; lines: string[] }>();
-  for (const session of sessions) {
-    const client = goesAlong(session.along)
-      ? session.archiver
-      : (session.clientName ?? session.archiver);
-    const lines = words(session);
-    said.set(`${client}\n${lines.join("\n")}`, { client, lines });
-  }
-  if (said.size < 2) return [...said.values()].flatMap(({ lines }) => lines);
-  return [...said.values()].map(({ client, lines }) =>
-    lines[0].includes(client)
-      ? lines.join(" ")
-      : `${client}: ${lines.join(" ")}`,
-  );
+  return { lines, stays, stayEach, ofEach, cannot };
 }

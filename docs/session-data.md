@@ -251,10 +251,12 @@ until its own list or the session's log says the same, for at most five minutes.
   ([Acting on a session](agent-contract.md#acting-on-a-session)), with the application's lock let go. Only a person
   starts one, by a click or by confirming an agent's card. An agent that cannot do it now is asked again after a minute,
   and after two and then four where it has the session in use.
-- **The person chooses** where its agent has a way in: there too, or in Agent HUD alone (`hereOnly`), by a small menu at
-  the button, and once for the whole batch on an agent's card. A session archived here alone is never passed on (`no`),
-  and what Agent HUD runs of it is handed back all the same. Where its agent has no way in there is nothing to choose: a
-  click archives it here, and the button says so. The ways:
+- **The person chooses**, every time: a click on Archive opens the two ways, the session's client too, or Agent HUD alone
+  (`hereOnly`), and archives nothing by itself. On an agent's card they choose once for the whole batch. Each way says
+  what it does: who archives the session and where it is then found, what that waits for, what goes with it; and of the
+  second, what stays as it is. Where its client cannot, that way stays in sight, not to be chosen, and says why. A
+  session archived here alone is never passed on (`no`), and what Agent HUD runs of it is handed back all the same.
+  The ways in:
 
   | Agent | Through |
   | --- | --- |
@@ -295,5 +297,9 @@ until its own list or the session's log says the same, for at most five minutes.
 - **What is said beforehand** is the driver's own answer (`Along`), so no window keeps a list of its own: `yes`,
   `whenRunning`, `whenFree` (that client has this session in use), `needsPlugin` or `no`. `waitsFor` beside it says for
   what, where known: another `session` open in that client (the Claude app), or the program that has this one open
-  (`codexApp`, `codexCli`). A client joins those asked only
+  (`codexApp`, `codexCli`). `wayIn` names the way the agent is asked and `cannot` why it is not, both as codes of the
+  driver's, so two clients of one agent may differ; `clientName` is the session's own client and `reopens` the command that
+  opens it there again. The words are in one table per surface: `packages/hud/src/archive-ways.ts` for the Mac's windows
+  and the card, `session_actions/ways.rs` for a phone's answers, `archive-text.ts` for Web Remote. A code that has no
+  words yet gets a general line, never none. A client joins those asked only
   once archiving was tried in it on a real session.
