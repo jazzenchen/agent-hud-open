@@ -94,3 +94,15 @@ pub(super) fn trae_mcp(places: &Places, folder: &str) -> PathBuf {
         .join("User")
         .join("mcp.json")
 }
+
+/// Muse Code's configuration folder: `muse` in `$XDG_CONFIG_HOME`, else in
+/// `~/.config` (the same home-relative shape on every OS).
+pub(super) fn muse_code(places: &Places) -> PathBuf {
+    places
+        .environment
+        .get("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| places.home.join(".config"))
+        .join("muse")
+}

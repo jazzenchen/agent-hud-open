@@ -2,8 +2,8 @@
 use super::Own;
 use crate::{claude_plugin::ClaudePlugin, extension::Delivery};
 use agent_hud_runtime::delivery::{
-    acp::AcpDriver, kap::KapDriver, Handoffs, LocalClientPaths, LocalClients, NativeCodexTransport,
-    SessionStarts, StartConfig,
+    acp::AcpDriver, kap::KapDriver, muse_bridge_directory, Handoffs, LocalClientPaths,
+    LocalClients, NativeCodexTransport, SessionStarts, StartConfig,
 };
 use std::{
     path::PathBuf,
@@ -43,7 +43,8 @@ pub(super) fn own_delivery(
     .with_acp(AcpDriver::new(requests, config.clone()))
     // Kimi Code goes through its KAP server, never over ACP, while its route
     // is on and the person has it open.
-    .with_kap(Some(KapDriver::new(&home)));
+    .with_kap(Some(KapDriver::new(&home)))
+    .with_muse_bridge(Some(muse_bridge_directory(&home)));
     let clients = Arc::new(clients);
     let start_receipts = receipts.join("starts");
     let starts = SessionStarts::new(config.clone(), start_receipts.clone())

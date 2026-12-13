@@ -20,6 +20,11 @@ Volcengine Ark, `light/volcengine-color.png`), `cline.png`, `roo-code.png` and
 are single-colour and are tinted to the foreground, as the original Grok and
 Cursor marks are.
 
+`muse-code.png` is a home-made placeholder mark (a plain geometric M,
+320 pixels, drawn for this repository) standing in for Muse Code and personal Muse until
+an official or properly licensed mark is available; it is single-colour
+and tinted to the foreground like the other template marks.
+
 `teleagent.png` is TeleAgent's own app icon, as its contributor sent it in
 agent-hud-open#69, scaled from 640 to 320 pixels.
 

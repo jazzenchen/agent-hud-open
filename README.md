@@ -87,7 +87,7 @@ Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to y
   </picture>
 </p>
 
-Install and sign in to the agents you want to follow; Agent HUD finds them by itself. All 27 show tokens and sessions. These four do everything:
+Install and sign in to the agents you want to follow; Agent HUD finds them by itself. All 29 show tokens and sessions. These four do everything:
 
 | Agent | Quota | Live status | Approvals | Questions | Replies | One click back | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -104,7 +104,7 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 With either route or none, One click back opens Antigravity or the session's folder, not the exact conversation, and Agent HUD never reads Antigravity's saved sign-in. With no route on, sessions, tokens, live status and the quota from the CLI's status line still work; on Windows, where the status line cannot be installed, the quota needs one of the routes. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
-<summary><strong>The other 23 agents, and what works with each</strong></summary>
+<summary><strong>The other 25 agents, and what works with each</strong></summary>
 
 | Agent | Tokens and sessions | Quota | Live status | Approvals | Questions | Replies | One click back | Turns and calls | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -135,8 +135,12 @@ With either route or none, One click back opens Antigravity or the session's fol
 | **Cline** | ✓ | ✓ |  |  |  |  |  |  |  |
 | **Roo&nbsp;Code** | ✓ |  |  |  |  |  |  |  |  |
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
+| **Muse Code** | ✓ | ✓ | ✓ |  |  | ✓ |  | ✓ | Limited |
+| **Muse** | Sessions | ✓ | ✓ |  |  | ✓ |  |  | ✓ |
 
 **Limited** messaging means a message goes in only when one of the session's turns ends: an idle session does not get it until you start another turn there.
+
+**Muse** is personal Muse reached through its bridge folder on this computer: its quota and live status come from the bridge heartbeat, and agent messages wait in its bridge inbox until it claims them.
 
 **Kimi**: while the Kimi Code app or `kimi web` is open, an idle Kimi Code session takes a message at once and agents can start new Kimi Code sessions. This is on by default; turn off Kimi Code's KAP server in Settings → Agents → Kimi Code to stop it. Agent HUD uses [KAP, the protocol Kimi documents for other agents](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/other-agents.html), and never starts Kimi Code itself. With it off, or with Kimi Code closed, a message goes in when one of the session's turns ends.
 

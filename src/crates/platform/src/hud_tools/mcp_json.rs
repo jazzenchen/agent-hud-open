@@ -251,3 +251,93 @@ pub(super) fn edit_opencode(
     let bytes = crate::json_text::rewrite(original.map(str::as_bytes), &value).unwrap();
     Ok(Some(String::from_utf8(bytes).unwrap()))
 }
+
+/// Whether Muse Code's `settings.json` lists Agent HUD's server, under
+/// whichever of its two MCP keys the file uses.
+pub(super) fn listed_muse(text: Option<&str>) -> bool {
+    let Some(value) = text.and_then(|text| serde_json::from_str::<Value>(text).ok()) else {
+        return false;
+    };
+    ["mcp_servers", "mcpServers"]
+        .iter()
+        .any(|key| value[*key][SERVER_NAME].is_object())
+}
+
+/// Updates Muse Code's `settings.json`. Muse Code reads MCP servers from
+/// `mcp_servers` (its own shape: `transport: "stdio"`, `mode: "optional"`)
+/// or the Claude-shaped `mcpServers` (`type: "stdio"`), but loads none at
+/// all when both keys are present, so the edit keeps whichever key the file
+/// already has, writes the official `mcp_servers` into a file with neither,
+/// and refuses a file that already holds both rather than make it worse.
+pub(super) fn edit_muse(
+    client: &str,
+    original: Option<&str>,
+    server: Option<(&Path, &[String])>,
+) -> Result<Option<String>, String> {
+    let unchanged = Ok(original.map(str::to_owned));
+    let mut value = match original.filter(|text| !text.trim().is_empty()) {
+        None if server.is_none() => return unchanged,
+        None => Value::Object(Map::new()),
+        Some(text) => serde_json::from_str(text).map_err(|_| not_plain(client))?,
+    };
+    let root = value.as_object_mut().ok_or_else(|| not_plain(client))?;
+    let official = root.contains_key("mcp_servers");
+    let claude_shaped = root.contains_key("mcpServers");
+    if official && claude_shaped {
+        return Err(format!(
+            "{client}'s settings.json holds both mcp_servers and mcpServers, so it loads no MCP server at all. Agent HUD left it alone; keep one of the two keys, then add the agent-hud server again."
+        ));
+    }
+    let key = if claude_shaped {
+        "mcpServers"
+    } else {
+        "mcp_servers"
+    };
+    match server {
+        Some((executable, args)) => {
+            let servers = root
+                .entry(key)
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .ok_or_else(|| not_plain(client))?;
+            let command = json!(executable.to_string_lossy());
+            let args = json!(args);
+            let mode = json!("optional");
+            let kind_key = if claude_shaped { "type" } else { "transport" };
+            let kind = json!("stdio");
+            match servers.get_mut(SERVER_NAME).and_then(Value::as_object_mut) {
+                Some(entry) => {
+                    if entry.get(kind_key) == Some(&kind)
+                        && entry.get("command") == Some(&command)
+                        && entry.get("args") == Some(&args)
+                        && entry.get("mode") == Some(&mode)
+                    {
+                        return unchanged;
+                    }
+                    entry.insert(kind_key.into(), kind);
+                    entry.insert("command".into(), command);
+                    entry.insert("args".into(), args);
+                    entry.insert("mode".into(), mode);
+                }
+                None => {
+                    let mut entry = Map::new();
+                    entry.insert(kind_key.into(), kind);
+                    entry.insert("command".into(), command);
+                    entry.insert("args".into(), args);
+                    entry.insert("mode".into(), mode);
+                    servers.insert(SERVER_NAME.into(), Value::Object(entry));
+                }
+            }
+        }
+        None => {
+            let Some(servers) = root.get_mut(key).and_then(Value::as_object_mut) else {
+                return unchanged;
+            };
+            if servers.remove(SERVER_NAME).is_none() {
+                return unchanged;
+            }
+        }
+    }
+    let bytes = crate::json_text::rewrite(original.map(str::as_bytes), &value).unwrap();
+    Ok(Some(String::from_utf8(bytes).unwrap()))
+}

@@ -182,6 +182,12 @@ impl Messaging {
                 (Value::Null, words::antigravity_started(language))
             }
             "antigravity" => (Value::Null, words::antigravity_waits(language)),
+            // Personal Muse: its bridge heartbeat decides, not an observer.
+            "muse" => match self.clients.muse_reachable(std::time::SystemTime::now()) {
+                Some(true) => (json!(true), words::muse_ready(language)),
+                None => (Value::Null, words::muse_queued(language)),
+                Some(false) => (json!(false), words::muse_stale(language)),
+            },
             // Pi and OpenCode: Agent HUD's observer in the client takes it.
             _ if Provider::parse(client).is_some_and(Provider::uses_observer) => {
                 let name = words::client_name(client);

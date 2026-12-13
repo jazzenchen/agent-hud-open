@@ -344,6 +344,7 @@ mod tests {
             ("droid", ".factory/sessions"),
             ("cline", ".cline/data/sessions"),
             ("cline", ".cline/data/tasks"),
+            ("muse-code", ".local/share/muse/sessions"),
         ];
         // The application data folder differs by OS.
         let app = folder(home, &Environment::new(), agent_hud_agents::Base::AppData);

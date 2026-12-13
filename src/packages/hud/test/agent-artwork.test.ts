@@ -36,4 +36,10 @@ test("separate domestic providers keep distinct keys while sharing brand artwork
   assert.equal(agentArtwork("qoder-work", true)?.file, "qoder");
   assert.equal(agentArtwork("codebuddy-cn")?.file, "codebuddy");
   assert.equal(agentArtwork("minimax-code")?.file, "minimax");
+  assert.equal(agentVendorName("muse-code"), "Muse Code");
+  assert.equal(agentArtwork("muse-code")?.file, "muse-code");
+  assert.equal(agentArtwork("muse-code")?.template, true);
+  assert.equal(agentVendorName("muse"), "Muse");
+  assert.equal(agentArtwork("muse")?.file, "muse-code");
+  assert.equal(agentArtwork("muse")?.template, true);
 });

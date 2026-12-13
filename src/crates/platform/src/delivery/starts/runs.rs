@@ -1,5 +1,6 @@
-//! Pi and OpenCode start a session as a run of their command line: `pi -p`
-//! under a session id Agent HUD picks, `opencode run` in the folder. The first
+//! Pi, OpenCode and Muse Code start a session as a run of their command
+//! line: `pi -p` under a session id Agent HUD picks, `opencode run` in the
+//! folder, `muse exec` under a session id Agent HUD picks. The first
 //! message goes in on the run's standard input, never as an argument, so no
 //! quoting is involved (a Windows npm shim runs through `cmd.exe`) and words
 //! that start with `@` are not read as a file to attach. The run has no
@@ -21,6 +22,9 @@ const PI_SESSIONS: Location = Location::home(&["PI_CODING_AGENT_DIR"], &[".pi/ag
 /// OpenCode's database, which has held its sessions since OpenCode 1.0's
 /// later releases; an older one's JSON files are not looked in.
 const OPENCODE_DATABASE: Location = Location::data_home(&["opencode"], "opencode.db");
+/// Where Muse Code keeps its sessions: `sessions` in its data folder, one
+/// date-sharded folder per session.
+const MUSE_SESSIONS: Location = Location::data_home(&["muse"], "sessions");
 
 impl SessionStarts {
     pub(super) fn start_pi(&self, folder: &Path, request: &StartRequest) -> Result<StartReceipt> {
@@ -64,6 +68,38 @@ impl SessionStarts {
             databases
                 .iter()
                 .find_map(|database| opencode_session(database, &folders, since))
+        })
+    }
+    pub(super) fn start_muse_code(
+        &self,
+        folder: &Path,
+        request: &StartRequest,
+    ) -> Result<StartReceipt> {
+        let executable = self.run_command(Provider::MuseCode, request)?;
+        // Muse Code takes the new session's id from its caller
+        // (`--session-id`): a fresh uuid, so the session is known before
+        // it is saved. The first message is the run's prompt argument, as
+        // `muse exec` documents it; whether it also reads one from
+        // standard input is unverified on a real machine.
+        let id = uuid::Uuid::new_v4().to_string();
+        let arguments = vec![
+            "exec".into(),
+            "--json".into(),
+            "--session-id".into(),
+            id.clone(),
+            request.text.clone(),
+        ];
+        let launched = self.runner.launch(
+            &self.run_plan(&executable, arguments, folder),
+            &request.text,
+        )?;
+        let environment = self.client_environment();
+        let sessions = crate::os::resolve(&self.config.home, &environment, &MUSE_SESSIONS);
+        self.saved(request, &launched, Some(&id), || {
+            sessions
+                .iter()
+                .any(|sessions| muse_saved(sessions, &id))
+                .then(|| id.clone())
         })
     }
     /// A run in `folder`, which it is also told by `PWD`: OpenCode takes its
@@ -145,11 +181,30 @@ impl SessionStarts {
 }
 
 fn name(provider: Provider) -> &'static str {
-    if provider == Provider::Pi {
-        "Pi"
-    } else {
-        "OpenCode"
+    match provider {
+        Provider::Pi => "Pi",
+        Provider::MuseCode => "Muse Code",
+        _ => "OpenCode",
     }
+}
+
+/// Whether Muse Code has saved session `id` under its date shards
+/// (`YYYY/MM/DD/<id>/session.jsonl`).
+fn muse_saved(sessions: &Path, id: &str) -> bool {
+    let years = match fs::read_dir(sessions) {
+        Ok(years) => years.flatten().collect::<Vec<_>>(),
+        Err(_) => return false,
+    };
+    years.iter().any(|year| {
+        fs::read_dir(year.path()).is_ok_and(|months| {
+            months.flatten().any(|month| {
+                fs::read_dir(month.path()).is_ok_and(|days| {
+                    days.flatten()
+                        .any(|day| day.path().join(id).join("session.jsonl").is_file())
+                })
+            })
+        })
+    })
 }
 
 /// Why a run ended before it saved a session: the last line it wrote, without

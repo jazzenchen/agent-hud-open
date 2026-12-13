@@ -220,6 +220,7 @@ impl SessionStarts {
         let name = match provider {
             Provider::Pi => "pi",
             Provider::OpenCode => "opencode",
+            Provider::MuseCode => "muse",
             _ => return None,
         };
         crate::os::find_engine(&self.config.home, &self.client_environment(), name)
@@ -242,7 +243,9 @@ impl SessionStarts {
             | Provider::Qoder
             | Provider::Kimi
             | Provider::Pi
-            | Provider::OpenCode => None,
+            | Provider::OpenCode
+            | Provider::MuseCode
+            | Provider::Muse => None,
         }
     }
     /// Whether the client's desktop app is installed (cached for 60s when
@@ -300,7 +303,9 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
         | Provider::Qoder
         | Provider::Kimi
         | Provider::Pi
-        | Provider::OpenCode => return false,
+        | Provider::OpenCode
+        | Provider::MuseCode
+        | Provider::Muse => return false,
     };
     entries.iter().any(|entry| {
         if entry.is_file() {

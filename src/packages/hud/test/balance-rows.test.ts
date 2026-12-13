@@ -66,6 +66,24 @@ test("balance row settings hide and order currencies independently within an acc
   );
 });
 
+test("a balance in a non-currency unit shows as a plain number, never throws", () => {
+  // Personal Muse's extra tokens once arrived with currency "tokens",
+  // which Intl rejects as a currency code; the throw blanked the panel.
+  const muse = {
+    id: "muse:extra-tokens",
+    accountId: "muse",
+    vendor: "muse",
+    label: "Extra tokens left",
+    currency: "tokens",
+    amount: 31000000000,
+    notice: null,
+  };
+  assert.deepEqual(balanceColumns(muse, "day", "quota", "en"), [
+    { name: "Extra tokens left", value: "31,000,000,000" },
+    { name: "Estimated cost", value: "—" },
+  ]);
+});
+
 test("workbuddy credit balances show total, plan and reward credits as numbers", () => {
   const wb = {
     id: "workbuddy:1:credits",

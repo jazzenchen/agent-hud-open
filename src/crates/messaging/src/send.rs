@@ -234,6 +234,11 @@ impl Messaging {
             images: Vec::new(),
             permission: None,
             reasoning_effort: None,
+            sender: Some(RequestSender {
+                client: from.client.clone(),
+                session_id: from.session_id.clone(),
+                title: from.title.clone(),
+            }),
         };
         let fallback = queued.map(|text| {
             let fingerprint = transcript::fingerprint(&text);

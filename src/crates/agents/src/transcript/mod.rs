@@ -261,6 +261,7 @@ impl Log {
             "deepseek" => self.deepseek(v),
             "copilot" => self.copilot(v),
             "grok-cli" => self.grok(v),
+            "muse-code" => self.muse_code(v),
             _ => {}
         }
     }

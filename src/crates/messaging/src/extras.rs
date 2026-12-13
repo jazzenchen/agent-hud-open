@@ -36,6 +36,7 @@ impl Messaging {
             mono,
             deadline,
         ));
+        extras.extend(muse_extra(self, host));
         extras
     }
 
@@ -127,6 +128,10 @@ impl Messaging {
             .and_then(|s| s["id"].as_str())
         {
             caller.session_id = session_id.to_owned();
+        } else if caller.client == "muse-code" && !caller.session_id.starts_with("muse-code:") {
+            caller.session_id = format!("muse-code:{}", caller.session_id);
+        } else if caller.client == "muse" && !caller.session_id.starts_with("muse:") {
+            caller.session_id = format!("muse:{}", caller.session_id);
         } else if caller.client == "deepseek"
             && !caller.session_id.starts_with("deepseek:")
             && self
@@ -286,4 +291,35 @@ pub(crate) fn find_in_any<'a>(
                 && session["id"].as_str().is_some_and(|s| same_session(s, id))
         })
     })
+}
+
+/// Personal Muse's one virtual main session, synthesized from the bridge
+/// status file the external agent writes (`muse-hud-bridge/status.json`).
+/// Present whenever the bridge has ever reported; heartbeat age decides
+/// reachability in `listing`, so a stale row still shows as held rather
+/// than silently vanishing. Absent entirely before the first report.
+fn muse_extra(messaging: &Messaging, host: &Host<'_>) -> Option<Value> {
+    if !agent_on(host.snapshot, "muse") || find_in(host.snapshot, "muse", "muse:xixi").is_some() {
+        return None;
+    }
+    let status = delivery::muse_status(&messaging.clients.muse_bridge())?;
+    let updated = status
+        .updated_at_ms
+        .and_then(chrono::DateTime::<chrono::Utc>::from_timestamp_millis)
+        .map(|at| at.to_rfc3339());
+    Some(json!({
+        "id": "muse:xixi",
+        "source": "muse",
+        "title": status.title.filter(|t| !t.is_empty()).unwrap_or_else(|| "嘻嘻".into()), // l10n-ignore personal Muse default title
+        "cwd": Value::Null,
+        "project": Value::Null,
+        "state": match status.state.as_deref() {
+            Some("running") => "running",
+            Some("waiting" | "waitingForApproval") => "waitingForApproval",
+            _ => "idle",
+        },
+        "model": status.model,
+        "parentId": Value::Null,
+        "updatedAt": updated,
+    }))
 }

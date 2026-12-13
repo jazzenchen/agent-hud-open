@@ -599,7 +599,7 @@
   "Message paging is not available for this compact source; usage and calls remain available": "이 압축 출처에서는 메시지 페이지 넘기기를 사용할 수 없습니다. 사용량과 호출은 계속 볼 수 있습니다",
   "Messages": "메시지",
   "Messages fade every": "메시지 사라지는 간격",
-  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.": "메시지는 Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode 세션에만 보낼 수 있습니다.",
+  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode, Muse Code and Muse sessions only.": "메시지는 Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode, Muse Code, Muse 세션에만 보낼 수 있습니다.",
   "Metered context": "계량된 컨텍스트",
   "MiniMax Code authentication file has an unsupported format.": "MiniMax Code 인증 파일 형식이 지원되지 않습니다.",
   "MiniMax Code reports no active plan or credit balance for this account.": "MiniMax Code가 이 계정의 활성 요금제나 크레딧 잔액을 제공하지 않습니다.",
@@ -1879,5 +1879,13 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex가 터미널에서 이 세션을 열고 있습니다. 거기서 codex를 종료한 뒤 인계받으세요.",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 앱은 3시간 동안 보지 않거나 앱을 종료할 때까지 이 세션을 잡고 있습니다. 그 뒤에 인계받을 수 있습니다.",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity가 이 대화를 열고 있습니다. 진행 중인 대화가 없는 상태에서 Antigravity를 종료한 뒤 인계받으세요.",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD가 이 세션을 인계받지 못했습니다. 다른 프로그램에서 닫은 뒤 다시 시도하세요."
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD가 이 세션을 인계받지 못했습니다. 다른 프로그램에서 닫은 뒤 다시 시도하세요.",
+  "Muse Code reports its quota windows only while a window is in use": "Muse Code는 창이 사용 중일 때만 할당량 창을 보고합니다",
+  "No Muse Code sign-in was found; run muse login to sign in": "Muse Code 로그인 정보를 찾을 수 없습니다. muse login을 실행해 로그인하세요",
+  "Muse's bridge has not reported on this computer yet": "Muse 브리지가 이 컴퓨터에서 아직 보고하지 않았습니다",
+  "Muse's bridge last reported over an hour ago; its quota may be out of date": "Muse 브리지가 마지막으로 보고한 지 한 시간이 넘었습니다. 할당량이 오래되었을 수 있습니다",
+  "Extra tokens left": "남은 추가 토큰",
+  "Muse's bridge reported just now; it claims its inbox on its own schedule.": "Muse 브리지가 방금 보고했습니다. 받은편지함은 자체 일정에 따라 확인합니다.",
+  "Muse's bridge reported within the hour; the message waits in its inbox.": "Muse 브리지가 한 시간 이내에 보고했습니다. 메시지는 받은편지함에서 기다립니다.",
+  "Muse's bridge has not reported recently; the message would wait in its inbox.": "Muse 브리지가 최근에 보고하지 않았습니다. 메시지는 받은편지함에서 기다리게 됩니다."
 }

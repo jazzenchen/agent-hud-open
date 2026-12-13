@@ -75,6 +75,8 @@ pub fn client_name(client: &str) -> &'static str {
         "codex" => "Codex",
         "antigravity" => "Antigravity",
         "deepseek" => "DeepSeek Harness",
+        "muse-code" => "Muse Code",
+        "muse" => "Muse",
         _ => "This client",
     }
 }
@@ -176,4 +178,23 @@ pub fn held_elsewhere(language: Language, holder: Option<&str>) -> String {
         ),
         None => tr_in(language, "Another program has this Codex session open, not Agent HUD: the message waits in the session's queue and goes in as a new turn once its current turn ends. If that turn is stopped there, the message keeps waiting until someone continues there."),
     }
+}
+
+pub fn muse_ready(language: Language) -> String {
+    tr_in(
+        language,
+        "Muse's bridge reported just now; it claims its inbox on its own schedule.",
+    )
+}
+pub fn muse_queued(language: Language) -> String {
+    tr_in(
+        language,
+        "Muse's bridge reported within the hour; the message waits in its inbox.",
+    )
+}
+pub fn muse_stale(language: Language) -> String {
+    tr_in(
+        language,
+        "Muse's bridge has not reported recently; the message would wait in its inbox.",
+    )
 }

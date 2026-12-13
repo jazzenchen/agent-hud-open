@@ -606,7 +606,7 @@
   "Message paging is not available for this compact source; usage and calls remain available": "La pagination des messages n’est pas disponible pour cette source compacte ; l’usage et les appels restent disponibles",
   "Messages": "Messages",
   "Messages fade every": "Les messages disparaissent toutes les",
-  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.": "Les messages ne peuvent être envoyés qu’aux sessions Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi et OpenCode.",
+  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode, Muse Code and Muse sessions only.": "Les messages ne peuvent être envoyés qu’aux sessions Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode, Muse Code et Muse.",
   "Metered context": "Contexte mesuré",
   "MiniMax Code authentication file has an unsupported format.": "Le fichier d’authentification de MiniMax Code est dans un format non pris en charge.",
   "MiniMax Code reports no active plan or credit balance for this account.": "MiniMax Code n’indique aucun forfait actif ni solde de crédits pour ce compte.",
@@ -1917,5 +1917,13 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex a cette session ouverte dans un terminal. Quittez codex là-bas, puis reprenez-la.",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "L’app Codex garde cette session jusqu’à 3 heures sans consultation, ou jusqu’à ce que vous quittiez l’app. Vous pourrez alors la reprendre.",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity a cette conversation ouverte. Quittez Antigravity, sans conversation en cours, puis reprenez-la.",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD n’a pas pu reprendre cette session. Fermez-la dans l’autre programme et réessayez."
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD n’a pas pu reprendre cette session. Fermez-la dans l’autre programme et réessayez.",
+  "Muse Code reports its quota windows only while a window is in use": "Muse Code ne signale ses fenêtres de quota que pendant qu'une fenêtre est utilisée",
+  "No Muse Code sign-in was found; run muse login to sign in": "Aucune connexion Muse Code trouvée ; exécutez muse login pour vous connecter",
+  "Muse's bridge has not reported on this computer yet": "Le pont Muse ne s’est pas encore signalé sur cet ordinateur",
+  "Muse's bridge last reported over an hour ago; its quota may be out of date": "Le pont Muse s’est signalé pour la dernière fois il y a plus d’une heure ; son quota est peut-être dépassé",
+  "Extra tokens left": "Jetons supplémentaires restants",
+  "Muse's bridge reported just now; it claims its inbox on its own schedule.": "Le pont Muse vient de se signaler ; il relève sa boîte de réception selon son propre rythme.",
+  "Muse's bridge reported within the hour; the message waits in its inbox.": "Le pont Muse s’est signalé dans la dernière heure ; le message attend dans sa boîte de réception.",
+  "Muse's bridge has not reported recently; the message would wait in its inbox.": "Le pont Muse ne s’est pas signalé récemment ; le message attendrait dans sa boîte de réception."
 }

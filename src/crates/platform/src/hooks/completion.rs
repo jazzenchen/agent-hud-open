@@ -101,6 +101,16 @@ fn carry(source: &str) -> Option<Carry> {
             reply: |text| json!({"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":text}}),
             most: 1,
         },
+        // Muse Code's hooks are Claude-shaped, so its Stop continuation
+        // is Claude's `{"decision":"block","reason":text}`. Unverified on
+        // a real machine: if Muse Code instead only takes the text as
+        // additional context on the next turn, this arm is where that
+        // changes. The cap is Agent HUD's own, kept small until the
+        // client's is known.
+        "muse-code" => Carry {
+            reply: block,
+            most: 4,
+        },
         _ => return None,
     })
 }

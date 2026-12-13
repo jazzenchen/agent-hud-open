@@ -181,6 +181,11 @@ impl Messaging {
             images: Vec::new(),
             permission: None,
             reasoning_effort: None,
+            sender: Some(RequestSender {
+                client: message.from.client.clone(),
+                session_id: message.from.session_id.clone(),
+                title: message.from.title.clone(),
+            }),
         };
         let record = Message {
             id: id.clone(),

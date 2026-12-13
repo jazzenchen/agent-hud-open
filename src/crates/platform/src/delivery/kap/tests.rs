@@ -49,6 +49,7 @@ fn leave(clients: &LocalClients, id: &str) {
         expected_turn_id: None,
         model: None,
         images: Vec::new(),
+        sender: None,
         permission: None,
         reasoning_effort: None,
     };

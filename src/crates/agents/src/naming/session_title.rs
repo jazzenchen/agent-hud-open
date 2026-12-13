@@ -176,6 +176,7 @@ pub fn display(
         "pi" => "Pi".into(),
         "kimi" => "Kimi".into(),
         "openclaw" => "OpenClaw".into(),
+        "muse-code" => "Muse Code".into(),
         _ => format!("{} · {short}", client_name(source)),
     }
 }
@@ -207,6 +208,7 @@ fn folder_named(source: &str) -> bool {
             | "goose"
             | "trae"
             | "trae-cn"
+            | "muse-code"
     )
 }
 

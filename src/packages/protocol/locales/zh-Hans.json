@@ -599,7 +599,7 @@
   "Message paging is not available for this compact source; usage and calls remain available": "此来源的压缩日志不支持分页查看消息；用量和调用仍可查看",
   "Messages": "消息",
   "Messages fade every": "消息消失间隔",
-  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.": "只能发给 Claude Code、Codex、DeepSeek Harness、Cursor、TRAE、WorkBuddy、ZCode、Qoder、Kimi Code、Pi 和 OpenCode 会话。",
+  "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi, OpenCode, Muse Code and Muse sessions only.": "只能发给 Claude Code、Codex、DeepSeek Harness、Cursor、TRAE、WorkBuddy、ZCode、Qoder、Kimi Code、Pi、OpenCode、Muse Code 和 Muse 会话。",
   "Metered context": "计量上下文",
   "MiniMax Code authentication file has an unsupported format.": "MiniMax Code 登录文件格式无法识别",
   "MiniMax Code reports no active plan or credit balance for this account.": "MiniMax Code 当前没有可用的套餐或积分额度",
@@ -1879,5 +1879,13 @@
   "Codex has this session open in a terminal. Exit codex there, then take it over.": "Codex 正在终端里开着这个会话。先在那里退出 codex，再接管。",
   "The Codex app keeps this session until it goes unviewed for 3 hours, or until you quit the app. Then you can take it over.": "Codex 应用会一直占着这个会话，直到 3 小时没人看它，或者你退出应用。之后就可以接管。",
   "Antigravity has this conversation open. Quit Antigravity, with no conversation running, then take it over.": "Antigravity 正开着这个对话。退出 Antigravity，并确认没有对话在运行，再接管。",
-  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 没能接管这个会话。先在另一个程序里关掉它，再试一次。"
+  "Agent HUD couldn't take this session over. Close it in the other program and try again.": "Agent HUD 没能接管这个会话。先在另一个程序里关掉它，再试一次。",
+  "Muse Code reports its quota windows only while a window is in use": "Muse Code 仅在额度窗口使用中时才报告该窗口",
+  "No Muse Code sign-in was found; run muse login to sign in": "未找到 Muse Code 登录信息；运行 muse login 登录",
+  "Muse's bridge has not reported on this computer yet": "Muse 的桥还没有在这台电脑上报告过",
+  "Muse's bridge last reported over an hour ago; its quota may be out of date": "Muse 的桥上次报告已超过一小时，额度可能已过期",
+  "Extra tokens left": "剩余附加 token",
+  "Muse's bridge reported just now; it claims its inbox on its own schedule.": "Muse 的桥刚刚报告过；它会按自己的节奏认领收件箱。",
+  "Muse's bridge reported within the hour; the message waits in its inbox.": "Muse 的桥在一小时内报告过；消息会在收件箱里等待。",
+  "Muse's bridge has not reported recently; the message would wait in its inbox.": "Muse 的桥最近没有报告；消息会在收件箱里等待。"
 }

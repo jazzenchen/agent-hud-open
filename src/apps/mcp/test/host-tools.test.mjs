@@ -398,3 +398,47 @@ test("on Windows the launcher names the client, which the relay gives as parent"
     }
   }
 });
+
+test("Muse Code and personal Muse callers come from their own entries alone", async () => {
+  for (const [startedBy, env, expected] of [
+    [
+      "muse-code",
+      { MUSE_SESSION_ID: "abc-123", CLAUDE_CODE_SESSION_ID: "session-7" },
+      { client: "muse-code", sessionId: "muse-code:abc-123", turnId: null },
+    ],
+    [
+      "muse-code",
+      { MUSE_SESSION_ID: "muse-code:abc-123" },
+      { client: "muse-code", sessionId: "muse-code:abc-123", turnId: null },
+    ],
+    // Another client's relay never reads Muse Code's session variable.
+    ["cursor", { MUSE_SESSION_ID: "abc-123" }, null],
+    [
+      "muse",
+      {},
+      { client: "muse", sessionId: "muse:xixi", turnId: null },
+    ],
+    [
+      "muse",
+      { AGENTHUD_CALLER_SESSION: "muse:other" },
+      { client: "muse", sessionId: "muse:other", turnId: null },
+    ],
+  ]) {
+    const fake = engine(`muse-${startedBy}-${expected?.sessionId ?? "none"}`, [
+      tool,
+    ]);
+    const client = await connect(fake.file, {
+      ...env,
+      AGENTHUD_MCP_CLIENT: startedBy,
+    });
+    try {
+      await client.callTool({ name: "some_tool", arguments: { text: "hi" } });
+      const call = fake
+        .requests()
+        .find((request) => request.method === "host_tool");
+      assert.deepEqual(call.params.caller, expected, startedBy);
+    } finally {
+      await client.close();
+    }
+  }
+});

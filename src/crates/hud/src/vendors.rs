@@ -292,6 +292,8 @@ fn vendor_name(source: &str) -> String {
         "goose" => "Goose",
         "trae" => "TRAE",
         "trae-cn" => "TRAE CN",
+        "muse-code" => "Muse Code",
+        "muse" => "Muse",
         // Agents with no mark of their own here, by their own names.
         _ => agent_hud_core::naming::model_names::vendor_name(source),
     };

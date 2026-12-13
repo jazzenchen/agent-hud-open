@@ -18,6 +18,12 @@ pub enum Provider {
     /// (its mailbox), at once even while the session is idle.
     Pi,
     OpenCode,
+    /// Muse Code: its stop hook hands a message over at a turn's end, and
+    /// a headless run starts a session.
+    MuseCode,
+    /// Personal Muse: its bridge inbox folder, claimed by the agent
+    /// itself; nobody starts a session.
+    Muse,
 }
 impl Provider {
     pub fn as_str(self) -> &'static str {
@@ -34,6 +40,8 @@ impl Provider {
             Self::Kimi => "kimi",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
+            Self::MuseCode => "muse-code",
+            Self::Muse => "muse",
         }
     }
     pub fn parse(raw: &str) -> Option<Self> {
@@ -50,11 +58,13 @@ impl Provider {
             "kimi" => Some(Self::Kimi),
             "pi" => Some(Self::Pi),
             "opencode" => Some(Self::OpenCode),
+            "muse-code" => Some(Self::MuseCode),
+            "muse" => Some(Self::Muse),
             _ => None,
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 12] = [
+    pub const ALL: [Provider; 14] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -67,6 +77,8 @@ impl Provider {
         Self::Kimi,
         Self::Pi,
         Self::OpenCode,
+        Self::MuseCode,
+        Self::Muse,
     ];
     /// What the client can do with Agent HUD's messages. Where its clients
     /// differ it is the command line's row, and whoever asks for a session
@@ -327,6 +339,8 @@ mod tests {
             Kimi => 9,
             Pi => 10,
             OpenCode => 11,
+            MuseCode => 12,
+            Muse => 13,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -341,7 +355,15 @@ mod tests {
     fn a_client_takes_messages_the_same_way_on_every_system() {
         use agent_hud_agents::{brand::by_id, Os};
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
-            for id in ["cursor", "trae", "workbuddy", "zcode", "qoder", "kimi"] {
+            for id in [
+                "cursor",
+                "trae",
+                "workbuddy",
+                "zcode",
+                "qoder",
+                "kimi",
+                "muse-code",
+            ] {
                 let row = of_brand(by_id(id).unwrap(), Client::Cli, os);
                 assert_eq!(row.takes, Takes::StopHook, "{id} on {os:?}");
             }
@@ -356,9 +378,11 @@ mod tests {
 
     #[test]
     fn the_table_answers_what_each_client_did_before_it() {
-        let hooks = [Cursor, Trae, WorkBuddy, ZCode, Qoder, Kimi, Pi, OpenCode];
+        let hooks = [
+            Cursor, Trae, WorkBuddy, ZCode, Qoder, Kimi, Pi, OpenCode, MuseCode, Muse,
+        ];
         assert_eq!(with(Provider::uses_hook_channel), hooks);
-        assert_eq!(with(Provider::uses_observer), [Pi, OpenCode]);
+        assert_eq!(with(Provider::uses_observer), [Pi, OpenCode, Muse]);
         assert_eq!(with(Provider::takes_steer), [Antigravity, DeepSeek]);
         assert_eq!(
             with(Provider::queues_in_channel),
@@ -371,11 +395,20 @@ mod tests {
         assert_eq!(with(Provider::over_acp), [Kimi]);
         assert_eq!(
             with(|p| p.abilities().starts == Starts::Agents),
-            [Claude, Codex, Antigravity, DeepSeek, Kimi]
+            [Claude, Codex, Antigravity, DeepSeek, Kimi, MuseCode]
         );
         assert_eq!(
             super::super::starts::started().collect::<Vec<_>>(),
-            [Claude, Codex, Antigravity, DeepSeek, Kimi, Pi, OpenCode]
+            [
+                Claude,
+                Codex,
+                Antigravity,
+                DeepSeek,
+                Kimi,
+                Pi,
+                OpenCode,
+                MuseCode
+            ]
         );
     }
 
@@ -394,7 +427,9 @@ mod tests {
             Cursor | Trae | WorkBuddy | ZCode | Qoder | Kimi => {
                 (Takes::StopHook, false, false, Starts::Nobody)
             }
+            MuseCode => (Takes::StopHook, false, false, Starts::Agents),
             Pi | OpenCode => (Takes::Observer, false, false, Starts::Person),
+            Muse => (Takes::Observer, false, false, Starts::Nobody),
         };
         for provider in Provider::ALL {
             for client in [Cli, Other] {
@@ -498,6 +533,6 @@ mod tests {
             }
         }
         waking.sort();
-        assert_eq!(waking, ["opencode", "pi", "qoder", "qoder-cn"]);
+        assert_eq!(waking, ["muse", "opencode", "pi", "qoder", "qoder-cn"]);
     }
 }

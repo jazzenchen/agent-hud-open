@@ -222,6 +222,7 @@ impl SessionStarts {
             },
             Provider::Pi => self.start_pi(&folder, &request),
             Provider::OpenCode => self.start_opencode(&folder, &request),
+            Provider::MuseCode => self.start_muse_code(&folder, &request),
             provider if self.kap_drives(provider).is_some() => {
                 let kap = self.kap_drives(provider).cloned();
                 let kap = kap.ok_or_else(|| Failure::Unavailable("Kimi Code".into()))?;
@@ -233,7 +234,8 @@ impl SessionStarts {
             | Provider::WorkBuddy
             | Provider::ZCode
             | Provider::Qoder
-            | Provider::Kimi => Err(Failure::Unsupported(format!(
+            | Provider::Kimi
+            | Provider::Muse => Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
                 request.provider.as_str()
             ))),

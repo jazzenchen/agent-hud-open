@@ -37,6 +37,9 @@ export const ORIGINAL_ARTWORK_FILES = {
   TRAE: "trae",
   "TRAE CN": "trae",
   TeleAgent: "teleagent",
+  // Not from the original app: a home-made placeholder mark (assets/README.md).
+  "Muse Code": "muse-code",
+  Muse: "muse-code",
 } as const;
 type OriginalVendor = keyof typeof ORIGINAL_ARTWORK_FILES;
 const vendors: Readonly<Record<string, OriginalVendor>> = {
@@ -74,6 +77,8 @@ const vendors: Readonly<Record<string, OriginalVendor>> = {
   trae: "TRAE",
   "trae-cn": "TRAE CN",
   teleagent: "TeleAgent",
+  "muse-code": "Muse Code",
+  muse: "Muse",
 };
 const templates: ReadonlySet<OriginalVendor> = new Set([
   "Grok",
@@ -90,6 +95,8 @@ const templates: ReadonlySet<OriginalVendor> = new Set([
   "Goose",
   "TRAE",
   "TRAE CN",
+  "Muse Code",
+  "Muse",
 ]);
 const normalize = (source: string) =>
   source
