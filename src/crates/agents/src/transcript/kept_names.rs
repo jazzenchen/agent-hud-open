@@ -3,6 +3,7 @@
 //! Qoder builds' `<session>-session.json`. They
 //! are read whenever the log is read from its start. Each file is part of the
 //! log's stamp (`log_files::stamp`), so a rename makes the log read again.
+use crate::sessions::There;
 use crate::Log;
 use serde_json::Value;
 use std::{
@@ -108,7 +109,10 @@ impl Log {
             return;
         }
         let state = read_json(&folder.join("state.json"));
-        self.archived = state["archived"] == true;
+        self.set_there(match state["archived"] == true {
+            true => There::Archived(state["archivedAt"].as_i64()),
+            false => There::Listed,
+        });
         let title = crate::naming::session_title::named(state["title"].as_str())
             .or_else(|| crate::naming::session_title::named(state["custom_title"].as_str()))
             .filter(|title| title != "New Session");

@@ -1,5 +1,6 @@
 //! Legacy OpenCode message records; SQLite is preferred via `session_mapping`.
 //! Only the metadata/counters are deserialized, never message bodies.
+use crate::sessions::There;
 use crate::{
     transcript::records::{Page, Record},
     Usage,
@@ -87,7 +88,7 @@ pub fn read(path: &Path) -> rusqlite::Result<Page> {
             reasoning: number(&v.tokens["reasoning"]),
         },
         parent: None,
-        archived: Some(false),
+        there: Some(There::Listed),
         updated: v.time["completed"].as_i64(),
         duration_ms: super::transcript::reply_time(&v.finish, &v.time),
     };

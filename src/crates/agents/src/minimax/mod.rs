@@ -19,7 +19,7 @@ static DISCOVERY: Discovery = Discovery {
 pub static AGENT: Agent = Agent {
     id: "minimax",
     name: "MiniMax",
-    sessions: false,
+    sessions: None,
     hooks: None,
     observer: None,
     channel: None,

@@ -1,7 +1,8 @@
 //! What brings a session put away back by itself: a turn or a message since,
 //! a question or approval it waits on, or its restoring in its own client.
 use super::{Doing, InClient, Key, Put};
-use crate::{metering, AgentHudCore, LogHead};
+use crate::{directory::told, metering, AgentHudCore, LogHead};
+use agent_hud_agents::sessions::{OwnLists, There};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -35,7 +36,7 @@ impl AgentHudCore {
         for put in self.archive.away() {
             let key: Key = (put.source.clone(), put.id.clone());
             let head = heads.get(&(put.source.as_str(), put.id.as_str())).copied();
-            let there = head.is_some_and(|head| head.archived);
+            let there = head.is_some_and(|head| archived_there(&self.own_lists, head));
             if put.client == InClient::Archived && put.seen && head.is_some() && !there {
                 restored.push(key);
             } else if news(put, head) {
@@ -63,6 +64,11 @@ fn later(time: &Value, at: i64) -> bool {
     time.as_str()
         .and_then(metering::date_ms)
         .is_some_and(|time| time > at)
+}
+
+/// Whether the session's own client says it has it archived.
+fn archived_there(own: &OwnLists, head: &LogHead) -> bool {
+    matches!(told(own, head), There::Archived(_))
 }
 
 /// Whether `head`'s log tells something new since `put`.

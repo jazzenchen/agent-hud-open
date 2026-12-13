@@ -18,6 +18,7 @@ pub mod statusline;
 pub mod transcript;
 mod usage;
 
+use crate::sessions::{said, Action, Answer, Holder, Sessions};
 use crate::Discovery;
 use crate::{Agent, Carries, Channel, PerOs, Support};
 use crate::{Location, Source};
@@ -150,10 +151,22 @@ fn conversation_target(
         .then(|| serde_json::json!({"kind":"antigravity-conversation","id":id,"cwd":cwd}))
 }
 
+/// Nobody has tried whether its app can be asked to archive one.
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("the conversation's annotation: `archived`"),
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("`parent_id` of its trajectory"),
+    unnamed: None,
+    look: None,
+    holder: Holder::Lock("the app's presence lock on the conversation"),
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: Action::No("its agy reads none of the app's lock, so one taken could be written by both"),
+};
+
 pub static AGENT: Agent = Agent {
     id: "antigravity",
     name: "Antigravity",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: Some(&LOCAL_SERVICE),

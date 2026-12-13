@@ -2,6 +2,7 @@
 //! facts and trace/model contexts are staged in the existing ingestion database;
 //! projections are paged into the same canonical per-event ledger.
 use super::*;
+use agent_hud_agents::sessions::There;
 use agent_hud_agents::transcript::records::{Page, Record};
 use std::io::{Seek, SeekFrom};
 
@@ -202,7 +203,7 @@ pub(super) fn read(
                 ..Usage::default()
             },
             parent: None,
-            archived: Some(false),
+            there: Some(There::Listed),
             updated: None,
             duration_ms: r.duration_ms.and_then(|ms| u64::try_from(ms).ok()),
         });

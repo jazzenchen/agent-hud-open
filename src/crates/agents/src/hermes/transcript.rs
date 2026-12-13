@@ -1,4 +1,5 @@
 //! Hermes SQLite session reader (`state.db`).
+use crate::sessions::There;
 use crate::transcript::{sql_column, sql_columns, sql_count, sql_model, sql_text, sql_time};
 use crate::{
     transcript::records::{Page, Record},
@@ -134,7 +135,7 @@ pub fn read(db: &Connection, path: &Path, cursor: &Value) -> rusqlite::Result<Pa
                         reasoning: 0,
                     },
                     parent: None,
-                    archived: Some(false),
+                    there: Some(There::Listed),
                     updated: None,
                     duration_ms: None,
                 });
@@ -173,7 +174,7 @@ pub fn read(db: &Connection, path: &Path, cursor: &Value) -> rusqlite::Result<Pa
                     reasoning: 0,
                 },
                 parent: None,
-                archived: Some(false),
+                there: Some(There::Listed),
                 updated: None,
                 duration_ms: None,
             });

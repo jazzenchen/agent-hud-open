@@ -27,6 +27,7 @@ pub mod conversation_feed;
 mod data_version;
 mod database;
 pub mod demo;
+mod directory;
 mod discovery;
 mod dispatch;
 mod guide;
@@ -156,6 +157,8 @@ pub struct AgentHudCore {
     /// What the last snapshot was rendered from and when it falls due again
     /// (`render_if_changed`).
     render: snapshot::Rendered,
+    /// The lists agents keep of their own sessions (`directory`).
+    own_lists: agent_hud_agents::sessions::OwnLists,
     claude_desktop: crate::clients::claude_desktop::ClaudeDesktop,
     claude_projects_supported: bool,
     /// The host's way into a session (`replies`); None in the public build.
@@ -318,6 +321,7 @@ impl AgentHudCore {
             statistics: Default::default(),
             metrics_clock: None,
             render: Default::default(),
+            own_lists: Default::default(),
             claude_desktop: Default::default(),
             claude_projects_supported: false,
             session_replies: None,

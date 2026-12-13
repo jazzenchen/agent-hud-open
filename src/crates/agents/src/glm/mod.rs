@@ -21,7 +21,7 @@ static DISCOVERY: Discovery = Discovery {
 pub static AGENT: Agent = Agent {
     id: "glm",
     name: "GLM",
-    sessions: false,
+    sessions: None,
     hooks: None,
     observer: None,
     channel: None,

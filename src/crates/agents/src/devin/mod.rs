@@ -10,6 +10,7 @@ pub mod transcript;
 
 pub use hooks::IMPORTS;
 
+use crate::sessions::{said, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
@@ -28,10 +29,21 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: said::ARCHIVE_NOT_FOUND,
+    deleted: said::DELETED_WITH_ITS_ROW,
+    parent: said::NO_CHILDREN_FOUND,
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "devin",
     name: "Devin",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

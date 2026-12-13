@@ -20,10 +20,12 @@ mod quota_ways;
 mod quota_windows;
 mod registry_file;
 pub mod routes;
+pub mod shell_run;
 pub mod transcript;
 mod usage;
 mod usage_record;
 
+use crate::sessions::{said, Action, Answer, Holder, Sessions, There};
 use crate::Discovery;
 use crate::{Agent, Replies};
 use crate::{Location, Source};
@@ -66,10 +68,44 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+/// A session the desktop app's list does not name: one of the command line's
+/// is listed, one whose log names the app is not, unless the log's start
+/// says it is the command line's too (`shell_run`).
+fn unnamed(client: Option<&str>) -> There {
+    match in_app(client) {
+        true => There::Unlisted,
+        false => There::Listed,
+    }
+}
+
+/// Whether a transcript's entry point names the desktop app.
+fn in_app(entrypoint: Option<&str>) -> bool {
+    matches!(
+        entrypoint,
+        Some("claude-desktop" | "claude-desktop-3p" | "local-agent")
+    )
+}
+
+/// Claude Code archives nothing; its desktop app does, in its own list. A
+/// session whose log names the app and that the list leaves out may have been
+/// deleted there. On one Mac (2026-12-13) 309 such logs stood: 289 were last active
+/// before the app's data folder, and its list with it, was made anew, so the
+/// list never had them; 19 were runs from a shell of the app's (`shell_run`).
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::List("the desktop app's `local_*.json`: `isArchived`, `archiveSetAtMs`"),
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("a sub-agent's lines name its session; the desktop app's `spawnedFrom` one it started, or a side chat"),
+    unnamed: Some(unnamed),
+    look: Some(shell_run::look),
+    holder: Holder::Registry("`sessions/<pid>.json`, one for each running process"),
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: Action::Takes("a background job of Claude Code's own"),
+};
+
 pub static AGENT: Agent = Agent {
     id: "claude",
     name: "Claude Code",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

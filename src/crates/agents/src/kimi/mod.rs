@@ -6,6 +6,7 @@ pub mod kap;
 pub mod process;
 pub mod transcript;
 
+use crate::sessions::{said, Action, Answer, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
@@ -43,10 +44,21 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("`state.json`: `archived`, `archivedAt`"),
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("the session folder a sub-agent's log is in"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: Action::Takes("its KAP server, while it runs: `:archive`, `:restore`"),
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "kimi",
     name: "Kimi",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

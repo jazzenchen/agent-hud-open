@@ -2,6 +2,7 @@
 pub mod brand;
 pub mod transcript;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Profiles, Source};
@@ -56,10 +57,24 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+/// It renames the log of a session it starts over or deletes, and keeps it.
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log(
+        "its log's name: `<id>.jsonl.reset.<time>`, the conversation before a reset",
+    ),
+    deleted: Answer::Log("its log's name: `<id>.jsonl.deleted.<time>`"),
+    parent: said::NO_CHILDREN_FOUND,
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "openclaw",
     name: "OpenClaw",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: None,
     channel: None,

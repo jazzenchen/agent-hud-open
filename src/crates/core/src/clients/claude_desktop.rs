@@ -173,7 +173,6 @@ impl crate::AgentHudCore {
 /// and archive, its scheduled jobs, and the questions it asks in its own window.
 #[derive(Default)]
 pub(crate) struct ClaudeDesktop {
-    pub(crate) index: ClaudeDesktopIndex,
     pub(crate) jobs: crate::claude_jobs::ClaudeJobs,
     /// Claude Code's live processes, desktop and terminal alike: which
     /// sessions lost theirs.
@@ -212,7 +211,7 @@ impl crate::AgentHudCore {
                 .into_iter()
                 .filter(|log| log.source == claude)
                 .filter_map(|log| {
-                    let ask = standing_ask(log, &self.claude_desktop.index.answer_boxes, now)?;
+                    let ask = standing_ask(log, &self.own_lists.claude.answer_boxes, now)?;
                     let key = crate::grok_cache::hash(&[&log.id, &ask.id]);
                     Some((key, log.id.clone(), log.cwd.clone(), ask))
                 })

@@ -1,20 +1,35 @@
 //! OpenClaw JSONL session reducer.
+use crate::sessions::There;
 use crate::transcript::{at, n, text};
 use crate::{Log, Usage};
 use serde_json::Value;
 
+/// What OpenClaw did with the session of a log whose name goes on as `rest`
+/// after `<id>.jsonl`: nothing more for its own log; `.deleted.<time>` for
+/// one deleted, and `.reset.<time>` for the conversation before the session
+/// started over, its time with `-` for `:` (its `archiveFileOnDisk` and
+/// `timestampMsToIsoFileStamp`). Any other name is a copy it keeps aside
+/// (`.bak.`, a repair's, a migration's), of no session of its list.
+fn there(rest: &str) -> There {
+    if rest.is_empty() {
+        return There::Listed;
+    }
+    let Some(stamp) = rest.strip_prefix(".reset.") else {
+        return There::Deleted;
+    };
+    let at = stamp.split_once('T').and_then(|(day, time)| {
+        crate::transcript::metering::date_ms(&format!("{day}T{}", time.replace('-', ":")))
+    });
+    There::Archived(at)
+}
+
 impl Log {
     pub fn openclaw(&mut self, v: &Value) {
-        let stem = self
-            .path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .split(".jsonl")
-            .next()
-            .unwrap_or("session")
-            .to_owned();
-        self.own_id(&stem);
+        let name = self.path.file_name().unwrap_or_default();
+        let name = name.to_string_lossy().into_owned();
+        let (stem, rest) = name.split_once(".jsonl").unwrap_or((&name, ""));
+        self.own_id(stem);
+        self.set_there(there(rest));
         if let Some(agent) = self
             .path
             .parent()
@@ -24,10 +39,6 @@ impl Log {
             self.naming
                 .fallback(format!("OpenClaw · {}", agent.to_string_lossy()));
         }
-        self.archived = self
-            .path
-            .file_name()
-            .is_some_and(|name| name != format!("{stem}.jsonl").as_str());
         if v["type"] == "session" {
             self.cwd = text(&v["cwd"]).map(str::to_owned);
             return;

@@ -10,6 +10,7 @@ mod hooks;
 mod rules;
 pub mod transcript;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, PerOs, Source, Support};
@@ -31,10 +32,21 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("`<id>.settings.json`: `archivedAt`"),
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("`callingSessionId` of its first line"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "droid",
     name: "Factory Droid",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

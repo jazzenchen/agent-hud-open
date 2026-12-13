@@ -1,4 +1,5 @@
 use super::*;
+use crate::sessions::There;
 use crate::zcode::fixtures::{database, index, session, NOW};
 
 fn page(db: &Connection, cursor: &Value, index: Option<&Path>) -> Page {
@@ -31,7 +32,7 @@ fn a_session_is_listed_before_any_call() {
     assert_eq!(header.title.as_deref(), Some("Fix the build"));
     assert_eq!(header.cwd.as_deref(), Some("/work"));
     assert_eq!(header.usage.total(), 0);
-    assert_eq!(header.archived, Some(false));
+    assert_eq!(header.there, Some(There::Listed));
     assert_eq!(header.parent, None);
     assert!(page.cursor.is_none());
     assert_eq!(page.watermark.as_ref().unwrap()["after"], 0);
@@ -115,15 +116,15 @@ fn archive_deletion_and_names_follow_the_desktop_app_and_the_cli() {
     let page = page(&db, &Value::Null, Some(&tasks));
     let a = by_key(&page, "zcode:sess_a", "session");
     assert_eq!(a.title.as_deref(), Some("Quota check"));
-    assert_eq!(a.archived, Some(true));
+    assert_eq!(a.there, Some(There::Archived(None)));
     let b = by_key(&page, "zcode:sess_b", "session");
-    assert_eq!(b.archived, Some(true));
+    assert_eq!(b.there, Some(There::Deleted));
     let c = by_key(&page, "zcode:sess_c", "session");
     assert_eq!(c.title.as_deref(), Some("Reply with one word: OK"));
-    assert_eq!(c.archived, Some(true));
+    assert_eq!(c.there, Some(There::Deleted));
     let d = by_key(&page, "zcode:sess_d", "session");
     assert_eq!(d.title.as_deref(), Some("Desktop title"));
-    assert_eq!(d.archived, Some(false));
+    assert_eq!(d.there, Some(There::Listed));
 }
 
 #[test]
@@ -191,7 +192,7 @@ fn calls_carry_their_session_and_count_as_before() {
     assert_eq!(call.at, NOW - 1000);
     assert_eq!(call.parent.as_deref(), Some("zcode:sess_main"));
     assert_eq!(call.title.as_deref(), Some("Explore"));
-    assert_eq!(call.archived, Some(false));
+    assert_eq!(call.there, Some(There::Listed));
     assert_eq!(
         (
             call.usage.input,
@@ -265,8 +266,8 @@ fn a_task_list_held_by_the_desktop_app_changes_nothing() {
         .unwrap();
     let first = page(&db, &Value::Null, Some(&tasks));
     assert_eq!(
-        by_key(&first, "zcode:sess_a", "session").archived,
-        Some(true)
+        by_key(&first, "zcode:sess_a", "session").there,
+        Some(There::Archived(None))
     );
     let watermark = first.watermark.unwrap();
 
@@ -280,7 +281,7 @@ fn a_task_list_held_by_the_desktop_app_changes_nothing() {
     desktop.execute_batch("COMMIT").unwrap();
     assert!(held.records.iter().all(|r| r.key != "session"));
     let call = by_key(&held, "zcode:sess_a", "u1");
-    assert_eq!(call.archived, None);
+    assert_eq!(call.there, None);
     assert_eq!(call.title, None);
     assert_eq!(held.watermark.unwrap()["seen"], watermark["seen"]);
 }

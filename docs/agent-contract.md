@@ -18,6 +18,7 @@ pub struct Agent {
     pub name: &'static str,
     pub sources: PerOs<&'static [Location]>, // see "Behaviour per operating system"
     pub transcript: Option<&'static dyn Transcript>, // usage and live facts
+    pub sessions: Option<&'static Sessions>,         // where its sessions stand, what it takes on them
     pub account: Option<&'static dyn Account>,       // quota, balance, plan
     pub hooks: Option<&'static dyn Hooks>,           // what its hooks report
     pub requests: Option<&'static dyn Requests>,     // permissions, questions, plans
@@ -31,6 +32,7 @@ An agent describes. The engine (core, platform, runtime) does.
 | --- | --- | --- |
 | Transcripts and usage | Which files are its logs, how one is read (JSON lines, SQLite, protobuf, batches), and the facts a read yields: usage events (key, model, time, tokens), turns, title evidence, live facts (turn started or ended, tool call, question asked) | Offsets and checkpoints, deduplication, the ledger |
 | Session state | Facts only. Its exceptions are data, for example "no lifecycle in the logs: idle" | One state machine for every agent: running, waiting, idle, unverified (quiet after 2 min, abandoned after 30 min; a Claude Code session follows its process in the registry `sessions/<pid>.json`: waiting or running for as long as the process says, idle at the next pass once no running process claims it) |
+| Where a session stands | `agents::sessions::Sessions`: where its answers come from to three questions (is the session there, whose child is it, who has it open), and which actions it takes (archive and restore, take over and let go) | One directory and one set of rules, see [Sessions](#sessions) |
 | Quota and account | `agents::account::Provider`: `read(host) -> Result<Reading, Unread>` (quotas, balances, accounts, each with the time it was observed; a failure says whether the agent signed out or the reading only missed an answer), whether local work moves it, which sessions spend it, whether unreported windows keep their last reading, rows a client reports by itself, its vendor's status page | Scheduling, the serial collection gate, the grace for missed answers, backoff and `Retry-After`, the sign-out reminder, status page reads, quota samples in the ledger |
 | Hooks | The events it can send (permission, completion, attention, session origin, compaction), how its settings file is patched, and how a payload becomes a hook fact | Installation, the OS channel, verifying the caller's process |
 | Requests | How a payload becomes a request (kind permission, question or plan; its questions, plan, suggestions); which decisions it accepts (allow, deny, always, answer, approve plan, keep planning, leave); how a decision becomes its reply, where no opinion means no bytes; whether a denial reaches the agent with the user's words (`deniesWithReply` on its card: a `deny` decision's `message` goes into every reply shape but the bare approve-or-block one) | One owner for every waiting request: tickets, the shared hold time, expiry, deliveries, the reviewer gate |
@@ -117,6 +119,57 @@ reading records which one answered.
 `std::env::consts::OS` inside `agents`. It generates the agent × OS × behaviour
 support table from the descriptors. Docs, the capability report and the UI
 read that one table.
+
+## Sessions
+
+`Agent::sessions` says what an agent says of its own sessions, as data. Every
+question has an answer in the descriptor. One an agent gives no answer to is
+written out as such, with what is not known, and never filled in with a
+likely one.
+
+| Question | Field | Answers |
+| --- | --- | --- |
+| Is it there | `archived`, `deleted` | `Answer::Log` (with its own log or record), `Answer::List` (in a list the agent keeps), `Answer::Never` (it has no such thing), `Answer::CannotTell` (nothing found says it) |
+| Whose child is it | `parent` | the same |
+| Who has it open | `holder` | `Holder::Registry` (the agent's registry of running processes, read with every pass), `Holder::Lock` (a lock, looked at for one session when a person asks), `Holder::CannotTell` |
+| May it be archived and restored; taken over and let go | `archive`, `take` | `Action::Takes` (through what), `Action::No` (why) |
+
+For one session the agent's word is `There`: `Listed`, `Archived` (and when,
+where it says), `Deleted`, or `Unlisted`: its agent's list leaves it out while
+its log is still there.
+
+- **With the log.** A reader that learns it from the log or its database says
+  so on the log (`Log::set_there`) or the record (`Record::there`). A database
+  that tells an archived session from a deleted one keeps them apart: ZCode's
+  `time_archived` and `time_deleted`, OpenClaw's `.reset.` and `.deleted.` file
+  names.
+- **In a list of its own.** Where an agent keeps one beside the logs, its
+  reader fills an `OwnList` in `OwnLists`: the Claude desktop app's
+  `local_*.json`, DeepSeek Harness's `storages/workspace.json`. What the list
+  says goes over what the log says. `Sessions::unnamed` says what a session is
+  that the list leaves out. For Claude Code that depends on where the session
+  ran: one of the command line's is listed, since it archives nothing; one whose
+  transcript names the desktop app is `Unlisted`.
+- **At the start of its log.** `Sessions::look` reads it, once, for a session
+  its agent's list leaves out, or, where the agent keeps no list read here, for
+  every listed one.
+  - A Claude Code run that a session of the desktop app started from its shell
+    took its entry point from there (`entrypointInherited`, since 2.1.341). It is
+    the command line's, so it is listed, under the session its `derived-from`
+    line names. So is a session begun elsewhere that went on in such a shell.
+  - A Codex rollout names what started its thread (`source`). Codex's app and
+    `codex resume` list the threads of its terminal, its editors and its desktop
+    app. A run of `codex exec`, a thread of `codex mcp-server` and one of unknown
+    source are `Unlisted`, as they are there. No rollout names the session that
+    started such a run.
+- **A log that is gone** is a deleted session for every agent, unless the
+  agent's own list still names it: then its agent only cleared the text.
+
+Core's `directory` joins these answers with what the person put away in Agent
+HUD (`archive`), and is the one place that says where a session stands. Its
+rules name no agent: see
+[The session directory](session-data.md#the-session-directory).
+`delivery::Along` and `SessionStarts::takeover` read `archive` and `take`.
 
 ## Changes are events
 

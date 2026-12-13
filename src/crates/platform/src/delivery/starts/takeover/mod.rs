@@ -108,7 +108,7 @@ impl SessionStarts {
         };
         Some(Takeover {
             hold,
-            takes: provider != Provider::Antigravity,
+            takes: provider.sessions().is_some_and(|s| s.take.takes()),
         })
     }
 

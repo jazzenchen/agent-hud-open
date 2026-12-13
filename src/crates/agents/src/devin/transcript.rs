@@ -1,4 +1,5 @@
 //! Devin SQLite session reader (`sessions.db`).
+use crate::sessions::There;
 use crate::transcript::{sql_column, sql_columns, sql_text, sql_time, unsigned};
 use crate::{
     transcript::metering,
@@ -84,7 +85,7 @@ pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
             at,
             usage,
             parent: None,
-            archived: Some(false),
+            there: Some(There::Listed),
             updated: None,
             // The call's own time: its wait for the first token and its
             // output (`ttft_ms` + per-token time).

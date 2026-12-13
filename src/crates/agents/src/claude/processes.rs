@@ -244,6 +244,12 @@ impl ClaudeProcesses {
         self.clients.get(session).map(String::as_str)
     }
 
+    /// Whether any Claude Code here writes the registry: before one has, a
+    /// session it does not name may be open in an older one.
+    pub fn registers(&self) -> bool {
+        self.registering.is_some()
+    }
+
     /// Goes up whenever `ended`, `live` or `client` may answer differently.
     pub fn revision(&self) -> u64 {
         self.revision

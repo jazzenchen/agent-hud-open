@@ -5,7 +5,7 @@ use crate::l10n::tr;
 use crate::*;
 
 impl AgentHudCore {
-    fn titled_session(
+    pub(crate) fn titled_session(
         &self,
         log: &LogHead,
         now: i64,
@@ -172,13 +172,8 @@ impl AgentHudCore {
             log.client.as_deref(),
             &log.prompts,
         );
-        if self.claude_projects_supported {
-            crate::clients::claude_project::overlay_worker(
-                &self.claude_desktop.index,
-                &mut session,
-                log.live.claude_project_origin.as_ref(),
-            );
-        }
+        let origin = log.live.claude_project_origin.as_ref();
+        self.client_sessions().overlay_project(&mut session, origin);
         if let Some(title) = title {
             session["title"] = json!(title);
         }

@@ -40,7 +40,7 @@ impl AgentHudCore {
 
     /// The Claude desktop app's data folders on this host, beyond the macOS default.
     pub fn set_claude_desktop_bases(&mut self, bases: Vec<PathBuf>) {
-        self.claude_desktop.index.set_bases(bases);
+        self.own_lists.claude.set_bases(bases);
     }
 
     /// Lets the host tell whether the processes Claude Code registers still

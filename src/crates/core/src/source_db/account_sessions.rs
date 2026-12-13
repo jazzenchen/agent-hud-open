@@ -4,6 +4,7 @@ use crate::{
     checkpoints::{self, LogHead},
     metering, AgentHudCore, Log, Usage,
 };
+use agent_hud_agents::sessions::There;
 use serde_json::Value;
 use std::{
     collections::{HashMap, HashSet},
@@ -66,7 +67,7 @@ impl AgentHudCore {
             // A record that does not say leaves the session's archive state
             // alone (Grok Bot's daily tokens beside its roster's sessions).
             if let Some(archived) = row["archived"].as_bool() {
-                log.archived = archived;
+                log.set_there(There::archived_if(archived));
             }
             log.naming.name(0, row["title"].as_str());
             if let Some(fallback) = row["titleFallback"].as_str() {

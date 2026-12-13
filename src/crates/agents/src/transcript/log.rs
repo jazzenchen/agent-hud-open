@@ -2,6 +2,7 @@
 use super::carried_usage;
 use crate::naming::session_title::{self, TitleEvidence};
 use crate::naming::surfaces::PromptStamps;
+use crate::sessions::There;
 use crate::transcript::metering;
 use crate::{number, LiveLog, TimelineBucket, Usage, MAX_TURNS, PARSER_VERSION};
 use chrono::DateTime;
@@ -66,8 +67,16 @@ pub struct Log {
     pub waiting_for_more: bool,
     #[serde(default)]
     pub decoded_complete: bool,
+    /// Whether its client lists it no more, archived or deleted (`there`):
+    /// one word for both, as the builds from before `deleted` read it.
     #[serde(default)]
     pub archived: bool,
+    /// When its client archived it, where it keeps that with the session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<i64>,
+    /// Whether its client deleted it while its log is still there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deleted: bool,
     #[serde(skip)]
     pub buckets: BTreeMap<i64, TimelineBucket>,
     #[serde(default)]
@@ -106,6 +115,15 @@ fn empty_object() -> Value {
 }
 
 impl Log {
+    /// Whether its client still lists it, as the log itself says.
+    pub fn there(&self) -> There {
+        There::kept(self.archived, self.archived_at, self.deleted)
+    }
+
+    pub fn set_there(&mut self, there: There) {
+        (self.archived, self.archived_at, self.deleted) = there.keep();
+    }
+
     pub fn new(path: PathBuf, source: &'static str) -> Self {
         let stem = path
             .file_stem()
@@ -160,6 +178,8 @@ impl Log {
             waiting_for_more: false,
             decoded_complete: false,
             archived,
+            archived_at: None,
+            deleted: false,
             buckets: BTreeMap::new(),
             meter_codex: None,
             meter_target_at: None,

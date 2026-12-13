@@ -8,6 +8,7 @@ pub mod brand;
 mod hooks;
 pub mod transcript;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::{Agent, Discovery, Location, PerOs, Source, Support};
 
 const fn sessions(location: Location) -> Source {
@@ -42,10 +43,21 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("its row: `archived_at`"),
+    deleted: said::DELETED_WITH_ITS_ROW,
+    parent: Answer::Log("its row: the session it is a sub-agent of"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::NO_WAY_TO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "goose",
     name: "Goose",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

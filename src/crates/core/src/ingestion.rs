@@ -147,13 +147,14 @@ impl AgentHudCore {
         }
     }
 
-    /// The provider indexes the session projection joins: Claude Desktop's
-    /// archive and navigation index, Claude Code's background jobs, and
-    /// WorkBuddy's metering database. Only a collection pass reads them;
+    /// The provider indexes the session projection joins: the lists agents
+    /// keep of their own sessions (`directory`), Claude Code's background
+    /// jobs, and WorkBuddy's metering database. Only a collection pass reads them;
     /// queries and settings changes reuse them.
     pub(crate) fn read_projection_sources(&mut self) {
         self.projection_sources = self.projection_sources.wrapping_add(1);
-        self.claude_desktop.index.refresh(&self.provider_roots);
+        self.own_lists.refresh(&self.provider_roots);
+        self.look_at_starts();
         // A hook can bring this pass on without a collection: the jobs are
         // placed by the processes as they are now.
         self.claude_desktop
@@ -163,12 +164,6 @@ impl AgentHudCore {
             &self.provider_roots,
             &self.claude_desktop.processes,
         );
-        for head in self.logs.values_mut() {
-            // The demo's logs are archived or not as the sample has them.
-            if head.source == "claude" && !crate::demo::is_demo(&head.path) {
-                head.archived = self.claude_desktop.index.archived.contains(&head.id);
-            }
-        }
         let metering = {
             let logs = self.selected();
             crate::clients::workbuddy::read_workbuddy_metering(&logs, &self.provider_roots)
