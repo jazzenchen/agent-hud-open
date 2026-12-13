@@ -115,6 +115,44 @@ Local MCP exposes the same queries as `hud_sessions` and `hud_session`. Syntheti
 responses are available only after explicit `--demo`; failures never activate
 sample data.
 
+## The session directory
+
+Core's `directory` says of every session where it stands, the session it comes
+from, who has it open and what may be done with it. It joins the agents' own
+answers ([Sessions](agent-contract.md#sessions)) with what is put away in Agent
+HUD, once per usage projection.
+
+| State | What it is | Where it shows |
+| --- | --- | --- |
+| `listed` | Its agent lists it, and it is not put away here | Every list |
+| `archived` | Put away by its agent, or in Agent HUD alone | The Archived view |
+| `deleted` | Its agent has it no more; its tokens still count | Nowhere |
+| `cannotTell` | Its agent's own list leaves it out while its log is there | A search; also the lists of the last days, as before there was a directory |
+
+The lists of the last days (the HUD, the Mac's Sessions page, what phones read)
+keep their scopes; the directory has no time limit. A sub-agent is no entry of
+its own: it is listed where its parent is, whatever its own age.
+
+- `session_directory {before?, search?, offset, limit}` lists the main sessions
+  in few words each, the latest first: `source`, `id`, `title`, `at`, `cwd`,
+  `client`, `surface`, `startedBy` and `startedBySource` or `sideChatOf`, how
+  many `children`, `text: "gone"` where the agent cleared its log. `before`
+  leaves out those active since, which the reader has from elsewhere, and names
+  in `unlisted` the ones of those the directory does not list. `search` also
+  finds the sessions nobody can tell of (`state: "cannotTell"`). `agents` says
+  once for each agent what it takes.
+- `session_entry {source, id}` gives one session of any age and any state: its
+  row as `sessions` has it, `state`, `archivedAt`, `text`, `holder` (`nobody`;
+  `open` and by which surface; `ask`, where only a lock says; `cannotTell`),
+  `can` (`archive`: by its `agent` too, or `here` alone; `restore`; `take`) and
+  its direct `children`. Null for one nobody knows.
+- `session_transcript {source, id, before?}` gives what was said, read from the
+  agent's log now and kept nowhere: about 2 MB of it at a time, the latest
+  first, each stretch from where a turn starts, as `conversation_feed` facts
+  with the words alone; `before` is the cursor of the stretch before it. `text`
+  is `gone` where the log was taken away, and `unread` for an agent whose
+  conversations are not read.
+
 ## Where some clients' tokens come from
 
 A session's tokens come from one source for each call; when a client reports
@@ -160,7 +198,7 @@ its display name without Droid's `[Provider]` label and index. The title,
 folder and parent come from the transcript's first line (`session_start`),
 which Droid rewrites when the title changes; the transcript is part of the
 settings file's stamp, and its last write is the session's activity time.
-`archivedAt` archives a session.
+`archivedAt` archives a session, and says when.
 
 ## Whole-file and database sources
 
