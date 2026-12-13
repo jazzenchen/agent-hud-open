@@ -48,8 +48,6 @@ export function useArchive(
   const [note, setNote] = useState<ArchiveNote | null>(null);
   const [restoring, setRestoring] = useState<SessionKey[]>([]);
   const [looks, setLooks] = useState<Record<string, SessionStanding>>({});
-  const looksRef = useRef(looks);
-  looksRef.current = looks;
   useEffect(() => setLimit(FIRST), [search]);
   useEffect(() => {
     if (!active) return;
@@ -86,10 +84,15 @@ export function useArchive(
   }, [revision, active, limit, search]);
 
   const ask = useCallback(
-    async (what: "look" | "archive" | "restore", session: SessionKey) => {
+    async (
+      what: "look" | "archive" | "restore",
+      session: SessionKey,
+      hereOnly = false,
+    ) => {
       const answer = (await actionRef.current("session_action", {
         action: what,
         sessions: [{ source: session.source, id: session.id }],
+        ...(hereOnly && { hereOnly }),
       })) as { sessions: SessionStanding[] };
       return answer.sessions[0];
     },
@@ -108,15 +111,13 @@ export function useArchive(
     [ask],
   );
 
+  /** Archives `session` in its client too, or in Agent HUD alone, as the
+   * person chose (`ArchiveMenu`). */
   const archive = useCallback(
-    async (session: Titled) => {
-      // A click faster than the answer: what goes with the session is said
-      // first, and the next click archives it.
-      if (!looksRef.current[keyOf(session)] && (await look(session))?.takes)
-        return;
+    async (session: Titled, hereOnly: boolean) => {
       setNote({ kind: "archiving", session });
       try {
-        const done = await ask("archive", session);
+        const done = await ask("archive", session, hereOnly);
         setNote((shown) => {
           // Another session was archived meanwhile: its line stays.
           if (
@@ -132,7 +133,11 @@ export function useArchive(
         setNote({ kind: "failed", reason: message(failure) });
       }
     },
-    [ask, look],
+    [ask],
+  );
+  const cannot = useCallback(
+    (reason: string) => setNote({ kind: "failed", reason }),
+    [],
   );
 
   const restore = useCallback(
@@ -169,6 +174,8 @@ export function useArchive(
     note,
     dismiss,
     archive,
+    /** Says why a session could not be archived. */
+    cannot,
     restore,
     /** Whether a session is being restored now. */
     isRestoring: (session: SessionKey) =>

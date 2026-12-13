@@ -10,8 +10,9 @@ export type RequestDecision =
   | { kind: "allow" | "deny" | "leave" }
   | { kind: "always"; suggestion?: unknown }
   | { kind: "answer"; answers: Record<string, RequestAnswer> }
-  /** Of the sessions an agent proposed to archive, those the person keeps. */
-  | { kind: "archive"; sessions: SessionKey[] }
+  /** Of the sessions an agent proposed to archive, those the person keeps,
+   * and whether in Agent HUD alone. */
+  | { kind: "archive"; sessions: SessionKey[]; hereOnly: boolean }
   | { kind: "approve_plan"; acceptEdits: boolean }
   | { kind: "keep_planning"; message?: string };
 export interface ApprovalQuestion {

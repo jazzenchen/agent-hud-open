@@ -34,7 +34,7 @@ impl SessionDriver {
         if !plugin::installed(self.claude_config()) {
             Along::NeedsPlugin
         } else if self.askable(sessions).is_empty() {
-            Along::WhenRunning
+            Along::WhenSession
         } else {
             Along::Yes
         }
@@ -106,7 +106,7 @@ impl SessionDriver {
                 askable.remove(0);
             }
         }
-        let rest = |answer: Option<Came>| answer.unwrap_or(Came::NOT_RUNNING);
+        let rest = |answer: Option<Came>| answer.unwrap_or_else(no_session);
         answers.into_iter().map(rest).collect()
     }
 
@@ -124,6 +124,15 @@ impl SessionDriver {
             }
             std::thread::sleep(POLL);
         }
+    }
+}
+
+/// No session the app could be asked through is open there, whether it runs
+/// or not: `said` has the windows say so.
+fn no_session() -> Came {
+    Came::Later {
+        why: Why::NotRunning,
+        said: Some("noSession".into()),
     }
 }
 

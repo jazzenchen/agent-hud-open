@@ -251,6 +251,10 @@ until its own list or the session's log says the same, for at most five minutes.
   ([Acting on a session](agent-contract.md#acting-on-a-session)), with the application's lock let go. Only a person
   starts one, by a click or by confirming an agent's card. An agent that cannot do it now is asked again after a minute,
   and after two and then four where it has the session in use.
+- **The person chooses** where its agent has a way in: there too, or in Agent HUD alone (`hereOnly`), by a small menu at
+  the button, and once for the whole batch on an agent's card. A session archived here alone is never passed on (`no`),
+  and what Agent HUD runs of it is handed back all the same. Where its agent has no way in there is nothing to choose: a
+  click archives it here, and the button says so. The ways:
 
   | Agent | Through |
   | --- | --- |
@@ -261,8 +265,10 @@ until its own list or the session's log says the same, for at most five minutes.
 
   Every other agent, Claude Code's command line among them, has no way in. No agent's own files are written.
 - **What the Claude app does besides.** It stops the session's process, deletes a worktree made for the session unless
-  something uncommitted is in it, and archives the side sessions that have finished or share that worktree. The archive
-  button, the card and a product's page say so before the click, as far as the app's own records tell (`takes`). It turns
+  something uncommitted is in it, and archives the side sessions that have finished or share that worktree. The menu and
+  the card say so before the click, where there is something to say (`takes`): a worktree the app has on record, in the
+  session's own file (`worktreePath`, `folderWorktrees`) or in its list of those it made (`git-worktrees.json`,
+  `leasedBy`), and not one made with git by hand or by an agent; and side sessions that would go along. It turns
   down a session that works, is pinned or on screen, has a command running in its terminal, or may hold unsaved changes.
 - **Restoring** asks the agent that archived the session, and drops the row of any other. Nothing is kept of a restore
   that failed: the session stays archived, and the answer says why. One whose agent has no way in offers no restoring
@@ -281,5 +287,7 @@ until its own list or the session's log says the same, for at most five minutes.
   is archived (`inClient`, `archiver`) and whether it can be restored from here (`restores`). The snapshot says how many
   there are and a number that changes with them (`archived`); no phone record lists them.
 - **What is said beforehand** is the driver's own answer (`Along`), so no window keeps a list of its own: `yes`,
-  `whenRunning`, `whenFree` (that client has this session in use), `needsPlugin` or `no`. A client joins those asked only
+  `whenRunning`, `whenFree` (that client has this session in use), `needsPlugin` or `no`. `waitsFor` beside it says for
+  what, where known: another `session` open in that client (the Claude app), or the program that has this one open
+  (`codexApp`, `codexCli`). A client joins those asked only
   once archiving was tried in it on a real session.

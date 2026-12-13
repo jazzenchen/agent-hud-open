@@ -3,9 +3,11 @@ import { Archive } from "lucide-react";
 import type { Session } from "@agent-hud/protocol";
 import { stackTurnBars } from "../lib/session-charts";
 import { sessionHelp, sessionWhere } from "../lib/sessions";
+import type { SessionArchive } from "../lib/use-archive";
 import { Tween, useTween } from "../statistics/motion";
 import { FIGURES_WIDTH, useRowGrid } from "./SessionListSection";
 import { accountAt, moneyAt, reveal, tokensAt } from "./SessionMotion";
+import { ArchiveMenu, useArchiveMenu } from "./ArchiveMenu";
 import { TurnSparkline } from "./TurnSparkline";
 import {
   clipped,
@@ -96,9 +98,7 @@ export function SessionRow({
   theme,
   now,
   onSelect,
-  onArchive,
-  onLook,
-  archiveLabel,
+  archive,
   first,
   selected = false,
   arrived = false,
@@ -109,13 +109,9 @@ export function SessionRow({
   theme: Theme;
   now: number;
   onSelect: () => void;
-  /** Shown while the pointer or the keyboard is on the row. */
-  onArchive: () => void;
-  /** Asks what it does, as the button is pointed at. */
-  onLook: () => void;
-  /** What it does: whether the session's own client archives it too, and what
-   * that client does besides. */
-  archiveLabel: { label: string; besides: string[] };
+  /** Archives it, by the button shown while the pointer or the keyboard is
+   * on the row. */
+  archive: SessionArchive;
   first: boolean;
   /** The session the detail beside the list shows. */
   selected?: boolean;
@@ -126,6 +122,7 @@ export function SessionRow({
   const { language } = useFormat();
   const [hovered, setHovered] = useState(false);
   const [fresh] = useState(arrived);
+  const menu = useArchiveMenu(archive, session);
   const grid = useRowGrid();
   const money = sessionMoney(session);
   const bars = useMemo(
@@ -266,63 +263,51 @@ export function SessionRow({
           <ContextFigure session={session} theme={theme} />
         </span>
       </button>
-      <button
-        type="button"
-        aria-label={[archiveLabel.label, ...archiveLabel.besides].join(". ")}
-        onPointerEnter={onLook}
-        onFocus={onLook}
-        onClick={onArchive}
-        className="group/archive opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
-        style={{
-          ...plain,
-          ...chip,
-          position: "absolute",
-          // Over the turns' end, beside the figures.
-          right: 14 + FIGURES_WIDTH + grid.gap - 6,
-          top: "50%",
-          width: 26,
-          marginTop: -13,
-          justifyContent: "center",
-          transition: "opacity 120ms ease",
-        }}
+      <ArchiveMenu
+        session={session}
+        archive={archive}
+        menu={menu}
+        light={theme.light}
       >
-        {/* What the click will do, said while the button is pointed at. It
-            takes no click itself: the row under it still opens. */}
-        <span
-          className="hidden group-hover/archive:flex group-focus-visible/archive:flex"
+        <button
+          type="button"
+          aria-label={menu.label}
+          className="group/archive opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
           style={{
+            ...plain,
             ...chip,
-            display: undefined,
             position: "absolute",
-            right: "calc(100% + 5px)",
-            padding: "0 9px",
-            fontSize: 11,
-            whiteSpace: "nowrap",
-            pointerEvents: "none",
-            ...(archiveLabel.besides.length > 0 && {
-              flexDirection: "column",
-              alignItems: "flex-start",
-              justifyContent: "center",
-              height: "auto",
-              // What is free beside the button in the narrow list.
-              width: 250,
-              padding: "6px 10px",
-              lineHeight: 1.4,
-              textAlign: "left",
-              whiteSpace: "normal",
-              zIndex: 1,
-            }),
+            // Over the turns' end, beside the figures.
+            right: 14 + FIGURES_WIDTH + grid.gap - 6,
+            top: "50%",
+            width: 26,
+            marginTop: -13,
+            justifyContent: "center",
+            transition: "opacity 120ms ease",
           }}
         >
-          {archiveLabel.label}
-          {archiveLabel.besides.map((line) => (
-            <span key={line} style={{ color: theme.secondary }}>
-              {line}
+          {/* What the click will do, said while the button is pointed at. It
+              takes no click itself: the row under it still opens. */}
+          {!menu.open && (
+            <span
+              className="hidden group-hover/archive:flex group-focus-visible/archive:flex"
+              style={{
+                ...chip,
+                display: undefined,
+                position: "absolute",
+                right: "calc(100% + 5px)",
+                padding: "0 9px",
+                fontSize: 11,
+                whiteSpace: "nowrap",
+                pointerEvents: "none",
+              }}
+            >
+              {menu.label}
             </span>
-          ))}
-        </span>
-        <Archive size={13} />
-      </button>
+          )}
+          <Archive size={13} />
+        </button>
+      </ArchiveMenu>
     </div>
   );
 }

@@ -4,11 +4,11 @@ import { Card } from "@agent-hud/ui/components/card";
 import { Button } from "@agent-hud/ui/components/button";
 import type { Session, Snapshot } from "@agent-hud/protocol";
 import { sessionClient } from "../lib/sessions";
+import type { SessionArchive } from "../lib/use-archive";
 import type { useSessions } from "../lib/use-sessions";
 import { DayHeader, RowGrid, rowGridFor } from "./SessionListSection";
 import { reveal, useSettled } from "./SessionMotion";
 import { ListPlaceholder, RowsPlaceholder } from "./SessionPlaceholders";
-import type { useArchiveLabel } from "./archive-words";
 import { SessionRow } from "./SessionRow";
 import { TodayCard } from "./TodayCard";
 import {
@@ -53,9 +53,7 @@ export function SessionList({
   flipped,
   onFlip,
   onSelect,
-  onArchive,
-  onLook,
-  archiveLabel,
+  archive,
   theme,
   selectedId = null,
   narrow = false,
@@ -72,13 +70,7 @@ export function SessionList({
   onFlip: (day: number) => void;
   onSelect: (id: string) => void;
   /** Archives a session from its row. */
-  onArchive: (session: Session) => void;
-  /** Asks what archiving it does, as its button is pointed at. */
-  onLook: (session: Session) => void;
-  /** What archiving it does, before it is done (`useArchiveLabel`). */
-  archiveLabel: (
-    session: Session,
-  ) => ReturnType<ReturnType<typeof useArchiveLabel>>;
+  archive: SessionArchive;
   theme: Theme;
   /** The session shown beside the list, marked in it. */
   selectedId?: string | null;
@@ -124,9 +116,7 @@ export function SessionList({
             now={now}
             theme={theme}
             onSelect={() => onSelect(session.id)}
-            onArchive={() => onArchive(session)}
-            onLook={() => onLook(session)}
-            archiveLabel={archiveLabel(session)}
+            archive={archive}
             arrived={arrived}
           />
         ))

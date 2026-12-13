@@ -5,14 +5,24 @@ import type {
 } from "@agent-hud/protocol";
 import { listSeparator } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { goesAlong } from "@agent-hud/hud/archive-along";
 
-/** How many of the sessions archived along a button names. */
+/** How many of the sessions archived along are named. */
 const NAMED = 3;
 
-/** What archiving a session does, as its button says before the click:
- * whether the session's own client archives it too, and what that client does
- * besides. `look` is the computer's word on it; none yet, only the act. */
-export function useArchiveLabel() {
+/** The two ways to archive a session: in its own client too (`there`), with
+ * what that waits for and what that client does besides, or in Agent HUD
+ * alone. */
+export interface ArchiveChoice {
+  there: string;
+  notes: string[];
+  here: string;
+}
+
+/** What the person chooses between as they archive a session, by the
+ * computer's word on it (`look`); null where there is nothing to choose, as
+ * its client archives none. */
+export function useArchiveChoice() {
   const t = useT();
   const { language } = useFormat();
   const named = (sessions: { title: string | null }[]) => {
@@ -23,35 +33,52 @@ export function useArchiveLabel() {
     if (rest > 0) names.push(t("+{{number}} more", { number: rest }));
     return names.join(listSeparator(language));
   };
-  return (
-    look: SessionStanding | undefined,
-  ): { label: string; besides: string[] } => {
-    if (!look) return { label: t("Archive"), besides: [] };
-    const client = look.archiver;
-    const besides = [];
-    if (look.takes?.worktree)
-      besides.push(
-        t("Its worktree is deleted, unless it has uncommitted changes"),
-      );
-    if (look.takes?.sessions.length)
-      besides.push(
-        t("Finished side sessions are archived too: {{names}}", {
-          names: named(look.takes.sessions),
-        }),
-      );
-    switch (look.along) {
-      case "yes":
-      case "whenFree":
-        return { label: t("Archive · {{client}} too", { client }), besides };
+  /** What it waits for before its client archives it. */
+  const waits = ({ along, archiver: client, waitsFor }: SessionStanding) => {
+    switch (along) {
       case "whenRunning":
-        return {
-          label: t("Archive · {{client}} once open", { client }),
-          besides,
-        };
-      case "needsPlugin":
-      case "no":
-        return { label: t("Archive · Agent HUD only"), besides: [] };
+        return waitsFor === "session"
+          ? t("Archived there once another session is open in {{client}}", {
+              client,
+            })
+          : t("{{client}} archives it too once open", { client });
+      case "whenFree":
+        switch (waitsFor) {
+          case "codexApp":
+            return t(
+              "The Codex app has it open, archived there once it lets go",
+            );
+          case "codexCli":
+            return t(
+              "Codex has it open in a terminal, archived there once you exit it",
+            );
+          default:
+            return t("{{client}} is using it, archived there once it lets go", {
+              client,
+            });
+        }
+      default:
+        return null;
     }
+  };
+  return (look: SessionStanding | undefined): ArchiveChoice | null => {
+    if (!look || !goesAlong(look.along)) return null;
+    const notes = [
+      waits(look),
+      look.takes?.worktree
+        ? t("Its worktree is deleted, unless it has uncommitted changes")
+        : null,
+      look.takes?.sessions.length
+        ? t("Finished side sessions are archived too: {{names}}", {
+            names: named(look.takes.sessions),
+          })
+        : null,
+    ];
+    return {
+      there: t("Archive in {{client}} too", { client: look.archiver }),
+      notes: notes.filter((note) => note !== null),
+      here: t("Agent HUD only"),
+    };
   };
 }
 
@@ -92,7 +119,11 @@ export function useInClient() {
             });
         }
       case "notRunning":
-        return t("{{client}} isn't running, archived there later", { client });
+        return said === "noSession"
+          ? t("No other session is open in {{client}}, archived there later", {
+              client,
+            })
+          : t("{{client}} isn't running, archived there later", { client });
       case "waiting":
         return t("Waiting for {{client}}", { client });
       case "refused":
@@ -126,8 +157,15 @@ export function useInClient() {
 /** Why a session stayed archived in its own client. */
 export function useNotRestored() {
   const t = useT();
-  return ({ archiver: client, why }: SessionCame & { archiver: string }) =>
-    why === "notRunning"
-      ? t("Open {{client}} to restore it", { client })
-      : t("{{client}} didn't restore it", { client });
+  return ({
+    archiver: client,
+    why,
+    said,
+  }: SessionCame & { archiver: string }) => {
+    if (why !== "notRunning")
+      return t("{{client}} didn't restore it", { client });
+    return said === "noSession"
+      ? t("Open a session in {{client}} to restore it", { client })
+      : t("Open {{client}} to restore it", { client });
+  };
 }

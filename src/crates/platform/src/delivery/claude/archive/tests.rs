@@ -107,15 +107,15 @@ fn said(refused: bool, text: &str) -> Value {
 fn the_app_is_asked_through_another_session_open_there() {
     let app = app();
     let asked = [listed(OLD)];
-    assert_eq!(app.driver.along_session(&asked[0]), Along::WhenRunning);
-    assert_eq!(app.driver.archive(&asked), [Came::NOT_RUNNING]);
+    assert_eq!(app.driver.along_session(&asked[0]), Along::WhenSession);
+    assert_eq!(app.driver.archive(&asked), [no_session()]);
     // Not through itself, nor one that may go along with it, nor one whose
     // plugin or whose place cannot ask.
     app.checks_in(OLD, true);
     app.checks_in(SIDE, true);
     app.checks_in("11111111-0000-4000-8000-000000000009", false);
-    assert_eq!(app.driver.along_session(&asked[0]), Along::WhenRunning);
-    assert_eq!(app.driver.archive(&asked), [Came::NOT_RUNNING]);
+    assert_eq!(app.driver.along_session(&asked[0]), Along::WhenSession);
+    assert_eq!(app.driver.archive(&asked), [no_session()]);
 
     let got = app.plugin(OPEN, |_| said(false, "Archived session local_2 (\"T\")."));
     assert_eq!(app.driver.along_session(&asked[0]), Along::Yes);

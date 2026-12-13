@@ -96,6 +96,11 @@ pub enum Along {
     Yes,
     /// Once the client runs again.
     WhenRunning,
+    /// Once another session is open in the client: it is asked through one.
+    /// Said as `whenRunning`, which a page from before knows, with what it
+    /// waits for beside it (`waitsFor`).
+    #[serde(rename = "whenRunning")]
+    WhenSession,
     /// Once the client lets go of this session (`along_session`).
     WhenFree,
     /// Not before Agent HUD's plugin is in the client.
@@ -107,7 +112,7 @@ pub enum Along {
 impl Along {
     /// Whether the client is told, now or later.
     pub fn told(self) -> bool {
-        matches!(self, Self::Yes | Self::WhenRunning | Self::WhenFree)
+        !matches!(self, Self::NeedsPlugin | Self::No)
     }
 }
 

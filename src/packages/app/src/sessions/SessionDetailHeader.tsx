@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { Session, SessionDetail } from "@agent-hud/protocol";
 import { sessionWhere } from "../lib/sessions";
@@ -80,15 +81,9 @@ export function DetailHeader({
   reveal: (() => void) | null;
   revealDisabled?: boolean;
   revealLabel: string;
-  /** Archiving the session, or restoring one that is, with how that is done
-   * where it is not from here; none for a session Agent HUD cannot archive. */
-  putAway?: {
-    label: string;
-    /** What its client does besides, said under the title before the click. */
-    besides: string[];
-    act: (() => void) | null;
-    busy: boolean;
-  } | null;
+  /** Archives the session, or restores it (`SessionPutAway`); none for one
+   * Agent HUD cannot archive. */
+  putAway?: ReactNode;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -124,23 +119,7 @@ export function DetailHeader({
         >
           {session.title || t("Untitled session")}
         </h2>
-        {putAway && (
-          <button
-            type="button"
-            disabled={putAway.busy || !putAway.act}
-            onClick={putAway.act ?? undefined}
-            style={{
-              ...plain,
-              color: putAway.act ? theme.action : theme.secondary,
-              fontSize: 11,
-              flexShrink: 0,
-              paddingTop: 4,
-              opacity: putAway.busy ? 0.5 : 1,
-            }}
-          >
-            {putAway.label}
-          </button>
-        )}
+        {putAway}
         {(reveal || revealDisabled) && (
           <button
             type="button"
@@ -158,21 +137,6 @@ export function DetailHeader({
           </button>
         )}
       </div>
-      {putAway && putAway.besides.length > 0 && (
-        <div
-          style={{
-            color: theme.secondary,
-            fontSize: 11,
-            lineHeight: 1.4,
-            textAlign: "right",
-            overflowWrap: "anywhere",
-          }}
-        >
-          {putAway.besides.map((line) => (
-            <div key={line}>{line}</div>
-          ))}
-        </div>
-      )}
       <div
         style={{
           ...row,

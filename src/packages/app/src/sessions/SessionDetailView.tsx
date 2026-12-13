@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Card } from "@agent-hud/ui/components/card";
 import { sessionClient } from "../lib/sessions";
 import { sameSession, type SessionArchive } from "../lib/use-archive";
@@ -7,7 +7,7 @@ import type { Measure } from "./TurnBarsChart";
 import { KindsCard, ModelsCard } from "./BreakdownCards";
 import { DetailFigures } from "./SessionDetailFigures";
 import { DetailHeader } from "./SessionDetailHeader";
-import { useArchiveLabel, useInClient } from "./archive-words";
+import { SessionPutAway } from "./SessionPutAway";
 import { SessionTranscript } from "./SessionTranscript";
 import { TurnChartCard } from "./TurnChartCard";
 import { TurnPanel } from "./TurnPanel";
@@ -85,42 +85,8 @@ export function InlineDetail({
   const archived =
     archive?.list?.sessions.find((row) => sameSession(row, session)) ??
     (detail?.session.archived ? detail.session : undefined);
-  const archiveLabel = useArchiveLabel();
-  const inClient = useInClient();
   // A sub-agent goes with its session, and a Project's thread is the app's.
   const own = archive && !session.parentId && !session.desktopProject;
-  const looked = own && !archived ? archive.looked(session) : undefined;
-  const look = own && !archived ? archive.look : null;
-  useEffect(() => {
-    void look?.({ source: session.source, id: session.id });
-  }, [look, session.source, session.id]);
-  const putAway = () => {
-    if (!own) return null;
-    const busy = archive.isRestoring(session);
-    if (!archived)
-      return {
-        ...archiveLabel(looked),
-        act: () => void archive.archive(session),
-        busy,
-      };
-    return archived.restores === false
-      ? {
-          label: inClient({
-            archiver: client,
-            inClient: archived.inClient ?? "archived",
-            restores: false,
-          }),
-          besides: [],
-          act: null,
-          busy,
-        }
-      : {
-          label: t("Restore [session]"),
-          besides: [],
-          act: () => void archive.restore(session),
-          busy,
-        };
-  };
   return (
     <div style={stack}>
       <div key={session.id} className={fadeIn} style={stack}>
@@ -142,7 +108,17 @@ export function InlineDetail({
           revealDisabled={Boolean(
             session.desktopProject && !session.desktopProject.openAvailable,
           )}
-          putAway={putAway()}
+          putAway={
+            own && (
+              <SessionPutAway
+                session={session}
+                client={client}
+                archived={archived}
+                archive={archive}
+                theme={theme}
+              />
+            )
+          }
           revealLabel={
             session.desktopProject?.openLabel ??
             (session.navigationTarget

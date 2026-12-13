@@ -3,7 +3,7 @@ import type { Along, ArchiveProposal } from "@agent-hud/protocol";
 /** Whether a client that answers so archives a session too when Agent HUD
  * does, now or later; every other leaves it archived in Agent HUD alone. */
 export const goesAlong = (along: Along | undefined) =>
-  along === "yes" || along === "whenRunning" || along === "whenFree";
+  along !== undefined && along !== "needsPlugin" && along !== "no";
 
 /** What the clients do besides archiving `sessions`: how many worktrees they
  * delete, and the side sessions not among them that they archive along. */

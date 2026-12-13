@@ -12,6 +12,10 @@ export type InClient =
  * before: `yes`, once it runs, once it lets go of that session, not without
  * Agent HUD's plugin in it, or never. The computer decides by it. */
 export type Along = "yes" | "whenRunning" | "whenFree" | "needsPlugin" | "no";
+/** What such a client waits for, where known: another session open in it
+ * (with `whenRunning`), or the program that has the session open (with
+ * `whenFree`). */
+export type WaitsFor = "session" | "codexApp" | "codexCli";
 
 /** A client whose sessions Agent HUD reads: its agent (a session's
  * `source`), its own name, and whether it archives along. */
@@ -19,6 +23,7 @@ export interface ArchivingClient {
   agent: string;
   name: string;
   along: Along;
+  waitsFor?: WaitsFor | null;
 }
 
 /** A session by its agent and its id. */
@@ -79,6 +84,7 @@ export type SessionStanding = SessionCame &
     inClient?: InClient;
     restores?: boolean;
     along: Along;
+    waitsFor?: WaitsFor | null;
     takes: ArchiveTakes | null;
   };
 
@@ -92,7 +98,10 @@ export interface ArchiveProposal {
     cwd: string | null;
     /** Its agent's name. */
     agent: string;
+    /** The client that would archive it, by name ("Claude Desktop"). */
+    archiver: string;
     along: Along;
+    waitsFor?: WaitsFor | null;
     takes?: ArchiveTakes | null;
   })[];
 }

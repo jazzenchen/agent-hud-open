@@ -25,7 +25,8 @@ type Proposed = ArchiveProposal["sessions"][number];
 /** Sessions an agent proposes to archive: its reason, the whole list with
  * every one picked, and one confirmation for those still picked. Those whose
  * own client archives them too stand apart from those archived in Agent HUD
- * alone, each kind under the names of its agents. */
+ * alone, each kind under the names of its agents; where there are any, the
+ * person chooses once for all of them whether those clients do. */
 export function PermissionArchiveCard({
   title,
   proposal,
@@ -45,7 +46,19 @@ export function PermissionArchiveCard({
   const t = useT();
   const { language } = useFormat();
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
-  const { reason, sessions } = proposal;
+  const [hereOnly, setHereOnly] = useState(false);
+  const { reason } = proposal;
+  // The clients that would archive theirs too, by name.
+  const clients = [
+    ...new Set(
+      proposal.sessions
+        .filter(({ along }) => goesAlong(along))
+        .map(({ archiver }) => archiver),
+    ),
+  ];
+  const sessions = hereOnly
+    ? proposal.sessions.map((session) => ({ ...session, along: "no" as const }))
+    : proposal.sessions;
   const picked = sessions.filter((session) => !leftOut.has(keyOf(session)));
 
   const ink = (alpha: number) =>
@@ -66,12 +79,18 @@ export function PermissionArchiveCard({
     },
   ].filter((group) => group.sessions.length > 0);
   // What keeps a client that archives along from doing it at once.
-  const later = ({ along }: Proposed) =>
-    along === "whenFree"
-      ? t("in use, archived later")
-      : along === "whenRunning"
-        ? t("not running, archived later")
-        : null;
+  const later = ({ along, waitsFor }: Proposed) => {
+    switch (along) {
+      case "whenFree":
+        return t("in use, archived later");
+      case "whenRunning":
+        return waitsFor === "session"
+          ? t("no other session open, archived later")
+          : t("not running, archived later");
+      default:
+        return null;
+    }
+  };
   // What the clients do besides, for those still picked.
   const besides = besidesArchiving(picked);
   const also = [
@@ -263,6 +282,66 @@ export function PermissionArchiveCard({
           ))}
         </div>
       )}
+      {clients.length > 0 && (
+        <div
+          role="radiogroup"
+          aria-label={t("Where to archive them")}
+          style={cardColumn(0)}
+        >
+          {[
+            {
+              alone: false,
+              label: t("Archive in {{client}} too", {
+                client: clients.join(listSeparator(language)),
+              }),
+            },
+            { alone: true, label: t("Agent HUD only") },
+          ].map(({ alone, label }) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={hereOnly === alone}
+              disabled={disabled}
+              onClick={() => setHereOnly(alone)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+                minHeight: 24,
+                padding: "3px 2px",
+                border: 0,
+                background: "transparent",
+                color: ink(hereOnly === alone ? 0.92 : 0.55),
+                textAlign: "left",
+                fontFamily: "inherit",
+                fontSize: 11,
+                lineHeight: 1.4,
+                cursor: disabled ? "default" : "pointer",
+                transition: "color 140ms ease",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 12,
+                  height: 12,
+                  boxSizing: "border-box",
+                  borderRadius: "50%",
+                  border:
+                    hereOnly === alone
+                      ? `4px solid ${signal}`
+                      : `1.2px solid ${ink(0.28)}`,
+                  flexShrink: 0,
+                }}
+              />
+              <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                {label}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ flex: 1 }} />
         <CardButton
@@ -279,6 +358,7 @@ export function PermissionArchiveCard({
             void answer({
               kind: "archive",
               sessions: picked.map(({ source, id }) => ({ source, id })),
+              hereOnly,
             })
           }
           fill={controls.allowFill}

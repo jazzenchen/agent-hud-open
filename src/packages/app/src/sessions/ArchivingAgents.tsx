@@ -18,12 +18,18 @@ export function ArchivingAgents({
 }) {
   const t = useT();
   if (agents.length === 0) return null;
-  const note = ({ along }: ArchivingClient) =>
-    along === "whenRunning"
-      ? t("once open")
-      : along === "needsPlugin"
-        ? t("needs Agent HUD's plugin")
-        : null;
+  const note = ({ along, waitsFor }: ArchivingClient) => {
+    switch (along) {
+      case "whenRunning":
+        return waitsFor === "session"
+          ? t("once a session is open there")
+          : t("once open");
+      case "needsPlugin":
+        return t("needs Agent HUD's plugin");
+      default:
+        return null;
+    }
+  };
   const groups = [
     {
       title: t("Archived there too"),

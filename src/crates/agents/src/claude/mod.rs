@@ -8,6 +8,7 @@ mod desktop_index;
 mod desktop_pace;
 mod desktop_token;
 mod desktop_usage;
+mod desktop_worktrees;
 mod engine_usage;
 mod hooks;
 pub mod jobs;

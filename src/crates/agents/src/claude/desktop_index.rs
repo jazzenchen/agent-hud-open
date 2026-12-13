@@ -1,5 +1,6 @@
 //! The Claude desktop app's session index: archived sessions, tabs, Project workers, answer boxes.
 use super::answer_box::ClaudeAnswerBox;
+use super::desktop_worktrees::Worktrees;
 use super::transcript::uuid;
 use crate::sessions::{Above, Entry, Link, Named, OwnList, There};
 use serde_json::{json, Value};
@@ -27,6 +28,7 @@ pub struct ClaudeDesktopIndex {
     /// a pass re-reads only the files that changed (agent-hud-native-open
     /// ClaudeDesktopSessions keeps the same cache).
     files: HashMap<PathBuf, DesktopFile>,
+    worktrees: Worktrees,
     /// The app's data folders the host's platform names, read along with
     /// Application Support under each provider home.
     bases: Vec<PathBuf>,
@@ -58,9 +60,10 @@ struct DesktopTab {
     started_by: Option<String>,
     /// The tab this one is a side chat of, by that tab's own id.
     beside: Option<String>,
-    /// The app deletes its worktree with it: one of its own, not one it
-    /// shares with the tab that started it.
+    /// It names a worktree of its own.
     worktree: bool,
+    /// It works in the checkout of the tab that started it, which keeps it.
+    shares: bool,
     /// The app archives it along with the tab it was started from, once it
     /// has finished or where both share a worktree.
     goes_along: bool,
@@ -100,6 +103,7 @@ impl ClaudeDesktopIndex {
                 bases.push(base.clone());
             }
         }
+        self.worktrees.refresh(&bases);
         let mut files = HashMap::new();
         for base in bases {
             for (folder, kind) in [
@@ -202,7 +206,7 @@ impl ClaudeDesktopIndex {
             let entry =
                 (tab.kind == "claude-desktop" && !ambiguous.contains(&tab.cli_id)).then(|| Entry {
                     id: tab.stem.clone(),
-                    worktree: tab.worktree,
+                    worktree: !tab.shares && (tab.worktree || self.worktrees.has(&tab.stem)),
                     goes_along: tab.goes_along,
                 });
             let known = named.entry(tab.cli_id.clone()).or_insert(Named {
@@ -323,11 +327,11 @@ fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
             .flatten()
             .filter(|id| id.strip_prefix("local_").is_some_and(uuid))
             .map(str::to_owned),
-        worktree: value["spawnedFrom"]["sharedCheckout"] != true
-            && (value["worktreePath"].is_string()
-                || value["folderWorktrees"]
-                    .as_array()
-                    .is_some_and(|extra| !extra.is_empty())),
+        worktree: value["worktreePath"].is_string()
+            || value["folderWorktrees"]
+                .as_array()
+                .is_some_and(|extra| !extra.is_empty()),
+        shares: value["spawnedFrom"]["sharedCheckout"] == true,
         goes_along: value["spawnedFrom"]["sideSession"] == true
             && value["lineageDetached"] != true
             && value["isStarred"] != true,

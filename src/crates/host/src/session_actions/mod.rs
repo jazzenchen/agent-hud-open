@@ -22,7 +22,7 @@ pub(crate) use proposals::tool;
 
 use crate::{backend::Backend, service::fair::Fair};
 use agent_hud_runtime::{
-    delivery::{Along, By, Came, LocalClients, Provider, SessionDrivers, SessionRef},
+    delivery::{Along, By, Came, Holder, LocalClients, Provider, SessionDrivers, SessionRef},
     Requests,
 };
 use asked::{came_to, session_ref};
@@ -278,8 +278,8 @@ impl SessionActions {
             .collect())
     }
 
-    /// `rows` with each one's agent by name, and whether that client archives
-    /// it too (`along`).
+    /// `rows` with each one's agent by name, whether that client archives it
+    /// too (`along`), and what that waits for, where known (`waitsFor`).
     fn foretold(&self, mut rows: Vec<Value>) -> Vec<Value> {
         for row in &mut rows {
             let source = row["source"].as_str().unwrap_or_default().to_owned();
@@ -288,6 +288,11 @@ impl SessionActions {
                 let asked = session_ref(&row["asked"]);
                 self.drivers.along_session(provider, &asked)
             });
+            let held = || {
+                let id = row["id"].as_str().unwrap_or_default();
+                provider.and_then(|provider| self.drivers.held_by(provider, id))
+            };
+            row["waitsFor"] = waits_for(along, held);
             row["along"] = json!(along);
             row["agent"] = json!(agent_name(&source));
         }
@@ -303,7 +308,8 @@ impl SessionActions {
                 let provider = Provider::parse(agent).filter(|_| !self.demo);
                 let along =
                     provider.map_or(Along::No, |provider| self.drivers.along(provider, client));
-                json!({"agent":agent,"name":name,"along":along})
+                json!({"agent":agent,"name":name,"along":along,
+                    "waitsFor":waits_for(along, || None)})
             })
             .collect()
     }
@@ -369,6 +375,17 @@ impl SessionActions {
 }
 
 const STILL_ARCHIVED: &str = "The session stays archived";
+
+/// What a client that answered `along` waits for: another `session` in it, or
+/// the program that `held` says has the session open (`codexApp`,
+/// `codexCli`).
+fn waits_for(along: Along, held: impl FnOnce() -> Option<Holder>) -> Value {
+    match along {
+        Along::WhenSession => json!("session"),
+        Along::WhenFree => json!(held()),
+        _ => Value::Null,
+    }
+}
 
 fn same_session(a: &Value, b: &Value) -> bool {
     a["source"] == b["source"] && a["id"] == b["id"]

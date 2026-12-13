@@ -146,6 +146,15 @@ impl SessionDrivers {
         }
     }
 
+    /// The program `session` waits for while it is `Along::WhenFree`, where
+    /// it is known: none while a turn of Agent HUD's own runs in it.
+    pub fn held_by(&self, provider: Provider, session: &str) -> Option<Holder> {
+        match self.of(provider)?.holder(session)? {
+            Hold::Held { holder, .. } => Some(holder),
+            _ => None,
+        }
+    }
+
     /// Whether `provider` is asked to archive or restore a session only on a
     /// person's word.
     pub fn asks_for_a_person(&self, provider: Provider) -> bool {

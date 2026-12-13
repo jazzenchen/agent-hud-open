@@ -15,7 +15,6 @@ import type {
   Snapshot,
 } from "@agent-hud/protocol";
 import { ArchivedList } from "./sessions/ArchivedList";
-import { useArchiveLabel } from "./sessions/archive-words";
 import { ArchiveNotice } from "./sessions/ArchiveNotice";
 import { SessionAside } from "./sessions/SessionAside";
 import { NoSessionPicked, SessionBackBar } from "./sessions/SessionBackBar";
@@ -95,7 +94,6 @@ export default function SessionStatistics({
     arrangement === "archived" ? query.trim() : "",
     action,
   );
-  const archiveLabel = useArchiveLabel();
   const filtered = list.page?.items ?? [];
   const observed =
     snapshot.sessions.find((session) => session.id === selectedId) ??
@@ -221,9 +219,7 @@ export default function SessionStatistics({
             })
           }
           onSelect={(id) => show(id)}
-          onArchive={(session) => void archive.archive(session)}
-          archiveLabel={(session) => archiveLabel(archive.looked(session))}
-          onLook={(session) => void archive.look(session)}
+          archive={archive}
           theme={theme}
           selectedId={split ? selectedId : null}
           narrow={listRows > 0 && listRows < 500}

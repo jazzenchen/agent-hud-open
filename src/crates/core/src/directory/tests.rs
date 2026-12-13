@@ -484,6 +484,27 @@ fn what_the_app_archives_along_is_known_before() {
     let archived = entry(6);
     assert_eq!(archived["inClient"], "archived");
     assert_eq!(archived["can"]["restore"], true);
+    // The app's own list of the worktrees it made names one too, but not one
+    // that works in its starter's checkout.
+    let list = json!({"schemaVersion":2,"worktrees":{
+        "a":{"name":"a","path":"w/a","leasedBy":format!("local_{}", id(1_004))},
+        "b":{"name":"b","path":"w/b","leasedBy":format!("local_{}", id(1_005))},
+        "c":{"name":"c","path":"w/c","leasedBy":null}}});
+    fs::write(
+        home.temp.path().join("Claude/git-worktrees.json"),
+        list.to_string(),
+    )
+    .unwrap();
+    edit(5, |meta| {
+        meta["spawnedFrom"]["sharedCheckout"] = json!(true)
+    });
+    core.request("refresh", json!({})).unwrap();
+    let mut entry = |n: u32| {
+        core.request("session_entry", json!({"source":"claude","id":id(n)}))
+            .unwrap()
+    };
+    assert_eq!(entry(4)["takes"]["worktree"], true);
+    assert_eq!(entry(5)["takes"], Value::Null);
     // One the app does not list, and the command line's, are Agent HUD's.
     for n in [7, 8] {
         let here = entry(n);
