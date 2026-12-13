@@ -23,7 +23,9 @@ fn app() -> App {
     let fixture = StartFixture::new();
     let channel = fixture.root.join("claude-channel");
     for folder in ["sessions", "prompts", "archives"] {
-        fs::create_dir_all(channel.join(folder)).unwrap(); // plain directory
+        // Its files are written only into a folder of the user's own, which
+        // one made plainly is not where an administrator runs the tests.
+        crate::os::private_directory(&channel.join(folder)).unwrap();
     }
     let plugins = fixture.home().join(".claude/plugins");
     fs::create_dir_all(&plugins).unwrap(); // plain directory
