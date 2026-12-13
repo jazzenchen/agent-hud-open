@@ -161,6 +161,38 @@ fn one_that_closed_meanwhile_is_passed_over() {
     assert_eq!(app.driver.archive(&[listed(OLD)]), [Came::Done]);
 }
 
+/// A card may list many: they are asked about several at once, each answer
+/// is its own session's, and one the app does not list waits for nobody.
+#[test]
+fn many_are_asked_about_together_and_each_gets_its_own_answer() {
+    let app = app();
+    let got = app.plugin(OPEN, |request| {
+        let session = request["session"].as_str().unwrap();
+        match session.ends_with('3') {
+            true => said(true, "Session x was not archived: it is still working."),
+            false => said(false, "Archived session x."),
+        }
+    });
+    let sessions = (0..20)
+        .map(|n| SessionRef {
+            listed_as: (n != 5).then(|| format!("local_{n}")),
+            ..SessionRef::new(format!("s{n}"))
+        })
+        .collect::<Vec<_>>();
+    let began = Instant::now();
+    let came = app.driver.archive(&sessions);
+    assert!(began.elapsed() < Duration::from_secs(15), "not one by one");
+    assert_eq!(came.len(), 20);
+    for (n, came) in came.iter().enumerate() {
+        match n {
+            5 => assert_eq!(*came, Came::Unsupported),
+            3 | 13 => assert!(matches!(came, Came::Later { .. }), "{n}"),
+            _ => assert_eq!(*came, Came::Done, "{n}"),
+        }
+    }
+    assert_eq!(got.lock().unwrap().len(), 19, "each once");
+}
+
 #[test]
 fn what_the_app_says_reads_as_what_to_do_next() {
     let later = |said: &str| Came::Later {

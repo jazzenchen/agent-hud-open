@@ -24,6 +24,8 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(250);
 /// How many of its open sessions are tried: one may just have closed.
 const TRIED: usize = 3;
+/// How many sessions it is asked about at once: each may take it seconds.
+const TOGETHER: usize = 8;
 
 impl SessionDriver {
     /// Whether the app archives along now: with a session open there to ask
@@ -50,44 +52,66 @@ impl SessionDriver {
     }
 
     /// Asks the app to archive `sessions`, or to restore them: what came of
-    /// each, in their order. One after the other, so one archived along with
-    /// an earlier one is no second request.
+    /// each, in their order.
     pub(super) fn ask_app(&self, sessions: &[SessionRef], archived: bool) -> Vec<Came> {
         let mut askable = self.askable(sessions);
         askable.truncate(TRIED);
-        sessions
-            .iter()
-            .map(|session| match session.listed_as.as_deref() {
-                Some(local) => self.ask_about(&mut askable, local, archived),
-                None => Came::Unsupported,
-            })
+        let together = sessions.chunks(TOGETHER);
+        together
+            .flat_map(|sessions| self.ask_about(&mut askable, sessions, archived))
             .collect()
     }
 
-    /// Asks about the app's session `local` through the first of `askable`
-    /// that takes it; one that does not is asked no more.
-    fn ask_about(&self, askable: &mut Vec<String>, local: &str, archived: bool) -> Came {
+    /// Asks about `sessions` through the first of `askable` that takes them;
+    /// one that takes none is asked no more.
+    fn ask_about(
+        &self,
+        askable: &mut Vec<String>,
+        sessions: &[SessionRef],
+        archived: bool,
+    ) -> Vec<Came> {
+        let unlisted = |session: &SessionRef| session.listed_as.is_none();
+        let mut answers = sessions
+            .iter()
+            .map(|session| unlisted(session).then_some(Came::Unsupported))
+            .collect::<Vec<_>>();
         while let Some(asked) = askable.first().cloned() {
-            let id = uuid::Uuid::new_v4().simple().to_string();
-            let left = self
-                .channel
-                .ask_archive(&asked, &id, local, archived, SystemTime::now());
-            let answer = match left {
-                Ok(()) => self.answer(&asked, &id),
-                Err(_) => AppAnswer::Waiting,
-            };
-            self.channel.drop_archive(&asked, &id);
-            match answer {
-                AppAnswer::Waiting => drop(askable.remove(0)),
-                AppAnswer::Taken | AppAnswer::Failed(_) => return Came::NO_ANSWER,
-                AppAnswer::Said { refused, text } => return came(archived, refused, &text),
+            let left = sessions
+                .iter()
+                .enumerate()
+                .filter(|(at, _)| answers[*at].is_none())
+                .filter_map(|(at, session)| {
+                    let id = uuid::Uuid::new_v4().simple().to_string();
+                    let local = session.listed_as.as_deref()?;
+                    let now = SystemTime::now();
+                    let left = self.channel.ask_archive(&asked, &id, local, archived, now);
+                    left.ok().map(|()| (at, id))
+                })
+                .collect::<Vec<_>>();
+            if left.is_empty() {
+                break;
+            }
+            let (began, mut taken) = (Instant::now(), false);
+            for (at, id) in left {
+                let answer = self.answer(&asked, &id, began);
+                self.channel.drop_archive(&asked, &id);
+                taken |= answer != AppAnswer::Waiting;
+                answers[at] = match answer {
+                    AppAnswer::Waiting => None,
+                    AppAnswer::Taken | AppAnswer::Failed(_) => Some(Came::NO_ANSWER),
+                    AppAnswer::Said { refused, text } => Some(came(archived, refused, &text)),
+                };
+            }
+            if !taken {
+                askable.remove(0);
             }
         }
-        Came::NOT_RUNNING
+        let rest = |answer: Option<Came>| answer.unwrap_or(Came::NOT_RUNNING);
+        answers.into_iter().map(rest).collect()
     }
 
-    fn answer(&self, asked: &str, id: &str) -> AppAnswer {
-        let began = Instant::now();
+    /// What came of the request `id`, left at `began` with others.
+    fn answer(&self, asked: &str, id: &str, began: Instant) -> AppAnswer {
         loop {
             let answer = self.channel.archive_answer(asked, id);
             let within = match answer {
