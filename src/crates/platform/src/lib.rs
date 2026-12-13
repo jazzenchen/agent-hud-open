@@ -152,6 +152,18 @@ impl NativePlatform {
     pub fn claude_desktop_bases(&self) -> Vec<PathBuf> {
         os::claude_desktop_bases(&self.home, &std::env::vars().collect::<os::Environment>())
     }
+    /// Where agents keep lists of their own sessions beside no folder of their
+    /// logs (`agents::sessions::PLACES`).
+    pub fn own_list_places(&self) -> Vec<(PathBuf, &'static str)> {
+        let env = std::env::vars().collect::<os::Environment>();
+        let places = agent_hud_agents::sessions::PLACES.iter();
+        places
+            .flat_map(|(agent, place)| {
+                let found = os::resolve(&self.home, &env, place).into_iter();
+                found.map(move |path| (path, *agent))
+            })
+            .collect()
+    }
     /// This host's word on whether the processes Claude Code registers still run.
     pub fn claude_pids(&self) -> std::sync::Arc<dyn agent_hud_agents::claude::processes::Pids> {
         std::sync::Arc::new(os::HostPids)
@@ -249,4 +261,22 @@ fn directory(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Qoder app's own list is no folder of logs, so it is named apart.
+    #[test]
+    fn the_lists_beside_no_logs_are_under_the_apps_data() {
+        let home = std::env::temp_dir().join("agent-hud-own-lists");
+        let platform = NativePlatform { home };
+        let places = platform.own_list_places();
+        let (file, agent) = &places[0];
+        assert_eq!((places.len(), *agent), (1, "qoder"));
+        assert!(file.ends_with("com.qoder.app.stable/main.sqlite"));
+        let roots = platform.source_roots();
+        assert!(roots.iter().all(|root| root.path != *file));
+    }
 }

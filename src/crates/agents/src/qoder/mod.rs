@@ -12,8 +12,9 @@
 //! started with `QODER_CONFIG_DIR`, else `.qoder` in `QODER_CLI_HOME` or
 //! the home folder (its `cliConfigDirectoryName`): its sessions are the
 //! CLI's lines in the CLI's `projects` folder, read with the CLI's. Its own
-//! chat list, an SQLite store in its data folder, is not read. When a
-//! transcript is absent, runtime segments supply turn usage and prompt previews.
+//! chat list, an SQLite store in its data folder, is read for which of them
+//! it archived or deleted (`sessions::PLACES`). When a transcript is absent,
+//! runtime segments supply turn usage and prompt previews.
 //!
 //! `Qoder/SharedClientCache/cli/projects` is the Qoder IDE's client cache
 //! as agentsview reads it, and QoderWork's folder is agentsview's too;
@@ -123,7 +124,7 @@ static QODER_WORK_DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
-static SESSIONS: Sessions = Sessions {
+const SHARED: Sessions = Sessions {
     archived: said::ARCHIVE_NOT_FOUND,
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: Answer::Log("the folder a sub-agent's log is in, `<session>/subagents`"),
@@ -133,6 +134,14 @@ static SESSIONS: Sessions = Sessions {
     archive: said::ARCHIVED_IN_ITS_APP,
     take: said::NOT_TAKEN_OVER,
 };
+/// The desktop app's own list was read on a Mac alone, and the other
+/// builds' lists not at all.
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::List("its app's `main.sqlite`: `chat_sessions.archived`, `archived_at`"),
+    deleted: Answer::List("its app's `main.sqlite`: `chat_sessions.deleted_at`"),
+    ..SHARED
+};
+static OTHER_SESSIONS: Sessions = SHARED;
 
 pub static QODER: Agent = Agent {
     id: "qoder",
@@ -154,7 +163,7 @@ pub static QODER: Agent = Agent {
 pub static QODER_CN: Agent = Agent {
     id: "qoder-cn",
     name: "Qoder CN",
-    sessions: Some(&SESSIONS),
+    sessions: Some(&OTHER_SESSIONS),
     hooks: Some(&hooks::QODER_CN),
     observer: None,
     channel: None,
@@ -170,7 +179,7 @@ pub static QODER_CN: Agent = Agent {
 pub static QODER_WORK: Agent = Agent {
     id: "qoder-work",
     name: "QoderWork",
-    sessions: Some(&SESSIONS),
+    sessions: Some(&OTHER_SESSIONS),
     hooks: Some(&hooks::QODER_WORK),
     observer: None,
     channel: None,

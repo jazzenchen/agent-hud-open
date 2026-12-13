@@ -141,11 +141,18 @@ its log is still there.
 - **With the log.** A reader that learns it from the log or its database says
   so on the log (`Log::set_there`) or the record (`Record::there`). A database
   that tells an archived session from a deleted one keeps them apart: ZCode's
-  `time_archived` and `time_deleted`, OpenClaw's `.reset.` and `.deleted.` file
-  names.
+  `time_archived` and `time_deleted`. OpenClaw renames the log of a session it
+  deleted (`.deleted.`), and of the conversation before a reset (`.reset.`):
+  neither is a session of its list any more.
 - **In a list of its own.** Where an agent keeps one beside the logs, its
   reader fills an `OwnList` in `OwnLists`: the Claude desktop app's
-  `local_*.json`, DeepSeek Harness's `storages/workspace.json`. What the list
+  `local_*.json`, and for those that name there only what they archived or
+  deleted (`sessions::kept`) DeepSeek Harness's `storages/workspace.json`,
+  Hermes's `state.db`, the Qoder app's `main.sqlite`, WorkBuddy's
+  `workbuddy.db` and OpenClaw's session store. Such a file is read again once
+  it, or the `-wal` beside it, changed, since archiving a session may change
+  nothing a log's reader looks at. Hermes and OpenClaw were read in their
+  source alone, the Qoder app and WorkBuddy on a Mac. What the list
   says goes over what the log says. `Sessions::unnamed` says what a session is
   that the list leaves out. For Claude Code that depends on where the session
   ran: one of the command line's is listed, since it archives nothing; one whose

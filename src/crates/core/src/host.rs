@@ -43,6 +43,12 @@ impl AgentHudCore {
         self.own_lists.claude.set_bases(bases);
     }
 
+    /// The lists agents keep of their sessions beside no folder of their
+    /// logs (`agents::sessions::PLACES`), where this computer has them.
+    pub fn set_own_list_places(&mut self, places: Vec<(PathBuf, &'static str)>) {
+        self.own_lists.set_places(places);
+    }
+
     /// Lets the host tell whether the processes Claude Code registers still
     /// run; without it, every registered process runs.
     pub fn set_claude_pids(

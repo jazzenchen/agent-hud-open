@@ -57,7 +57,7 @@ static DISCOVERY: Discovery = Discovery {
 
 /// A session that goes on from another names it, and is none of its children.
 static SESSIONS: Sessions = Sessions {
-    archived: said::ARCHIVE_NOT_FOUND,
+    archived: said::ARCHIVES_NONE,
     deleted: said::DELETED_WITH_ITS_FILE,
     parent: said::NO_CHILDREN_FOUND,
     unnamed: None,

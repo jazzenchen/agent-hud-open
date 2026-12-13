@@ -56,11 +56,11 @@ fn an_openclaw_log_says_by_its_name_what_became_of_its_session() {
         log.there()
     };
     assert_eq!(there("abc.jsonl"), There::Listed);
+    // The conversation before a reset: no session of its list any more.
     assert_eq!(
         there("abc.jsonl.reset.2026-12-01T10-20-30.500Z"),
-        There::Archived(Some(1_796_120_430_500))
+        There::Deleted
     );
-    assert_eq!(there("abc.jsonl.reset.soon"), There::Archived(None));
     assert_eq!(
         there("abc.jsonl.deleted.2026-12-01T10-20-30.500Z"),
         There::Deleted
@@ -129,14 +129,14 @@ fn harness_archives_are_read_from_its_workspace_file() {
     let file = home.join("storages/workspace.json");
     let roots = [(home.join("sessions"), "deepseek")];
     let mut lists = OwnLists::default();
-    assert!(!lists.deepseek.refresh(&roots), "no file yet");
+    assert!(!lists.kept.refresh(&roots), "no file yet");
     fs::write(
         &file,
         json!({"global":{"archivedSessionIds":["session-a"]}}).to_string(),
     )
     .unwrap();
-    assert!(lists.deepseek.refresh(&roots));
-    assert!(!lists.deepseek.refresh(&roots));
+    assert!(lists.kept.refresh(&roots));
+    assert!(!lists.kept.refresh(&roots));
     let there = |lists: &OwnLists, id: &str| {
         lists
             .named("deepseek", id)
@@ -149,7 +149,7 @@ fn harness_archives_are_read_from_its_workspace_file() {
     assert_eq!(there(&lists, "deepseek:session-b"), None, "its log says");
     // Being written: what was read stays.
     fs::write(&file, "{").unwrap();
-    assert!(!lists.deepseek.refresh(&roots));
+    assert!(!lists.kept.refresh(&roots));
     assert_eq!(
         there(&lists, "deepseek:session-a"),
         Some(There::Archived(None))
@@ -159,6 +159,6 @@ fn harness_archives_are_read_from_its_workspace_file() {
         json!({"global":{"archivedSessionIds":[]}}).to_string(),
     )
     .unwrap();
-    assert!(lists.deepseek.refresh(&roots), "restored");
+    assert!(lists.kept.refresh(&roots), "restored");
     assert_eq!(there(&lists, "deepseek:session-a"), None);
 }

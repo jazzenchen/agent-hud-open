@@ -58,11 +58,14 @@ static DISCOVERY: Discovery = Discovery {
 };
 
 /// It renames the log of a session it starts over or deletes, and keeps it.
+/// Its store was read in its source alone (v2026.12.10, v2026.8.1).
 static SESSIONS: Sessions = Sessions {
-    archived: Answer::Log(
-        "its log's name: `<id>.jsonl.reset.<time>`, the conversation before a reset",
+    archived: Answer::List(
+        "its store: `session_nodes.archived_at` in `openclaw-agent.sqlite`, before 2026.8 `archivedAt` in `sessions.json`",
     ),
-    deleted: Answer::Log("its log's name: `<id>.jsonl.deleted.<time>`"),
+    deleted: Answer::Log(
+        "its log's name: `<id>.jsonl.deleted.<time>`, and `.reset.<time>` for the conversation before a reset",
+    ),
     parent: said::NO_CHILDREN_FOUND,
     unnamed: None,
     look: None,

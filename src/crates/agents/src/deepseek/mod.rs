@@ -1,6 +1,5 @@
 //! DeepSeek.
 pub mod account;
-pub mod archived;
 mod balance;
 pub mod brand;
 mod hooks;

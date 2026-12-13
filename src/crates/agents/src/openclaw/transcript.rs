@@ -4,23 +4,18 @@ use crate::transcript::{at, n, text};
 use crate::{Log, Usage};
 use serde_json::Value;
 
-/// What OpenClaw did with the session of a log whose name goes on as `rest`
-/// after `<id>.jsonl`: nothing more for its own log; `.deleted.<time>` for
-/// one deleted, and `.reset.<time>` for the conversation before the session
-/// started over, its time with `-` for `:` (its `archiveFileOnDisk` and
-/// `timestampMsToIsoFileStamp`). Any other name is a copy it keeps aside
-/// (`.bak.`, a repair's, a migration's), of no session of its list.
+/// Where the session of a log stands whose name goes on as `rest` after
+/// `<id>.jsonl`: one of its list for nothing more. `.deleted.<time>` is a
+/// deleted one's, `.reset.<time>` the conversation before a session started
+/// over, which that session's own list no longer has (its
+/// `archiveFileOnDisk`), and any other name a copy it keeps aside (`.bak.`, a
+/// repair's, a migration's). Which ones it archived its store says
+/// (`sessions::kept`).
 fn there(rest: &str) -> There {
-    if rest.is_empty() {
-        return There::Listed;
+    match rest.is_empty() {
+        true => There::Listed,
+        false => There::Deleted,
     }
-    let Some(stamp) = rest.strip_prefix(".reset.") else {
-        return There::Deleted;
-    };
-    let at = stamp.split_once('T').and_then(|(day, time)| {
-        crate::transcript::metering::date_ms(&format!("{day}T{}", time.replace('-', ":")))
-    });
-    There::Archived(at)
 }
 
 impl Log {
