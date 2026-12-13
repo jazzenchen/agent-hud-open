@@ -20,6 +20,11 @@ const STEERS_FROM = [2, 1, 333]
 const NO_TURN = 'No turn is in progress to steer'
 // A command that has not run by then is given up, so the next message is not held.
 const COMMAND_MS = 60_000
+// A message's turn that has not begun by then is taken for stuck: Claude Code
+// has the words and may never run them, as in a session the Claude app holds
+// that nobody has opened. The session then stops checking in until a turn
+// begins, so it reads as out of reach and nothing more is left for it.
+const SUBMIT_MS = 60_000
 // The Claude app's own session tools, which only a session the app runs has.
 // One there says so as it checks in (`archives`), and Agent HUD then asks the
 // app through it to archive or restore a session the person chose there
@@ -60,14 +65,26 @@ export const register: Register = on => {
   // asks no one whether to give up the cached conversation, as nobody is
   // there to answer in a background session.
   let switching = false
+  // A message's words Claude Code has while their turn has not begun: the
+  // clock that waits for it, whether it ran out (`stalled`), and whether the
+  // session has just come back and is to check in at once (`woke`).
+  let overdue: { cancel: () => void } | undefined
+  let stalled = false
+  let woke = false
+  // A turn began, or none will: nothing is waited for any more.
+  const moved = () => {
+    overdue?.cancel()
+    overdue = undefined
+    if (stalled) { stalled = false; woke = true }
+  }
   try {
     on('turn.start', async ($, e, next) => {
-      if (e.agentId === undefined) { running = true; turn = e.turnId }
+      if (e.agentId === undefined) { running = true; turn = e.turnId; moved() }
       return next(e)
     })
     // Answered, interrupted, refused or ended by an API error: idle all the same.
     on('turn.complete', async ($, e, next) => {
-      if (e.agentId === undefined) { running = false; turn = undefined }
+      if (e.agentId === undefined) { running = false; turn = undefined; moved() }
       return next(e)
     })
     hearsTurns = true
@@ -253,12 +270,15 @@ export const register: Register = on => {
         try {
           // /clear and resume can change identity without another session.start.
           const id = await $.session.id()
-          if (ticks++ % CHECK_IN_EVERY === 0 || id !== last) {
+          if (ticks++ % CHECK_IN_EVERY === 0 || id !== last || woke) {
             const runs = await inTerminal()
             if (id !== last && runs) await listCommands(id)
             last = id
+            woke = false
             if (!runs && !archives && looks < APP_LOOKS) await findApp()
-            await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives }))
+            // No check-in while a message's turn is stuck: the last one runs
+            // out, and Agent HUD keeps what comes next for the person.
+            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives }))
           }
           await askApp(id)
           const folder = `${CHANNEL}/prompts/${id}`
@@ -323,6 +343,12 @@ export const register: Register = on => {
                 running = false
                 return became({ startedAt: await $.clock.now() })
               }
+              // The words stay taken (`takenAt`) however long their turn takes
+              // to begin: Claude Code has them and may still run them, so they
+              // are never offered again. What comes after stays in the folder,
+              // where it can be withdrawn.
+              overdue?.cancel()
+              overdue = $.clock.after(SUBMIT_MS, () => { overdue = undefined; stalled = true })
               try {
                 const result = prompt.asUser === true
                   ? await $.prompt.submit({ text, asUser: true })
@@ -330,9 +356,13 @@ export const register: Register = on => {
                 const dropped = (result as { drop?: unknown }).drop
                 // Dropped, no turn began: the next message need not wait.
                 if (dropped !== undefined) running = false
+                // Where Claude Code tells of its turns, only a turn that began
+                // ends the wait; elsewhere its taking the words has to do.
+                if (dropped !== undefined || !hearsTurns) moved()
                 await became(dropped === undefined ? { startedAt: await $.clock.now() } : { refused: String(dropped) })
               } catch (error) {
                 running = false
+                moved()
                 await became({ refused: String(error) })
               }
             })()

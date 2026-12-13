@@ -34,6 +34,8 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app } = {
   fs.writeFileSync(settings, JSON.stringify({ model: "opus", modelSettings: { "claude-opus-5-5": { autoCompactWindow: 1 } } }));
   let clock = 1_000;
   let tick;
+  // The clocks the plugin set and has not cancelled, to run one out.
+  const clocks = [];
   const $ = {
     session: {
       version: async () => ({ version }),
@@ -47,7 +49,16 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app } = {
       every: (_ms, fn) => {
         tick = fn;
       },
-      after: () => ({ cancel() {} }),
+      after: (ms, fn) => {
+        const set = { ms, fn };
+        clocks.push(set);
+        return {
+          cancel() {
+            const at = clocks.indexOf(set);
+            if (at >= 0) clocks.splice(at, 1);
+          },
+        };
+      },
     },
     fs: {
       exists: async (file) => fs.existsSync(file),
@@ -125,6 +136,15 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app } = {
     checkIn() {
       return JSON.parse(fs.readFileSync(path.join(channel, "sessions", "s1.json"), "utf8"));
     },
+    /** Runs out every clock the plugin set for `ms` and still waits on. */
+    runOut(ms) {
+      const due = clocks.filter((set) => set.ms === ms);
+      for (const set of due) clocks.splice(clocks.indexOf(set), 1);
+      for (const set of due) set.fn();
+    },
+    waitsOn(ms) {
+      return clocks.filter((set) => set.ms === ms).length;
+    },
     /** A session to archive or restore, as `ClaudeChannel::ask_archive` leaves it. */
     archive(id, request) {
       const file = path.join(channel, "archives", "s1", `${id}.json`);
@@ -201,6 +221,55 @@ test("a message Claude Code dropped lets the next one go in", async () => {
   await claude.poll();
   assert.equal(claude.state("m1").refused, "slash commands are not taken");
   assert.equal(claude.submitted.length, 2);
+});
+
+test("a message whose turn never begins stops the check-ins until a turn does", async () => {
+  const claude = await session();
+  claude.send("m1", 1);
+  claude.send("m2", 2);
+  await claude.poll();
+  assert.equal(claude.submitted.length, 1, "the words are with Claude Code");
+  assert.equal(claude.waitsOn(60_000), 1, "and their turn is waited for");
+  // Claude Code neither answers nor begins the turn, and the wait runs out.
+  claude.runOut(60_000);
+  const last = claude.checkIn().at;
+  for (let polls = 0; polls < 6; polls++) await claude.poll();
+  assert.equal(claude.checkIn().at, last, "no check-in while the turn is stuck");
+  assert.equal(claude.state("m1").refused, undefined, "the words stay taken: Claude Code may still run them");
+  assert.equal(typeof claude.state("m1").takenAt, "number");
+  assert.equal(claude.state("m2").takenAt, undefined, "what came after was never taken");
+  claude.withdraw("m2");
+  await claude.poll();
+  assert.equal(typeof claude.state("m2").cancelledAt, "number", "and can still be withdrawn");
+  // The person opens the session and the turn begins: it checks in at once.
+  await claude.fire("turn.start", { text: "words of m1", turnId: "t1" });
+  await claude.poll();
+  assert.ok(claude.checkIn().at > last, "back in reach as soon as a turn begins");
+  assert.equal(claude.submitted.length, 1, "nothing went in twice");
+});
+
+test("a turn that begins in time leaves the check-ins alone", async () => {
+  const claude = await session();
+  claude.send("m1", 1);
+  await claude.poll();
+  // Taking the words is not yet their turn: only the turn ends the wait.
+  claude.submitted[0].settle({});
+  await claude.poll();
+  assert.equal(claude.waitsOn(60_000), 1);
+  await claude.fire("turn.start", { text: "words of m1", turnId: "t1" });
+  assert.equal(claude.waitsOn(60_000), 0, "the turn began: nothing is waited for");
+  const last = claude.checkIn().at;
+  for (let polls = 0; polls < 5; polls++) await claude.poll();
+  assert.ok(claude.checkIn().at > last);
+});
+
+test("a dropped message is not waited for", async () => {
+  const claude = await session();
+  claude.send("m1", 1);
+  await claude.poll();
+  claude.submitted[0].settle({ drop: "not taken" });
+  await claude.poll();
+  assert.equal(claude.waitsOn(60_000), 0);
 });
 
 test("a Claude Code without turn events still loads the plugin", async () => {
