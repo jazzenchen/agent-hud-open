@@ -38,6 +38,13 @@ export function archiveWays(t: Translate) {
         return t(
           "Through Antigravity's local service, so it has to be open. Google doesn't support other apps using it",
         );
+      // A server of its own, started for this alone.
+      case "kimiWeb":
+      case "qwenServer":
+        return t(
+          "Agent HUD starts {{client}} in the background for it, then closes it. No longer listed there",
+          { client },
+        );
       default:
         return waiting
           ? null

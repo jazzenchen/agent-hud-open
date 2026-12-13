@@ -1965,6 +1965,7 @@
   "The Claude app archives it, then lists it under its Archived": "The Claude app archives it, then lists it under its Archived",
   "No longer listed in the Codex app or command line": "No longer listed in the Codex app or command line",
   "Through Antigravity's local service, so it has to be open. Google doesn't support other apps using it": "Through Antigravity's local service, so it has to be open. Google doesn't support other apps using it",
+  "Agent HUD starts {{client}} in the background for it, then closes it. No longer listed there": "Agent HUD starts {{client}} in the background for it, then closes it. No longer listed there",
   "{{client}} archives it, and no longer lists it": "{{client}} archives it, and no longer lists it",
   "{{client}} needs Agent HUD's plugin first": "{{client}} needs Agent HUD's plugin first",
   "This command line has no archive": "This command line has no archive",

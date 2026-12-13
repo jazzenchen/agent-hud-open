@@ -32,6 +32,7 @@ test("every way in and every reason has a line of its own", () => {
       { wayIn: "claudeSession" },
       { wayIn: "codexServer" },
       { wayIn: "languageServer" },
+      { wayIn: "qwenServer" },
       { wayIn: "one from later" },
       { along: "whenRunning" as const, wayIn: "kimiServer" },
       { along: "whenRunning" as const, waitsFor: "session" as const },

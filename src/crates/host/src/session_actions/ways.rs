@@ -46,6 +46,11 @@ fn does(row: &Value) -> Vec<String> {
         Some("languageServer") => Some(tr(
             "Through Antigravity's local service, so it has to be open. Google doesn't support other apps using it",
         )),
+        // A server of its own, started for this alone.
+        Some("kimiWeb" | "qwenServer") => Some(tr!(
+            "Agent HUD starts {{client}} in the background for it, then closes it. No longer listed there",
+            client = client
+        )),
         _ if waits.is_none() => Some(tr!(
             "{{client}} archives it, and no longer lists it",
             client = client
@@ -170,6 +175,7 @@ mod tests {
             way("yes", Value::Null, json!("claudeSession")),
             way("yes", Value::Null, json!("codexServer")),
             way("yes", Value::Null, json!("languageServer")),
+            way("yes", Value::Null, json!("kimiWeb")),
             way("yes", Value::Null, json!("somethingNew")),
             way("whenRunning", Value::Null, json!("kimiServer")),
             way("whenRunning", json!("session"), json!("claudeSession")),
@@ -182,13 +188,13 @@ mod tests {
             assert!(!said[..at].contains(one), "{one:?}");
         }
         assert_eq!(
-            said[6],
+            said[7],
             [
                 "The Codex app has it open, archived once it lets go",
                 "No longer listed in the Codex app or command line"
             ]
         );
-        assert_eq!(said[4], ["Kimi Code isn't open, archived once it is"]);
+        assert_eq!(said[5], ["Kimi Code isn't open, archived once it is"]);
         let why = |code: Value| lines(&json!({"along":"no","cannot":code,"clientName":"Droid"}));
         let codes = [
             "noArchive",
