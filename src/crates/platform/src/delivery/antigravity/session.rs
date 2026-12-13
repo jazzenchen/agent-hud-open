@@ -117,6 +117,11 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     fn way_in(&self) -> Option<WayIn> {
         Some(WayIn::LanguageServer)
     }
+    /// The person chose this way in as they clicked, and nobody else has it
+    /// (`Conversations`).
+    fn asks_for_a_person(&self) -> bool {
+        true
+    }
     fn along(&self) -> Along {
         match self.app_runs() {
             true => Along::Yes,

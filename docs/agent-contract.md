@@ -234,7 +234,9 @@ asked, now or later, and `cannot` where `along` is `no`.
 A server of an agent's own is started only for a person's click, in the
 environment its sessions start in (`starts::environment`), on loopback with a
 key made up for it where it takes one, and ends with the request, whatever
-comes of it and also when the app is gone first (`delivery/process/errand.rs`).
+comes of it and also when the app is gone first (`delivery/process/errand.rs`). An
+agent's message into an archived session starts none, and does not go through
+Antigravity's server either (`asks_for_a_person`).
 
 What an agent answers for good is in its descriptor (`Action::No`,
 `Action::Client`); what depends on this computer its driver says. `said` of a
