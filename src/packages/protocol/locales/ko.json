@@ -1968,5 +1968,6 @@
   "{{client}} didn't archive it, it is set to keep awake there · Agent HUD only": "{{client}}에서 보관되지 않음, 절전 방지 켜짐 · Agent HUD에서만",
   "{{client}} didn't archive it: {{reason}} · Agent HUD only": "{{client}}에서 보관되지 않음: {{reason}} · Agent HUD에서만",
   "Open {{client}} to restore it": "복원하려면 {{client}}을(를) 여세요",
-  "{{client}} didn't restore it": "{{client}}에서 복원되지 않음"
+  "{{client}} didn't restore it": "{{client}}에서 복원되지 않음",
+  "DeepSeek Harness is open but has not loaded Agent HUD's plugin, so its sessions can't receive messages. Restart DeepSeek Harness. If this stays, it keeps its data in a folder Agent HUD doesn't know.": "DeepSeek Harness가 열려 있지만 Agent HUD의 플러그인을 불러오지 않아 세션이 메시지를 받을 수 없습니다. DeepSeek Harness를 재시작하세요. 그래도 같다면 데이터가 Agent HUD가 모르는 폴더에 저장되고 있는 것입니다."
 }

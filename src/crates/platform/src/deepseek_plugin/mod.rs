@@ -4,9 +4,10 @@
 //! next message, can ask a running Harness host for a new session, and shows the questions and approvals a session waits on in
 //! the HUD, next to Harness's own cards: whichever is answered first wins.
 //!
-//! Installing it writes the module and one marked row in Harness's home
-//! patch (`clients::deepseek::patch`), which every Harness host reads, the
-//! Desktop app's included, and reloads when it changes. The row's id carries
+//! Installing it writes the module and one marked row in the home patch
+//! (`clients::deepseek::patch`) of every home Harness runs in here
+//! (`clients::deepseek::homes`), which every Harness host of that home reads,
+//! the Desktop app's included, and reloads when it changes. The row's id carries
 //! the module's version and where the app's folder is, and the file's name
 //! the version, because Harness does not reload a new file or folder under an
 //! id it already runs.
@@ -18,7 +19,10 @@
 //! `asks/<id>.answer`, `app.json` while the app watches
 //! asks). Check-ins and prompts are the Claude Code plugin's
 //! protocol, read and written with `ClaudeChannel`'s code.
-use crate::clients::deepseek::patch::{self, Block};
+use crate::clients::deepseek::{
+    homes,
+    patch::{self, Block},
+};
 use crate::hud_tools::Places;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -123,60 +127,111 @@ fn block(file: &Path, channel: &Path) -> String {
     )
 }
 
-fn patch_file(places: &Places) -> PathBuf {
-    places.deepseek.join("cordis.patch.yml")
-}
-
-/// Whether Harness's home patch loads the plugin through Agent HUD's row.
-pub fn installed(places: &Places) -> bool {
-    crate::hud_tools::read(&patch_file(places))
+/// The text of a home's own patch.
+fn home_patch(home: &Path) -> Option<String> {
+    crate::hud_tools::read(&homes::patch_file(home))
         .ok()
         .flatten()
+}
+
+fn home_installed(home: &Path) -> bool {
+    home_patch(home)
         .is_some_and(|text| PLUGIN.current(&text).is_some() && PLUGIN.listed(Some(&text)))
 }
 
-/// Whether Agent HUD's row loads this version of `file` with `channel`.
+/// Whether every home's patch loads the plugin through Agent HUD's row.
+pub fn installed(places: &Places) -> bool {
+    places.deepseek_homes().iter().all(|it| home_installed(it))
+}
+
+/// Whether a home has Agent HUD's row, in its own patch or copied into a
+/// profile's: the person has the plugin, though a desktop app put in since
+/// may not.
+pub fn installed_somewhere(places: &Places) -> bool {
+    let homes = places.deepseek_homes();
+    homes
+        .iter()
+        .any(|it| home_installed(it) || PLUGIN.copied(it))
+}
+
+/// Whether Agent HUD's row in every home loads this version of `file` with
+/// `channel`, with no copy of a row left in a profile.
 pub fn installed_as(places: &Places, file: &Path, channel: &Path) -> bool {
-    crate::hud_tools::read(&patch_file(places))
-        .ok()
-        .flatten()
-        .is_some_and(|text| PLUGIN.current(&text) == Some(block(file, channel)))
+    let block = block(file, channel);
+    places.deepseek_homes().iter().all(|home| {
+        home_patch(home).is_some_and(|text| PLUGIN.current(&text).as_ref() == Some(&block))
+            && !PLUGIN.copied(home)
+    })
 }
 
-/// Adds Agent HUD's row for `file` and `channel` (`Some`), or takes it out
-/// (`None`). Returns whether the file changed. A file Agent HUD cannot edit
-/// without risk to the rest of it is refused, as is a row it did not write.
+/// Adds Agent HUD's row for `file` and `channel` to every home (`Some`), or
+/// takes it out (`None`), copies in profiles included. Returns whether a file
+/// changed. A file Agent HUD cannot edit without risk to the rest of it is
+/// refused, as is a row it did not write.
 pub fn set_row(places: &Places, plugin: Option<(&Path, &Path)>) -> Result<bool, String> {
-    let file = patch_file(places);
-    let target = crate::hooks::settings_target(&file)?;
-    let original = crate::hud_tools::read(&target)?;
     let block = plugin.map(|(file, channel)| block(file, channel));
-    let updated = PLUGIN.edit(original.as_deref(), block.as_deref())?;
-    if updated == original {
-        return Ok(false);
-    }
-    crate::hooks::write_settings(&target, updated.as_deref().map(str::as_bytes))?;
-    Ok(true)
+    homes::each(&places.deepseek_homes(), |home| {
+        PLUGIN.set(home, block.as_deref())
+    })
 }
 
-/// Removes the module's other versions from `folder`, keeping `keep`.
-pub fn remove_other_versions(folder: &Path, keep: &Path) {
+/// Whether a process here is a Harness host or the app around one: its
+/// command line names Harness's own package, or its program is a desktop app
+/// built on it. False when the processes cannot be read.
+pub fn harness_runs() -> bool {
+    crate::os::harness_processes().is_ok_and(|all| {
+        all.iter()
+            .any(|process| is_harness(&process.executable, &process.command))
+    })
+}
+
+fn is_harness(executable: &str, command: &str) -> bool {
+    const PROGRAMS: [&str; 4] = [
+        "deepseek harness",
+        "dsh next",
+        "dsh desktop",
+        "dsh desktop beta",
+    ];
+    let name = executable.rsplit(['/', '\\']).next().unwrap_or("");
+    let name = name.to_ascii_lowercase();
+    PROGRAMS.contains(&name.strip_suffix(".exe").unwrap_or(&name))
+        || command
+            .replace('\\', "/")
+            .contains("node_modules/@deepseek-ai/dsh")
+}
+
+/// The module's files of other versions in `folder`, beside `current`.
+fn other_versions(folder: &Path, current: &Path) -> Vec<PathBuf> {
     let Ok(files) = fs::read_dir(folder) else {
-        return;
+        return Vec::new();
     };
-    for entry in files.flatten() {
-        let path = entry.path();
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if path != keep && name.starts_with("agent-hud-") && name.ends_with(".mjs") {
-            let _ = fs::remove_file(path);
+    files
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            path != current && name.starts_with("agent-hud-") && name.ends_with(".mjs")
+        })
+        .collect()
+}
+
+/// Brings the module's files of other versions in `folder` up to this one,
+/// `current`. They stay: a row the person copied to a place Agent HUD does
+/// not know names one by its file name, and with the file gone that Harness
+/// would keep sending through the HUD tools and take no message (Open #266).
+pub fn update_other_versions(folder: &Path, current: &Path) {
+    for path in other_versions(folder, current) {
+        if fs::read(&path).ok().as_deref() != Some(SCRIPT.as_bytes()) {
+            let _ = crate::claude_plugin::write_private(&path, SCRIPT.as_bytes());
         }
     }
 }
 
 /// Removes every version of the module from `folder`.
 pub fn remove_plugin(folder: &Path) {
-    remove_other_versions(folder, Path::new(""));
+    for path in other_versions(folder, Path::new("")) {
+        let _ = fs::remove_file(path);
+    }
     let _ = fs::remove_dir(folder);
 }
 

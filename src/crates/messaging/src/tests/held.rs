@@ -684,21 +684,6 @@ fn a_closed_client_offers_only_cancel() {
     assert!(receipt.unwrap().is_none(), "no client was asked");
 }
 
-#[test]
-fn with_agent_messages_off_a_message_can_only_be_cancelled() {
-    let mut world = World::at_the_limit();
-    let id = world.past_the_limit("Two nits");
-    world.snapshot["settings"]["agentMessages"] = json!(false);
-    world.snapshot["settings"]["agentMessagesEarlier"] = json!("off");
-    assert_eq!(world.shown()[0]["actions"], json!(["open", "cancel"]));
-    assert!(world.act(&id, "queue", SENT).is_err());
-    world.act(&id, "cancel", SENT).unwrap();
-    assert!(world.messaging.holding(), "its sender is still to be told");
-    world.maintain(SENT + 60 * SECOND);
-    assert!(world.notices(CODEX).is_empty(), "nor anything else sent");
-    assert!(!world.messaging.holding());
-}
-
 /// Ten clicks make one turn, and what the sender does in it counts on.
 #[test]
 fn a_sender_is_told_once_what_the_person_decided() {

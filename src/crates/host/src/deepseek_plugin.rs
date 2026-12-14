@@ -2,8 +2,8 @@
 //! which shows the questions and approvals Harness sessions wait on in the
 //! HUD, lets the app leave words for a running session, and tells the app
 //! which session called one of its MCP tools. It is installed and removed
-//! only when the user asks there: one row in Harness's home patch and the
-//! module it loads. At launch, an installed plugin whose module changed with
+//! only when the user asks there: one row in the patch of every home Harness
+//! runs in and the module it loads. At launch, an installed plugin whose module changed with
 //! this version of the app is written again under its new version. The
 //! module, its row and the folder it shares with the app live in
 //! `agent_hud_runtime::deepseek_plugin`.
@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
-    time::SystemTime,
+    time::{Duration, SystemTime},
 };
 use tauri::Manager;
 
@@ -39,8 +39,8 @@ impl DeepSeekPlugin {
     }
 }
 
-/// Whether Harness is on this machine, whether its home patch loads the
-/// plugin, and how many sessions run it now.
+/// Whether Harness is on this machine, whether every home it runs in loads
+/// the plugin, and how many sessions run it now.
 fn status(channel: &DeepSeekChannel, places: &Places) -> Value {
     json!({
         "found": Client::DeepSeek.present(places),
@@ -55,9 +55,9 @@ fn install(channel: &DeepSeekChannel, folder: &Path, places: &Places) -> Result<
         return Err(format!("{} is not installed", Client::DeepSeek.name()));
     }
     let file = channel.prepare_plugin(folder)?;
-    plugin::set_row(places, Some((&file, channel.directory())))?;
-    plugin::remove_other_versions(folder, &file);
-    Ok(())
+    let set = plugin::set_row(places, Some((&file, channel.directory())));
+    plugin::update_other_versions(folder, &file);
+    set.map(drop)
 }
 
 /// Takes the row out, then forgets every check-in, word and ask, and
@@ -83,6 +83,25 @@ pub(crate) fn ensure(app: &tauri::AppHandle) -> Result<bool, String> {
     install(&state.channel, &state.folder, &places).map(|()| true)
 }
 
+/// Whether a Harness runs here and none has loaded the plugin: one that
+/// keeps its data where Agent HUD does not look, say. A host that loads it
+/// checks in within seconds, whether or not a session is open; one that is
+/// only starting gets that long.
+pub(crate) fn unloaded(app: &tauri::AppHandle) -> bool {
+    let channel = &app.state::<DeepSeekPlugin>().channel;
+    let silent = || channel.hosts(SystemTime::now()).is_empty();
+    if !silent() || !plugin::harness_runs() {
+        return false;
+    }
+    for _ in 0..15 {
+        std::thread::sleep(Duration::from_secs(1));
+        if !silent() {
+            return false;
+        }
+    }
+    plugin::harness_runs()
+}
+
 /// At launch: when the user installed the plugin and this version of the
 /// app carries another module, or keeps it elsewhere, writes it again. Never
 /// installs a plugin the user has not, and only logs a failure.
@@ -106,9 +125,10 @@ pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
 }
 
 /// Writes the module and its row again when the row loads another version
-/// or another folder. Returns whether it did.
+/// or another folder, or a home Harness runs in lacks it. Returns whether it
+/// did.
 fn repair(channel: &DeepSeekChannel, folder: &Path, places: &Places) -> Result<bool, String> {
-    if !plugin::installed(places) {
+    if !plugin::installed_somewhere(places) {
         return Ok(false);
     }
     let file = folder.join(plugin::file_name());
@@ -116,9 +136,9 @@ fn repair(channel: &DeepSeekChannel, folder: &Path, places: &Places) -> Result<b
         return Ok(false);
     }
     let file = channel.prepare_plugin(folder)?;
-    let changed = plugin::set_row(places, Some((&file, channel.directory())))?;
-    plugin::remove_other_versions(folder, &file);
-    Ok(changed)
+    let changed = plugin::set_row(places, Some((&file, channel.directory())));
+    plugin::update_other_versions(folder, &file);
+    changed
 }
 
 #[tauri::command]
@@ -209,6 +229,15 @@ mod tests {
             &folder.join(plugin::file_name()),
             channel.directory()
         ));
+        // A desktop app with a home of its own, put in since, and a module
+        // file an earlier version left, which a row elsewhere may name.
+        let beta = places.home.join(".dsh-beta");
+        fs::create_dir_all(beta.join("profiles")).unwrap();
+        let earlier = folder.join("agent-hud-000000000000.mjs");
+        fs::write(&earlier, "old").unwrap();
+        assert!(repair(&channel, &folder, &places).unwrap());
+        assert!(plugin::installed(&places) && beta.join("cordis.patch.yml").is_file());
+        assert_eq!(fs::read_to_string(&earlier).unwrap(), plugin::SCRIPT);
         // A module deleted by hand is written again.
         fs::remove_file(folder.join(plugin::file_name())).unwrap();
         assert!(!repair(&channel, &folder, &places).unwrap());

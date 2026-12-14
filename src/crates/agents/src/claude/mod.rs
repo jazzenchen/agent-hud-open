@@ -23,6 +23,7 @@ mod read_file;
 mod registry_file;
 pub mod routes;
 pub mod shell_run;
+pub mod started;
 pub mod transcript;
 mod usage;
 mod usage_record;

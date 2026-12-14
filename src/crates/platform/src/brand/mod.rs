@@ -24,8 +24,8 @@ pub use agent_hud_agents::brand as model;
 /// The system this build runs on.
 pub const OS: Os = crate::os::OS;
 
-/// The saved switches and the earlier switch for messages between agents,
-/// as `agents::allowed` reads them.
+/// The saved switches, as `agents::allowed` reads them, and the saved choices
+/// of engine.
 static SAVED: RwLock<Value> = RwLock::new(Value::Null);
 
 /// Tells the install record the oldest version each command line must be,
@@ -48,12 +48,10 @@ pub fn declare_versions() {
 }
 
 /// Takes the saved switches (`brand::SWITCHES`: a switch's id to on or
-/// off) and the earlier switch for messages between agents
-/// (`agents::EARLIER`).
-pub fn follow_switches(saved: &Value, earlier: &Value) {
+/// off).
+pub fn follow_switches(saved: &Value) {
     let mut kept = serde_json::Map::new();
     kept.insert(model::SWITCHES.into(), saved.clone());
-    kept.insert(model::agents::EARLIER.into(), earlier.clone());
     let mut all = SAVED.write().unwrap_or_else(PoisonError::into_inner);
     if let Some(engines) = all.get(model::ENGINES) {
         kept.insert(model::ENGINES.into(), engines.clone());
@@ -87,11 +85,6 @@ pub fn switched_on(switch: &Switch) -> bool {
 /// Whether other agents may message `agent`'s sessions (`agents::allowed`).
 pub fn agents_allowed(agent: &str) -> bool {
     model::agents::allowed(agent, &SAVED.read().unwrap_or_else(PoisonError::into_inner))
-}
-
-/// Whether the earlier switch keeps messages between agents closed.
-pub fn agents_kept_closed() -> bool {
-    model::agents::kept_closed(&SAVED.read().unwrap_or_else(PoisonError::into_inner))
 }
 
 /// The agent a client's id belongs to: itself for an agent's own id, and

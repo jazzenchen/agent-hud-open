@@ -198,17 +198,11 @@ mod between_agents {
         assert!(any_allowed(&off));
     }
 
-    /// Whoever had the earlier switch off gets nothing opened by an update;
-    /// a brand's own switch opens that brand.
+    /// The switch for every agent that was there before 0.7.5 closes none.
     #[test]
-    fn the_earlier_switch_is_kept_as_it_stood() {
-        let was_on = json!({"agentMessagesEarlier": earlier_of(&json!({"agentMessages": true}))});
-        assert!(allowed("claude", &was_on) && allowed("cursor", &was_on));
-        let was_off = json!({"agentMessagesEarlier": earlier_of(&json!({}))});
-        assert!(!allowed("claude", &was_off) && !allowed("cursor", &was_off));
-        assert!(kept_closed(&was_off) && !kept_closed(&was_on) && !any_allowed(&was_off));
-        let one = json!({"agentMessagesEarlier": "off", "agentSwitches": {"claude.agents": true}});
-        assert!(allowed("claude", &one) && !allowed("cursor", &one));
+    fn the_earlier_switch_for_every_agent_closes_none() {
+        let off = json!({"agentMessages": false, "agentMessagesEarlier": "off"});
+        assert!(crate::ALL.iter().all(|agent| allowed(agent.id, &off)));
     }
 }
 

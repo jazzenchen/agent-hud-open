@@ -5,3 +5,11 @@
 pub(super) fn identity() -> String {
     super::edge(&tauri::webview_version().unwrap_or_default())
 }
+
+/// The cookies the engine would send to `site`.
+pub(super) fn site_cookies(
+    window: &tauri::WebviewWindow,
+    site: &tauri::Url,
+) -> tauri::Result<Vec<tauri::webview::cookie::Cookie<'static>>> {
+    window.cookies_for_url(site.clone())
+}

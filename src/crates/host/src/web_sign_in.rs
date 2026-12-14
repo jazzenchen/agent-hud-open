@@ -90,6 +90,9 @@ mod host;
 mod host;
 use host::identity;
 
+mod cookies;
+use cookies::site_cookie_header;
+
 /// Opens the windows a sign-in page asks for (`window.open`) as sign-in
 /// windows of `parent`: the same private storage and identity, no Agent HUD
 /// command, secure pages only.
@@ -145,16 +148,6 @@ fn popups(
             Err(_) => NewWindowResponse::Deny,
         }
     }
-}
-
-/// The `Cookie` header of `cookies`, as a request to the site would send it.
-fn header(cookies: &[tauri::webview::cookie::Cookie<'static>]) -> String {
-    cookies
-        .iter()
-        .filter(|cookie| !cookie.name().is_empty())
-        .map(|cookie| format!("{}={}", cookie.name(), cookie.value()))
-        .collect::<Vec<_>>()
-        .join("; ")
 }
 
 #[tauri::command]
@@ -229,10 +222,9 @@ pub(crate) async fn web_sign_in(
                 let Some(window) = handle.get_webview_window(window.label()) else {
                     return;
                 };
-                let Ok(cookies) = window.cookies_for_url(site.clone()) else {
+                let Some(cookie) = site_cookie_header(&window, &site) else {
                     continue;
                 };
-                let cookie = header(&cookies);
                 // Each new set of cookies is tried once; the page sets several
                 // while the user signs in.
                 if cookie.is_empty() || cookie == tried {
@@ -298,15 +290,5 @@ mod tests {
         assert!(secure(&"about:blank".parse().unwrap()));
         assert!(!secure(&"http://example.com/".parse().unwrap()));
         assert!(!secure(&"file:///etc/passwd".parse().unwrap()));
-    }
-
-    #[test]
-    fn the_cookie_header_joins_each_cookie_once() {
-        let cookies = vec![
-            tauri::webview::cookie::Cookie::new("sid", "abc"),
-            tauri::webview::cookie::Cookie::new("lang", "en"),
-        ];
-        assert_eq!(header(&cookies), "sid=abc; lang=en");
-        assert_eq!(header(&[]), "");
     }
 }

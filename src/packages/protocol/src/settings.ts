@@ -156,9 +156,6 @@ export interface AppSettings {
     names?: Record<string, string>;
     merged?: Record<string, string>;
   };
-  /** The earlier switch for messages between agents, as it stood: "off"
-   * keeps them off until the person opens them. */
-  agentMessagesEarlier?: "on" | "off" | null;
   /** Whether an agent's several accounts show apart or as one row, by the
    * agent's id; apart where unset. */
   quotaAccounts?: Record<string, "apart" | "merged">;

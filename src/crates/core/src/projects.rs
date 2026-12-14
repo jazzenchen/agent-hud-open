@@ -9,6 +9,8 @@ use std::{
     sync::{Mutex, OnceLock, PoisonError},
 };
 
+pub use agent_hud_agents::claude::started::started_in;
+
 /// The id of the sessions of no folder.
 pub const UNASSIGNED: &str = "unassigned";
 
@@ -82,6 +84,52 @@ fn abbreviate(path: &Path) -> String {
         }
     }
     path.to_string_lossy().into_owned()
+}
+
+/// The folder a list puts a session under: the one it was started in, however
+/// far its agent has gone since and whatever other folders are listed. One
+/// started in a Git worktree is listed with the repository, and so is one
+/// whose folder is gone, as a worktree's is once its work is done.
+///
+/// Logs in Claude Code's form, Qoder's among them, tell where the agent is at
+/// each line, so `cwd` is the last of those; where they are kept tells the
+/// start. Every other agent names one folder for
+/// the session itself, and that is its `cwd`.
+pub fn listed_folder(source: &str, cwd: Option<&str>, log: &Path) -> Option<String> {
+    let cwd = cwd.filter(|cwd| !cwd.is_empty())?;
+    let started = agent_hud_agents::transcript::claude_lines(source)
+        .then(|| started_in(cwd, log))
+        .flatten();
+    let started = started.unwrap_or(cwd);
+    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    let lock = || cache.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(folder) = lock().get(started).cloned() {
+        return Some(folder);
+    }
+    let path = expand(started);
+    let folder = if path.is_dir() && !in_worktree(&path) {
+        started.to_owned()
+    } else {
+        // A home kept in Git is no project of what was in it.
+        match repository(&path) {
+            above if above == path || Some(&above) == home().as_ref() => started.to_owned(),
+            above => {
+                let above = above.to_string_lossy();
+                // As Windows writes a path it has resolved.
+                above.strip_prefix(r"\\?\").unwrap_or(&above).to_owned()
+            }
+        }
+    };
+    lock().insert(started.to_owned(), folder.clone());
+    Some(folder)
+}
+
+/// Whether a folder is in a worktree linked to a repository elsewhere.
+fn in_worktree(path: &Path) -> bool {
+    let start = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let top = start.ancestors().find(|above| above.join(".git").exists());
+    top.is_some_and(|top| top.join(".git").is_file() && repository(&start) != top)
 }
 
 /// The repository a folder is in, through its worktree's `commondir`; a
@@ -165,6 +213,57 @@ fn natural(a: &str, b: &str) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_session_is_listed_where_it_was_started() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let repo = root.join("dev/shop");
+        std::fs::create_dir_all(repo.join(".git/worktrees/feature")).unwrap();
+        std::fs::create_dir_all(repo.join("api/src")).unwrap();
+        let tree = root.join("trees/feature");
+        std::fs::create_dir_all(&tree).unwrap();
+        let pointer = repo.join(".git/worktrees/feature");
+        std::fs::write(
+            tree.join(".git"),
+            format!("gitdir: {}\n", pointer.display()),
+        )
+        .unwrap();
+        std::fs::write(pointer.join("commondir"), "../..\n").unwrap();
+        let text = |path: &Path| path.to_str().unwrap().to_owned();
+        // A log Claude Code keeps for a session started in `started`.
+        let log = |started: &Path| {
+            let mark = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+            let name = text(started).chars().map(mark).collect::<String>();
+            Path::new("projects").join(name).join("one.jsonl")
+        };
+        let listed = |source: &str, cwd: &Path, started: &Path| {
+            let folder = listed_folder(source, Some(&text(cwd)), &log(started)).unwrap();
+            let folder = folder.strip_prefix(r"\\?\").unwrap_or(&folder).to_owned();
+            PathBuf::from(folder)
+        };
+        let plain = |path: &Path| {
+            let path = text(path);
+            PathBuf::from(path.strip_prefix(r"\\?\").unwrap_or(&path))
+        };
+        // Its agent went further in; started there, it is listed there.
+        let api = repo.join("api");
+        assert_eq!(listed("claude", &api.join("src"), &repo), plain(&repo));
+        assert_eq!(listed("claude", &api.join("src"), &api), plain(&api));
+        assert_eq!(listed("qoder", &api.join("src"), &repo), plain(&repo));
+        assert_eq!(listed("codex", &api, &repo), plain(&api));
+        assert_eq!(
+            listed("codex", &root.join("dev"), &repo),
+            plain(&root.join("dev"))
+        );
+        // A worktree's is its repository's, there or gone; a folder gone outside Git stays itself.
+        assert_eq!(listed("codex", &tree, &tree), plain(&repo));
+        let gone = repo.join(".claude/worktrees/done");
+        assert_eq!(listed("claude", &gone.join("src"), &gone), plain(&repo));
+        let lost = root.join("dev/lost");
+        assert_eq!(listed("codex", &lost, &lost), plain(&lost));
+        assert_eq!(listed_folder("codex", None, &lost), None);
+    }
 
     #[test]
     fn worktrees_share_their_repository_and_projects_sort_as_finder_does() {

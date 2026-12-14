@@ -263,6 +263,12 @@ impl LogHead {
         self.account_cost?[index].map(|pico| pico as f64 / 1e12)
     }
 
+    /// The folder a list puts it under (`projects::listed_folder`).
+    pub fn listed_folder(&self) -> Option<String> {
+        let path = self.origin_path.as_ref().unwrap_or(&self.path);
+        crate::projects::listed_folder(&self.source, self.cwd.as_deref(), path)
+    }
+
     pub fn session(&self, now: i64, subagents_at: Option<i64>) -> Value {
         let updated = self
             .activity_at(subagents_at)
@@ -275,6 +281,7 @@ impl LogHead {
             metering::write_currency(&mut session, Some(currency));
         }
         session["project"] = json!(crate::projects::project_id(self.cwd.as_deref()));
+        session["folder"] = json!(self.listed_folder());
         // Beside the live facts, which a client's display can leave out.
         if self.prompted.at.is_some() {
             session["prompted"] = json!(self.prompted);
