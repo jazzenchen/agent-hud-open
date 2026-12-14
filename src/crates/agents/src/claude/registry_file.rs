@@ -4,15 +4,14 @@
 use super::processes::{Live, Pids};
 use crate::Os;
 use serde_json::Value;
-use std::{fs, path::Path, time::SystemTime};
+use std::{fs, path::Path};
 
 /// A Claude Code version, major, minor and patch.
 pub(super) type Version = (u64, u64, u64);
 
-/// One registry file as last read: its stamp, and what it says.
+/// What one registry file says.
 #[derive(Clone)]
 pub(super) struct Entry {
-    pub(super) stamp: (Option<SystemTime>, u64),
     pid: Option<i32>,
     pub(super) session: Option<String>,
     pub(super) kind: Option<String>,
@@ -28,14 +27,10 @@ pub(super) struct Entry {
 }
 
 impl Entry {
-    pub(super) fn read(path: &Path, stamp: (Option<SystemTime>, u64)) -> Self {
-        let value = fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .unwrap_or(Value::Null);
+    pub(super) fn parse(bytes: &[u8]) -> Self {
+        let value = serde_json::from_slice::<Value>(bytes).unwrap_or(Value::Null);
         let text = |key: &str| value[key].as_str().map(str::to_owned);
         Self {
-            stamp,
             pid: value["pid"]
                 .as_i64()
                 .and_then(|pid| i32::try_from(pid).ok()),

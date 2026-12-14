@@ -18,6 +18,7 @@
 //! by such a version, that no running process claims, has no process: it has
 //! ended. Read on every collection pass, each file again only when it
 //! changed; each file's process is asked whether it still runs every pass.
+use super::read_file::{read, ReadFiles};
 use super::registry_file::{last_version, Entry, Version};
 use crate::Os;
 use std::{
@@ -61,7 +62,7 @@ pub struct Process<'a> {
 
 #[derive(Clone, Default)]
 pub struct ClaudeProcesses {
-    files: HashMap<PathBuf, Entry>,
+    files: ReadFiles<Entry>,
     /// Sessions a running process names now.
     held: HashSet<String>,
     /// What the running processes say each session does, the most pressing
@@ -93,6 +94,10 @@ impl ClaudeProcesses {
         self.pids = Some(pids);
     }
 
+    fn entries(&self) -> impl Iterator<Item = &Entry> {
+        self.files.values().map(|file| &file.says)
+    }
+
     /// Reads the registry of every Claude config home among `provider_roots`.
     /// True when a session lost its last process or got one back, another
     /// client has it, or a running process says something new of what its
@@ -111,22 +116,20 @@ impl ClaudeProcesses {
                 let Some(meta) = super::jobs::small_file(&path) else {
                     continue;
                 };
-                let stamp = (meta.modified().ok(), meta.len());
-                let entry = match self.files.remove(&path) {
-                    Some(kept) if kept.stamp == stamp => kept,
-                    _ => Entry::read(&path, stamp),
-                };
-                files.insert(path, entry);
+                let kept = self.files.remove(&path);
+                if let Some(entry) = read(&path, &meta, kept, Entry::parse) {
+                    files.insert(path, entry);
+                }
             }
         }
         self.files = files;
-        if let Some(oldest) = self.files.values().filter_map(|entry| entry.version).min() {
+        if let Some(oldest) = self.entries().filter_map(|entry| entry.version).min() {
             self.registering = Some(self.registering.map_or(oldest, |known| known.min(oldest)));
         }
         let (mut held, mut dead) = (HashSet::new(), HashSet::new());
         let mut live = HashMap::<String, Live>::new();
         let mut clients = HashMap::<String, (bool, String)>::new();
-        for entry in self.files.values() {
+        for entry in self.entries() {
             let Some(session) = entry.session.clone() else {
                 continue;
             };
@@ -257,7 +260,7 @@ impl ClaudeProcesses {
 
     /// The processes the registry names, for the background jobs' places.
     pub fn processes(&self) -> impl Iterator<Item = Process<'_>> {
-        self.files.values().filter_map(|entry| {
+        self.entries().filter_map(|entry| {
             Some(Process {
                 session: entry.session.as_deref()?,
                 kind: entry.kind.as_deref(),

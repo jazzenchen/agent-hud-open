@@ -1,6 +1,7 @@
 //! The Claude desktop app's session index: archived sessions, tabs, Project workers, answer boxes.
 use super::answer_box::ClaudeAnswerBox;
 use super::desktop_worktrees::Worktrees;
+use super::read_file::{read, ReadFiles};
 use super::transcript::uuid;
 use crate::sessions::{Above, Entry, Link, Named, OwnList, There};
 use serde_json::{json, Value};
@@ -24,10 +25,10 @@ pub struct ClaudeDesktopIndex {
     /// The next-step box the app drew itself under a session's answer, by
     /// the Claude Code session id: its words are kept nowhere else.
     pub answer_boxes: HashMap<String, ClaudeAnswerBox>,
-    /// Each metadata file as last read, by its modification time and size, so
-    /// a pass re-reads only the files that changed (agent-hud-native-open
-    /// ClaudeDesktopSessions keeps the same cache).
-    files: HashMap<PathBuf, DesktopFile>,
+    /// Each metadata file as last read, so a pass re-reads only the files that
+    /// changed (agent-hud-native-open ClaudeDesktopSessions keeps the same
+    /// cache): the tab it records, None for a file that is no such record.
+    files: ReadFiles<Option<DesktopTab>>,
     worktrees: Worktrees,
     /// The app's data folders the host's platform names, read along with
     /// Application Support under each provider home.
@@ -40,14 +41,8 @@ pub enum ClaudeDesktopProjectWorker {
     Unknown,
 }
 
-#[derive(Clone)]
-struct DesktopFile {
-    stamp: (Option<std::time::SystemTime>, u64),
-    /// The tab's kind, its own id, the Claude Code session it holds and
-    /// whether it is archived; None for a file that is not such a record.
-    tab: Option<DesktopTab>,
-}
-
+/// The tab's kind, its own id, the Claude Code session it holds and whether
+/// it is archived.
 #[derive(Clone)]
 struct DesktopTab {
     kind: &'static str,
@@ -118,15 +113,11 @@ impl ClaudeDesktopIndex {
                     {
                         continue;
                     }
-                    let stamp = (meta.modified().ok(), meta.len());
-                    let file = match self.files.get(&path).filter(|file| file.stamp == stamp) {
-                        Some(file) => file.clone(),
-                        None => DesktopFile {
-                            stamp,
-                            tab: desktop_tab(&path, kind),
-                        },
-                    };
-                    files.insert(path, file);
+                    let kept = self.files.remove(&path);
+                    let tab = |bytes: &[u8]| desktop_tab(&path, kind, bytes);
+                    if let Some(file) = read(&path, &meta, kept, tab) {
+                        files.insert(path, file);
+                    }
                 }
             }
         }
@@ -139,7 +130,7 @@ impl ClaudeDesktopIndex {
         let mut paths = self.files.keys().collect::<Vec<_>>();
         paths.sort();
         for path in &paths {
-            let Some(tab) = &self.files[*path].tab else {
+            let Some(tab) = &self.files[*path].says else {
                 continue;
             };
             if !tab.archived {
@@ -173,13 +164,13 @@ impl ClaudeDesktopIndex {
         let sessions: HashMap<&str, &str> = self
             .files
             .values()
-            .filter_map(|file| file.tab.as_ref())
+            .filter_map(|file| file.says.as_ref())
             .map(|tab| (tab.stem.as_str(), tab.cli_id.as_str()))
             .collect();
         let mut named: HashMap<String, Named> = HashMap::new();
         for tab in paths
             .iter()
-            .filter_map(|path| self.files[*path].tab.as_ref())
+            .filter_map(|path| self.files[*path].says.as_ref())
         {
             // One open in a tab is listed, whatever its archived tabs say.
             if tab.archived && open.contains(tab.cli_id.as_str()) {
@@ -226,7 +217,7 @@ impl ClaudeDesktopIndex {
         let answer_boxes: HashMap<String, ClaudeAnswerBox> = self
             .files
             .values()
-            .filter_map(|file| file.tab.as_ref())
+            .filter_map(|file| file.says.as_ref())
             .filter(|tab| !tab.archived && !ambiguous.contains(&tab.cli_id))
             .filter_map(|tab| Some((tab.cli_id.clone(), tab.answer_box.clone()?)))
             .collect();
@@ -286,9 +277,9 @@ fn desktop_metadata_files(root: &Path) -> Vec<PathBuf> {
 }
 
 /// The tab a metadata file records: only its ids, archive flag and box are read.
-fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
+fn desktop_tab(path: &Path, kind: &'static str, bytes: &[u8]) -> Option<DesktopTab> {
     let stem = path.file_stem()?.to_str()?.to_owned();
-    let value = serde_json::from_slice::<Value>(&fs::read(path).ok()?).ok()?;
+    let value = serde_json::from_slice::<Value>(bytes).ok()?;
     if value["sessionId"].as_str() != Some(stem.as_str()) {
         return None;
     }
