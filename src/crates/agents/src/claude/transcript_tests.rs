@@ -1,4 +1,5 @@
 use super::*;
+use crate::sessions::{Link, There};
 use crate::{transcript::metering, LiveLog, Log};
 use std::{fs, path::Path};
 
@@ -180,6 +181,26 @@ fn a_limit_reset_reads_seconds_or_milliseconds() {
     };
     assert_eq!(reset(json!(1_792_000_000)), Some(1_792_000_000_000));
     assert_eq!(reset(json!(1_792_000_000_000_i64)), Some(1_792_000_000_000));
+}
+
+/// A message Agent HUD's plugin steered into a turn is logged in the plugin's
+/// name, as the person's words or an agent's: both show as said to the agent.
+#[test]
+fn words_a_plugin_put_into_a_running_turn_show_as_those_typed_into_it() {
+    for origin in [
+        json!({"kind":"plugin","name":"agent-hud","asUser":true}),
+        json!({"kind":"plugin","name":"agent-hud"}),
+    ] {
+        let line = json!({"type":"attachment","uuid":"q1","timestamp":"2026-12-13T06:37:48Z","renderedRole":"system",
+            "attachment":{"type":"queued_command","prompt":"use v2","commandMode":"prompt","origin":origin,"sentAs":"system"}});
+        let said = (ITEMS.read)(&line, 0);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].is_prompt);
+        assert_eq!(said[0].role, items::LineRole::User);
+        assert_eq!(said[0].text.as_deref(), Some("use v2"));
+    }
+    let taken = json!({"type":"queue-operation","operation":"remove","timestamp":"2026-12-13T06:38:00Z","content":"use v2","reason":"absorbed_mid_turn"});
+    assert!((ITEMS.read)(&taken, 0).is_empty(), "told once");
 }
 
 #[test]
@@ -388,13 +409,14 @@ fn the_desktop_index_names_the_session_that_started_another() {
     let mut index = ClaudeDesktopIndex::default();
     index.set_bases(vec![base]);
     assert!(index.refresh(&[]));
-    assert_eq!(
-        index.started_by.get(started.1).map(String::as_str),
-        Some(starter.1)
-    );
-    assert_eq!(index.started_by.get(orphan.1), None);
-    assert_eq!(index.started_by.get(aside.1), None);
-    assert_eq!(index.started_by.get(starter.1), None);
+    let above = |id: &str| {
+        let above = index.list.named[id].above.as_ref()?;
+        Some((above.id.as_str(), above.link))
+    };
+    assert_eq!(above(started.1), Some((starter.1, Link::Started)));
+    assert_eq!(above(aside.1), Some((starter.1, Link::SideChat)));
+    assert_eq!(above(orphan.1), None);
+    assert_eq!(above(starter.1), None);
 }
 
 #[test]
@@ -475,7 +497,11 @@ fn project_child_metadata_distinguishes_standalone_invalid_archived_and_cowork_t
         Some(&ClaudeDesktopProjectWorker::Unknown)
     );
     assert!(!index.project_workers.contains_key(archived));
-    assert!(index.archived.contains(archived));
+    assert_eq!(
+        index.list.named[archived].there,
+        There::Archived(None),
+        "an archived tab, with no time"
+    );
     assert!(!index.project_workers.contains_key(cowork));
 }
 

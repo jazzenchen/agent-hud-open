@@ -193,6 +193,7 @@ impl Messaging {
             plane: Some((sender, newcomer, from_left)),
             draft: None,
             again: false,
+            stopped: false,
         })))
     }
 }

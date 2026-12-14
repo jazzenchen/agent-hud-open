@@ -79,7 +79,7 @@ impl LocalClients {
                 operations: vec![Operation::Automatic],
                 plugin_preparation: true,
                 automatic_installation: false,
-                notice: "Requires this plugin loaded in the existing session. Input waits for idle; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
+                notice: "Requires this plugin loaded in the existing session. Input waits for idle, or as a steer goes into the turn in progress after the tool calls under way; slash commands are refused. Cancellation requires a plugin acknowledgement.".into(),
             },
             Capability {
                 provider: Provider::Codex,
@@ -115,12 +115,39 @@ impl LocalClients {
             hook_capability(Provider::OpenCode),
         ]
     }
+    /// Whether Claude Code session `session_id` runs a plugin that puts words
+    /// into its turn in progress, in a Claude Code that takes them there.
+    pub fn claude_takes_steer(&self, session_id: &str) -> bool {
+        ClaudeChannel::new(self.paths.claude_channel.clone()).takes_steer(session_id)
+    }
     /// Whether DeepSeek Harness session `session_id` runs a plugin that takes
     /// a steer; an older one refuses it until Harness restarts.
     pub fn deepseek_takes_steer(&self, session_id: &str) -> bool {
         self.deepseek
             .as_ref()
             .is_some_and(|channel| channel.takes_steer(session_id))
+    }
+    /// Whether a message can go into session `session` as it is now: a client
+    /// whose plugin takes it has to have the session open.
+    pub fn takes_words(&self, provider: Provider, session: &str) -> bool {
+        let now = SystemTime::now();
+        match provider {
+            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
+                .loaded(now)
+                .contains(session),
+            Provider::DeepSeek => self
+                .deepseek
+                .as_ref()
+                .is_some_and(|channel| channel.runs(deepseek::bare(session), now)),
+            _ => true,
+        }
+    }
+    /// Whether the Claude app only holds this session ready: it takes words
+    /// once the person has written in it there.
+    pub fn asleep(&self, provider: Provider, session: &str) -> bool {
+        provider == Provider::Claude
+            && ClaudeChannel::new(self.paths.claude_channel.clone())
+                .asleep(session, SystemTime::now())
     }
     pub fn targets(&self, now: SystemTime) -> Vec<ReachableTarget> {
         let loaded = ClaudeChannel::new(self.paths.claude_channel.clone()).loaded(now);
@@ -313,13 +340,7 @@ mod tests {
     use super::*;
     use agent_hud_agents::Os;
 
-    const POSIX_HOOK_PROVIDERS: [Provider; 5] = [
-        Provider::Cursor,
-        Provider::Trae,
-        Provider::ZCode,
-        Provider::Qoder,
-        Provider::Kimi,
-    ];
+    const POSIX_HOOK_PROVIDERS: [Provider; 3] = [Provider::Cursor, Provider::Trae, Provider::Kimi];
 
     #[test]
     fn hook_capabilities_match_hook_launch_support_on_every_os() {
@@ -339,7 +360,13 @@ mod tests {
                     assert!(cap.notice.contains("Windows"), "{}", cap.notice);
                 }
             }
-            for provider in [Provider::Pi, Provider::OpenCode, Provider::WorkBuddy] {
+            for provider in [
+                Provider::Pi,
+                Provider::OpenCode,
+                Provider::WorkBuddy,
+                Provider::ZCode,
+                Provider::Qoder,
+            ] {
                 let cap = hook_capability_on(provider, os);
                 assert!(cap.supported, "{provider:?} on {os:?}");
                 assert!(cap.automatic_installation, "{provider:?} on {os:?}");
@@ -358,7 +385,13 @@ mod tests {
         };
         let targets = POSIX_HOOK_PROVIDERS
             .into_iter()
-            .chain([Provider::Pi, Provider::OpenCode, Provider::WorkBuddy])
+            .chain([
+                Provider::Pi,
+                Provider::OpenCode,
+                Provider::WorkBuddy,
+                Provider::ZCode,
+                Provider::Qoder,
+            ])
             .map(|provider| SessionTarget {
                 provider,
                 session_id: format!("{}:s1", provider.as_str()),

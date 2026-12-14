@@ -22,7 +22,11 @@ export async function main(argv) {
       `Agent HUD has no build for ${process.platform} on ${process.arch}`,
     );
   }
-  const release = chooseRelease(await fetchReleases(), target, options.release);
+  const releases = await fetchReleases({ version: options.release });
+  if (options.release && !releases.length) {
+    throw new Error(`There is no release ${options.release}`);
+  }
+  const release = chooseRelease(releases, target, options.release);
   if (!release) {
     throw new Error(
       options.release

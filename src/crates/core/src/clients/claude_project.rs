@@ -53,29 +53,30 @@ fn project_label(project: &str) -> String {
 }
 
 /// What a set of workers ran on this Mac: their usage, and their list cost
-/// when every one of them has one.
+/// when every one of them has one, in one currency.
 #[derive(Default)]
 struct Local {
     usage: Usage,
-    cost: Option<i128>,
+    costs: crate::metering::ListCost,
+    partial: bool,
     workers: usize,
 }
 
 impl Local {
     fn add(&mut self, log: &LogHead) {
         self.usage.add(log.usage);
-        self.cost = if self.workers == 0 {
-            log.list_cost
-        } else {
-            self.cost.zip(log.list_cost).map(|(sum, cost)| sum + cost)
-        };
+        let costs = log.costs.unwrap_or_default();
+        self.costs.merge(&costs);
+        self.partial |= costs.complete().is_none();
         self.workers += 1;
     }
 
     fn apply(&self, row: &mut Value) {
         row["tokens"] = json!(self.usage.total());
         row["usage"] = self.usage.json();
-        row["cost"] = json!(self.cost.map(|pico| pico as f64 / 1e12));
+        let whole = self.costs.complete().filter(|_| !self.partial);
+        row["cost"] = json!(whole.map(|(_, pico)| pico as f64 / 1e12));
+        crate::metering::write_currency(row, whole.map(|(currency, _)| currency));
     }
 }
 
@@ -106,7 +107,7 @@ impl AgentHudCore {
         if !self.claude_projects_supported {
             return row;
         }
-        overlay_worker(&self.claude_desktop.index, &mut row, None);
+        overlay_worker(&self.own_lists.claude, &mut row, None);
         if row["desktopProject"].is_object() {
             row["title"] = json!(tr!("Project conversation"));
             row["state"] = json!("unverified");
@@ -115,7 +116,7 @@ impl AgentHudCore {
     }
 
     pub(crate) fn is_claude_project_worker(&self, log: &LogHead) -> bool {
-        self.claude_projects_supported && worker(&self.claude_desktop.index, log)
+        self.claude_projects_supported && worker(&self.own_lists.claude, log)
     }
 
     /// One conversation row per exact Project/thread pair, including offline
@@ -130,7 +131,7 @@ impl AgentHudCore {
             .into_iter()
             .filter(|log| self.is_claude_project_worker(log))
         {
-            let Some((project, thread)) = origin(&self.claude_desktop.index, log) else {
+            let Some((project, thread)) = origin(&self.own_lists.claude, log) else {
                 let mut row = unavailable(log);
                 row["desktopProject"]["localWorkerCount"] = json!(1);
                 let mut local = Local::default();
@@ -195,7 +196,7 @@ impl AgentHudCore {
             .listed_sessions()
             .into_iter()
             .filter(|log| {
-                if let Some((project, thread)) = origin(&self.claude_desktop.index, log) {
+                if let Some((project, thread)) = origin(&self.own_lists.claude, log) {
                     id(project, thread) == key
                 } else {
                     self.is_claude_project_worker(log)

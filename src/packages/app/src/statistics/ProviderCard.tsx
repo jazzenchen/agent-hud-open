@@ -72,7 +72,11 @@ export const ProviderCard = memo(function ProviderCard({
       : null,
     provider.recachedCost != null
       ? t("Cache rewrites ≈{{cost}}", {
-          cost: moneyAmount(provider.recachedCost, "USD", language),
+          cost: moneyAmount(
+            provider.recachedCost,
+            provider.recachedCurrency ?? "USD",
+            language,
+          ),
         })
       : null,
   ]

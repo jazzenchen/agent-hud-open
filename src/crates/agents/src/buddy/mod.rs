@@ -6,6 +6,7 @@ mod items;
 mod limits;
 pub mod transcript;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
@@ -85,10 +86,28 @@ static WORKBUDDY_DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+const SESSIONS: Sessions = Sessions {
+    archived: said::ARCHIVES_NONE,
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("the session folder a sub-agent's log is in"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::KEEPS_NO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+static CODEBUDDY_SESSIONS: Sessions = SESSIONS;
+static WORKBUDDY_SESSIONS: Sessions = Sessions {
+    archived: Answer::List("its row in `workbuddy.db`: `status` is `archived`, with no time"),
+    deleted: Answer::List("its row in `workbuddy.db`: `deleted_at`"),
+    archive: said::ARCHIVED_IN_ITS_APP,
+    ..SESSIONS
+};
+
 pub static CODEBUDDY: Agent = Agent {
     id: "codebuddy",
     name: "CodeBuddy",
-    sessions: true,
+    sessions: Some(&CODEBUDDY_SESSIONS),
     hooks: Some(&hooks::CODEBUDDY),
     observer: None,
     channel: None,
@@ -104,7 +123,7 @@ pub static CODEBUDDY: Agent = Agent {
 pub static CODEBUDDY_CN: Agent = Agent {
     id: "codebuddy-cn",
     name: "CodeBuddy CN",
-    sessions: false,
+    sessions: None,
     hooks: None,
     observer: None,
     channel: None,
@@ -120,7 +139,7 @@ pub static CODEBUDDY_CN: Agent = Agent {
 pub static WORKBUDDY: Agent = Agent {
     id: "workbuddy",
     name: "WorkBuddy",
-    sessions: true,
+    sessions: Some(&WORKBUDDY_SESSIONS),
     hooks: Some(&hooks::WORKBUDDY),
     observer: None,
     channel: None,

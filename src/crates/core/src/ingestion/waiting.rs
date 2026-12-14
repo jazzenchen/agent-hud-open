@@ -14,7 +14,12 @@ const WAITING_BUDGET: u64 = 128 * 1024 * 1024;
 /// phones wait for it. What is left is read in the next pass, 2 s later
 /// while logs wait (2026-12-07: reading Antigravity's databases held it for
 /// seconds a pass, for minutes after a launch).
+#[cfg(not(test))]
 const PASS_TIME: Duration = Duration::from_millis(400);
+/// A test's pass reads all it was given, however slow the computer is; one
+/// about the limit sets its own (`Reads::time`).
+#[cfg(test)]
+const PASS_TIME: Duration = Duration::MAX;
 
 impl super::Reads {
     /// How many bytes this pass may read.
@@ -23,11 +28,27 @@ impl super::Reads {
     }
     /// How long this pass may read.
     pub(crate) fn time(&self) -> Duration {
-        PASS_TIME
+        self.time.unwrap_or(PASS_TIME)
     }
 }
 
 impl AgentHudCore {
+    /// Queues the logs the listing found changed, and waits no more for those
+    /// it has not: one deleted before its first read, or one a hook named
+    /// that is gone, has no file to read and would be waited for until the
+    /// app quits. One that comes back is listed as changed, and waits again.
+    pub(crate) fn queue_changed_logs(&mut self) {
+        let files = &self.reads.listing.files;
+        for path in &self.reads.listing.changed {
+            let file = files.get(path);
+            if file.is_some_and(|file| super::needs_read(self.logs.get(path), file)) {
+                self.reads.pending.insert(path.clone());
+            }
+        }
+        self.reads.pending.retain(|path| files.contains_key(path));
+        self.reads.forced.retain(|path| files.contains_key(path));
+    }
+
     /// Whether logs are still waiting to be read: while indexing, the
     /// collector reads again every 2 s (agent-hud-native-open
     /// UsageRefresh.indexingInterval).
@@ -70,7 +91,7 @@ impl AgentHudCore {
 
     /// The cheap half of collection, between passes: a stat-only look at the
     /// logs clients hold open, whose writes can reach the watcher late, and at
-    /// Claude Desktop's session files. Reads no log; true when a pass is due.
+    /// the lists agents keep of their sessions. Reads no log; true when a pass is due.
     pub fn look(&mut self) -> bool {
         let active = self.active_logs();
         let mut due = self.reads.listing.stale(&self.provider_roots, &active);
@@ -79,9 +100,10 @@ impl AgentHudCore {
             // The pass rechecks the logs held open at once and reads them.
             self.reads.active_checked_at = None;
         }
-        // Archiving a session in Claude Desktop changes no log. Its files are
-        // stat-checked here and only the changed ones read again.
-        if self.claude_desktop.index.refresh(&self.provider_roots) {
+        // Archiving a session in an agent that keeps it in a list of its own
+        // changes no log. Those files are stat-checked here and only the
+        // changed ones read again.
+        if self.own_lists.refresh(&self.provider_roots) {
             self.usage_projection = None;
             due = true;
         }

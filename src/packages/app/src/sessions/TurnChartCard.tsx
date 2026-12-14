@@ -114,11 +114,15 @@ export function TurnChartCard({
 }) {
   const t = useT();
   const entries = detail.turns;
-  // Cost bars only when every turn has a list price, so no turn looks free.
+  // Cost bars only when every turn has a list price, so no turn looks free,
+  // and in one currency, so their heights compare.
   const priced =
     byPrompt &&
     entries.length > 0 &&
-    entries.every((entry) => entry.listCost != null);
+    entries.every(
+      (entry) =>
+        entry.listCost != null && entry.currency === entries[0].currency,
+    );
   const shown: Measure = priced ? measure : "tokens";
   const hasContext = entries.some((entry) => entry.context != null);
   return (

@@ -22,6 +22,7 @@ mod flights;
 mod follow_up;
 mod held;
 mod journal;
+mod journal_file;
 mod listing;
 mod listing_codex;
 mod maintain;
@@ -49,7 +50,7 @@ mod user;
 mod wake;
 mod words;
 
-pub use deliver::{Delivered, Pending, Step};
+pub use deliver::{not_restored, Delivered, Pending, Step};
 pub use exchanges::{reason, Exchange, Exchanges};
 pub use held::{HeldStep, HELD};
 pub use journal::Party;
@@ -59,12 +60,13 @@ pub use sender_commit::with_sender_commit;
 pub use transcript::{StoredTurn, Turns};
 pub use user::UserTarget;
 pub use wake::hand_over;
+pub use words::not_taken;
 
 use agent_hud_core::l10n::Language;
 use agent_hud_platform::delivery::{
     self, Asked, By, DeliveryState, LocalClients, Operation, PromptForm, Provider, SendRequest,
-    SessionStarts, SessionTarget, StartReceipt, StartRequest, Starts, Use, CLAUDE_MESSAGES_OFF,
-    DEEPSEEK_MESSAGES_OFF,
+    SessionDrivers, SessionStarts, SessionTarget, StartReceipt, StartRequest, Starts, Use,
+    CLAUDE_MESSAGES_OFF, DEEPSEEK_MESSAGES_OFF,
 };
 use agent_hud_platform::repo::Commit;
 use deliver::Prepared;
@@ -155,6 +157,8 @@ pub struct Messaging {
     /// this computer that sends into them.
     clients: Arc<LocalClients>,
     starts: Arc<SessionStarts>,
+    /// Who has a session open, and what its own agent does with it.
+    drivers: Arc<SessionDrivers>,
     follow: Follow,
     fly: Fly,
     /// The relay's name for the sending call being answered, kept with the
@@ -191,6 +195,7 @@ impl Messaging {
             preferences: Preferences::default(),
             journal: Journal::load(directory.join("messaging/messages.json")),
             places,
+            drivers: Arc::new(SessionDrivers::new(&clients, &starts)),
             clients,
             starts: Arc::new(starts),
             follow,
@@ -204,6 +209,12 @@ impl Messaging {
             told: ToldStore::load(directory.join("messaging/told.json")),
             kept: Default::default(),
         }
+    }
+
+    /// What acts on a session in its own agent, for the host's one entry to
+    /// that (`sessions`).
+    pub fn drivers(&self) -> Arc<SessionDrivers> {
+        Arc::clone(&self.drivers)
     }
 
     fn answer(&mut self, params: &Value, host: &Host<'_>, now: i64) -> Result<Prepared> {

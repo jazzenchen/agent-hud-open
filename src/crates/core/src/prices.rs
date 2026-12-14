@@ -34,6 +34,7 @@ impl AgentHudCore {
             return Ok(json!({"kind":"prices","models":[],"relays":[],"localHosts":[]}));
         };
         let settings = &self.settings;
+        let regions = &self.price_regions;
         let mut relays = BTreeMap::<String, Value>::new();
         let mut locals = BTreeMap::<String, Value>::new();
         let models = view
@@ -44,7 +45,7 @@ impl AgentHudCore {
                 let id = format!("{source}-model:{model}");
                 let route = model.split_once('#').map(|(_, route)| route);
                 let kind = route.map(route_kind);
-                let quote = pricing::price_quote(&id);
+                let quote = pricing::price_quote(&id, regions.region(&source, &model));
                 if let (Some(route), Some(kind)) = (route, kind) {
                     if kind == "relay" {
                         relays.entry(route.to_owned()).or_insert_with(|| {
@@ -199,6 +200,99 @@ mod tests {
                 json!({"key": "relayMultipliers", "value": {"x.example.com": 0}})
             )
             .is_err());
+    }
+
+    /// An API has one price, its own platform's, wherever it is shown: once
+    /// the client is known to use GLM's platform in China, its session, the
+    /// price page and the statistics are all in yuan, and a session of another
+    /// API is left as it was.
+    #[test]
+    fn an_api_is_priced_by_its_own_platform_on_every_page() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path();
+        let root = home.join(".claude/projects/p");
+        fs::create_dir_all(&root).unwrap();
+        let now = Utc::now().timestamp_millis();
+        let at = |offset: i64| {
+            DateTime::<Utc>::from_timestamp_millis(now - 3_600_000 + offset)
+                .unwrap()
+                .to_rfc3339()
+        };
+        let sessions = [
+            ("22222222-3333-4444-5555-666666666661", "glm-5"),
+            ("22222222-3333-4444-5555-666666666662", "claude-opus-4-5"),
+        ];
+        for (id, model) in sessions {
+            let lines = [
+                json!({"type":"user","sessionId":id,"timestamp":at(0),"message":{"role":"user","content":"hi"}}),
+                json!({"type":"assistant","sessionId":id,"timestamp":at(1_000),"message":{"id":format!("m-{model}"),"model":model,"role":"assistant","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":10_000,"output_tokens":1_000,"cache_creation_input_tokens":0,"cache_read_input_tokens":20_000}}}),
+            ];
+            fs::write(
+                root.join(format!("{id}.jsonl")),
+                lines.map(|line| format!("{line}\n")).concat(),
+            )
+            .unwrap();
+        }
+        let mut core = AgentHudCore::new(vec![], home.join("app"));
+        core.provider_roots = vec![(home.join(".claude/projects"), "claude")];
+        core.request("refresh", json!({})).unwrap();
+        let shown = |core: &mut AgentHudCore, model: &str| {
+            let sessions = core.request("sessions", json!({"scope":"all"})).unwrap();
+            let session = sessions["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["model"] == model)
+                .unwrap()
+                .clone();
+            let list = core.request("price_list", json!({})).unwrap();
+            let price = list["models"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["model"] == model)
+                .unwrap()["price"]
+                .clone();
+            let currency = session["currency"].as_str().unwrap_or("USD").to_owned();
+            assert_eq!(price["currency"], currency, "the price page agrees");
+            let statistics = core
+                .request(
+                    "statistics",
+                    json!({"from":at(-3_600_000),"to":at(3_600_000),"bucketMinutes":60,"timeZone":"UTC","costKinds":"all",
+                           "models":[format!("claude-model:{model}")]}),
+                )
+                .unwrap();
+            let total = statistics["totals"]["cost"]["amounts"][&currency].as_f64();
+            let cost = session["cost"].as_f64();
+            assert!(
+                total
+                    .zip(cost)
+                    .is_some_and(|(total, cost)| (total - cost).abs() < 1e-9),
+                "the statistics agree: {total:?} {cost:?}"
+            );
+            (currency, cost.unwrap())
+        };
+        let glm = shown(&mut core, "glm-5");
+        let opus = shown(&mut core, "claude-opus-4-5");
+        assert_eq!((glm.0.as_str(), opus.0.as_str()), ("USD", "USD"));
+
+        core.set_account_projection(crate::AccountProjection {
+            services: vec![
+                json!({"client":"Claude","provider":"GLM","product":"api","region":"china"}),
+            ],
+            ..Default::default()
+        });
+        let waiting = |core: &AgentHudCore| {
+            let heads = core.logs.values().filter(|head| !head.list_cost_priced);
+            heads.map(|head| head.model.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(waiting(&core), ["glm-5"], "no other log is priced again");
+        core.request("refresh", json!({})).unwrap();
+        assert!(waiting(&core).is_empty());
+        let yuan = shown(&mut core, "glm-5");
+        assert_eq!(yuan.0, "CNY");
+        assert_ne!(yuan.1, glm.1);
+        assert_eq!(shown(&mut core, "claude-opus-4-5"), opus);
     }
 
     #[test]

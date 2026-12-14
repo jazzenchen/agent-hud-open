@@ -82,6 +82,8 @@ pub(super) fn bot_queue(snapshot: &Value, now: f64) -> Vec<QueueMark> {
                 .into_iter()
                 .flatten()
                 .filter(|item| mark(item["source"].as_str().unwrap_or("")) == vendor.key)
+                // One already answered shows what comes of it: nobody waits.
+                .filter(|item| item["answered"] != true)
                 .map(|item| Request {
                     id: text(&item["id"]),
                     session_id: text(coalesce(&item["sessionId"], &item["id"])),

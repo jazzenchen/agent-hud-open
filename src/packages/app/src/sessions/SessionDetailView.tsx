@@ -1,11 +1,15 @@
 import { useState, type CSSProperties } from "react";
 import { Card } from "@agent-hud/ui/components/card";
 import { sessionClient } from "../lib/sessions";
+import type { Motion } from "@agent-hud/ui/lib/leaving";
+import { rowKey } from "../lib/listed-rows";
+import { sameSession, type SessionArchive } from "../lib/use-archive";
 import type { Session, SessionDetail, Snapshot } from "@agent-hud/protocol";
 import type { Measure } from "./TurnBarsChart";
 import { KindsCard, ModelsCard } from "./BreakdownCards";
 import { DetailFigures } from "./SessionDetailFigures";
 import { DetailHeader } from "./SessionDetailHeader";
+import { SessionPutAway } from "./SessionPutAway";
 import { SessionTranscript } from "./SessionTranscript";
 import { TurnChartCard } from "./TurnChartCard";
 import { TurnPanel } from "./TurnPanel";
@@ -20,6 +24,13 @@ const stack: CSSProperties = {
   flexDirection: "column",
   gap: 12,
 };
+
+/** The line through the open session's title stands while its archiving is
+ * awaited, and goes back if it failed. Once archived, the page says so. */
+const awaited = (motion?: Motion) =>
+  motion && ["drawing", "waiting", "undoing"].includes(motion.phase)
+    ? motion
+    : undefined;
 
 /** A session's page: its header and figures, its turns, where its tokens
  * went, its sub-agents and its conversation. A picked turn opens under the
@@ -38,6 +49,7 @@ export function InlineDetail({
   pickedSession = null,
   turnBeside = false,
   reveal,
+  archive = null,
   loadMessages,
   loadingMessages,
 }: {
@@ -54,6 +66,7 @@ export function InlineDetail({
   pickedSession?: string | null;
   turnBeside?: boolean;
   reveal: () => void;
+  archive?: SessionArchive | null;
   loadMessages: () => void;
   loadingMessages: boolean;
 }) {
@@ -76,6 +89,13 @@ export function InlineDetail({
       0) > 0;
   // One model says nothing the figures do not (Open shows the card from two).
   const models = (detail?.models?.length ?? 0) > 1;
+  // Core's word for a session opened from the archive; the list's for one
+  // archived while it is open.
+  const archived =
+    archive?.list?.sessions.find((row) => sameSession(row, session)) ??
+    (detail?.session.archived ? detail.session : undefined);
+  // A sub-agent goes with its session, and a Project's thread is the app's.
+  const own = archive && !session.parentId && !session.desktopProject;
   return (
     <div style={stack}>
       <div key={session.id} className={fadeIn} style={stack}>
@@ -97,6 +117,18 @@ export function InlineDetail({
           revealDisabled={Boolean(
             session.desktopProject && !session.desktopProject.openAvailable,
           )}
+          motion={awaited(archive?.leaving.of(rowKey(session)))}
+          putAway={
+            own && (
+              <SessionPutAway
+                session={session}
+                client={client}
+                archived={archived}
+                archive={archive}
+                theme={theme}
+              />
+            )
+          }
           revealLabel={
             session.desktopProject?.openLabel ??
             (session.navigationTarget

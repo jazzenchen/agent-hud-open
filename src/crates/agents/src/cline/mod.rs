@@ -23,6 +23,7 @@ mod session;
 mod task;
 pub mod transcript;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::{Agent, Discovery, Location, PerOs, Source, Support};
 
 /// `$make!(editor, path)` for each editor whose application data folder
@@ -136,10 +137,21 @@ static ROO_DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+static SESSIONS: Sessions = Sessions {
+    archived: said::ARCHIVES_NONE,
+    deleted: said::DELETED_WITH_ITS_FILE,
+    parent: Answer::Log("the session folder a sub-agent's messages are in, or a task's parent"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::KEEPS_NO_ARCHIVE,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static CLINE: Agent = Agent {
     id: "cline",
     name: "Cline",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     // Cline's hooks can only cancel a step: nothing in them for the HUD to
     // show or answer.
     hooks: None,
@@ -157,7 +169,7 @@ pub static CLINE: Agent = Agent {
 pub static ROO_CODE: Agent = Agent {
     id: "roo-code",
     name: "Roo Code",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: None,
     channel: None,

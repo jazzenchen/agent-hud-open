@@ -17,6 +17,12 @@ fn is_visible_root(session: &Value) -> bool {
     session["parentId"].is_null() && session["archived"] != true
 }
 
+/// Whether a message may name an indexed session: a visible root, or an
+/// archived one that can be restored first (`Step::Restore`).
+fn is_addressable(session: &Value) -> bool {
+    is_visible_root(session) || session["parentId"].is_null() && session["restores"] == true
+}
+
 impl Messaging {
     /// Live sessions outside the 24-hour snapshot, collected from each
     /// client's extra-session provider.
@@ -41,7 +47,7 @@ impl Messaging {
 
     /// Resolves a journaled Codex sender for `reply_to` when it is absent from
     /// both the 24-hour snapshot and `extras`, refusing sub-agents and any
-    /// archived or deleted thread.
+    /// deleted thread, or an archived one that cannot be restored from here.
     pub(crate) fn reply_extra(
         &self,
         host: &Host<'_>,
@@ -59,12 +65,11 @@ impl Messaging {
             self.extra_cache
                 .session_detail(host, "codex", &from.session_id, mono, None)
         {
-            if is_visible_root(&session)
-                && !delivery::codex_thread_archived(&self.places.codex_data, &from.session_id)
-            {
-                return Some(session);
-            }
-            return None;
+            let archived = session["archived"] == true;
+            let known = is_addressable(&session)
+                && (archived
+                    || !delivery::codex_thread_archived(&self.places.codex_data, &from.session_id));
+            return known.then_some(session);
         }
         if !delivery::codex_thread_active(&self.places.codex_data, &from.session_id) {
             return None;
@@ -86,8 +91,9 @@ impl Messaging {
     /// "all"`) though neither the 24-hour snapshot nor the live extras list
     /// it (Open #232): an idle "contact window" a send names by its exact id.
     /// Of `client` where one is named; never a sub-agent, an archived
-    /// session, or one of a client the person turned off. Whether it takes
-    /// a message now is still decided as for any other session.
+    /// session that cannot be restored from here, or one of a client the
+    /// person turned off. Whether it takes a message now is still decided as
+    /// for any other session.
     pub(crate) fn indexed_session(
         &self,
         host: &Host<'_>,
@@ -103,8 +109,10 @@ impl Messaging {
                 .as_str()
                 .is_some_and(|own| same_session(own, id))
             && agent_on(host.snapshot, source)
-            && is_visible_root(session)
-            && !(source == "codex" && delivery::codex_thread_archived(&self.places.codex_data, id));
+            && is_addressable(session)
+            && (session["archived"] == true
+                || !(source == "codex"
+                    && delivery::codex_thread_archived(&self.places.codex_data, id)));
         known.then(|| session.clone())
     }
 

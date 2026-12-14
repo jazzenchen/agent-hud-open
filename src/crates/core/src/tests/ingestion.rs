@@ -865,3 +865,66 @@ fn calls_the_ledger_lost_are_read_again_once_and_counted_once() {
     drop(backend);
     assert_eq!(recorded(), (2, 320));
 }
+
+/// A pass holds the core lock, so it stops at its time and leaves the rest:
+/// those sessions are not known until a later pass reads them.
+#[test]
+fn a_pass_out_of_time_leaves_its_logs_to_the_next() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join(".codex/sessions");
+    fs::create_dir_all(&folder).unwrap();
+    for id in ["a", "b", "c"] {
+        let meta = json!({"timestamp":"2026-10-19T00:00:00Z","type":"session_meta","payload":{"id":id,"cwd":"/w"}});
+        fs::write(
+            folder.join(format!("rollout-{id}.jsonl")),
+            format!("{meta}\n"),
+        )
+        .unwrap();
+    }
+    let mut backend = AgentHudCore::new(
+        vec![SourceRoot {
+            path: folder,
+            provider: "codex",
+        }],
+        temp.path().join("app"),
+    );
+    let entry = |backend: &mut AgentHudCore| {
+        backend
+            .request("session_entry", json!({"source":"codex","id":"a"}))
+            .unwrap()
+    };
+    backend.reads.time = Some(std::time::Duration::ZERO);
+    backend.request("refresh", json!({})).unwrap();
+    assert!(backend.indexing());
+    assert_eq!(backend.waiting_reads(), 3);
+    assert_eq!(entry(&mut backend), Value::Null);
+
+    backend.reads.time = None;
+    backend.request("refresh", json!({})).unwrap();
+    assert!(!backend.indexing());
+    assert_eq!(entry(&mut backend)["can"]["archive"], "agent");
+}
+
+/// A log deleted before it was ever read is waited for no more.
+#[test]
+fn a_log_gone_before_its_first_read_does_not_wait_forever() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".claude/projects/p");
+    std::fs::create_dir_all(&root).unwrap();
+    let mut backend = AgentHudCore::new(vec![], temp.path().join("app"));
+    backend.provider_roots = vec![(temp.path().join(".claude/projects"), "claude")];
+    let path = root.join("33333333-4444-5555-6666-777777777777.jsonl");
+    std::fs::write(&path, "{}\n").unwrap();
+    // Listed, with no time left in the pass to read it.
+    backend.reads.time = Some(std::time::Duration::ZERO);
+    backend.request("refresh", json!({})).unwrap();
+    assert_eq!(backend.waiting_reads(), 1);
+    std::fs::remove_file(&path).unwrap();
+    backend.reads.time = None;
+    for _ in 0..3 {
+        backend.file_changes(None);
+        backend.request("refresh", json!({})).unwrap();
+    }
+    assert!(!backend.reads.listing.files.contains_key(&path));
+    assert_eq!(backend.waiting_reads(), 0, "nothing is left to read");
+}

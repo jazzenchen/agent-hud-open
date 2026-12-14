@@ -134,7 +134,7 @@ impl SessionStarts {
                 .ok_or_else(|| {
                     Failure::Rejected("Only an offered project folder may be selected".into())
                 })?;
-            self.project_folder(&known)
+            self.offered_path(&known)
                 .filter(|path| path.is_dir())
                 .ok_or_else(|| Failure::Unavailable("The offered folder no longer exists".into()))?
         };

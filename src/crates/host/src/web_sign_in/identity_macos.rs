@@ -18,3 +18,15 @@ pub(super) fn identity() -> String {
     .unwrap_or_else(|| "18.6".into());
     super::safari(&version)
 }
+
+/// The cookies the window holds for `site`, a parent domain's among them
+/// (`cookies`).
+pub(super) fn site_cookies(
+    window: &tauri::WebviewWindow,
+    site: &tauri::Url,
+) -> tauri::Result<Vec<tauri::webview::cookie::Cookie<'static>>> {
+    let host = site.host_str().unwrap_or_default();
+    let mut cookies = window.cookies()?;
+    cookies.retain(|cookie| super::cookies::cookie_matches_host(cookie.domain(), host));
+    Ok(cookies)
+}

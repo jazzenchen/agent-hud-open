@@ -14,7 +14,8 @@
 //! The folder holds what the plugin writes (`sessions/` and `hosts/`
 //! check-ins, `calls/` notes, `asks/` waiting questions and approvals) and
 //! what the app writes (`prompts/` words for a session, `starts/` new sessions
-//! asked of a host, `asks/<id>.answer`, `app.json` while the app watches
+//! asked of a host, `archives/` sessions a host is to archive or restore,
+//! `asks/<id>.answer`, `app.json` while the app watches
 //! asks). Check-ins and prompts are the Claude Code plugin's
 //! protocol, read and written with `ClaudeChannel`'s code.
 use crate::clients::deepseek::patch::{self, Block};
@@ -27,11 +28,13 @@ use std::{
     time::Duration,
 };
 
+mod archives;
 pub mod asks;
 mod channel;
 mod queue;
 mod starts;
 
+pub(crate) use archives::{Archived, ARCHIVE_LIFETIME};
 pub use channel::DeepSeekChannel;
 pub use starts::{Host, Started, START_LIFETIME};
 
@@ -41,13 +44,12 @@ pub const SCRIPT: &str = concat!(
     include_str!("agent-hud-inbox.mjs"),
     include_str!("agent-hud-starts.mjs"),
     include_str!("agent-hud-steer.mjs"),
-    include_str!("agent-hud-queue.mjs")
+    include_str!("agent-hud-queue.mjs"),
+    include_str!("agent-hud-archive.mjs")
 );
 /// A note older than this belongs to a call that ended without removing it.
 pub const CALL_LIFETIME: Duration = Duration::from_secs(120);
-/// How long a steer may wait for the plugin to take it: past this the plugin
-/// drops it, so a steer the app gave up on never goes in late.
-pub const STEER_LIFETIME: Duration = Duration::from_secs(8);
+pub use crate::claude_plugin::STEER_LIFETIME;
 /// Every version's row id starts with this.
 const ROW: &str = "agent-hud-plugin";
 

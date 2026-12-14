@@ -4,7 +4,7 @@ use crate::{
     checkpoints::{self, LogHead},
     compressed,
     log_files::FileStamp,
-    metering, source_db, AgentHudCore, Log, PARSER_VERSION,
+    metering, pricing, source_db, AgentHudCore, Log, PARSER_VERSION,
 };
 use chrono::Utc;
 use std::{
@@ -37,8 +37,12 @@ pub(crate) struct Reads {
     /// which file: the client says nothing when a turn ends, so quiet is only
     /// seen by looking again.
     pub(crate) bot_poll: Option<(i64, PathBuf)>,
+    /// No log waited once since the launch: the logs it found are read.
+    pub(crate) settled: bool,
     /// How many bytes the next pass may read (`pace_reads`); None for 16 MB.
     pub(crate) budget: Option<u64>,
+    /// How long a pass may read; None for `PASS_TIME`.
+    pub(crate) time: Option<std::time::Duration>,
 }
 
 #[derive(Default)]
@@ -147,13 +151,14 @@ impl AgentHudCore {
         }
     }
 
-    /// The provider indexes the session projection joins: Claude Desktop's
-    /// archive and navigation index, Claude Code's background jobs, and
-    /// WorkBuddy's metering database. Only a collection pass reads them;
+    /// The provider indexes the session projection joins: the lists agents
+    /// keep of their own sessions (`directory`), Claude Code's background
+    /// jobs, and WorkBuddy's metering database. Only a collection pass reads them;
     /// queries and settings changes reuse them.
     pub(crate) fn read_projection_sources(&mut self) {
         self.projection_sources = self.projection_sources.wrapping_add(1);
-        self.claude_desktop.index.refresh(&self.provider_roots);
+        self.own_lists.refresh(&self.provider_roots);
+        self.look_at_starts();
         // A hook can bring this pass on without a collection: the jobs are
         // placed by the processes as they are now.
         self.claude_desktop
@@ -163,12 +168,6 @@ impl AgentHudCore {
             &self.provider_roots,
             &self.claude_desktop.processes,
         );
-        for head in self.logs.values_mut() {
-            // The demo's logs are archived or not as the sample has them.
-            if head.source == "claude" && !crate::demo::is_demo(&head.path) {
-                head.archived = self.claude_desktop.index.archived.contains(&head.id);
-            }
-        }
         let metering = {
             let logs = self.selected();
             crate::clients::workbuddy::read_workbuddy_metering(&logs, &self.provider_roots)
@@ -222,6 +221,26 @@ impl AgentHudCore {
         paths
     }
 
+    /// Has the logs priced again whose calls went to an API now known to be on
+    /// another platform than `before` said: those of the models it concerns,
+    /// and no others, as every launch learns the platforms anew.
+    pub(crate) fn reprice_moved(&mut self, before: &pricing::PriceRegions) {
+        let Some(database) = &self.database else {
+            return;
+        };
+        let moved = |source: &str, model: &str| {
+            before.region(source, model) != self.price_regions.region(source, model)
+        };
+        let Ok(paths) = metering::contributions_of(database, moved) else {
+            return;
+        };
+        for path in paths {
+            if let Some(head) = self.logs.get_mut(Path::new(&path)) {
+                head.list_cost_priced = false;
+            }
+        }
+    }
+
     /// Works out the list cost of up to `limit` logs saved before it was kept.
     fn price_unpriced_logs(&mut self, limit: usize) {
         let Some(database) = &self.database else {
@@ -230,7 +249,7 @@ impl AgentHudCore {
         let unpriced = self
             .logs
             .iter()
-            .filter(|(_, head)| !head.list_cost_priced || head.unpriced_tokens.is_none())
+            .filter(|(_, head)| !head.list_cost_priced)
             .map(|(path, _)| path.clone())
             .take(limit)
             .collect::<Vec<_>>();

@@ -293,6 +293,31 @@ test("an Antigravity caller comes from the conversation_id in the call's _meta",
   }
 });
 
+test("an OpenCode 2 caller comes from the sessionID in the call's _meta, before an inherited Claude Code session", async () => {
+  const fake = engine("opencode", [tool]);
+  const client = await connect(fake.file, {
+    CLAUDE_CODE_SESSION_ID: "inherited",
+  });
+  try {
+    await client.callTool({
+      name: "some_tool",
+      arguments: { text: "hello from opencode" },
+      _meta: { "ai.opencode/sessionID": "ses_a1b2" },
+    });
+    const call = fake
+      .requests()
+      .find((request) => request.method === "host_tool");
+    assert.deepEqual(unnamed(call.params), {
+      name: "some_tool",
+      arguments: { text: "hello from opencode" },
+      caller: { client: "opencode", sessionId: "ses_a1b2", turnId: null },
+      parent: process.pid,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
 test("without a caller the host is told so, with the process that started the relay, and without the app there are no host tools", async () => {
   const fake = engine("nobody", [tool]);
   const client = await connect(fake.file);

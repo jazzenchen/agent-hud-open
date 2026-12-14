@@ -1,20 +1,30 @@
 //! OpenClaw JSONL session reducer.
+use crate::sessions::There;
 use crate::transcript::{at, n, text};
 use crate::{Log, Usage};
 use serde_json::Value;
 
+/// Where the session of a log stands whose name goes on as `rest` after
+/// `<id>.jsonl`: one of its list for nothing more. `.deleted.<time>` is a
+/// deleted one's, `.reset.<time>` the conversation before a session started
+/// over, which that session's own list no longer has (its
+/// `archiveFileOnDisk`), and any other name a copy it keeps aside (`.bak.`, a
+/// repair's, a migration's). Which ones it archived its store says
+/// (`sessions::kept`).
+fn there(rest: &str) -> There {
+    match rest.is_empty() {
+        true => There::Listed,
+        false => There::Deleted,
+    }
+}
+
 impl Log {
     pub fn openclaw(&mut self, v: &Value) {
-        let stem = self
-            .path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .split(".jsonl")
-            .next()
-            .unwrap_or("session")
-            .to_owned();
-        self.own_id(&stem);
+        let name = self.path.file_name().unwrap_or_default();
+        let name = name.to_string_lossy().into_owned();
+        let (stem, rest) = name.split_once(".jsonl").unwrap_or((&name, ""));
+        self.own_id(stem);
+        self.set_there(there(rest));
         if let Some(agent) = self
             .path
             .parent()
@@ -24,10 +34,6 @@ impl Log {
             self.naming
                 .fallback(format!("OpenClaw · {}", agent.to_string_lossy()));
         }
-        self.archived = self
-            .path
-            .file_name()
-            .is_some_and(|name| name != format!("{stem}.jsonl").as_str());
         if v["type"] == "session" {
             self.cwd = text(&v["cwd"]).map(str::to_owned);
             return;

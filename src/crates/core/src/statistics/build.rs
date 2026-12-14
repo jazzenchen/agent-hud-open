@@ -168,7 +168,7 @@ pub(super) fn build(
             .entry(&bucket.source)
             .or_insert_with(|| vec![0; periods.len()])[column] += count;
     }
-    let spending = spending(query, data);
+    let spending = spending(query, data, &ctx.regions);
     let main_models = model_rows(&models, data);
     let providers = ranked(vendors.iter())
         .into_iter()
@@ -203,12 +203,15 @@ pub(super) fn build(
                 .get(id)
                 .cloned()
                 .unwrap_or_else(|| vec![0; periods.len()]));
-            let (share, recached) = spending.get(*id).copied().unwrap_or((None, None));
-            row["cacheReadShare"] = json!(share);
+            let spent = spending.get(*id).copied().unwrap_or_default();
+            row["cacheReadShare"] = json!(spent.read_share);
             let (count, last) = activity.client(id);
             row["sessionCount"] = json!(count);
             row["lastAt"] = last;
-            row["recachedCost"] = json!(recached.map(|pico| pico as f64 / 1e12));
+            row["recachedCost"] = json!(spent.recached.map(|(_, pico)| pico as f64 / 1e12));
+            if let Some((currency, _)) = spent.recached.filter(|(currency, _)| *currency != "USD") {
+                row["recachedCurrency"] = json!(currency);
+            }
             row
         })
         .collect::<Vec<_>>();
@@ -216,8 +219,9 @@ pub(super) fn build(
         .iter()
         .enumerate()
         .map(|(index, (from, _))| {
-            let (sessions, cost, model_costs) = activity.column_json(index);
-            json!({"timestamp":iso(*from),"tokens":tokens_json(columns[index].tokens),"selectedTokens":columns[index].selected,"models":column_models[index],"sessions":sessions,"costUSD":cost,"modelCostsUSD":model_costs})
+            let mut bucket = json!({"timestamp":iso(*from),"tokens":tokens_json(columns[index].tokens),"selectedTokens":columns[index].selected,"models":column_models[index]});
+            activity.write_column(index, &mut bucket);
+            bucket
         })
         .collect::<Vec<_>>();
     let recent = period_ranges.iter().enumerate().map(|(index,(id,from))|json!({"id":id,"from":iso(*from),"to":iso(query.to),"totals":recent[index].json(),"models":model_rows(&recent_models[index],data),"coverage":coverage(query,data,ctx,*from,query.to)})).collect::<Vec<_>>();
@@ -271,11 +275,14 @@ pub(super) fn ranked<'a, K: Ord + 'a>(
         bv.selected
             .cmp(&av.selected)
             .then_with(|| {
-                bv.cost
-                    .amounts
-                    .get("USD")
-                    .unwrap_or(&0)
-                    .cmp(av.cost.amounts.get("USD").unwrap_or(&0))
+                let amount = |value: &Total, currency: &str| {
+                    value.cost.amounts.get(currency).copied().unwrap_or(0)
+                };
+                crate::metering::CURRENCIES
+                    .into_iter()
+                    .map(|currency| amount(bv, currency).cmp(&amount(av, currency)))
+                    .find(|order| order.is_ne())
+                    .unwrap_or(std::cmp::Ordering::Equal)
             })
             .then_with(|| a.cmp(b))
     });

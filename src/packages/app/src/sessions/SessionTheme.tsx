@@ -10,6 +10,7 @@ import {
 } from "@agent-hud/ui/format";
 import {
   lastMessageTime,
+  isPartial,
   type ListMoney,
   type TokenKindName,
 } from "../lib/sessions";
@@ -17,7 +18,12 @@ import {
   themeFor as statsTheme,
   type StatsTheme,
 } from "../statistics/StatsTheme";
-export { sessionMoney, unpricedHelp, type ListMoney } from "../lib/sessions";
+export {
+  moneyHelp,
+  isPartial,
+  sessionMoney,
+  type ListMoney,
+} from "../lib/sessions";
 export {
   compact,
   integer,
@@ -26,7 +32,7 @@ export {
   truncate as clipped,
 } from "../statistics/StatsTheme";
 
-export type Arrangement = "day" | "active";
+export type Arrangement = "day" | "active" | "archived";
 export type Entry = SessionDetail["turns"][number];
 
 /** The Statistics window's colours, and the Sessions page's own. */
@@ -53,22 +59,23 @@ export interface Theme extends StatsTheme {
 export const ALL = "__all__";
 export const earlier = Number.NEGATIVE_INFINITY;
 
-/** What a session's calls would cost at API list prices, in US dollars; always an estimate. A partial one, which leaves out calls with no list price, ends in "+". */
+/** What a session's calls would cost at API list prices, in the currency its API is priced in; always an estimate. A partial one, which leaves some calls out, ends in "+". */
 export const cost = (
   value: number | null,
   language: Language,
   partial = false,
+  currency = "USD",
 ) =>
   value === null
     ? "—"
     : value === 0 && !partial
       ? // Calls to a model on this computer cost nothing.
         translate(language, "Free")
-      : `≈${moneyAmount(value, "USD", language)}${partial ? "+" : ""}`;
+      : `≈${moneyAmount(value, currency, language)}${partial ? "+" : ""}`;
 
-/** `money` as a cost, "+" when calls with no list price are left out. */
+/** `money` as a cost, "+" when some calls are left out. */
 export const moneyText = (money: ListMoney, language: Language) =>
-  cost(money.value, language, money.unpriced > 0);
+  cost(money.value, language, isPartial(money), money.currency);
 
 /** The locale the page's dates and times are written in: English's
  * day-month order and 24-hour clock, else the language's own. */

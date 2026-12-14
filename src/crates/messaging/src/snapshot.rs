@@ -61,6 +61,7 @@ pub(crate) fn same_session(a: &str, b: &str) -> bool {
             "qoder-cn:",
             "qoder-work:",
             "kimi:",
+            "opencode:",
         ]
         .into_iter()
         .find_map(|prefix| id.strip_prefix(prefix))
@@ -105,6 +106,15 @@ pub(crate) fn state(session: &Value) -> &'static str {
         Some("waiting" | "waitingForApproval") => "waitingForApproval",
         _ => "idle",
     }
+}
+/// When the latest turn of a Codex session that runs none now began, where
+/// that turn was stopped. Codex then holds the session's queue, through a
+/// reopening too, until another turn of it has run, and tells nobody outside
+/// (openai/codex#56914): a message is taken into the queue and stays there.
+pub(crate) fn codex_stopped(session: &Value) -> Option<i64> {
+    let live = &session["liveFacts"];
+    (session["source"] == "codex" && state(session) == "idle" && live["outcome"] == "interrupted")
+        .then(|| live["turnStartedAt"].as_str().map_or(0, transcript::at))
 }
 /// Whether the person has `client` turned on in Agent HUD (Settings →
 /// Agents); one the snapshot does not list counts as on.

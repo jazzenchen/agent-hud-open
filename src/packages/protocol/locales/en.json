@@ -161,5 +161,14 @@
   "In place for {{count}} agents_one": "In place for {{count, number}} agent",
   "In place for {{count}} agents_other": "In place for {{count, number}} agents",
   "{{count}} need attention_one": "{{count, number}} needs attention",
-  "{{count}} need attention_other": "{{count, number}} need attention"
+  "{{count}} need attention_other": "{{count, number}} need attention",
+  "Restore [session]": "Restore",
+  "{{count}} archived_one": "{{count, number}} archived",
+  "{{count}} archived_other": "{{count, number}} archived",
+  "Archive {{count}}_one": "Archive {{count, number}}",
+  "Archive {{count}}_other": "Archive {{count, number}}",
+  "Archive {{count}} sessions_one": "Archive {{count, number}} session",
+  "Archive {{count}} sessions_other": "Archive {{count, number}} sessions",
+  "{{count}} worktrees without uncommitted changes are deleted_one": "{{count, number}} worktree without uncommitted changes is deleted",
+  "{{count}} worktrees without uncommitted changes are deleted_other": "{{count, number}} worktrees without uncommitted changes are deleted"
 }

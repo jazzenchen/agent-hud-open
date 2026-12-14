@@ -123,7 +123,7 @@ impl Messaging {
         // below if its sender's turn waits), nor a session waiting on an answer.
         if steer {
             if Provider::parse(client) == Some(Provider::Codex) {
-                return Ok(self.codex_steer_refused(to, language).into());
+                return Ok(self.codex_steer_refused(to, target, language).into());
             }
             if !self.takes_steer(client, to) {
                 return Ok(refused_as(
@@ -165,6 +165,16 @@ impl Messaging {
         // is told so: nothing is held for the person (Open #232).
         if from_index && reachable == false {
             return Ok(refused_as(reason::UNREACHABLE, &why).into());
+        }
+        // An archived session is restored before its message: no agent does
+        // that for one, and some drop the message.
+        if target["archived"] == true {
+            return Ok(Prepared::Restore(SessionTarget {
+                provider: provider(client),
+                session_id: to.into(),
+                thread_id: None,
+                parent_id: None,
+            }));
         }
         let mut barrier = (reachable == false).then(|| (reason::UNREACHABLE, why.clone()));
         let stuck = reachable.is_null().then_some(why);
@@ -325,6 +335,7 @@ impl Messaging {
             plane: Some((sender, recipient, from_left)),
             draft: Some(draft),
             again: false,
+            stopped: codex_stopped(target).is_some(),
         })))
     }
 }

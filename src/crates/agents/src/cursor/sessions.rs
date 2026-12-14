@@ -4,6 +4,7 @@
 //! Cursor stores no tokens there (its messages count 0/0); a session's
 //! tokens come from its turn log (`hooks::turn_log`).
 use crate::grok::cache::{agent_id, hash};
+use crate::sessions::There;
 use crate::transcript::records::{Page, Record};
 use crate::Usage;
 use rusqlite::Connection;
@@ -89,7 +90,7 @@ pub(crate) fn read_at(db: &Connection, cursor: &Value, now_ms: i64) -> rusqlite:
             at,
             usage: Usage::default(),
             parent: parent.map(|p| format!("cursor:{p}")),
-            archived: Some(archived),
+            there: Some(There::archived_if(archived)),
             updated: None,
             duration_ms: None,
         });
@@ -164,14 +165,14 @@ mod tests {
         assert_eq!(parent.title.as_deref(), Some("Code quality review"));
         assert_eq!(parent.cwd.as_deref(), Some("/Users/me/project"));
         assert_eq!(parent.at, NOW);
-        assert_eq!(parent.archived, Some(false));
+        assert_eq!(parent.there, Some(There::Listed));
         assert_eq!(parent.usage.total(), 0);
         let old = page
             .records
             .iter()
             .find(|r| r.id == "cursor:old-1")
             .unwrap();
-        assert_eq!(old.archived, Some(true));
+        assert_eq!(old.there, Some(There::Archived(None)));
         let child = page
             .records
             .iter()
@@ -203,6 +204,6 @@ mod tests {
         let changed = read_at(&db, &again.watermark.unwrap(), NOW).unwrap();
         assert_eq!(changed.records.len(), 1);
         assert_eq!(changed.records[0].title.as_deref(), Some("First, renamed"));
-        assert_eq!(changed.records[0].archived, Some(true));
+        assert_eq!(changed.records[0].there, Some(There::Archived(None)));
     }
 }

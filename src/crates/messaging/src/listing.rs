@@ -78,10 +78,9 @@ impl Messaging {
     /// `id` in progress now: only a client that takes one
     /// (`Provider::takes_steer`), while a turn runs and waits on nothing: an
     /// Antigravity session while its language server's switch is on, or a
-    /// DeepSeek Harness session whose
-    /// plugin checked in and is new enough to take one. Read from the
-    /// snapshot, so a send still finds out for itself (a headless Harness,
-    /// for one, refuses it then).
+    /// Claude Code or DeepSeek Harness session whose plugin checked in and
+    /// takes one. Read from the snapshot, so a send still finds out for
+    /// itself (a headless Harness, for one, refuses it then).
     pub(crate) fn steerable(
         &self,
         client: &str,
@@ -100,6 +99,11 @@ impl Messaging {
         }
         let open = match provider {
             Provider::Antigravity => self.clients.antigravity_takes_steer(id),
+            Provider::Claude => {
+                self.preferences.claude
+                    && loaded.contains(id)
+                    && self.clients.claude_takes_steer(id)
+            }
             _ => {
                 self.preferences.deepseek
                     && loaded.contains(id)
@@ -232,7 +236,7 @@ impl Messaging {
                 }
             }
             // Codex.
-            _ => self.codex_reachable(id, language),
+            _ => self.codex_reachable(id, rows.0, language),
         }
     }
 }

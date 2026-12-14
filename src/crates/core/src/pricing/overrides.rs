@@ -64,6 +64,21 @@ pub(super) fn overrides<R>(read: impl FnOnce(&mut Overrides) -> R) -> R {
     STATE.with(|state| read(&mut state.borrow_mut()))
 }
 
+/// Replaces the platforms the clients' APIs are on; true when they changed.
+pub(crate) fn set_regions(regions: &PriceRegions) -> bool {
+    overrides(|held| {
+        let changed = held.regions != *regions;
+        held.regions = regions.clone();
+        changed
+    })
+}
+
+/// The list `model`, used through the client `source`, is priced on: its
+/// API's own platform's.
+pub(super) fn region_of(source: &str, model: &str) -> Region {
+    overrides(|held| held.regions.region(source, model))
+}
+
 /// Replaces the relays' prices, by route (the relay's host); true when they
 /// changed.
 pub(crate) fn set_route_prices(prices: HashMap<String, RoutePrices>) -> bool {

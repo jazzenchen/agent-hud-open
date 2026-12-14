@@ -277,7 +277,6 @@ export function HUDScene({
     peekTuck,
     targetSize,
     surfaceFlare,
-    flared,
     frame,
     cardVisible,
     notchTarget,
@@ -475,6 +474,7 @@ export function HUDScene({
             config={config}
             edge={edge}
             cardVisible={cardVisible}
+            hoverPhase={state.phase}
             detached={detached}
             peek={peek}
             simplePeek={simplePeek}
@@ -483,7 +483,6 @@ export function HUDScene({
             dragging={dragging}
             frame={frame}
             strip={strip}
-            flared={flared}
             surfaceFlare={surfaceFlare}
             metricsRadius={metrics.radius}
             targetSize={targetSize}

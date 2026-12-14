@@ -25,10 +25,9 @@ export function takeoverHint(
       return t(
         "The Claude app has this session open. It lets go by itself after 5 idle minutes; then you can take it over.",
       );
+    // It takes messages as it is: nothing to close.
     case "claudeBackground":
-      return t(
-        "A Claude Code background session has it. Stop it with claude stop, then take it over.",
-      );
+      return null;
     case "codexCli":
       return t(
         "Codex has this session open in a terminal. Exit codex there, then take it over.",

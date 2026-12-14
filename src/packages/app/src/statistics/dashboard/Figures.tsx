@@ -2,7 +2,7 @@ import { moneyShort, percent1 } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import type { StatisticsResponse } from "@agent-hud/protocol";
 import { compact, type StatsTheme } from "../StatsTheme";
-import { cacheHit, change, DAY, modelAgents, usd } from "./model";
+import { cacheHit, change, DAY, modelAgents } from "./model";
 import { useTweens } from "../motion";
 import { Figure } from "./FigureTile";
 import type { Pending } from "./pending";
@@ -53,9 +53,15 @@ export function Figures({
   const bucketDays = (data?.query.bucketMinutes ?? 1440) / 1440;
   const monthly = [...prices.values()].reduce((sum, price) => sum + price, 0);
   const tokens = data?.totals.selectedTokens ?? null;
-  const cost = data ? usd(data.totals.cost?.amounts) : null;
-  const others = Object.entries(data?.totals.cost?.amounts ?? {})
-    .filter(([code, amount]) => code !== "USD" && amount > 0)
+  // US dollars, unless everything was priced in another currency.
+  const amounts = data?.totals.cost?.amounts ?? {};
+  const main =
+    amounts.USD > 0
+      ? "USD"
+      : (Object.keys(amounts).find((code) => amounts[code] > 0) ?? "USD");
+  const cost: number | null = amounts[main] ?? null;
+  const others = Object.entries(amounts)
+    .filter(([code, amount]) => code !== main && amount > 0)
     .map(([code, amount]) => `+${moneyShort(amount, code, language)}`)
     .join(" ");
   const sessions = data?.sessionCount ?? null;
@@ -70,7 +76,7 @@ export function Figures({
   const hitBefore = previous ? cacheHit(previous.tokens) : null;
   const perDay = (value: number) => value / Math.max(1, days);
   const unpriced = (data?.totals.cost?.unpricedTokens ?? 0) > 0;
-  const money = (value: number) => moneyShort(value, "USD", language);
+  const money = (value: number) => moneyShort(value, main, language);
   const daily = (text: string) =>
     days > 1 ? t("≈ {{amount}} a day", { amount: text }) : null;
   return (
@@ -98,10 +104,12 @@ export function Figures({
         line={
           cost === null
             ? null
-            : (versus(change(cost, usd(previous?.cost?.amounts) ?? null)) ??
+            : (versus(change(cost, previous?.cost?.amounts[main] ?? null)) ??
               daily(money(perDay(cost))))
         }
-        series={buckets.map((bucket) => bucket.costUSD ?? 0)}
+        series={buckets.map(
+          (bucket) => (main === "CNY" ? bucket.costCNY : bucket.costUSD) ?? 0,
+        )}
         pending={pending}
         theme={theme}
       />

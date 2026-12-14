@@ -4,11 +4,15 @@
 //!
 //! Agent HUD only attaches to a server the person already runs, the Kimi
 //! Code desktop app or `kimi web`, found as each registers itself in
-//! `$KIMI_CODE_HOME/server/instances/*.json` (else `~/.kimi-code`). It never
-//! starts one, nor `kimi acp` or `kimi -p`, and it names no other client in
-//! its requests: it sends no client kind or client name of Kimi's own.
-//! The key is `server.token` beside them, read at each use and never kept,
-//! logged or put in an error. Only loopback servers are used.
+//! `$KIMI_CODE_HOME/server/instances/*.json` (else `~/.kimi-code`). Only to
+//! archive or restore a session while none runs does it start one, `kimi web
+//! --port 0 --json`, as that guide has other agents do, and ends it
+//! (`Server::started`). It never starts `kimi acp` or `kimi -p`, and it names
+//! no other client in its requests: it sends no client kind or client name
+//! of Kimi's own.
+//! The key is `server.token` beside them, or the one a started server prints;
+//! it is read at each use and never kept, logged or put in an error. Only
+//! loopback servers are used.
 mod calls;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod stand_in;
@@ -177,6 +181,23 @@ impl Server {
             origin,
             client: client(timeout).ok_or(KapError::NotRunning)?,
             token,
+        })
+    }
+
+    /// The server that printed `line` as it was ready (`kimi web --json`):
+    /// where it is on this computer's loopback, and the key made for it
+    /// alone. None for any other line.
+    pub fn started(line: &str, timeout: Duration) -> Option<Self> {
+        let ready: Value = serde_json::from_str(line).ok()?;
+        let port = ready["origin"]
+            .as_str()?
+            .strip_prefix("http://127.0.0.1:")?;
+        let port: u16 = port.trim_end_matches('/').parse().ok()?;
+        let token = ready["token"].as_str().filter(|token| !token.is_empty())?;
+        Some(Self {
+            origin: format!("http://127.0.0.1:{port}"),
+            client: client(timeout)?,
+            token: token.to_owned(),
         })
     }
 

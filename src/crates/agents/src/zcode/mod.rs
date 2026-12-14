@@ -10,6 +10,7 @@ mod fixtures;
 mod hooks;
 pub mod transcript;
 
+use crate::sessions::{said, Answer, Sessions};
 use crate::Agent;
 use crate::Discovery;
 use crate::{Location, Source};
@@ -30,10 +31,22 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+/// Its database and its desktop app's task list each tell of both, apart.
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("its row: `time_archived`; its task: `archived`"),
+    deleted: Answer::Log("its row: `time_deleted`; its task: `deleted`, `cli_deleted`"),
+    parent: Answer::Log("its row: `parent_id`, or its task's link"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: said::ARCHIVED_IN_ITS_APP,
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "zcode",
     name: "ZCode",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: Some(&hooks::HOOKS),
     observer: None,
     channel: None,

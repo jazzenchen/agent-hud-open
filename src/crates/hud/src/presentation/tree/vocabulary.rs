@@ -168,6 +168,7 @@ pub(super) const COLLECTIONS: &[Collection] = &[
             ("updatedAt", "its last message; shown as a relative time"),
             ("tokens", "its tokens; shown short, such as 1.2M"),
             ("cost", "its estimated cost; shown as money"),
+            ("currency", "what its cost is in, such as USD or CNY"),
             ("model", "its model's name"),
         ],
     },

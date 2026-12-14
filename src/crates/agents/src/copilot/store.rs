@@ -9,6 +9,7 @@
 //! session's call wherever else Copilot reported it: the session takes its
 //! tokens from here once a row of it is read, over the OTel export and the
 //! `session.shutdown` totals (`Log::copilot_store_counts`).
+use crate::sessions::There;
 use crate::transcript::{sql_column, sql_columns, sql_count, sql_text};
 use crate::{
     transcript::records::{Page, Record},
@@ -141,7 +142,7 @@ pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
             at,
             usage,
             parent: None,
-            archived: Some(false),
+            there: Some(There::Listed),
             updated: None,
             duration_ms: match row.get_ref(9)? {
                 ValueRef::Integer(ms) if ms > 0 => Some(ms as u64),

@@ -202,8 +202,10 @@ impl HookEvidence {
                 self.overlay(&mut session, now, Some(event.at_ms), None);
                 // No log names its prompts: the reports do, else the client's
                 // one interface.
-                let mut origins =
-                    surfaces::from_reports(&self.reports(&event.source, &event.session_id));
+                let reports = self.reports(&event.source, &event.session_id);
+                let hook = reports.hook.as_ref().map(|report| &report.surface);
+                session["surface"] = json!(surfaces::of_session(&event.source, None, hook).tag());
+                let mut origins = surfaces::from_reports(&reports);
                 let only = surfaces::from_log(&event.source, None, None);
                 origins.latest = origins.latest.or_else(|| origins.init.clone());
                 origins.init.get_or_insert_with(|| only.clone());

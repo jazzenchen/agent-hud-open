@@ -83,3 +83,11 @@ pub fn steer_elsewhere(
         _ => tr_in(language, "Agent HUD can't put words into a Codex turn in progress, so nothing was sent: it can only be steered or stopped in the program that has the session open. Send it with delivery queue to have it go in once that turn ends."),
     }
 }
+/// A steer for a Codex session that runs no turn, as its last one was
+/// stopped: queueing it, as `steer_elsewhere` says to, may not start one.
+pub fn steer_codex_stopped(language: Language, app: Option<&str>) -> String {
+    fill(
+        &tr_in(language, "This Codex session has no turn in progress: its last one was stopped, so nothing was sent. With delivery queue the message goes into the session's queue, which Codex may hold until the user continues there: in {{app}}, Resume above the queued messages, or, in a terminal, any prompt. Tell the user if you send it."),
+        &[("app", &app.unwrap_or("Codex"))],
+    )
+}

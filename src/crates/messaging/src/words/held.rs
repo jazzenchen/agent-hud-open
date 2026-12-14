@@ -3,6 +3,7 @@
 use super::super::held::Outcome;
 use super::super::journal::Party;
 use agent_hud_core::l10n::{fill, tr_in, Language};
+use serde_json::Value;
 
 /// To the sender: its message went nowhere, and the person has it.
 pub fn held(language: Language, reason: &str) -> String {
@@ -49,10 +50,18 @@ pub fn held_gone(language: Language) -> String {
 }
 /// A takeover that did not happen: another program took the session
 /// meanwhile, or its client refused.
-pub fn takeover_failed(language: Language) -> String {
+pub fn not_taken(snapshot: &Value) -> String {
+    let language = crate::snapshot::language(snapshot);
     tr_in(
         language,
         "Agent HUD couldn't take this session over. Close it in the other program and try again.",
+    )
+}
+/// To the sender: the session it wrote to is archived, and stayed so.
+pub(crate) fn still_archived(language: Language) -> String {
+    tr_in(
+        language,
+        "This session is archived, and Agent HUD couldn't restore it, so nothing was sent.",
     )
 }
 /// A click on something a message no longer offers.

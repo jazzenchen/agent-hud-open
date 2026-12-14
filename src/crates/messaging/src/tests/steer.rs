@@ -26,7 +26,14 @@ pub(super) fn running_harness(world: &mut World, turn: &str) {
 /// for the session with `answer` (what the plugin writes back), and returns
 /// the file it took.
 pub(super) fn plugin_answers(world: &World, answer: Value) -> std::thread::JoinHandle<Value> {
-    let folder = world.harness_channel.join(format!("prompts/{HARNESS_OWN}"));
+    answers_in(
+        world.harness_channel.join(format!("prompts/{HARNESS_OWN}")),
+        answer,
+    )
+}
+
+/// The same for a plugin that looks in `folder`.
+pub(super) fn answers_in(folder: PathBuf, answer: Value) -> std::thread::JoinHandle<Value> {
     std::thread::spawn(move || {
         for _ in 0..400 {
             let taken = std::fs::read_dir(&folder).ok().and_then(|files| {
@@ -345,7 +352,7 @@ fn the_steer_descriptions_change_only_while_agents_may_decide() {
     );
     assert_eq!(
         delivery(&off),
-        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress; DeepSeek Harness and Antigravity only, and only when the user explicitly asked for it."
+        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress; Claude Code, DeepSeek Harness and Antigravity only, and only when the user explicitly asked for it."
     );
     let always = send_message(Steering::Always);
     let description = always["description"].as_str().unwrap();
@@ -369,7 +376,7 @@ fn the_steer_descriptions_change_only_while_agents_may_decide() {
     );
     assert_eq!(
         delivery(&on),
-        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress, only for a short correction of the work it is doing now; DeepSeek Harness and Antigravity only."
+        "Default queue: a new turn once the recipient is idle. steer: into the recipient's turn in progress, only for a short correction of the work it is doing now; Claude Code, DeepSeek Harness and Antigravity only."
     );
     // Only those words change.
     assert_eq!(

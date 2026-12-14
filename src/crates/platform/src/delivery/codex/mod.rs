@@ -11,7 +11,10 @@ use super::*;
 use agent_hud_agents::brand::Kind;
 use std::path::Path;
 
+mod archive;
 mod exec;
+mod session;
+pub(in crate::delivery) use session::SessionDriver;
 mod threads;
 pub use threads::{open_threads_excluding, thread_active, thread_archived, thread_open};
 mod model_list;
@@ -50,8 +53,8 @@ pub trait CodexTransport: Send + Sync {
         request: &SendRequest,
         timeout: Duration,
     ) -> Result<Receipt>;
-    /// `deliver`, for a thread Agent HUD took over (`SessionStarts::
-    /// take_over`): it runs in Agent HUD's own `codex exec resume`, never
+    /// `deliver`, for a thread Agent HUD took over (`SessionDrivers::
+    /// take`): it runs in Agent HUD's own `codex exec resume`, never
     /// in the queue, which would wake the desktop app to take it back.
     fn deliver_own(
         &self,
@@ -61,6 +64,20 @@ pub trait CodexTransport: Send + Sync {
         timeout: Duration,
     ) -> Result<Receipt> {
         self.deliver(data, target, request, timeout)
+    }
+    /// Whether threads can be archived in Codex through this transport.
+    fn archives(&self) -> bool {
+        false
+    }
+    /// Archives `threads` in Codex, or restores them: what came of each.
+    fn archive(
+        &self,
+        _data: &Path,
+        threads: &[String],
+        _archived: bool,
+        _timeout: Duration,
+    ) -> Vec<Came> {
+        vec![Came::Unsupported; threads.len()]
     }
 }
 /// The installed clients, reached through the Codex `queue` names; none
@@ -99,6 +116,23 @@ impl CodexTransport for NativeCodexTransport {
             target,
             request,
             self.queue.as_ref(),
+        )
+    }
+    fn archives(&self) -> bool {
+        self.queue
+            .as_ref()
+            .is_some_and(|route| !route.programs().is_empty())
+    }
+    fn archive(
+        &self,
+        data: &Path,
+        threads: &[String],
+        archived: bool,
+        timeout: Duration,
+    ) -> Vec<Came> {
+        self.queue.as_ref().map_or_else(
+            || vec![Came::Unsupported; threads.len()],
+            |route| archive::pass(route, data, threads, archived, timeout),
         )
     }
 }

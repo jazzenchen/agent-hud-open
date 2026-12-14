@@ -236,6 +236,40 @@ fn a_client_without_clients_of_its_own_is_its_one_interface() {
 }
 
 #[test]
+fn a_session_runs_in_its_own_client_whoever_sent_its_prompts() {
+    let runs = |agent, client: Option<&str>, hook: Option<&str>| {
+        of_session(agent, client, hook.and_then(Surface::parse).as_ref()).tag()
+    };
+    assert_eq!(runs("claude", Some("cli"), None), "cli:others");
+    assert_eq!(
+        runs("claude", Some("claude-desktop"), None),
+        "desktop:claude"
+    );
+    assert_eq!(runs("claude", Some("claude-vscode"), None), "ide:vscode");
+    // A Codex thread Agent HUD created names it for good, whichever Codex
+    // runs it: its hooks say which, and nothing else does.
+    let created = |hook| runs("codex", Some("agent_hud"), hook);
+    assert_eq!(created(Some("desktop:codex")), "desktop:codex");
+    assert_eq!(created(Some("cli:codex")), "cli:codex");
+    assert_eq!(created(Some("others:others")), "others:codex");
+    assert_eq!(created(None), "others:codex");
+    // A turn Agent HUD ran went through the agent's command line.
+    assert_eq!(created(Some("desktop:agenthud")), "cli:others");
+    assert_eq!(runs("kimi", None, Some("desktop:agenthud")), "cli:others");
+    assert_eq!(runs("kimi", None, Some("desktop:kimi")), "desktop:kimi");
+    // The client the log names stands, whatever a hook's caller was.
+    assert_eq!(
+        runs("claude", Some("cli"), Some("desktop:claude")),
+        "cli:others"
+    );
+    // A log that names none: its hook's caller, when that tells a category.
+    assert_eq!(runs("devin", None, Some("desktop:devin")), "desktop:devin");
+    assert_eq!(runs("devin", Some(""), Some("cli:iterm")), "cli:iterm");
+    assert_eq!(runs("devin", None, Some("others:others")), "others:devin");
+    assert_eq!(runs("kimi", None, None), "cli:others");
+}
+
+#[test]
 fn a_log_naming_neither_prompts_nor_client_is_named_by_its_hooks() {
     // Devin's store is the CLI's and Devin Desktop's alike.
     let reports = Reports {

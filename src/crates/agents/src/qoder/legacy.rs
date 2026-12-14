@@ -4,6 +4,7 @@
 //! `cached_tokens`, and `completion_tokens`) and `model_info`. An upgraded
 //! machine keeps it beside the transcripts, which carry no message of it.
 //! Its layout is Token Monitor's (tokscale fork, `token_monitor/qodercn.rs`).
+use crate::sessions::There;
 use crate::transcript::{n, sql_columns, sql_text, text};
 use crate::{
     transcript::records::{Page, Record},
@@ -90,7 +91,7 @@ pub fn read(db: &Connection, cursor: &Value) -> rusqlite::Result<Page> {
                 ..Usage::default()
             },
             parent: None,
-            archived: Some(false),
+            there: Some(There::Listed),
             updated: None,
             duration_ms: None,
         });

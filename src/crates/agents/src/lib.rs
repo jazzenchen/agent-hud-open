@@ -24,6 +24,7 @@ pub mod process;
 pub mod protobuf;
 pub mod relays;
 pub mod replies;
+pub mod sessions;
 pub mod split;
 pub mod sqlite;
 pub mod switches;
@@ -38,12 +39,14 @@ pub use discovery::{Discovery, Look, SessionTarget};
 pub use location::{everywhere, Base, Location, Places, Profiles, Source};
 pub use os::{Os, PerOs, Support};
 pub use replies::Replies;
+pub use sessions::Sessions;
 pub use transcript::{
     number, LiveLog, Log, RecentCall, TimelineBucket, Usage, DATA_VERSION, DATA_VERSIONS,
     MAX_TURNS, PARSER_VERSION,
 };
 
 // One folder per client, or per family of clients that share a format.
+pub mod alma;
 pub mod antigravity;
 pub mod ark;
 pub mod buddy;

@@ -1,9 +1,9 @@
 //! ZCode's permission and completion hooks, in its nested settings layout.
 //! Its plans stay with the client.
 use crate::hooks::{
-    stop, Began, Begin, Completed, Completion, Hooks, Layout, Permission, Reply, POSIX_ONLY,
+    stop, Began, Begin, Completed, Completion, Hooks, Launch, Layout, Permission, Reply,
 };
-use crate::{text, Location};
+use crate::{text, Location, PerOs, Support};
 use serde_json::Value;
 
 pub static HOOKS: Hooks = Hooks {
@@ -40,7 +40,14 @@ pub static HOOKS: Hooks = Hooks {
     rewake: None,
     prefixed_sessions: true,
     session: None,
-    launch: POSIX_ONLY,
+    launch: PerOs {
+        macos: Support::Verified(Launch::Command),
+        // ZCode starts a `process` handler from its argument list with no
+        // shell (ZCode Docs, Hooks: Runners), so Windows takes the same
+        // executable and arguments. Run end to end on ZCode 4.2.0, Windows 11.
+        windows: Support::Verified(Launch::Process),
+        linux: Support::Unverified(Launch::Command),
+    },
 };
 
 fn began(payload: &Value) -> Option<Began> {

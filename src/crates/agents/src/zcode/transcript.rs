@@ -6,6 +6,7 @@
 mod sessions;
 
 use crate::account::hash;
+use crate::sessions::There;
 use crate::transcript::{sql_column, sql_columns, sql_count, sql_model, sql_text, sql_time};
 use crate::{
     transcript::records::{Page, Record},
@@ -81,7 +82,7 @@ pub(crate) fn read_at(
         .unwrap_or(0);
 
     // Each session once, and again whenever it changes: its title, its
-    // folder, its parent, or whether it is archived.
+    // folder, its parent, or whether it is archived or deleted.
     let seen = cursor["seen"].as_object();
     let mut kept = Map::new();
     let mut records = Vec::new();
@@ -95,7 +96,11 @@ pub(crate) fn read_at(
         let print = hash(&[
             session.title.as_deref().unwrap_or(""),
             &at.to_string(),
-            if session.archived { "1" } else { "0" },
+            match session.there {
+                There::Deleted => "2",
+                There::Archived(_) => "1",
+                _ => "0",
+            },
             session.cwd.as_deref().unwrap_or(""),
             session.parent.as_deref().unwrap_or(""),
         ])[..16]
@@ -206,7 +211,7 @@ fn record(id: &str, session: Option<&Session>, key: String, at: i64, usage: Usag
         parent: session
             .and_then(|s| s.parent.as_ref())
             .map(|p| format!("zcode:{p}")),
-        archived: session.filter(|s| !s.unsure).map(|s| s.archived),
+        there: session.filter(|s| !s.unsure).map(|s| s.there),
         updated: None,
         duration_ms: None,
     }

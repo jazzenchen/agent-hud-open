@@ -14,6 +14,7 @@ use std::{
 
 mod accounts;
 mod agent_routes;
+mod archive;
 mod billing_metrics;
 mod client_spends;
 mod client_switches;
@@ -26,6 +27,7 @@ pub mod conversation_feed;
 mod data_version;
 mod database;
 pub mod demo;
+mod directory;
 mod discovery;
 mod dispatch;
 mod guide;
@@ -61,7 +63,7 @@ pub(crate) use agent_hud_agents::claude::jobs as claude_jobs;
 pub use agent_hud_agents::grok::cache as grok_cache;
 #[cfg(test)]
 pub(crate) use agent_hud_agents::transcript::live as live_facts;
-pub use agent_hud_agents::{naming, protobuf, split};
+pub use agent_hud_agents::{by_id, naming, protobuf, split, ALL};
 pub(crate) use agent_hud_agents::{
     LiveLog, Log, TimelineBucket, Usage, DATA_VERSION, PARSER_VERSION,
 };
@@ -93,6 +95,8 @@ pub(crate) fn iso(at: i64) -> Value {
 
 pub struct AgentHudCore {
     requests: requests::Requests,
+    /// The sessions the person put away in Agent HUD.
+    archive: archive::Archive,
     hook_events: hook_events::HookEvidence,
     island_events: island_events::Tracker,
     source_notice: Option<String>,
@@ -153,6 +157,8 @@ pub struct AgentHudCore {
     /// What the last snapshot was rendered from and when it falls due again
     /// (`render_if_changed`).
     render: snapshot::Rendered,
+    /// The lists agents keep of their own sessions (`directory`).
+    own_lists: agent_hud_agents::sessions::OwnLists,
     claude_desktop: crate::clients::claude_desktop::ClaudeDesktop,
     claude_projects_supported: bool,
     /// The host's way into a session (`replies`); None in the public build.
@@ -270,6 +276,7 @@ impl AgentHudCore {
         requests.apply_settings(&settings);
         Self {
             requests,
+            archive: archive::Archive::load(app_data.join("archived-sessions.json")),
             hook_events: hook_events::HookEvidence::default(),
             island_events: island_events::Tracker::new(),
             source_notice: None,
@@ -314,6 +321,7 @@ impl AgentHudCore {
             statistics: Default::default(),
             metrics_clock: None,
             render: Default::default(),
+            own_lists: Default::default(),
             claude_desktop: Default::default(),
             claude_projects_supported: false,
             session_replies: None,

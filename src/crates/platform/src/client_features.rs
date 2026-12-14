@@ -79,7 +79,7 @@ fn agent_features(
     }
     // Live status comes from its sessions, or from its hooks alone (TRAE,
     // whose conversations are sealed).
-    if agent.sessions || agent.hooks.is_some() {
+    if agent.sessions.is_some() || agent.hooks.is_some() {
         features.add("live", None);
     }
     let hooks_ask = agent.hooks.is_some_and(|hooks| hooks.permission.is_some());
@@ -148,20 +148,21 @@ mod tests {
 
     #[test]
     fn talk_matches_os_hook_support_for_every_message_client() {
-        let posix_only = [
-            "cursor",
-            "trae",
-            "trae-cn",
-            "codebuddy",
+        let posix_only = ["cursor", "trae", "trae-cn", "codebuddy", "kimi"];
+        // Antigravity too, on its language server's route
+        // (`a_closed_feature_is_not_listed_and_says_why`).
+        let everywhere = [
+            "claude",
+            "codex",
+            "deepseek",
+            "pi",
+            "opencode",
+            "workbuddy",
             "zcode",
             "qoder",
             "qoder-cn",
             "qoder-work",
-            "kimi",
         ];
-        // Antigravity too, on its language server's route
-        // (`a_closed_feature_is_not_listed_and_says_why`).
-        let everywhere = ["claude", "codex", "deepseek", "pi", "opencode", "workbuddy"];
         for os in [Os::MacOs, Os::Linux, Os::Windows] {
             let features = client_features_on(os, Access::BUILT_IN);
             let posix_supported = os != Os::Windows;

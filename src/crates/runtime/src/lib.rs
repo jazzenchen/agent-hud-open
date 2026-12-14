@@ -45,6 +45,31 @@ pub use agent_hud_platform::registered_applications;
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
 pub use open::{open_cached_session, CachedOpen};
+/// An agent's name as the windows show it, by its id.
+pub fn agent_name(id: &str) -> Option<&'static str> {
+    agent_hud_core::by_id(id).map(|agent| agent.name)
+}
+pub use agent_hud_core::split::{name_of as client_name, reopened_by};
+/// Every client whose sessions Agent HUD reads, in the agents' order: its
+/// agent's id and its own name ("Codex Desktop", "Codex CLI").
+pub fn session_clients() -> Vec<(&'static str, &'static str, &'static str)> {
+    let agents = agent_hud_core::ALL
+        .iter()
+        .filter(|agent| agent.sessions.is_some());
+    agents
+        .flat_map(|agent| {
+            let family = agent_hud_core::split::family(agent.id);
+            let own = family
+                .is_empty()
+                .then_some((agent.id, agent.id, agent.name));
+            own.into_iter().chain(
+                family
+                    .iter()
+                    .map(|client| (agent.id, client.id, client.name)),
+            )
+        })
+        .collect()
+}
 pub use routes::{brand_fittings, brand_rows, install_record as client_installs};
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,
@@ -109,6 +134,7 @@ impl Runtime {
         core.set_client_discovery(platform.discover_clients());
         routes::follow(&mut core);
         core.set_claude_desktop_bases(platform.claude_desktop_bases());
+        core.set_own_list_places(platform.own_list_places());
         core.set_claude_pids(platform.claude_pids());
         core.set_claude_projects_supported(platform.claude_projects_supported());
         let legacy_database = platform.legacy_quota_database();

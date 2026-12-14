@@ -97,6 +97,18 @@ impl LiveLog {
             .filter(move |call| call.request.is_some() && now - call.at < ABANDONED_MS)
     }
 
+    /// Whether the session has asked its person something since `at`: a
+    /// question or an approval its log still has open.
+    pub fn asked_since(&self, at: i64) -> bool {
+        self.activity.iter().any(|activity| {
+            activity
+                .calls
+                .iter()
+                .chain(activity.standing_question.iter())
+                .any(|call| call.request.is_some() && call.at > at)
+        })
+    }
+
     pub fn clock_fingerprint(&self, now: i64) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut hash = std::collections::hash_map::DefaultHasher::new();

@@ -3,6 +3,7 @@ import { useFormat, useT } from "@agent-hud/ui/format-context";
 import type { StatisticsResponse } from "@agent-hud/protocol";
 import { compact, number, raisedCard, type StatsTheme } from "../StatsTheme";
 import type { Day } from "./days";
+import { amountsShort } from "../cost-text";
 import { UsageBreakdown } from "./UsageBreakdown";
 
 /** A day's hover card on the heatmap: its tokens, worth and sessions, then
@@ -24,7 +25,7 @@ export function DayTip({
   /** The history has not been read back to this day yet. */
   pending: boolean;
   bucket: {
-    cost: number;
+    costs: Record<string, number>;
     sessions: number | null;
     models: Record<string, number>;
   } | null;
@@ -67,7 +68,8 @@ export function DayTip({
                 }}
               >
                 {" · "}
-                {moneyShort(bucket.cost, "USD", language)}
+                {amountsShort(bucket.costs, language) ||
+                  moneyShort(0, "USD", language)}
                 {bucket.sessions !== null
                   ? ` · ${t("{{count}} sessions", { count: bucket.sessions })}`
                   : ""}

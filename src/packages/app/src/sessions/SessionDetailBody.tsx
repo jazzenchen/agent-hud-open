@@ -1,6 +1,7 @@
 import { Button } from "@agent-hud/ui/components/button";
 import { Card } from "@agent-hud/ui/components/card";
 import type { Session, Snapshot } from "@agent-hud/protocol";
+import type { SessionArchive } from "../lib/use-archive";
 import type { useSessionDetail } from "../lib/use-sessions";
 import { InlineDetail } from "./SessionDetailView";
 import { DetailPlaceholder } from "./SessionPlaceholders";
@@ -26,6 +27,7 @@ export function SessionDetailBody({
   onSession,
   pickedSession = null,
   turnBeside = false,
+  archive = null,
 }: {
   session: Session | undefined;
   state: DetailState;
@@ -38,6 +40,8 @@ export function SessionDetailBody({
   onSession: (id: string) => void;
   pickedSession?: string | null;
   turnBeside?: boolean;
+  /** Archives or restores the session from its header. */
+  archive?: SessionArchive | null;
 }) {
   const t = useT();
   return (
@@ -55,6 +59,7 @@ export function SessionDetailBody({
           onSession={onSession}
           pickedSession={pickedSession}
           turnBeside={turnBeside}
+          archive={archive}
           loadMessages={() => void state.loadMessages()}
           loadingMessages={state.loadingMessages}
           reveal={() => {

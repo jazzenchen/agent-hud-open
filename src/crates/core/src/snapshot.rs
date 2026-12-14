@@ -68,13 +68,16 @@ impl crate::AgentHudCore {
         self.finish_indexing_run();
         let remaining = self.waiting_reads();
         // The conversation store's missing spans wait until the logs are
-        // indexed, so they never slow the first reads.
-        if remaining == 0 {
+        // indexed, so they never slow the first reads. After that they wait
+        // for no log: a new session reaches the store only this way, and one
+        // log that keeps waiting must not keep every new session out.
+        self.reads.settled |= remaining == 0;
+        if self.reads.settled {
             self.catch_up_conversations();
         }
-        // Claude Desktop's archive and tabs are read every pass, as Open does,
-        // so archiving a session there needs no log change to show.
-        if self.claude_desktop.index.refresh(&self.provider_roots) {
+        // The lists agents keep of their own sessions are read every pass, so
+        // archiving a session there needs no log change to show.
+        if self.own_lists.refresh(&self.provider_roots) {
             self.usage_projection = None;
         }
         // So is Claude Code's process registry, so that a session whose
@@ -303,6 +306,7 @@ impl crate::AgentHudCore {
             let mut snapshot = json!({"islandEvents":island_events,"schemaVersion":1,"statisticsRevision":self.statistics.revision,"sessionsRevision":self.sessions_revision,"sessionScope":"recent","indexing":indexing,"generatedAt":Utc::now().to_rfc3339(),"mode":if self.demo{"demo"}else{"live"},"connection":{"status":"connected","platform":self.platform,"message":notice.unwrap_or_else(|| tr!("Local transcripts and client events; hook connection status is reported separately."))},"totals":projection.totals.json(),"quotas":quotas,"accounts":accounts,"sessions":sessions,"timeline":projection.timeline,"providers":providers,"clients":clients,"approvals":approvals,"requestDeliveries":deliveries,"settings":self.settings,"language":crate::l10n::current().code(),"capabilities":serde_json::from_str::<Value>(include_str!("../../../packages/protocol/capabilities.json")).expect("checked-in capability manifest"),"billing":billing,"relays":relays,"apis":profiles});
             // What the person asked to read again that is not read yet.
             snapshot["accountsAsking"] = json!(self.accounts.asking);
+            snapshot["archived"] = self.archive_facts();
             snapshot
         })
     }

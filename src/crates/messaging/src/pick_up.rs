@@ -155,7 +155,7 @@ impl Messaging {
                     .collect::<Vec<_>>();
                 read.extend(given.iter().map(|reply| reply.id.clone()));
                 let before = replies.len() - given.len();
-                self.reply_row(message, &given, before, language(host.snapshot))
+                self.reply_row(message, &given, before, host.snapshot)
             })
             .collect::<Vec<_>>();
         // Given once, a reply is read: the next call leaves it out, and its
@@ -187,8 +187,9 @@ impl Messaging {
         message: &Message,
         replies: &[&Reply],
         before: usize,
-        language: Language,
+        snapshot: &Value,
     ) -> Value {
+        let language = language(snapshot);
         let mut row = json!({
             "id": message.id.as_str(),
             "to": {
@@ -236,6 +237,9 @@ impl Messaging {
             "expired"
         } else {
             row["note"] = words::no_reply_yet(language).into();
+            if let Some(why) = sent::held_by_codex(message, snapshot, language) {
+                row["reason"] = why.into();
+            }
             "waiting"
         };
         row["state"] = state.into();

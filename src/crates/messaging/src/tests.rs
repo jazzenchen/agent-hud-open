@@ -3286,6 +3286,29 @@ fn an_answer_whose_turn_ended_while_the_next_runs_still_flies_back() {
     assert!(!world.messaging.waiting(), "settled");
 }
 
+/// OpenCode 2 names its session in each MCP call without the prefix the
+/// snapshot puts before it.
+#[test]
+fn an_opencode_session_sends_under_its_own_id_and_is_answered() {
+    let mut world = World::on();
+    let (session, own) = ("opencode:ses_a1b2", "ses_a1b2");
+    world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
+        {"id":session,"source":"opencode","title":"Port","cwd":"/p","state":"running","parentId":null,"updatedAt":"2026-10-22T01:00:00Z","liveFacts":{}}
+    ));
+    let asked = world.send(("opencode", own), CODEX, "Which parser do we keep?");
+    assert_eq!(asked["state"], "queued", "{asked}");
+    let sent = world.call(Some(("opencode", own)), "list_sent_messages", json!({}));
+    assert_eq!(sent["messages"][0]["id"], asked["id"], "{sent}");
+    let answer = world.call(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"text":"The new one.","reply_to":asked["id"]}),
+    );
+    assert_eq!(answer["state"], "queued", "{answer}");
+    let reason = answer["reason"].as_str().unwrap();
+    assert!(reason.contains("This OpenCode session"), "{answer}");
+}
+
 /// The row list_sessions gives for a session.
 fn listed(world: &mut World, id: &str) -> Value {
     let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));
@@ -3387,17 +3410,22 @@ fn stored_a_steers_answer_is_read_from_the_turn_it_went_into() {
 #[test]
 fn a_steer_to_a_client_that_takes_none_is_refused_before_anything_is_sent() {
     let mut world = World::on();
+    let cursor = "cursor:session-1";
+    world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
+        {"id":cursor,"source":"cursor","title":"The page","state":"running","parentId":null,"updatedAt":"2026-10-22T00:58:00Z","liveFacts":{}}
+    ));
     let answer = world.call(
         Some(("codex", CODEX)),
         "send_message",
-        json!({"to":CLAUDE,"text":"Stop: the API is v2 now.","delivery":"steer"}),
+        json!({"to":cursor,"text":"Stop: the API is v2 now.","delivery":"steer"}),
     );
     assert_eq!(answer["state"], "refused");
     assert!(answer["reason"]
         .as_str()
         .unwrap()
-        .contains("Claude Code sessions cannot be steered"));
-    assert!(!world.channel.join(format!("prompts/{CLAUDE}")).exists());
+        .contains("Cursor sessions cannot be steered"));
+    let channel = world.fixture.root.join("client-receipts/hook-channel");
+    assert!(!channel.join("prompts").exists());
 }
 
 #[test]
@@ -3543,10 +3571,12 @@ fn kimi_kap(
 
 mod calls;
 mod closed;
+mod codex_stopped;
 mod commit;
 mod exchanges;
 mod flying;
 mod held;
+mod journal_file;
 mod kept_folders;
 mod kimi;
 mod known;
@@ -3554,6 +3584,7 @@ mod models;
 mod pick_up;
 mod replaces;
 mod steer;
+mod steer_claude;
 
 /// The follow-up the journal kept for message `id`, and the words it carried
 /// into the Claude Code session `session`.

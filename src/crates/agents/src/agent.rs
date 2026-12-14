@@ -1,10 +1,10 @@
 //! The descriptor every client has, and the registry of them all.
 use crate::hooks::{Hooks, Observer};
-use crate::{acp::Acp, Channel, Discovery, PerOs, Replies, Source};
+use crate::{acp::Acp, Channel, Discovery, PerOs, Replies, Sessions, Source};
 use crate::{
-    antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, droid, glm,
-    goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen, trae,
-    zcode,
+    alma, antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, droid,
+    glm, goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen,
+    trae, zcode,
 };
 
 /// What Agent HUD knows about one client. Each behaviour the contract names
@@ -14,8 +14,10 @@ pub struct Agent {
     pub id: &'static str,
     /// The client's own name for itself.
     pub name: &'static str,
-    /// Whether its sessions can be read, beyond its installation or account.
-    pub sessions: bool,
+    /// What it says of its sessions and what it takes on them; None for one
+    /// whose sessions are not read, beyond its installation, account or
+    /// hooks.
+    pub sessions: Option<&'static Sessions>,
     /// Its hooks, when it reports through them or is known to them.
     pub hooks: Option<&'static Hooks>,
     /// Its session observer, when its own extension or plugin records turns.
@@ -56,6 +58,7 @@ pub static ALL: &[&Agent] = &[
     &copilot::AGENT,
     &openclaw::AGENT,
     &hermes::AGENT,
+    &alma::AGENT,
     &zcode::AGENT,
     &buddy::CODEBUDDY,
     &buddy::CODEBUDDY_CN,

@@ -142,6 +142,17 @@ pub(crate) fn outcome_code(delivered: &Delivered, state: &str) -> Option<String>
     }
 }
 
+/// Whether a delivery put its words into Codex's queue, and not into a
+/// `codex exec` of their own.
+pub(crate) fn in_codex_queue(delivered: &Delivered) -> bool {
+    let (Delivered::Sent(receipt) | Delivered::Queued(receipt, ..)) = delivered else {
+        return false;
+    };
+    receipt.as_ref().is_ok_and(|receipt| {
+        receipt.provider == Provider::Codex && receipt.state == DeliveryState::Queued
+    })
+}
+
 /// The journal's state and reason for a send's receipt.
 pub(crate) fn send_outcome(
     receipt: &std::result::Result<agent_hud_platform::delivery::Receipt, String>,

@@ -22,6 +22,9 @@ pub const AGENT_HUD_PLUGIN: &str = "agent-hud";
 /// Agent HUD's own source: the Mac HUD, or a session Agent HUD runs whose
 /// sender it did not record.
 pub const AGENT_HUD: &str = "agenthud";
+/// The name Agent HUD gives Codex for itself, which Codex writes in the log
+/// of each thread Agent HUD creates.
+const AGENT_HUD_CLIENT: &str = "agent_hud";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
@@ -163,6 +166,32 @@ pub fn from_log(agent: &str, client: Option<&str>, plugin: Option<&str>) -> Surf
     match agent_category(agent) {
         (Category::Others, _) => Surface::new(Category::Others, agent),
         (category, source) => Surface::new(category, source.unwrap_or(OTHERS)),
+    }
+}
+
+/// The surface a session itself runs in, whoever typed its prompts, as its
+/// log and hooks tell: the client its log names now (`client`); where the log
+/// names none, the caller of its latest hook (`hook`) when that tells a
+/// category, else the client's one interface. A message Agent HUD sends to
+/// the session goes in there.
+///
+/// Agent HUD is no session's surface here. A Codex thread it created names it
+/// for good (`originator`), though another Codex runs each turn; the hooks
+/// say which. And a turn it ran itself (`kimi acp`, `codex exec`) went
+/// through the agent's command line, into a session the agent lists with its
+/// others.
+pub fn of_session(agent: &str, client: Option<&str>, hook: Option<&Surface>) -> Surface {
+    let named = client.filter(|client| !client.is_empty() && *client != AGENT_HUD_CLIENT);
+    if named.is_some() {
+        return from_log(agent, named, None);
+    }
+    match hook.filter(|hook| hook.category != Category::Others) {
+        Some(hook) if hook.source == AGENT_HUD => Surface::new(Category::Cli, OTHERS),
+        Some(hook) => hook.clone(),
+        None if client.is_some_and(|client| !client.is_empty()) => {
+            Surface::new(Category::Others, agent)
+        }
+        None => from_log(agent, None, None),
     }
 }
 

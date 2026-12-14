@@ -7,12 +7,16 @@ import {
 } from "react";
 import { systemTimeZone } from "@agent-hud/ui/format";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
+import { listedRows } from "./lib/listed-rows";
+import { useArchive } from "./lib/use-archive";
 import { useSessionDetail, useSessions } from "./lib/use-sessions";
 import type {
   NativeMethod,
   SessionsQuery,
   Snapshot,
 } from "@agent-hud/protocol";
+import { ArchivedList } from "./sessions/ArchivedList";
+import { ArchiveNotice } from "./sessions/ArchiveNotice";
 import { SessionAside } from "./sessions/SessionAside";
 import { NoSessionPicked, SessionBackBar } from "./sessions/SessionBackBar";
 import { SessionColumns } from "./sessions/SessionColumns";
@@ -84,12 +88,27 @@ export default function SessionStatistics({
   const revision =
     snapshot.sessionsRevision ?? (snapshot.mode === "demo" ? now : 0);
   const list = useSessions(listQuery, revision, active, action);
+  // A client that started or quit since may archive along now, or no more.
+  const archive = useArchive(
+    `${snapshot.archived?.revision}:${revision}`,
+    active,
+    arrangement === "archived" ? query.trim() : "",
+    action,
+    useMemo(() => listedRows(list.page), [list.page]),
+  );
   const filtered = list.page?.items ?? [];
   const observed =
     snapshot.sessions.find((session) => session.id === selectedId) ??
     filtered.find((session) => session.id === selectedId);
   const turn = pick?.kind === "turn" ? pick.id : null;
-  const state = useSessionDetail(selectedId, observed, active, action, turn);
+  const state = useSessionDetail(
+    selectedId,
+    observed,
+    active,
+    action,
+    turn,
+    snapshot.archived?.revision,
+  );
   const { detail } = state;
   const selected = observed ?? detail?.session;
   const parent =
@@ -169,30 +188,44 @@ export default function SessionStatistics({
         query={query}
         onQuery={setQuery}
         page={list.page}
+        archived={archive.list?.total ?? snapshot.archived?.total ?? 0}
         theme={theme}
         stickyTop={0}
       />
-      <SessionList
-        list={list}
-        arrangement={arrangement}
-        filtering={Boolean(query || project !== ALL || source !== ALL)}
-        now={now}
-        providers={snapshot.providers}
-        active={active}
-        flipped={flipped}
-        onFlip={(day) =>
-          setFlipped((previous) => {
-            const next = new Set(previous);
-            if (next.has(day)) next.delete(day);
-            else next.add(day);
-            return next;
-          })
-        }
-        onSelect={(id) => show(id)}
-        theme={theme}
-        selectedId={split ? selectedId : null}
-        narrow={listRows > 0 && listRows < 500}
-      />
+      {arrangement === "archived" ? (
+        <ArchivedList
+          archive={archive}
+          searching={Boolean(query.trim())}
+          providers={snapshot.providers}
+          theme={theme}
+          selectedId={split ? selectedId : null}
+          onSelect={(id) => show(id)}
+        />
+      ) : (
+        <SessionList
+          list={list}
+          arrangement={arrangement}
+          filtering={Boolean(query || project !== ALL || source !== ALL)}
+          now={now}
+          providers={snapshot.providers}
+          active={active}
+          flipped={flipped}
+          onFlip={(day) =>
+            setFlipped((previous) => {
+              const next = new Set(previous);
+              if (next.has(day)) next.delete(day);
+              else next.add(day);
+              return next;
+            })
+          }
+          onSelect={(id) => show(id)}
+          archive={archive}
+          theme={theme}
+          selectedId={split ? selectedId : null}
+          narrow={listRows > 0 && listRows < 500}
+        />
+      )}
+      <ArchiveNotice archive={archive} theme={theme} />
     </>
   );
   // The session, under a way back: to the parent session, or (where the
@@ -221,6 +254,7 @@ export default function SessionStatistics({
         onSession={(id) => setPick({ kind: "session", id })}
         pickedSession={pick?.kind === "session" ? pick.id : null}
         turnBeside
+        archive={archive}
       />
     </>
   ) : (

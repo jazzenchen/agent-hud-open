@@ -183,6 +183,9 @@ pub enum Launch {
     Command,
     /// The executable in `command`, the flag and client in `args`.
     CommandArgs,
+    /// The same, as a handler the client starts from its argument list with
+    /// no shell (ZCode's `process` runner).
+    Process,
     /// A PowerShell line in `commandWindows`, beside the POSIX command.
     PowerShell,
     /// `exec` and `args` in place of the handler's command.

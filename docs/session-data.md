@@ -115,6 +115,47 @@ Local MCP exposes the same queries as `hud_sessions` and `hud_session`. Syntheti
 responses are available only after explicit `--demo`; failures never activate
 sample data.
 
+## The session directory
+
+Core's `directory` says of every session where it stands, the session it comes
+from, who has it open and what may be done with it. It joins the agents' own
+answers ([Sessions](agent-contract.md#sessions)) with what is put away in Agent
+HUD, once per usage projection.
+
+| State | What it is | Where it shows |
+| --- | --- | --- |
+| `listed` | Its agent lists it, and it is not put away here | Every list |
+| `archived` | Archived by its agent, or in Agent HUD alone | The Archived view |
+| `deleted` | Its agent has it no more; its tokens still count | Nowhere |
+| `unlisted` | Its agent's own list leaves it out while its log is there: one its agent never lists, such as a `codex exec` run, or one that may have been deleted | A search; also the lists of the last days, as before there was a directory |
+
+The lists of the last days (the HUD, the Mac's Sessions page, what phones read)
+keep their scopes; the directory has no time limit. A sub-agent is no entry of
+its own: it is listed where its parent is, whatever its own age.
+
+- `session_directory {before?, search?, offset, limit}` lists the main sessions
+  in few words each, the latest first: `source`, `id`, `title`, `at`, `cwd`,
+  `client`, `surface`, `startedBy` and `startedBySource` or `sideChatOf`, how
+  many `children`, `text: "gone"` where the agent cleared its log. `before`
+  leaves out those active since, which the reader has from the lists of the last
+  days. `unlisted` names the sessions in those lists that this one leaves out:
+  the ones active since `held`, how far back the reader's go (`before`, unless
+  given). `search` finds them too, of any age (`state: "unlisted"`).
+- `session_entry {source, id}` gives one session of any age and any state: its
+  row as `sessions` has it, `state`, `archivedAt`, `text`, `holder` (`nobody`;
+  `open` and by which surface; `ask`, where only a lock says; `cannotTell`),
+  `can` (`archive`: by its `agent` too, or `here` alone; `restore`; `take`),
+  `takes` (what its agent does besides as it archives it: the `worktree` it
+  deletes, the `sessions` it archives along), `asked` (how its driver is asked
+  about it), `inClient` and `said` of an archived one, and its direct
+  `children`. Null for one nobody knows.
+- `session_transcript {source, id, before?}` gives what was said, read from the
+  agent's log now and kept nowhere: about 2 MB of it at a time, the latest
+  first, each stretch from where a turn starts, as `conversation_feed` facts
+  with the words alone; `before` is the cursor of the stretch before it. `text`
+  is `gone` where the log was taken away, and `unread` for an agent whose
+  conversations are not read.
+
 ## Where some clients' tokens come from
 
 A session's tokens come from one source for each call; when a client reports
@@ -123,6 +164,7 @@ a call in more than one place, the best one counts it and the others give way.
 | Client | Sessions and live state | Tokens |
 | --- | --- | --- |
 | Qoder, Qoder CN, QoderWork | Claude Code's lines in `projects/<folder>/<session>.jsonl` under `~/.qoder` (`QODER_CONFIG_DIR`), `~/.qoder-cn` (`QODERCN_CONFIG_DIR`), `~/.qoderwork` and the older Qoder IDE's `SharedClientCache/cli/projects`; the Qoder desktop app (0.5) runs qodercli's own runtime and writes to `~/.qoder` like the CLI. Sub-agents in `<session>/subagents/`. A session's id is the one its hooks report; it is titled by what the person first typed (`humanInput.text`), and a message another session sent (`origin.kind: "peer"`) is a prompt of its own. A session with no transcript there is read from Qoder's runtime event log, `logs/sessions/<project>/<session>/segments/*.jsonl` under `~/.qoder`: its turns, models and prompt previews, but no reply text; a transcript, where there is one, wins. Each build is a client of its own. | Each response's usage; Qoder's `input_tokens` holds its cache reads, which count apart. Qoder CLI 1.1.85 writes tokens only for a model of the user's own key or with `QODER_EXPOSE_TOKEN_USAGE` set, and otherwise records `usage.credits`: such a response has no tokens, and its model is the one the reply names (`auto`). The runtime log's `turn.finished` counts are read the same way, and are 0 under the same rule. Qoder CN's older `QoderCN/SharedClientCache/cache/db/local.db` adds its assistant messages. |
+| Alma | `chat_threads.db` in Alma's application data folder (`chat_threads`, with the folder its `workspaces` row names). | `usage_records`, one row per model call; its `input_tokens` holds the cache's reads and writes, its `output_tokens` the reasoning. |
 | Copilot CLI | `session-state/<session>/events.jsonl` under `~/.copilot` (`COPILOT_HOME`). | `session-store.db`'s `assistant_usage_events`, one row per call (its input holds the cache's reads and writes, its output the reasoning); else the OTel export's chat spans; else the `session.shutdown` totals, each counted by what it adds. The first store row of a session replaces what the others counted. The Copilot desktop app's `data.db` is not read: its sessions keep `session-state` too. |
 
 ## Forks read with their parents' readers
@@ -160,7 +202,7 @@ its display name without Droid's `[Provider]` label and index. The title,
 folder and parent come from the transcript's first line (`session_start`),
 which Droid rewrites when the title changes; the transcript is part of the
 settings file's stamp, and its last write is the session's activity time.
-`archivedAt` archives a session.
+`archivedAt` archives a session, and says when.
 
 ## Whole-file and database sources
 
@@ -192,3 +234,83 @@ stopped. A few write their sessions differently:
 None of these layouts has been checked on a machine with the client
 installed yet; the samples in `src/crates/agents/tests/fixtures/` are made up
 from each client's source.
+
+## Archived sessions
+
+An agent's own archive is the truth: what it archived leaves every list, count and phone record here with its
+sub-agents, what it restores is listed again, and Agent HUD keeps nothing of it. Its usage still counts. Where each agent
+tells it is in its descriptor ([Sessions](agent-contract.md#sessions)).
+
+`archived-sessions.json` beside `settings.json` keeps only what no agent does (core's `archive`): the sessions the person
+archived in Agent HUD, from the Statistics window, a product's page or an agent's card (`docs/agent-messages.md`,
+Archiving), whose agent has no way to archive them (`no`), would not (`refused`), or is still to do it (`waiting`,
+`inUse`, `notRunning`), with that agent's reason (`said`). It is no part of the ledger, which can be built again. Such a
+session leaves the lists at once. Once its agent archived it the row is dropped; the agent's answer stands in memory
+until its own list or the session's log says the same, for at most five minutes.
+
+- **Archiving** goes through the host's one entry (`session_actions`) to the agent's driver
+  ([Acting on a session](agent-contract.md#acting-on-a-session)), with the application's lock let go. Only a person
+  starts one, by a click or by confirming an agent's card. An agent that cannot do it now is asked again after a minute,
+  and after two and then four where it has the session in use.
+- **The person chooses**, every time: a click on Archive opens the two ways, the session's client too, or Agent HUD alone
+  (`hereOnly`), and archives nothing by itself. On an agent's card they choose once for the whole batch. Each way says
+  what it does: who archives the session and where it is then found, what that waits for, what goes with it; and of the
+  second, what stays as it is. Where its client cannot, that way stays in sight, not to be chosen, and says why. A
+  session archived here alone is never passed on (`no`), and what Agent HUD runs of it is handed back all the same.
+  The ways in:
+
+  | Agent | Through |
+  | --- | --- |
+  | Codex | A short-lived app-server, one for all the threads: `thread/archive`, `thread/unarchive` |
+  | DeepSeek Harness | Agent HUD's plugin: `archives/<host>/<id>.json`, Harness's own `workspaceRegistry`, channel 7 |
+  | Kimi Code | Its KAP server: `:archive`, `:restore`. Where no Kimi Code runs, one started for it (2.7 and later) |
+  | Claude desktop app | Agent HUD's plugin in another session open there (`docs/agent-messages.md`, Claude Code). Only for the sessions the app lists |
+  | Antigravity | Its app's language server, while the app runs: `ConversationService/UpdateConversation`, after `GetConversation`. Only for the app's own conversations |
+  | Qwen Code (0.20 and later) | A `qwen serve` started for it in the session's folder: `POST /sessions/archive`, `/sessions/unarchive` |
+
+  Every other agent, Claude Code's command line among them, has no way in, and a code says why
+  ([the way in](agent-contract.md#acting-on-a-session)). No agent's own files are written.
+- **Qwen Code.** Its daemon archives a session a terminal has open, whose next message then begins a second log of it
+  that Qwen can neither archive nor restore (tried, 0.24.3 and 0.28.6). So one a running Qwen has open waits, by the
+  files it writes for others (`agents::qwen::running`). The daemon is started in the session's folder, as Qwen keeps
+  its sessions by it: where that is gone there is no way in.
+- **Antigravity.** The conversation is looked at first; one whose turn runs waits. The write goes once, to the address
+  that has the conversation, and an answer that is lost is settled by looking again. It does not follow the switch for
+  messages through the language server, and it was played by a stand-in only: it is to be tried in the app.
+- **What the list shows meanwhile** (`packages/ui/src/lib/leaving.ts`, with its look in `global.css`; Web Remote has the
+  same file). The title is struck through at the click and the line breathes while the entry has not answered. Archived,
+  the row is wiped and its height closes; one its agent is still to take, or would not, says why for a second first; one
+  that failed stands again as it was. No timer stands in for an answer: the times there only let a step already begun be
+  seen to its end. A row keeps its place and its step whatever list is read meanwhile, and one that left does not come
+  back with a list read before. A restored session is wiped from the archive and written into the list.
+- **What the Claude app does besides.** It stops the session's process, deletes a worktree made for the session unless
+  something uncommitted is in it, and archives the side sessions that have finished or share that worktree. The menu and
+  the card say so before the click, where there is something to say (`takes`): a worktree the app has on record, in the
+  session's own file (`worktreePath`, `folderWorktrees`) or in its list of those it made (`git-worktrees.json`,
+  `leasedBy`), and not one made with git by hand or by an agent; and side sessions that would go along. It turns
+  down a session that works, is pinned or on screen, has a command running in its terminal, or may hold unsaved changes.
+- **Restoring** asks the agent that archived the session, and drops the row of any other. Nothing is kept of a restore
+  that failed: the session stays archived, and the answer says why. One whose agent has no way in offers no restoring
+  here.
+- **Coming back by itself** (`archive/news.rs`) is for the rows kept here alone: on a prompt or a turn that began since,
+  a question or approval asked since, or any message since where nothing ran when it was archived. One archived mid-turn
+  comes back when that turn ends; the words on the way there bring nothing back. The session whose agent asked for the
+  archiving is not brought back by the end of that turn. For the rest its agent decides.
+- **A message into an archived session** restores it first, then goes in. No agent does that itself (2026-12-13): Codex
+  0.172 refuses the message, Kimi Code 2.8 runs it and keeps the session archived, Harness 0.2.1 takes it and drops it.
+  Nothing is restored where the message could not go in all the same, as into a Claude Code session nothing runs, and an
+  agent's message restores nothing in the Claude app.
+- **The list** (`archived_sessions`, with `limit`, `search` and `sources`) is both kinds together, main sessions that
+  still have a log, the latest archived first. The time is Agent HUD's own, or the agent's where it keeps one; for Codex
+  its database's. One whose agent does not say stands where its last message puts it, with no time. Each row says where it
+  is archived (`inClient`, `archiver`) and whether it can be restored from here (`restores`). The snapshot says how many
+  there are and a number that changes with them (`archived`); no phone record lists them.
+- **What is said beforehand** is the driver's own answer (`Along`), so no window keeps a list of its own: `yes`,
+  `whenRunning`, `whenFree` (that client has this session in use), `needsPlugin` or `no`. `waitsFor` beside it says for
+  what, where known: another `session` open in that client (the Claude app), or the program that has this one open
+  (`codexApp`, `codexCli`). `wayIn` names the way the agent is asked and `cannot` why it is not, both as codes of the
+  driver's, so two clients of one agent may differ; `clientName` is the session's own client and `reopens` the command that
+  opens it there again. The words are in one table per surface: `packages/hud/src/archive-ways.ts` for the Mac's windows
+  and the card, `session_actions/ways.rs` for a phone's answers, `archive-text.ts` for Web Remote. A code that has no
+  words yet gets a general line, never none. A client joins those asked only
+  once archiving was tried in it on a real session.

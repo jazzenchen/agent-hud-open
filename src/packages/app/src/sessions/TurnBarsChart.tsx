@@ -24,9 +24,14 @@ import { useFormat, useT } from "@agent-hud/ui/format-context";
 export type Measure = "tokens" | "cost";
 
 /** A value on the turn chart: tokens as "48k", money as "$1.20". */
-function measureText(value: number, measure: Measure, language: Language) {
+function measureText(
+  value: number,
+  measure: Measure,
+  language: Language,
+  currency: string,
+) {
   return measure === "cost"
-    ? moneyShort(value, "USD", language)
+    ? moneyShort(value, currency, language)
     : compact(value);
 }
 
@@ -81,6 +86,8 @@ export function TurnBarsChart({
   const plot = Math.max(0, width - axis);
   const height = total - labels;
   const values = entries.map((entry) => turnValue(entry, measure));
+  // Cost bars are drawn only where every turn is in one currency.
+  const currency = entries[0]?.currency ?? "USD";
   const scale = niceScale(Math.max(0, ...values));
   const yScale = (height - headroom) / scale.top;
   const slot = entries.length > 0 ? plot / entries.length : plot;
@@ -193,7 +200,7 @@ export function TurnBarsChart({
         fontWeight={600}
         style={{ ...numeric, ...labelReveal.style }}
       >
-        {measureText(values[index], measure, language)}
+        {measureText(values[index], measure, language, currency)}
       </Halo>
     );
   });
@@ -263,7 +270,9 @@ export function TurnBarsChart({
                   fill={theme.secondary}
                   style={numeric}
                 >
-                  {tick === 0 ? "0" : measureText(tick, measure, language)}
+                  {tick === 0
+                    ? "0"
+                    : measureText(tick, measure, language, currency)}
                 </text>
               </g>
             );

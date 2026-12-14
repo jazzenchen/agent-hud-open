@@ -157,6 +157,7 @@ fn the_demo_reads_through_the_real_parsers() {
     let s1 = rows.iter().find(|row| row["id"] == "s1").unwrap();
     assert_eq!(s1["origins"]["init"], "desktop:claude", "{}", s1["origins"]);
     assert_eq!(s1["origins"]["latest"], "desktop:claude");
+    assert_eq!(s1["surface"], "desktop:claude");
 
     // The statistics' top sessions name sessions: the hidden year of
     // tokens is named as work, never after the home folder or a client.
@@ -266,6 +267,9 @@ fn a_pass_with_nothing_new_renders_nothing_until_something_changes() {
     let mut sessions = DemoSessions::default();
     core.seed_demo(now, None, &mut sessions).unwrap();
     core.set_account_projection(demo_projection(now, &BTreeMap::new()));
+    // On a slow computer the deadline would pass between two passes here.
+    let pin = |at: i64| crate::snapshot::PINNED_CLOCK.set(Some(at));
+    pin(now);
     let pass = |core: &mut AgentHudCore| {
         core.request("request_snapshot", json!({"changesOnly": true}))
             .unwrap()
@@ -274,10 +278,16 @@ fn a_pass_with_nothing_new_renders_nothing_until_something_changes() {
     assert_eq!(pass(&mut core), json!({"unchanged": true}));
     // The demo's running sessions go quiet within the safety refresh.
     let due = core.next_due().unwrap();
-    assert!(due > now && due <= Utc::now().timestamp_millis() + crate::snapshot::SAFETY_REFRESH_MS);
+    assert!(due > now && due <= now + crate::snapshot::SAFETY_REFRESH_MS);
+    pin(due - 1);
+    assert_eq!(pass(&mut core), json!({"unchanged": true}));
+    pin(due);
+    assert!(pass(&mut core)["schemaVersion"].is_number());
+    assert_eq!(pass(&mut core), json!({"unchanged": true}));
 
     // A new reading is something to show.
-    let later = Utc::now().timestamp_millis();
+    let later = due + 1;
+    pin(later);
     core.set_account_projection(demo_projection(later, &BTreeMap::new()));
     assert!(pass(&mut core)["schemaVersion"].is_number());
     assert_eq!(pass(&mut core), json!({"unchanged": true}));

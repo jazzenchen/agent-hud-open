@@ -105,6 +105,9 @@ export interface Snapshot {
   statisticsRevision?: number;
   /** Changes when session facts, canonical selection or rolling scope membership change. */
   sessionsRevision?: number;
+  /** The archived sessions: how many, whether a client is
+   * still to be told of one, and a number that changes with them. */
+  archived?: { total: number; untold: boolean; revision: number };
   /** The broadcast contains HUD-relevant sessions; history is queried separately. */
   sessionScope?: "recent";
   /** Unread history stays incomplete even while a failed read is paused. */
@@ -175,6 +178,9 @@ export type NativeMethod =
   | "set_provider"
   | "answer_request"
   | "session_detail"
+  /** What the person does with sessions: `{action, sessions}`, with `archive`,
+   * `restore`, `take`, `release` or `look`, or `{action: "list"}`. */
+  | "session_action"
   | "open_session"
   | "open_client"
   | "open_link"

@@ -1,6 +1,7 @@
 //! The SQLite session & child-session reader of OpenCode's database
 //! (`opencode.db`), and of its forks' (`Store`).
-use crate::transcript::{sql_column, sql_columns, sql_tables, sql_text, unsigned};
+use crate::sessions::There;
+use crate::transcript::{sql_column, sql_columns, sql_tables, sql_text, sql_time, unsigned};
 use crate::{
     transcript::records::{Page, Record},
     Usage,
@@ -171,7 +172,10 @@ pub fn read(db: &Connection, cursor: &Value, store: &super::Store) -> rusqlite::
                 reasoning: unsigned(&t["reasoning"]),
             },
             parent: sql_text(row, 7).map(|id| format!("{source}:{id}")),
-            archived: Some(!matches!(row.get_ref(6)?, rusqlite::types::ValueRef::Null)),
+            there: Some(match row.get_ref(6)? {
+                rusqlite::types::ValueRef::Null => There::Listed,
+                _ => There::Archived(sql_time(row, 6, false)),
+            }),
             updated: v["time"]["completed"].as_i64(),
             duration_ms: reply_time(&v["finish"], &v["time"]),
         });

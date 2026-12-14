@@ -57,7 +57,7 @@ pub(super) fn client_environment(config: &StartConfig) -> HashMap<String, String
         .chain(environment(config))
         .collect()
 }
-pub(super) fn plan(
+pub(in crate::delivery) fn plan(
     config: &StartConfig,
     executable: &Path,
     arguments: Vec<String>,
@@ -74,6 +74,18 @@ pub(super) fn plan(
 }
 
 impl StartConfig {
+    /// A client's command line now, by the name its descriptor gives: the
+    /// path set in Settings, else looked for at this use.
+    pub(in crate::delivery) fn program(&self, name: &str) -> Option<PathBuf> {
+        crate::os::find_engine(&self.home, &client_environment(self), name)
+    }
+    /// The folders `location` names for a client started here.
+    pub(in crate::delivery) fn folders(
+        &self,
+        location: &agent_hud_agents::Location,
+    ) -> Vec<PathBuf> {
+        crate::os::resolve(&self.home, &client_environment(self), location)
+    }
     /// Claude Code's command line now, as the install record has it: the
     /// path set in Settings, else looked for at this use. A fixed one, as
     /// tests give, is the only one; an empty fixed path says there is none.

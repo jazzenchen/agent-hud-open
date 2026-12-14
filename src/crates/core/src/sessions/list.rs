@@ -133,22 +133,21 @@ impl AgentHudCore {
                     )
                     .is_some_and(|at| at >= now - days * 86_400_000)
         };
-        let scoped =
-            super::families::listed(&self.claude_desktop.index, &ids, &logs, window, |log| {
-                // Internal Project executors remain available by id and for usage,
-                // but their original conversation is the root list entry.
-                (!roots || parent.is_some() || !self.is_claude_project_worker(log))
-                    && if let Some(parent) = parent {
-                        log.live.parent_id.as_deref() == Some(parent)
-                    } else {
-                        !roots
-                            || log
-                                .live
-                                .parent_id
-                                .as_deref()
-                                .is_none_or(|id| !ids.contains(&(log.source.as_str(), id)))
-                    }
-            });
+        let scoped = super::families::listed(&self.own_lists, &ids, &logs, window, |log| {
+            // Internal Project executors remain available by id and for usage,
+            // but their original conversation is the root list entry.
+            (!roots || parent.is_some() || !self.is_claude_project_worker(log))
+                && if let Some(parent) = parent {
+                    log.live.parent_id.as_deref() == Some(parent)
+                } else {
+                    !roots
+                        || log
+                            .live
+                            .parent_id
+                            .as_deref()
+                            .is_none_or(|id| !ids.contains(&(log.source.as_str(), id)))
+                }
+        });
         let mut extras = if parent.is_none() && self.hook_events.revision() != 0 {
             let existing = self.known_sessions();
             self.hook_events
@@ -235,26 +234,7 @@ impl AgentHudCore {
                         .as_ref()
                         .is_none_or(|wanted| project_of(log.cwd.as_deref()) == *wanted)
                     && in_project(&Value::Null, log.cwd.as_deref())
-                    && (search.matches_any([
-                        Some(log.id.as_str()),
-                        Some(log.source.as_str()),
-                        agent_hud_agents::by_id(&log.source).map(|agent| agent.name),
-                        // The client as the list names it: "Codex Desktop".
-                        crate::naming::clients::client_name(&log.source, log.client.as_deref())
-                            .as_deref(),
-                        Some(log.title.as_str()),
-                        Some(log.model.as_str()),
-                        log.cwd.as_deref(),
-                        self.usage_projection
-                            .as_ref()
-                            .and_then(|p| p.titles.get(&log.id))
-                            .map(String::as_str),
-                    ])
-                        // The model as people read it: "Opus 4.5".
-                        || (!log.model.is_empty()
-                            && search.matches(&crate::naming::model_names::consumer_name(
-                                &format!("{}-model:{}", log.source, log.model),
-                            ))))
+                    && self.session_matches(&search, log)
             })
             .collect::<Vec<_>>();
         // Keep the complete history as cheap heads; serialize only this page.
@@ -345,18 +325,17 @@ impl AgentHudCore {
         // Sessions page's day headers and Today card. The six days before
         // today are named, older ones are Earlier. The rows are in order, so
         // each day covers the next of them. A day's money reads as a row's:
-        // the whole cost while every session has one, else each session's
-        // whole or priced cost, with the unpriced tokens of those with none.
+        // the whole cost while every session has one, else what is priced,
+        // with the tokens that are not; in one currency (`ListCost::shown`).
         #[derive(Default)]
         struct Day {
             date: Option<chrono::NaiveDate>,
             sessions: usize,
             tokens: u64,
             usage: Option<Usage>,
-            /// The sum of whole costs while every session has one.
-            whole: Option<f64>,
-            priced: Option<f64>,
-            unpriced: u64,
+            costs: metering::ListCost,
+            /// A session without a whole cost is among them.
+            partial: bool,
             /// The most tokens first, each with its row's position.
             top: Vec<(u64, usize)>,
             rest: (usize, u64),
@@ -371,16 +350,14 @@ impl AgentHudCore {
             if days.last().is_none_or(|day| day.date != date) {
                 days.push(Day {
                     date,
-                    whole: Some(0.0),
                     ..Day::default()
                 });
             }
             let day = days.last_mut().unwrap();
-            let (tokens, usage, cost, (priced, unpriced)) = match row {
+            let (tokens, usage, (costs, known)) = match row {
                 Row::Log(log) => {
                     let (usage, _) = family.usage(log);
-                    let cost = family.list_cost(log);
-                    (usage.total(), Some(usage), cost, family.priced_cost(log))
+                    (usage.total(), Some(usage), family.costs(log))
                 }
                 Row::Extra(value) => {
                     let kind = |key| value["usage"][key].as_u64().unwrap_or(0);
@@ -393,11 +370,7 @@ impl AgentHudCore {
                             write: kind("cacheWrite"),
                             reasoning: kind("reasoning"),
                         }),
-                        value["cost"].as_f64(),
-                        (
-                            value["pricedCost"].as_f64(),
-                            value["unpricedTokens"].as_u64().unwrap_or(0),
-                        ),
+                        (metering::ListCost::read(value), value["cost"].is_number()),
                     )
                 }
             };
@@ -406,13 +379,8 @@ impl AgentHudCore {
             if let Some(usage) = usage {
                 day.usage.get_or_insert_default().add(usage);
             }
-            day.whole = day.whole.zip(cost).map(|(sum, cost)| sum + cost);
-            if let Some(part) = cost.or(priced) {
-                *day.priced.get_or_insert(0.0) += part;
-            }
-            if cost.is_none() {
-                day.unpriced += unpriced;
-            }
+            day.costs.merge(&costs);
+            day.partial |= !known || costs.complete().is_none();
             if tokens > 0 {
                 let at = day.top.iter().position(|(most, _)| *most < tokens);
                 day.top.insert(at.unwrap_or(day.top.len()), (tokens, index));
@@ -447,17 +415,19 @@ impl AgentHudCore {
                     })
                     .collect::<Vec<_>>();
                 let start = day.date.map(|date| statistics::day_start(zone, date));
-                Ok(json!({
+                let mut value = json!({
                     "start": start.transpose()?.map(iso),
                     "sessions": day.sessions,
                     "tokens": day.tokens,
                     "usage": day.usage.map(Usage::json),
-                    "cost": day.whole,
-                    "pricedCost": day.priced,
-                    "unpricedTokens": day.unpriced,
                     "top": top,
                     "rest": {"count": day.rest.0, "tokens": day.rest.1},
-                }))
+                });
+                day.costs.write(&mut value, "cost");
+                if day.partial {
+                    value["cost"] = Value::Null;
+                }
+                Ok(value)
             })
             .collect::<Result<Vec<_>, String>>()?;
         if turn_bars {

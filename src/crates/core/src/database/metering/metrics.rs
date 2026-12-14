@@ -1,6 +1,6 @@
 //! A quota window's metrics: its pace, forecast and budget, from the meter view.
 
-use super::{date_ms, reply_rate, Samples, View};
+use super::{capacity::CapacityInterval, date_ms, reply_rate, Samples, View};
 use crate::database::quota_link::QuotaLink;
 use crate::iso;
 use crate::l10n::tr;
@@ -32,7 +32,9 @@ impl View {
         let remaining = row["usedPercent"]
             .as_f64()
             .map(|v| (100.0 - v).clamp(0.0, 100.0));
+        let link = QuotaLink::of(row);
         let mut rate = None;
+        let mut capacity_interval = None;
         let mut sampling = Value::Null;
         if let (Some((start, end, duration)), Some(rem)) = (cycle, remaining) {
             let interval = if duration >= 86_400.0 {
@@ -54,6 +56,13 @@ impl View {
                 .rposition(|v| v[1].1 - v[0].1 >= 5.0)
                 .map_or(0, |i| i + 1);
             let current = &current[segment..];
+            if complete {
+                capacity_interval = link.as_ref().and_then(|link| {
+                    CapacityInterval::from_readings(row, current, rem, now, |at| {
+                        self.capacity_boundary_is_usable(link, at)
+                    })
+                });
+            }
             if let Some(first) = current.first().copied() {
                 let mut sampled = vec![first];
                 let mut bins = BTreeMap::new();
@@ -137,7 +146,6 @@ impl View {
                 outlook = json!({"kind":"exhausts","basis":basis,"ratePctPerHour":rate,"exhaustsAt":now.checked_add(interval as i64).map(iso),"beforeReset":interval<(reset-now)as f64,"projectedUsedPercent":(100.0-remaining+rate*(reset-now)as f64/3_600_000.0).min(100.0)});
             }
         }
-        let link = QuotaLink::of(row);
         let matches = |source: &str, model: &str| {
             link.as_ref()
                 .is_some_and(|link| link.matches(source, model))
@@ -243,6 +251,14 @@ impl View {
                 }),
             );
         }
-        json!({"burnRatePctPerHour":rate,"tokensPerHour":token_rate,"replyRate":reply,"consumed":consumed,"cost":cost,"sampling":sampling,"outlook":outlook,"budget":budget,"unavailable":unavailable,"observedFrom":observed})
+        let mut metrics = json!({"burnRatePctPerHour":rate,"tokensPerHour":token_rate,"replyRate":reply,"consumed":consumed,"cost":cost,"sampling":sampling,"outlook":outlook,"budget":budget,"unavailable":unavailable,"observedFrom":observed});
+        if let Some(estimate) = link
+            .as_ref()
+            .zip(capacity_interval)
+            .and_then(|(link, interval)| self.capacity_estimate(link, interval))
+        {
+            metrics["capacityEstimate"] = estimate;
+        }
+        metrics
     }
 }

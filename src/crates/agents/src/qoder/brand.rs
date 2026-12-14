@@ -6,12 +6,25 @@
 //! or to answer a question, which says nothing of another program's. Qoder
 //! CN's service agreement sets conditions for commercial use built on it.
 //! No terms of QoderWork's own were found, so it goes by the strictest.
-use crate::brand::hooked::{agents_switch, FILES, FITTINGS, FITTINGS_WITH_TOOLS, STOP_ASK};
-use crate::brand::{Brand, Can::*, Engine, Kind, Means, Sessions, Switch, Way, POSIX};
+use crate::brand::hooked::{agents_switch, FILES};
+use crate::brand::{
+    Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way, POSIX,
+};
 
-/// The command line's hooks: beside the stop hook and the permission hook,
-/// one that waits in the session and hands a message over while it is idle.
-static CLI_HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Idle, Answer, Status]).on(POSIX);
+/// Their stop hook and permission hook, which launch as a command with its
+/// arguments on Windows, so they are there on every system.
+static HOOKS: Way = Way::new(Means::Hooks, &[TurnEnd, Answer, Status]);
+/// The command line's hook that waits in the session and hands a message
+/// over while it is idle. Agent HUD's waiter stands only beside a terminal,
+/// which it does not tell on Windows yet, so there it leaves at once.
+static CLI_IDLE: Way = Way::new(Means::Hooks, &[Idle]).on(POSIX);
+/// Agent HUD's hooks, on every system.
+const FITTINGS: &[Fit] = &[Fit::everywhere(Fitting::Hooks)];
+/// Those, and the HUD tools as an MCP server.
+const FITTINGS_WITH_TOOLS: &[Fit] = &[
+    Fit::everywhere(Fitting::Hooks),
+    Fit::everywhere(Fitting::Tools),
+];
 
 pub static AGENTS: Switch = agents_switch!(
     "qoder.agents",
@@ -36,7 +49,7 @@ pub static BRAND: Brand = Brand {
             id: "qoder",
             name: "Qoder",
             found: &super::QODER_DISCOVERY,
-            ways: &[&STOP_ASK, &FILES],
+            ways: &[&HOOKS, &FILES],
             fittings: FITTINGS_WITH_TOOLS,
         },
         Engine {
@@ -44,7 +57,7 @@ pub static BRAND: Brand = Brand {
             id: "qoder",
             name: "Qoder CLI",
             found: &super::QODER_DISCOVERY,
-            ways: &[&CLI_HOOKS, &FILES],
+            ways: &[&HOOKS, &CLI_IDLE, &FILES],
             fittings: FITTINGS_WITH_TOOLS,
         },
     ],
@@ -61,7 +74,7 @@ pub static BRAND_CN: Brand = Brand {
             id: "qoder-cn",
             name: "Qoder CN",
             found: &super::QODER_CN_DISCOVERY,
-            ways: &[&STOP_ASK, &FILES],
+            ways: &[&HOOKS, &FILES],
             fittings: FITTINGS,
         },
         Engine {
@@ -69,7 +82,7 @@ pub static BRAND_CN: Brand = Brand {
             id: "qoder-cn",
             name: "Qoder CN CLI",
             found: &super::QODER_CN_DISCOVERY,
-            ways: &[&CLI_HOOKS, &FILES],
+            ways: &[&HOOKS, &CLI_IDLE, &FILES],
             fittings: FITTINGS,
         },
     ],
@@ -85,7 +98,7 @@ pub static BRAND_WORK: Brand = Brand {
         id: "qoder-work",
         name: "QoderWork",
         found: &super::QODER_WORK_DISCOVERY,
-        ways: &[&STOP_ASK, &FILES],
+        ways: &[&HOOKS, &FILES],
         fittings: FITTINGS,
     }],
     sessions: Sessions::Apart,

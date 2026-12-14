@@ -326,6 +326,32 @@ mod tests {
         assert!(requests.views(24 * 3_600_000).is_empty());
     }
 
+    /// A card that shows what comes of its answer stays, and is answered
+    /// once; it leaves when its adapter has shown all of it.
+    #[test]
+    fn a_card_that_stays_is_answered_once_and_shows_what_comes_of_it() {
+        let requests = Requests::default();
+        let card = json!({"source":"claude","sessionId":"s","kind":"question","stays":true,
+            "archive":{"sessions":[{"source":"codex","id":"a"}]}});
+        let ticket = requests.register_native("a".into(), card, 0).unwrap();
+        assert_eq!(requests.waiting_at("claude", "s"), Some(0));
+        let yes = json!({"kind":"archive","sessions":[{"source":"codex","id":"a"}]});
+        requests.answer("a", &yes, 1).unwrap();
+        assert_eq!(ticket.response.try_recv(), Ok(Some(yes.clone())));
+        assert_eq!(requests.views(1)[0]["answered"], true);
+        assert_eq!(requests.waiting_at("claude", "s"), None, "nobody is asked");
+        assert!(requests.answer("a", &yes, 2).is_err());
+        assert!(requests.answer("a", &json!({"kind":"leave"}), 2).is_err());
+        requests.settle_native("a");
+        assert!(requests.views(3).is_empty());
+        // One that is left goes at once.
+        let card = json!({"source":"claude","kind":"question","stays":true});
+        let ticket = requests.register_native("b".into(), card, 4).unwrap();
+        requests.answer("b", &json!({"kind":"leave"}), 5).unwrap();
+        assert_eq!(ticket.response.try_recv(), Ok(None));
+        assert!(requests.views(5).is_empty());
+    }
+
     /// A held card waits the time the person set, which a change re-times,
     /// and is then taken away with no answer and never shown again.
     #[test]

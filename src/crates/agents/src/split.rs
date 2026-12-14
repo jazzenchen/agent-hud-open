@@ -115,6 +115,21 @@ pub fn split_off(id: &str) -> Option<&'static Client> {
         .find(|client| client.id == id)
 }
 
+/// The name people know a client by, by its id: an agent's own where the id
+/// is that.
+pub fn name_of(id: &str) -> Option<&'static str> {
+    split_off(id)
+        .map(|client| client.name)
+        .or_else(|| crate::by_id(id).map(|agent| agent.name))
+}
+
+/// The command that opens a session of `client` again, where its sessions
+/// are opened by one and it was tried: what still works once the session is
+/// archived in Agent HUD alone.
+pub fn reopened_by(client: &str) -> Option<&'static str> {
+    (client == crate::claude::AGENT.id).then_some("claude --resume")
+}
+
 /// The agent whose data a client shares: itself for an agent's own id.
 pub fn agent_of(id: &str) -> Option<&'static str> {
     split_off(id)

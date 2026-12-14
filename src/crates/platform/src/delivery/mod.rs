@@ -17,6 +17,7 @@ pub fn codex_pinned() -> Option<agent_hud_agents::brand::Kind> {
     crate::brand::chosen(&agent_hud_agents::codex::brand::BRAND).kind()
 }
 mod deepseek;
+mod driver;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
@@ -26,6 +27,7 @@ pub mod kap;
 pub mod models;
 pub mod process;
 mod provider;
+mod qwen;
 mod reach;
 mod sending;
 pub mod slash;
@@ -35,6 +37,7 @@ pub use crate::brand::phone_continues as brand_phone_continues;
 mod service;
 mod setup;
 mod starts;
+mod steer;
 mod take_back;
 mod targets;
 pub mod undelivered;
@@ -67,6 +70,9 @@ pub use codex::{
     NativeCodexTransport, QueueRoute,
 };
 pub use deepseek::DeepSeekChannel;
+pub use driver::{
+    Along, Came, Cannot, Hold, Holder, SessionDrivers, SessionRef, Takeover, WayIn, Why as NotNow,
+};
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
@@ -80,7 +86,6 @@ pub use starts::{
     PermissionLevel, SessionStarts, StartApp, StartConfig, StartOffer, StartReceipt, StartRequest,
     Unstarted, BYPASS_UNCONSENTED,
 };
-pub use starts::{Hold, Holder, Takeover};
 use std::{
     collections::HashMap,
     path::PathBuf,

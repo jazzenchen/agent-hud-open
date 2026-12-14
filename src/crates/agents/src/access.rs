@@ -117,7 +117,10 @@ static CLOSED: [Closed; 6] = [
         about: Some("https://github.com/jazzenchen/agent-hud-open/issues/214"),
         checked: "2026-12-01",
     },
-    // Google's support says never to call its language server.
+    // Google's support says never to call its language server. Archiving a
+    // conversation is none of these uses: its app documents a service there
+    // for "scripts, plugins, and automations", and the person, who reads
+    // which way it goes, chooses it with each click (owner, 2026-12-13).
     Closed {
         agent: crate::antigravity::AGENT.id,
         uses: &[Use::LocalService],

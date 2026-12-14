@@ -1,6 +1,9 @@
 //! The Claude desktop app's session index: archived sessions, tabs, Project workers, answer boxes.
 use super::answer_box::ClaudeAnswerBox;
+use super::desktop_worktrees::Worktrees;
+use super::read_file::{read, ReadFiles};
 use super::transcript::uuid;
+use crate::sessions::{Above, Entry, Link, Named, OwnList, There};
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
@@ -10,26 +13,23 @@ use std::{
 
 #[derive(Clone, Default)]
 pub struct ClaudeDesktopIndex {
-    pub archived: HashSet<String>,
+    /// What the app says of each session it has a tab of: open in a tab or
+    /// archived, and the session it was started from within the app (its
+    /// `spawnedFrom`) or opened beside (the same with `btw`). One it started
+    /// is a session its owner talks to like any other, not a sub-agent.
+    pub list: OwnList,
     pub targets: HashMap<String, Value>,
     /// Active Code Project child workers keyed by the CLI session UUID. An
     /// Unknown value deliberately blocks falling back to the Local tab.
     pub project_workers: HashMap<String, ClaudeDesktopProjectWorker>,
-    /// The session that started each session from within the app (the app's
-    /// `spawnedFrom`), both by their Claude Code session ids. A session it
-    /// started is one its owner talks to like any other, not a sub-agent.
-    pub started_by: HashMap<String, String>,
-    /// The session each side chat was opened beside (the app's `spawnedFrom`
-    /// with `btw`), both by their Claude Code session ids: its owner's own
-    /// aside to that session, shown with it.
-    pub side_chats: HashMap<String, String>,
     /// The next-step box the app drew itself under a session's answer, by
     /// the Claude Code session id: its words are kept nowhere else.
     pub answer_boxes: HashMap<String, ClaudeAnswerBox>,
-    /// Each metadata file as last read, by its modification time and size, so
-    /// a pass re-reads only the files that changed (agent-hud-native-open
-    /// ClaudeDesktopSessions keeps the same cache).
-    files: HashMap<PathBuf, DesktopFile>,
+    /// Each metadata file as last read, so a pass re-reads only the files that
+    /// changed (agent-hud-native-open ClaudeDesktopSessions keeps the same
+    /// cache): the tab it records, None for a file that is no such record.
+    files: ReadFiles<Option<DesktopTab>>,
+    worktrees: Worktrees,
     /// The app's data folders the host's platform names, read along with
     /// Application Support under each provider home.
     bases: Vec<PathBuf>,
@@ -41,25 +41,27 @@ pub enum ClaudeDesktopProjectWorker {
     Unknown,
 }
 
-#[derive(Clone)]
-struct DesktopFile {
-    stamp: (Option<std::time::SystemTime>, u64),
-    /// The tab's kind, its own id, the Claude Code session it holds and
-    /// whether it is archived; None for a file that is not such a record.
-    tab: Option<DesktopTab>,
-}
-
+/// The tab's kind, its own id, the Claude Code session it holds and whether
+/// it is archived.
 #[derive(Clone)]
 struct DesktopTab {
     kind: &'static str,
     stem: String,
     cli_id: String,
     archived: bool,
+    archived_at: Option<i64>,
     project_worker: Option<ClaudeDesktopProjectWorker>,
     /// The tab that started this one, by that tab's own id.
     started_by: Option<String>,
     /// The tab this one is a side chat of, by that tab's own id.
     beside: Option<String>,
+    /// It names a worktree of its own.
+    worktree: bool,
+    /// It works in the checkout of the tab that started it, which keeps it.
+    shares: bool,
+    /// The app archives it along with the tab it was started from, once it
+    /// has finished or where both share a worktree.
+    goes_along: bool,
     /// The next-step box the app drew under its latest answer.
     answer_box: Option<ClaudeAnswerBox>,
 }
@@ -96,6 +98,7 @@ impl ClaudeDesktopIndex {
                 bases.push(base.clone());
             }
         }
+        self.worktrees.refresh(&bases);
         let mut files = HashMap::new();
         for base in bases {
             for (folder, kind) in [
@@ -110,35 +113,28 @@ impl ClaudeDesktopIndex {
                     {
                         continue;
                     }
-                    let stamp = (meta.modified().ok(), meta.len());
-                    let file = match self.files.get(&path).filter(|file| file.stamp == stamp) {
-                        Some(file) => file.clone(),
-                        None => DesktopFile {
-                            stamp,
-                            tab: desktop_tab(&path, kind),
-                        },
-                    };
-                    files.insert(path, file);
+                    let kept = self.files.remove(&path);
+                    let tab = |bytes: &[u8]| desktop_tab(&path, kind, bytes);
+                    if let Some(file) = read(&path, &meta, kept, tab) {
+                        files.insert(path, file);
+                    }
                 }
             }
         }
         self.files = files;
-        let mut tabs: HashMap<&str, (usize, usize)> = HashMap::new();
+        let mut open: HashSet<&str> = HashSet::new();
         let mut targets: HashMap<String, Value> = HashMap::new();
         let mut ambiguous: HashSet<String> = HashSet::new();
         let mut project_workers: HashMap<String, ClaudeDesktopProjectWorker> = HashMap::new();
         let mut ambiguous_project_workers = HashSet::new();
         let mut paths = self.files.keys().collect::<Vec<_>>();
         paths.sort();
-        for path in paths {
-            let Some(tab) = &self.files[path].tab else {
+        for path in &paths {
+            let Some(tab) = &self.files[*path].says else {
                 continue;
             };
-            let counts = tabs.entry(&tab.cli_id).or_insert((0, 0));
-            counts.0 += 1;
-            if tab.archived {
-                counts.1 += 1;
-            } else {
+            if !tab.archived {
+                open.insert(&tab.cli_id);
                 let target = json!({"kind": tab.kind, "id": tab.stem});
                 if targets
                     .get(&tab.cli_id)
@@ -168,34 +164,60 @@ impl ClaudeDesktopIndex {
         let sessions: HashMap<&str, &str> = self
             .files
             .values()
-            .filter_map(|file| file.tab.as_ref())
+            .filter_map(|file| file.says.as_ref())
             .map(|tab| (tab.stem.as_str(), tab.cli_id.as_str()))
             .collect();
-        let started_by: HashMap<String, String> = self
-            .files
-            .values()
-            .filter_map(|file| file.tab.as_ref())
-            .filter(|tab| !tab.archived && !ambiguous.contains(&tab.cli_id))
-            .filter_map(|tab| {
-                let starter = sessions.get(tab.started_by.as_deref()?)?;
-                (*starter != tab.cli_id).then(|| (tab.cli_id.clone(), (*starter).to_owned()))
-            })
-            .collect();
-        let side_chats: HashMap<String, String> = self
-            .files
-            .values()
-            .filter_map(|file| file.tab.as_ref())
-            .filter(|tab| !tab.archived && !ambiguous.contains(&tab.cli_id))
-            .filter_map(|tab| {
-                let beside = sessions.get(tab.beside.as_deref()?)?;
-                (*beside != tab.cli_id).then(|| (tab.cli_id.clone(), (*beside).to_owned()))
-            })
-            .collect();
+        let mut named: HashMap<String, Named> = HashMap::new();
+        for tab in paths
+            .iter()
+            .filter_map(|path| self.files[*path].says.as_ref())
+        {
+            // One open in a tab is listed, whatever its archived tabs say.
+            if tab.archived && open.contains(tab.cli_id.as_str()) {
+                continue;
+            }
+            let link = match &tab.beside {
+                Some(beside) => Some((beside, Link::SideChat)),
+                None => tab.started_by.as_ref().map(|by| (by, Link::Started)),
+            };
+            let above = link
+                .filter(|_| !ambiguous.contains(&tab.cli_id))
+                .and_then(|(stem, link)| Some((*sessions.get(stem.as_str())?, link)))
+                .filter(|(id, _)| *id != tab.cli_id)
+                .map(|(id, link)| Above {
+                    source: super::AGENT.id.to_owned(),
+                    id: id.to_owned(),
+                    link,
+                });
+            let there = match tab.archived {
+                true => There::Archived(tab.archived_at),
+                false => There::Listed,
+            };
+            // One open in several tabs has no one entry to ask the app about.
+            let entry =
+                (tab.kind == "claude-desktop" && !ambiguous.contains(&tab.cli_id)).then(|| Entry {
+                    id: tab.stem.clone(),
+                    worktree: !tab.shares && (tab.worktree || self.worktrees.has(&tab.stem)),
+                    goes_along: tab.goes_along,
+                });
+            let known = named.entry(tab.cli_id.clone()).or_insert(Named {
+                there,
+                above: None,
+                entry: entry.clone(),
+            });
+            // Archived from several tabs: since the latest.
+            if let (There::Archived(at), There::Archived(other)) = (&mut known.there, there) {
+                if other > *at {
+                    (*at, known.entry) = (other, entry);
+                }
+            }
+            known.above = known.above.take().or(above);
+        }
         // A session open in two tabs has no one box.
         let answer_boxes: HashMap<String, ClaudeAnswerBox> = self
             .files
             .values()
-            .filter_map(|file| file.tab.as_ref())
+            .filter_map(|file| file.says.as_ref())
             .filter(|tab| !tab.archived && !ambiguous.contains(&tab.cli_id))
             .filter_map(|tab| Some((tab.cli_id.clone(), tab.answer_box.clone()?)))
             .collect();
@@ -207,22 +229,13 @@ impl ClaudeDesktopIndex {
         for id in ambiguous_project_workers {
             project_workers.insert(id, ClaudeDesktopProjectWorker::Unknown);
         }
-        let archived = tabs
-            .into_iter()
-            .filter(|(_, (all, arch))| *all > 0 && all == arch)
-            .map(|(id, _)| id.to_owned())
-            .collect::<HashSet<_>>();
-        let changed = archived != self.archived
+        let changed = named != self.list.named
             || targets != self.targets
             || project_workers != self.project_workers
-            || started_by != self.started_by
-            || side_chats != self.side_chats
             || answer_boxes != self.answer_boxes;
-        self.archived = archived;
+        self.list.named = named;
         self.targets = targets;
         self.project_workers = project_workers;
-        self.started_by = started_by;
-        self.side_chats = side_chats;
         self.answer_boxes = answer_boxes;
         changed
     }
@@ -264,9 +277,9 @@ fn desktop_metadata_files(root: &Path) -> Vec<PathBuf> {
 }
 
 /// The tab a metadata file records: only its ids, archive flag and box are read.
-fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
+fn desktop_tab(path: &Path, kind: &'static str, bytes: &[u8]) -> Option<DesktopTab> {
     let stem = path.file_stem()?.to_str()?.to_owned();
-    let value = serde_json::from_slice::<Value>(&fs::read(path).ok()?).ok()?;
+    let value = serde_json::from_slice::<Value>(bytes).ok()?;
     if value["sessionId"].as_str() != Some(stem.as_str()) {
         return None;
     }
@@ -290,6 +303,7 @@ fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
         stem,
         cli_id,
         archived: value["isArchived"] == true,
+        archived_at: value["archiveSetAtMs"].as_i64(),
         project_worker,
         // A side chat or a fork is its owner's own branch of a session, not
         // one that session started.
@@ -304,6 +318,14 @@ fn desktop_tab(path: &Path, kind: &'static str) -> Option<DesktopTab> {
             .flatten()
             .filter(|id| id.strip_prefix("local_").is_some_and(uuid))
             .map(str::to_owned),
+        worktree: value["worktreePath"].is_string()
+            || value["folderWorktrees"]
+                .as_array()
+                .is_some_and(|extra| !extra.is_empty()),
+        shares: value["spawnedFrom"]["sharedCheckout"] == true,
+        goes_along: value["spawnedFrom"]["sideSession"] == true
+            && value["lineageDetached"] != true
+            && value["isStarred"] != true,
         answer_box: (kind == "claude-desktop")
             .then(|| ClaudeAnswerBox::read(&value["answerBox"]))
             .flatten(),

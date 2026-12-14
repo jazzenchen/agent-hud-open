@@ -100,6 +100,7 @@ impl Messaging {
                 stuck,
             }),
             again: true,
+            stopped: false,
             message: row.message,
         };
         self.fly_out(pending.message.call.as_deref(), &pending);

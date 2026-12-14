@@ -116,7 +116,9 @@ impl crate::AgentHudCore {
         let regions = pricing::PriceRegions::new(&accounts.services, &accounts.billing);
         if regions != self.price_regions {
             // Costs already shown were priced on the old platforms.
-            self.price_regions = regions;
+            pricing::set_regions(&regions);
+            let before = std::mem::replace(&mut self.price_regions, regions);
+            self.reprice_moved(&before);
             self.meters.view = None;
             self.statistics.revision = self.statistics.revision.wrapping_add(1);
         }
@@ -124,7 +126,7 @@ impl crate::AgentHudCore {
             // Calls through a relay are priced on its new list: what was left
             // unpriced is priced again, and the rates and statistics follow.
             for head in self.logs.values_mut() {
-                if head.unpriced_tokens.unwrap_or(0) > 0 {
+                if head.costs.is_some_and(|costs| costs.unpriced_tokens > 0) {
                     head.list_cost_priced = false;
                 }
             }

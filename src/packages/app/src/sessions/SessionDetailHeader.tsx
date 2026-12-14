@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import { Struck } from "@agent-hud/ui/components/moving-row";
+import type { Motion } from "@agent-hud/ui/lib/leaving";
 import { HUDArtwork as HUDLogo } from "@agent-hud/hud/HUDArtwork";
 import type { Session, SessionDetail } from "@agent-hud/protocol";
 import { sessionWhere } from "../lib/sessions";
@@ -70,6 +73,8 @@ export function DetailHeader({
   reveal,
   revealDisabled,
   revealLabel,
+  putAway,
+  motion,
 }: {
   session: Session;
   detail: SessionDetail | null;
@@ -79,6 +84,11 @@ export function DetailHeader({
   reveal: (() => void) | null;
   revealDisabled?: boolean;
   revealLabel: string;
+  /** Archives the session, or restores it (`SessionPutAway`); none for one
+   * Agent HUD cannot archive. */
+  putAway?: ReactNode;
+  /** How far its archiving is, while it is awaited. */
+  motion?: Motion;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -112,8 +122,11 @@ export function DetailHeader({
             minWidth: 0,
           }}
         >
-          {session.title || t("Untitled session")}
+          <Struck motion={motion} ink={theme.secondary} lines>
+            {session.title || t("Untitled session")}
+          </Struck>
         </h2>
+        {putAway}
         {(reveal || revealDisabled) && (
           <button
             type="button"

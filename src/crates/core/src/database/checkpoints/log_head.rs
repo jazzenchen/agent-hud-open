@@ -1,5 +1,6 @@
 //! A log's persisted presentation head: what the session list shows of it without reading the log.
 use crate::{database::metering, LiveLog, Log, TimelineBucket, Usage};
+use agent_hud_agents::sessions::There;
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -63,28 +64,34 @@ pub(crate) struct LogHead {
     /// Missing source files retain their counted usage, but leave the session list.
     #[serde(default)]
     pub gone: bool,
+    /// What the log itself says of whether its client still lists it
+    /// (`Log::there`); the client's own list may say more (`directory`).
     #[serde(default)]
     pub archived: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deleted: bool,
     #[serde(default)]
     pub meter_target_at: Option<i64>,
     #[serde(default)]
     pub buckets: BTreeMap<i64, TimelineBucket>,
-    /// What the log's calls would cost at API list prices, in pico US dollars
+    /// What the log's calls would cost at API list prices
     /// (`metering::list_cost`); None when unknown or not yet priced.
     #[serde(default)]
-    pub list_cost: Option<i128>,
-    /// Whether `list_cost` was worked out since the log's calls last changed;
+    pub costs: Option<metering::ListCost>,
+    /// Whether `costs` was worked out since the log's calls last changed;
     /// heads from before it existed are priced a few at a time.
     #[serde(default)]
     pub list_cost_priced: bool,
-    /// What the calls with a list price cost, in pico US dollars; None when
-    /// none has one.
-    #[serde(default)]
-    pub priced_cost: Option<i128>,
-    /// The tokens of the calls with no list price; None until worked out,
-    /// so heads priced before it existed are priced again.
-    #[serde(default)]
-    pub unpriced_tokens: Option<u64>,
+    /// How heads kept their cost before `costs` did, in pico US dollars, with
+    /// yuan among the unpriced: read once (`take_old_costs`).
+    #[serde(default, rename = "list_cost", skip_serializing)]
+    old_list_cost: Option<i128>,
+    #[serde(default, rename = "priced_cost", skip_serializing)]
+    old_priced_cost: Option<i128>,
+    #[serde(default, rename = "unpriced_tokens", skip_serializing)]
+    old_unpriced_tokens: Option<u64>,
     /// A DeepSeek log's cost at the account's own prices, in pico units of
     /// US dollars and of yuan (`metering::account_cost`).
     #[serde(default)]
@@ -126,12 +133,15 @@ impl LogHead {
             decoded_complete: log.decoded_complete,
             gone: false,
             archived: log.archived,
+            archived_at: log.archived_at,
+            deleted: log.deleted,
             meter_target_at: log.meter_target_at,
             buckets: log.buckets.clone(),
-            list_cost: None,
+            costs: None,
             list_cost_priced: false,
-            priced_cost: None,
-            unpriced_tokens: None,
+            old_list_cost: None,
+            old_priced_cost: None,
+            old_unpriced_tokens: None,
             account_cost: None,
             old_turns: Vec::new(),
             updated_at: None,
@@ -139,6 +149,10 @@ impl LogHead {
         };
         head.prepare();
         head
+    }
+
+    pub fn there(&self) -> There {
+        There::kept(self.archived, self.archived_at, self.deleted)
     }
 
     pub fn decode(payload: &str) -> Result<Self, serde_json::Error> {
@@ -155,8 +169,34 @@ impl LogHead {
             }
         }
         head.live = head.live.head();
+        head.take_old_costs();
         head.prepare();
         Ok(head)
+    }
+
+    /// Shows what an earlier version worked out until the log is priced
+    /// again, which only one with unpriced calls needs: some may be in yuan.
+    fn take_old_costs(&mut self) {
+        let unpriced_tokens = self.old_unpriced_tokens.take();
+        let whole = self.old_list_cost.take();
+        let part = self.old_priced_cost.take();
+        if self.costs.is_some() || !self.list_cost_priced {
+            return;
+        }
+        let priced = match unpriced_tokens {
+            Some(_) => part,
+            None => whole,
+        };
+        self.list_cost_priced = unpriced_tokens == Some(0);
+        let unpriced_tokens = unpriced_tokens.unwrap_or(0);
+        if priced.is_none() && unpriced_tokens == 0 {
+            return;
+        }
+        let tokens = self.usage.total().saturating_sub(unpriced_tokens);
+        self.costs = Some(metering::ListCost {
+            priced: [priced.map(|pico| metering::Priced { pico, tokens }), None],
+            unpriced_tokens,
+        });
     }
 
     fn prepare(&mut self) {
@@ -170,9 +210,7 @@ impl LogHead {
         self.cwd.hash(&mut hash);
         self.activity_at(None).hash(&mut hash);
         self.usage.total().hash(&mut hash);
-        self.list_cost.hash(&mut hash);
-        self.priced_cost.hash(&mut hash);
-        self.unpriced_tokens.hash(&mut hash);
+        self.costs.hash(&mut hash);
         self.account_cost.hash(&mut hash);
         (self.prompted.at, self.prompted.desktop_at).hash(&mut hash);
         serde_json::to_vec(&self.live).unwrap().hash(&mut hash);
@@ -201,20 +239,9 @@ impl LogHead {
 
     /// Records the log's list cost (`metering::list_cost`).
     pub(crate) fn set_list_cost(&mut self, cost: Option<metering::ListCost>) {
-        self.list_cost = cost.and_then(|cost| cost.complete());
-        self.priced_cost = cost.and_then(|cost| cost.priced);
-        self.unpriced_tokens = Some(cost.map_or(0, |cost| cost.unpriced_tokens));
+        self.costs = cost;
         self.list_cost_priced = true;
         self.prepare();
-    }
-
-    /// The log's list cost as it was recorded (`set_list_cost`).
-    pub(crate) fn list_costs(&self) -> Option<metering::ListCost> {
-        let unpriced_tokens = self.unpriced_tokens.unwrap_or(0);
-        (self.priced_cost.is_some() || unpriced_tokens > 0).then_some(metering::ListCost {
-            priced: self.priced_cost,
-            unpriced_tokens,
-        })
     }
 
     /// Works out the log's list cost and, for DeepSeek, its cost at the
@@ -236,18 +263,17 @@ impl LogHead {
         self.account_cost?[index].map(|pico| pico as f64 / 1e12)
     }
 
-    /// The list cost in US dollars, as sessions show it.
-    pub fn list_cost_usd(&self) -> Option<f64> {
-        self.list_cost.map(|pico| pico as f64 / 1e12)
-    }
-
     pub fn session(&self, now: i64, subagents_at: Option<i64>) -> Value {
         let updated = self
             .activity_at(subagents_at)
             .and_then(DateTime::<Utc>::from_timestamp_millis)
             .map(|at| at.to_rfc3339())
             .unwrap_or_else(|| self.updated.clone());
-        let mut session = json!({"id":self.id,"title":self.title,"source":self.source,"model":self.model,"vendorName":crate::naming::model_names::vendor_name(&self.source),"modelName":(!self.model.is_empty()).then(||crate::naming::model_names::consumer_name(&format!("{}-model:{}",self.source,self.model))),"cwd":self.cwd,"updatedAt":updated,"state":self.live.session_state(now,&self.source,subagents_at),"tokens":self.usage.total(),"cost":self.list_cost_usd(),"contextPercent":null,"logPath":self.origin_path.as_ref().unwrap_or(&self.path),"parentId":self.live.parent_id});
+        let mut session = json!({"id":self.id,"title":self.title,"source":self.source,"model":self.model,"vendorName":crate::naming::model_names::vendor_name(&self.source),"modelName":(!self.model.is_empty()).then(||crate::naming::model_names::consumer_name(&format!("{}-model:{}",self.source,self.model))),"cwd":self.cwd,"updatedAt":updated,"state":self.live.session_state(now,&self.source,subagents_at),"tokens":self.usage.total(),"cost":null,"contextPercent":null,"logPath":self.origin_path.as_ref().unwrap_or(&self.path),"parentId":self.live.parent_id});
+        if let Some((currency, pico)) = self.costs.and_then(|costs| costs.complete()) {
+            session["cost"] = json!(pico as f64 / 1e12);
+            metering::write_currency(&mut session, Some(currency));
+        }
         session["project"] = json!(crate::projects::project_id(self.cwd.as_deref()));
         // Beside the live facts, which a client's display can leave out.
         if self.prompted.at.is_some() {

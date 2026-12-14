@@ -89,8 +89,12 @@ impl LocalClients {
     }
     /// Notes that `surface` sent the prompt `receipt` is for, when it is on
     /// its way into the session as a prompt of its own (a steer joins the
-    /// running turn).
+    /// running turn, also one its client still has: taken, for a turn it
+    /// names).
     pub fn delivered(&self, receipt: &Receipt, surface: &Surface, at_ms: i64) {
+        if receipt.state == DeliveryState::Taken && receipt.turn_id.is_some() {
+            return;
+        }
         if matches!(
             receipt.state,
             DeliveryState::Waiting

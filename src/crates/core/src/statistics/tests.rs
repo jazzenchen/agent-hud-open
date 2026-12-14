@@ -51,7 +51,8 @@ fn a_clients_cache_reads_share_its_price_and_re_caching_costs_at_list() {
         recached_from: to - 30 * DAY,
         kept: Default::default(),
     };
-    let (share, recached) = spending(&query, &data)["claude"];
+    let spent = spending(&query, &data, &Default::default())["claude"];
+    let (share, recached) = (spent.read_share, spent.recached.map(|(_, pico)| pico));
     let price = |tokens: pricing::PriceTokens| {
         pricing::cost_at(
             "claude",
@@ -87,7 +88,8 @@ fn a_clients_cache_reads_share_its_price_and_re_caching_costs_at_list() {
             rows: Vec::new(),
             recached: Vec::new(),
             ..data
-        }
+        },
+        &Default::default()
     )
     .contains_key("claude"));
 }

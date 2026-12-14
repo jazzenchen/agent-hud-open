@@ -144,7 +144,7 @@ fn record(v: &Value) -> Option<Record> {
         at,
         usage,
         parent: None,
-        archived: None,
+        there: None,
         updated: None,
         duration_ms: None,
     })
@@ -203,7 +203,7 @@ mod tests {
         );
         assert_eq!((record.usage.input, record.usage.read), (100, 600));
         assert_eq!(record.cwd.as_deref(), Some("/p"));
-        assert!(record.archived.is_none());
+        assert!(record.there.is_none());
         assert!(page.cursor.is_none());
         let watermark = page.watermark.unwrap();
         assert_eq!(watermark["after"], first.len());

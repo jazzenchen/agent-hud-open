@@ -156,6 +156,62 @@ fn a_read_hands_the_store_its_turn_items_and_end_once() {
     assert_eq!(store.positions().unwrap().get(&path), Some(&length));
 }
 
+/// A message Agent HUD's plugin steered into the turn, as Claude Code
+/// 2.1.346 logs it: no user line, but a queued command in the plugin's name
+/// among the records of its queue, written once the tool call under way ended
+/// with the time it was handed over. It is the user's words in that turn,
+/// once, and begins none.
+#[test]
+fn a_message_steered_into_a_claude_turn_is_the_users_words_in_it_once() {
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path().join(".claude/projects/p");
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join(format!("{ID}.jsonl"));
+    let t = Utc::now().timestamp_millis() - 600_000;
+    let words = "also run the tests";
+    let queue = |at: i64, operation: &str| json!({"type":"queue-operation","operation":operation,"timestamp":iso(at),"sessionId":ID,"content":words});
+    let mut removed = queue(t + 9_100, "remove");
+    removed["reason"] = json!("absorbed_mid_turn");
+    write(
+        &path,
+        &[
+            prompt(t, "prompt-1", "Fix the build"),
+            said(
+                t + 1_000,
+                json!([{"type":"tool_use","id":"tu1","name":"Bash","input":{}}]),
+                Some("tool_use"),
+            ),
+            queue(t + 2_000, "enqueue"),
+            result(t + 9_000, "tu1"),
+            json!({"type":"attachment","isSidechain":false,"sessionId":ID,"timestamp":iso(t + 2_000),"uuid":"q1","renderedRole":"system",
+                "attachment":{"type":"queued_command","prompt":words,"source_uuid":"c1","delivery_id":"d1","commandMode":"prompt",
+                    "origin":{"kind":"plugin","name":"agent-hud","asUser":true},"timestamp":iso(t + 2_000),"sentAs":"system"},
+                "rendered":[{"content":format!("<system-reminder>\nThe user sent a new message while you were working:\n{words}\n</system-reminder>")}]}),
+            removed,
+        ],
+        false,
+    );
+    let store = Arc::new(Store::default());
+    let mut core = fixture(home.path());
+    core.set_conversation_sink(Some(store.clone()));
+    core.request("snapshot", json!({})).unwrap();
+    let facts = store.take();
+    let turn = Some("prompt-1".to_owned());
+    assert_eq!(
+        texts(&facts),
+        vec![
+            (Role::Assistant, Kind::Tool, "Bash".into(), turn.clone()),
+            (Role::User, Kind::Text, words.into(), turn),
+        ]
+    );
+    let began = facts
+        .iter()
+        .filter(|fact| matches!(fact, Fact::TurnStarted { .. }))
+        .count();
+    assert_eq!(began, 1, "{facts:#?}");
+    assert!(!facts.iter().any(|f| matches!(f, Fact::TurnEnded { .. })));
+}
+
 #[test]
 fn a_store_that_never_saw_a_log_gets_its_last_turns() {
     let home = tempfile::tempdir().unwrap();
@@ -559,4 +615,32 @@ fn a_store_that_never_saw_a_compressed_harness_log_gets_its_turns() {
     // Filled once: the next pass reads nothing again.
     core.request("snapshot", json!({})).unwrap();
     assert!(texts(&store.take()).is_empty());
+}
+
+/// Once the launch's logs are read, a new session reaches the store in the
+/// pass that reads it, though another log still waits.
+#[test]
+fn a_new_session_reaches_the_store_while_another_log_waits() {
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path().join(".claude/projects/p");
+    std::fs::create_dir_all(&root).unwrap();
+    let store = Arc::new(Store::default());
+    let mut core = fixture(home.path());
+    core.set_conversation_sink(Some(store.clone()));
+    core.request("snapshot", json!({})).unwrap();
+    let at = Utc::now().timestamp_millis() - 60_000;
+    for n in [1, 2] {
+        let id = format!("{n}1111111-2222-3333-4444-555555555555");
+        let prompt = json!({"type":"user","sessionId":id,"timestamp":iso(at),"uuid":"u","promptId":"p","message":{"role":"user","content":"hi"}});
+        std::fs::write(root.join(format!("{id}.jsonl")), format!("{prompt}\n")).unwrap();
+    }
+    // Room for one of the two in this pass.
+    core.reads.budget = Some(1);
+    core.file_changes(None);
+    core.request("snapshot", json!({})).unwrap();
+    assert_eq!(core.waiting_reads(), 1);
+    assert_eq!(store.positions().unwrap().len(), 1, "the one that was read");
+    core.request("snapshot", json!({})).unwrap();
+    assert_eq!(core.waiting_reads(), 0);
+    assert_eq!(store.positions().unwrap().len(), 2);
 }

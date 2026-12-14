@@ -218,7 +218,9 @@ impl Messaging {
         let mut extras = self.live_extras(host);
         // One the recent list leaves out that the app's index knows (Open #232).
         if find_in_any(host.snapshot, &extras, client, session_id).is_none() {
-            extras.extend(self.indexed_session(host, Some(client), session_id));
+            let indexed = self.indexed_session(host, Some(client), session_id);
+            // An archived one is none the HUD offers.
+            extras.extend(indexed.filter(|session| session["archived"] != true));
         }
         self.sync_targets(host, &extras);
         let Some(session) = find_in_any(host.snapshot, &extras, client, session_id) else {

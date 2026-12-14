@@ -29,7 +29,7 @@ export const hostSchema = (
   },
 });
 /** The agent session that called, as its client names it and never as an argument the
- * agent writes: Codex and Antigravity in each call's `_meta`, Claude Code in the
+ * agent writes: Codex, Antigravity and OpenCode 2 (from 2.1) in each call's `_meta`, Claude Code in the
  * environment it starts this relay with. DeepSeek Harness names neither: it runs one
  * relay per host for all its sessions. For a call no client names, the relay says which
  * process started it (`parent`), and the app finds the session from what Agent HUD's
@@ -100,6 +100,9 @@ export const caller = (meta: Record<string, unknown> | undefined) => {
   const cascade = meta?.["antigravity.google/conversation_id"];
   if (typeof cascade === "string" && cascade)
     return { client: "antigravity", sessionId: cascade, turnId: null };
+  const opencode = meta?.["ai.opencode/sessionID"];
+  if (typeof opencode === "string" && opencode)
+    return { client: "opencode", sessionId: opencode, turnId: null };
   const session = claudeSession();
   if (session) return { client: "claude", sessionId: session, turnId: null };
   const genericCodex = firstString(meta, ["threadId", "thread_id"]);

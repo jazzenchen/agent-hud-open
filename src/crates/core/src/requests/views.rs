@@ -53,7 +53,11 @@ impl Requests {
             .iter()
             .filter(|item| match &item.content {
                 Content::Hook(request) => request.source == source && request.session_id == session,
-                Content::Native(view) => view["source"] == source && view["sessionId"] == session,
+                Content::Native(view) => {
+                    view["source"] == source
+                        && view["sessionId"] == session
+                        && view["answered"] != true
+                }
             })
             .map(|item| item.created_ms)
             .min()

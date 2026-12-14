@@ -32,6 +32,7 @@ mod placement;
 mod requests;
 mod screens;
 mod service;
+mod session_actions;
 mod shell;
 mod system;
 mod tools;

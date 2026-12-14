@@ -4,7 +4,8 @@
 //! which every HUD window also hears as `hud:held` when it changes. It runs
 //! off the UI thread: a send may take a while.
 use crate::{messages::AgentMessages, service::Service};
-use serde_json::Value;
+use agent_hud_runtime::delivery::SessionTarget;
+use serde_json::{json, Value};
 use std::sync::{Arc, PoisonError};
 use tauri::Manager;
 
@@ -28,14 +29,28 @@ pub(crate) async fn held_request(
 fn answer(app: &tauri::AppHandle, method: &str, params: &Value) -> Result<Value, String> {
     let messages = messages(app)?;
     match method {
-        "state" => messages.held(None),
+        "state" => messages.held(None, &|_| false),
         "act" => {
             let id = params["id"].as_str().unwrap_or_default();
             let action = params["action"].as_str().unwrap_or_default();
-            messages.held(Some((id, action)))
+            messages.held(Some((id, action)), &|session| take(app, session))
         }
         _ => Err("Unknown message bubble request".into()),
     }
+}
+
+/// Takes a held message's session over, through the one entry to that.
+fn take(app: &tauri::AppHandle, session: &SessionTarget) -> bool {
+    let service = app.state::<Service>();
+    let actions = service
+        .backend
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .actions
+        .clone();
+    let asked = json!({"sessions":[{"source":session.provider.as_str(),"id":session.session_id}]});
+    let came = actions.and_then(|actions| actions.act("take", &asked).ok());
+    came.is_some_and(|came| came["sessions"][0]["came"] == "done")
 }
 
 /// Agent messages, once the app's data is there.

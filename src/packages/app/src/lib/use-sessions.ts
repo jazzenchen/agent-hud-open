@@ -144,6 +144,8 @@ export function sessionFactsKey(session: Session | null | undefined) {
     session.cost,
     session.pricedCost,
     session.unpricedTokens,
+    session.currency,
+    session.otherCost,
     session.contextPercent,
     session.parentId,
   ]);
@@ -156,6 +158,9 @@ export function useSessionDetail(
   action: Action,
   /** A picked turn's id: Core then adds that turn's calls. */
   turn: string | null = null,
+  /** The snapshot's number for what is archived: the detail says whether its
+   * session is, which a list without that session never tells. */
+  archived?: number,
 ) {
   const actionRef = useRef(action);
   actionRef.current = action;
@@ -163,7 +168,7 @@ export function useSessionDetail(
   const previousId = useRef<string | null>(null);
   const successful = useRef<{
     id: string;
-    facts: string | null;
+    facts: string;
     refresh: number;
     turn: string | null;
   } | null>(null);
@@ -173,7 +178,7 @@ export function useSessionDetail(
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const facts = sessionFactsKey(observed);
+  const facts = `${sessionFactsKey(observed)}:${archived}`;
   const retry = useCallback(() => setRefresh((value) => value + 1), []);
   useEffect(() => {
     const version = ++sequence.current;

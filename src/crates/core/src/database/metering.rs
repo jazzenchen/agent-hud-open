@@ -10,6 +10,7 @@ use serde_json::json;
 use std::collections::{HashMap, HashSet};
 
 mod calls;
+mod capacity;
 mod costs;
 mod metrics;
 mod queries;
@@ -23,7 +24,8 @@ pub(crate) use calls::{
     CallRow,
 };
 pub(crate) use costs::{
-    account_cost, call_list_cost, largest_context, list_cost, price_tokens, ListCost,
+    account_cost, call_list_cost, contributions_of, largest_context, list_cost, price_tokens,
+    write_currency, ListCost, Priced, CURRENCIES,
 };
 pub(crate) use queries::{
     changed_since, first_bucket, insert_quota_sample, prune_quota_samples,

@@ -1,5 +1,7 @@
 // Approvals and questions, their answers and delivery, and island events.
 
+import type { ArchiveProposal, SessionKey } from "./archive.ts";
+
 export interface RequestAnswer {
   selected: string[];
   custom?: string | null;
@@ -8,6 +10,9 @@ export type RequestDecision =
   | { kind: "allow" | "deny" | "leave" }
   | { kind: "always"; suggestion?: unknown }
   | { kind: "answer"; answers: Record<string, RequestAnswer> }
+  /** Of the sessions an agent proposed to archive, those the person keeps,
+   * and whether in Agent HUD alone. */
+  | { kind: "archive"; sessions: SessionKey[]; hereOnly: boolean }
   | { kind: "approve_plan"; acceptEdits: boolean }
   | { kind: "keep_planning"; message?: string };
 export interface ApprovalQuestion {
@@ -56,6 +61,11 @@ export interface Approval {
   /** From Core: the request's one-word kind where Core names it (APP, WEB). */
   badge?: string | null;
   questions?: ApprovalQuestion[];
+  /** Sessions the agent proposes to archive; the same card is a question
+   * with two answers where no list is drawn. */
+  archive?: ArchiveProposal;
+  /** From Core: it was answered, and shows what comes of that. */
+  answered?: boolean;
   plan?: string | null;
   answersQuestion?: boolean;
   /** From Core: why a question can be answered only in the client's own

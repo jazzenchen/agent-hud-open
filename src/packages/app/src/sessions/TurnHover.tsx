@@ -3,7 +3,8 @@ import {
   card,
   ColorKey,
   compact,
-  cost,
+  moneyText,
+  sessionMoney,
   kindColor,
   kindLabel,
   numeric,
@@ -42,11 +43,11 @@ export function turnNotes(entry: Entry, language: Language): string[] {
           })
         : t("Context {{tokens}}", { tokens: compact(entry.context) }),
     );
-  const turnCost = entry.listCost ?? entry.pricedCost ?? null;
-  if (turnCost != null)
+  const money = sessionMoney({ ...entry, cost: entry.listCost ?? null });
+  if (money.value !== null)
     notes.push(
       t("{{cost}} at API prices", {
-        cost: cost(turnCost, language, entry.listCost == null),
+        cost: moneyText(money, language),
       }),
     );
   return notes;

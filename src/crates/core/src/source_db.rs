@@ -50,6 +50,7 @@ pub(crate) fn accepts(path: &Path, source: &str) -> bool {
         }
         "zcode" => name == "db.sqlite",
         "devin" | "goose" => name == "sessions.db",
+        "alma" => name == "chat_threads.db",
         _ if opencode(source).is_some_and(|store| name == store.database) => true,
         // Cursor's session headers, and the turn log its `stop` hook keeps.
         "cursor" => name == "state.vscdb" || agent_hud_agents::hooks::turn_log::accepts(path),
@@ -81,6 +82,13 @@ pub(crate) fn reader_version(path: &Path, source: &str) -> u16 {
         2
     } else if source == "antigravity" {
         // 2: trajectory_metadata_blob cwd, parent_id, role, duration_ms, archived.
+        2
+    } else if source == "openclaw" {
+        // 2: a deleted session is told from an archived one.
+        // 3: the conversation before a reset is no archived session.
+        3
+    } else if source == "zcode" {
+        // 2: a deleted session is told from an archived one.
         2
     } else {
         1

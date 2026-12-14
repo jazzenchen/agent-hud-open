@@ -1,6 +1,7 @@
 //! OpenCode, and its forks Kilo Code and MiMo Code, which keep OpenCode's
 //! database under folders of their own and load OpenCode's plugins.
 use crate::hooks::Observer;
+use crate::sessions::{said, Action, Answer, Cannot, Sessions};
 use crate::Discovery;
 use crate::{Base, Location, Profiles, Source};
 pub mod brand;
@@ -76,10 +77,25 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 
+/// Its forks keep the same database.
+static SESSIONS: Sessions = Sessions {
+    archived: Answer::Log("its row: `time_archived`"),
+    deleted: said::DELETED_WITH_ITS_ROW,
+    parent: Answer::Log("its row: `parent_id`"),
+    unnamed: None,
+    look: None,
+    holder: said::HOLDER_NOT_FOUND,
+    archive: Action::No(
+        Cannot::NotYet,
+        "its service has `PATCH /api/session/{id}` since 2.1, read in its source and not tried; 1.x has no clean way to restore one",
+    ),
+    take: said::NOT_TAKEN_OVER,
+};
+
 pub static AGENT: Agent = Agent {
     id: "opencode",
     name: "OpenCode",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: Some(&OBSERVER),
     channel: None,
@@ -152,7 +168,7 @@ static KILO_DISCOVERY: Discovery = Discovery {
 pub static KILO: Agent = Agent {
     id: "kilo",
     name: "Kilo Code",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: Some(&KILO_OBSERVER),
     channel: None,
@@ -218,7 +234,7 @@ static MIMO_CODE_DISCOVERY: Discovery = Discovery {
 pub static MIMO_CODE: Agent = Agent {
     id: "mimocode",
     name: "MiMo Code",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: Some(&MIMO_CODE_OBSERVER),
     channel: None,
@@ -287,7 +303,7 @@ static TELEAGENT_DISCOVERY: Discovery = Discovery {
 pub static TELEAGENT: Agent = Agent {
     id: "teleagent",
     name: "TeleAgent",
-    sessions: true,
+    sessions: Some(&SESSIONS),
     hooks: None,
     observer: None,
     channel: None,

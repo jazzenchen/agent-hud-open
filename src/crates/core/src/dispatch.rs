@@ -5,6 +5,9 @@ use super::*;
 impl AgentHudCore {
     pub fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.reload_preferences()?;
+        if let Some(answer) = self.archive_request(method, &params) {
+            return answer;
+        }
         match method {
             "snapshot" => {
                 self.collect();
@@ -75,6 +78,9 @@ impl AgentHudCore {
                 self.render_snapshot()
             }
             "sessions" => self.sessions(params),
+            "session_directory" => self.session_directory(&params),
+            "session_entry" => self.session_entry(&params),
+            "session_transcript" => self.session_transcript(&params),
             "session_detail" => self.session_detail(params),
             _ => Err(format!("{method} is not supported by the local runtime")),
         }

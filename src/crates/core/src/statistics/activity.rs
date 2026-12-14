@@ -4,6 +4,7 @@
 //! each client and session last worked.
 use super::load::Bucket;
 use super::query::Total;
+use crate::metering::CURRENCIES;
 use crate::{iso, pricing};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -18,17 +19,13 @@ pub(super) struct Activity<'a> {
     previous_sessions: BTreeSet<SessionKey<'a>>,
     sessions: BTreeSet<SessionKey<'a>>,
     column_sessions: Vec<BTreeSet<SessionKey<'a>>>,
-    column_costs: Vec<BTreeMap<&'a str, f64>>,
+    /// By model, in each of `CURRENCIES`.
+    column_costs: Vec<BTreeMap<&'a str, [f64; 2]>>,
     client_last: BTreeMap<&'a str, i64>,
     session_last: BTreeMap<SessionKey<'a>, i64>,
     /// Each log's session, where it is a sub-agent's or worker's log: its
     /// tokens count toward the session it works for, not a session of its own.
     roots: &'a HashMap<String, String>,
-}
-
-fn usd(cost: Option<&pricing::ModelCost>) -> f64 {
-    cost.filter(|cost| cost.currency == "USD")
-        .map_or(0.0, |cost| cost.amount_pico as f64 / 1e12)
 }
 
 impl<'a> Activity<'a> {
@@ -77,7 +74,14 @@ impl<'a> Activity<'a> {
         let session = self.session(b);
         self.sessions.insert(session);
         self.column_sessions[column].insert(session);
-        *self.column_costs[column].entry(id).or_default() += usd(cost);
+        let costs = self.column_costs[column].entry(id).or_default();
+        if let Some(cost) = cost {
+            for (sum, currency) in costs.iter_mut().zip(CURRENCIES) {
+                if cost.currency == currency {
+                    *sum += cost.amount_pico as f64 / 1e12;
+                }
+            }
+        }
         let last = self.client_last.entry(&b.source).or_default();
         *last = (*last).max(b.at);
         let last = self.session_last.entry(key).or_default();
@@ -114,19 +118,26 @@ impl<'a> Activity<'a> {
         }
     }
 
-    /// A column's sessions and its cost in US dollars, in all and by model.
-    pub(super) fn column_json(&self, column: usize) -> (usize, f64, Value) {
+    /// Writes a column's sessions and its cost into its `bucket`: in US
+    /// dollars, in all and by model, and the same in yuan where any of it is
+    /// priced in yuan.
+    pub(super) fn write_column(&self, column: usize, bucket: &mut Value) {
         let costs = &self.column_costs[column];
         let rounded = |value: f64| (value * 1e6).round() / 1e6;
-        (
-            self.column_sessions[column].len(),
-            rounded(costs.values().sum()),
-            json!(costs
+        bucket["sessions"] = json!(self.column_sessions[column].len());
+        for (index, currency) in CURRENCIES.into_iter().enumerate() {
+            let models = costs
                 .iter()
-                .filter(|(_, value)| **value > 0.0)
-                .map(|(id, value)| (*id, rounded(*value)))
-                .collect::<BTreeMap<_, _>>()),
-        )
+                .filter(|(_, value)| value[index] > 0.0)
+                .map(|(id, value)| (*id, rounded(value[index])))
+                .collect::<BTreeMap<_, _>>();
+            if index > 0 && models.is_empty() {
+                continue;
+            }
+            let sum = costs.values().map(|value| value[index]).sum::<f64>();
+            bucket[format!("cost{currency}")] = json!(rounded(sum));
+            bucket[format!("modelCosts{currency}")] = json!(models);
+        }
     }
 
     /// A client's sessions in the range and when it last worked.

@@ -112,6 +112,36 @@ fn a_codex_without_a_queue_gives_way_to_the_next_copy() {
     }
 }
 
+/// An update can take a copy's folder away between the lookup and the start,
+/// as the Windows Store does with the version it names there: that copy
+/// gives way to the next, and the send fails only when none starts
+/// (agent-hud-open#277).
+#[test]
+fn a_codex_that_does_not_start_gives_way_to_the_next_copy() {
+    let temp = tempfile::tempdir().unwrap();
+    let bin = temp.path().join("bin");
+    fs::create_dir_all(&bin).unwrap(); // plain directory
+    let log = bin.join("calls.log");
+    let gone = temp.path().join("OpenAI.Codex_26.1201/resources/codex");
+    let here = stand_in(&bin, "here", QUEUED, &log);
+    let data = temp.path().join("data");
+    let environment = [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into();
+    let queue = |programs: &[PathBuf]| {
+        codex::enqueue_through(
+            programs,
+            &environment,
+            &data,
+            json!({"threadId": "t", "input": []}),
+            Duration::from_secs(10),
+        )
+    };
+
+    assert_eq!(queue(&[gone.clone(), here]), Ok(()));
+    assert_eq!(fs::read_to_string(&log).unwrap(), "here\n");
+    let refused = queue(&[gone]);
+    assert!(matches!(refused, Err(Failure::Io(_))), "{refused:?}");
+}
+
 /// A stand-in `codex app-server` that queues every `thread/queue/add` and
 /// logs each message it is sent, with the `CODEX_HOME` it runs in.
 fn queueing_codex(dir: &Path, log: &Path) -> PathBuf {

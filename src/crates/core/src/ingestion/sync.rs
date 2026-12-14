@@ -79,6 +79,7 @@ impl AgentHudCore {
             return Ok(None);
         }
         let (old_log, _) = self.load_parser(&old_path)?;
+        let old_there = old_log.there();
         if log.cwd.is_none() {
             log.cwd = old_log.cwd;
         }
@@ -86,7 +87,9 @@ impl AgentHudCore {
             log.live.parent_id = old_log.live.parent_id;
             log.live.is_subagent = old_log.live.is_subagent;
         }
-        log.archived |= old_log.archived;
+        if !log.archived {
+            log.set_there(old_there);
+        }
         if log.client.is_none() {
             log.client = old_log.client;
         }

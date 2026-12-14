@@ -16,8 +16,8 @@ mod quote;
 mod regions;
 pub(crate) use cost::{context_window, cost_at, cost_in_tier, kind_cost_at, tier_of, tier_starts};
 pub(crate) use overrides::{
-    claude_route, is_local_route, set_route_prices, set_user_prices, user_prices_from, RoutePrices,
-    UserPrices,
+    claude_route, is_local_route, set_regions, set_route_prices, set_user_prices, user_prices_from,
+    RoutePrices, UserPrices,
 };
 pub(crate) use quote::{price_quote, Origin};
 pub use regions::PriceRegions;
@@ -201,10 +201,11 @@ struct Catalog {
     vendor_services: HashMap<String, String>,
 }
 
-/// The prices that come from outside the catalog: the relays' lists and
-/// what the owner set.
+/// What prices go by beside the catalog: the platform each API is on, the
+/// relays' lists and what the owner set.
 #[derive(Default)]
 struct Overrides {
+    regions: PriceRegions,
     routes: HashMap<String, RoutePrices>,
     user: UserPrices,
 }

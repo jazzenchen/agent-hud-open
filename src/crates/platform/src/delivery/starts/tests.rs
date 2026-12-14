@@ -11,6 +11,7 @@ mod codex_test_host;
 mod codex_test_host;
 mod consent;
 mod kept;
+mod workspaces;
 use codex_test_host::{mock_empty_codex_projects, CODEX_WITHOUT_DESKTOP};
 
 #[test]

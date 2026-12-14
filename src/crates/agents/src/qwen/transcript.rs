@@ -1,4 +1,5 @@
 //! Qwen Code JSONL session reducer.
+use crate::sessions::There;
 use crate::transcript::{at, n, parts, text};
 use crate::{Log, Usage};
 use serde_json::Value;
@@ -14,11 +15,12 @@ impl Log {
                 .into_owned()
         });
         self.own_id(&raw);
-        self.archived = self
+        let archived = self
             .path
             .parent()
             .and_then(Path::file_name)
             .is_some_and(|name| name == "archive");
+        self.set_there(There::archived_if(archived));
         if self.cwd.is_none() {
             self.cwd = text(&v["cwd"]).map(str::to_owned);
         }

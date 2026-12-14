@@ -14,7 +14,11 @@
 //! The field names follow Droid 1.3.0's own code and the readers of tokscale
 //! (`sessions/droid.rs`), ccusage (`adapters/droid`) and codeburn
 //! (`providers/droid.ts`), all MIT; the model names follow tokscale's.
-use crate::transcript::records::{Page, Record};
+use crate::sessions::There;
+use crate::transcript::{
+    metering,
+    records::{Page, Record},
+};
 use crate::Usage;
 use serde_json::Value;
 use std::{
@@ -189,7 +193,10 @@ pub fn read(path: &Path, _cursor: &Value) -> rusqlite::Result<Page> {
             parent: text(&start["callingSessionId"])
                 .or_else(|| text(&start["parent"]))
                 .map(|parent| format!("droid:{parent}")),
-            archived: Some(!settings["archivedAt"].is_null()),
+            there: Some(match &settings["archivedAt"] {
+                Value::Null => There::Listed,
+                at => There::Archived(text(at).and_then(metering::date_ms)),
+            }),
             updated: Some(updated),
             duration_ms: None,
         }],
@@ -262,7 +269,7 @@ mod tests {
             ),
             (12_400, 3_100, 88_000, 9_600, 1_200)
         );
-        assert_eq!(record.archived, Some(false));
+        assert_eq!(record.there, Some(There::Listed));
         assert!(record.parent.is_none());
         assert_eq!(Some(record.at), modified_ms(&path));
         assert!(record.updated.unwrap() >= record.at);
@@ -283,7 +290,7 @@ mod tests {
             Some("droid:5e1f0c2a-9d7b-4c1e-8f3a-2b6d4e8a1c90")
         );
         assert_eq!(record.model, "glm-5.1");
-        assert_eq!(record.archived, Some(true));
+        assert_eq!(record.there, Some(There::Archived(Some(1_793_700_000_000))));
         assert_eq!(record.usage.total(), 1_500);
     }
 

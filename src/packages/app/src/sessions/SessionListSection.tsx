@@ -2,14 +2,16 @@ import { createContext, useContext, type ReactNode } from "react";
 import { clipped, numeric, plain, row, type Theme } from "./SessionTheme";
 import { useT } from "@agent-hud/ui/format-context";
 
+/** The last column's width: a session's tokens, cost and context. */
+export const FIGURES_WIDTH = 132;
 /** The columns a session row and its day's header share: who and how, its turns, its figures. */
 const wide = {
-  columns: "minmax(0, 1.3fr) minmax(150px, 1fr) 132px",
+  columns: `minmax(0, 1.3fr) minmax(150px, 1fr) ${FIGURES_WIDTH}px`,
   gap: 18,
 };
 /** In a narrow list the turns give the title its room. */
 const narrow = {
-  columns: "minmax(0, 1.4fr) minmax(96px, 0.7fr) 132px",
+  columns: `minmax(0, 1.4fr) minmax(96px, 0.7fr) ${FIGURES_WIDTH}px`,
   gap: 14,
 };
 export const rowGridFor = (narrowList: boolean) => (narrowList ? narrow : wide);

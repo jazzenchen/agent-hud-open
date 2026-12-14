@@ -2,6 +2,7 @@
 //! sub-agents' messages beside it.
 use super::transcript::{count, open, routed, side_json, text, time, MESSAGES};
 use crate::naming::session_title::from_prompt;
+use crate::sessions::There;
 use crate::transcript::records::Record;
 use crate::Usage;
 use serde::Deserialize;
@@ -108,7 +109,7 @@ pub(super) fn session(path: &Path) -> Option<Vec<Record>> {
                 at,
                 usage,
                 parent: parent.clone(),
-                archived: Some(false),
+                there: Some(There::Listed),
                 updated: None,
                 duration_ms: previous
                     .filter(|(_, user)| *user)

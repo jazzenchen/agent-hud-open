@@ -26,7 +26,7 @@ impl Requests {
     }
     pub fn answer(&self, id: &str, decision: &Value, now_ms: i64) -> Result<(), String> {
         self.expire(now_ms);
-        let (item, response) = {
+        let (sender, response) = {
             let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
             let index = state
                 .pending
@@ -42,19 +42,37 @@ impl Requests {
                     request.response(decision)?
                 }
                 Content::Native(view) => {
+                    if view["answered"] == true {
+                        return Err(tr!("This request is no longer waiting"));
+                    }
                     validate_native_decision(view, decision)?;
                     (decision.get("kind").and_then(Value::as_str) != Some("leave"))
                         .then(|| decision.clone())
                 }
             };
-            let item = state.pending.remove(index).expect("pending index exists");
-            if matches!(&item.content, Content::Native(_)) {
-                state.dismissed.insert(id.into());
-            }
             state.revision = state.revision.wrapping_add(1);
-            (item, response)
+            // A card that shows what comes of the answer (`stays`) is its
+            // adapter's to take away (`settle_native`); nothing answers it
+            // twice.
+            let shows = match &mut state.pending[index].content {
+                Content::Native(view) if view["stays"] == true && response.is_some() => {
+                    view["answered"] = Value::Bool(true);
+                    true
+                }
+                _ => false,
+            };
+            match shows {
+                true => (state.pending[index].sender.clone(), response),
+                false => {
+                    let item = state.pending.remove(index).expect("pending index exists");
+                    if matches!(&item.content, Content::Native(_)) {
+                        state.dismissed.insert(id.into());
+                    }
+                    (item.sender, response)
+                }
+            }
         };
-        let delivered = item.sender.send(response).is_ok();
+        let delivered = sender.send(response).is_ok();
         self.wake();
         if delivered {
             Ok(())
@@ -90,6 +108,19 @@ fn validate_native_decision(view: &Value, decision: &Value) -> Result<(), String
         }
         "answer" if request == "question" && view["answersQuestion"] != false => {
             return validate_native_answers(view, decision)
+        }
+        // Sessions an agent proposed to archive, or some of them.
+        "archive" => {
+            let listed = view["archive"]["sessions"].as_array();
+            let named = decision["sessions"].as_array();
+            named.zip(listed).is_some_and(|(named, listed)| {
+                let known = |one: &Value| {
+                    listed
+                        .iter()
+                        .any(|row| row["source"] == one["source"] && row["id"] == one["id"])
+                };
+                !named.is_empty() && named.iter().all(known)
+            })
         }
         "approve_plan" => {
             request == "plan"
@@ -157,6 +188,20 @@ fn validate_native_answers(view: &Value, decision: &Value) -> Result<(), String>
 mod tests {
     use super::validate_native_decision;
     use serde_json::json;
+
+    #[test]
+    fn a_proposal_to_archive_takes_the_sessions_it_lists_and_no_others() {
+        let card = json!({"kind":"question","questions":[],"archive":{"sessions":[
+            {"source":"claude","id":"a"},{"source":"codex","id":"b"}]}});
+        let archive = |sessions| json!({"kind":"archive","sessions":sessions});
+        let b = json!({"source":"codex","id":"b"});
+        assert!(validate_native_decision(&card, &archive(json!([b]))).is_ok());
+        assert!(validate_native_decision(&card, &archive(json!([]))).is_err());
+        let other = json!([b, {"source":"claude","id":"b"}]);
+        assert!(validate_native_decision(&card, &archive(other)).is_err());
+        let question = json!({"kind":"question"});
+        assert!(validate_native_decision(&question, &archive(json!([b]))).is_err());
+    }
 
     /// A denial may carry the user's reply as text; anything else in its
     /// place is refused, and so is a reply to what is not a call.
