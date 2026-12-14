@@ -58,9 +58,12 @@ impl Messaging {
             .collect::<Vec<_>>();
         messages.sort_by_key(|message| std::cmp::Reverse(message.sent_at_ms));
         messages.truncate(limit);
+        let language = language(host.snapshot);
         let rows = messages
             .into_iter()
             .map(|message| {
+                let reason = held_by_codex(message, host.snapshot, language)
+                    .or_else(|| message.reason.clone());
                 json!({
                     "id": message.id.as_str(),
                     "kind": message.kind,
@@ -76,11 +79,23 @@ impl Messaging {
                     // message it follows up.
                     "follows": message.follows.as_deref(),
                     "pass": message.count,
-                    "reason": message.reason.as_deref(),
+                    "reason": reason,
                     "waitsForUser": self.waits(message),
                 })
             })
             .collect::<Vec<_>>();
         json!({"messages": rows, "count": rows.len(), "kept": "messages are kept for a week"})
     }
+}
+
+/// Why `message` still waits, where its Codex session's last turn was
+/// stopped: the stop may have come after the sending call was answered.
+pub(crate) fn held_by_codex(
+    message: &Message,
+    snapshot: &Value,
+    language: Language,
+) -> Option<String> {
+    find_in(snapshot, &message.to.client, &message.to.session_id)
+        .filter(|session| message.held_by_codex(session))
+        .map(|_| words::codex_queue_held(language, message.held_in()))
 }

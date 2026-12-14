@@ -236,7 +236,7 @@ impl Messaging {
                 }
             }
             // Codex.
-            _ => self.codex_reachable(id, language),
+            _ => self.codex_reachable(id, rows.0, language),
         }
     }
 }

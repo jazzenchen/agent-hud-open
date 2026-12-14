@@ -158,6 +158,7 @@ impl Messaging {
                 plane: None,
                 draft: None,
                 again: false,
+                stopped: false,
             });
         }
     }

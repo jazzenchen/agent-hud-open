@@ -77,6 +77,9 @@ pub struct Pending {
     pub(crate) draft: Option<Draft>,
     /// A message that waited for the person, which they send now.
     pub(crate) again: bool,
+    /// The session's last turn was stopped (`codex_stopped`), so Codex may
+    /// hold what is put into its queue.
+    pub(crate) stopped: bool,
 }
 
 /// What the client said to a delivery.
@@ -233,6 +236,7 @@ impl Messaging {
             plane,
             draft,
             again,
+            stopped,
             work,
             ..
         } = pending;
@@ -298,6 +302,11 @@ impl Messaging {
         }
         let recipient = message.to.clone();
         let mut answer = receipt(&message, waits, language);
+        // Only in this answer: the record outlives the stop, and the outbox
+        // looks again (`sent::held_by_codex`).
+        if stopped && in_codex_queue(&delivered) {
+            answer["reason"] = words::codex_queue_held(language, message.held_in()).into();
+        }
         if let Work::Send { replaces, .. } = &work {
             self.replace_all(replaces, &mut answer, &message.id, language);
         }

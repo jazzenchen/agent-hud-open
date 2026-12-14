@@ -177,3 +177,16 @@ pub fn held_elsewhere(language: Language, holder: Option<&str>) -> String {
         None => tr_in(language, "Another program has this Codex session open, not Agent HUD: the message waits in the session's queue and goes in as a new turn once its current turn ends. If that turn is stopped there, the message keeps waiting until someone continues there."),
     }
 }
+/// A message put into the queue of a Codex session whose last turn was
+/// stopped (`codex_stopped`), in `app` where the program that has the
+/// session open is known.
+pub fn codex_queue_held(language: Language, app: Option<&str>) -> String {
+    fill(
+        &tr_in(language, "The message is in this Codex session's queue, but the session's last turn was stopped, so Codex may be holding the queue: the message then waits until someone continues there. Ask the user to open the session in {{app}} and press Resume above the queued messages, or, in a terminal, to send any prompt. The message stays in the queue: do not send it again."),
+        &[("app", &app.unwrap_or("Codex"))],
+    )
+}
+/// list_sessions: a Codex session whose last turn was stopped.
+pub fn codex_stopped(language: Language) -> String {
+    tr_in(language, "Codex takes the message into this thread's queue, but the thread's last turn was stopped, so Codex may hold the queue until the user continues there: Resume above the queued messages in the Codex app, or any prompt in a terminal.")
+}

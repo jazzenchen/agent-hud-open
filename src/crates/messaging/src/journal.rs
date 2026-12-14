@@ -2,9 +2,11 @@
 //! answer is. Never the words: only their fingerprint.
 use super::exchanges::Teller;
 use super::journal_file::JournalFile;
+use super::snapshot::codex_stopped;
 use super::starters::Starters;
-use agent_hud_platform::delivery::{PromptForm, Provider};
+use agent_hud_platform::delivery::{undelivered, PromptForm, Provider};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::PathBuf;
 
 const KEPT_MS: i64 = 7 * 86_400_000;
@@ -116,6 +118,18 @@ impl Message {
     /// Nothing got it: refused, withdrawn, or waiting for the person.
     pub fn never_went(&self) -> bool {
         matches!(self.state.as_str(), "refused" | "held" | "cancelled")
+    }
+    /// The program its Codex session was open in when it was queued, where
+    /// that is known (`undelivered::held_by`).
+    pub fn held_in(&self) -> Option<&str> {
+        undelivered::held_by(self.code.as_deref()?)?
+    }
+    /// It went into the queue of a Codex session whose last turn has been
+    /// stopped since, or was before, and no turn has begun after it.
+    pub fn held_by_codex(&self, session: &Value) -> bool {
+        self.state == "queued"
+            && self.turn.is_none()
+            && codex_stopped(session).is_some_and(|began| began > 0 && began < self.sent_at_ms)
     }
     /// Sent into a client's own channel (Claude Code's, Harness's), and
     /// not yet read back as taken or started (`maintain`).

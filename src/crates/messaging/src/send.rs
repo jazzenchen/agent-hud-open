@@ -123,7 +123,7 @@ impl Messaging {
         // below if its sender's turn waits), nor a session waiting on an answer.
         if steer {
             if Provider::parse(client) == Some(Provider::Codex) {
-                return Ok(self.codex_steer_refused(to, language).into());
+                return Ok(self.codex_steer_refused(to, target, language).into());
             }
             if !self.takes_steer(client, to) {
                 return Ok(refused_as(
@@ -335,6 +335,7 @@ impl Messaging {
             plane: Some((sender, recipient, from_left)),
             draft: Some(draft),
             again: false,
+            stopped: codex_stopped(target).is_some(),
         })))
     }
 }
