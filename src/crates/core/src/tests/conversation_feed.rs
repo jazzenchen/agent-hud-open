@@ -616,3 +616,31 @@ fn a_store_that_never_saw_a_compressed_harness_log_gets_its_turns() {
     core.request("snapshot", json!({})).unwrap();
     assert!(texts(&store.take()).is_empty());
 }
+
+/// Once the launch's logs are read, a new session reaches the store in the
+/// pass that reads it, though another log still waits.
+#[test]
+fn a_new_session_reaches_the_store_while_another_log_waits() {
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path().join(".claude/projects/p");
+    std::fs::create_dir_all(&root).unwrap();
+    let store = Arc::new(Store::default());
+    let mut core = fixture(home.path());
+    core.set_conversation_sink(Some(store.clone()));
+    core.request("snapshot", json!({})).unwrap();
+    let at = Utc::now().timestamp_millis() - 60_000;
+    for n in [1, 2] {
+        let id = format!("{n}1111111-2222-3333-4444-555555555555");
+        let prompt = json!({"type":"user","sessionId":id,"timestamp":iso(at),"uuid":"u","promptId":"p","message":{"role":"user","content":"hi"}});
+        std::fs::write(root.join(format!("{id}.jsonl")), format!("{prompt}\n")).unwrap();
+    }
+    // Room for one of the two in this pass.
+    core.reads.budget = Some(1);
+    core.file_changes(None);
+    core.request("snapshot", json!({})).unwrap();
+    assert_eq!(core.waiting_reads(), 1);
+    assert_eq!(store.positions().unwrap().len(), 1, "the one that was read");
+    core.request("snapshot", json!({})).unwrap();
+    assert_eq!(core.waiting_reads(), 0);
+    assert_eq!(store.positions().unwrap().len(), 2);
+}

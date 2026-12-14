@@ -904,3 +904,27 @@ fn a_pass_out_of_time_leaves_its_logs_to_the_next() {
     assert!(!backend.indexing());
     assert_eq!(entry(&mut backend)["can"]["archive"], "agent");
 }
+
+/// A log deleted before it was ever read is waited for no more.
+#[test]
+fn a_log_gone_before_its_first_read_does_not_wait_forever() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".claude/projects/p");
+    std::fs::create_dir_all(&root).unwrap();
+    let mut backend = AgentHudCore::new(vec![], temp.path().join("app"));
+    backend.provider_roots = vec![(temp.path().join(".claude/projects"), "claude")];
+    let path = root.join("33333333-4444-5555-6666-777777777777.jsonl");
+    std::fs::write(&path, "{}\n").unwrap();
+    // Listed, with no time left in the pass to read it.
+    backend.reads.time = Some(std::time::Duration::ZERO);
+    backend.request("refresh", json!({})).unwrap();
+    assert_eq!(backend.waiting_reads(), 1);
+    std::fs::remove_file(&path).unwrap();
+    backend.reads.time = None;
+    for _ in 0..3 {
+        backend.file_changes(None);
+        backend.request("refresh", json!({})).unwrap();
+    }
+    assert!(!backend.reads.listing.files.contains_key(&path));
+    assert_eq!(backend.waiting_reads(), 0, "nothing is left to read");
+}
