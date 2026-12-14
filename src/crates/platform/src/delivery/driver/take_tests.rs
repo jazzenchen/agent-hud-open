@@ -178,7 +178,7 @@ fn a_free_claude_session_goes_on_as_claude_codes_own_job_until_it_is_stopped() {
     assert!(!drivers.taken_over(Provider::Claude, SESSION));
     // Nothing but the one command: a job it had before is woken, and no
     // worktree of its is removed.
-    let calls = claude.calls.lock().unwrap().clone();
+    let calls = claude.commands();
     assert_eq!(calls, vec![vec!["--bg", "--resume", SESSION]]);
     // In the session's own folder, which is there.
     assert_eq!(claude.folders.lock().unwrap()[0], Some(folder.clone()));
@@ -256,7 +256,7 @@ fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began()
     fs::write(&file, lines.join("\n")).unwrap();
     let (came, _) = drivers.take(Provider::Claude, &session(&gone));
     assert_eq!(came, Came::Done);
-    let calls = claude.calls.lock().unwrap().clone();
+    let calls = claude.commands();
     assert_eq!(calls, vec![vec!["--bg", "--resume", SESSION]]);
     assert_eq!(claude.folders.lock().unwrap().clone(), vec![Some(began)]);
 }
@@ -280,7 +280,7 @@ fn a_copy_claude_code_ran_instead_is_stopped_and_removed() {
     );
     let (refused, _) = drivers.take(Provider::Claude, &session(&fixture.home()));
     assert_eq!(refused, Came::IN_USE);
-    let calls = claude.calls.lock().unwrap().clone();
+    let calls = claude.commands();
     assert_eq!(calls[1], vec!["stop", "e530f973"]);
     assert_eq!(calls[2], vec!["rm", "e530f973"]);
     assert!(!drivers.taken_over(Provider::Claude, SESSION));
@@ -360,7 +360,7 @@ fn a_session_agent_hud_runs_is_handed_back_before_it_is_archived() {
     job_runs(&path, "idle");
     let came = drivers.archive("claude", &asked);
     assert_eq!(came, [Came::Unsupported]);
-    assert_eq!(claude.calls.lock().unwrap().clone(), [["stop", JOB]]);
+    assert_eq!(claude.commands(), [["stop", JOB]]);
     assert!(!path.exists());
 
     drivers.take(Provider::Codex, &asked[0]);
@@ -386,5 +386,5 @@ fn a_job_agent_hud_did_not_start_is_left_running() {
     let kept = json!({"fingerprint": "f", "receipt": receipt});
     atomic_json(&fixture.receipts().join("start-Claude-r.json"), &kept).unwrap();
     drivers.archive("claude", &asked);
-    assert_eq!(claude.calls.lock().unwrap().clone(), [["stop", JOB]]);
+    assert_eq!(claude.commands(), [["stop", JOB]]);
 }
