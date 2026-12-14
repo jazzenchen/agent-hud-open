@@ -75,31 +75,30 @@ impl JournalFile {
 }
 
 /// Renames the file at `path` to `<name>.corrupt-<milliseconds>` and lets the
-/// oldest of those go.
+/// oldest of those go. Each is numbered after the last, even within one
+/// millisecond or once the clock was set back, so the newest is never taken
+/// for the oldest.
 fn set_aside(path: &Path) -> std::io::Result<PathBuf> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let prefix = format!("{name}.corrupt-");
+    let aside = |at: u128| path.with_file_name(format!("{prefix}{at}"));
+    let mut kept = std::fs::read_dir(path.parent().unwrap_or(Path::new("")))?
+        .flatten()
+        .filter_map(|file| {
+            let name = file.file_name();
+            name.to_str()?.strip_prefix(&prefix)?.parse::<u128>().ok()
+        })
+        .collect::<Vec<_>>();
+    kept.sort_unstable();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis();
-    let aside = (now..)
-        .map(|at| path.with_file_name(format!("{prefix}{at}")))
-        .find(|aside| !aside.exists())
-        .unwrap_or_default();
-    std::fs::rename(path, &aside)?;
-    let folder = path.parent().unwrap_or(Path::new(""));
-    let mut kept = std::fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|file| file.file_name().to_string_lossy().starts_with(&prefix))
-        .map(|file| file.path())
-        .collect::<Vec<_>>();
-    kept.sort();
-    kept.truncate(kept.len().saturating_sub(SET_ASIDE_KEPT));
-    for old in kept {
-        let _ = std::fs::remove_file(old);
+    let at = kept.last().map_or(now, |last| now.max(last + 1));
+    std::fs::rename(path, aside(at))?;
+    kept.push(at);
+    for old in &kept[..kept.len().saturating_sub(SET_ASIDE_KEPT)] {
+        let _ = std::fs::remove_file(aside(*old));
     }
-    Ok(aside)
+    Ok(aside(at))
 }

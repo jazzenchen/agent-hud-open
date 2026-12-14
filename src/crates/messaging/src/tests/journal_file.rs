@@ -56,6 +56,20 @@ fn only_the_newest_damaged_journals_are_kept() {
     assert_eq!(set_aside(&path), ["3", "4", "5"]);
 }
 
+/// As when the clock was set back, or several come within one millisecond.
+#[test]
+fn a_damaged_journal_is_the_newest_whatever_the_clock_says() {
+    let (_world, path, _) = one_message();
+    for (later, damaged) in [(1, "1"), (2, "2"), (3, "3")] {
+        let at = 99_999_999_999_990_u64 + later;
+        let earlier = path.with_file_name(format!("messages.json.corrupt-{at}"));
+        std::fs::write(earlier, damaged).unwrap();
+    }
+    std::fs::write(&path, "4").unwrap();
+    Journal::load(path.clone());
+    assert_eq!(set_aside(&path), ["2", "3", "4"]);
+}
+
 #[test]
 fn a_journal_that_cannot_be_read_now_is_left_alone_and_joined_later() {
     let (_world, path, message) = one_message();
