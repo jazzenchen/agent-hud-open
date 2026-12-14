@@ -28,13 +28,34 @@ impl ClaudeChannel {
         &self.directory
     }
 
-    /// The sessions that checked in within `CHECK_IN_LIFETIME` and have not ended.
+    /// The sessions that checked in within `CHECK_IN_LIFETIME` and have not
+    /// ended, and take words: not one the Claude app only holds ready
+    /// (`asleep` of its check-in), which runs nothing until the person writes
+    /// there and loses what waits in it when the app closes it.
     pub fn loaded(&self, now: SystemTime) -> HashSet<String> {
-        let Ok(files) = fs::read_dir(self.directory.join("sessions")) else {
-            return HashSet::new();
-        };
-        files
-            .filter_map(|entry| {
+        self.checked_in(now)
+            .filter(|(_, check_in)| check_in["asleep"] != true)
+            .map(|(session, _)| session)
+            .collect()
+    }
+
+    /// The sessions that run the plugin now, those asleep too.
+    pub fn running(&self, now: SystemTime) -> HashSet<String> {
+        self.checked_in(now).map(|(session, _)| session).collect()
+    }
+
+    /// Whether the Claude app holds `session` ready and it waits for the
+    /// person's first message there.
+    pub fn asleep(&self, session: &str, now: SystemTime) -> bool {
+        self.checked_in(now)
+            .any(|(id, check_in)| id == session && check_in["asleep"] == true)
+    }
+
+    fn checked_in(&self, now: SystemTime) -> impl Iterator<Item = (String, Value)> {
+        fs::read_dir(self.directory.join("sessions"))
+            .into_iter()
+            .flatten()
+            .filter_map(move |entry| {
                 let path = entry.ok()?.path();
                 let id = path.file_stem()?.to_str()?;
                 if path.extension()?.to_str()? != "json" || !valid_name(id) {
@@ -51,9 +72,9 @@ impl ClaudeChannel {
                     return None;
                 }
                 let value: Value = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
-                value.get("ended").is_none().then(|| id.to_string())
+                let id = id.to_string();
+                value.get("ended").is_none().then_some((id, value))
             })
-            .collect()
     }
 
     /// When `session` last checked in, however long ago; None when it never

@@ -32,7 +32,7 @@ impl ClaudeChannel {
     /// to archive a session, the one that checked in last first.
     pub fn archivers(&self, now: SystemTime) -> Vec<String> {
         let mut found = self
-            .loaded(now)
+            .running(now)
             .into_iter()
             .filter(|session| self.archives(session))
             .collect::<Vec<_>>();

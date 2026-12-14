@@ -103,6 +103,30 @@ fn installed_from_follows_the_folder_claude_code_added_the_marketplace_from() {
     assert!(!installed_from(&config, &ours));
 }
 
+/// One the Claude app only holds ready runs the plugin and takes no words.
+#[test]
+fn a_session_asleep_in_the_claude_app_takes_no_words() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = ClaudeChannel::new(temp.path().join("channel"));
+    let now = SystemTime::now();
+    check_in(
+        &channel,
+        SESSION,
+        br#"{"at":1,"archives":true,"asleep":true}"#,
+    );
+    assert!(channel.loaded(now).is_empty());
+    assert!(channel.asleep(SESSION, now));
+    assert_eq!(channel.running(now), HashSet::from([SESSION.to_string()]));
+    assert_eq!(channel.archivers(now), [SESSION]);
+    assert!(matches!(
+        channel.hand(SESSION, "hello", now),
+        Err(Refusal::NotLoaded)
+    ));
+    check_in(&channel, SESSION, br#"{"at":2}"#);
+    assert!(channel.loaded(now).contains(SESSION));
+    assert!(!channel.asleep(SESSION, now));
+}
+
 #[test]
 fn a_session_runs_the_plugin_while_it_checks_in() {
     let temp = tempfile::tempdir().unwrap();

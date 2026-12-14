@@ -21,8 +21,7 @@ const NO_TURN = 'No turn is in progress to steer'
 // A command that has not run by then is given up, so the next message is not held.
 const COMMAND_MS = 60_000
 // A message's turn that has not begun by then is taken for stuck: Claude Code
-// has the words and may never run them, as in a session the Claude app holds
-// that nobody has opened. The session then stops checking in until a turn
+// has the words and may never run them. The session then stops checking in until a turn
 // begins, so it reads as out of reach and nothing more is left for it.
 const SUBMIT_MS = 60_000
 // The Claude app's own session tools, which only a session the app runs has.
@@ -104,6 +103,22 @@ export const register: Register = on => {
     const { version } = await $.session.version()
     const steers = hearsTurns && from(version, STEERS_FROM)
     let checking = false
+    // Whether this process waits for the person's first message in the Claude
+    // app, which starts one ahead for a session that is only looked at and
+    // has it run nothing until then. Words submitted now would stay in its
+    // queue, and be gone when the app closes it after a few idle minutes. A
+    // session that had a turn here has a prompt of its own, so a reload of
+    // the plugin does not read as asleep.
+    let awake = false
+    const asleep = async () => {
+      if (awake || turn !== undefined) return !(awake = true)
+      try {
+        const waits = await $.env.get('CLAUDE_CODE_AWAIT_FIRST_MESSAGE')
+        awake = !hearsTurns || waits !== '1' || (await $.session.info()).promptId !== undefined
+      } catch { awake = true }
+      return !awake
+    }
+    let slept = false
     let ticks = 0
     let last = ''
     let archives = false
@@ -270,6 +285,9 @@ export const register: Register = on => {
         try {
           // /clear and resume can change identity without another session.start.
           const id = await $.session.id()
+          const sleeps = await asleep()
+          if (slept && !sleeps) woke = true
+          slept = sleeps
           if (ticks++ % CHECK_IN_EVERY === 0 || id !== last || woke) {
             const runs = await inTerminal()
             if (id !== last && runs) await listCommands(id)
@@ -278,7 +296,7 @@ export const register: Register = on => {
             if (!runs && !archives && looks < APP_LOOKS) await findApp()
             // No check-in while a message's turn is stuck: the last one runs
             // out, and Agent HUD keeps what comes next for the person.
-            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives }))
+            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(sleeps ? { asleep: true } : {}) }))
           }
           await askApp(id)
           const folder = `${CHANNEL}/prompts/${id}`
@@ -305,6 +323,7 @@ export const register: Register = on => {
             }
             // Held: nothing has taken it, so it can still be withdrawn. A
             // steer waits only for a turn about to begin.
+            if (sleeps) continue
             const steering = prompt.mode === 'steer'
             if (running && !(steering && turn !== undefined)) continue
             const takenAt = now

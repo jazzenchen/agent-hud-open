@@ -22,7 +22,7 @@ async function plugin(channel) {
 }
 
 /** Claude Code as far as the plugin uses it, with session `s1`. */
-async function session({ surfaces = ["terminal"], version = "2.1.346", app } = {}) {
+async function session({ surfaces = ["terminal"], version = "2.1.346", app, waits = false, prompt: current = waits ? undefined : "p1" } = {}) {
   const channel = fs.mkdtempSync(path.join(os.tmpdir(), "claude-channel-"));
   const hooks = new Map();
   const submitted = [];
@@ -42,7 +42,7 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app } = {
       id: async () => "s1",
       surfaces: async () => surfaces,
       // The prompt the session is on, as its log and its hooks name it.
-      info: async () => ({ transcriptPath: "", promptId: "p1" }),
+      info: async () => ({ transcriptPath: "", promptId: current }),
     },
     clock: {
       now: async () => clock++,
@@ -73,7 +73,7 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app } = {
           kind: entry.isFile() ? "file" : "directory",
         })),
     },
-    env: { get: async (name) => (name === "CLAUDE_CONFIG_DIR" ? config : undefined) },
+    env: { get: async (name) => ({ CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_AWAIT_FIRST_MESSAGE: waits ? "1" : undefined })[name] },
     command: {
       list: async () => [{ name: "compact", description: "Compact", source: "builtin", extra: 1 }],
       run: async ({ command, args }) => {
@@ -532,4 +532,28 @@ test("a session outside the Claude app does not say it can ask the app", async (
     assert.equal(asked().takenAt, undefined);
     assert.equal(looks, most);
   }
+});
+
+test("a session the Claude app only holds ready takes nothing until the person writes there", async () => {
+  const claude = await session({ surfaces: [], waits: true });
+  claude.send("a", 1);
+  await claude.poll();
+  assert.equal(claude.checkIn().asleep, true);
+  assert.equal(claude.submitted.length, 0);
+  assert.equal(claude.state("a").takenAt, undefined);
+  // The person writes in the app: that turn goes first, and the session says at once that it is awake.
+  await claude.fire("turn.start", { turnId: "t1" });
+  await claude.poll();
+  assert.equal(claude.checkIn().asleep, undefined);
+  assert.equal(claude.submitted.length, 0);
+  await claude.fire("turn.complete", { turnId: "t1" });
+  await claude.poll();
+  assert.deepEqual(claude.submitted.map((each) => each.text), ["words of a"]);
+});
+
+test("a plugin loaded again in a Claude app session already in use is not asleep", async () => {
+  const claude = await session({ surfaces: [], waits: true, prompt: "p1" });
+  claude.send("a", 1);
+  await claude.poll();
+  assert.equal(claude.submitted.length, 1);
 });
