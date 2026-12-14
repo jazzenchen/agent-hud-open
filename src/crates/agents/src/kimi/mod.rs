@@ -4,6 +4,7 @@ pub mod brand;
 pub mod hooks;
 pub mod kap;
 pub mod process;
+pub mod sign_in;
 pub mod transcript;
 
 use crate::sessions::{said, Action, Answer, Sessions};

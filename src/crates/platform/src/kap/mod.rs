@@ -5,7 +5,8 @@
 //! Agent HUD only attaches to a server the person already runs, the Kimi
 //! Code desktop app or `kimi web`, found as each registers itself in
 //! `$KIMI_CODE_HOME/server/instances/*.json` (else `~/.kimi-code`). Only to
-//! archive or restore a session while none runs does it start one, `kimi web
+//! archive or restore a session, or to have Kimi Code renew its sign-in as the
+//! person refreshes its quota, while none runs does it start one, `kimi web
 //! --port 0 --json`, as that guide has other agents do, and ends it
 //! (`Server::started`). It never starts `kimi acp` or `kimi -p`, and it names
 //! no other client in its requests: it sends no client kind or client name

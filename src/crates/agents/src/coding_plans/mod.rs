@@ -37,14 +37,19 @@ fn numeric(value: &Value) -> Option<f64> {
         .filter(|v| v.is_finite() && *v >= 0.0)
 }
 fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unread> {
-    let (entries, stale_oauth) = discover::discover(host, provider)?;
+    let (mut entries, mut expired) = discover::discover(host, provider)?;
+    // Whatever came of it, the file says how Kimi Code's sign-in is now.
+    if expired.kimi_code {
+        let _ = crate::kimi::sign_in::renew(host);
+        (entries, expired) = discover::discover(host, provider)?;
+    }
     let entries = entries
         .into_iter()
         .filter(|e| e.provider == provider)
         .collect::<Vec<_>>();
     let mut result = Reading::empty(provider);
     if entries.is_empty() {
-        if stale_oauth {
+        if expired.any {
             return Err(Unread::transient(tr!(
                 "Kimi Code renews its sign-in the next time it runs; the quota updates then"
             )));

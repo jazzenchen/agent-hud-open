@@ -240,6 +240,13 @@ pub trait Host {
     /// Whether the engine is stopping the reading: a reader that asks
     /// several services checks it between them.
     fn cancelled(&self) -> bool;
+    /// Has `agent`'s own program renew the sign-in it keeps, where only that
+    /// program may (`kimi::sign_in`). One that runs is asked; none is started
+    /// for it unless `start`. No token comes back: the reader reads the
+    /// agent's file again.
+    fn renew_sign_in(&self, agent: &str, _start: bool) -> Result<(), String> {
+        Err(format!("{agent} is not asked to renew its sign-in here"))
+    }
     /// One call on a client's native channel, which platform runs per OS:
     /// Antigravity's local language server, for one. An agent without a
     /// channel here gets an error.
