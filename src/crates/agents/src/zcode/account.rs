@@ -1,10 +1,10 @@
 //! ZCode's (`id: "zcode"`) read-only local account reader.
 //! Opens `~/.zcode/v2/credentials.json` (`enc:v1:` and `enc:v2:` AES-256-GCM credentials)
-//! in memory, reads the coding plans it holds a sign-in for (`coding_plan`) and else
-//! queries `https://zcode.z.ai/api/v1/zcode-plan/billing/balance`.
+//! in memory, reads the coding plans it holds a sign-in for (`coding_plan`) and the
+//! start plan's balance from `https://zcode.z.ai/api/v1/zcode-plan/billing/balance`.
 use crate::account::{
-    account_id, read_json_bounded, status, Answer, Host, HttpFailure, HttpRequest, Provider,
-    Reading, Unread,
+    account_id, merge, names_none, read_json_bounded, status, Answer, Host, HttpFailure,
+    HttpRequest, Provider, Reading, Unread,
 };
 use crate::l10n::tr;
 use chrono::{DateTime, Utc};
@@ -45,16 +45,35 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     }
 
     let (uid, email, name) = extract_profile(&creds, &opener, &jwt);
-    if let Some(reading) = coding_plan::read(
-        host,
-        &creds,
-        &opener,
-        uid.as_deref(),
-        email.as_deref(),
-        name.as_deref(),
-    )? {
-        return Ok(reading);
+    let (uid, email, name) = (uid.as_deref(), email.as_deref(), name.as_deref());
+    // Only a refused sign-in ends the reading here; a coding plan that could
+    // not be read another way is left out (`coding_plan::read`).
+    let mut reading = match coding_plan::read(host, &creds, &opener, uid, email, name) {
+        Ok(found) => found.unwrap_or_else(|| Reading::empty("zcode")),
+        Err(unread @ Unread::SignedOut(_)) => return Err(unread),
+        Err(_) => Reading::empty("zcode"),
+    };
+    // An account can hold a coding plan and the start plan: both are shown.
+    // A plan's windows stay when the start plan's cannot be read or it has
+    // none; without a plan, the start plan's reading is the whole reading.
+    let planned = !names_none(&reading);
+    match start_plan(host, &jwt, uid, email, name) {
+        Ok(found) if !planned || !found.quotas.is_empty() => merge(&mut reading, found),
+        Ok(_) => {}
+        Err(_) if planned => {}
+        Err(unread) => return Err(unread),
     }
+    Ok(reading)
+}
+
+/// The start plan's balance, as ZCode's own usage page reads it.
+fn start_plan(
+    host: &dyn Host,
+    jwt: &str,
+    uid: Option<&str>,
+    email: Option<&str>,
+    name: Option<&str>,
+) -> Result<Reading, Unread> {
     let version = detect_version(host);
     let url = format!("{BALANCE_URL}?app_version={version}");
     let bearer = format!("Bearer {}", jwt.trim());
@@ -75,14 +94,14 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             )),
             other => other.unread(),
         })?;
-    parse_balance(&body, uid.as_deref(), email, name)
+    parse_balance(&body, uid, email, name)
 }
 
 fn parse_balance(
     root: &Value,
     uid: Option<&str>,
-    email: Option<String>,
-    name: Option<String>,
+    email: Option<&str>,
+    name: Option<&str>,
 ) -> Result<Reading, Unread> {
     if root["success"] == false {
         return Err(format_err());
@@ -107,12 +126,8 @@ fn parse_balance(
                 .or_else(|| str_field(&p["plan_id"]))
         });
 
-    let id = account_id("zcode", &[uid.or(email.as_deref()).unwrap_or("zcode")]);
-    let label = email
-        .as_deref()
-        .or(name.as_deref())
-        .unwrap_or("ZCode")
-        .to_owned();
+    let id = account_id("zcode", &[uid.or(email).unwrap_or("zcode")]);
+    let label = email.or(name).unwrap_or("ZCode").to_owned();
 
     let mut reading = Reading::empty("zcode");
     let balances = data["balances"].as_array().ok_or_else(format_err)?;

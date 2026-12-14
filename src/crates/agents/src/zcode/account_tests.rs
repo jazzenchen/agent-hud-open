@@ -283,14 +283,65 @@ fn reads_the_coding_plan_through_the_bigmodel_account_linked_to_the_login() {
     );
     assert_eq!(reading.quotas[1]["windowDurationSeconds"], 604800.0);
     assert_eq!(reading.quotas[1]["usedPercent"], 5.0);
-    // The plan's endpoint alone: the start plan's is not asked.
+    // The start plan is asked for as well, so that an account with both
+    // shows both. Its service refuses an account on a coding plan, as it
+    // does here: the plan's windows are the reading, on their own.
     assert_eq!(
         *host.asked.borrow(),
-        [(
-            BIGMODEL_QUOTA.to_owned(),
-            Some("Bearer linked-plan-token".into())
-        )]
+        [
+            (
+                BIGMODEL_QUOTA.to_owned(),
+                Some("Bearer linked-plan-token".into())
+            ),
+            (BALANCE.to_owned(), Some("Bearer v2-fixture-token".into())),
+        ]
     );
+    assert!(reading.additional_accounts.is_empty());
+    assert!(reading.notice.is_none());
+}
+
+#[test]
+fn an_account_with_a_coding_plan_and_the_start_plan_shows_both() {
+    let host = linked_login(Ok(credit_limits())).answer_for(
+        BALANCE,
+        "Bearer v2-fixture-token",
+        Ok(json!({"success": true, "data": {
+            "plans": [{"name": "ZCode Pro", "status": "active"}],
+            "balances": [{"name": "Monthly Credits", "total_units": 1000, "used_units": 250}],
+        }})),
+    );
+    let reading = read(&host).unwrap();
+    let plan = reading.account.clone().unwrap();
+    let start_plan = &reading.additional_accounts[0];
+    assert_eq!(plan["plan"], "lite");
+    assert_eq!(start_plan["plan"], "ZCode Pro");
+    assert_ne!(plan["id"], start_plan["id"]);
+    // Each account keeps the windows read for it.
+    let owners: Vec<&str> = reading
+        .quotas
+        .iter()
+        .map(|quota| quota["accountId"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        owners,
+        [
+            plan["id"].as_str().unwrap(),
+            plan["id"].as_str().unwrap(),
+            start_plan["id"].as_str().unwrap(),
+        ]
+    );
+    assert_eq!(reading.quotas[2]["usedPercent"], 25.0);
+
+    // A start plan without allowances adds no account and no notice.
+    let host = linked_login(Ok(credit_limits())).answer_for(
+        BALANCE,
+        "Bearer v2-fixture-token",
+        Ok(json!({"success": true, "data": {"plans": [], "balances": []}})),
+    );
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.quotas.len(), 2);
+    assert!(reading.additional_accounts.is_empty());
+    assert!(reading.notice.is_none());
 }
 
 #[test]
