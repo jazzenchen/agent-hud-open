@@ -52,7 +52,7 @@ impl Block {
     }
 
     /// The text without the block, and whether it had one.
-    fn strip(&self, text: &str) -> Result<(String, bool), String> {
+    pub(super) fn strip(&self, text: &str) -> Result<(String, bool), String> {
         let mut rest = String::with_capacity(text.len());
         let mut inside = false;
         let mut found = false;
@@ -147,7 +147,7 @@ fn content(text: &str) -> Vec<&str> {
         .collect()
 }
 
-fn with_newline(mut text: String) -> String {
+pub(super) fn with_newline(mut text: String) -> String {
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }

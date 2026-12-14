@@ -1,6 +1,6 @@
 //! HUD tools the person turned off or took out of a client: read, and
 //! turned on again only by Settings' button.
-use super::{entry, installed, of_agent, Clients};
+use super::{entry, installed_somewhere, of_agent, Clients};
 use agent_hud_runtime::hud_tools::{Client, Places};
 use std::sync::PoisonError;
 use tauri::Manager;
@@ -43,12 +43,13 @@ pub(crate) fn turn_on(app: &tauri::AppHandle, agent: &str) -> Result<(), String>
         .map(|_| ())
 }
 
-/// Whether `agent` lists Agent HUD's server now.
+/// Whether `agent` lists Agent HUD's server now, in any place it reads.
 pub(crate) fn listed(app: &tauri::AppHandle, agent: &str) -> bool {
     let Ok(client) = of_agent(agent) else {
         return false;
     };
     let owner = app.state::<Clients>();
     let _guard = owner.0.lock().unwrap_or_else(PoisonError::into_inner);
-    agent_hud_runtime::home_directory().is_ok_and(|home| installed(client, &Places::current(&home)))
+    agent_hud_runtime::home_directory()
+        .is_ok_and(|home| installed_somewhere(client, &Places::current(&home)))
 }

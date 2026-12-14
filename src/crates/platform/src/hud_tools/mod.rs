@@ -1,6 +1,7 @@
 //! HUD tools in each agent client: Agent HUD's MCP server, registered where
 //! that client looks for MCP servers, and one skill that teaches the agent
 //! how to use it. Settings adds and removes the two together.
+use crate::clients::deepseek::homes;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -177,7 +178,10 @@ impl Client {
         };
         match self {
             Self::Cursor => places.home.join(".cursor").is_dir() || app("cursor", "Cursor"),
-            Self::DeepSeek => places.deepseek.is_dir() || app("deepseek", "DeepSeek Harness"),
+            Self::DeepSeek => {
+                places.deepseek_homes().iter().any(|home| home.is_dir())
+                    || app("deepseek", "DeepSeek Harness")
+            }
             Self::Antigravity => antigravity(places).is_dir() || app("antigravity", "Antigravity"),
             Self::ZCode => places.home.join(".zcode").is_dir() || app("zcode", "ZCode"),
             Self::WorkBuddy => {
@@ -195,8 +199,14 @@ impl Client {
         }
     }
 
-    /// Whether the client's settings file lists Agent HUD's server.
+    /// Whether the client's settings file lists Agent HUD's server; for
+    /// DeepSeek Harness, whether every home it runs in does.
     pub fn listed(self, places: &Places) -> bool {
+        if self == Self::DeepSeek {
+            return deepseek::homes_listing(&places.deepseek_homes())
+                .into_iter()
+                .all(|listed| listed);
+        }
         let Some(file) = self.settings(places) else {
             return false;
         };
@@ -206,27 +216,40 @@ impl Client {
         match self {
             Self::ZCode => mcp_json::listed_zcode(text.as_deref()),
             Self::OpenCode => mcp_json::listed_opencode(text.as_deref()),
-            Self::DeepSeek => deepseek::listed(text.as_deref()),
-            Self::ClaudeCode | Self::Codex => false,
+            Self::ClaudeCode | Self::Codex | Self::DeepSeek => false,
             _ => mcp_json::listed(text.as_deref()),
+        }
+    }
+
+    /// Whether any place the client reads lists the server: DeepSeek Harness
+    /// may have it in one home and not yet in that of a desktop app put in
+    /// since. The person took the server out only where none lists it.
+    pub fn listed_somewhere(self, places: &Places) -> bool {
+        match self {
+            Self::DeepSeek => deepseek::homes_listing(&places.deepseek_homes()).contains(&true),
+            _ => self.listed(places),
         }
     }
 
     /// Adds (`Some(executable)`) or removes (`None`) Agent HUD's server in the
     /// client's settings file. Returns whether the file changed.
     pub fn set_server(self, places: &Places, executable: Option<&Path>) -> Result<bool, String> {
+        let server = executable.map(|path| (path, self.server_args()));
+        let server = server.as_ref().map(|(path, args)| (*path, &args[..]));
+        if self == Self::DeepSeek {
+            return deepseek::set(&places.deepseek_homes(), server);
+        }
         let file = self
             .settings(places)
             .ok_or("This client adds MCP servers with its own command")?;
         let target = crate::hooks::settings_target(&file)?;
         let original = read(&target)?;
-        let server = executable.map(|path| (path, self.server_args()));
-        let server = server.as_ref().map(|(path, args)| (*path, &args[..]));
         let updated = match self {
             Self::ZCode => mcp_json::edit_zcode(self.name(), original.as_deref(), server)?,
             Self::OpenCode => mcp_json::edit_opencode(self.name(), original.as_deref(), server)?,
-            Self::DeepSeek => deepseek::edit(original.as_deref(), server)?,
-            Self::ClaudeCode | Self::Codex => unreachable!("no settings file"),
+            Self::ClaudeCode | Self::Codex | Self::DeepSeek => {
+                unreachable!("no settings file of its own here")
+            }
             Self::Trae | Self::TraeCn => {
                 mcp_json::edit_quoted(self.name(), original.as_deref(), server)?
             }
@@ -239,20 +262,46 @@ impl Client {
         Ok(true)
     }
 
+    /// Every folder the skill goes into: the client's one, or one in each
+    /// home DeepSeek Harness runs in.
+    fn skill_folders(self, places: &Places) -> Vec<PathBuf> {
+        match self {
+            Self::DeepSeek => places
+                .deepseek_homes()
+                .iter()
+                .map(|home| home.join("skills"))
+                .collect(),
+            _ => vec![self.skills(places)],
+        }
+    }
+
+    /// How the skill stands: a folder that lacks this version's copy speaks
+    /// before one that holds someone else's skill.
     pub fn skill_state(self, places: &Places) -> SkillState {
-        skill::state(&self.skills(places))
+        let folders = self.skill_folders(places);
+        let states = folders.iter().map(|folder| skill::state(folder));
+        let rank = |state: &SkillState| match state {
+            SkillState::Missing => 0,
+            SkillState::Older => 1,
+            SkillState::Foreign => 2,
+            SkillState::Current => 3,
+        };
+        states.min_by_key(rank).unwrap_or(SkillState::Missing)
     }
 
     /// Writes the skill, or brings Agent HUD's older copy up to date. A
     /// folder of the same name that Agent HUD did not write stays untouched,
     /// and so is refused. Returns whether a file changed.
     pub fn add_skill(self, places: &Places) -> Result<bool, String> {
-        skill::add(&self.skills(places))
+        homes::each(&self.skill_folders(places), skill::add)
     }
 
     /// Removes Agent HUD's skill; someone else's folder of the same name stays.
     pub fn remove_skill(self, places: &Places) -> Result<(), String> {
-        skill::remove(&self.skills(places))
+        homes::each(&self.skill_folders(places), |folder| {
+            skill::remove(folder).map(|()| false)
+        })
+        .map(drop)
     }
 }
 

@@ -2010,5 +2010,6 @@
   "{{client}} didn't archive it, it is set to keep awake there · Agent HUD only": "{{client}} hat sie nicht archiviert, dort ist Wachhalten aktiviert · nur in Agent HUD",
   "{{client}} didn't archive it: {{reason}} · Agent HUD only": "{{client}} hat sie nicht archiviert: {{reason}} · nur in Agent HUD",
   "Open {{client}} to restore it": "Zum Wiederherstellen {{client}} öffnen",
-  "{{client}} didn't restore it": "{{client}} hat sie nicht wiederhergestellt"
+  "{{client}} didn't restore it": "{{client}} hat sie nicht wiederhergestellt",
+  "DeepSeek Harness is open but has not loaded Agent HUD's plugin, so its sessions can't receive messages. Restart DeepSeek Harness. If this stays, it keeps its data in a folder Agent HUD doesn't know.": "DeepSeek Harness ist geöffnet, hat aber das Plugin von Agent HUD nicht geladen. Seine Sitzungen können daher keine Nachrichten empfangen. Starte DeepSeek Harness neu. Bleibt es dabei, speichert es seine Daten in einem Ordner, den Agent HUD nicht kennt."
 }

@@ -30,6 +30,11 @@ fn installed(client: Client, places: &Places) -> bool {
         _ => client.listed(places),
     }
 }
+/// Whether the client lists the server in any place it reads: where none
+/// does, the person never had it or took it out.
+fn installed_somewhere(client: Client, places: &Places) -> bool {
+    installed(client, places) || client.listed_somewhere(places)
+}
 /// Adds the server again with the client's own command line, so it starts
 /// `path`: removed first, so the add never meets an entry of that name.
 fn repoint(client: Client, places: &Places, path: &std::path::Path) -> Result<(), String> {
@@ -238,12 +243,17 @@ pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
         let places = Places::current(&home);
         for client in CLIENTS {
             // One the person turned off stays off.
-            if !installed(client, &places) || off(client, &places) {
+            if !installed_somewhere(client, &places) || off(client, &places) {
                 continue;
             }
             if let Some(path) = canonical.as_deref() {
                 if client.command().is_none() {
-                    let _ = client.set_server(&places, Some(path));
+                    if let Err(error) = client.set_server(&places, Some(path)) {
+                        eprintln!(
+                            "Agent HUD's MCP server in {} could not be brought up to date: {error}",
+                            client.name()
+                        );
+                    }
                 } else if let Some(entry) =
                     entry::listed(client, &places).filter(|entry| !entry.current(client, path))
                 {

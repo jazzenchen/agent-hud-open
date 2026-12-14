@@ -127,7 +127,7 @@ fn a_plugin_row_agent_hud_did_not_write_is_left_alone() {
 }
 
 #[test]
-fn the_module_is_written_once_per_version_and_old_ones_go_after_the_row_moves() {
+fn a_file_of_an_older_version_stays_and_holds_this_one() {
     let temp = tempfile::tempdir().unwrap();
     let channel = DeepSeekChannel::new(temp.path().join("channel"));
     let folder = temp.path().join("plugin");
@@ -139,19 +139,21 @@ fn the_module_is_written_once_per_version_and_old_ones_go_after_the_row_moves() 
     let file = channel.prepare_plugin(&folder).unwrap();
     assert_eq!(file, folder.join(file_name()));
     assert_eq!(fs::read_to_string(&file).unwrap(), SCRIPT);
-    assert!(
-        folder.join("agent-hud-000000000000.mjs").exists(),
-        "kept until the row moves"
+    // A row copied by hand may still name the older file.
+    let older = folder.join("agent-hud-000000000000.mjs");
+    update_other_versions(&folder, &file);
+    assert_eq!(fs::read_to_string(&older).unwrap(), SCRIPT);
+    assert_eq!(
+        fs::read_to_string(folder.join("notes.txt")).unwrap(),
+        "kept"
     );
-    remove_other_versions(&folder, &file);
-    assert!(!folder.join("agent-hud-000000000000.mjs").exists());
-    assert!(folder.join("notes.txt").exists());
     for name in ["sessions", "prompts", "calls", "asks"] {
         assert!(channel.directory().join(name).is_dir(), "{name}");
     }
     assert!(channel.prepare_plugin(Path::new("relative")).is_err());
     remove_plugin(&folder);
-    assert!(!file.exists());
+    assert!(!file.exists() && !older.exists());
+    assert!(folder.join("notes.txt").exists());
 }
 
 /// A check-in as the plugin writes it.
@@ -695,4 +697,35 @@ fn a_session_asked_of_a_host_reports_how_it_went() {
             ..waiting
         })
     );
+}
+
+#[test]
+fn a_harness_is_known_by_its_app_or_by_its_package() {
+    let runs = [
+        (
+            "C:\\Programs\\DSH Desktop\\DSH Desktop.exe",
+            "\"C:\\Programs\\DSH Desktop\\DSH Desktop.exe\"",
+        ),
+        (
+            "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness",
+            "",
+        ),
+        (
+            "node",
+            "node /usr/lib/node_modules/@deepseek-ai/dsh/lib/cli.js web",
+        ),
+        (
+            "C:\\node.exe",
+            "node C:\\npm\\node_modules\\@deepseek-ai\\dsh\\lib\\cli.js",
+        ),
+    ];
+    for (executable, command) in runs {
+        assert!(is_harness(executable, command), "{executable} {command}");
+    }
+    assert!(!is_harness("node", "node server.js"));
+    assert!(!is_harness("", ""));
+    assert!(!is_harness(
+        "Agent HUD",
+        "Agent HUD --mcp --client=deepseek"
+    ));
 }
