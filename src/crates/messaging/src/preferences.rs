@@ -1,5 +1,5 @@
 //! The user's choices for agent messages, as the app's settings hold them.
-use agent_hud_platform::brand::model::agents::{self, EARLIER};
+use agent_hud_platform::brand::model::agents;
 use agent_hud_platform::brand::model::SWITCHES;
 use serde_json::{json, Value};
 
@@ -131,7 +131,6 @@ impl Preferences {
             enabled: agents::any_allowed(settings),
             between: Some(json!({
                 SWITCHES: settings[SWITCHES],
-                EARLIER: settings[EARLIER],
             })),
             as_user: settings["agentMessagesAsUser"] == true,
             replies: Replies::read(settings),

@@ -124,6 +124,9 @@ impl AgentHudCore {
         if let Some(cwd) = &head.cwd {
             put("cwd", json!(cwd));
         }
+        if let Some(folder) = head.listed_folder() {
+            put("folder", json!(folder));
+        }
         let client = head.client.as_deref();
         if let Some(name) = crate::naming::clients::client_name(&head.source, client) {
             put("client", json!(name));

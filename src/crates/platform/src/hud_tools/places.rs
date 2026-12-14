@@ -10,7 +10,8 @@ pub struct Places {
     pub home: PathBuf,
     /// Claude Code's folder: `$CLAUDE_CONFIG_DIR`, else `~/.claude`.
     pub claude: PathBuf,
-    /// DeepSeek Harness's folder: `$DSH_HOME`, else `~/.dsh`.
+    /// DeepSeek Harness's folder: `$DSH_HOME`, else `~/.dsh`. Where Agent
+    /// HUD's blocks go is `deepseek_homes`.
     pub deepseek: PathBuf,
     pub(super) environment: HashMap<String, String>,
 }
@@ -39,6 +40,13 @@ impl Places {
             deepseek,
             environment: environment.clone(),
         }
+    }
+
+    /// Every home Harness runs in here: `deepseek`, and those of the desktop
+    /// apps that keep their own (`clients::deepseek::homes`).
+    pub fn deepseek_homes(&self) -> Vec<PathBuf> {
+        let app_data = crate::os::app_support(&self.home, &self.environment);
+        crate::clients::deepseek::homes::all(&self.deepseek, &self.home, &app_data)
     }
 
     /// From this process's environment.

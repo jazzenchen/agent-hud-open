@@ -44,6 +44,11 @@ impl ClaudeChannel {
     pub fn loaded(&self, now: SystemTime) -> HashSet<String> {
         self.0.loaded(now)
     }
+    /// Whether the Claude app only holds `session` ready
+    /// (`plugin::ClaudeChannel::asleep`).
+    pub fn asleep(&self, session: &str, now: SystemTime) -> bool {
+        self.0.asleep(session, now)
+    }
     /// Reject input that cannot be handed over before the caller journals a send.
     pub(super) fn check_request(&self, request: &SendRequest, now: SystemTime) -> Result<()> {
         let steer = request.operation == Operation::Steer;

@@ -145,6 +145,13 @@ impl LocalClients {
             _ => true,
         }
     }
+    /// Whether the Claude app only holds this session ready: it takes words
+    /// once the person has written in it there.
+    pub fn asleep(&self, provider: Provider, session: &str) -> bool {
+        provider == Provider::Claude
+            && ClaudeChannel::new(self.paths.claude_channel.clone())
+                .asleep(session, SystemTime::now())
+    }
     pub fn targets(&self, now: SystemTime) -> Vec<ReachableTarget> {
         let loaded = ClaudeChannel::new(self.paths.claude_channel.clone()).loaded(now);
         let harness = self

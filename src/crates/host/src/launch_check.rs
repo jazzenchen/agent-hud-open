@@ -228,7 +228,10 @@ fn plugin(app: &tauri::AppHandle, brand: &str) -> Outcome {
                 _ => outcome,
             }
         }
-        "deepseek" => Outcome::of(super::deepseek_plugin::ensure(app)),
+        "deepseek" => match Outcome::of(super::deepseek_plugin::ensure(app)) {
+            Outcome::There if super::deepseek_plugin::unloaded(app) => Outcome::Cut(tr!("DeepSeek Harness is open but has not loaded Agent HUD's plugin, so its sessions can't receive messages. Restart DeepSeek Harness. If this stays, it keeps its data in a folder Agent HUD doesn't know.")),
+            outcome => outcome,
+        },
         _ => Outcome::Failed(tr!("Agent HUD has no plugin for this agent")),
     }
 }

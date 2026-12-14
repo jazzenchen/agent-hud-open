@@ -66,6 +66,17 @@ impl ToolCall {
     }
 }
 
+/// The `origin` of a row that says where a picture is kept that the user pasted
+/// with the prompt before it. Its text is `[Image: source: <path>]` (`picture`).
+pub const PASTED: &str = "pasted-picture";
+
+/// The path in such a row's text.
+pub fn picture(text: &str) -> Option<&str> {
+    let path = text.trim().strip_prefix("[Image: source: ")?;
+    path.strip_suffix(']')
+        .filter(|path| !path.is_empty() && !path.contains('\n'))
+}
+
 /// One row of a page of messages.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineItem {

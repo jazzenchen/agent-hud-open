@@ -197,9 +197,8 @@ impl DeepSeekChannel {
     }
 
     /// Writes the module into `folder` (an absolute path) and makes the
-    /// channel's folders. Returns the module's path. Other versions stay
-    /// until the row points at this one (`remove_other_versions`), so the
-    /// row never names a missing file.
+    /// channel's folders. Returns the module's path. Files of other versions
+    /// stay (`update_other_versions`), so no row ever names a missing file.
     pub fn prepare_plugin(&self, folder: &Path) -> Result<PathBuf, String> {
         if !folder.is_absolute() {
             return Err("The plugin folder must be absolute".into());

@@ -1969,6 +1969,7 @@
   "{{client}} didn't archive it: {{reason}} · Agent HUD only": "{{client}}에서 보관되지 않음: {{reason}} · Agent HUD에서만",
   "Open {{client}} to restore it": "복원하려면 {{client}}을(를) 여세요",
   "{{client}} didn't restore it": "{{client}}에서 복원되지 않음",
+  "DeepSeek Harness is open but has not loaded Agent HUD's plugin, so its sessions can't receive messages. Restart DeepSeek Harness. If this stays, it keeps its data in a folder Agent HUD doesn't know.": "DeepSeek Harness가 열려 있지만 Agent HUD의 플러그인을 불러오지 않아 세션이 메시지를 받을 수 없습니다. DeepSeek Harness를 재시작하세요. 그래도 같다면 데이터가 Agent HUD가 모르는 폴더에 저장되고 있는 것입니다.",
   "Take over when I send a message": "메시지를 보낼 때 이어받기",
   "If another program has the session open, Agent HUD waits for its current turn, closes it there and goes on with it. Sessions open in the Codex app stay there. Messages between agents never do this.": "다른 프로그램에서 세션이 열려 있으면 Agent HUD가 현재 턴이 끝나기를 기다린 뒤 그쪽에서 닫고 이어서 실행합니다. Codex 앱에서 열린 세션은 그대로 둡니다. 에이전트 간 메시지에는 적용되지 않습니다."
 }

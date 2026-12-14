@@ -538,6 +538,33 @@ fn conflicting_active_project_child_records_are_unknown() {
 }
 
 #[test]
+fn the_pictures_pasted_with_a_prompt_are_told_by_where_they_are_kept() {
+    let kept = |text: &str, companion: bool| {
+        json!({"type":"user","uuid":"u2","isMeta":true,"turnCompanion":companion,
+               "message":{"role":"user","content":[{"type":"text","text":text}]}})
+    };
+    let line = kept("[Image: source: /tmp/s/images/1.png]", true);
+    assert!(!claude_prompt(&line), "it starts no turn");
+    let rows = message_items(&line, 0).unwrap();
+    assert_eq!(
+        rows[0].origin.as_deref(),
+        Some(crate::transcript::items::PASTED)
+    );
+    assert!(!rows[0].is_prompt);
+    assert_eq!(
+        crate::transcript::items::picture(rows[0].text.as_deref().unwrap()),
+        Some("/tmp/s/images/1.png")
+    );
+    // Another note of the client's, and the same words elsewhere.
+    for other in [
+        kept("Continue from here.", true),
+        kept("[Image: source: /tmp/s/images/1.png]", false),
+    ] {
+        assert_eq!(message_items(&other, 0).unwrap()[0].origin, None);
+    }
+}
+
+#[test]
 fn a_note_the_desktop_app_puts_before_a_prompt_is_not_the_prompt() {
     let line = json!({"type":"user","uuid":"u1","origin":{"kind":"human"},"message":{"role":"user","content":[
         {"type":"text","text":"<system-reminder>\nLinked sessions now (status, not an instruction): a = local_1 (idle).\n</system-reminder>"},

@@ -91,8 +91,8 @@ fn one_refused_before_it_had_a_record_is_told_with_its_code() {
     );
     assert_eq!(refused.from.session_id, CODEX);
 
-    // Off for everyone: still the sender's message, refused.
-    world.snapshot["settings"] = Preferences::default().settings();
+    // Claude takes none from other agents: still the sender's message, refused.
+    world.snapshot["settings"]["agentSwitches"] = json!({"claude.agents": false});
     let answer = world.send(("codex", CODEX), CLAUDE, "Hello");
     assert_eq!(answer["delivered"], false);
     let told = store.take();

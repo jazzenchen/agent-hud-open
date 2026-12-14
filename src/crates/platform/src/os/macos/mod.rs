@@ -158,6 +158,11 @@ pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
         include_str!("../../../scripts/macos/process-arguments.sh"),
     )
 }
+/// This user's processes a DeepSeek Harness may run as
+/// (`deepseek_plugin::harness_runs`).
+pub(crate) fn harness_processes() -> Result<Vec<ProcessInfo>, String> {
+    processes()
+}
 pub(crate) fn listening_ports(pid: u32) -> Result<Vec<u16>, String> {
     super::unix::listening_ports(
         include_str!("../../../scripts/macos/listening-ports.sh"),

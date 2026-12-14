@@ -227,6 +227,11 @@ pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     processes.retain(|process| !process.executable.is_empty());
     Ok(processes)
 }
+/// This user's processes a DeepSeek Harness may run as
+/// (`deepseek_plugin::harness_runs`).
+pub(crate) fn harness_processes() -> Result<Vec<ProcessInfo>, String> {
+    processes()
+}
 pub(crate) fn listening_ports(pid: u32) -> Result<Vec<u16>, String> {
     super::unix::listening_ports(
         include_str!("../../../scripts/linux/listening-ports.sh"),

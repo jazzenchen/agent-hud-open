@@ -1,11 +1,15 @@
 //! HUD tools in DeepSeek Harness: Harness has no command that adds an MCP
 //! server, so Agent HUD keeps one marked block in its home patch,
 //! `$DSH_HOME/cordis.patch.yml` (`clients::deepseek::patch`), that inserts
-//! Harness's MCP client for Agent HUD's server.
+//! Harness's MCP client for Agent HUD's server. It goes into every home
+//! Harness runs in (`clients::deepseek::homes`).
 use super::SERVER_NAME;
-use crate::clients::deepseek::patch::{self, Block};
+use crate::clients::deepseek::{
+    homes,
+    patch::{self, Block},
+};
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const CLIENT: &str = "@deepseek-ai/dsh-mcp-client";
 const HUD_TOOLS: Block = Block {
@@ -51,13 +55,28 @@ fn servers(items: &[Value]) -> usize {
         .count()
 }
 
+#[cfg(test)]
 pub(super) fn listed(text: Option<&str>) -> bool {
     HUD_TOOLS.listed(text)
+}
+
+/// Whether each of Harness's homes lists the server, in its own patch or a
+/// profile's.
+pub(super) fn homes_listing(homes: &[PathBuf]) -> Vec<bool> {
+    homes.iter().map(|home| HUD_TOOLS.listed_in(home)).collect()
+}
+
+/// Adds the server (`Some` executable and its arguments) to every home, or
+/// removes it. Returns whether a file changed.
+pub(super) fn set(homes: &[PathBuf], server: Option<(&Path, &[String])>) -> Result<bool, String> {
+    let block = server.map(block);
+    homes::each(homes, |home| HUD_TOOLS.set(home, block.as_deref()))
 }
 
 /// The file's new text with Agent HUD's server added (`Some` executable and
 /// its arguments) or removed; None to delete a file that held only Agent
 /// HUD's block; the original when nothing changes.
+#[cfg(test)]
 pub(super) fn edit(
     original: Option<&str>,
     server: Option<(&Path, &[String])>,

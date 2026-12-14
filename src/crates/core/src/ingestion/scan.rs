@@ -58,17 +58,7 @@ impl AgentHudCore {
             };
             errors.extend(self.reads.listing.refresh(&self.provider_roots, &active));
             let handovers = self.archive_handovers(&mut errors);
-            for path in &self.reads.listing.changed {
-                if self
-                    .reads
-                    .listing
-                    .files
-                    .get(path)
-                    .is_some_and(|file| needs_read(self.logs.get(path), file))
-                {
-                    self.reads.pending.insert(path.clone());
-                }
-            }
+            self.queue_changed_logs();
             handovers
         };
         let mut found = self

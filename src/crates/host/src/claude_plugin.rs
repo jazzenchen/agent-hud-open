@@ -85,7 +85,7 @@ fn status(
         "found": executable.is_some(),
         "installed": installed,
         "elsewhere": installed && !ours,
-        "sessions": channel.loaded(SystemTime::now()).len(),
+        "sessions": channel.running(SystemTime::now()).len(),
         "version": version,
         "shipped": plugin::PLUGIN_VERSION,
         "enabled": enabled,

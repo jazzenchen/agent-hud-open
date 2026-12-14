@@ -33,6 +33,22 @@ impl super::Reads {
 }
 
 impl AgentHudCore {
+    /// Queues the logs the listing found changed, and waits no more for those
+    /// it has not: one deleted before its first read, or one a hook named
+    /// that is gone, has no file to read and would be waited for until the
+    /// app quits. One that comes back is listed as changed, and waits again.
+    pub(crate) fn queue_changed_logs(&mut self) {
+        let files = &self.reads.listing.files;
+        for path in &self.reads.listing.changed {
+            let file = files.get(path);
+            if file.is_some_and(|file| super::needs_read(self.logs.get(path), file)) {
+                self.reads.pending.insert(path.clone());
+            }
+        }
+        self.reads.pending.retain(|path| files.contains_key(path));
+        self.reads.forced.retain(|path| files.contains_key(path));
+    }
+
     /// Whether logs are still waiting to be read: while indexing, the
     /// collector reads again every 2 s (agent-hud-native-open
     /// UsageRefresh.indexingInterval).

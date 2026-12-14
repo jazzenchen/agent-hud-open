@@ -194,6 +194,17 @@ pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     antigravity::processes()
 }
 /// This user's processes whose image file is one of `names` (lowercase).
+/// This user's processes a DeepSeek Harness may run as
+/// (`deepseek_plugin::harness_runs`): the apps, and Node for its command line.
+pub(crate) fn harness_processes() -> Result<Vec<ProcessInfo>, String> {
+    processes_named(&[
+        "deepseek harness.exe",
+        "dsh next.exe",
+        "dsh desktop.exe",
+        "dsh desktop beta.exe",
+        "node.exe",
+    ])
+}
 pub(crate) fn processes_named(names: &[&str]) -> Result<Vec<ProcessInfo>, String> {
     antigravity::processes_named(names)
 }
