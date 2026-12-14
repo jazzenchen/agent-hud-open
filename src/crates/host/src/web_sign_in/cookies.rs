@@ -1,11 +1,11 @@
-//! The cookies a sign-in window holds for its site.
+//! The cookies a sign-in window holds for its site, as one header.
 //!
-//! On macOS, wry's `cookies_for_url` keeps a cookie only when
-//! `cookie.domain()` equals the url's domain. A login cookie is often set
-//! for a parent domain (`.trae.ai`, while the page is `www.trae.ai`). That
-//! check drops it, so the window never sees a sign-in it already holds and
-//! never closes. Read every cookie and keep the ones RFC 6265 would send to
-//! the site. Where the full list cannot be read, `cookies_for_url` remains.
+//! Windows and Linux ask the engine, which knows what it would send. On
+//! macOS wry's `cookies_for_url` keeps a cookie only when its domain equals
+//! the url's, so one set for a parent domain (`.workbuddy.cn`, for a site at
+//! `www.workbuddy.cn`) is dropped, and the window never sees a sign-in it
+//! already holds. There every cookie is read and matched here
+//! (`host::site_cookies`).
 
 /// Whether a cookie set for `domain` is sent to `host` (RFC 6265).
 ///
@@ -13,6 +13,9 @@
 /// the domain itself, or a subdomain of it: `www.trae.ai` matches `.trae.ai`,
 /// and `nottrae.ai` does not match `trae.ai`. A domain of one label (`com`)
 /// is not a parent, so a cookie cannot cover every host under a public suffix.
+/// The cookie crate drops the dot that tells a parent's cookie from one for
+/// that host alone, so both match.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn cookie_matches_host(domain: Option<&str>, host: &str) -> bool {
     let Some(domain) = domain else {
         return false;
@@ -41,27 +44,13 @@ pub(super) fn header(cookies: &[tauri::webview::cookie::Cookie<'static>]) -> Str
         .join("; ")
 }
 
-/// The `Cookie` header the sign-in window would send to `host`.
-///
-/// Parent-domain cookies come from the window's whole store. The url's own
-/// list is the fallback when that store cannot be read, or holds nothing
-/// for the site yet.
+/// The `Cookie` header the sign-in window would send to `site`; None where
+/// its cookies cannot be read.
 pub(super) fn site_cookie_header(
     window: &tauri::WebviewWindow,
     site: &tauri::Url,
-    host: &str,
 ) -> Option<String> {
-    if let Ok(all) = window.cookies() {
-        let matched: Vec<_> = all
-            .into_iter()
-            .filter(|cookie| cookie_matches_host(cookie.domain(), host))
-            .collect();
-        if !matched.is_empty() {
-            return Some(header(&matched));
-        }
-    }
-    window
-        .cookies_for_url(site.clone())
+    super::host::site_cookies(window, site)
         .ok()
         .map(|cookies| header(&cookies))
 }

@@ -222,7 +222,7 @@ pub(crate) async fn web_sign_in(
                 let Some(window) = handle.get_webview_window(window.label()) else {
                     return;
                 };
-                let Some(cookie) = site_cookie_header(&window, &site, &host) else {
+                let Some(cookie) = site_cookie_header(&window, &site) else {
                     continue;
                 };
                 // Each new set of cookies is tried once; the page sets several
