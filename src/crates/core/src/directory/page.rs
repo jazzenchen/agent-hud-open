@@ -8,7 +8,7 @@ use crate::{
 };
 use agent_hud_agents::sessions::Link;
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// How many sessions one page holds at most.
 const PAGE: u64 = 2_000;
@@ -25,7 +25,9 @@ impl AgentHudCore {
     /// own leaves out as well, so `unlisted` names such sessions active
     /// since `held` (`before`, unless given), as far back as the lists go.
     /// `search` finds these too, of any age. A child is no row of its own:
-    /// its parent says how many it has.
+    /// its parent says how many it has. `shelves` are the listed sessions'
+    /// folders, of any age, that only hold projects (`projects::shelves`);
+    /// a search names none.
     pub(crate) fn session_directory(&mut self, params: &Value) -> Result<Value, String> {
         let now = wall_clock_ms();
         self.refresh_sessions_revision(now);
@@ -47,6 +49,7 @@ impl AgentHudCore {
         }
         let mut unlisted = Vec::new();
         let mut rows = Vec::<(i64, Value)>::new();
+        let mut folders = BTreeSet::<String>::new();
         for head in &logs {
             if !projection.counts_as_session(head)
                 || child(head)
@@ -65,6 +68,11 @@ impl AgentHudCore {
                     continue;
                 }
                 _ => continue,
+            }
+            if let Some(cwd) = head.cwd.as_ref().filter(|_| search.is_empty()) {
+                if !folders.contains(cwd) {
+                    folders.insert(cwd.clone());
+                }
             }
             if later || !self.session_matches(&search, head) {
                 continue;
@@ -98,6 +106,7 @@ impl AgentHudCore {
             "total": total,
             "nextOffset": (next < total).then_some(next),
             "unlisted": unlisted,
+            "shelves": crate::projects::shelves(folders.iter().map(String::as_str)),
         }))
     }
 

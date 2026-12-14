@@ -4,7 +4,7 @@
 //! `gitdir:`, `commondir`), never a folder's name or a worktree's location.
 use std::{
     cmp::Ordering,
-    collections::HashMap,
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock, PoisonError},
 };
@@ -82,6 +82,37 @@ fn abbreviate(path: &Path) -> String {
         }
     }
     path.to_string_lossy().into_owned()
+}
+
+/// Those of `folders` that only hold projects, as ~/Development does: in no
+/// repository, with another of them below that is in one. What lies in such a
+/// folder is no part of it. One repository for the whole home (its settings
+/// kept in Git) makes no project of what is in it.
+pub fn shelves<'a>(folders: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let folders = folders.into_iter().filter(|folder| !folder.is_empty());
+    let listed: BTreeMap<PathBuf, &str> = folders.map(|folder| (expand(folder), folder)).collect();
+    let home = home();
+    let mut looked = HashMap::<PathBuf, bool>::new();
+    let mut in_repository = |folder: &Path| {
+        *looked.entry(folder.to_path_buf()).or_insert_with(|| {
+            folder
+                .ancestors()
+                .take_while(|above| Some(*above) != home.as_deref())
+                .any(|above| above.join(".git").exists())
+        })
+    };
+    let mut shelves = BTreeSet::new();
+    for folder in listed.keys() {
+        for above in folder.ancestors().skip(1) {
+            let Some((above, name)) = listed.get_key_value(above) else {
+                continue;
+            };
+            if in_repository(folder) && !in_repository(above) {
+                shelves.insert((*name).to_owned());
+            }
+        }
+    }
+    shelves.into_iter().collect()
 }
 
 /// The repository a folder is in, through its worktree's `commondir`; a
@@ -165,6 +196,25 @@ fn natural(a: &str, b: &str) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_that_only_holds_projects_is_told_from_a_project() {
+        let root = tempfile::tempdir().unwrap();
+        let path = |name: &str| root.path().join(name).to_str().unwrap().to_owned();
+        std::fs::create_dir_all(root.path().join("dev/beta/shop/.git")).unwrap();
+        std::fs::create_dir_all(root.path().join("dev/beta/shop/api/.git")).unwrap();
+        std::fs::create_dir_all(root.path().join("dev/film/cuts")).unwrap();
+        let (dev, shop) = (path("dev"), path("dev/beta/shop"));
+        let (api, film, cuts) = (
+            path("dev/beta/shop/api"),
+            path("dev/film"),
+            path("dev/film/cuts"),
+        );
+        // A repository is a project though it holds another, and so is a plain folder that holds none.
+        let all = [&dev, &shop, &api, &film, &cuts].map(String::as_str);
+        assert_eq!(shelves(all), [dev.as_str()]);
+        assert!(shelves([dev.as_str(), &film, &cuts, ""]).is_empty());
+    }
 
     #[test]
     fn worktrees_share_their_repository_and_projects_sort_as_finder_does() {
