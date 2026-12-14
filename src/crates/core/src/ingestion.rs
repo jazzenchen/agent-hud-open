@@ -39,6 +39,8 @@ pub(crate) struct Reads {
     pub(crate) bot_poll: Option<(i64, PathBuf)>,
     /// How many bytes the next pass may read (`pace_reads`); None for 16 MB.
     pub(crate) budget: Option<u64>,
+    /// How long a pass may read; None for `PASS_TIME`.
+    pub(crate) time: Option<std::time::Duration>,
 }
 
 #[derive(Default)]

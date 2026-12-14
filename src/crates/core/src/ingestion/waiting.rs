@@ -14,7 +14,12 @@ const WAITING_BUDGET: u64 = 128 * 1024 * 1024;
 /// phones wait for it. What is left is read in the next pass, 2 s later
 /// while logs wait (2026-12-07: reading Antigravity's databases held it for
 /// seconds a pass, for minutes after a launch).
+#[cfg(not(test))]
 const PASS_TIME: Duration = Duration::from_millis(400);
+/// A test's pass reads all it was given, however slow the computer is; one
+/// about the limit sets its own (`Reads::time`).
+#[cfg(test)]
+const PASS_TIME: Duration = Duration::MAX;
 
 impl super::Reads {
     /// How many bytes this pass may read.
@@ -23,7 +28,7 @@ impl super::Reads {
     }
     /// How long this pass may read.
     pub(crate) fn time(&self) -> Duration {
-        PASS_TIME
+        self.time.unwrap_or(PASS_TIME)
     }
 }
 
