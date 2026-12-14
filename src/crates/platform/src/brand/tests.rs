@@ -111,20 +111,13 @@ fn only_a_saved_true_turns_a_way_on_and_agents_go_by_their_own_rule() {
         source: None,
     };
     let none = serde_json::Value::Null;
-    follow_switches(
-        &serde_json::json!({"test.way": "yes", "other": true}),
-        &none,
-    );
+    follow_switches(&serde_json::json!({"test.way": "yes", "other": true}));
     assert!(!switched_on(&SWITCH));
-    assert!(agents_allowed("claude") && !agents_kept_closed());
-    follow_switches(
-        &serde_json::json!({"test.way": true, "claude.agents": false}),
-        &none,
-    );
+    assert!(agents_allowed("claude"));
+    follow_switches(&serde_json::json!({"test.way": true, "claude.agents": false}));
     assert!(switched_on(&SWITCH) && !agents_allowed("claude"));
-    follow_switches(&none, &serde_json::json!("off"));
-    assert!(!switched_on(&SWITCH) && !agents_allowed("claude") && agents_kept_closed());
-    follow_switches(&none, &none);
+    follow_switches(&none);
+    assert!(!switched_on(&SWITCH) && agents_allowed("claude"));
 }
 
 /// Antigravity with its language server off: a session Agent HUD started

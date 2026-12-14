@@ -965,8 +965,9 @@ fn the_outbox_lists_this_sessions_own_sends_newest_first() {
 }
 
 #[test]
-fn while_the_switch_is_off_every_call_is_refused_saying_where_to_turn_it_on() {
-    let mut world = World::new(Preferences::default());
+fn an_agent_whose_switch_is_off_is_refused_saying_where_to_turn_it_on() {
+    let mut world = World::on();
+    world.snapshot["settings"]["agentSwitches"] = json!({"codex.agents": false});
     let answer = world.send(("claude", CLAUDE), CODEX, "Review this");
     assert_eq!(answer["state"], "refused");
     assert!(answer["reason"]
@@ -3239,7 +3240,6 @@ impl Preferences {
     fn settings(&self) -> Value {
         json!({
             "agentMessages": self.enabled,
-            "agentMessagesEarlier": if self.enabled { "on" } else { "off" },
             "agentMessagesAsUser": self.as_user,
             "agentMessagesReplies": match self.replies {
                 Replies::Never => "never",

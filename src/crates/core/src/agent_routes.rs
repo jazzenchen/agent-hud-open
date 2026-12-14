@@ -76,31 +76,11 @@ impl crate::AgentHudCore {
         Ok(())
     }
 
-    /// The earlier switch for messages between agents, as it stood
-    /// (agents `brand::agents::EARLIER`).
-    pub fn agents_earlier(&self) -> &Value {
-        &self.settings[agent_hud_agents::brand::agents::EARLIER]
-    }
-
     /// Turns the switch `id` on or off, and keeps which. Like a route, it
     /// is saved through this alone, which the host calls only for its
-    /// Settings window. `agents::OPEN` turned on opens the brands with no
-    /// switch of their own, where the earlier switch for every agent had
-    /// kept them closed.
+    /// Settings window.
     pub fn set_agent_switch(&mut self, id: &str, on: bool) -> Result<(), String> {
-        use agent_hud_agents::brand::{self, agents};
-        if id == agents::OPEN {
-            if !on {
-                return Err("This only opens what the earlier switch kept closed".into());
-            }
-            self.reload_preferences()?;
-            let previous = std::mem::replace(&mut self.settings[agents::EARLIER], Value::Null);
-            if let Err(error) = self.save() {
-                self.settings[agents::EARLIER] = previous;
-                return Err(error);
-            }
-            return Ok(());
-        }
+        use agent_hud_agents::brand;
         if brand::switch(id).is_none() {
             return Err("No agent has such a switch".into());
         }
@@ -276,6 +256,26 @@ mod tests {
         assert!(open.set_agent_engine("claude", "ide").is_err());
         assert!(open.set_agent_engine("claude", "phone").is_err());
         assert!(open.set_agent_engine("nobody", "cli").is_err());
+    }
+
+    /// Builds between 0.7.4 and 0.7.5 saved "off" for messages between agents,
+    /// and 0.7.5 to 0.7.9 took it up again. An agent with no switch of its own, DeepSeek Harness among them, then took no message, and Settings had nothing to turn on.
+    #[test]
+    fn a_saved_earlier_switch_closes_no_agent_and_leaves_the_file() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("settings.json");
+        let saved = json!({"settings": {"agentMessages": true, "agentMessagesEarlier": "off"}, "providers": {}});
+        std::fs::write(&file, saved.to_string()).unwrap();
+        let mut open = core(home.path());
+        // Each request reads the file again.
+        for _ in 0..2 {
+            open.request("agent_engines", json!({})).ok();
+            let allowed = agent_hud_agents::brand::agents::allowed("deepseek", &open.settings);
+            assert!(allowed);
+        }
+        open.set_agent_switch(SERVICE, true).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("agentMessagesEarlier"), "{text}");
     }
 
     /// No general way to write a setting turns a switch on.
