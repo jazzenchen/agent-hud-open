@@ -28,6 +28,15 @@ pub const AUTO_APPROVE: Feature = Feature {
     off: "autoApproveOff",
 };
 
+/// A session another program has is taken over for the person's own message
+/// (platform `delivery::seize`).
+pub const TAKE_OVER: Feature = Feature {
+    main: "takeOver",
+    default: true,
+    on: "takeOverOn",
+    off: "takeOverOff",
+};
+
 impl Feature {
     /// Whether the feature is on for the client `id`. A client in both
     /// lists counts as off.

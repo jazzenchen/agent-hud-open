@@ -1,10 +1,11 @@
 //! Sending one message: checked, journaled before any client is asked, and
 //! read back or withdrawn by its request identity.
+use super::driver::Seize;
 use super::journal::{digest, read_attempt, write_attempt, Attempt};
 use super::way::way_of;
 use super::*;
 use agent_hud_agents::brand::Means;
-use std::{fs, sync::PoisonError};
+use std::{fs, path::Path, sync::PoisonError};
 
 impl LocalClients {
     pub fn send(&self, request: SendRequest) -> Result<Receipt> {
@@ -98,17 +99,7 @@ impl LocalClients {
             })
             .cloned()
             .ok_or_else(|| Failure::Unavailable("Unknown or child session target".into()))?;
-        if request.provider == Provider::Claude {
-            self.check_slash(&request, asked.by)?;
-            ClaudeChannel::new(self.paths.claude_channel.clone()).check_request(&request, now)?;
-        }
-        if request.provider == Provider::DeepSeek {
-            self.deepseek()?.check_request(&request, now)?;
-        }
-        if request.provider.uses_hook_channel() {
-            self.hook_channel().check_hook_request(&request)?;
-        }
-        let mut receipt = Receipt {
+        let receipt = Receipt {
             provider: request.provider,
             session_id: request.session_id.clone(),
             thread_id: target.thread_id.clone(),
@@ -122,12 +113,52 @@ impl LocalClients {
         };
         // Persist before any mutation. A crash can leave an uncertain attempt, never a
         // fresh send with the same identity. The journal intentionally stores no text.
-        let mut attempt = Attempt {
+        let attempt = Attempt {
             fingerprint,
-            receipt: receipt.clone(),
+            receipt,
             settled: false,
         };
+        match self.seizes(&request, asked.by) {
+            Seize::AfterTurn => return self.keep(&request, &target, asked, (&file, attempt)),
+            Seize::Now => self.seize(&request),
+            Seize::No => {}
+        }
+        self.check_ready(&request, asked, now)?;
         write_attempt(&file, &attempt, true)?;
+        self.hand(&request, &target, asked, (&file, attempt), now)
+    }
+    /// Whether the client can be handed `request` now.
+    pub(super) fn check_ready(
+        &self,
+        request: &SendRequest,
+        asked: Asked<'_>,
+        now: SystemTime,
+    ) -> Result<()> {
+        if request.provider == Provider::Claude {
+            self.check_slash(request, asked.by)?;
+            ClaudeChannel::new(self.paths.claude_channel.clone()).check_request(request, now)?;
+        }
+        if request.provider == Provider::DeepSeek {
+            self.deepseek()?.check_request(request, now)?;
+        }
+        if request.provider.uses_hook_channel() {
+            self.hook_channel().check_hook_request(request)?;
+        }
+        Ok(())
+    }
+    /// Hands `request` over, its attempt recorded in `file`, and records what
+    /// came of it.
+    pub(super) fn hand(
+        &self,
+        request: &SendRequest,
+        target: &SessionTarget,
+        asked: Asked<'_>,
+        (file, mut attempt): (&Path, Attempt),
+        now: SystemTime,
+    ) -> Result<Receipt> {
+        let mut receipt = attempt.receipt.clone();
+        let taken = request.provider == Provider::Codex
+            && self.taken_over(Provider::Codex, &request.session_id);
         // An agent with a brand goes the way its brand says, by what the
         // message asks for; the others by their own arm below.
         // A session Agent HUD started with the client's own server is
@@ -143,11 +174,11 @@ impl LocalClients {
                 crate::brand::switched_on(switch)
             }
         };
-        let way = way_of(&request, ours, &on);
+        let way = way_of(request, ours, &on);
         let sent = match request.provider {
             Provider::Claude => match way {
                 Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
-                    .leave(&request, now)
+                    .leave(request, now)
                     .map(|(state, turn)| {
                         receipt.state = state;
                         receipt.turn_id = turn;
@@ -160,14 +191,14 @@ impl LocalClients {
             // Codex's transport is asked only where the brand has a way.
             Provider::Codex => match way {
                 Some(Err(why)) if !taken => Err(Failure::Unsupported(why)),
-                _ => self.send_to_codex(&target, &request),
+                _ => self.send_to_codex(target, request),
             },
             // Its ACP server for the sessions Agent HUD started with it;
             // its language server, while that switch is on, for the rest.
             Provider::Antigravity => match way {
-                Some(Ok(Means::Acp)) => self.send_to_started(&request, &receipt),
+                Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt),
                 Some(Ok(Means::LanguageServer)) => {
-                    self.antigravity.deliver(&target, &request, self.timeout)
+                    self.antigravity.deliver(target, request, self.timeout)
                 }
                 Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => Err(Failure::Unsupported("Antigravity has no such way".into())),
@@ -176,7 +207,7 @@ impl LocalClients {
                 Some(Err(why)) => Err(Failure::Unsupported(why)),
                 _ => self.deepseek(),
             }
-            .and_then(|channel| channel.leave(&request, now))
+            .and_then(|channel| channel.leave(request, now))
             .map(|(state, turn)| {
                 receipt.state = state;
                 receipt.turn_id = turn;
@@ -197,7 +228,7 @@ impl LocalClients {
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))
                     .and_then(|key| {
                         self.hook_channel()
-                            .leave_asked(&key, &request, asked.by, now)
+                            .leave_asked(&key, request, asked.by, now)
                     })
                     .map(|state| {
                         receipt.state = state;
@@ -221,7 +252,7 @@ impl LocalClients {
         // The transport has already been called. If recording its result fails,
         // we cannot safely report a refusal: a recipient may have taken it.
         // The initial journal entry was written as uncertain before the call.
-        if write_attempt(&file, &attempt, false).is_err() {
+        if write_attempt(file, &attempt, false).is_err() {
             receipt.state = DeliveryState::Uncertain;
             receipt.reason =
                 Some("Submission outcome could not be saved; do not retry automatically".into());
@@ -263,6 +294,10 @@ impl LocalClients {
         let mut attempt =
             read_attempt(&file)?.ok_or_else(|| Failure::Unavailable("Unknown request".into()))?;
         attempt.receipt.state = match provider {
+            _ if self.withdraw_waiting(&file) => {
+                attempt.receipt.reason = None;
+                DeliveryState::Cancelled
+            }
             Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
                 .cancel(session_id, request_id)?,
             Provider::DeepSeek => self.deepseek()?.cancel(session_id, request_id)?,

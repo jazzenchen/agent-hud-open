@@ -92,11 +92,19 @@ fn started_ticks(stat: &str) -> Option<u64> {
 /// Whether the stdin and stdout of the process on `pid` are terminals: both
 /// link to a pseudo-terminal or a console.
 pub(crate) fn terminal_io(pid: i32) -> bool {
-    [0, 1].into_iter().all(|fd| {
-        std::fs::read_link(format!("/proc/{pid}/fd/{fd}")).is_ok_and(|target| {
-            target.starts_with("/dev/pts") || target.to_string_lossy().starts_with("/dev/tty")
-        })
-    })
+    [0, 1].into_iter().all(|fd| terminal_at(pid, fd).is_some())
+}
+
+/// The terminal the process on `pid` writes to.
+pub(crate) fn terminal_of(pid: i32) -> Option<PathBuf> {
+    terminal_at(pid, 1)
+}
+
+fn terminal_at(pid: i32, fd: i32) -> Option<PathBuf> {
+    let target = std::fs::read_link(format!("/proc/{pid}/fd/{fd}")).ok()?;
+    let terminal =
+        target.starts_with("/dev/pts") || target.to_string_lossy().starts_with("/dev/tty");
+    terminal.then_some(target)
 }
 
 #[cfg(test)]

@@ -261,6 +261,9 @@ impl Messaging {
             Ok(receipt) => {
                 self.clients.delivered(&receipt, surface, now);
                 let state = delivered(receipt.state);
+                // It waits for a turn's end, as any queued one: no news.
+                let reason = receipt.reason.as_deref();
+                let reason = reason.filter(|why| *why != delivery::TAKES_OVER_AFTER_TURN);
                 if !matches!(state, "refused" | "expired") {
                     (self.fly)(person_flight(
                         &party_any(host.snapshot, &extras, client, &id),
@@ -269,7 +272,7 @@ impl Messaging {
                 }
                 json!({
                     "state": state,
-                    "reason": receipt.reason.as_deref().map(plain),
+                    "reason": reason.map(plain),
                     "sessionId": id,
                 })
             }

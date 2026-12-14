@@ -20,7 +20,9 @@
 //! from any folder it trusts, and goes on in the same conversation file; so
 //! a session whose own folder is gone (a worktree removed since) is opened in
 //! the folder its conversation was started in (`job_folder`).
-use super::super::driver::{record, Along, Came, Hold, Holder, Ours, SessionRef, WayIn, HELD};
+use super::super::driver::{
+    record, Along, Came, Hold, Holder, Ours, Seize, SessionRef, WayIn, HELD,
+};
 use super::super::process::ProcessRunner;
 use super::super::starts::{plan, read_json, started_jobs, StartConfig, CLAUDE_CLI_NEEDED};
 use super::*;
@@ -42,7 +44,27 @@ struct Process {
     /// Whether it says a turn runs or waits for the person (`busy`, `shell`,
     /// `waiting`). One just started says nothing at first.
     busy: bool,
+    pid: i32,
+    /// Whether it says itself that nothing runs, and has for `SETTLED`: a
+    /// message it had queued would have begun the next turn by then.
+    idle: bool,
 }
+
+impl Process {
+    /// Whether the person has the session in a process that runs it alone: a
+    /// terminal's, or the one the Claude app keeps for that session. An
+    /// editor's, a script's or an SDK's is left to it.
+    fn alone(&self) -> bool {
+        match self.entrypoint.as_str() {
+            "cli" => crate::os::terminal_io(self.pid),
+            "claude-desktop" => true,
+            _ => false,
+        }
+    }
+}
+
+/// How long a session has to be idle before its process may be ended.
+const SETTLED: Duration = Duration::from_secs(2);
 
 fn live(claude_config: &Path, session: &str) -> Vec<Process> {
     let Ok(entries) = fs::read_dir(claude_config.join("sessions")) else {
@@ -71,6 +93,14 @@ fn live(claude_config: &Path, session: &str) -> Vec<Process> {
             busy: value["status"]
                 .as_str()
                 .is_some_and(|status| status != "idle"),
+            pid: value["pid"]
+                .as_i64()
+                .and_then(|pid| i32::try_from(pid).ok())
+                .unwrap_or_default(),
+            idle: value["status"] == "idle"
+                && value["statusUpdatedAt"].as_u64().is_none_or(|at| {
+                    millis(SystemTime::now()).saturating_sub(at) >= SETTLED.as_millis() as u64
+                }),
         })
         .collect()
 }
@@ -150,13 +180,58 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     fn restore(&self, sessions: &[SessionRef]) -> Vec<Came> {
         self.ask_app(sessions, false)
     }
+    /// Not without what a background job needs to take the message: Claude
+    /// Code's command line, and Agent HUD's plugin on in it.
+    fn may_seize(&self, session: &str) -> Seize {
+        use crate::claude_plugin::{enabled, installed};
+        let config = &self.config.claude_config;
+        let ready = || {
+            self.config.claude().is_some() && installed(config) && enabled(config).unwrap_or(true)
+        };
+        if !valid_uuid(session) {
+            return Seize::No;
+        }
+        let processes = live(config, session);
+        let ends = crate::os::ENDS_PROCESSES
+            && processes
+                .iter()
+                .all(|process| !process.background && process.alone());
+        if !(processes.is_empty() || ends) || !ready() {
+            Seize::No
+        } else if processes.iter().all(|process| process.idle) {
+            Seize::Now
+        } else {
+            Seize::AfterTurn
+        }
+    }
+    /// Tried on 2026-12-14 (2.1.346): Claude Code ends on a SIGTERM within a
+    /// second, gives the terminal back and prints the command that resumes
+    /// the session; the Claude app goes on without the process, and notes its
+    /// exit. The same session then opens as a background job.
+    fn end_holder(&self, session: &str) -> Result<()> {
+        let config = &self.config.claude_config;
+        if self.may_seize(session) != Seize::Now {
+            return Err(Failure::Rejected(format!("{HELD}: a turn runs")));
+        }
+        for process in live(config, session) {
+            crate::os::end_process(process.pid)?;
+        }
+        match wait(Duration::from_secs(10), || live(config, session).is_empty()) {
+            true => Ok(()),
+            false => Err(Failure::TimedOut),
+        }
+    }
     fn runs_there(&self) -> bool {
         true
     }
     /// A job of Claude Code's starts in the session's own folder while it is
     /// still there (`job_folder`).
     fn take(&self, session: &SessionRef) -> Result<Hold> {
-        let folder = session.folder.clone().unwrap_or_default();
+        let folder = session
+            .folder
+            .clone()
+            .or_else(|| worked_in(&self.config.claude_config, &session.id))
+            .unwrap_or_default();
         let hold = self.take_in(&session.id, &folder)?;
         // Without it the job would only outlive an archive.
         let _ = record::write(&self.receipts, Provider::Claude, &session.id);
@@ -209,17 +284,32 @@ fn printed_job(printed: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The folder session `session`'s conversation was started in: the first one
-/// its conversation file names. Claude Code keeps that file under `projects`
-/// in a folder named after it with the separators lost, so the name alone
-/// does not give the folder back.
-fn started_in(claude_config: &Path, session: &str) -> Option<PathBuf> {
-    use std::io::BufRead;
-    let file = fs::read_dir(claude_config.join("projects"))
+/// Session `session`'s conversation file. Claude Code keeps it under
+/// `projects` in a folder named after the session's with the separators
+/// lost, so the name alone does not give the folder back.
+fn conversation(claude_config: &Path, session: &str) -> Option<PathBuf> {
+    fs::read_dir(claude_config.join("projects"))
         .ok()?
         .flatten()
         .map(|entry| entry.path().join(format!("{session}.jsonl")))
-        .find(|file| file.is_file())?;
+        .find(|file| file.is_file())
+}
+
+/// The folder the session works in now: the last one the end of its
+/// conversation file names.
+fn worked_in(claude_config: &Path, session: &str) -> Option<PathBuf> {
+    let end = super::super::files::end_of(&conversation(claude_config, session)?, 1024 * 1024)?;
+    end.lines().rev().find_map(|line| {
+        let line = serde_json::from_str::<Value>(line).ok()?;
+        line["cwd"].as_str().map(PathBuf::from)
+    })
+}
+
+/// The folder session `session`'s conversation was started in: the first one
+/// its conversation file names.
+fn started_in(claude_config: &Path, session: &str) -> Option<PathBuf> {
+    use std::io::BufRead;
+    let file = conversation(claude_config, session)?;
     // Its first lines say how it was opened; a folder follows within a few.
     std::io::BufReader::new(fs::File::open(file).ok()?)
         .lines()

@@ -16,6 +16,19 @@ mod junction;
 pub(crate) mod pipe;
 mod process;
 pub(crate) use holder::file_holder;
+/// A process is only ended for good here, with no word to it first and its
+/// console left as it was: a session another program has open stays there.
+pub(crate) const ENDS_PROCESSES: bool = false;
+pub(crate) fn end_process(_pid: i32) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+pub(crate) fn file_holder_pid(_path: &std::path::Path) -> Option<i32> {
+    None
+}
+pub(crate) fn terminal_of(_pid: i32) -> Option<std::path::PathBuf> {
+    None
+}
+pub(crate) fn settle_terminal(_terminal: &std::path::Path, _command: &str) {}
 mod secrets;
 mod shell_path;
 mod shims;

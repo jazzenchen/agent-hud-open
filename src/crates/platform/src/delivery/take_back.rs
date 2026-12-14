@@ -23,15 +23,22 @@ impl LocalClients {
         {
             return Err(Failure::InvalidInput("identity".into()));
         }
+        let gate = self.gate(provider, session_id);
+        let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
+        let file = self.attempt_path(provider, session_id, request_id);
+        let attempt = read_attempt(&file)?;
+        // It waits here for a turn's end, and no client has it yet.
+        if let Some(mut attempt) = attempt.clone().filter(|_| self.withdraw_waiting(&file)) {
+            attempt.receipt.state = DeliveryState::Cancelled;
+            attempt.receipt.reason = None;
+            write_attempt(&file, &attempt, false)?;
+            return Ok(TakenBack::Yes);
+        }
         if !provider.queues_in_channel() {
             return Err(Failure::Unsupported(
                 "The client's own queue has the message; it cannot be taken back".into(),
             ));
         }
-        let gate = self.gate(provider, session_id);
-        let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
-        let file = self.attempt_path(provider, session_id, request_id);
-        let attempt = read_attempt(&file)?;
         // Agent HUD handed it over itself and cannot say how that went.
         if attempt.as_ref().is_some_and(|attempt| attempt.settled) {
             return Ok(TakenBack::Unknown);

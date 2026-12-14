@@ -16,11 +16,13 @@ pub(crate) use git::git_command;
 mod apps;
 mod holder;
 mod process;
-pub(crate) use holder::file_holder;
+pub(crate) use super::unix::ending::{end_process, settle_terminal, ENDS_PROCESSES};
+pub(crate) use holder::{file_holder, file_holder_pid};
 mod secrets;
 pub(crate) use apps::{activate_app, app_running, launch_app, ACTIVATES_APPS};
 pub(crate) use process::{
     codex_cli_on_port, parent_processes, process_runs, process_stamp, process_start, terminal_io,
+    terminal_of,
 };
 /// No application bundles here: an MCP call is matched by its own parent.
 pub(crate) fn app_ancestors(_pid: u32) -> Vec<u32> {

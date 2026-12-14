@@ -24,3 +24,18 @@ pub fn atomic_json(path: &Path, value: &impl Serialize) -> Result<()> {
     }
     result
 }
+
+/// The last `most` bytes of `path` as text, from a line's beginning.
+pub(super) fn end_of(path: &Path, most: u64) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = fs::File::open(path).ok()?;
+    let from = file.metadata().ok()?.len().saturating_sub(most);
+    file.seek(SeekFrom::Start(from)).ok()?;
+    let mut bytes = Vec::new();
+    file.take(most).read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    match from {
+        0 => Some(text),
+        _ => text.split_once('\n').map(|(_, whole)| whole.to_owned()),
+    }
+}

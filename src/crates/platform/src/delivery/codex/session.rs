@@ -9,7 +9,9 @@
 //! with the model, thinking, approvals and sandbox it is given. The command
 //! line shows a thread another program holds read-only ("press R"), and the
 //! desktop app resumes it once it is free again.
-use super::super::driver::{record, Along, Came, Cannot, Hold, Holder, Ours, SessionRef, WayIn};
+use super::super::driver::{
+    record, Along, Came, Cannot, Hold, Holder, Ours, Seize, SessionRef, WayIn, HELD,
+};
 use super::*;
 
 /// The holder for a lock-holding program's name: the desktop app is named
@@ -54,6 +56,16 @@ impl SessionDriver {
     fn lock_holder(&self, thread: &str) -> Option<String> {
         let locks = self.data.join("thread-writer-locks");
         crate::os::file_holder(&locks.join(format!("{thread}.lock")))
+    }
+
+    /// The process that has the thread's writer lock, where it is Codex in a
+    /// terminal, which runs that thread alone. The desktop app's server, the
+    /// shared one and an editor's run every thread they have open and are on
+    /// no terminal.
+    fn terminal(&self, thread: &str) -> Option<i32> {
+        let locks = self.data.join("thread-writer-locks");
+        crate::os::file_holder_pid(&locks.join(format!("{thread}.lock")))
+            .filter(|pid| crate::os::terminal_io(*pid))
     }
 
     fn pass(&self, sessions: &[SessionRef], archived: bool) -> Vec<Came> {
@@ -115,6 +127,53 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     }
     fn restore(&self, sessions: &[SessionRef]) -> Vec<Came> {
         self.pass(sessions, false)
+    }
+    /// Not where the person chose the desktop app alone for Codex: a thread
+    /// taken over runs in the command line.
+    fn may_seize(&self, thread: &str) -> Seize {
+        use agent_hud_agents::brand::Kind;
+        let runs = self.transport.archives() && super::super::codex_pinned() != Some(Kind::Desktop);
+        if !valid_uuid(thread) || !runs {
+            return Seize::No;
+        }
+        if !thread_open(&self.data, thread) {
+            return match self.noted(thread) {
+                true => Seize::No,
+                false => Seize::Now,
+            };
+        }
+        if !crate::os::ENDS_PROCESSES || self.terminal(thread).is_none() {
+            return Seize::No;
+        }
+        match threads::between_turns(&self.data, thread) {
+            true => Seize::Now,
+            false => Seize::AfterTurn,
+        }
+    }
+    /// Tried on 2026-12-14 (codex-cli 0.177.4): Codex ends on any signal at
+    /// once and lets go of the lock, but leaves its terminal as it had set it
+    /// up, so that is undone for it.
+    fn end_holder(&self, thread: &str) -> Result<()> {
+        if !thread_open(&self.data, thread) {
+            return Ok(());
+        }
+        let pid = self
+            .terminal(thread)
+            .filter(|_| self.may_seize(thread) == Seize::Now)
+            .ok_or_else(|| Failure::Rejected(format!("{HELD}: a turn runs")))?;
+        let terminal = crate::os::terminal_of(pid);
+        crate::os::end_process(pid)?;
+        let began = std::time::Instant::now();
+        while thread_open(&self.data, thread) {
+            if began.elapsed() > Duration::from_secs(10) {
+                return Err(Failure::TimedOut);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if let Some(terminal) = terminal {
+            crate::os::settle_terminal(&terminal, &format!("codex resume {thread}"));
+        }
+        Ok(())
     }
     /// Nothing to start: each message to a thread Agent HUD took over runs in
     /// its own `codex exec resume` (`CodexTransport::deliver_own`), never the

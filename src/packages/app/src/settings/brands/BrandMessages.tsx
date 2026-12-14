@@ -7,7 +7,13 @@ import type { BrandRow, NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { Translate } from "@agent-hud/ui/format";
 import type { AgentClient } from "../agents/agent-rows";
 import { ClientLine } from "../agents/ClientLine";
-import { followAll, forAll, ownSwitch, switchForAll } from "../agents/features";
+import {
+  followAll,
+  forAll,
+  ownSwitch,
+  switchForAll,
+  TAKEN_OVER,
+} from "../agents/features";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Notice, Row, Section } from "../SettingsPrimitives";
@@ -51,6 +57,16 @@ export function BrandMessages({
   const all = forAll(settings, "autoApprove")
     ? t("Allow automatically")
     : t("Ask every time");
+  const takes = ownSwitch(settings, "takeOver", ids);
+  const follow = (feature: "autoApprove" | "takeOver", value: string) =>
+    void perform(async () => {
+      const pairs =
+        value === ALL
+          ? followAll(settings, feature, ids)
+          : switchForAll(settings, feature, ids, value === "on");
+      for (const [key, list] of pairs)
+        await action("set_setting", { key, value: list });
+    });
   return (
     <>
       {error && <Notice tone="error">{error}</Notice>}
@@ -140,21 +156,30 @@ export function BrandMessages({
               ]}
               width="auto"
               disabled={pending}
-              change={(value) =>
-                void perform(async () => {
-                  const pairs =
-                    value === ALL
-                      ? followAll(settings, "autoApprove", ids)
-                      : switchForAll(
-                          settings,
-                          "autoApprove",
-                          ids,
-                          value === "on",
-                        );
-                  for (const [key, list] of pairs)
-                    await action("set_setting", { key, value: list });
-                })
-              }
+              change={(value) => follow("autoApprove", value)}
+            />
+          </Row>
+        </Section>
+      )}
+      {TAKEN_OVER.includes(row.id) && row.here && (
+        <Section>
+          <Row title={t("Take over when I send a message")}>
+            <Menu
+              label={t("Take over when I send a message")}
+              value={takes === null ? ALL : takes ? "on" : "off"}
+              options={[
+                [
+                  ALL,
+                  t("Same as every agent · {{value}}", {
+                    value: forAll(settings, "takeOver") ? t("On") : t("Off"),
+                  }),
+                ],
+                ["on", t("On")],
+                ["off", t("Off")],
+              ]}
+              width="auto"
+              disabled={pending}
+              change={(value) => follow("takeOver", value)}
             />
           </Row>
         </Section>

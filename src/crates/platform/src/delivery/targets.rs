@@ -132,9 +132,12 @@ impl LocalClients {
     pub fn takes_words(&self, provider: Provider, session: &str) -> bool {
         let now = SystemTime::now();
         match provider {
-            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
-                .loaded(now)
-                .contains(session),
+            Provider::Claude => {
+                ClaudeChannel::new(self.paths.claude_channel.clone())
+                    .loaded(now)
+                    .contains(session)
+                    || self.would_take_over(provider, session)
+            }
             Provider::DeepSeek => self
                 .deepseek
                 .as_ref()

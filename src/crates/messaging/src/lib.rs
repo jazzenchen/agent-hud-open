@@ -191,11 +191,13 @@ impl Messaging {
         follow: Follow,
         fly: Fly,
     ) -> Self {
+        let drivers = Arc::new(SessionDrivers::new(&clients, &starts));
+        clients.take_over_with(&drivers);
         Self {
             preferences: Preferences::default(),
             journal: Journal::load(directory.join("messaging/messages.json")),
             places,
-            drivers: Arc::new(SessionDrivers::new(&clients, &starts)),
+            drivers,
             clients,
             starts: Arc::new(starts),
             follow,

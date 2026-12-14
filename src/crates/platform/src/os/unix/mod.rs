@@ -1,6 +1,7 @@
 //! Shared POSIX process transport. Host-specific command sources live beside
 //! each host module; provider identity/flags remain in the account adapter.
 use super::{Environment, ProcessInfo};
+pub(crate) mod ending;
 mod files;
 pub(crate) mod folders;
 mod pids;

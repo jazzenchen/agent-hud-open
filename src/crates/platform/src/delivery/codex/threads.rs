@@ -128,3 +128,35 @@ pub fn thread_active(data: &Path, thread: &str) -> bool {
         SqliteThread::Missing => thread_open(data, thread),
     }
 }
+
+/// Whether the thread's log says that its last turn has ended, and did so a
+/// moment ago: a message queued there would have begun the next one by then.
+/// False where the log does not say.
+pub(in crate::delivery) fn between_turns(data: &Path, thread: &str) -> bool {
+    use rusqlite::{Connection, OpenFlags};
+    let rollout = || {
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let state = Connection::open_with_flags(data.join("state_5.sqlite"), flags).ok()?;
+        let _ = state.busy_timeout(Duration::from_millis(50));
+        let asked = "SELECT rollout_path FROM threads WHERE id = ?1";
+        let path: String = state.query_row(asked, [thread], |row| row.get(0)).ok()?;
+        crate::delivery::files::end_of(Path::new(&path), 4 * 1024 * 1024)
+    };
+    let Some(log) = rollout() else {
+        return false;
+    };
+    let last = log.lines().rev().find_map(|line| {
+        let line = serde_json::from_str::<serde_json::Value>(line).ok()?;
+        let event = line["payload"]["type"].as_str()?;
+        let ended = match event {
+            "task_complete" | "turn_aborted" => true,
+            "task_started" | "user_message" => false,
+            _ => return None,
+        };
+        let at = chrono::DateTime::parse_from_rfc3339(line["timestamp"].as_str()?).ok()?;
+        Some((ended, at))
+    });
+    last.is_some_and(|(ended, at)| {
+        ended && chrono::Utc::now().signed_duration_since(at) >= chrono::Duration::seconds(2)
+    })
+}

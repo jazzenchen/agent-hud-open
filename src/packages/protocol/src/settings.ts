@@ -116,6 +116,13 @@ export interface AppSettings {
   /** Clients (`ClientRow.id`) turned off for approving automatically on
    * their own page, whatever `autoApprove` says. */
   autoApproveOff?: string[];
+  /** A session another program has is taken over for the person's own
+   * message (on when unset), unless its agent is in one of the next two. */
+  takeOver?: boolean;
+  /** Clients whose sessions are taken over, whatever `takeOver` says. */
+  takeOverOn?: string[];
+  /** Clients whose sessions are never taken over for a message. */
+  takeOverOff?: string[];
   /** Display quota percentages as used or available; readings remain usedPercent. */
   quotaDisplay?: "consumed" | "remaining";
   /** Additional Codex CLI homes whose signed-in accounts should be read. */

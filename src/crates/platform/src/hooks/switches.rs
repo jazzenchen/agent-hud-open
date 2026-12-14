@@ -71,6 +71,11 @@ fn stored(data: &Path) -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// The settings as they are saved now; null where there are none.
+pub(crate) fn stored_settings(data: &Path) -> Value {
+    stored(data)["settings"].take()
+}
+
 /// The switches Settings saved, by client id.
 fn saved_switches(data: &Path) -> HashMap<String, bool> {
     serde_json::from_value(stored(data)["providers"].clone()).unwrap_or_default()

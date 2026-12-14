@@ -10,7 +10,7 @@ use std::{fs, path::Path, sync::PoisonError};
 #[derive(Default)]
 pub(super) struct Known(HashMap<std::path::PathBuf, ((Option<SystemTime>, u64), Receipt, bool)>);
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Attempt {
     pub(super) fingerprint: String,
     pub(super) receipt: Receipt,
@@ -101,6 +101,10 @@ impl LocalClients {
         file: &Path,
         now: SystemTime,
     ) -> Result<Receipt> {
+        // No client has it yet (`seize`).
+        if self.waits_here(file) {
+            return Ok(attempt.receipt);
+        }
         if !attempt.settled
             && attempt.receipt.provider.queues_in_channel()
             && open(&attempt.receipt)

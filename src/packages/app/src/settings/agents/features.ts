@@ -49,14 +49,14 @@ export function can(client: ClientRow, feature: Feature) {
   return (client.features ?? []).includes(feature);
 }
 
-type Switched = "answer" | "autoApprove";
+type Switched = "answer" | "autoApprove" | "takeOver";
 const switches: Record<
   Switched,
   {
-    main: "answerInHud" | "autoApprove";
+    main: "answerInHud" | "autoApprove" | "takeOver";
     fallback: boolean;
-    on: "answerOn" | "autoApproveOn";
-    off: "answerOff" | "autoApproveOff";
+    on: "answerOn" | "autoApproveOn" | "takeOverOn";
+    off: "answerOff" | "autoApproveOff" | "takeOverOff";
   }
 > = {
   answer: {
@@ -71,7 +71,17 @@ const switches: Record<
     on: "autoApproveOn",
     off: "autoApproveOff",
   },
+  takeOver: {
+    main: "takeOver",
+    fallback: true,
+    on: "takeOverOn",
+    off: "takeOverOff",
+  },
 };
+
+/** The agents whose sessions a message may take over (the runtime's
+ * `Sessions::take`; Antigravity's are not taken yet). */
+export const TAKEN_OVER = ["claude", "codex"];
 
 /** Whether a switched feature is on for the client `id`: its own page,
  * otherwise the switch for every agent. */
@@ -206,9 +216,8 @@ export function followAll(
   ids: string[],
 ): [string, string[]][] {
   const keys = switches[feature];
-  const without = (
-    key: "answerOn" | "answerOff" | "autoApproveOn" | "autoApproveOff",
-  ) => (settings[key] ?? []).filter((id) => !ids.includes(id));
+  const without = (key: typeof keys.on | typeof keys.off) =>
+    (settings[key] ?? []).filter((id) => !ids.includes(id));
   return [
     [keys.on, without(keys.on)],
     [keys.off, without(keys.off)],

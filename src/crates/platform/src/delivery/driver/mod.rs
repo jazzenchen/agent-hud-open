@@ -12,7 +12,8 @@
 //! The rules are the same for every agent and stand here:
 //! - a session Agent HUD itself runs is handed back before it is archived;
 //! - one that another program has open is left to it: nobody's program is
-//!   ended to archive or to take a session;
+//!   ended to archive a session, or for a click on "Take over". Only the
+//!   person's own message ends one, between turns (`delivery::seize`);
 //! - nothing is deleted for any of it.
 //!
 //! The host's `sessions` is the one entry above this: it looks the session
@@ -32,6 +33,18 @@ pub(in crate::delivery) enum Ours {
     Idle,
     /// A turn of it runs, which letting it go would end.
     Busy,
+}
+
+/// What the person's own message does to a session that Agent HUD does not
+/// run (`delivery::seize`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::delivery) enum Seize {
+    /// Nothing: the message goes the usual way.
+    No,
+    /// It is taken now, the process that has it alone ended first.
+    Now,
+    /// The same, once the turn that runs there has ended.
+    AfterTurn,
 }
 
 /// One agent's way to act on its sessions. What an agent does not take is
@@ -81,6 +94,17 @@ pub(in crate::delivery) trait SessionDriver: Send + Sync {
     /// Takes `session`, which nobody has open: where it stands then.
     fn take(&self, _session: &SessionRef) -> Result<Hold> {
         Err(Failure::Unsupported(NOT_TAKEN_OVER.into()))
+    }
+    /// Whether the person's own message may take `session` over. A program
+    /// counts only where it has the session alone in a process of its own.
+    fn may_seize(&self, _session: &str) -> Seize {
+        Seize::No
+    }
+    /// Ends the process that has `session`, where `may_seize` said `Now`,
+    /// which is looked at again right before. Nothing to do while nothing
+    /// has it.
+    fn end_holder(&self, _session: &str) -> Result<()> {
+        Ok(())
     }
     /// Lets `session` go, for the program the person goes on with it in.
     /// Nothing to do for one Agent HUD does not run.
@@ -299,6 +323,29 @@ impl SessionDrivers {
         (Came::of(&taken), taken.ok())
     }
 
+    /// Whether the person's message may take `session` over (`seize`).
+    pub(in crate::delivery) fn may_seize(&self, provider: Provider, session: &str) -> Seize {
+        match provider.sessions().is_some_and(|s| s.take.takes()) {
+            true => self
+                .of(provider.as_str())
+                .map_or(Seize::No, |driver| driver.may_seize(session)),
+            false => Seize::No,
+        }
+    }
+
+    /// Takes `session` over for the person's message, the process that has
+    /// it ended first. Why it failed is kept (`failures`).
+    pub(in crate::delivery) fn seize(&self, provider: Provider, session: &str) -> Result<()> {
+        let taken = self
+            .of(provider.as_str())
+            .map_or(Ok(()), |driver| driver.end_holder(session))
+            .and_then(|()| self.take_free(provider, &SessionRef::new(session)));
+        if let Err(why) = &taken {
+            failures::keep(&self.receipts, "takeOver", provider, session, why);
+        }
+        taken.map(drop)
+    }
+
     fn take_free(&self, provider: Provider, session: &SessionRef) -> Result<Takeover> {
         let unsupported = || Failure::Unsupported(NOT_TAKEN_OVER.into());
         let now = self
@@ -381,5 +428,8 @@ pub const NOT_TAKEN_OVER: &str = "Agent HUD does not take this client's sessions
 
 #[cfg(test)]
 mod archive_tests;
+// They end processes, which only Unix does here.
+#[cfg(all(test, unix))]
+mod seize_tests;
 #[cfg(test)]
 mod take_tests;

@@ -205,7 +205,12 @@ pub(crate) fn process_stamp(pid: u32) -> Option<String> {
 /// that process's own `isatty` would answer: both are open on a `/dev/tty…`
 /// character device. False for a process of another user.
 pub(crate) fn terminal_io(pid: i32) -> bool {
-    [0, 1].into_iter().all(|fd| on_terminal(pid, fd))
+    [0, 1].into_iter().all(|fd| terminal_at(pid, fd).is_some())
+}
+
+/// The terminal the process on `pid` writes to.
+pub(crate) fn terminal_of(pid: i32) -> Option<PathBuf> {
+    terminal_at(pid, 1)
 }
 
 /// `struct proc_fileinfo` and `struct vnode_fdinfowithpath` of
@@ -225,7 +230,7 @@ struct VnodeFdInfoWithPath {
 }
 const PROC_PIDFDVNODEPATHINFO: libc::c_int = 2;
 
-fn on_terminal(pid: i32, fd: i32) -> bool {
+fn terminal_at(pid: i32, fd: i32) -> Option<PathBuf> {
     // SAFETY: proc_pidfdinfo fills at most `size` bytes of the zeroed
     // struct, and the path it writes is NUL-terminated within it.
     unsafe {
@@ -239,14 +244,14 @@ fn on_terminal(pid: i32, fd: i32) -> bool {
             size,
         ) != size
         {
-            return false;
+            return None;
         }
         if info.vnode.vip_vi.vi_stat.vst_mode & libc::S_IFMT != libc::S_IFCHR {
-            return false;
+            return None;
         }
-        std::ffi::CStr::from_ptr(info.vnode.vip_path.as_ptr().cast())
-            .to_bytes()
-            .starts_with(b"/dev/tty")
+        let path = std::ffi::CStr::from_ptr(info.vnode.vip_path.as_ptr().cast());
+        let path = path.to_str().ok()?;
+        path.starts_with("/dev/tty").then(|| PathBuf::from(path))
     }
 }
 

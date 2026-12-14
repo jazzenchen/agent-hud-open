@@ -7,18 +7,23 @@ use super::*;
 use serde_json::json;
 use std::fs;
 
-const SESSION: &str = "29eb4d0a-9e2a-46c5-b72f-d40a5a3a7df9";
-const JOB: &str = "29eb4d0a";
+pub(super) const SESSION: &str = "29eb4d0a-9e2a-46c5-b72f-d40a5a3a7df9";
+pub(super) const JOB: &str = "29eb4d0a";
 
 /// Claude Code as the takeover runs it: `--bg --resume` prints `prints` and
 /// its process is in the registry `registers_after` later, `stop` ends it.
-struct Claude {
+pub(super) struct Claude {
     calls: Mutex<Vec<Vec<String>>>,
     /// The folder each call was run in.
     folders: Mutex<Vec<Option<PathBuf>>>,
     prints: String,
     registry: PathBuf,
     registers_after: Duration,
+}
+impl Claude {
+    pub(super) fn commands(&self) -> Vec<Vec<String>> {
+        self.calls.lock().unwrap().clone()
+    }
 }
 impl ProcessRunner for Claude {
     fn run(&self, plan: &CommandPlan) -> Result<ProcessOutput> {
@@ -63,7 +68,7 @@ impl ProcessRunner for Claude {
 }
 
 /// A registry entry for this test's own process, which runs.
-fn registry(path: &Path, kind: &str, entrypoint: &str) {
+pub(super) fn registry(path: &Path, kind: &str, entrypoint: &str) {
     atomic_json(
         path,
         &json!({"pid": std::process::id(), "sessionId": SESSION, "kind": kind, "entrypoint": entrypoint, "status": "idle", "jobId": (kind == "bg").then_some(JOB)}),
@@ -80,7 +85,10 @@ fn in_background() -> Hold {
     }
 }
 
-fn drivers(fixture: &StartFixture, prints: &str) -> (SessionDrivers, Arc<Claude>, PathBuf) {
+pub(super) fn drivers(
+    fixture: &StartFixture,
+    prints: &str,
+) -> (SessionDrivers, Arc<Claude>, PathBuf) {
     let path = fixture.home().join(".claude/sessions/1.json");
     let claude = Arc::new(Claude {
         calls: Mutex::new(Vec::new()),

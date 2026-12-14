@@ -152,6 +152,7 @@ impl crate::AgentHudCore {
             | "liveStatus"
             | "answerInHud"
             | "autoApprove"
+            | "takeOver"
             | "clientHooks"
             | "launchAtLogin"
             | "hudVisible"
@@ -183,7 +184,8 @@ impl crate::AgentHudCore {
                     .is_some_and(|v| [1, 3, 5, 10, 30, 60].contains(&v)) => {}
             // Clients turned on or off on their own page for answering in the
             // HUD and approving automatically, each once (`agents::switches`).
-            "answerOn" | "answerOff" | "autoApproveOn" | "autoApproveOff"
+            "answerOn" | "answerOff" | "autoApproveOn" | "autoApproveOff" | "takeOverOn"
+            | "takeOverOff"
                 if value.as_array().is_some_and(|ids| {
                     ids.iter().enumerate().all(|(index, id)| {
                         id.as_str()

@@ -16,6 +16,8 @@ mod exec;
 mod session;
 pub(in crate::delivery) use session::SessionDriver;
 mod threads;
+#[cfg(all(test, unix))]
+pub(super) use threads::between_turns;
 pub use threads::{open_threads_excluding, thread_active, thread_archived, thread_open};
 mod model_list;
 #[cfg(windows)]

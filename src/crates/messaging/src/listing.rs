@@ -166,6 +166,10 @@ impl Messaging {
         match client {
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
+            // The person's own message takes it over first.
+            "claude" if by != By::Agent && self.clients.would_take_over(Provider::Claude, id) => {
+                (json!(true), words::claude_ready(language))
+            }
             "claude" => (json!(false), words::claude_not_loaded(language)),
             "deepseek" if !self.preferences.deepseek => {
                 (json!(false), DEEPSEEK_MESSAGES_OFF.into())

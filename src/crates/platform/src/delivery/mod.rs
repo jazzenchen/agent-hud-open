@@ -29,6 +29,7 @@ pub mod process;
 mod provider;
 mod qwen;
 mod reach;
+mod seize;
 mod sending;
 pub mod slash;
 mod way;
@@ -76,6 +77,7 @@ pub use driver::{
 pub use files::atomic_json;
 pub use handoffs::Handoffs;
 pub use host::private_dir;
+pub use seize::WAITS as TAKES_OVER_AFTER_TURN;
 use serde::{Deserialize, Serialize};
 pub use service::hook_session_key;
 use service::valid_session_id;
@@ -279,6 +281,8 @@ pub struct LocalClients {
     /// The receipt files read so far, as they stood when read: each is read
     /// again only once it changed (`journal::Known`).
     known: Mutex<journal::Known>,
+    /// Taking sessions over for the person's messages (`seize`).
+    seizing: seize::Seizing,
 }
 
 pub(crate) fn valid_name(value: &str) -> bool {

@@ -2010,5 +2010,7 @@
   "{{client}} didn't archive it, it is set to keep awake there · Agent HUD only": "{{client}} no la archivó, allí está configurada para seguir activa · solo en Agent HUD",
   "{{client}} didn't archive it: {{reason}} · Agent HUD only": "{{client}} no la archivó: {{reason}} · solo en Agent HUD",
   "Open {{client}} to restore it": "Abre {{client}} para restaurarla",
-  "{{client}} didn't restore it": "{{client}} no la restauró"
+  "{{client}} didn't restore it": "{{client}} no la restauró",
+  "Take over when I send a message": "Tomar el control al enviar un mensaje",
+  "If another program has the session open, Agent HUD waits for its current turn, closes it there and goes on with it. Sessions open in the Codex app stay there. Messages between agents never do this.": "Si la sesión está abierta en otro programa, Agent HUD espera a que termine el turno actual, la cierra allí y la continúa. Las sesiones abiertas en la app de Codex se quedan allí. Los mensajes entre agentes nunca hacen esto."
 }
