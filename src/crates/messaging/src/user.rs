@@ -279,28 +279,13 @@ impl Messaging {
 }
 
 /// The folder a Claude Code session was started in, which the window files
-/// it under: a `cd` inside the session moves its cwd, but not its log, which
-/// Claude keeps in a folder named after the start (every mark but letters
-/// and digits as `-`). The cwd or the folder above it that has that name.
+/// it under.
 fn started_in(session: &Value) -> Option<String> {
     if session["source"] != "claude" {
         return None;
     }
-    let cwd = session["cwd"].as_str()?;
-    let named = std::path::Path::new(session["logPath"].as_str()?)
-        .parent()?
-        .file_name()?
-        .to_str()?;
-    let mark = |path: &str| -> String {
-        path.chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-            .collect()
-    };
-    std::path::Path::new(cwd)
-        .ancestors()
-        .filter_map(|path| path.to_str())
-        .find(|path| mark(path) == named)
-        .map(Into::into)
+    let log = std::path::Path::new(session["logPath"].as_str()?);
+    agent_hud_core::projects::started_in(session["cwd"].as_str()?, log).map(Into::into)
 }
 
 #[cfg(test)]

@@ -134,7 +134,9 @@ keep their scopes; the directory has no time limit. A sub-agent is no entry of
 its own: it is listed where its parent is, whatever its own age.
 
 - `session_directory {before?, search?, offset, limit}` lists the main sessions
-  in few words each, the latest first: `source`, `id`, `title`, `at`, `cwd`,
+  in few words each, the latest first: `source`, `id`, `title`, `at`, `cwd`
+  (where its agent works now), `folder` (the one a list puts it under: where it
+  was started, a worktree's being its repository's; `sessions` has it too),
   `client`, `surface`, `startedBy` and `startedBySource` or `sideChatOf`, how
   many `children`, `text: "gone"` where the agent cleared its log. `before`
   leaves out those active since, which the reader has from the lists of the last
