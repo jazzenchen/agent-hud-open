@@ -48,6 +48,9 @@ export interface StatisticsBucket {
    * priced in another currency are left out. */
   costUSD?: number;
   modelCostsUSD?: Record<string, number>;
+  /** The same in yuan, where any of it is priced in yuan. */
+  costCNY?: number;
+  modelCostsCNY?: Record<string, number>;
 }
 export interface StatisticsModel extends StatisticsTotal {
   id: string;
@@ -67,8 +70,10 @@ export interface StatisticsProvider extends StatisticsTotal {
   topSessions: StatisticsSession[];
   /** From Core (Open's AgentUsage.cacheReadShare): the share of the list price spent reading context back from the cache, 0…1; null when no model has a price. */
   cacheReadShare?: number | null;
-  /** From Core (Open's AgentUsage.recachedCost): what sending context again after the cache lapsed cost at list prices, US dollars; null when none was. */
+  /** From Core (Open's AgentUsage.recachedCost): what sending context again after the cache lapsed cost at list prices, in `recachedCurrency`; null when none was. */
   recachedCost?: number | null;
+  /** From Core: absent for US dollars. */
+  recachedCurrency?: string;
   series: number[];
   /** Sessions that worked in the range, and when the client last did. */
   sessionCount?: number;

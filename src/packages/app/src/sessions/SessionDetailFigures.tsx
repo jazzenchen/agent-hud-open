@@ -15,7 +15,8 @@ import {
   numeric,
   sessionMoney,
   type Theme,
-  unpricedHelp,
+  isPartial,
+  moneyHelp,
 } from "./SessionTheme";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 
@@ -57,7 +58,7 @@ export function DetailFigures({
   const credits = detail?.credits ?? null;
   const breakdown = detail?.turnsBy != null;
   const calls = detail?.callCount ?? 0;
-  const unpriced = unpricedHelp(money.unpriced, language, unpricedModels);
+  const unpriced = moneyHelp(money, language, unpricedModels);
   const listPriceHelp = t(
     "What the same calls cost at the vendor's API list price; not a charge",
   );
@@ -105,7 +106,7 @@ export function DetailFigures({
           note:
             money.value === null
               ? "—"
-              : money.unpriced > 0
+              : isPartial(money)
                 ? t("Partial · at API prices")
                 : t("At API prices"),
           help: unpriced

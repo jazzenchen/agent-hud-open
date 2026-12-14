@@ -167,13 +167,25 @@ impl AgentHudCore {
     }
 }
 
+/// Where a client's price went.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Spent {
+    /// The share of it spent reading context back from the cache; None when
+    /// no model has a price.
+    read_share: Option<f64>,
+    /// What sending context again cost, in pico units of the currency the
+    /// client's API is priced in; None when nothing was sent again.
+    recached: Option<(&'static str, i128)>,
+}
+
 /// What each client spent of its price on reading context back from the
 /// cache, and on sending context again after the cache lapsed or the model
 /// changed (agent-hud-native-open `AgentUsage.cacheReadShare` and `recachedCost`):
 /// the international list at its base rates, in the query's interval, every
-/// token kind counted. The share is None when no model has a price; the
-/// re-cached cost (pico US dollars) None when nothing was sent again.
-fn spending(query: &Query, data: &Data) -> HashMap<String, (Option<f64>, Option<i128>)> {
+/// token kind counted. A client whose models are priced in two currencies is
+/// read in the one that priced the more tokens, as its sessions are
+/// (`metering::ListCost`).
+fn spending(query: &Query, data: &Data) -> HashMap<String, Spent> {
     let list = |source: &str, model: &str, tokens: &pricing::PriceTokens| {
         pricing::cost_at(
             source,
@@ -183,8 +195,6 @@ fn spending(query: &Query, data: &Data) -> HashMap<String, (Option<f64>, Option<
             pricing::Region::International,
             None,
         )
-        .filter(|cost| cost.currency == "USD")
-        .map(|cost| cost.amount_pico)
     };
     let mut models = BTreeMap::<(&str, &str), crate::Usage>::new();
     for bucket in data.rows.iter().filter(|bucket| {
@@ -195,7 +205,8 @@ fn spending(query: &Query, data: &Data) -> HashMap<String, (Option<f64>, Option<
             .or_default()
             .add(bucket.tokens);
     }
-    let mut prices = HashMap::<String, (i128, i128)>::new();
+    // All of it, the reading back, and the sending again, by client.
+    let mut sums = HashMap::<String, [crate::metering::ListCost; 3]>::new();
     for ((source, model), used) in models {
         let all = crate::metering::price_tokens(used);
         let read = pricing::PriceTokens {
@@ -203,14 +214,10 @@ fn spending(query: &Query, data: &Data) -> HashMap<String, (Option<f64>, Option<
             ..Default::default()
         };
         if let (Some(all), Some(read)) = (list(source, model, &all), list(source, model, &read)) {
-            let price = prices.entry(source.to_owned()).or_default();
-            price.0 += all;
-            price.1 += read;
+            let sum = sums.entry(source.to_owned()).or_default();
+            sum[0].add(Some(&all), used.total());
+            sum[1].add(Some(&read), used.total());
         }
-    }
-    let mut result = HashMap::<String, (Option<f64>, Option<i128>)>::new();
-    for (source, (all, read)) in prices {
-        result.entry(source).or_default().0 = (all > 0).then(|| read as f64 / all as f64);
     }
     for (at, source, model, sent, written) in &data.recached {
         if !query.keeps(source, model) || !overlaps(*at, query.from, query.to) {
@@ -222,11 +229,28 @@ fn spending(query: &Query, data: &Data) -> HashMap<String, (Option<f64>, Option<
             ..Default::default()
         };
         if let Some(cost) = list(source, model, &tokens) {
-            let entry = &mut result.entry(source.clone()).or_default().1;
-            *entry = Some(entry.unwrap_or(0) + cost);
+            sums.entry(source.clone()).or_default()[2].add(Some(&cost), *sent);
         }
     }
-    result
+    sums.into_iter()
+        .map(|(source, [all, read, again])| {
+            let shown = all.shown();
+            let read_share = shown
+                .filter(|(_, all)| *all > 0)
+                .and_then(|(currency, all)| Some(read.amount(currency)? as f64 / all as f64));
+            let recached = match shown {
+                Some((currency, _)) => again.amount(currency).map(|pico| (currency, pico)),
+                None => again.shown(),
+            };
+            (
+                source,
+                Spent {
+                    read_share,
+                    recached,
+                },
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -108,6 +108,7 @@ export function collections(snapshot: Snapshot): Collections {
     updatedAt: session.lastMessageAt ?? session.updatedAt,
     tokens: session.tokens,
     cost: session.cost ?? null,
+    currency: session.currency ?? "USD",
     model: session.modelName ?? session.model ?? null,
     session,
   }));

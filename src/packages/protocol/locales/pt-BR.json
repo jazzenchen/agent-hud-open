@@ -1425,6 +1425,7 @@
   "{{shown}} of {{total}}": "{{shown}} de {{total}}",
   "{{times}} ran out": "Esgotou {{times}}",
   "{{tokens}} more tokens came from models with no API list price and are not included": "Mais {{tokens}} tokens vieram de modelos sem preço de tabela na API e não estão incluídos",
+  "{{cost}} more came from an API priced in another currency and is not included": "Outros {{cost}} vieram de uma API com preços em outra moeda e não estão incluídos",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "Mais {{tokens}} tokens vieram de modelos sem preço de tabela na API e não estão incluídos: {{models}}",
   "{{tokens}} new": "{{tokens}} novos",
   "{{tokens}} of these tokens came from models with no API list price and are not in the cost": "{{tokens}} destes tokens vieram de modelos sem preço de tabela na API e não estão no custo",

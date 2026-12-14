@@ -1,7 +1,13 @@
 // How the Statistics window names a session's client and place, as
 // agent-hud-native-open's session list (SessionCard) and session page do.
 
-import { listSeparator, translate, type Language } from "@agent-hud/ui/format";
+import type { OtherCost } from "@agent-hud/protocol";
+import {
+  listSeparator,
+  moneyAmount,
+  translate,
+  type Language,
+} from "@agent-hud/ui/format";
 
 interface ClientFacts {
   source: string;
@@ -92,26 +98,59 @@ export function presentKinds(
     .filter((entry) => entry.value > 0);
 }
 
-/** What a session's or a day's list-price money is made of (Session's and SessionsDay's `cost`, `pricedCost`, `unpricedTokens`). */
+/** What a session's, a turn's or a day's list-price money is made of (`cost`, `pricedCost`, `unpricedTokens`, `currency`, `otherCost`). */
 export interface MoneyFacts {
   cost: number | null;
   pricedCost?: number | null;
   unpricedTokens?: number;
+  currency?: string;
+  otherCost?: OtherCost;
 }
 
-/** Money at list prices: the whole cost, else what the priced calls cost, with the tokens of the calls that have no list price. */
+/** Money at list prices, in the one currency its API is priced in: the whole cost, else what the priced calls cost, with what that leaves out: the tokens of the calls that have no list price, and what calls priced in another currency cost. */
 export interface ListMoney {
   value: number | null;
   unpriced: number;
+  currency: string;
+  other?: OtherCost;
 }
 
-/** A session's or a day's list-price money: its whole cost, else its priced calls' with the rest's tokens. */
+/** A session's or a day's list-price money: its whole cost, else its priced calls' with what it leaves out. */
 export function sessionMoney(session: MoneyFacts): ListMoney {
-  if (session.cost !== null) return { value: session.cost, unpriced: 0 };
+  const currency = session.currency ?? "USD";
+  if (session.cost !== null)
+    return { value: session.cost, unpriced: 0, currency };
   return {
     value: session.pricedCost ?? null,
     unpriced: session.unpricedTokens ?? 0,
+    currency,
+    other: session.otherCost,
   };
+}
+
+/** Whether the money leaves something out, which its "+" says. */
+export const isPartial = (money: ListMoney) =>
+  money.unpriced > 0 || money.other !== undefined;
+
+/** What the money leaves out, as its tooltip says it; undefined when nothing. */
+export function moneyHelp(
+  money: ListMoney,
+  lang: Language = "en",
+  models: string[] = [],
+): string | undefined {
+  const other =
+    money.other &&
+    translate(
+      lang,
+      "{{cost}} more came from an API priced in another currency and is not included",
+      {
+        cost: `≈${moneyAmount(money.other.amount, money.other.currency, lang)}`,
+      },
+    );
+  const said = [other, unpricedHelp(money.unpriced, lang, models)].filter(
+    Boolean,
+  );
+  return said.length ? said.join(". ") : undefined;
 }
 
 /** What a cost leaves out, as its tooltip says it; undefined when nothing. */

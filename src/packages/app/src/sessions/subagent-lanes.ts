@@ -7,7 +7,7 @@ import {
   translate,
   type Language,
 } from "@agent-hud/ui/format";
-import type { Theme } from "./SessionTheme";
+import type { ListMoney, Theme } from "./SessionTheme";
 
 /** A step (one call to the next) at least this long: long thinking or a slow tool. */
 const LONG_STEP = 15_000;
@@ -35,8 +35,7 @@ export interface Lane {
   calls: { at: number; call: SessionCall }[];
   steps: Step[];
   added: number;
-  cost: number | null;
-  unpriced: boolean;
+  money: ListMoney;
 }
 
 type TimedCall = { at: number; call: SessionCall };
@@ -120,20 +119,40 @@ function overlapsMerged(
   return lo < merged.length && merged[lo][0] < b;
 }
 
+/** What the calls added and cost, in the currency that priced the more tokens of them, as Core sums a session (`ListCost`). */
 function sum(entries: readonly TimedCall[]) {
   let added = 0;
-  let money = 0;
-  let unpriced = false;
-  let priced = false;
+  let unpriced = 0;
+  const sums = new Map<string, { amount: number; tokens: number }>();
   for (const { call } of entries) {
     added += call.newTokens ?? 0;
-    if (call.listCost == null) unpriced = true;
-    else {
-      money += call.listCost;
-      priced = true;
+    const tokens = call.total ?? call.newTokens ?? 0;
+    if (call.listCost == null) {
+      // At least one, so a call whose tokens are unknown still shows as left out.
+      unpriced += tokens || 1;
+      continue;
     }
+    const currency = call.currency ?? "USD";
+    const of = sums.get(currency) ?? { amount: 0, tokens: 0 };
+    of.amount += call.listCost;
+    of.tokens += tokens;
+    sums.set(currency, of);
   }
-  return { added, cost: priced ? money : null, unpriced };
+  // Free calls, of a model on this computer, are in no currency's way.
+  const [shown, other] = [...sums].sort(
+    ([, a], [, b]) =>
+      Number(b.amount > 0) - Number(a.amount > 0) || b.tokens - a.tokens,
+  );
+  const money: ListMoney = {
+    value: shown ? shown[1].amount : null,
+    unpriced,
+    currency: shown?.[0] ?? "USD",
+    other:
+      other && other[1].amount > 0
+        ? { amount: other[1].amount, currency: other[0] }
+        : undefined,
+  };
+  return { added, money };
 }
 
 function buildSteps(

@@ -1,5 +1,5 @@
 // One session's page: its turns, calls, sub-agents and messages.
-import type { Session } from "./session.ts";
+import type { OtherCost, Session } from "./session.ts";
 import type { StatisticsTokens } from "./statistics.ts";
 
 export interface SessionMessage {
@@ -42,8 +42,10 @@ export interface SessionCall {
   source?: string;
   /** From Core: prompt tokens the call sent again because the cache lapsed. */
   recached?: number | null;
-  /** From Core: the call at API list prices, US dollars. */
+  /** From Core: the call at API list prices, in `currency`. */
   listCost?: number | null;
+  /** From Core: the currency the call's API is priced in; absent for US dollars. */
+  currency?: string;
   /** From Core: what the call added: every kind but cache reads. */
   newTokens?: number;
 }
@@ -54,8 +56,10 @@ export interface SessionTurnSummary {
   subagentLogs: number;
   /** From the first call to the last. */
   spanMs: number;
-  /** US dollars at API list prices; null unless every call has one. */
+  /** At API list prices, in `currency`; null unless every call has one in it. */
   listCost: number | null;
+  /** Absent for US dollars. */
+  currency?: string;
   /** New tokens the calls added (cache reads excluded). */
   added: number;
   /** The call that added the most, with more than one call. */
@@ -108,12 +112,15 @@ export interface SessionDetail {
   subagents?: SessionTokens | null;
   /** From Core: Codex's auto-reviews of the session's approval requests: how many, and their part of the session's tokens (already in `usage`). They are not sessions of their own, so `children` leaves them out. Null when none spent any. */
   reviews?: { count: number; tokens: SessionTokens } | null;
-  /** From Core: the breakdown at API list prices, US dollars; null when a call has no list price. */
+  /** From Core: the breakdown at API list prices, in `currency`; null when a call has no list price in it. */
   listCost?: number | null;
-  /** From Core: what the calls with a list price cost, US dollars; null when none has one. */
+  /** From Core: what the calls with a list price in `currency` cost; null when none has one. */
   pricedCost?: number | null;
   /** From Core: the tokens of the calls with no list price. */
   unpricedTokens?: number;
+  /** From Core: the currency the session's API is priced in; absent for US dollars. */
+  currency?: string;
+  otherCost?: OtherCost;
   credits?: SessionCredits | null;
   /** From Core, for a requested turn: its calls, the session's and its sub-agents', and what they add up to. */
   turnCalls?: {
@@ -179,12 +186,15 @@ export interface SessionDetail {
     peakContext?: number | null;
     /** From Core: prompt tokens sent again because the cache lapsed. */
     recached?: number | null;
-    /** From Core: the turn at API list prices, US dollars; null when a call has no list price. */
+    /** From Core: the turn at API list prices, in `currency`; null when a call has no list price in it. */
     listCost?: number | null;
-    /** From Core: what the turn's calls with a list price cost, US dollars; null when none has one. */
+    /** From Core: what the turn's calls with a list price in `currency` cost; null when none has one. */
     pricedCost?: number | null;
     /** From Core: the tokens of the turn's calls with no list price. */
     unpricedTokens?: number;
+    /** From Core: the currency the turn's API is priced in; absent for US dollars. */
+    currency?: string;
+    otherCost?: OtherCost;
     /** From Core: what sub-agents spent in the turn. */
     subagents?: SessionTokens | null;
     /** From Core: the same part in the chart's `input`, `output` and `cache`, which the chart fades. */

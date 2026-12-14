@@ -14,19 +14,22 @@ export function costText(cost: StatisticsCost | null, language: Language) {
   return cost.unpricedTokens > 0 ? `${text}+` : text;
 }
 
-/** A cost in whole units from a hundred up, "$6,465 · ¥0.70"; "+" when
- * unpriced tokens are left out. */
-export function costShort(cost: StatisticsCost | null, language: Language) {
-  const amounts = Object.entries(cost?.amounts ?? {}).filter(
-    ([, amount]) => amount > 0,
-  );
-  if (!cost || !amounts.length) return "—";
-  amounts.sort(([a], [b]) =>
-    a === "USD" ? -1 : b === "USD" ? 1 : a < b ? -1 : 1,
-  );
-  const text = amounts
+/** Each currency's amount in whole units from a hundred up, US dollars first: "$6,465 · ¥0.70"; empty when nothing cost anything. */
+export function amountsShort(
+  amounts: Record<string, number>,
+  language: Language,
+) {
+  return Object.entries(amounts)
+    .filter(([, amount]) => amount > 0)
+    .sort(([a], [b]) => (a === "USD" ? -1 : b === "USD" ? 1 : a < b ? -1 : 1))
     .map(([code, amount]) => moneyShort(amount, code, language))
     .join(" · ");
+}
+
+/** A cost as `amountsShort` writes it; "+" when unpriced tokens are left out. */
+export function costShort(cost: StatisticsCost | null, language: Language) {
+  const text = cost && amountsShort(cost.amounts, language);
+  if (!text) return "—";
   return cost.unpricedTokens > 0 ? `${text}+` : text;
 }
 

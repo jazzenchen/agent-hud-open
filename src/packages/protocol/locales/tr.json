@@ -1423,6 +1423,7 @@
   "{{shown}} of {{total}}": "{{shown}} / {{total}}",
   "{{times}} ran out": "{{times}} kez tükendi",
   "{{tokens}} more tokens came from models with no API list price and are not included": "API liste fiyatı olmayan modellerden gelen {{tokens}} token daha var ve dahil edilmedi",
+  "{{cost}} more came from an API priced in another currency and is not included": "Başka bir para biriminde fiyatlandırılan bir API'den gelen {{cost}} daha var ve dahil değil",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "API liste fiyatı olmayan modellerden gelen {{tokens}} token daha var ve dahil edilmedi: {{models}}",
   "{{tokens}} new": "{{tokens}} yeni",
   "{{tokens}} of these tokens came from models with no API list price and are not in the cost": "Bu token'lardan {{tokens}} tanesi API liste fiyatı olmayan modellerden geldi ve maliyete dahil değil",

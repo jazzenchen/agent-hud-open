@@ -16,7 +16,7 @@ import {
   row,
   sessionMoney,
   type Theme,
-  unpricedHelp,
+  moneyHelp,
 } from "./SessionTheme";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 
@@ -96,7 +96,7 @@ export function TodayCard({
           {money.value !== null && (
             <span
               style={{ color: theme.secondary, fontSize: 11 }}
-              title={unpricedHelp(money.unpriced, language)}
+              title={moneyHelp(money, language)}
             >
               {t("Cost")}{" "}
               <span

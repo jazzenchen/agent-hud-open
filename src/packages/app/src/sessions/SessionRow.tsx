@@ -20,7 +20,7 @@ import {
   sessionMoney,
   statusLine,
   type Theme,
-  unpricedHelp,
+  moneyHelp,
 } from "./SessionTheme";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 
@@ -244,7 +244,7 @@ export function SessionRow({
             style={numeric}
             title={
               session.accountCost === undefined
-                ? unpricedHelp(money.unpriced, language)
+                ? moneyHelp(money, language)
                 : undefined
             }
           >

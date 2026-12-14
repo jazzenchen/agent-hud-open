@@ -1392,6 +1392,7 @@
   "{{shown}} of {{total}}": "{{total}}개 중 {{shown}}개",
   "{{times}} ran out": "{{times}}회 소진",
   "{{tokens}} more tokens came from models with no API list price and are not included": "API 정가가 없는 모델에서 나온 토큰 {{tokens}}개는 포함되지 않았습니다",
+  "{{cost}} more came from an API priced in another currency and is not included": "다른 통화로 가격이 매겨진 API의 {{cost}}는 포함되지 않았습니다",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "API 정가가 없는 모델에서 나온 토큰 {{tokens}}개는 포함되지 않았습니다: {{models}}",
   "{{tokens}} new": "새 토큰 {{tokens}}",
   "{{tokens}} of these tokens came from models with no API list price and are not in the cost": "이 중 토큰 {{tokens}}개는 API 정가가 없는 모델에서 나왔으며 비용에 포함되지 않았습니다",

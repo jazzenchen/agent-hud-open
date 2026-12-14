@@ -186,10 +186,17 @@ fn a_logs_list_cost_prices_each_call_on_its_tier() {
             .amount_pico
         })
         .sum();
+    let tokens = calls.iter().map(|event| event.usage.total()).sum();
     assert_eq!(
         list_cost(&db, "/logs/s.jsonl").unwrap(),
         Some(ListCost {
-            priced: Some(one_by_one),
+            priced: [
+                Some(Priced {
+                    pico: one_by_one,
+                    tokens
+                }),
+                None
+            ],
             unpriced_tokens: 0
         })
     );
@@ -206,8 +213,8 @@ fn a_logs_list_cost_prices_each_call_on_its_tier() {
     .unwrap();
     let partial = list_cost(&db, "/logs/s.jsonl").unwrap().unwrap();
     assert_eq!(
-        partial.priced,
-        Some(one_by_one),
+        partial.shown(),
+        Some(("USD", one_by_one)),
         "one unpriced call leaves the other calls priced"
     );
     assert_eq!(partial.unpriced_tokens, call("d", 1, 0).usage.total());

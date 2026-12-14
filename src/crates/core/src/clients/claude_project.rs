@@ -53,29 +53,30 @@ fn project_label(project: &str) -> String {
 }
 
 /// What a set of workers ran on this Mac: their usage, and their list cost
-/// when every one of them has one.
+/// when every one of them has one, in one currency.
 #[derive(Default)]
 struct Local {
     usage: Usage,
-    cost: Option<i128>,
+    costs: crate::metering::ListCost,
+    partial: bool,
     workers: usize,
 }
 
 impl Local {
     fn add(&mut self, log: &LogHead) {
         self.usage.add(log.usage);
-        self.cost = if self.workers == 0 {
-            log.list_cost
-        } else {
-            self.cost.zip(log.list_cost).map(|(sum, cost)| sum + cost)
-        };
+        let costs = log.costs.unwrap_or_default();
+        self.costs.merge(&costs);
+        self.partial |= costs.complete().is_none();
         self.workers += 1;
     }
 
     fn apply(&self, row: &mut Value) {
         row["tokens"] = json!(self.usage.total());
         row["usage"] = self.usage.json();
-        row["cost"] = json!(self.cost.map(|pico| pico as f64 / 1e12));
+        let whole = self.costs.complete().filter(|_| !self.partial);
+        row["cost"] = json!(whole.map(|(_, pico)| pico as f64 / 1e12));
+        crate::metering::write_currency(row, whole.map(|(currency, _)| currency));
     }
 }
 

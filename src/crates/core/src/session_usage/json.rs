@@ -1,6 +1,6 @@
 //! A session's usage as the session views read it: its entries, its JSON and
 //! its list row.
-use super::{kind_lists, new_tokens, prompt, usd, SessionUsage, Turn, PERIOD_MS, ROW_BARS};
+use super::{kind_lists, new_tokens, prompt, SessionUsage, Turn, PERIOD_MS, ROW_BARS};
 use crate::{iso, pricing, Usage};
 use serde_json::{json, Value};
 
@@ -120,9 +120,7 @@ impl SessionUsage {
                     })
                     .unwrap_or(Value::Null);
                 value["recached"] = json!(turn.recached);
-                value["listCost"] = usd(turn.list_cost.complete());
-                value["pricedCost"] = usd(turn.list_cost.priced);
-                value["unpricedTokens"] = json!(turn.list_cost.unpriced_tokens);
+                turn.list_cost.write(&mut value, "listCost");
                 value
             })
             .collect();
@@ -132,7 +130,7 @@ impl SessionUsage {
     /// The breakdown's fields of the session page.
     pub(crate) fn json(&self) -> Value {
         let (by, turns) = self.entries();
-        json!({
+        let mut value = json!({
             "turns": turns,
             "turnsBy": by,
             "turnCount": self.turn_count,
@@ -141,9 +139,6 @@ impl SessionUsage {
             "contextWindow": self.context_window,
             "contextFill": self.context_fill(),
             "cacheHitRate": self.cache_hit_rate(),
-            "listCost": usd(self.list_cost.complete()),
-            "pricedCost": usd(self.list_cost.priced),
-            "unpricedTokens": self.list_cost.unpriced_tokens,
             "models": self.models.iter().map(|((source, model), usage)| {
                 let id = format!("{source}-model:{model}");
                 let prompted = prompt(*usage);
@@ -152,7 +147,9 @@ impl SessionUsage {
                        "cacheHitRate": (prompted > 0).then(|| usage.read as f64 / prompted as f64),
                        "priced": pricing::tier_starts(source, model).is_some()})
             }).collect::<Vec<_>>(),
-        })
+        });
+        self.list_cost.write(&mut value, "listCost");
+        value
     }
 
     /// What a session's row shows of its breakdown (agent-hud-native-open

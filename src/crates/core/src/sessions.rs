@@ -94,9 +94,9 @@ impl AgentHudCore {
                     && (log.live.is_internal || !projection.directory.lists(log)))
                     || projection.earlier.contains_key(&log.path)
             })
-            .map(|log| (log.path.as_path(), log.usage.total(), log.list_cost))
+            .map(|log| (log.path.as_path(), log.usage.total(), log.costs))
             .collect::<Vec<_>>();
-        unlisted.sort_unstable();
+        unlisted.sort_unstable_by_key(|(path, ..)| *path);
         let logs = selected
             .into_iter()
             .filter(|head| projection.lists(head))

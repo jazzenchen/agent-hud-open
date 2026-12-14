@@ -124,7 +124,7 @@ impl crate::AgentHudCore {
             // Calls through a relay are priced on its new list: what was left
             // unpriced is priced again, and the rates and statistics follow.
             for head in self.logs.values_mut() {
-                if head.unpriced_tokens.unwrap_or(0) > 0 {
+                if head.costs.is_some_and(|costs| costs.unpriced_tokens > 0) {
                     head.list_cost_priced = false;
                 }
             }

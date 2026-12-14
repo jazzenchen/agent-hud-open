@@ -122,45 +122,21 @@ impl<'a> Family<'a> {
     }
 
     /// What a session's calls and its sub-agents' would cost at API list
-    /// prices, in US dollars; None when one with calls has no list price.
-    pub(crate) fn list_cost(&self, head: &LogHead) -> Option<f64> {
-        let mut total = None::<i128>;
+    /// prices, and whether that is all of them: not when a log with tokens
+    /// has not been priced.
+    pub(crate) fn costs(&self, head: &LogHead) -> (metering::ListCost, bool) {
+        let mut sum = metering::ListCost::default();
+        let mut known = true;
         for log in self
             .own(head)
             .into_iter()
             .chain(self.descendants(&head.source, &head.id))
         {
-            match log.list_cost {
-                Some(cost) => total = Some(total.unwrap_or(0) + cost),
-                None if log.usage.total() == 0 => {}
-                None => return None,
+            match &log.costs {
+                Some(costs) => sum.merge(costs),
+                None => known &= log.usage.total() == 0,
             }
         }
-        total.map(|pico| pico as f64 / 1e12)
-    }
-
-    /// What the calls with a list price, of a session and its sub-agents,
-    /// cost at API list prices in US dollars (None when no call has one),
-    /// and the tokens of the calls with none.
-    pub(crate) fn priced_cost(&self, head: &LogHead) -> (Option<f64>, u64) {
-        let mut priced = None::<i128>;
-        let mut unpriced = 0;
-        for log in self
-            .own(head)
-            .into_iter()
-            .chain(self.descendants(&head.source, &head.id))
-        {
-            // A log priced before the priced part was kept has only its whole
-            // cost until it is priced again.
-            let part = match log.unpriced_tokens {
-                Some(_) => log.priced_cost,
-                None => log.list_cost,
-            };
-            if let Some(cost) = part {
-                priced = Some(priced.unwrap_or(0) + cost);
-            }
-            unpriced += log.unpriced_tokens.unwrap_or(0);
-        }
-        (priced.map(|pico| pico as f64 / 1e12), unpriced)
+        (sum, known)
     }
 }

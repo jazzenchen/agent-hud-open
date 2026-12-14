@@ -1392,6 +1392,7 @@
   "{{shown}} of {{total}}": "{{shown}}/{{total}}",
   "{{times}} ran out": "{{times}} 回上限に到達",
   "{{tokens}} more tokens came from models with no API list price and are not included": "API の公開価格がないモデルによる {{tokens}} トークンは含まれていません",
+  "{{cost}} more came from an API priced in another currency and is not included": "ほかに別の通貨で価格が決まる API の {{cost}} があり、含まれていません",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "API の公開価格がないモデルによる {{tokens}} トークンは含まれていません: {{models}}",
   "{{tokens}} new": "新規 {{tokens}}",
   "{{tokens}} of these tokens came from models with no API list price and are not in the cost": "このうち {{tokens}} トークンは API 公開価格のないモデルによるもので、コストに含まれていません",

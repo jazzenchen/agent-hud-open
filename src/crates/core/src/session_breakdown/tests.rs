@@ -10,25 +10,82 @@ fn a_family_costs_what_its_priced_calls_cost_and_counts_the_rest() {
         head.live.parent_id = parent.map(str::to_owned);
         head
     };
-    let dollars = |amount: i128| amount * 1_000_000_000_000;
+    let cost = |dollars: Option<i128>, yuan: Option<i128>, unpriced_tokens| {
+        let priced = |amount: i128, tokens| metering::Priced {
+            pico: amount * 1_000_000_000_000,
+            tokens,
+        };
+        Some(metering::ListCost {
+            priced: [
+                dollars.map(|amount| priced(amount, 100)),
+                yuan.map(|amount| priced(amount, 300)),
+            ],
+            unpriced_tokens,
+        })
+    };
+    let money = |logs: &[&LogHead], known: bool| {
+        let (costs, whole) = Family::new(logs).costs(logs[0]);
+        assert_eq!(whole, known);
+        let mut row = json!({});
+        costs.write(&mut row, "cost");
+        row
+    };
     let mut own = head("/a.jsonl", "s", None);
-    own.set_list_cost(Some(metering::ListCost {
-        priced: Some(dollars(2)),
-        unpriced_tokens: 0,
-    }));
+    own.set_list_cost(cost(Some(2), None, 0));
     let mut helper = head("/b.jsonl", "h", Some("s"));
-    helper.set_list_cost(Some(metering::ListCost {
-        priced: Some(dollars(1)),
-        unpriced_tokens: 500,
-    }));
-    // Priced before the priced part was kept: only its whole cost.
-    let mut older = head("/c.jsonl", "o", Some("s"));
-    older.list_cost = Some(dollars(3));
-    older.list_cost_priced = true;
-    let logs = [&own, &helper, &older];
-    assert_eq!(Family::new(&logs).priced_cost(&own), (Some(6.0), 500));
-    let alone = [&own];
-    assert_eq!(Family::new(&alone).priced_cost(&own), (Some(2.0), 0));
+    helper.set_list_cost(cost(Some(1), None, 500));
+    assert_eq!(
+        money(&[&own, &helper], true),
+        json!({"cost": null, "pricedCost": 3.0, "unpricedTokens": 500})
+    );
+    assert_eq!(
+        money(&[&own], true),
+        json!({"cost": 2.0, "pricedCost": 2.0, "unpricedTokens": 0})
+    );
+    // A helper whose API is priced in yuan, with the more tokens: the session
+    // is in yuan, and its dollars are told apart, never added.
+    let mut yuan = head("/c.jsonl", "y", Some("s"));
+    yuan.set_list_cost(cost(None, Some(5), 0));
+    assert_eq!(
+        money(&[&own, &yuan], true),
+        json!({"cost": null, "pricedCost": 5.0, "unpricedTokens": 0, "currency": "CNY",
+               "otherCost": {"amount": 2.0, "currency": "USD"}})
+    );
+    assert_eq!(
+        money(&[&yuan], true),
+        json!({"cost": 5.0, "pricedCost": 5.0, "unpricedTokens": 0, "currency": "CNY"})
+    );
+    // A log with tokens that has not been priced leaves the whole unknown.
+    let mut unread = head("/d.jsonl", "u", Some("s"));
+    unread.usage.input = 10;
+    money(&[&own, &unread], false);
+}
+
+/// A head an earlier version saved shows its dollars at once; with calls it
+/// left unpriced, it is priced again, as those may be in yuan.
+#[test]
+fn a_head_saved_before_currencies_keeps_its_cost_until_it_is_priced_again() {
+    let mut log = Log::new(std::env::temp_dir().join("a.jsonl"), "claude");
+    log.usage.input = 1_000;
+    let saved = |list: Value, priced: Value, unpriced: Value| {
+        let mut head = serde_json::to_value(LogHead::from_log(&log)).unwrap();
+        head.as_object_mut().unwrap().remove("costs");
+        head["list_cost_priced"] = json!(true);
+        head["list_cost"] = list;
+        head["priced_cost"] = priced;
+        head["unpriced_tokens"] = unpriced;
+        LogHead::decode(&head.to_string()).unwrap()
+    };
+    let whole = saved(json!(5), json!(5), json!(0));
+    assert_eq!(whole.costs.unwrap().complete_usd(), Some(5));
+    assert!(whole.list_cost_priced);
+    let part = saved(Value::Null, json!(5), json!(400));
+    assert_eq!(part.costs.unwrap().shown(), Some(("USD", 5)));
+    assert_eq!(part.costs.unwrap().unpriced_tokens, 400);
+    assert!(!part.list_cost_priced);
+    let encoded = serde_json::to_string(&whole).unwrap();
+    assert!(!encoded.contains("priced_cost"));
+    assert_eq!(LogHead::decode(&encoded).unwrap().costs, whole.costs);
 }
 
 fn core(home: &Path) -> AgentHudCore {

@@ -144,6 +144,8 @@ export function sessionFactsKey(session: Session | null | undefined) {
     session.cost,
     session.pricedCost,
     session.unpricedTokens,
+    session.currency,
+    session.otherCost,
     session.contextPercent,
     session.parentId,
   ]);

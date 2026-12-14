@@ -425,7 +425,7 @@ impl AgentHudCore {
                     priced
                         .price(&transaction, &path_str)
                         .map_err(|e| e.to_string())?;
-                    costs = (priced.list_costs(), priced.account_cost);
+                    costs = (priced.costs, priced.account_cost);
                     let encoded_head = serde_json::to_string(&priced)
                         .map_err(|_| "Checkpoint head encoding failed".to_owned())?;
                     checkpoints::upsert_log(

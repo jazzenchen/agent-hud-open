@@ -1392,6 +1392,7 @@
   "{{shown}} of {{total}}": "{{shown}}/{{total}}",
   "{{times}} ran out": "{{times}} 次用满",
   "{{tokens}} more tokens came from models with no API list price and are not included": "另有 {{tokens}} 个 Token 来自没有 API 价格的模型，未计入",
+  "{{cost}} more came from an API priced in another currency and is not included": "另有 {{cost}} 来自以其他货币计价的 API，未计入",
   "{{tokens}} more tokens came from models with no API list price and are not included: {{models}}": "另有 {{tokens}} 个 Token 来自没有 API 价格的模型，未计入：{{models}}",
   "{{tokens}} new": "{{tokens}} 新增",
   "{{tokens}} of these tokens came from models with no API list price and are not in the cost": "其中 {{tokens}} 个 Token 来自没有 API 价格的模型，未计入花费",

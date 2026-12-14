@@ -1,6 +1,6 @@
 //! A session's recorded calls and marks, read back.
 
-use super::{call_list_cost, tools_from, unsigned, usage};
+use super::{call_list_cost, tools_from, unsigned, usage, write_currency};
 use crate::session_usage::{recached as resent, CachePrompt};
 use crate::Usage;
 use chrono::{DateTime, Utc};
@@ -215,7 +215,8 @@ pub(crate) fn session_calls(
             let Usage { input, output, read, write, reasoning } = used;
             let at: i64 = row.get(2)?;
             let model = row.get::<_, String>(1)?;
-            Ok(json!({
+            let price = call_list_cost(source, &model, used);
+            let mut call = json!({
                 "id": row.get::<_, String>(0)?,
                 "modelName": (!model.is_empty()).then(|| crate::naming::model_names::consumer_name(&format!("{source}-model:{model}"))),
                 "model": model,
@@ -229,9 +230,11 @@ pub(crate) fn session_calls(
                 "own": true,
                 "source": source,
                 "context": input + write + read,
-                "listCost": call_list_cost(source, &model, used).map(|pico| pico as f64 / 1e12),
+                "listCost": price.as_ref().map(|price| price.amount),
                 "tools": tools_from(row.get(8)?)
-            }))
+            });
+            write_currency(&mut call, price.as_ref().map(|price| price.currency.as_str()));
+            Ok(call)
         })
         .map_err(|_| "Could not read session calls")?
         .collect::<Result<Vec<_>, _>>()

@@ -227,7 +227,7 @@ impl AgentHudCore {
         let unpriced = self
             .logs
             .iter()
-            .filter(|(_, head)| !head.list_cost_priced || head.unpriced_tokens.is_none())
+            .filter(|(_, head)| !head.list_cost_priced)
             .map(|(path, _)| path.clone())
             .take(limit)
             .collect::<Vec<_>>();

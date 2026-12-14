@@ -153,15 +153,15 @@ fn calls_fold_into_prompt_turns_with_context_peaks_compactions_and_sub_agents() 
         "Opus 4.5's published window"
     );
     assert_eq!(usage.models[0].0 .1, "claude-opus-4-5");
-    assert!(usage.list_cost.complete().is_some_and(|cost| cost > 0));
+    assert!(usage.list_cost.complete_usd().is_some_and(|cost| cost > 0));
     let turns = usage
         .turns
         .iter()
-        .filter_map(|turn| turn.list_cost.complete())
+        .filter_map(|turn| turn.list_cost.complete_usd())
         .sum::<i128>();
     assert_eq!(
         Some(turns),
-        usage.list_cost.complete(),
+        usage.list_cost.complete_usd(),
         "turns cost what the session costs"
     );
     let page = usage.json();
@@ -372,10 +372,12 @@ fn a_model_without_a_list_price_leaves_the_whole_cost_unknown_and_the_rest_price
     let usage = builder.build(|_, _, _| None);
     assert_eq!(usage.list_cost.complete(), None);
     assert_eq!(usage.turns[0].list_cost.complete(), None);
-    let alone = metering::call_list_cost("claude", "claude-opus-4-5", priced.usage);
-    assert!(alone.is_some_and(|cost| cost > 0));
+    let alone = metering::call_list_cost("claude", "claude-opus-4-5", priced.usage)
+        .map(|cost| cost.amount_pico);
+    assert!(alone.is_some_and(|pico| pico > 0));
     assert_eq!(
-        usage.list_cost.priced, alone,
+        usage.list_cost.shown().map(|(_, pico)| pico),
+        alone,
         "the priced call keeps its cost"
     );
     assert_eq!(usage.list_cost.unpriced_tokens, unpriced.usage.total());
@@ -421,4 +423,70 @@ fn the_context_window_is_reported_else_published_and_claude_counts_as_1m_past_20
         pricing::context_window("pi", "no-such-model", None, None),
         None
     );
+}
+
+/// The owner's own price in yuan is counted and shown in yuan, and a phone
+/// gets it where money names its currency (Open #260).
+#[test]
+fn an_api_priced_in_yuan_is_shown_in_yuan_and_never_added_to_dollars() {
+    crate::pricing::set_user_prices(crate::pricing::user_prices_from(&json!({"customPrices": {
+        "house-model": {"currency": "CNY", "input": 1.0, "output": 4.0, "cacheRead": 0.02, "cacheWrite": 1.0}
+    }})));
+    let build = |rows: &[&metering::CallRow]| {
+        let mut builder = Builder::new(vec![0, 100], Vec::new());
+        for row in rows {
+            builder.add(Call { row, own: true });
+        }
+        builder.build(|_, _, _| None)
+    };
+    let yuan = row(10, "house-model", 1_000_000, 0, 0, 500_000);
+    let dollars = row(110, "claude-opus-4-5", 1_000, 0, 0, 100);
+    let alone = build(&[&yuan]);
+    let page = alone.json();
+    assert_eq!(page["listCost"], 3.0);
+    assert_eq!(page["currency"], "CNY");
+    assert_eq!(page["unpricedTokens"], 0);
+    assert_eq!(page["turns"][0]["listCost"], 3.0);
+    assert_eq!(page["turns"][0]["currency"], "CNY");
+    let calls = turn_calls(
+        &[Call {
+            row: &yuan,
+            own: true,
+        }],
+        None,
+    );
+    assert_eq!(
+        (&calls[0]["listCost"], &calls[0]["currency"]),
+        (&json!(3.0), &json!("CNY"))
+    );
+    let phone = alone.open_json(&BTreeMap::new());
+    assert_eq!(phone["costs"], json!({"CNY": "3"}));
+    assert_eq!(phone["listCost"], Value::Null, "that field is dollars");
+    assert_eq!(phone["turns"][0]["listCost"], Value::Null);
+
+    let mixed = build(&[&yuan, &dollars]);
+    let page = mixed.json();
+    assert_eq!(page["listCost"], Value::Null);
+    assert_eq!(page["pricedCost"], 3.0, "the currency of the more tokens");
+    assert_eq!(page["otherCost"]["currency"], "USD");
+    assert_eq!(
+        page["turns"][1]["currency"],
+        Value::Null,
+        "a turn has its own"
+    );
+    assert!(page["turns"][1]["listCost"]
+        .as_f64()
+        .is_some_and(|cost| cost > 0.0));
+    assert_eq!(mixed.open_json(&BTreeMap::new())["costs"], Value::Null);
+    let summary = turn_summary(&[
+        Call {
+            row: &yuan,
+            own: true,
+        },
+        Call {
+            row: &dollars,
+            own: true,
+        },
+    ]);
+    assert_eq!(summary["listCost"], Value::Null);
 }

@@ -130,13 +130,13 @@ test("lanes orders nested sub-agents depth-first by start time and aggregates to
 
   assert.equal(rows[0].sub, "Claude Opus");
   assert.equal(rows[0].added, 450);
-  assert.equal(rows[0].unpriced, false);
-  assert.ok(rows[0].cost !== null && Math.abs(rows[0].cost - 0.11) < 1e-9);
+  assert.equal(rows[0].money.unpriced, 0);
+  assert.ok(Math.abs((rows[0].money.value ?? 0) - 0.11) < 1e-9);
 
-  // child-a had only an unpriced call -> cost is null and unpriced is true.
+  // child-a had only an unpriced call: no cost, and its tokens left out.
   assert.equal(rows[1].sub, "Plan · Claude Sonnet");
-  assert.equal(rows[1].cost, null);
-  assert.equal(rows[1].unpriced, true);
+  assert.equal(rows[1].money.value, null);
+  assert.ok(rows[1].money.unpriced > 0);
 
   // grandchild-a1 had no startedAt, so it falls back to its first call at +5s.
   assert.equal(rows[2].start, t0 + 5_000);
@@ -285,4 +285,40 @@ test("lanes handles 130,000 sub-agents without Math.max spread stack overflow", 
   );
   assert.equal(rows.length, count + 1);
   assert.equal(rows[0].end, t0 + count - 1 + 10);
+});
+
+test("a row is in the currency that priced the more tokens, and tells the other apart", () => {
+  const t0 = Date.UTC(2026, 0, 1);
+  const call = (
+    id: string,
+    total: number,
+    listCost: number,
+    currency?: string,
+  ) =>
+    ({
+      id,
+      log: "main.jsonl",
+      timestamp: iso(t0 + total),
+      input: total,
+      output: 0,
+      total,
+      newTokens: total,
+      listCost,
+      currency,
+    }) as SessionCall;
+  const money = (calls: SessionCall[]) =>
+    lanes(calls, [], t0, t0 + 10_000, t0 + 10_000, false, THEME, "en")[0].money;
+  assert.deepEqual(money([call("a", 900, 3.4, "CNY"), call("b", 100, 0.6)]), {
+    value: 3.4,
+    unpriced: 0,
+    currency: "CNY",
+    other: { amount: 0.6, currency: "USD" },
+  });
+  // A free local model is in no currency's way.
+  assert.deepEqual(money([call("a", 100, 3.4, "CNY"), call("b", 900, 0)]), {
+    value: 3.4,
+    unpriced: 0,
+    currency: "CNY",
+    other: undefined,
+  });
 });

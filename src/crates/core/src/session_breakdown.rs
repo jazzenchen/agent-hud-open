@@ -96,7 +96,8 @@ impl AgentHudCore {
     /// (agent-hud-native-open `sessionTokens`, `SessionMoney`): `tokens` and `usage`
     /// (the same by kind) with its sub-agents', `cost` at API list prices with
     /// its sub-agents (null when a call has no list price), `pricedCost` for
-    /// the calls that have one with `unpricedTokens` for the rest, and, for a
+    /// the calls that have one with `unpricedTokens` for the rest, all in the
+    /// currency its API is priced in (`metering::ListCost`), and, for a
     /// DeepSeek session billed to a linked account, `accountCost` at the
     /// account's own prices in its currency (null when a call has no price).
     pub(crate) fn session_totals(
@@ -108,10 +109,11 @@ impl AgentHudCore {
         let (usage, _) = family.usage(head);
         value["tokens"] = json!(usage.total());
         value["usage"] = usage.json();
-        value["cost"] = json!(family.list_cost(head));
-        let (priced, unpriced) = family.priced_cost(head);
-        value["pricedCost"] = json!(priced);
-        value["unpricedTokens"] = json!(unpriced);
+        let (costs, known) = family.costs(head);
+        costs.write(value, "cost");
+        if !known {
+            value["cost"] = Value::Null;
+        }
         if let Some(currency) = currency.filter(|_| head.source == "deepseek") {
             value["accountCost"] = head
                 .account_cost_in(currency)

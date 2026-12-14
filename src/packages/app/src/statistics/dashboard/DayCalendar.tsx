@@ -76,15 +76,22 @@ export function DayCalendar({
     const owners = data ? modelAgents(data) : new Map<string, string>();
     return new Map(
       (data?.buckets ?? []).map((bucket) => {
-        const cost = agents
-          ? Object.entries(bucket.modelCostsUSD ?? {})
-              .filter(([model]) => agents.includes(owners.get(model) ?? ""))
-              .reduce((sum, [, value]) => sum + value, 0)
-          : (bucket.costUSD ?? 0);
+        const spent = (
+          all: number | undefined,
+          models: Record<string, number> | undefined,
+        ) =>
+          agents
+            ? Object.entries(models ?? {})
+                .filter(([model]) => agents.includes(owners.get(model) ?? ""))
+                .reduce((sum, [, value]) => sum + value, 0)
+            : (all ?? 0);
         return [
           dayKey(Date.parse(bucket.timestamp)),
           {
-            cost,
+            costs: {
+              USD: spent(bucket.costUSD, bucket.modelCostsUSD),
+              CNY: spent(bucket.costCNY, bucket.modelCostsCNY),
+            },
             sessions: agents ? null : (bucket.sessions ?? null),
             models: bucket.models,
           },

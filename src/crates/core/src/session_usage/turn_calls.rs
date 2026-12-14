@@ -1,5 +1,5 @@
 //! One turn in full: its summary, its calls, and its cost as exact decimals.
-use super::{new_tokens, prompt, recached, usd, CachePrompt, Call, SessionUsage};
+use super::{new_tokens, prompt, recached, CachePrompt, Call, SessionUsage};
 use crate::{iso, metering, Usage};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -20,12 +20,14 @@ pub(crate) fn turn_summary(calls: &[Call<'_>]) -> Value {
         (Some(first), Some(last)) => (last.row.at - first.row.at).max(0),
         _ => 0,
     };
-    let price = calls
+    let prices = calls
         .iter()
         .map(|call| metering::call_list_cost(&call.row.source, &call.row.model, call.row.usage))
-        .collect::<Option<Vec<_>>>()
-        .filter(|prices| !prices.is_empty())
-        .map(|prices| prices.into_iter().sum::<i128>());
+        .collect::<Vec<_>>();
+    let mut price = metering::ListCost::default();
+    for (cost, call) in prices.iter().zip(calls) {
+        price.add(cost.as_ref(), call.row.usage.total());
+    }
     let added = calls
         .iter()
         .map(|call| new_tokens(call.row.usage))
@@ -36,16 +38,19 @@ pub(crate) fn turn_summary(calls: &[Call<'_>]) -> Value {
         .max()
         .unwrap_or(0);
     let several = calls.len() > 1 && added > 0;
-    json!({
+    let whole = price.complete();
+    let mut summary = json!({
         "calls": calls.len(),
         "subagentCalls": by_subagents.len(),
         "subagentLogs": logs,
         "spanMs": span,
-        "listCost": usd(price),
+        "listCost": whole.map(|(_, pico)| pico as f64 / 1e12),
         "added": added,
         "largestNew": several.then_some(largest),
         "largestShare": several.then(|| largest as f64 / added as f64),
-    })
+    });
+    metering::write_currency(&mut summary, whole.map(|(currency, _)| currency));
+    summary
 }
 
 impl SessionUsage {
@@ -54,7 +59,9 @@ impl SessionUsage {
     /// sub-agents' part and the kept turns, with times in milliseconds and
     /// money as exact decimal strings. Tokens are Open's: `tokensIn` with cache
     /// writes, `tokensOut` with reasoning. `costs` is the session at its
-    /// account's own prices, by currency, in pico units.
+    /// account's own prices, by currency, in pico units. A session whose API
+    /// is priced in yuan has its list cost there instead: `listCost` is in US
+    /// dollars wherever it is read.
     pub(crate) fn open_json(&self, costs: &BTreeMap<String, i128>) -> Value {
         let agent = |(source, model): &(String, String)| format!("{source}-model:{model}");
         let mut models = self
@@ -71,6 +78,12 @@ impl SessionUsage {
             .map(|(start, model, usage)| (*start, agent(model), *usage))
             .collect::<Vec<_>>();
         periods.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        let mut costs = costs.clone();
+        if let Some((currency, pico)) = self.list_cost.complete() {
+            if costs.is_empty() && self.list_cost.complete_usd().is_none() {
+                costs.insert(currency.to_owned(), pico);
+            }
+        }
         let costs = (!costs.is_empty()).then(|| {
             costs
                 .iter()
@@ -98,11 +111,11 @@ impl SessionUsage {
                 "subagents": turn.subagents.map(open_tokens),
                 "peakContextTokens": turn.peak_context,
                 "recachedTokens": turn.recached,
-                "listCost": turn.list_cost.complete().map(decimal_text),
+                "listCost": turn.list_cost.complete_usd().map(decimal_text),
             })).collect::<Vec<_>>(),
             "turnCount": self.turn_count,
             "contextWindow": self.context_window,
-            "listCost": self.list_cost.complete().map(decimal_text),
+            "listCost": self.list_cost.complete_usd().map(decimal_text),
         })
     }
 }
@@ -150,7 +163,8 @@ pub(crate) fn turn_calls(calls: &[Call<'_>], mut previous: Option<CachePrompt>) 
                 previous = Some(row.usage.into());
             }
             let id = format!("{}-model:{}", row.source, row.model);
-            json!({
+            let price = metering::call_list_cost(&row.source, &row.model, row.usage);
+            let mut value = json!({
                 "id": row.key,
                 "timestamp": iso(row.at),
                 "model": row.model,
@@ -168,9 +182,14 @@ pub(crate) fn turn_calls(calls: &[Call<'_>], mut previous: Option<CachePrompt>) 
                 "newTokens": new_tokens(row.usage),
                 "context": context,
                 "recached": again,
-                "listCost": usd(metering::call_list_cost(&row.source, &row.model, row.usage)),
+                "listCost": price.as_ref().map(|price| price.amount),
                 "tools": row.tools,
-            })
+            });
+            metering::write_currency(
+                &mut value,
+                price.as_ref().map(|price| price.currency.as_str()),
+            );
+            value
         })
         .collect()
 }

@@ -20,6 +20,11 @@ export interface DesktopProjectSession {
   /** Related local executors, retained separately for usage and detail. */
   localWorkerCount?: number;
 }
+/** From Core: what calls through an API priced in another currency cost. The amount beside it leaves them out: one currency is shown, and none is converted. */
+export interface OtherCost {
+  amount: number;
+  currency: string;
+}
 export interface Session {
   id: string;
   title: string;
@@ -61,12 +66,15 @@ export interface Session {
   contextFill?: number | null;
   /** From Core: `tokens` by kind, sub-agents' included. */
   usage?: StatisticsTokens & { total: number };
-  /** From Core: what the calls, sub-agents' included, cost at API list prices, in US dollars; null when a call has no list price. */
+  /** From Core: what the calls, sub-agents' included, cost at API list prices, in `currency`; null when a call has no list price, or one in another currency. */
   cost: number | null;
-  /** From Core: what the calls with a list price cost, sub-agents' included, in US dollars; null when none has one. */
+  /** From Core: what the calls with a list price in `currency` cost, sub-agents' included; null when none has one. */
   pricedCost?: number | null;
   /** From Core: the tokens of the calls with no list price, sub-agents' included. */
   unpricedTokens?: number;
+  /** From Core: the currency the session's API is priced in; absent for US dollars. */
+  currency?: string;
+  otherCost?: OtherCost;
   /** From Core: a DeepSeek session billed to a linked account, at the account's prices; null when a call has no price. Absent for other sessions. */
   accountCost?: { amount: number; currency: string } | null;
   contextPercent: number | null;
@@ -160,10 +168,13 @@ export interface SessionsDay {
   usage: (StatisticsTokens & { total: number }) | null;
   /** Money as a row has it: the whole cost when every session has one, else null. */
   cost: number | null;
-  /** The sessions' whole costs, else their priced calls', in US dollars; null when none has one. */
+  /** The sessions' whole costs, else their priced calls', in `currency`; null when none has one. */
   pricedCost: number | null;
   /** The tokens of the calls with no list price, of the sessions with no whole cost. */
   unpricedTokens: number;
+  /** The currency most of the day's tokens were priced in; absent for US dollars. */
+  currency?: string;
+  otherCost?: OtherCost;
   /** The five sessions that spent the most tokens, most first, and the others that spent any (the Today card's ranking). */
   top: { id: string; title: string; tokens: number }[];
   rest: { count: number; tokens: number };

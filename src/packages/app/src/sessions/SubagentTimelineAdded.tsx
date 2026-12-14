@@ -1,6 +1,6 @@
 import { useFormat, useT } from "@agent-hud/ui/format-context";
 import type { Lane } from "./subagent-lanes";
-import { compact, cost, numeric, type Theme } from "./SessionTheme";
+import { compact, moneyText, numeric, type Theme } from "./SessionTheme";
 
 /** The timeline's right column: the new tokens and the cost each row added. */
 export function SubagentTimelineAdded({
@@ -46,7 +46,7 @@ export function SubagentTimelineAdded({
             {compact(lane.added)}
           </span>
           <span style={{ fontSize: 10.5, color: theme.secondary }}>
-            {cost(lane.cost, language, lane.unpriced && lane.cost !== null)}
+            {lane.money.value === null ? "—" : moneyText(lane.money, language)}
           </span>
         </div>
       ))}

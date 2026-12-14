@@ -92,7 +92,7 @@ pub(crate) fn recached(usage: Usage, previous: Option<CachePrompt>) -> u64 {
 }
 
 /// Calls priced together per model and tier at the international list, off
-/// peak, in pico US dollars (agent-hud-native-open `ListPricing.Tally`); within one
+/// peak (agent-hud-native-open `ListPricing.Tally`); within one
 /// tier the price is linear, so the sum costs what the calls cost one by one.
 #[derive(Clone, Default)]
 pub(crate) struct ListTally {
@@ -113,19 +113,17 @@ impl ListTally {
             .add(usage);
     }
 
-    /// What the calls with a list price cost, and the tokens of the others.
+    /// What the calls cost, each in the currency it is priced in, and the
+    /// tokens of those with no list price.
     pub(crate) fn cost(&self) -> metering::ListCost {
         let mut cost = metering::ListCost {
-            priced: None,
             unpriced_tokens: self.unpriced_tokens,
+            ..Default::default()
         };
         for ((source, model, tier), usage) in &self.groups {
-            match pricing::cost_in_tier(source, model, &metering::price_tokens(*usage), *tier)
-                .filter(|priced| priced.currency == "USD")
-            {
-                Some(priced) => cost.priced = Some(cost.priced.unwrap_or(0) + priced.amount_pico),
-                None => cost.unpriced_tokens += usage.total(),
-            }
+            let tokens = metering::price_tokens(*usage);
+            let priced = pricing::cost_in_tier(source, model, &tokens, *tier);
+            cost.add(priced.as_ref(), usage.total());
         }
         cost
     }
@@ -234,10 +232,6 @@ pub(crate) struct SessionUsage {
     /// At list prices, sub-agents included: what the priced calls cost and
     /// the others' tokens.
     pub list_cost: metering::ListCost,
-}
-
-fn usd(pico: Option<i128>) -> Value {
-    json!(pico.map(|pico| pico as f64 / 1e12))
 }
 
 #[cfg(test)]
