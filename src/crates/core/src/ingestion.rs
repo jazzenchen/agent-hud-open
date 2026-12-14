@@ -4,7 +4,7 @@ use crate::{
     checkpoints::{self, LogHead},
     compressed,
     log_files::FileStamp,
-    metering, source_db, AgentHudCore, Log, PARSER_VERSION,
+    metering, pricing, source_db, AgentHudCore, Log, PARSER_VERSION,
 };
 use chrono::Utc;
 use std::{
@@ -217,6 +217,26 @@ impl AgentHudCore {
                 .map(|(path, _)| path.clone()),
         );
         paths
+    }
+
+    /// Has the logs priced again whose calls went to an API now known to be on
+    /// another platform than `before` said: those of the models it concerns,
+    /// and no others, as every launch learns the platforms anew.
+    pub(crate) fn reprice_moved(&mut self, before: &pricing::PriceRegions) {
+        let Some(database) = &self.database else {
+            return;
+        };
+        let moved = |source: &str, model: &str| {
+            before.region(source, model) != self.price_regions.region(source, model)
+        };
+        let Ok(paths) = metering::contributions_of(database, moved) else {
+            return;
+        };
+        for path in paths {
+            if let Some(head) = self.logs.get_mut(Path::new(&path)) {
+                head.list_cost_priced = false;
+            }
+        }
     }
 
     /// Works out the list cost of up to `limit` logs saved before it was kept.

@@ -114,10 +114,10 @@ pub(super) fn scaled(amount: i128, times: f64) -> i128 {
 
 /// What a model costs per million tokens and where the price comes from, as
 /// the price page shows it: input, output, cache read and cache write, at the
-/// base rates (no prompt tier, off peak).
-pub(crate) fn price_quote(consumer: &str) -> Option<(Origin, String, [f64; 4])> {
+/// base rates (no prompt tier, off peak) of the list of its API's platform.
+pub(crate) fn price_quote(consumer: &str, region: Region) -> Option<(Origin, String, [f64; 4])> {
     let per_million = |pico: i128| pico as f64 / 1e6;
-    let (origin, quote) = quote(consumer, Region::International)?;
+    let (origin, quote) = quote(consumer, region)?;
     Some(match quote {
         Quote::Flat(currency, rates) => (origin, currency, rates.map(per_million)),
         Quote::Listed(listing, times) => {

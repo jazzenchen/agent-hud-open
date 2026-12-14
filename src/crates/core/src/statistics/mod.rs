@@ -181,18 +181,18 @@ struct Spent {
 /// What each client spent of its price on reading context back from the
 /// cache, and on sending context again after the cache lapsed or the model
 /// changed (agent-hud-native-open `AgentUsage.cacheReadShare` and `recachedCost`):
-/// the international list at its base rates, in the query's interval, every
-/// token kind counted. A client whose models are priced in two currencies is
+/// each API's own platform's list at its base rates, in the query's interval,
+/// every token kind counted. A client whose models are priced in two currencies is
 /// read in the one that priced the more tokens, as its sessions are
 /// (`metering::ListCost`).
-fn spending(query: &Query, data: &Data) -> HashMap<String, Spent> {
+fn spending(query: &Query, data: &Data, regions: &pricing::PriceRegions) -> HashMap<String, Spent> {
     let list = |source: &str, model: &str, tokens: &pricing::PriceTokens| {
         pricing::cost_at(
             source,
             model,
             tokens,
             false,
-            pricing::Region::International,
+            regions.region(source, model),
             None,
         )
     };

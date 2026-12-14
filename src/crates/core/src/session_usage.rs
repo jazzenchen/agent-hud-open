@@ -91,7 +91,7 @@ pub(crate) fn recached(usage: Usage, previous: Option<CachePrompt>) -> u64 {
     }
 }
 
-/// Calls priced together per model and tier at the international list, off
+/// Calls priced together per model and tier at their platform's list, off
 /// peak (agent-hud-native-open `ListPricing.Tally`); within one
 /// tier the price is linear, so the sum costs what the calls cost one by one.
 #[derive(Clone, Default)]

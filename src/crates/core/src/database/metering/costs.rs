@@ -5,6 +5,7 @@ use crate::{pricing, Usage};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 
 /// The currencies a price can be in, the one unnamed money is in first.
 pub(crate) const CURRENCIES: [&str; 2] = ["USD", "CNY"];
@@ -175,7 +176,7 @@ pub(crate) fn write_currency(row: &mut Value, currency: Option<&str>) {
 }
 
 /// What a log's calls would cost at the vendors' API list prices: the
-/// international list at off-peak rates, each call in the currency it is
+/// list of each API's own platform at off-peak rates, each call in the currency it is
 /// priced in and on the
 /// tier its prompt reaches (agent-hud-native-open `ListPricing`). A call with
 /// no list price leaves the others priced; None when the log has no calls.
@@ -232,6 +233,31 @@ pub(crate) fn list_cost(db: &Connection, path: &str) -> rusqlite::Result<Option<
     Ok(Some(cost))
 }
 
+/// The logs with calls to a model `wanted` takes, given its client and name.
+pub(crate) fn contributions_of(
+    db: &Connection,
+    wanted: impl Fn(&str, &str) -> bool,
+) -> rusqlite::Result<BTreeSet<String>> {
+    let models = db
+        .prepare_cached("SELECT source, model FROM usage_meter_model_context")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<(String, String)>>>()?;
+    let wanted = models
+        .iter()
+        .filter(|(source, model)| wanted(source, model))
+        .collect::<Vec<_>>();
+    if wanted.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    // One pass over the calls, whatever the number of models.
+    db.prepare_cached(
+        "SELECT DISTINCT contribution FROM usage_meter_event WHERE (source, model) IN
+         (SELECT value->>0, value->>1 FROM json_each(?1))",
+    )?
+    .query_map(params![json!(wanted).to_string()], |row| row.get(0))?
+    .collect()
+}
+
 /// The largest prompt `model`, used through `source`, was seen with.
 pub(crate) fn largest_context(
     db: &Connection,
@@ -245,7 +271,7 @@ pub(crate) fn largest_context(
     rows.next()?.map(|row| unsigned(row, 0)).transpose()
 }
 
-/// What one call would cost at the international list price, off-peak, on
+/// What one call would cost at its API's platform's list price, off-peak, on
 /// the tier its prompt reaches, in the currency it is priced in
 /// (agent-hud-native-open `ModelCatalog.cost(agentId:kinds:)`).
 pub(crate) fn call_list_cost(source: &str, model: &str, used: Usage) -> Option<pricing::ModelCost> {

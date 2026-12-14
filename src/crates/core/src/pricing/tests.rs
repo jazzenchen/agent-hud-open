@@ -129,7 +129,8 @@ fn the_owners_prices_come_first_then_local_relay_multiplier_and_catalog() {
         reasoning: 0,
     };
     let catalog = cost("codex", "gpt-6-sol", &tokens).unwrap();
-    let origin = |consumer: &str| price_quote(consumer).map(|(origin, _, _)| origin);
+    let origin =
+        |consumer: &str| price_quote(consumer, Region::International).map(|(origin, _, _)| origin);
     set_user_prices(user_prices_from(&serde_json::json!({
         "customPrices": {
             "qwen3-coder:30b": {"currency": "CNY", "input": 1.0, "output": 4.0, "cacheRead": null, "cacheWrite": null},
@@ -162,7 +163,8 @@ fn the_owners_prices_come_first_then_local_relay_multiplier_and_catalog() {
         ("CNY", 1_000_000_000_000)
     );
     assert_eq!(
-        price_quote("claude-model:qwen3-coder:30b").map(|(_, _, rates)| rates),
+        price_quote("claude-model:qwen3-coder:30b", Region::International)
+            .map(|(_, _, rates)| rates),
         Some([1.0, 4.0, 1.0, 1.0]),
         "an empty cache rate takes the input's"
     );

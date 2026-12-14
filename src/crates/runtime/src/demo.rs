@@ -57,8 +57,10 @@ impl Runtime {
             tickets: HashMap::new(),
         };
         let running = demo.script.as_ref().map(|script| script.running.clone());
-        core.seed_demo(now, running.as_deref(), &mut demo.sessions)?;
+        // The accounts first: they say which platform each API is on, and the
+        // sessions are priced as they are read.
         core.set_account_projection(demo_projection(now, &demo.used));
+        core.seed_demo(now, running.as_deref(), &mut demo.sessions)?;
         if demo.script.is_none() {
             for (id, ago) in DEMO_REQUESTS {
                 if let Some(view) = demo_request(id, now - ago * 1000) {

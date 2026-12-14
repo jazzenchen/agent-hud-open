@@ -116,7 +116,9 @@ impl crate::AgentHudCore {
         let regions = pricing::PriceRegions::new(&accounts.services, &accounts.billing);
         if regions != self.price_regions {
             // Costs already shown were priced on the old platforms.
-            self.price_regions = regions;
+            pricing::set_regions(&regions);
+            let before = std::mem::replace(&mut self.price_regions, regions);
+            self.reprice_moved(&before);
             self.meters.view = None;
             self.statistics.revision = self.statistics.revision.wrapping_add(1);
         }

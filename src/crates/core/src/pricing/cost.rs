@@ -1,6 +1,6 @@
 //! What calls cost: at peak or off-peak rates, on the tier their prompt
 //! reaches, by kind of token, and the context window a model has.
-use super::overrides::route_cost;
+use super::overrides::{region_of, route_cost};
 use super::quote::{quote, scaled};
 use super::*;
 
@@ -42,10 +42,10 @@ pub(crate) fn cost_at(
 }
 
 /// The prompt sizes from which `model`, used through `source`, is priced on
-/// each higher tier of the international list; None when it has no list price.
+/// each higher tier of its platform's list; None when it has no list price.
 /// A call is in the last tier whose start its prompt reaches.
 pub(crate) fn tier_starts(source: &str, model: &str) -> Option<Vec<u64>> {
-    match quote(&format!("{source}-model:{model}"), Region::International)?.1 {
+    match quote(&format!("{source}-model:{model}"), region_of(source, model))?.1 {
         Quote::Flat(..) => Some(Vec::new()),
         Quote::Listed(listing, _) => {
             Some(listing.price.tiers.iter().map(|tier| tier.from).collect())
@@ -90,7 +90,7 @@ pub(crate) fn context_window(
 }
 
 /// What calls that all fall in `tier` (an index into `tier_starts`, None for
-/// the base rates) cost together on the international list at off-peak
+/// the base rates) cost together on their API's platform's list at off-peak
 /// rates. Within one tier the price is linear, so the sum of the calls'
 /// tokens costs what the calls cost one by one.
 pub(crate) fn cost_in_tier(
@@ -99,7 +99,7 @@ pub(crate) fn cost_in_tier(
     tokens: &PriceTokens,
     tier: Option<usize>,
 ) -> Option<ModelCost> {
-    match quote(&format!("{source}-model:{model}"), Region::International)?.1 {
+    match quote(&format!("{source}-model:{model}"), region_of(source, model))?.1 {
         Quote::Flat(currency, rates) => Some(route_cost(&currency, rates, tokens)),
         Quote::Listed(listing, times) => {
             let amount = listing.price.rates(tier).amount(KindTokens::from(tokens))?;

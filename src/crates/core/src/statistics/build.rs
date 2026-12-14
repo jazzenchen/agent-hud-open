@@ -168,7 +168,7 @@ pub(super) fn build(
             .entry(&bucket.source)
             .or_insert_with(|| vec![0; periods.len()])[column] += count;
     }
-    let spending = spending(query, data);
+    let spending = spending(query, data, &ctx.regions);
     let main_models = model_rows(&models, data);
     let providers = ranked(vendors.iter())
         .into_iter()
