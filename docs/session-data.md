@@ -140,10 +140,7 @@ its own: it is listed where its parent is, whatever its own age.
   leaves out those active since, which the reader has from the lists of the last
   days. `unlisted` names the sessions in those lists that this one leaves out:
   the ones active since `held`, how far back the reader's go (`before`, unless
-  given). `search` finds them too, of any age (`state: "unlisted"`). `shelves`
-  names the sessions' folders that only hold projects, such as `~/Development`:
-  in no Git repository, with another session's folder below that is in one. A
-  list by folder shows what lies in such a folder beside it, not under it.
+  given). `search` finds them too, of any age (`state: "unlisted"`).
 - `session_entry {source, id}` gives one session of any age and any state: its
   row as `sessions` has it, `state`, `archivedAt`, `text`, `holder` (`nobody`;
   `open` and by which surface; `ask`, where only a lock says; `cannotTell`),
