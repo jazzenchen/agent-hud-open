@@ -3286,6 +3286,29 @@ fn an_answer_whose_turn_ended_while_the_next_runs_still_flies_back() {
     assert!(!world.messaging.waiting(), "settled");
 }
 
+/// OpenCode 2 names its session in each MCP call without the prefix the
+/// snapshot puts before it.
+#[test]
+fn an_opencode_session_sends_under_its_own_id_and_is_answered() {
+    let mut world = World::on();
+    let (session, own) = ("opencode:ses_a1b2", "ses_a1b2");
+    world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
+        {"id":session,"source":"opencode","title":"Port","cwd":"/p","state":"running","parentId":null,"updatedAt":"2026-10-22T01:00:00Z","liveFacts":{}}
+    ));
+    let asked = world.send(("opencode", own), CODEX, "Which parser do we keep?");
+    assert_eq!(asked["state"], "queued", "{asked}");
+    let sent = world.call(Some(("opencode", own)), "list_sent_messages", json!({}));
+    assert_eq!(sent["messages"][0]["id"], asked["id"], "{sent}");
+    let answer = world.call(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"text":"The new one.","reply_to":asked["id"]}),
+    );
+    assert_eq!(answer["state"], "queued", "{answer}");
+    let reason = answer["reason"].as_str().unwrap();
+    assert!(reason.contains("This OpenCode session"), "{answer}");
+}
+
 /// The row list_sessions gives for a session.
 fn listed(world: &mut World, id: &str) -> Value {
     let list = world.call(Some(("claude", CLAUDE)), "list_sessions", json!({}));

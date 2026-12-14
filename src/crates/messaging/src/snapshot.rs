@@ -61,6 +61,7 @@ pub(crate) fn same_session(a: &str, b: &str) -> bool {
             "qoder-cn:",
             "qoder-work:",
             "kimi:",
+            "opencode:",
         ]
         .into_iter()
         .find_map(|prefix| id.strip_prefix(prefix))
