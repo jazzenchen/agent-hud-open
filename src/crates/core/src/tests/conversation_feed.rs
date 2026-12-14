@@ -213,6 +213,43 @@ fn a_message_steered_into_a_claude_turn_is_the_users_words_in_it_once() {
 }
 
 #[test]
+fn the_pictures_pasted_with_a_claude_prompt_are_kept_in_its_turn() {
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path().join(".claude/projects/p");
+    std::fs::create_dir_all(&root).unwrap();
+    let t = Utc::now().timestamp_millis() - 600_000;
+    let kept = "[Image: source: /tmp/s/images/1.png]";
+    let mut companion = prompt(t, "prompt-1", "");
+    companion["uuid"] = json!("c1");
+    companion["isMeta"] = json!(true);
+    companion["turnCompanion"] = json!(true);
+    companion["message"]["content"] = json!([{"type":"text","text":kept}]);
+    write(
+        &root.join(format!("{ID}.jsonl")),
+        &[prompt(t, "prompt-1", "What is this?"), companion],
+        false,
+    );
+    let store = Arc::new(Store::default());
+    let mut core = fixture(home.path());
+    core.set_conversation_sink(Some(store.clone()));
+    core.request("snapshot", json!({})).unwrap();
+    let facts = store.take();
+    let turn = Some("prompt-1".to_owned());
+    assert_eq!(
+        texts(&facts),
+        vec![(Role::User, Kind::Text, kept.into(), turn)]
+    );
+    let prompts: Vec<_> = facts
+        .iter()
+        .filter_map(|fact| match fact {
+            Fact::TurnStarted { prompt, .. } => prompt.as_deref(),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(prompts, ["What is this?"]);
+}
+
+#[test]
 fn a_store_that_never_saw_a_log_gets_its_last_turns() {
     let home = tempfile::tempdir().unwrap();
     let root = home.path().join(".claude/projects/p");

@@ -57,6 +57,22 @@ pub fn claude_prompt(value: &Value) -> bool {
             .is_some_and(|s| s.starts_with("<command-name>") || s.starts_with("<local-command-"))
 }
 
+/// Whether a line only says where the pictures the user pasted with the prompt
+/// before it are kept: Claude Code writes it for the model, a block
+/// `[Image: source: <path>]` each (`turnCompanion`, seen since 2.1.295).
+pub fn pasted_pictures(value: &Value) -> bool {
+    value["turnCompanion"] == true
+        && value["isMeta"] == true
+        && value["message"]["content"].as_array().is_some_and(|parts| {
+            !parts.is_empty()
+                && parts.iter().all(|part| {
+                    part["text"]
+                        .as_str()
+                        .is_some_and(|text| items::picture(text).is_some())
+                })
+        })
+}
+
 /// The words Agent HUD's rewake hook handed a session, from the notification
 /// its client wrote for them. Qoder CLI 1.1.86 writes an `isMeta` user line
 /// of `origin.kind` `task-notification` whose system reminder reads `Stop
@@ -113,13 +129,13 @@ pub static TURNS: Turns = Turns {
 pub fn message_items(value: &Value, offset: u64) -> Option<Vec<LineItem>> {
     let item = value.get("message").filter(|item| item.is_object())?;
     let prompt = claude_prompt(value) && !interrupted(value);
-    let mut items = items::message(value, item, offset, prompt);
+    let mut rows = items::message(value, item, offset, prompt);
     // The desktop app puts its own notes to the model before what the user
     // typed, each a block of its own (`<system-reminder>` on linked sessions,
     // say). They are not the user's words, and left in they would be taken
     // for the prompt in place of the words that follow.
-    if prompt && items.iter().filter(|row| row.is_prompt).count() > 1 {
-        items.retain(|row| !row.is_prompt || !row.text.as_deref().is_some_and(reminder));
+    if prompt && rows.iter().filter(|row| row.is_prompt).count() > 1 {
+        rows.retain(|row| !row.is_prompt || !row.text.as_deref().is_some_and(reminder));
     }
     // A message another session or Agent HUD handed over shows as its words.
     let body = if value["origin"]["kind"] == "peer" {
@@ -128,14 +144,19 @@ pub fn message_items(value: &Value, offset: u64) -> Option<Vec<LineItem>> {
         rewake_words(value)
     };
     if let (true, Some(body)) = (prompt, body) {
-        for row in &mut items {
+        for row in &mut rows {
             if row.is_prompt {
                 row.text = Some(body.to_owned());
             }
         }
     }
-    items.extend(narrations(value, item, offset));
-    Some(items)
+    if pasted_pictures(value) {
+        for row in &mut rows {
+            row.origin = Some(items::PASTED.into());
+        }
+    }
+    rows.extend(narrations(value, item, offset));
+    Some(rows)
 }
 
 /// Whether a block is nothing but notes from the client to the model: one

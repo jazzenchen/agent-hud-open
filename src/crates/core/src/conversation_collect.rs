@@ -247,7 +247,10 @@ pub(crate) fn item(
     let (role, kind, text) = match (&line.role, &line.kind) {
         // Only the user's own words: not the context or notes a client
         // writes as user lines.
-        (LineRole::User, LineKind::Text) if line.is_prompt => {
+        // And where the pictures they pasted are kept.
+        (LineRole::User, LineKind::Text)
+            if line.is_prompt || line.origin.as_deref() == Some(items::PASTED) =>
+        {
             (Role::User, Kind::Text, line.text.clone()?)
         }
         (LineRole::Assistant, LineKind::Text) => (Role::Assistant, Kind::Text, line.text.clone()?),
