@@ -91,7 +91,8 @@ export function Placed({
   const control = <Control node={node} scope={scope} parent={parent} />;
   const placed = placing(
     node.width,
-    parent === "row" && SHARING.includes(String(node.type)),
+    parent,
+    SHARING.includes(String(node.type)),
   );
   const spans = spanning(node, parent);
   const place = placed || spans ? { ...placed, ...spans } : null;
@@ -159,7 +160,7 @@ function Slot({
       data-hud-section={section}
       style={{
         minWidth: 0,
-        ...placing(node.width, parent === "row"),
+        ...placing(node.width, parent, true),
         // A card fills the height its row gives it, and in a column takes
         // the room the others leave; the section fills the card.
         ...(drawing.separated
