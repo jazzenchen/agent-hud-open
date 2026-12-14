@@ -90,9 +90,16 @@ fn abbreviate(path: &Path) -> String {
 /// far its agent has gone since and whatever other folders are listed. One
 /// started in a Git worktree is listed with the repository, and so is one
 /// whose folder is gone, as a worktree's is once its work is done.
+///
+/// Logs in Claude Code's form, Qoder's among them, tell where the agent is at
+/// each line, so `cwd` is the last of those; where they are kept tells the
+/// start. Every other agent names one folder for
+/// the session itself, and that is its `cwd`.
 pub fn listed_folder(source: &str, cwd: Option<&str>, log: &Path) -> Option<String> {
     let cwd = cwd.filter(|cwd| !cwd.is_empty())?;
-    let started = (source == "claude").then(|| started_in(cwd, log)).flatten();
+    let started = agent_hud_agents::transcript::claude_lines(source)
+        .then(|| started_in(cwd, log))
+        .flatten();
     let started = started.unwrap_or(cwd);
     static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
@@ -243,6 +250,7 @@ mod tests {
         let api = repo.join("api");
         assert_eq!(listed("claude", &api.join("src"), &repo), plain(&repo));
         assert_eq!(listed("claude", &api.join("src"), &api), plain(&api));
+        assert_eq!(listed("qoder", &api.join("src"), &repo), plain(&repo));
         assert_eq!(listed("codex", &api, &repo), plain(&api));
         assert_eq!(
             listed("codex", &root.join("dev"), &repo),
