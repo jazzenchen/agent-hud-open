@@ -368,3 +368,29 @@ fn an_ended_coding_plan_sign_in_is_signed_out() {
         assert_eq!(read(&host).err().unwrap().kind(), "signedOut");
     }
 }
+
+#[test]
+fn a_coding_plan_that_cannot_be_read_falls_back_to_the_start_plan() {
+    let start_plan = json!({"success": true, "data": {
+        "plans": [{"name": "ZCode Pro", "status": "active"}],
+        "balances": [],
+    }});
+    for quota in [
+        Err(HttpFailure::Unreachable),
+        Err(HttpFailure::Status(429)),
+        Err(HttpFailure::Status(503)),
+        // An answer that says there is no plan, in words this reader does not know.
+        Ok(
+            json!({"code": 500, "success": false, "msg": "This account is not entitled to a coding plan"}),
+        ),
+    ] {
+        let host = linked_login(quota).answer_for(
+            BALANCE,
+            "Bearer v2-fixture-token",
+            Ok(start_plan.clone()),
+        );
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.account.unwrap()["plan"], "ZCode Pro");
+        assert!(reading.quotas.is_empty());
+    }
+}

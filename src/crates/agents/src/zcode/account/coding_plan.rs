@@ -81,7 +81,9 @@ fn signed_out() -> Unread {
 }
 
 /// The plans' windows and accounts; None when ZCode holds no plan's sign-in,
-/// or the account has no such plan.
+/// or no plan of the account could be read. Only a refused sign-in is an
+/// error: a plan that could not be read another way is left out, and the
+/// start plan's balance is read in its place (`super::read`).
 pub(super) fn read(
     host: &dyn Host,
     creds: &Value,
@@ -93,28 +95,31 @@ pub(super) fn read(
     let mut reading = Reading::empty("zcode");
     for plan in plans(creds, opener, uid) {
         let bearer = format!("Bearer {}", plan.token);
-        let body = host
-            .http_json(&HttpRequest {
-                url: plan.quota,
-                secrets: &[("Authorization", &bearer)],
-                headers: &[],
-                body: None,
-                timeout: Duration::from_secs(15),
-            })
-            .map_err(|failure| match failure {
-                HttpFailure::Status(401 | 403) => signed_out(),
-                other => other.unread(),
-            })?;
-        // The service refuses an ended sign-in in its answer, with HTTP 200.
+        let asked = host.http_json(&HttpRequest {
+            url: plan.quota,
+            secrets: &[("Authorization", &bearer)],
+            headers: &[],
+            body: None,
+            timeout: Duration::from_secs(15),
+        });
+        // The service refuses an ended sign-in with the status or, with HTTP
+        // 200, in its answer. That alone is the sign-in's end.
+        if matches!(asked, Err(HttpFailure::Status(401 | 403))) {
+            return Err(signed_out());
+        }
+        // No answer, the service busy or down, an answer that is no plan's,
+        // or one that names no plan this reader knows: none of these is the
+        // sign-in's doing. The start plan's balance stands in for the plan.
+        let Ok(body) = asked else {
+            continue;
+        };
         if matches!(body["code"].as_i64(), Some(401 | 403)) {
             return Err(signed_out());
         }
         let id = account_id("zcode", &[&plan.identity]);
-        // No such plan on this account: a start plan may still be read below.
-        let Some(parsed) = coding_plans::signed_in_plan(&body, plan.quota, &id) else {
+        let Some(Ok((quotas, level))) = coding_plans::signed_in_plan(&body, plan.quota, &id) else {
             continue;
         };
-        let (quotas, level) = parsed?;
         let mut account = json!({
             "id": id,
             "provider": "zcode",
