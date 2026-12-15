@@ -23,7 +23,11 @@ export function dragSurfaceGeometry(
   if (config.mode === "simple" && config.notchDocked) {
     // A Notch out of the notch, flush with its edge: its outline runs past
     // the edge, so only its other side's corners show, as the notch's do.
-    const r = notchTabRadius(config.edge, strip);
+    const r = notchTabRadius(
+      config.edge,
+      strip,
+      config.hudSurface?.cornerRadius,
+    );
     const panel = { ...strip };
     if (config.edge === "top") {
       panel.y -= r;

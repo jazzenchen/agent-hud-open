@@ -2,7 +2,12 @@ import { useState, type CSSProperties } from "react";
 import type { Approval, IslandEvent, Snapshot } from "@agent-hud/protocol";
 import { compactAlertDockWidth } from "../alerts/CompactAlertView";
 import { dockEnds, endAnchor, type EndSide } from "../ends/end-geometry";
-import { horizontal, type HUDRect, type StripMetrics } from "../geometry";
+import {
+  horizontal,
+  panelCornerRadius,
+  type HUDRect,
+  type StripMetrics,
+} from "../geometry";
 import { cardRect, dragSurfaceGeometry, parkedRect } from "../placement";
 import {
   HUD_METRICS,
@@ -258,7 +263,7 @@ export function useHUDLayout({
   const notchTarget = cardVisible ? frame : collapsedCanvas;
   const notchRadius = cardVisible
     ? open
-      ? 26
+      ? panelCornerRadius(config)
       : Math.max(metrics.radius, 14)
     : metrics.radius;
   const notchGeometry = useNotchGeometry(

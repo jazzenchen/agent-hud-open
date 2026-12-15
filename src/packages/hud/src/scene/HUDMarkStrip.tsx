@@ -110,7 +110,9 @@ export function HUDMarkStrip({
   const dock = useRef<HTMLDivElement>(null);
   const folded = rest?.folded ?? false;
   const foldedLogos = folded && rest?.style === "logos";
-  const place = `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`;
+  // A Notch out of the notch rounds only its side away from the edge.
+  const corner = hudSurface?.cornerRadius;
+  const place = `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${metrics.radius} ${corner} ${vendors.length}`;
   // Where the dock's glass lay when it was last out and still, for it to
   // grow back there as the dock unfolds.
   const unfolded = useRef<{ place: string; shape: GlassShape } | null>(null);
@@ -155,7 +157,11 @@ export function HUDMarkStrip({
         return flushGlassShape(box, rest.edge, rest.logos.radius);
       // A Notch out of the notch is flush with its edge, as the notch is.
       if (config.notchDocked)
-        return flushGlassShape(box, edge, notchTabRadius(edge, metrics));
+        return flushGlassShape(
+          box,
+          edge,
+          notchTabRadius(edge, metrics, corner),
+        );
       return {
         x: box.left,
         y: box.top,
@@ -179,6 +185,18 @@ export function HUDMarkStrip({
   );
   const dockAlpha = lay && !(glassed || dragVisual || inPanel) ? 1 : 1 - see;
   const fill = customSurfaceFill(hudSurface, dockAlpha) ?? baseFill;
+  // New corners (the look's cornerRadius, or a new Size) ease in, beside
+  // whatever the dock's rest moves.
+  const restStyle = restingDockStyle(rest);
+  const dockTransition =
+    [
+      restStyle.transition,
+      restStyle.transition?.includes("border-radius")
+        ? undefined
+        : restTransition(["border-radius"], reduceMotion),
+    ]
+      .filter(Boolean)
+      .join(", ") || undefined;
 
   return (
     <HUDGroundProvider look={{ solidTransparency: inPanel ? panelSee : see }}>
@@ -242,8 +260,11 @@ export function HUDMarkStrip({
                   border: 0,
                   boxShadow: inPanel ? "none" : `inset 0 0 0 1px ${outline}`,
                   backdropFilter: undefined,
-                  ...(config.notchDocked ? notchTabStyle(edge, metrics) : {}),
-                  ...restingDockStyle(rest),
+                  ...(config.notchDocked
+                    ? notchTabStyle(edge, metrics, corner)
+                    : {}),
+                  ...restStyle,
+                  transition: dockTransition,
                 }
               : {
                   width: strip.width,

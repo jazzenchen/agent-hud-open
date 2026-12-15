@@ -1984,5 +1984,6 @@
   "Other colour": "다른 색상",
   "Background image": "배경 이미지",
   "This screen has its own HUD settings": "이 화면에 고유한 HUD 설정이 있음",
-  "Transparency": "투명도"
+  "Transparency": "투명도",
+  "Corner radius": "모서리 둥글기"
 }

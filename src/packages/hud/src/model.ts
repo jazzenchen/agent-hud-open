@@ -103,9 +103,10 @@ export interface HUDConfig {
   /** How much shows through standalone windows (Statistics), 0 to 1. */
   windowTransparency: number;
   /** The resting HUD's look (the Floating dock, and a notch dragged out):
-   * style, colour, glass, transparency. */
+   * style, colour, glass, transparency, corners. */
   hudSurface: HUDSurface;
-  /** The hover panel's look: style, colour, glass, transparency, image. */
+  /** The hover panel's look: style, colour, glass, transparency, corners,
+   * image. */
   panelSurface: PanelSurface;
   /** Glass behind the windows (Statistics, Settings) where the system has
    * it; the HUD and the panel each have their own (`surface.glass`). */

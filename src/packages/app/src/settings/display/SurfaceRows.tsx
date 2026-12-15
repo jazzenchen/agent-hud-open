@@ -1,6 +1,6 @@
 /* A surface's own look, the resting HUD's or the panel's, as one set of
  * rows: its colours (the system's, light, dark or a colour of its own),
- * glass and transparency; and the panel's background image. Each screen's
+ * glass, transparency and corners; and the panel's background image. Each screen's
  * look starts from All screens'; what a screen sets is its own. */
 import type {
   PanelSurface,
@@ -33,6 +33,7 @@ type Patch = {
 export function SurfaceRows({
   surface,
   transparency,
+  corner,
   change,
   t,
   image = false,
@@ -41,6 +42,8 @@ export function SurfaceRows({
   surface: PanelSurface;
   /** The transparency it draws with. */
   transparency: number;
+  /** The corners it draws with, in points, and the slider's far end. */
+  corner: { value: number; max: number };
   change: (patch: Patch) => void;
   t: DisplayProps["t"];
   /** The panel can lay an image behind it; the HUD cannot. */
@@ -153,6 +156,15 @@ export function SurfaceRows({
           change={(value) => change({ transparency: value })}
         />
       )}
+      <Slide
+        title={t("Corner radius")}
+        value={corner.value}
+        min={0}
+        max={corner.max}
+        step={1}
+        format={(value) => `${Math.round(value)} pt`}
+        change={(value) => change({ cornerRadius: value })}
+      />
       {image && surface.backgroundImage && (
         <Row title={t("Background image")} subtitle={surface.backgroundImage}>
           <SmallButton

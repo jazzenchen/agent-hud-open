@@ -212,6 +212,7 @@ export function dockedShoulders(
 export function notchTabStyle(
   edge: HUDEdge,
   size: { width: number; height: number },
+  corner?: number,
 ): CSSProperties {
   return {
     width: size.width,
@@ -220,16 +221,21 @@ export function notchTabStyle(
     marginRight: 0,
     marginBottom: 0,
     marginLeft: 0,
-    borderRadius: innerCorners(edge, notchTabRadius(edge, size)),
+    borderRadius: innerCorners(edge, notchTabRadius(edge, size, corner)),
   };
 }
 
 /** The corners of a Notch out of the notch on its side away from the edge:
- * the notch's own, at most half its thickness. */
+ * the HUD look's own (`hudSurface.cornerRadius`), else the notch's, at most
+ * half its thickness. */
 export function notchTabRadius(
   edge: HUDEdge,
   size: { width: number; height: number },
+  corner?: number,
 ): number {
   const across = edge === "top" || edge === "bottom";
-  return Math.min(10, (across ? size.height : size.width) / 2);
+  return Math.max(
+    0,
+    Math.min(corner ?? 10, (across ? size.height : size.width) / 2),
+  );
 }

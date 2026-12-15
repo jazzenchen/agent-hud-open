@@ -2026,5 +2026,6 @@
   "Other colour": "Başka renk",
   "Background image": "Arka plan görseli",
   "This screen has its own HUD settings": "Bu ekranın kendi HUD ayarları var",
-  "Transparency": "Saydamlık"
+  "Transparency": "Saydamlık",
+  "Corner radius": "Köşe yarıçapı"
 }

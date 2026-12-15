@@ -2026,5 +2026,6 @@
   "Other colour": "Andere Farbe",
   "Background image": "Hintergrundbild",
   "This screen has its own HUD settings": "Dieser Bildschirm hat eigene HUD-Einstellungen",
-  "Transparency": "Transparenz"
+  "Transparency": "Transparenz",
+  "Corner radius": "Eckenradius"
 }

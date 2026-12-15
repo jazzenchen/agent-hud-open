@@ -66,6 +66,7 @@ const surfaceFields = {
   backgroundColor: z.string().nullable().optional(),
   glass: surfaceGlass.nullable().optional(),
   transparency: z.number().min(0).max(1).nullable().optional(),
+  cornerRadius: z.number().min(0).max(60).nullable().optional(),
 };
 const hudSurface = z.object(surfaceFields).strict();
 const panelSurface = z
@@ -201,7 +202,7 @@ export const proposal = z
       .nullable()
       .optional()
       .describe(
-        'The panel\'s look: appearance (dark, light, system, or custom with backgroundColor), glass (off, system, regular, clear), transparency, and a background image. A screen takes "all"\'s field by field; null on a screen\'s field follows "all" again, panelSurface: null on a screen follows it whole.',
+        'The panel\'s look: appearance (dark, light, system, or custom with backgroundColor), glass (off, system, regular, clear), transparency, cornerRadius (points, 26 by default), and a background image. A screen takes "all"\'s field by field; null on a screen\'s field follows "all" again, panelSurface: null on a screen follows it whole.',
       ),
     sessions: z
       .object({

@@ -14,6 +14,7 @@ import {
   usageArcs,
 } from "./usage-meter/arcs";
 import { markWindows } from "./usage-meter/mark-windows";
+import { dockCornerRadius } from "./corners";
 
 /** Whether a HUD on `edge` runs across the screen. */
 export const horizontal = (edge: HUDEdge) =>
@@ -51,6 +52,11 @@ export interface StripMetrics {
 }
 export const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, n));
+export {
+  CORNER_RADIUS_MAX,
+  dockCornerRadius,
+  panelCornerRadius,
+} from "./corners";
 
 export function labelWidth(text: string, size: number): number {
   const context = document.createElement("canvas").getContext("2d")!;
@@ -184,7 +190,7 @@ export function stripMetrics(
     label: Math.max(0, ...labels),
     bar,
     padding,
-    radius: Math.min(Math.round(size * 0.73), Math.min(width, height) / 2),
+    radius: Math.min(dockCornerRadius(config), Math.min(width, height) / 2),
     centers,
   };
 }

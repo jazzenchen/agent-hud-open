@@ -1,10 +1,19 @@
 /* The look of the hover panel and of the resting HUD, each its own: on All
  * screens for every screen, or on one screen for that screen alone. */
+import {
+  CORNER_RADIUS_MAX,
+  dockCornerRadius,
+  panelCornerRadius,
+} from "@agent-hud/hud/geometry";
 import { panelTransparency } from "@agent-hud/hud/hud-ground";
 import { SmallButton } from "../SettingsControls";
 import { Row, Section } from "../SettingsPrimitives";
 import type { DisplayProps } from "./controls";
 import { SurfaceRows } from "./SurfaceRows";
+
+/** The panel slider's far end, unless a look's own (from an agent) is
+ * rounder. */
+const PANEL_CORNER_SLIDER = 40;
 
 export function PanelSurfaceSection({
   config,
@@ -18,6 +27,10 @@ export function PanelSurfaceSection({
       <SurfaceRows
         surface={config.panelSurface ?? {}}
         transparency={panelTransparency(config)}
+        corner={{
+          value: panelCornerRadius(config),
+          max: Math.max(PANEL_CORNER_SLIDER, panelCornerRadius(config)),
+        }}
         change={(patch) => update({ panelSurface: patch })}
         t={t}
         image
@@ -48,6 +61,18 @@ export function HUDSurfaceSection({ config, update, t }: DisplayProps) {
         transparency={
           config.hudSurface?.transparency ?? config.dockTransparency
         }
+        corner={{
+          value: dockCornerRadius(config),
+          // Its far end is the corners its Size gives it, fully round or
+          // near it; a look's own past that (from an agent) widens it.
+          max: Math.min(
+            CORNER_RADIUS_MAX,
+            Math.max(
+              dockCornerRadius({ simpleSize: config.simpleSize }),
+              dockCornerRadius(config),
+            ),
+          ),
+        }}
         change={(patch) => update({ hudSurface: patch })}
         t={t}
       />

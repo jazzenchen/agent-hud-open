@@ -1984,5 +1984,6 @@
   "Other colour": "其他顏色",
   "Background image": "背景圖片",
   "This screen has its own HUD settings": "這個螢幕單獨設定了 HUD",
-  "Transparency": "透明度"
+  "Transparency": "透明度",
+  "Corner radius": "圓角"
 }

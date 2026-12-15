@@ -18,8 +18,8 @@ Agent HUD adds its tools to this client as an MCP server named `agent-hud`. This
 ## What you can change
 
 - **Panel layout (`edit` / `panel`):** what the hover panel shows and in what order.
-- **The panel's look (`panelSurface` or `panel.surface`):** `appearance` (`dark`, `light`, `system` or `custom`, which draws `backgroundColor`), `glass` (`off`, `regular`, `clear` or `system`), `transparency` (`0` solid to `1` clear) and a background image (`backgroundImage`, `backgroundFit`, `backgroundImageOpacity`, `backgroundBlur`).
-- **The resting HUD's style and look (`hud`):** the style fields (`simpleSize`, `simpleGap`, `ringWidth`, `simpleStyle`, `showNumbers`, `separateAgents`, `mergeBubbles`, `glow`) and its look, `hud.surface`: `appearance`, `backgroundColor`, `glass` and `transparency` as for the panel, with no image. The look is the Floating dock's, and a notch's once it is dragged out of the camera notch; at the notch the notch stays black. Screen placement (`mode`, `edge`, `position`) always takes one display key.
+- **The panel's look (`panelSurface` or `panel.surface`):** `appearance` (`dark`, `light`, `system` or `custom`, which draws `backgroundColor`), `glass` (`off`, `regular`, `clear` or `system`), `transparency` (`0` solid to `1` clear), `cornerRadius` (points) and a background image (`backgroundImage`, `backgroundFit`, `backgroundImageOpacity`, `backgroundBlur`).
+- **The resting HUD's style and look (`hud`):** the style fields (`simpleSize`, `simpleGap`, `ringWidth`, `simpleStyle`, `showNumbers`, `separateAgents`, `mergeBubbles`, `glow`) and its look, `hud.surface`: `appearance`, `backgroundColor`, `glass`, `transparency` and `cornerRadius` as for the panel, with no image. The look is the Floating dock's, and a notch's once it is dragged out of the camera notch; at the notch the notch stays black. Screen placement (`mode`, `edge`, `position`) always takes one display key.
 - **Each its own:** a display's panel and resting HUD take their looks separately, so a dark dock can open a light panel. Neither follows `app.appearance`, which is the windows' and the menu bar's.
 - **App settings (`app`):** change these only when the person explicitly asks (`appearance` and `windowTransparency`, the windows' and the menu bar's; `botLogos`, `showMenuBarIcon`, `hover`).
 - **Scope (`screen`):** `"all"` sets every display's panel layout, panel look and HUD style and look at once. A key from `get_hud`'s `screens[].key` sets that display alone, which takes `"all"`'s values field by field for what it does not set: `null` on a field follows `"all"` again, and `from: "shared"` makes the display follow `"all"` whole.
@@ -103,6 +103,7 @@ The same style name can mean the resting HUD or the panel. When the person talks
 - `backgroundColor`: hex colour (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`).
 - `glass`: `"off"` (the default), `"regular"`, `"clear"` or `"system"` (clear glass whose transparency follows System Settings → Appearance → Liquid Glass).
 - `transparency`: 0–1 (0 solid, 1 clear).
+- `cornerRadius`: 0–60 points, the open panel's corners in either mode (26 by default). `hud.surface.cornerRadius` rounds the Floating dock, and a dragged-out notch on its side away from the edge; unset, those follow `simpleSize` (a dragged-out notch: 10). Neither is drawn past fully round, and the notch at the camera keeps its shape.
 - `backgroundImage`: local image path (`png`, `jpg`, `webp`, `gif`, `svg`) or `data:image/...;base64,...` URI, with `backgroundFit` (`cover` / `contain` / `fill`), `backgroundImageOpacity` (0–1) and `backgroundBlur` (0–40).
 - On a display, `null` on a field follows `"all"` again; `panelSurface: null` follows it whole. Changing `panelSurface` alone does not give the display a layout of its own.
 
@@ -114,7 +115,7 @@ The same style name can mean the resting HUD or the panel. When the person talks
 - **Every display or `"all"`:**
   - `mergeBubbles` (`notch` only): true or false.
   - `simple` style fields: `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` (`rings`, `segments`, `bars`, `numbers`) and `showNumbers`.
-  - `surface`: the resting HUD's look, `appearance`, `backgroundColor`, `glass` and `transparency` as for the panel (no image). It is the Floating dock's, and a notch's once dragged out of the camera notch; at the notch the notch stays black. `null` on a field or `surface: null` follows `"all"` again.
+  - `surface`: the resting HUD's look, `appearance`, `backgroundColor`, `glass`, `transparency` and `cornerRadius` as for the panel (no image). It is the Floating dock's, and a notch's once dragged out of the camera notch; at the notch the notch stays black. `null` on a field or `surface: null` follows `"all"` again.
 - **`reset: true`:** restores the default look. Send it alone, with no other style field.
 - **`glow`:** round the notch in `notch`. In `simple`, only round the bar a Simple HUD leaves when it auto-hides (the person turns that on in Settings): there it is always the soft glow, so `style` and the `grid*` fields do not apply.
   - `enabled`: true or false; false leaves the notch and the bar without a glow

@@ -1569,6 +1569,44 @@ fn each_surface_takes_its_style_glass_and_transparency_from_all_field_by_field()
     assert_eq!(shared_again["screens"][1]["hudOwnKeys"], json!([]));
 }
 
+#[test]
+fn each_surface_takes_corners_of_its_own_per_screen_or_from_all() {
+    let (_folder, owner) = owner();
+    draft(
+        &owner,
+        json!({
+            "screen": "all",
+            "panelSurface": {"cornerRadius": 12},
+            "hud": {"surface": {"cornerRadius": 4.4}}
+        }),
+    );
+    owner.save_panel_with("all", |_| Ok(())).unwrap();
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(read["panelSurface"]["effective"]["cornerRadius"], 12);
+    assert_eq!(read["screens"][1]["hud"]["surface"]["cornerRadius"], 4);
+
+    // One screen squares its panel; the HUD keeps "all"'s.
+    draft(
+        &owner,
+        json!({"screen": "side", "panelSurface": {"cornerRadius": 0}}),
+    );
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    let side = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(side["panelSurface"]["effective"]["cornerRadius"], 0);
+    assert_eq!(side["screens"][1]["hud"]["surface"]["cornerRadius"], 4);
+    let main = call(&owner, "get_hud", json!({"screen": "main"})).unwrap();
+    assert_eq!(main["panelSurface"]["effective"]["cornerRadius"], 12);
+
+    let error = refused(
+        &owner,
+        json!({"screen": "all", "hud": {"surface": {"cornerRadius": 80}}}),
+    );
+    assert!(
+        error.contains("cornerRadius is a number of points from 0 to 60"),
+        "{error}"
+    );
+}
+
 fn saved_file(folder: &tempfile::TempDir) -> Value {
     serde_json::from_slice(&std::fs::read(folder.path().join("presentation.json")).unwrap())
         .unwrap()

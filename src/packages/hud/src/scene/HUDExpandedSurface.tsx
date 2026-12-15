@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import type { HUDRect } from "../geometry";
+import { panelCornerRadius, type HUDRect } from "../geometry";
 import { HUD_METRICS } from "../model";
 import {
   closedSurfacePose,
@@ -162,6 +162,8 @@ export function HUDExpandedSurface({
     peek ? (simplePeek ? targetSize.height / 2 : 14) : 22,
     targetSize.height / 2,
   );
+  // The open panel's corners are its look's (panelSurface.cornerRadius).
+  const panelRadius = panelCornerRadius(config);
   const shapeOptions = {
     mode: config.mode,
     detached,
@@ -173,7 +175,7 @@ export function HUDExpandedSurface({
     radius: detached
       ? cardRadius
       : open || config.mode === "simple"
-        ? 26
+        ? panelRadius
         : Math.max(metricsRadius, 14),
   };
   // Every mode's panel tweens to `frame`, in its holder's points.
@@ -186,7 +188,7 @@ export function HUDExpandedSurface({
     name: "panel",
     lay,
     active: cardVisible && !dragging,
-    settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
+    settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height} ${shapeOptions.radius}`,
     dark: !light,
     clear: panelGlass.style === "clear",
     measure: () => glassShape(surface.current, shapeOptions),
@@ -285,13 +287,18 @@ export function HUDExpandedSurface({
               borderRadius: detached
                 ? cardRadius
                 : config.mode === "simple"
-                  ? 26
+                  ? panelRadius
                   : 0,
               background:
                 detached || config.mode === "simple"
                   ? surfaceGround
                   : "transparent",
-              transition: `background-color ${fade}`,
+              // New corners ease in as the notch's path does (useNotchGeometry).
+              transition: `background-color ${fade}${
+                reduceMotion
+                  ? ""
+                  : `, border-radius ${HUD_METRICS.duration}s cubic-bezier(${HUD_METRICS.ease.join(", ")})`
+              }`,
               // The Simple line is the panel growing: no outline of its own.
               border: border ? `${border}px solid ${outline}` : "none",
               boxShadow: config.mode === "notch" ? undefined : shadow,

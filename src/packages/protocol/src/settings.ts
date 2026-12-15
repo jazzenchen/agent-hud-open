@@ -16,6 +16,9 @@ export interface HUDSurface {
   backgroundColor?: string;
   glass?: SurfaceGlass;
   transparency?: number;
+  /** Its corners, in points; unset, the HUD's follow its Size and the
+   * panel's are 26. Never drawn past fully round. */
+  cornerRadius?: number;
 }
 /** The look of the hover panel, which can also lay an image behind it. */
 export interface PanelSurface extends HUDSurface {

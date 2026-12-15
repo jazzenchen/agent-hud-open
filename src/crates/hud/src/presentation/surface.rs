@@ -1,8 +1,8 @@
 //! The look of the resting HUD (`hud.surface`: the Floating dock, and the
 //! notch once it is dragged out) and of the hover panel (`panel.surface` /
 //! `panelSurface`): a style (dark, light, the system's, or a colour of one's
-//! own), glass and transparency, and for the panel a background image. Each
-//! screen inherits field by field from the shared `"all"`.
+//! own), glass, transparency and corners, and for the panel a background
+//! image. Each screen inherits field by field from the shared `"all"`.
 use super::rules::{listed, quoted};
 use super::tree::{is_hex_color, is_image_src, IMAGE_FITS};
 use serde_json::{json, Map, Value};
@@ -18,19 +18,29 @@ pub(super) enum SurfaceKind {
 pub(super) const APPEARANCES: &[&str] = &["dark", "light", "system", "custom"];
 /// `system` is clear glass whose transparency follows System Settings'.
 pub(super) const GLASSES: &[&str] = &["off", "system", "regular", "clear"];
+/// The most a look may round its corners, in points (corners.ts
+/// `CORNER_RADIUS_MAX`). Each surface draws at most fully round.
+pub(super) const CORNER_RADIUS_MAX: f64 = 60.0;
 
 const PANEL_KEYS: &[&str] = &[
     "appearance",
     "backgroundColor",
     "glass",
     "transparency",
+    "cornerRadius",
     "backgroundImage",
     "backgroundFit",
     "backgroundImageOpacity",
     "backgroundBlur",
 ];
 
-const HUD_KEYS: &[&str] = &["appearance", "backgroundColor", "glass", "transparency"];
+const HUD_KEYS: &[&str] = &[
+    "appearance",
+    "backgroundColor",
+    "glass",
+    "transparency",
+    "cornerRadius",
+];
 
 pub(super) fn keys_of(kind: SurfaceKind) -> &'static [&'static str] {
     match kind {
@@ -136,6 +146,14 @@ pub(super) fn normalize(kind: SurfaceKind, value: &Value, keep_nulls: bool) -> M
                     out.insert(k.clone(), json!(n.round() as u64));
                 }
             }
+            "cornerRadius" => {
+                if let Some(n) = v
+                    .as_f64()
+                    .filter(|n| n.is_finite() && (0.0..=CORNER_RADIUS_MAX).contains(n))
+                {
+                    out.insert(k.clone(), json!(n.round() as u64));
+                }
+            }
             _ => {}
         }
     }
@@ -220,6 +238,15 @@ pub(super) fn misreadings(kind: SurfaceKind, path: &str, value: &Value) -> Vec<S
                     .is_some_and(|n| n.is_finite() && (0.0..=40.0).contains(&n)) =>
             {
                 found.push(format!("{field_path} is a number from 0 to 40."));
+            }
+            "cornerRadius"
+                if !v
+                    .as_f64()
+                    .is_some_and(|n| n.is_finite() && (0.0..=CORNER_RADIUS_MAX).contains(&n)) =>
+            {
+                found.push(format!(
+                    "{field_path} is a number of points from 0 to {CORNER_RADIUS_MAX}."
+                ));
             }
             _ => {}
         }
@@ -327,6 +354,7 @@ pub(super) fn panel_surface_catalog() -> Value {
         "backgroundColor": "hex colour (#rgb, #rgba, #rrggbb or #rrggbbaa) the panel takes with appearance \"custom\"; given alone it sets appearance to \"custom\"",
         "glass": "\"off\" (the default), \"regular\", \"clear\" or \"system\" (clear glass whose transparency follows System Settings)",
         "transparency": "0 (solid) to 1 (fully clear): how much of the desktop or the glass shows through the panel",
+        "cornerRadius": "0 to 60 points: the open panel's corners, in either mode (26 by default); never drawn past fully round",
         "backgroundImage": "optional local image path (png, jpg, webp, gif, svg) or data:image/... URI behind the panel",
         "backgroundFit": "cover (default), contain or fill",
         "backgroundImageOpacity": "0 to 1 (0.45 by default): strength of the background image",
@@ -339,7 +367,8 @@ pub(super) fn hud_surface_catalog() -> Value {
         "appearance": "\"dark\", \"light\", \"system\" (the default: follows macOS) or \"custom\" (draws backgroundColor); the Floating dock and a notch dragged out of the hardware notch, which itself stays black",
         "backgroundColor": "hex colour (#rgb, #rgba, #rrggbb or #rrggbbaa) the HUD takes with appearance \"custom\"; given alone it sets appearance to \"custom\"",
         "glass": "\"off\" (the default), \"regular\", \"clear\" or \"system\" (clear glass whose transparency follows System Settings)",
-        "transparency": "0 (solid) to 1 (fully clear): how much of the desktop or the glass shows through the HUD"
+        "transparency": "0 (solid) to 1 (fully clear): how much of the desktop or the glass shows through the HUD",
+        "cornerRadius": "0 to 60 points: the Floating dock's corners, and a dragged-out notch's on its side away from the edge; by default they follow simpleSize (a notch dragged out: 10). Never drawn past fully round; the notch at the camera keeps its shape"
     })
 }
 

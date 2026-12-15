@@ -93,7 +93,11 @@ export const DockGlow = memo(function DockGlow({
         box={dock}
         edge={edge}
         attached={tab}
-        radius={tab ? notchTabRadius(edge, dock) : metrics.radius}
+        radius={
+          tab
+            ? notchTabRadius(edge, dock, config.hudSurface?.cornerRadius)
+            : metrics.radius
+        }
         flare={tab && !onGlass ? DOCKED_FLARE : undefined}
         opacity={showing && !folded ? 1 : 0}
         transition={fade}

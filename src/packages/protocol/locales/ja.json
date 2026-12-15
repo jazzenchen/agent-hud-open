@@ -1984,5 +1984,6 @@
   "Other colour": "その他の色",
   "Background image": "背景イメージ",
   "This screen has its own HUD settings": "この画面には独自の HUD 設定があります",
-  "Transparency": "透明度"
+  "Transparency": "透明度",
+  "Corner radius": "角の丸み"
 }
