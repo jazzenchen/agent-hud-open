@@ -2,6 +2,46 @@
 import type { CustomPrice } from "./prices-relays.ts";
 
 export type ApprovalWaitMinutes = 1 | 3 | 5 | 10 | 30 | 60;
+export type SurfaceAppearance = "inherit" | "dark" | "light";
+export type SurfaceClearGlass = "inherit" | boolean;
+export type SurfaceFit = "cover" | "contain" | "fill";
+/** Visual surface of the expanded hover panel (inherits from `"all"` to screens). */
+export interface PanelSurface {
+  appearance?: SurfaceAppearance;
+  transparency?: number;
+  clearGlass?: SurfaceClearGlass;
+  backgroundColor?: string;
+  cardColor?: string;
+  backgroundImage?: string;
+  backgroundFit?: SurfaceFit;
+  backgroundImageOpacity?: number;
+  backgroundBlur?: number;
+}
+/** Visual surface of the resting Simple (Floating) HUD dock (inherits from `"all"` to screens). */
+export interface HUDSurface {
+  appearance?: SurfaceAppearance;
+  transparency?: number;
+  clearGlass?: SurfaceClearGlass;
+  backgroundColor?: string;
+  borderColor?: string;
+  backgroundImage?: string;
+  backgroundFit?: SurfaceFit;
+  backgroundImageOpacity?: number;
+  backgroundBlur?: number;
+}
+/** Persistent macOS Desktop Widget saved from a HUD panel. */
+export interface DesktopWidget {
+  id: string;
+  name: string;
+  layout: PanelLayout;
+  panelSurface?: PanelSurface;
+  x?: number;
+  y?: number;
+  width: number;
+  layer: "desktop" | "floating";
+  sourceScreen?: string;
+  createdAt?: number;
+}
 export interface PanelBlockLayout {
   /**
    * `rings` are concentric (年轮) and `segments` split one ring (分段环), one
@@ -45,6 +85,13 @@ export interface PanelLayout {
     spacing?: "compact" | "regular" | "roomy";
     separators?: boolean;
     width?: number;
+    backgroundColor?: string;
+    backgroundOpacity?: number;
+    backgroundImage?: string;
+    backgroundFit?: "cover" | "contain" | "fill";
+    backgroundImageOpacity?: number;
+    backgroundBlur?: number;
+    cardColor?: string;
   };
   sessions?: {
     limit?: number;
@@ -60,6 +107,9 @@ export interface PanelLayout {
     hiddenModels?: string[];
     /** Preferred model order; newly observed models follow in their natural order. */
     modelOrder?: string[];
+    title?: string;
+    header?: boolean;
+    unit?: string;
   };
   quotaHistory?: PanelFilterLayout & { period?: "day" | "week" | "month" };
   planValue?: PanelFilterLayout;

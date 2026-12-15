@@ -100,7 +100,11 @@ export function Placed({
     return (
       <div
         className="hud-card"
-        style={{ minWidth: 0, ...place, ...card(drawing.colors) }}
+        style={{
+          minWidth: 0,
+          ...place,
+          ...card(drawing.colors, drawing.cardColor),
+        }}
       >
         {control}
       </div>
@@ -165,7 +169,7 @@ function Slot({
         // the room the others leave; the section fills the card.
         ...(drawing.separated
           ? {
-              ...card(drawing.colors),
+              ...card(drawing.colors, drawing.cardColor),
               display: "grid",
               ...(parent === "column" ? { flexGrow: 1 } : {}),
             }

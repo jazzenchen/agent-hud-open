@@ -96,6 +96,8 @@ fn scope(params: &Value, s: &State) -> Result<String, String> {
         Some(Value::String(key)) => {
             let kept = s.saved.layouts.contains_key(key)
                 || s.layouts.contains_key(key)
+                || s.saved.panel_surfaces.contains_key(key)
+                || s.panel_surfaces.contains_key(key)
                 || s.styles.contains_key(key);
             if attached(s, key).is_some() || kept {
                 Ok(key.clone())
@@ -126,7 +128,15 @@ pub(super) fn call(
     let mut guard = owner.state.lock().unwrap_or_else(PoisonError::into_inner);
     let mut transaction = guard.clone();
     let s = &mut transaction;
-    let changes = |s: &State| (s.layouts.clone(), s.styles.clone(), s.app.clone());
+    let changes = |s: &State| {
+        (
+            s.layouts.clone(),
+            s.panel_surfaces.clone(),
+            s.styles.clone(),
+            s.preset_names.clone(),
+            s.app.clone(),
+        )
+    };
     let before = changes(s);
     let prefix = if name == "get_hud" {
         ""
@@ -138,7 +148,14 @@ pub(super) fn call(
             .iter()
             .copied()
             .chain(TREE_KEYS.iter().copied())
-            .chain(["app", "from", "revision", "screen"])
+            .chain([
+                "panelSurface",
+                "app",
+                "from",
+                "presetName",
+                "revision",
+                "screen",
+            ])
             .collect();
         if let Some(fields) = params.as_object() {
             let unknown: Vec<&String> = fields
@@ -172,7 +189,9 @@ pub(super) fn call(
         "draft_hud" => draft(s, &id, &params, snapshot, catalog),
         "discard_hud_draft" => {
             s.layouts.remove(&id);
+            s.panel_surfaces.remove(&id);
             s.styles.remove(&id);
+            s.preset_names.remove(&id);
             if id == "all" {
                 s.holds.clear();
             } else {

@@ -109,6 +109,15 @@ pub(super) fn readable(path: &str, scope: &Scope) -> Result<(), String> {
         }
         return Err(format!("{{{path}}}: now has only the field \"time\"."));
     }
+    if name == "tokens" {
+        if TOKENS_FIELDS.iter().any(|(n, _)| *n == field) {
+            return Ok(());
+        }
+        return Err(format!(
+            "{{{path}}}: tokens has no field \"{field}\". Its fields: {}.",
+            quoted(&field_names(TOKENS_FIELDS))
+        ));
+    }
     if name == "state" {
         if scope.states.iter().any(|(n, _)| n == field) {
             return Ok(());
@@ -117,7 +126,7 @@ pub(super) fn readable(path: &str, scope: &Scope) -> Result<(), String> {
     }
     let Some(c) = item(name) else {
         let mut readable: Vec<&str> = scope.items.clone();
-        readable.extend(["now", "state"]);
+        readable.extend(["now", "tokens", "state"]);
         return Err(format!(
             "{{{path}}}: \"{name}\" is nothing a control reads. Here it can read: {}.",
             quoted(&readable)

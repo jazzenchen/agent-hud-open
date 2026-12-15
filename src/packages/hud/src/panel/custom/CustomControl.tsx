@@ -7,7 +7,7 @@ import type { PanelNode, Snapshot } from "@agent-hud/protocol";
 import { useFormat } from "@agent-hud/ui/format-context";
 import { useGround } from "../../ground";
 import { palette, type Logo } from "../theme";
-import { collections } from "./custom-collections";
+import { collections, tokenGlobals } from "./custom-collections";
 import { initialState, readsTime, type Scope } from "./custom-data";
 import { Placed } from "./Control";
 import { DrawingContext, type Drawing, type Node } from "./drawing";
@@ -40,6 +40,7 @@ export function CustomControl({
   onStats,
   section,
   separated = true,
+  cardColor,
 }: {
   node: PanelNode;
   snapshot: Snapshot;
@@ -57,12 +58,15 @@ export function CustomControl({
   ) => ReactNode;
   /** The panel draws lines between its parts. */
   separated?: boolean;
+  /** Custom card background colour from `panelLayout.style.cardColor`. */
+  cardColor?: string;
 }) {
   const colors = palette(useGround(light));
   const format = useFormat();
   const root = node as Node;
   const [state, setStates] = useState(() => initialState(root as never));
   const all = useMemo(() => collections(snapshot), [snapshot]);
+  const tokens = useMemo(() => tokenGlobals(snapshot), [snapshot]);
   const now = useMinute(
     active && readsTime(node),
     Date.parse(snapshot.generatedAt),
@@ -79,6 +83,7 @@ export function CustomControl({
     root,
     section,
     separated,
+    cardColor,
     setState: (name, value) =>
       value === undefined
         ? undefined
@@ -88,6 +93,7 @@ export function CustomControl({
     items: [],
     state,
     now,
+    tokens,
     language: format.language,
     calendar: format.calendar,
   };

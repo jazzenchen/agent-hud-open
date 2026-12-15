@@ -2,13 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
-import type { HUDConfig } from "@agent-hud/hud/model";
+import type {
+  DesktopWidget,
+  PanelLayout,
+  PanelSurface,
+  SourcePreferences,
+} from "@agent-hud/protocol";
 import {
   getScreenHUDConfig,
   migrateHUDConfigStore,
   parseHUDConfigStore,
   updateScreenHUDConfig,
+  type HUDConfigPatch,
   type HUDConfigStore,
   type HUDScreenContext,
 } from "./hud-config-store";
@@ -27,9 +32,17 @@ export interface PresentationState {
   glowHidden: boolean;
   sharedLayout: PanelLayout;
   layouts: Record<string, PanelLayout>;
+  sharedPanelSurface?: PanelSurface;
+  panelSurfaces?: Record<string, PanelSurface>;
+  widgets?: DesktopWidget[];
   sources: Record<string, SourcePreferences>;
   appDraft: Record<string, any> | null;
-  drafts: { layouts: string[]; styles: string[]; app: boolean };
+  drafts: {
+    layouts: string[];
+    panelSurfaces?: string[];
+    styles: string[];
+    app: boolean;
+  };
   holds: Record<string, number>;
 }
 export async function presentationRequest(
@@ -43,6 +56,8 @@ export function presentationStore(state: PresentationState): HUDConfigStore {
   const app = state.appDraft;
   if (app) {
     if (typeof app.botLogos === "boolean") global.botLogos = app.botLogos;
+    if (typeof app.windowTransparency === "number")
+      global.windowTransparency = app.windowTransparency;
     for (const [key, target] of [
       ["delayMs", "hoverDelayMs"],
       ["collapseDelayMs", "collapseDelayMs"],
@@ -58,6 +73,9 @@ export function presentationStore(state: PresentationState): HUDConfigStore {
     global,
     sharedLayout: state.sharedLayout,
     layouts: state.layouts,
+    sharedPanelSurface: state.sharedPanelSurface,
+    panelSurfaces: state.panelSurfaces,
+    widgets: state.widgets,
     sources: state.sources,
     appDraft: state.appDraft,
   };
@@ -161,7 +179,7 @@ export function useHUDConfig(
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
   }, []);
-  const updateScreen = useCallback((id: string, patch: Partial<HUDConfig>) => {
+  const updateScreen = useCallback((id: string, patch: HUDConfigPatch) => {
     if (isTauri()) {
       void presentationRequest("update", { screen: id, patch })
         .then((state) => {
@@ -187,7 +205,7 @@ export function useHUDConfig(
     publish(next);
   }, []);
   const update = useCallback(
-    (patch: Partial<HUDConfig>) => updateScreen(selectedId, patch),
+    (patch: HUDConfigPatch) => updateScreen(selectedId, patch),
     [selectedId, updateScreen],
   );
   const selected = screens.find((screen) => screen.id === selectedId) ?? {
@@ -212,5 +230,15 @@ export function useHUDConfig(
       presentationRequest("discard", { screen }),
     releaseHold: async (screen = selectedId) =>
       presentationRequest("release", { screen }),
+    createWidget: async (
+      screen = selectedId,
+      extra: Record<string, unknown> = {},
+    ) => presentationRequest("create_widget", { screen, ...extra }),
+    updateWidget: async (id: string, patch: Record<string, unknown>) =>
+      presentationRequest("update_widget", { id, ...patch }),
+    deleteWidget: async (id: string) =>
+      presentationRequest("delete_widget", { id }),
+    restoreWidget: async (id: string, targetScreen: string) =>
+      presentationRequest("restore_widget", { id, targetScreen }),
   };
 }

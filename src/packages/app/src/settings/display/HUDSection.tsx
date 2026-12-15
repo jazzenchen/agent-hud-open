@@ -8,7 +8,6 @@ import { restsInNotch, type HUDConfig } from "@agent-hud/hud/model";
 import { Row, Section } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
-import { GlassRow } from "./GlassRow";
 import { TransparencyRows } from "./TransparencyRows";
 import { ResetStyleRows } from "./ResetRows";
 import { displayControls, type DisplayProps } from "./controls";
@@ -36,7 +35,14 @@ export function StyleSection({
   config,
   update,
   t,
-}: DisplayProps & { snapshot: Snapshot; active: boolean }) {
+  isAll = false,
+  hasHudOverrides = false,
+}: DisplayProps & {
+  snapshot: Snapshot;
+  active: boolean;
+  isAll?: boolean;
+  hasHudOverrides?: boolean;
+}) {
   const { slider, toggle, pt } = displayControls({
     config,
     update,
@@ -79,22 +85,34 @@ export function StyleSection({
         : t("Drag the HUD on screen to move it.");
 
   return (
-    <Section title={t("Style")} footer={dragHint}>
+    <Section
+      title={t("Style")}
+      subtitle={
+        isAll
+          ? t(
+              "Default resting HUD style and Floating surface shared by every screen.",
+            )
+          : undefined
+      }
+      footer={isAll ? undefined : dragHint}
+    >
       <SmallHUDPreview snapshot={snapshot} config={config} active={active} />
-      <Row anchor="hud-mode" title={t("Mode")} subtitle={modeSubtitle}>
-        <Segments
-          label={t("Mode")}
-          value={config.mode}
-          options={[
-            ["notch", t("Notch")],
-            ["simple", t("Floating")],
-          ]}
-          change={(value) =>
-            update(modePatch(config, value as HUDConfig["mode"]))
-          }
-        />
-      </Row>
-      {((config.mode === "notch" && !out) || inNotch) &&
+      {!isAll && (
+        <Row anchor="hud-mode" title={t("Mode")} subtitle={modeSubtitle}>
+          <Segments
+            label={t("Mode")}
+            value={config.mode}
+            options={[
+              ["notch", t("Notch")],
+              ["simple", t("Floating")],
+            ]}
+            change={(value) =>
+              update(modePatch(config, value as HUDConfig["mode"]))
+            }
+          />
+        </Row>
+      )}
+      {(isAll || (config.mode === "notch" && !out) || inNotch) &&
         toggle(
           "mergesBubbles",
           t("Merge bubbles"),
@@ -102,7 +120,8 @@ export function StyleSection({
             "Requests, messages and copies join the notch, which widens to hold them. Off, each stays a bubble beside it.",
           ),
         )}
-      {config.mode === "notch" &&
+      {!isAll &&
+        config.mode === "notch" &&
         toggle(
           "notchLogos",
           t("Show logos"),
@@ -110,7 +129,8 @@ export function StyleSection({
             "Dragged out of the notch, it shows them inside. In the notch it hides behind the camera and shows none.",
           ),
         )}
-      {(config.mode === "simple" ||
+      {(isAll ||
+        config.mode === "simple" ||
         (config.mode === "notch" && config.notchLogos)) && (
         <>
           {slider("simpleSize", t("Size"), 12, 60, 1, pt)}
@@ -129,17 +149,27 @@ export function StyleSection({
         t("Bot logos"),
         t("Agents show as bots while they work."),
       )}
-      <GlassRow config={config} update={update} t={t} />
-      <TransparencyRows config={config} update={update} t={t} />
-      <ResetStyleRows config={config} update={update} t={t} />
+      <TransparencyRows config={config} update={update} t={t} isAll={isAll} />
+      <ResetStyleRows
+        config={config}
+        update={update}
+        t={t}
+        isAll={isAll}
+        hasHudOverrides={hasHudOverrides}
+      />
     </Section>
   );
 }
 
 /** What a Floating HUD's logos say of each agent's usage. */
-export function UsageSection({ config, update, t }: DisplayProps) {
+export function UsageSection({
+  config,
+  update,
+  t,
+  isAll = false,
+}: DisplayProps & { isAll?: boolean }) {
   const { slider, toggle, percent } = displayControls({ config, update, t });
-  if (config.mode !== "simple") return null;
+  if (!isAll && config.mode !== "simple") return null;
   return (
     <Section title={t("Usage")}>
       <Row

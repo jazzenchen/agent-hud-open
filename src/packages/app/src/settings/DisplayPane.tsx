@@ -29,15 +29,18 @@ export function DisplayPane({
   monitors = [],
   selectedScreenId,
   onSelectScreen,
+  hasHudOverrides = false,
 }: SettingsPaneProps & {
   layout: PanelLayout;
   onLayout: (layout: PanelLayout) => Promise<unknown>;
   monitors?: NativeHUDMonitor[];
   selectedScreenId: string;
   onSelectScreen: (id: string) => void;
+  hasHudOverrides?: boolean;
 }) {
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
+  const isAll = selectedScreenId === "all";
   const shared = { config, update, t };
   const { fadeSlide } = displayControls(shared);
   return (
@@ -50,26 +53,34 @@ export function DisplayPane({
       />
       <Columns>
         <Column>
-          <StyleSection snapshot={snapshot} active={active} {...shared} />
-          <UsageSection {...shared} />
+          <StyleSection
+            snapshot={snapshot}
+            active={active}
+            isAll={isAll}
+            hasHudOverrides={hasHudOverrides}
+            {...shared}
+          />
+          <UsageSection isAll={isAll} {...shared} />
           <Section
-            title={t("On this screen")}
+            title={isAll ? t("Visible on screens") : t("On this screen")}
             footer={
-              config.hidden
+              !isAll && config.hidden
                 ? t(
                     "Nothing shows here, cards included. The menu bar's Hide HUD still turns it off on every screen.",
                   )
                 : undefined
             }
           >
-            <ToggleRow
-              title={t("Show the HUD on this screen")}
-              checked={!config.hidden}
-              change={(value) => update({ hidden: !value })}
-            />
-            {!config.hidden && (
+            {!isAll && (
+              <ToggleRow
+                title={t("Show the HUD on this screen")}
+                checked={!config.hidden}
+                change={(value) => update({ hidden: !value })}
+              />
+            )}
+            {(isAll || !config.hidden) && (
               <>
-                {snapshot?.connection.platform === "macos" && (
+                {!isAll && snapshot?.connection.platform === "macos" && (
                   <ToggleRow
                     title={t("Hide in full screen")}
                     subtitle={t(

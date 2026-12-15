@@ -48,24 +48,29 @@ export function windowKind(quota: Quota): string {
 
 /** The snapshot as the collections a repeat goes over. */
 export function collections(snapshot: Snapshot): Collections {
-  const windows = snapshot.quotas.map((quota): Item => ({
-    id: quota.id,
-    agent: quota.vendor,
-    account: quota.accountId ?? quota.account ?? null,
-    accountName: quota.account,
-    kind: windowKind(quota),
-    name: quota.name,
-    short: quota.shortLabel ?? quota.name,
-    used: share(quota.usedPercent),
-    level: quota.status,
-    resetsAt: quota.resetAt,
-    burn: share(quota.metrics?.burnRatePctPerHour),
-    runsOutAt:
-      quota.metrics?.outlook?.kind === "exhausts"
-        ? (quota.metrics.outlook.exhaustsAt ?? null)
-        : null,
-    quota,
-  }));
+  const windows = snapshot.quotas.map((quota): Item => {
+    const used = share(quota.usedPercent);
+    const remaining = used == null ? null : Math.max(0, Math.min(1, 1 - used));
+    return {
+      id: quota.id,
+      agent: quota.vendor,
+      account: quota.accountId ?? quota.account ?? null,
+      accountName: quota.account,
+      kind: windowKind(quota),
+      name: quota.name,
+      short: quota.shortLabel ?? quota.name,
+      used,
+      remaining,
+      level: quota.status,
+      resetsAt: quota.resetAt,
+      burn: share(quota.metrics?.burnRatePctPerHour),
+      runsOutAt:
+        quota.metrics?.outlook?.kind === "exhausts"
+          ? (quota.metrics.outlook.exhaustsAt ?? null)
+          : null,
+      quota,
+    };
+  });
   const balances = snapshot.billing.map((balance): Item => {
     const day = balance.metrics?.periods?.day;
     return {
@@ -127,3 +132,27 @@ export function sameAgent(a: unknown, b: unknown): boolean {
 /** An item's name inside a repeat over `over`. */
 export const itemName = (over: string) =>
   NAME_OF[over as keyof Collections] ?? over;
+
+/** Global token totals readable anywhere via `{tokens.*}`. */
+export function tokenGlobals(
+  snapshot: Snapshot,
+): Record<string, number | null> {
+  const now = Date.parse(snapshot.generatedAt);
+  const day = snapshot.timeline
+    .filter((point) => {
+      const at = Date.parse(point.timestamp);
+      return Number.isFinite(at) && at >= now - 86_400_000 && at <= now;
+    })
+    .reduce((sum, point) => sum + (point.tokens ?? 0), 0);
+  const totals = snapshot.totals;
+  return {
+    total: totals?.total ?? 0,
+    day,
+    input: totals?.input ?? 0,
+    output: totals?.output ?? 0,
+    cache: (totals?.cacheRead ?? 0) + (totals?.cacheWrite ?? 0),
+    reasoning: totals?.reasoning ?? 0,
+    usd: totals?.usd ?? null,
+    cny: totals?.cny ?? null,
+  };
+}

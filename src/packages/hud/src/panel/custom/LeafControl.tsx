@@ -4,6 +4,7 @@ import type { Quota } from "@agent-hud/protocol";
 import { HUD_METRICS } from "../../model";
 import { QuotaRingCard } from "../QuotaRingCard";
 import { SourceTokenChart } from "../TokenChartSection";
+import { isHexColor, useResolvedImage } from "../PanelBackdrop";
 import { noButtonChrome, tabular } from "../theme";
 import { fill, pick, valueOf, type Scope } from "./custom-data";
 import { Clickable } from "./Clickable";
@@ -12,11 +13,55 @@ import {
   DrawingContext,
   levelColor,
   nearest,
+  resolveColor,
   textColor,
   type Node,
 } from "./drawing";
 
 const LOGO_SIZES: Record<string, number> = { small: 14, medium: 20, large: 28 };
+const IMAGE_SIZES: Record<string, number> = {
+  small: 16,
+  medium: 24,
+  large: 36,
+};
+
+function CustomImage({ node, onClick }: { node: Node; onClick?: () => void }) {
+  const src = useResolvedImage(
+    typeof node.src === "string" ? node.src : undefined,
+  );
+  if (!src) return null;
+  const fillWidth = node.size === "fill";
+  const box = IMAGE_SIZES[String(node.size ?? "medium")] ?? 24;
+  const height =
+    typeof node.height === "number" ? node.height : fillWidth ? 96 : box;
+  const radius = typeof node.radius === "number" ? node.radius : 4;
+  const fit: CSSProperties["objectFit"] =
+    node.fit === "cover" || node.fit === "fill" ? node.fit : "contain";
+  const opacity = typeof node.opacity === "number" ? node.opacity : 1;
+  return (
+    <Clickable
+      onClick={onClick}
+      style={
+        fillWidth
+          ? { width: "100%", height, display: "block" }
+          : { width: box, height, flex: `0 0 ${box}px`, display: "block" }
+      }
+    >
+      <img
+        src={src}
+        alt=""
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: fit,
+          borderRadius: radius,
+          opacity,
+          display: "block",
+        }}
+      />
+    </Clickable>
+  );
+}
 const TEXT: Record<string, CSSProperties> = {
   title: { fontSize: 13, fontWeight: 600, lineHeight: "18px" },
   body: { fontSize: 13, lineHeight: "17px" },
@@ -96,13 +141,17 @@ export function LeafControl({
       const share = typeof raw === "number" ? Math.max(0, Math.min(1, raw)) : 0;
       const level =
         valueOf(node.level, scope) ?? nearest(scope, "level")?.level;
+      const barFill =
+        resolveColor(node.color, scope, drawing, false) ??
+        levelColor(level, drawing.colors, false);
+      const track = isHexColor(node.track) ? node.track : drawing.colors.track;
       return (
         <Clickable onClick={onClick} style={{ flex: 1, minWidth: 40 }}>
           <div
             style={{
               height: 4,
               borderRadius: 2,
-              background: drawing.colors.track,
+              background: track,
               overflow: "hidden",
             }}
           >
@@ -111,7 +160,7 @@ export function LeafControl({
                 width: `${share * 100}%`,
                 height: "100%",
                 borderRadius: 2,
-                background: levelColor(level, drawing.colors, false),
+                background: barFill,
                 transition: reduceMotion
                   ? undefined
                   : `width ${HUD_METRICS.duration}s cubic-bezier(${HUD_METRICS.ease.join(",")})`,
@@ -137,6 +186,7 @@ export function LeafControl({
       const size = (["small", "medium", "large"] as const).find(
         (s) => s === node.size,
       );
+      const ringColor = resolveColor(node.color, scope, drawing, false);
       if (node.legend === false)
         return (
           <RingCell
@@ -144,6 +194,7 @@ export function LeafControl({
             style={node.type}
             size={node.size === "fill" ? "fill" : (size ?? "medium")}
             center={String(node.center ?? "none")}
+            color={ringColor}
             onClick={onClick}
             scope={scope}
             centered={parent === "grid"}
@@ -160,6 +211,7 @@ export function LeafControl({
             light={drawing.light}
             showReset={drawing.showReset}
             onStats={onClick ? undefined : drawing.onStats}
+            color={ringColor}
           />
         </Clickable>
       ) : null;
@@ -177,6 +229,15 @@ export function LeafControl({
                 (p) => p === node.period,
               ),
               agents: typeof agent === "string" && agent ? [agent] : undefined,
+              title:
+                typeof node.title === "string"
+                  ? fill(node.title, scope)
+                  : undefined,
+              header: node.header === false ? false : undefined,
+              unit:
+                typeof node.unit === "string"
+                  ? fill(node.unit, scope)
+                  : undefined,
             }}
             active={drawing.active}
           />
@@ -187,9 +248,16 @@ export function LeafControl({
       return (
         <div
           role="separator"
-          style={{ height: 1, background: drawing.colors.divider }}
+          style={{
+            height: 1,
+            background: isHexColor(node.color)
+              ? node.color
+              : drawing.colors.divider,
+          }}
         />
       );
+    case "image":
+      return <CustomImage node={node} onClick={onClick} />;
     case "picker": {
       const state = String(node.state ?? "");
       const options = (node.options as { value: string; text: string }[]) ?? [];

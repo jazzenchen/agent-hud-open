@@ -1,7 +1,13 @@
 // Display preferences as they are kept: global settings, each screen's own,
 // and its panel layout. Reads, migrates and updates them, and works out one
 // screen's HUD configuration from them.
-import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
+import type {
+  DesktopWidget,
+  HUDSurface,
+  PanelLayout,
+  PanelSurface,
+  SourcePreferences,
+} from "@agent-hud/protocol";
 import { defaultHUDConfig, type HUDConfig } from "@agent-hud/hud/model";
 import { usageStyle } from "@agent-hud/hud/usage-meter/arcs";
 import { glassTransparencyFromTint } from "@agent-hud/hud/hud-ground";
@@ -30,6 +36,7 @@ const globalKeys = [
   "clearGlass",
   "glassStyle",
   "glassFollowsSystem",
+  "windowTransparency",
 ] as const satisfies readonly (keyof HUDConfig)[];
 const oldSharedPanelKeys = [
   "sessionList",
@@ -43,6 +50,15 @@ export type HUDGlobalSettings = Partial<Pick<HUDConfig, GlobalField>>;
 export type HUDScreenSettings = Partial<
   Omit<HUDConfig, HardwareField | GlobalField>
 >;
+/** Settings patch sent to `update`; nested surfaces may clear keys with `null`
+ * or clear the whole override with `null`. */
+export type HUDConfigPatch = Partial<
+  Omit<HUDConfig, "hudSurface" | "panelSurface">
+> & {
+  hudSurface?: { [K in keyof HUDSurface]?: HUDSurface[K] | null } | null;
+  panelSurface?: { [K in keyof PanelSurface]?: PanelSurface[K] | null } | null;
+  resetHudOverrides?: boolean;
+};
 export interface HUDConfigStore {
   version: 3;
   global: HUDGlobalSettings;
@@ -50,6 +66,9 @@ export interface HUDConfigStore {
   screenDefaults?: HUDScreenSettings;
   sharedLayout?: PanelLayout;
   layouts?: Record<string, PanelLayout>;
+  sharedPanelSurface?: PanelSurface;
+  panelSurfaces?: Record<string, PanelSurface>;
+  widgets?: DesktopWidget[];
   sources?: Record<string, SourcePreferences>;
   appDraft?: Record<string, unknown> | null;
 }
@@ -209,20 +228,81 @@ export function getScreenHUDConfig(
   screen: HUDScreenContext,
   glassTint: number | null = null,
 ): HUDConfig {
-  const layout = store.layouts?.[screen.id] ?? store.sharedLayout ?? {};
+  const isAll = screen.id === "all";
+  const layout = isAll
+    ? (store.sharedLayout ?? {})
+    : (store.layouts?.[screen.id] ?? store.sharedLayout ?? {});
   const hidden = new Set(layout.hiddenSections ?? []);
   const global = pickSettings(store.global, globalKeys);
+  const defaults = screenSettings(store.screenDefaults);
+  const own = isAll ? {} : screenSettings(store.screens[screen.id]);
   const follows =
     glassTint !== null &&
     Boolean(global.clearGlass) &&
     (global.glassFollowsSystem ?? defaultHUDConfig.glassFollowsSystem);
   const systemSee = follows ? glassTransparencyFromTint(glassTint) : null;
+  const legacyDockT = own.dockTransparency ?? defaults.dockTransparency;
+  const legacySolidT = own.solidTransparency ?? defaults.solidTransparency;
+  const hudSurface: HUDSurface = {
+    ...(defaults.hudSurface ?? {}),
+    ...(own.hudSurface ?? {}),
+  };
+  if (hudSurface.transparency === undefined && legacyDockT !== undefined) {
+    hudSurface.transparency = legacyDockT;
+  }
+  const legacyStyle = layout.style;
+  const legacyPanel: PanelSurface = {
+    ...(legacyStyle?.backgroundColor
+      ? { backgroundColor: legacyStyle.backgroundColor }
+      : {}),
+    ...(typeof legacyStyle?.backgroundOpacity === "number"
+      ? {
+          transparency: Number((1 - legacyStyle.backgroundOpacity).toFixed(3)),
+        }
+      : {}),
+    ...(legacyStyle?.backgroundImage
+      ? { backgroundImage: legacyStyle.backgroundImage }
+      : {}),
+    ...(legacyStyle?.backgroundFit
+      ? { backgroundFit: legacyStyle.backgroundFit }
+      : {}),
+    ...(typeof legacyStyle?.backgroundImageOpacity === "number"
+      ? { backgroundImageOpacity: legacyStyle.backgroundImageOpacity }
+      : {}),
+    ...(typeof legacyStyle?.backgroundBlur === "number"
+      ? { backgroundBlur: legacyStyle.backgroundBlur }
+      : {}),
+    ...(legacyStyle?.cardColor ? { cardColor: legacyStyle.cardColor } : {}),
+  };
+  const panelSurface: PanelSurface = {
+    ...legacyPanel,
+    ...(store.sharedPanelSurface ?? {}),
+    ...(isAll ? {} : (store.panelSurfaces?.[screen.id] ?? {})),
+  };
+  if (panelSurface.transparency === undefined && legacySolidT !== undefined) {
+    panelSurface.transparency = legacySolidT;
+  }
+  if (systemSee !== null) {
+    if (hudSurface.clearGlass !== false) hudSurface.transparency = systemSee;
+    if (panelSurface.clearGlass !== false)
+      panelSurface.transparency = systemSee;
+  }
   return {
     ...defaultHUDConfig,
     mode: screen.hasNotch ? "notch" : "simple",
-    ...screenSettings(store.screenDefaults),
-    ...screenSettings(store.screens[screen.id]),
+    ...defaults,
+    ...own,
     ...global,
+    hudSurface,
+    panelSurface,
+    solidTransparency:
+      panelSurface.transparency ??
+      legacySolidT ??
+      defaultHUDConfig.solidTransparency,
+    dockTransparency:
+      hudSurface.transparency ??
+      legacyDockT ??
+      defaultHUDConfig.dockTransparency,
     ...(systemSee !== null
       ? {
           glassStyle: "clear" as const,
@@ -261,7 +341,7 @@ export function getScreenHUDConfig(
 export function updateScreenHUDConfig(
   store: HUDConfigStore,
   id: string,
-  patch: Partial<HUDConfig>,
+  patch: HUDConfigPatch,
 ): HUDConfigStore {
   return {
     version: 3,

@@ -33,6 +33,7 @@ export function RingCell({
   style,
   size,
   center,
+  color,
   onClick,
   scope,
   centered,
@@ -41,6 +42,7 @@ export function RingCell({
   style: RingStyle;
   size: RingSize;
   center: string;
+  color?: string;
   onClick?: () => void;
   scope: Scope;
   /** It stands in a grid's cell, which it sits in the middle of. */
@@ -107,7 +109,7 @@ export function RingCell({
           style={style}
           items={rows.map((row) => ({
             percent: quotaPercent(row.usedPercent, format.quotaDisplay),
-            color: levelColor(row.status, drawing.colors, false),
+            color: color ?? levelColor(row.status, drawing.colors, false),
           }))}
           spec={{ size: ring, width: ring / 10, hole: ring * 0.56, gap: 3 }}
           track={drawing.colors.track}
@@ -125,7 +127,7 @@ export function RingCell({
               fontWeight: 600,
               ...tabular,
               color: most
-                ? levelColor(most.status, drawing.colors, true)
+                ? (color ?? levelColor(most.status, drawing.colors, true))
                 : drawing.colors.secondary,
             }}
           >

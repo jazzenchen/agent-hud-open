@@ -6,9 +6,11 @@ use super::check::Check;
 use super::*;
 use blocks::read_blocks;
 
-/// A tree read back as a layout, with every reason it cannot be one.
+/// A tree read back as a layout, with its optional panel surface and every
+/// reason it cannot be one.
 pub(in crate::presentation) struct FromTree {
     pub layout: Value,
+    pub surface: Option<Value>,
     pub issues: Vec<String>,
 }
 
@@ -114,6 +116,7 @@ impl Reader<'_> {
 pub(in crate::presentation) fn layout_from(tree: &Value, present: &[Block]) -> FromTree {
     let mut found = FromTree {
         layout: json!({}),
+        surface: None,
         issues: vec![],
     };
     let Some(root) = tree.as_object() else {
@@ -154,8 +157,20 @@ pub(in crate::presentation) fn layout_from(tree: &Value, present: &[Block]) -> F
             "countdown" => {
                 reader.layout.insert("countdown".into(), value.clone());
             }
+            "surface" => {
+                found.surface = Some(value.clone());
+            }
+            "backgroundColor"
+            | "backgroundOpacity"
+            | "backgroundImage"
+            | "backgroundFit"
+            | "backgroundImageOpacity"
+            | "backgroundBlur"
+            | "cardColor" => reader.issues.push(format!(
+                "panel.{key} moved under panel.surface (or top-level panelSurface), using surface.transparency (0 solid to 1 clear) instead of backgroundOpacity."
+            )),
             _ => reader.issues.push(format!(
-                "panel has no field \"{key}\"; it takes spacing, separators, width, countdown and children."
+                "panel has no field \"{key}\"; it takes spacing, separators, width, countdown, surface and children."
             )),
         }
     }

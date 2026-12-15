@@ -16,7 +16,12 @@ import { SIMPLE_EDGE_MARGIN, surfaceBorder } from "./simple-panel";
 import { useNotchGeometry } from "./NotchSurface";
 import { useRequestDelivery } from "./request-delivery";
 import { snapshotLanguage } from "@agent-hud/ui/format";
-import { hudLook } from "./hud-ground";
+import {
+  HUD_FONT,
+  dockTransparency,
+  hudLook,
+  panelTransparency,
+} from "./hud-ground";
 export { HUD_FONT, hudGround } from "./hud-ground";
 
 export interface UseHUDLayoutArgs {
@@ -291,6 +296,15 @@ export function useHUDLayout({
     frame.height - surfacePadding.top - surfacePadding.bottom,
   );
 
+  const sceneStyle: CSSProperties = {
+    position: "relative",
+    height: screen.height,
+    width: "100%",
+    overflow: "hidden",
+    isolation: "isolate",
+    fontFamily: HUD_FONT,
+    color: light ? "#1c1c1e" : "#f2f2f7",
+  };
   return {
     edge,
     strip,
@@ -298,6 +312,9 @@ export function useHUDLayout({
     grab,
     light,
     dockLight,
+    panelGround: { solidTransparency: panelTransparency(config) },
+    dockGround: { solidTransparency: dockTransparency(config) },
+    sceneStyle,
     fill,
     outline,
     shadow,

@@ -25,7 +25,7 @@ import {
   useHUDInteraction,
   type HUDNativePointer,
 } from "./scene/useHUDInteraction";
-import { HUD_FONT, useHUDLayout } from "./scene/useHUDLayout";
+import { useHUDLayout } from "./scene/useHUDLayout";
 import { useSceneConfig } from "./scene/useSceneConfig";
 import { usePanelCommand } from "./scene/usePanelCommand";
 import { useDomTyping } from "./scene/useDomTyping";
@@ -264,6 +264,9 @@ export function HUDScene({
     grab,
     light,
     dockLight,
+    panelGround,
+    dockGround,
+    sceneStyle,
     fill,
     outline,
     shadow,
@@ -421,7 +424,7 @@ export function HUDScene({
     listed: listedSessions,
   });
   return (
-    <HUDGroundProvider look={config}>
+    <HUDGroundProvider look={panelGround}>
       <ListedSessionsContext.Provider value={listedSessions}>
         <section
           ref={scene}
@@ -434,13 +437,7 @@ export function HUDScene({
           data-appearance={light ? "light" : "dark"}
           aria-label={`Agent HUD ${config.mode === "notch" ? "Classic" : "Simple"} preview`}
           style={{
-            position: "relative",
-            height: screen.height,
-            width: "100%",
-            overflow: "hidden",
-            isolation: "isolate",
-            fontFamily: HUD_FONT,
-            color: light ? "#1c1c1e" : "#f2f2f7",
+            ...sceneStyle,
             cursor: dragVisual ? "grabbing" : undefined,
           }}
           onFocusCapture={checkDomTyping}
@@ -512,73 +509,75 @@ export function HUDScene({
           >
             {panelBody(snapshot, bodyMaxHeight)}
           </HUDExpandedSurface>
-          <RestingStrip
-            strip={strip}
-            grab={grab}
-            draggable={Boolean(movable)}
-            dragVisual={dragVisual}
-            considerDrag={considerDrag}
-            suppressDragClick={suppressDragClick}
-            nativePointer={nativePointer}
-            followMark={followMark}
-            entered={entered}
-            domExited={domExited}
-            openAtTop={openAtTop}
-            vendorUnderPointer={vendorUnderPointer}
-            hovered={hovered}
-            pin={pin}
-            rest={rest}
-          >
-            <HUDMarkStrip
-              id={id}
+          <HUDGroundProvider look={dockGround}>
+            <RestingStrip
+              strip={strip}
+              grab={grab}
+              draggable={Boolean(movable)}
+              dragVisual={dragVisual}
+              considerDrag={considerDrag}
+              suppressDragClick={suppressDragClick}
+              nativePointer={nativePointer}
+              followMark={followMark}
+              entered={entered}
+              domExited={domExited}
+              openAtTop={openAtTop}
+              vendorUnderPointer={vendorUnderPointer}
+              hovered={hovered}
+              pin={pin}
+              rest={rest}
+            >
+              <HUDMarkStrip
+                id={id}
+                config={config}
+                edge={edge}
+                strip={strip}
+                metrics={metrics}
+                vendors={vendors}
+                cardVisible={cardVisible}
+                light={{ dock: dockLight, panel: light }}
+                marginStyle={marginStyle}
+                dragVisual={dragVisual}
+                hovered={hovered}
+                pointerInside={pointerInside}
+                open={open}
+                enclosed={open && !detached}
+                sender={sender}
+                focusedVendor={focusedVendor}
+                botDirections={botDirections}
+                dockMemory={dockMemory}
+                nativePointer={nativePointer}
+                reduceMotion={reduceMotion}
+                setHovered={setHovered}
+                forceOpen={forceOpen}
+                pin={pin}
+                rest={rest}
+              />
+            </RestingStrip>
+            <DockEnds
+              ends={ends}
+              geometry={endRects}
+              counts={counts}
+              fade={news.ends.fade}
+              clip={panels.clip}
               config={config}
               edge={edge}
               strip={strip}
-              metrics={metrics}
-              vendors={vendors}
+              frame={frame}
               cardVisible={cardVisible}
+              showing={Boolean(endView)}
+              dragging={dragging}
               light={dockLight}
-              marginStyle={marginStyle}
-              dragVisual={dragVisual}
-              hovered={hovered}
-              pointerInside={pointerInside}
-              open={open}
-              enclosed={open && !detached}
-              sender={sender}
-              focusedVendor={focusedVendor}
-              botDirections={botDirections}
-              dockMemory={dockMemory}
-              nativePointer={nativePointer}
               reduceMotion={reduceMotion}
-              setHovered={setHovered}
+              nativePointer={nativePointer}
+              scene={scene}
+              collapsed={state.phase === "collapsed"}
+              pointerInside={pointerInside}
+              entered={entered}
+              domExited={domExited}
               forceOpen={forceOpen}
-              pin={pin}
-              rest={rest}
             />
-          </RestingStrip>
-          <DockEnds
-            ends={ends}
-            geometry={endRects}
-            counts={counts}
-            fade={news.ends.fade}
-            clip={panels.clip}
-            config={config}
-            edge={edge}
-            strip={strip}
-            frame={frame}
-            cardVisible={cardVisible}
-            showing={Boolean(endView)}
-            dragging={dragging}
-            light={dockLight}
-            reduceMotion={reduceMotion}
-            nativePointer={nativePointer}
-            scene={scene}
-            collapsed={state.phase === "collapsed"}
-            pointerInside={pointerInside}
-            entered={entered}
-            domExited={domExited}
-            forceOpen={forceOpen}
-          />
+          </HUDGroundProvider>
           <FlightLayer
             {...panels.flight}
             mode={config.mode}

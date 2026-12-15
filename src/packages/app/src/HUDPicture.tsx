@@ -4,6 +4,12 @@ import type { Snapshot } from "@agent-hud/protocol";
 import { FormatProvider } from "@agent-hud/ui/format-context";
 import { snapshotLanguage } from "@agent-hud/ui/format";
 import { PanelServicesProvider } from "@agent-hud/hud/PanelContext";
+import {
+  PanelBackdrop,
+  customSurfaceFill,
+  resolveSurfaceAppearance,
+} from "@agent-hud/hud/PanelBackdrop";
+import { panelTransparency } from "@agent-hud/hud/hud-ground";
 import { SourceHoverPanel } from "@agent-hud/hud/HoverPanel";
 import { HUDScene, HUDLogo } from "@agent-hud/hud/HUDScene";
 import { HUDGroundProvider } from "@agent-hud/hud/ground";
@@ -96,6 +102,11 @@ export default function HUDPicture() {
         );
         return queries.current.track(method, promise);
       },
+      readImage: (src: string) =>
+        queries.current.track(
+          "image",
+          invoke<string>("hud_read_image", { path: src }),
+        ),
     }),
     [],
   );
@@ -182,6 +193,19 @@ export default function HUDPicture() {
           QUERY_DEADLINE_MS - performance.now(),
         );
         await new Promise((resolve) => setTimeout(resolve, 60));
+        const images = [...(root.current?.querySelectorAll("img") ?? [])];
+        if (images.length) {
+          await Promise.race([
+            Promise.allSettled(
+              images.map((img) =>
+                img.complete
+                  ? Promise.resolve()
+                  : img.decode().catch(() => undefined),
+              ),
+            ),
+            new Promise((resolve) => setTimeout(resolve, 2000)),
+          ]);
+        }
         const height = Math.min(
           2400,
           Math.max(80, Math.ceil(root.current!.scrollHeight)),
@@ -214,7 +238,18 @@ export default function HUDPicture() {
     })();
   }, [job, id, width]);
   if (!job || !config || !filtered) return null;
-  const light = config.appearance === "light";
+  const appLight = config.appearance === "light";
+  const panelSurface = config.panelSurface ?? config.panelLayout.style;
+  const panelSee = panelTransparency(config);
+  const light =
+    target === "panel"
+      ? resolveSurfaceAppearance(
+          config.panelSurface?.appearance,
+          config.appearance,
+          appLight,
+        ).light
+      : appLight;
+  const panelAlpha = Math.max(0.08, 1 - panelSee);
   return (
     <FormatProvider
       setting={snapshotLanguage(filtered)}
@@ -226,7 +261,15 @@ export default function HUDPicture() {
           style={{
             position: "relative",
             width,
-            background: light ? "#f5f5f7" : "#161618",
+            background:
+              target === "panel"
+                ? (customSurfaceFill(panelSurface, panelAlpha) ??
+                  (light
+                    ? `rgba(245,245,247,${panelAlpha})`
+                    : `rgba(22,22,24,${panelAlpha})`))
+                : light
+                  ? "#f5f5f7"
+                  : "#161618",
             borderRadius: 24,
             overflow: "hidden",
             colorScheme: light ? "light" : "dark",
@@ -244,15 +287,17 @@ export default function HUDPicture() {
             />
           ) : (
             <>
+              <PanelBackdrop style={panelSurface} />
               <div
                 style={{
                   position: "relative",
+                  zIndex: 1,
                   // As on screen: cards keep less room around them.
                   padding:
                     config.panelLayout.style?.separators !== false ? 10 : 20,
                 }}
               >
-                <HUDGroundProvider look={config}>
+                <HUDGroundProvider look={{ solidTransparency: panelSee }}>
                   <SourceHoverPanel
                     config={config}
                     snapshot={filtered}

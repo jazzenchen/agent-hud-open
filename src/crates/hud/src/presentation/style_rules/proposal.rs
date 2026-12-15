@@ -1,15 +1,9 @@
-//! A proposal's style: what it changes against what the screen has saved, and what
-//! the screen's resting HUD would not draw as asked.
-use super::look::{default_look, drawn, patch, reduced, rests_as_bar};
+//! A proposal's HUD style: supports both shared `"all"` defaults (inheritable
+//! style, glow and Simple HUD surface) and per-screen overrides (physical
+//! placement + field-level overrides).
+use super::look::{default_look, drawn, drawn_defaults, patch, reduced, rests_as_bar};
 use super::*;
 
-// MARK: What a screen can draw
-
-/// Every field a reduced style sets that the screen's resting HUD would not draw as
-/// asked (HUDStyle.issues): `notch` without a notch, a field the mode the HUD would
-/// have does not draw, a glow on a Simple panel that leaves no auto-hide bar, a glow
-/// field of another glow style (a bar's glow is always the soft one), a breath's depth
-/// under another effect, and a glow number between Settings' steps.
 fn issues(
     changes: &Map<String, Value>,
     saved: &Map<String, Value>,
@@ -18,7 +12,7 @@ fn issues(
     screen: &str,
 ) -> Vec<String> {
     let mut placed = saved.clone();
-    merge(&mut placed, changes);
+    merge_style_patch(&mut placed, changes);
     let text = |key: &str| {
         placed
             .get(key)
@@ -29,7 +23,9 @@ fn issues(
     let mode = text("mode");
     let mut found = vec![];
     if changes.get("mode") == Some(&json!("notch")) && !has_notch {
-        found.push(format!("hud.mode: {screen} has no notch, so its HUD cannot be \"notch\". It can only be \"simple\"."));
+        found.push(format!(
+            "hud.mode: {screen} has no notch, so its HUD cannot be \"notch\". It can only be \"simple\"."
+        ));
     }
     let named = format!("the HUD of {screen} would be \"{mode}\"");
     for field in FIELDS.iter().filter(|f| f.name != "mode") {
@@ -46,8 +42,17 @@ fn issues(
             ));
         }
     }
+    // hud.surface applies to Simple (Floating) HUD only — Notch keeps pure black
+    // when docked to the hardware camera housing.
+    if let Some(Value::Object(surf)) = changes.get("hudSurface") {
+        let sets_any = surf.values().any(|v| !v.is_null());
+        if sets_any && mode != "simple" {
+            found.push(format!(
+                "hud.surface: surface sets a \"simple\" HUD, and {named}. Leave it out, set mode to \"simple\", or use panelSurface / panel.surface for the expanded panel."
+            ));
+        }
+    }
     let (style, effect) = (text("glowStyle"), text("glowEffect"));
-    // A Simple HUD that auto-hides to a bar draws the glow round the bar, always soft.
     let bar = mode == "simple" && rests_as_bar;
     let grids = quoted(&GLOW_STYLES[1..]);
     for field in GLOW {
@@ -83,7 +88,9 @@ fn issues(
                 field.name
             ));
         } else if field.name == "amplitude" && effect != "breathe" {
-            found.push(format!("{path}: amplitude sets the \"breathe\" effect, and the glow of {screen} would play \"{effect}\"."));
+            found.push(format!(
+                "{path}: amplitude sets the \"breathe\" effect, and the glow of {screen} would play \"{effect}\"."
+            ));
         } else if let (Some(step), Some(range), Some(number)) =
             (field.step, field.range, value.as_f64())
         {
@@ -99,40 +106,47 @@ fn issues(
     found
 }
 
-// MARK: A proposal's style
+fn shared_glow_issues(changes: &Map<String, Value>, saved: &Map<String, Value>) -> Vec<String> {
+    let mut placed = saved.clone();
+    merge_style_patch(&mut placed, changes);
+    let mut found = vec![];
+    for field in GLOW {
+        let Some(value) = changes.get(field.stored) else {
+            continue;
+        };
+        if let (Some(step), Some(range), Some(number)) = (field.step, field.range, value.as_f64()) {
+            if !keeps(number, step, range.0) {
+                found.push(format!(
+                    "hud.glow.{}: {} is {}, as Settings sets it, which {number} is not.",
+                    field.name,
+                    field.name,
+                    numbered(range, Some(step)),
+                ));
+            }
+        }
+    }
+    found
+}
 
-/// The style part of a proposal (HUDTools.StyleProposal): the style fields of its
-/// `hud`, checked against the one screen they are for. A proposal is whole: a field
-/// it leaves out is what the screen has saved, and a field set to what is saved
-/// changes nothing and is no issue, so the style get_hud lists can be sent back. The
-/// style a waiting draft lists asks nothing new. `reset` asks for the default look
-/// whole, in place of every other style field.
 pub(in crate::presentation) struct StyleProposal {
-    /// Whether the scope is a screen attached now, which has a resting HUD.
+    /// Whether this scope can keep a HUD style draft (`"all"` or an attached screen).
     pub attached: bool,
-    /// What the proposal changes about what the screen has saved, in settings' keys.
     pub reduced: Map<String, Value>,
-    /// The mode the screen's resting HUD would have; nil without a screen.
     pub mode: Option<String>,
-    /// Why the style cannot be drawn as asked.
     pub reasons: Vec<String>,
-    /// Whether a dock leaving the notch was placed clear of it, which was not asked.
     pub placed_clear: bool,
 }
 
-/// Whether a hud field as sent sets anything: null is not given, and neither is a
-/// glow without a property that is not null.
 fn sets(name: &str, value: Option<&Value>) -> bool {
     match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Object(glow)) if name == "glow" => glow.values().any(|v| !v.is_null()),
+        None => false,
+        Some(Value::Null) => name == "surface",
+        Some(Value::Object(map)) if name == "glow" => map.values().any(|v| !v.is_null()),
+        Some(Value::Object(map)) if name == "surface" => !map.is_empty(),
         Some(_) => true,
     }
 }
 
-/// - scope: "all" for the shared layout, else a screen key.
-/// - screen: the attached screen of that key; nil where it is away.
-/// - name: the screen as a sentence names it, such as "\"Main display\"".
 pub(in crate::presentation) fn proposal(
     hud: &Value,
     scope: &str,
@@ -160,18 +174,58 @@ pub(in crate::presentation) fn proposal(
         reasons,
         placed_clear: false,
     };
+    // Shared `"all"` scope: accepts inheritable HUD style, glow and Simple HUD surface,
+    // refusing only screen-physical fields (`mode`, `edge`, `position`).
     if scope == "all" {
-        return none(if all_given.is_empty() {
-            vec![]
+        let physical: Vec<String> = SCREEN_ONLY
+            .iter()
+            .filter(|n| sets(n, hud.get(**n)))
+            .map(|n| format!("hud.{n}"))
+            .collect();
+        if !physical.is_empty() {
+            let word = if physical.len() == 1 { "sets" } else { "set" };
+            return none(vec![format!(
+                "{} {word} one screen's physical placement, so the proposal needs that screen's key; screen \"all\" accepts inheritable HUD style, glow, surface and agents. {attached}",
+                listed(&physical)
+            )]);
+        }
+        let saved = drawn_defaults(&s.saved);
+        let (changes, reasons) = if resets {
+            let reasons = if given.is_empty() {
+                vec![]
+            } else {
+                vec![format!(
+                    "hud.reset proposes the built-in HUD defaults whole, so the hud takes no other style field with it: leave out {}, or leave out hud.reset.",
+                    listed(&given)
+                )]
+            };
+            let mut defaults = DEFAULTS.clone();
+            defaults.retain(|k, _| look::inheritable_key(k));
+            let mut diff = reduced(&defaults, &saved);
+            if saved.contains_key("hudSurface") {
+                diff.insert("hudSurface".into(), Value::Null);
+            }
+            (diff, reasons)
         } else {
-            vec![format!("{paths} {sets_word} the resting HUD of one screen, so the proposal needs that screen's key; with screen \"all\" the hud takes agents alone. {attached}")]
-        });
+            let asked = reduced(&patch(hud), &saved);
+            let reasons = shared_glow_issues(&asked, &saved);
+            (asked, reasons)
+        };
+        return StyleProposal {
+            attached: true,
+            reduced: changes,
+            mode: None,
+            reasons,
+            placed_clear: false,
+        };
     }
     let Some(screen) = screen else {
         return none(if all_given.is_empty() {
             vec![]
         } else {
-            vec![format!("{paths} {sets_word} the resting HUD of an attached screen, and {name} has none to draw it on.")]
+            vec![format!(
+                "{paths} {sets_word} the resting HUD of an attached screen, and {name} has none to draw it on."
+            )]
         });
     };
     let has_notch = screen["hasNotch"] == true;
@@ -181,7 +235,10 @@ pub(in crate::presentation) fn proposal(
         let reasons = if given.is_empty() {
             vec![]
         } else {
-            vec![format!("hud.reset proposes the default style of the resting HUD of {name} whole, so the hud takes no other style field with it: leave out {}, or leave out hud.reset.", listed(&given))]
+            vec![format!(
+                "hud.reset proposes the default style of the resting HUD of {name} whole, so the hud takes no other style field with it: leave out {}, or leave out hud.reset.",
+                listed(&given)
+            )]
         };
         (reduced(&default_look(s, has_notch), &saved), false, reasons)
     } else if s
@@ -199,7 +256,7 @@ pub(in crate::presentation) fn proposal(
         (changes, clear, reasons)
     };
     let mut after = saved.clone();
-    merge(&mut after, &changes);
+    merge_style_patch(&mut after, &changes);
     StyleProposal {
         attached: true,
         mode: after.get("mode").and_then(Value::as_str).map(str::to_owned),
@@ -209,9 +266,6 @@ pub(in crate::presentation) fn proposal(
     }
 }
 
-/// A dock that leaves the notch for the top edge, where it has never been moved from
-/// the centre, starts at the top left, clear of the hardware, as Settings places one
-/// (HUDStyle.placedClearOfTheNotch). Returns whether it was placed.
 fn placed_clear_of_the_notch(
     patch: &mut Map<String, Value>,
     saved: &Map<String, Value>,
@@ -244,9 +298,6 @@ fn placed_clear_of_the_notch(
     false
 }
 
-/// Whether a call gives a screen's style alone: beside `screen`, `revision` and `app`
-/// it names only a `hud`, every property of which it gives is a style field or
-/// `reset`, and none `agents` (HUDTools.givesStyleAlone).
 pub(in crate::presentation) fn gives_style_alone(arguments: &Map<String, Value>) -> bool {
     let named = arguments
         .iter()
@@ -264,7 +315,7 @@ pub(in crate::presentation) fn gives_style_alone(arguments: &Map<String, Value>)
     let style: Vec<&str> = names().into_iter().chain(["reset"]).collect();
     let given: Vec<&str> = hud
         .iter()
-        .filter(|(_, v)| !v.is_null())
+        .filter(|(k, v)| !v.is_null() || *k == "surface")
         .map(|(k, _)| k.as_str())
         .collect();
     !given.is_empty() && given.iter().all(|k| style.contains(k))

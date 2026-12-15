@@ -253,6 +253,7 @@ impl Check {
             "repeat" => &["over"],
             "text" => &["text"],
             "logo" => &["agent"],
+            "image" => &["src"],
             "bar" => &["value"],
             "rings" | "segments" => &["items"],
             "picker" => &["state", "options"],

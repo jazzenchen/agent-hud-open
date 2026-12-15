@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ChartNoAxesColumnIncreasing,
   CircleArrowDown,
+  Pin,
   RefreshCw,
   Settings,
 } from "lucide-react";
@@ -28,6 +29,7 @@ export function PanelFooter({
   readAt,
   asking = false,
   onRefresh,
+  onSaveAsWidget,
   actions = [],
 }: {
   language: Language;
@@ -43,10 +45,12 @@ export function PanelFooter({
   /** Whether readings the person asked for are still to come. */
   asking?: boolean;
   onRefresh?: () => Promise<unknown>;
+  onSaveAsWidget?: () => Promise<unknown>;
   actions?: FooterAction[];
 }) {
   const t = translator(language);
   const [refreshing, setRefreshing] = useState(false);
+  const [pinning, setPinning] = useState(false);
   // The product's button that was pressed, dimmed until its work answers.
   const [running, setRunning] = useState<string | null>(null);
   const run = (action: FooterAction) => {
@@ -137,6 +141,28 @@ export function PanelFooter({
         >
           <Settings style={{ width: 14, height: 14 }} strokeWidth={1.7} />
         </Button>
+        {onSaveAsWidget && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("Save as Desktop Widget")}
+            title={t("Save as Desktop Widget")}
+            disabled={pinning}
+            onClick={() => {
+              if (pinning) return;
+              setPinning(true);
+              void onSaveAsWidget()
+                .catch(() => undefined)
+                .finally(() => setPinning(false));
+            }}
+            style={{
+              ...footerButton(colors.secondary),
+              opacity: pinning ? 0.45 : 1,
+            }}
+          >
+            <Pin style={{ width: 14, height: 14 }} strokeWidth={1.7} />
+          </Button>
+        )}
         {actions.map((action) => (
           <Button
             key={action.id}

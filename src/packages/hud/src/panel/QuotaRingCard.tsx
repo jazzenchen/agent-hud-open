@@ -88,6 +88,7 @@ export function QuotaRingCard({
   showReset,
   onStats,
   legend = true,
+  color,
 }: {
   rows: Quota[];
   style: RingStyle;
@@ -99,6 +100,7 @@ export function QuotaRingCard({
   light: boolean;
   showReset: boolean;
   onStats?: () => void;
+  color?: string;
 }) {
   const ground = useGround(light),
     colors = palette(ground),
@@ -110,13 +112,15 @@ export function QuotaRingCard({
   const drawn = rows.slice(0, MAX_USAGE_ITEMS);
   // The ring is a fill; its figure and the legend's figures are text.
   const fill = (row: Quota) =>
-    row.status === "stale"
+    color ??
+    (row.status === "stale"
       ? colors.secondary
-      : levelFill(row.status === "normal" ? "ok" : row.status, ground);
+      : levelFill(row.status === "normal" ? "ok" : row.status, ground));
   const figure = (row: Quota) =>
-    row.status === "stale"
+    color ??
+    (row.status === "stale"
       ? colors.secondary
-      : markLevelText(row.status, ground);
+      : markLevelText(row.status, ground));
   const tightest = mostUsed(drawn);
   // Alone, the ring's figure is the picked measure's, as the lines' would be.
   const figureText = tightest

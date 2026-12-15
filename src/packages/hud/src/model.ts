@@ -1,6 +1,8 @@
 import hudDefaults from "@agent-hud/protocol/hud-defaults.json" with { type: "json" };
 import type {
+  HUDSurface,
   PanelLayout,
+  PanelSurface,
   RequestDecision,
   Snapshot,
 } from "@agent-hud/protocol";
@@ -94,12 +96,16 @@ export interface HUDConfig {
    * appearance, else a hex colour. */
   restBarColor: string;
   appearance: "dark" | "light" | "system";
-  /** How much of the desktop shows through the HUD's panel and cards and the
-   * Statistics window, 0 to 1. */
+  /** How much of the desktop shows through the HUD's panel and cards (legacy fallback). */
   solidTransparency: number;
-  /** How much shows through a Simple dock's own ground (marks, ends, rest
-   * bar), 0 to 1; a screen saved before it existed takes the panel's. */
+  /** How much shows through a Simple dock's own ground (legacy fallback). */
   dockTransparency: number;
+  /** How much shows through standalone windows (Statistics), 0 to 1. */
+  windowTransparency: number;
+  /** Simple (Floating) HUD dock surface (appearance, transparency, color, border, image). */
+  hudSurface: HUDSurface;
+  /** Expanded hover panel surface (appearance, transparency, color, cardColor, image). */
+  panelSurface: PanelSurface;
   /** Glass behind the see-through HUD and Statistics, where the system has it. */
   clearGlass: boolean;
   /** Which glass: regular (frosted, darker) or clear (lets more through). */

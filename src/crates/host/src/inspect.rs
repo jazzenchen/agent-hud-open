@@ -19,7 +19,7 @@ pub(crate) mod marking;
 mod page;
 mod shortcut;
 mod target;
-mod thumbnail;
+pub(crate) mod thumbnail;
 mod watch;
 
 pub(crate) use browser::relay;

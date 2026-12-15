@@ -206,6 +206,23 @@ pub(crate) async fn presentation_request(
             },
             "discard"=>owner.discard_panel(params["screen"].as_str().unwrap_or("all")),
             "release"=>owner.release_hold(params["screen"].as_str().unwrap_or("all")),
+            "create_widget"=>{
+                let (widget,value)=owner.create_widget(params)?;
+                crate::hud_widget::open(&app,&widget)?;
+                value
+            },
+            "update_widget"=>{
+                let (widget,value)=owner.update_widget(params)?;
+                crate::hud_widget::apply_layer(&app,&widget);
+                value
+            },
+            "delete_widget"=>{
+                let id=params["id"].as_str().ok_or("Widget id is required")?;
+                let value=owner.delete_widget(id)?;
+                crate::hud_widget::close(&app,id);
+                value
+            },
+            "restore_widget"=>owner.restore_widget(params)?,
             _=>return Err("Unknown display preference operation".into()),
         };
         coordinator::presentation_changed(&app,&value);Ok(value)

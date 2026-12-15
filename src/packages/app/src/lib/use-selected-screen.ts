@@ -18,11 +18,13 @@ export function useSelectedScreen(
   const selectedId =
     surfaceScreenId !== undefined
       ? surfaceScreenId
-      : (monitors.find((monitor) => monitor.screenId === preferredScreenId)
-          ?.screenId ??
-        monitors.find((monitor) => monitor.primary)?.screenId ??
-        monitors[0]?.screenId ??
-        "");
+      : settings && preferredScreenId === "all"
+        ? "all"
+        : (monitors.find((monitor) => monitor.screenId === preferredScreenId)
+            ?.screenId ??
+          monitors.find((monitor) => monitor.primary)?.screenId ??
+          monitors[0]?.screenId ??
+          "");
   function selectScreen(id: string) {
     setPreferredScreenId(id);
     localStorage.setItem(selectedScreenKey, id);

@@ -8,8 +8,10 @@ mod rules;
 mod settings;
 mod simple_style;
 mod style_rules;
+mod surface;
 mod tools;
 mod tree;
+mod widgets;
 pub use rules::{mark, resting_agents, QUEUE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -41,6 +43,7 @@ const GLOBAL: &[&str] = &[
     "clearGlass",
     "glassStyle",
     "glassFollowsSystem",
+    "windowTransparency",
 ];
 /// A display setting's value before the person sets it.
 pub fn global_default(key: &str) -> Option<Value> {
@@ -71,7 +74,15 @@ struct Saved {
     screen_defaults: Map<String, Value>,
     shared_layout: Value,
     layouts: Map<String, Value>,
+    #[serde(default)]
+    shared_panel_surface: Map<String, Value>,
+    #[serde(default)]
+    panel_surfaces: Map<String, Value>,
     sources: Map<String, Value>,
+    #[serde(default)]
+    presets: Map<String, Value>,
+    #[serde(default)]
+    widgets: Vec<Value>,
 }
 impl Default for Saved {
     fn default() -> Self {
@@ -82,7 +93,11 @@ impl Default for Saved {
             screen_defaults: Map::new(),
             shared_layout: json!({}),
             layouts: Map::new(),
+            shared_panel_surface: Map::new(),
+            panel_surfaces: Map::new(),
             sources: Map::new(),
+            presets: Map::new(),
+            widgets: vec![],
         }
     }
 }
@@ -93,7 +108,9 @@ struct State {
     initialized: bool,
     revision: u64,
     layouts: HashMap<String, Value>,
+    panel_surfaces: HashMap<String, Value>,
     styles: HashMap<String, Value>,
+    preset_names: HashMap<String, String>,
     app: Option<Value>,
     holds: HashMap<String, i64>,
     screens: Vec<Value>,
@@ -119,6 +136,33 @@ fn object<'a>(value: &'a Value, label: &str) -> Result<&'a Map<String, Value>, S
 fn merge(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
     for (k, v) in patch {
         target.insert(k.clone(), v.clone());
+    }
+}
+/// Merge a HUD style patch into `target`, deep-merging `hudSurface` and
+/// treating `null` values as clearing an override back to defaults.
+pub(super) fn merge_style_patch(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
+    for (k, v) in patch {
+        if k == "hudSurface" {
+            if v.is_null() {
+                target.remove(k);
+            } else if let Some(s_patch) = v.as_object() {
+                let mut current = target
+                    .get(k)
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                surface::apply_patch(&mut current, s_patch);
+                if current.is_empty() {
+                    target.remove(k);
+                } else {
+                    target.insert(k.clone(), Value::Object(current));
+                }
+            }
+        } else if v.is_null() {
+            target.remove(k);
+        } else {
+            target.insert(k.clone(), v.clone());
+        }
     }
 }
 /// A direct Settings edit supersedes only that setting of an app draft.
@@ -169,7 +213,9 @@ impl Presentation {
                 initialized,
                 revision: 0,
                 layouts: HashMap::new(),
+                panel_surfaces: HashMap::new(),
                 styles: HashMap::new(),
+                preset_names: HashMap::new(),
                 app: None,
                 holds: HashMap::new(),
                 screens: vec![],
@@ -207,16 +253,23 @@ impl Presentation {
     }
     fn view_of(s: &mut State) -> Value {
         s.holds.retain(|_, until| *until > now());
+        let mut screen_defaults = s.saved.screen_defaults.clone();
+        if let Some(patch) = s.styles.get("all").and_then(Value::as_object) {
+            merge_style_patch(&mut screen_defaults, patch);
+        }
         let mut screens = s.saved.screens.clone();
         for (id, patch) in &s.styles {
-            merge(
-                screens
+            if id == "all" {
+                continue;
+            }
+            if let Some(patch) = patch.as_object() {
+                let target = screens
                     .entry(id.clone())
                     .or_insert(json!({}))
                     .as_object_mut()
-                    .unwrap(),
-                patch.as_object().unwrap(),
-            );
+                    .unwrap();
+                merge_style_patch(target, patch);
+            }
         }
         let shared = s.layouts.get("all").unwrap_or(&s.saved.shared_layout);
         let mut layouts = s.saved.layouts.clone();
@@ -229,7 +282,61 @@ impl Presentation {
                 }
             }
         }
-        json!({"revision":s.revision,"initialized":s.initialized,"glowHidden":s.glow_hidden,"store":{"version":3,"global":s.saved.global,"screens":screens,"screenDefaults":s.saved.screen_defaults},"sharedLayout":shared,"layouts":layouts,"sources":s.saved.sources,"appDraft":s.app,"drafts":{"layouts":s.layouts.keys().collect::<Vec<_>>(),"styles":s.styles.keys().collect::<Vec<_>>(),"app":s.app.is_some()},"holds":s.holds,"screens":s.screens})
+        let mut shared_panel_surface = s.saved.shared_panel_surface.clone();
+        if let Some(patch) = s.panel_surfaces.get("all").and_then(Value::as_object) {
+            surface::apply_patch(&mut shared_panel_surface, patch);
+        }
+        let mut panel_surfaces = s.saved.panel_surfaces.clone();
+        for (id, value) in &s.panel_surfaces {
+            if id == "all" {
+                continue;
+            }
+            if value.is_null() {
+                panel_surfaces.remove(id);
+            } else if let Some(patch) = value.as_object() {
+                let target = panel_surfaces
+                    .entry(id.clone())
+                    .or_insert(json!({}))
+                    .as_object_mut()
+                    .unwrap();
+                surface::apply_patch(target, patch);
+                if target.is_empty() {
+                    panel_surfaces.remove(id);
+                }
+            }
+        }
+        let mut draft_layouts: Vec<&String> = s.layouts.keys().collect();
+        for key in s.panel_surfaces.keys().chain(s.preset_names.keys()) {
+            if !draft_layouts.contains(&key) {
+                draft_layouts.push(key);
+            }
+        }
+        json!({
+            "revision": s.revision,
+            "initialized": s.initialized,
+            "glowHidden": s.glow_hidden,
+            "store": {
+                "version": 3,
+                "global": s.saved.global,
+                "screens": screens,
+                "screenDefaults": screen_defaults,
+            },
+            "sharedLayout": shared,
+            "layouts": layouts,
+            "sharedPanelSurface": shared_panel_surface,
+            "panelSurfaces": panel_surfaces,
+            "widgets": s.saved.widgets,
+            "sources": s.saved.sources,
+            "appDraft": s.app,
+            "drafts": {
+                "layouts": draft_layouts,
+                "panelSurfaces": s.panel_surfaces.keys().collect::<Vec<_>>(),
+                "styles": s.styles.keys().collect::<Vec<_>>(),
+                "app": s.app.is_some(),
+            },
+            "holds": s.holds,
+            "screens": s.screens,
+        })
     }
 
     /// Shows or hides the notch glow.

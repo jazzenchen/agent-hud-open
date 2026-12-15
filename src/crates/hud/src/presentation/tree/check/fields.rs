@@ -29,6 +29,52 @@ impl Check {
         false
     }
 
+    pub(super) fn fraction(&mut self, value: &Value, at: &str) -> bool {
+        if value
+            .as_f64()
+            .is_some_and(|n| n.is_finite() && (0.0..=1.0).contains(&n))
+        {
+            return true;
+        }
+        self.issues.push(format!("{at} is a number from 0 to 1."));
+        false
+    }
+
+    pub(super) fn named_or_hex(&mut self, value: &Value, at: &str, allowed: &[&str]) -> bool {
+        if value
+            .as_str()
+            .is_some_and(|s| allowed.contains(&s) || is_hex_color(s))
+        {
+            return true;
+        }
+        self.issues.push(format!(
+            "{at} is one of {} or a hex colour (#rrggbb).",
+            quoted(allowed)
+        ));
+        false
+    }
+
+    pub(super) fn hex_only(&mut self, value: &Value, at: &str) -> bool {
+        if value.as_str().is_some_and(is_hex_color) {
+            return true;
+        }
+        self.issues.push(format!(
+            "{at} is a hex colour (#rgb, #rrggbb or #rrggbbaa)."
+        ));
+        false
+    }
+
+    pub(super) fn image_src(&mut self, value: &Value, at: &str) -> bool {
+        if value.as_str().is_some_and(is_image_src) {
+            return true;
+        }
+        self.issues.push(format!(
+            "{at} is an absolute/~/ image file path ({}) or a data:image/...;base64,... URI.",
+            quoted(IMAGE_EXTENSIONS)
+        ));
+        false
+    }
+
     /// One field of a control, by its type.
     pub(super) fn field(
         &mut self,
@@ -49,11 +95,18 @@ impl Check {
             ("repeat", "limit") => self.number_in(value, at, 1, REPEAT_LIMIT),
             ("text", "text") | ("logo", "agent") => self.text(value, at, scope),
             ("text", "style") => self.named(value, at, TEXT_STYLES),
-            ("text", "color") => self.named(value, at, COLORS),
+            ("text", "color") => self.named_or_hex(value, at, COLORS),
             ("text", "align") => self.named(value, at, TEXT_ALIGNS),
             ("logo", "size") => self.named(value, at, SIZES),
+            ("image", "src") => self.image_src(value, at),
+            ("image", "size") => self.named(value, at, IMAGE_SIZES),
+            ("image", "height") => self.number_in(value, at, 16, 480),
+            ("image", "radius") => self.number_in(value, at, 0, 240),
+            ("image", "fit") => self.named(value, at, IMAGE_FITS),
+            ("image", "opacity") => self.fraction(value, at),
             ("rings" | "segments", "size") => self.named(value, at, RING_SIZES),
             ("rings" | "segments", "center") => self.named(value, at, CENTERS),
+            ("rings" | "segments", "color") => self.named_or_hex(value, at, COLORS),
             ("bar", "value") => self.share(value, at, scope),
             ("bar", "level") => {
                 if value.as_str().is_some_and(|s| s.starts_with('{')) {
@@ -62,10 +115,14 @@ impl Check {
                     self.named(value, at, LEVELS)
                 }
             }
+            ("bar", "color") => self.named_or_hex(value, at, COLORS),
+            ("bar", "track") | ("divider", "color") => self.hex_only(value, at),
             ("rings" | "segments", "items") => self.items(value, at, scope),
             ("rings" | "segments", "legend") => self.boolean(value, at),
             ("chart", "period") => self.named(value, at, PERIODS),
             ("chart", "agent") => self.text(value, at, scope),
+            ("chart", "title") | ("chart", "unit") => self.text(value, at, scope),
+            ("chart", "header") => self.boolean(value, at),
             ("picker", "state") => {
                 let named = value.as_str().unwrap_or("");
                 if scope.states.iter().any(|(name, _)| name == named) {
@@ -223,9 +280,11 @@ fn fields_of(kind: &str) -> String {
         "repeat" => &["over", "where", "sort", "limit", "children"],
         "text" => &["text", "style", "color", "align"],
         "logo" => &["agent", "size"],
-        "bar" => &["value", "level"],
-        "rings" | "segments" => &["items", "size", "legend"],
-        "chart" => &["period", "agent"],
+        "image" => &["src", "size", "height", "radius", "fit", "opacity"],
+        "bar" => &["value", "level", "color", "track"],
+        "rings" | "segments" => &["items", "size", "legend", "center", "color"],
+        "chart" => &["period", "agent", "title", "header", "unit"],
+        "divider" => &["color"],
         "picker" => &["state", "options"],
         _ => &[],
     };

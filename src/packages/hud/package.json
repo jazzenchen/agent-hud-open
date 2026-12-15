@@ -15,6 +15,7 @@
     "./HUDScene": "./src/HUDScene.tsx",
     "./GuideDock": "./src/GuideDock.tsx",
     "./HoverPanel": "./src/HoverPanel.tsx",
+    "./PanelBackdrop": "./src/panel/PanelBackdrop.tsx",
     "./PanelContext": "./src/PanelContext.tsx",
     "./bots/mark-director": "./src/bots/mark-director.ts",
     "./geometry": "./src/geometry.ts",

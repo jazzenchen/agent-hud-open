@@ -109,7 +109,23 @@ pub(in crate::presentation) fn apply(
                         continue;
                     }
                     if let Some(fields) = node.as_object_mut() {
-                        if value.is_null() {
+                        if path.is_empty() && key == "surface" {
+                            if value.is_null() {
+                                fields.insert("surface".into(), Value::Null);
+                            } else if let Some(patch) = value.as_object() {
+                                let mut merged = fields
+                                    .get("surface")
+                                    .and_then(Value::as_object)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                for (sk, sv) in patch {
+                                    merged.insert(sk.clone(), sv.clone());
+                                }
+                                fields.insert("surface".into(), Value::Object(merged));
+                            } else {
+                                fields.insert("surface".into(), value.clone());
+                            }
+                        } else if value.is_null() {
                             fields.remove(key);
                         } else {
                             fields.insert(key.clone(), value.clone());

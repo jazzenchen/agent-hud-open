@@ -26,17 +26,19 @@ export interface Scope {
   items: { name: string; item: Item }[];
   state: Record<string, string>;
   now: number;
+  tokens?: Record<string, number | null>;
   language: Language;
   calendar: WeekCalendar;
 }
 
-/** The value a path reads where it stands: `window.used`, `now.time`, `state.tab`. */
+/** The value a path reads where it stands: `window.used`, `now.time`, `tokens.day`, `state.tab`. */
 export function read(path: string, scope: Scope): unknown {
   const dot = path.indexOf(".");
   if (dot < 0) return undefined;
   const name = path.slice(0, dot).trim(),
     field = path.slice(dot + 1).trim();
   if (name === "now") return field === "time" ? scope.now : undefined;
+  if (name === "tokens") return scope.tokens?.[field];
   if (name === "state") return scope.state[field];
   for (let i = scope.items.length - 1; i >= 0; i--)
     if (scope.items[i].name === name) return scope.items[i].item[field];
@@ -47,7 +49,12 @@ export function read(path: string, scope: Scope): unknown {
 function ownFormat(path: string): string | null {
   const field = path.slice(path.indexOf(".") + 1);
   if (path === "now.time") return "clock";
-  if (field === "used" || field === "burn") return "percent";
+  if (path.startsWith("tokens.")) {
+    if (field === "usd" || field === "cny") return "money";
+    return "tokens";
+  }
+  if (field === "used" || field === "remaining" || field === "burn")
+    return "percent";
   if (field === "resetsAt" || field === "runsOutAt") return "countdown";
   if (field === "updatedAt") return "relative";
   if (field === "amount" || field === "cost") return "money";
@@ -86,10 +93,12 @@ export function formatted(
         : String(value);
     case "money": {
       if (!Number.isFinite(number)) return "—";
-      const currency = read(
-        `${scope.items.at(-1)?.name ?? ""}.currency`,
-        scope,
-      );
+      const currency =
+        path === "tokens.cny"
+          ? "CNY"
+          : path === "tokens.usd"
+            ? "USD"
+            : read(`${scope.items.at(-1)?.name ?? ""}.currency`, scope);
       try {
         return moneyShort(
           number,

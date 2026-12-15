@@ -134,6 +134,34 @@ pub(in crate::presentation) fn normalize_layout(value: &Value) -> Result<Value, 
     {
         v.insert("width".into(), json!(width));
     }
+    for key in ["backgroundColor", "cardColor"] {
+        if let Some(color) = style[key].as_str().filter(|s| tree::is_hex_color(s)) {
+            v.insert(key.into(), json!(color));
+        }
+    }
+    for key in ["backgroundOpacity", "backgroundImageOpacity"] {
+        if let Some(alpha) = style[key]
+            .as_f64()
+            .filter(|n| n.is_finite() && (0.0..=1.0).contains(n))
+        {
+            v.insert(key.into(), json!((alpha * 1000.0).round() / 1000.0));
+        }
+    }
+    if let Some(src) = style["backgroundImage"]
+        .as_str()
+        .filter(|s| tree::is_image_src(s))
+    {
+        v.insert("backgroundImage".into(), json!(src));
+    }
+    if let Some(fit) = style["backgroundFit"]
+        .as_str()
+        .filter(|s| tree::IMAGE_FITS.contains(s) && *s != "cover")
+    {
+        v.insert("backgroundFit".into(), json!(fit));
+    }
+    if let Some(blur) = whole(&style["backgroundBlur"]).filter(|n| (1..=40).contains(n)) {
+        v.insert("backgroundBlur".into(), json!(blur));
+    }
     if !v.is_empty() {
         out.insert("style".into(), Value::Object(v));
     }
@@ -183,6 +211,21 @@ pub(in crate::presentation) fn normalize_layout(value: &Value) -> Result<Value, 
     let model_order = strings(&tokens["modelOrder"]);
     if !model_order.is_empty() {
         v.insert("modelOrder".into(), json!(model_order));
+    }
+    if let Some(title) = tokens["title"]
+        .as_str()
+        .filter(|s| !s.is_empty() && s.chars().count() <= 60)
+    {
+        v.insert("title".into(), json!(title));
+    }
+    if tokens["header"] == false {
+        v.insert("header".into(), json!(false));
+    }
+    if let Some(unit) = tokens["unit"]
+        .as_str()
+        .filter(|s| !s.is_empty() && s.chars().count() <= 16)
+    {
+        v.insert("unit".into(), json!(unit));
     }
     if !v.is_empty() {
         out.insert("tokens".into(), Value::Object(v));

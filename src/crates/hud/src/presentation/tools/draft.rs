@@ -1,14 +1,12 @@
 //! draft_hud: a proposal checked whole and kept as what it changes.
 use super::choices::{
-    canonical, choice, effective, hold_for_edit, proposal_note, propose_choice, propose_shared,
-    propose_style, saved_layout,
+    canonical, choice, effective, hold_for_edit, proposal_note, propose_choice,
+    propose_panel_surface, propose_shared, propose_style, restore_panel_surface, saved_layout,
 };
 use super::listing::{app_listing, listing};
 use super::*;
+use crate::presentation::surface::{self, SurfaceKind};
 
-/// The agents a scope's layout can list in `hud.agents` now, and who shows them: an
-/// attached screen's own in `mode`, the mode it has now where none is given, else what
-/// any attached screen can show.
 fn hud_agents(s: &State, id: &str, mode: Option<&str>, snapshot: &Value) -> (Vec<String>, String) {
     let mode_of = |key: &str, has_notch: bool| {
         style_rules::effective(s, key, has_notch)
@@ -42,8 +40,6 @@ fn refusal(reasons: Vec<String>) -> String {
     format!("Nothing was changed. {}", reasons.join(" "))
 }
 
-/// draft_hud: a layout for a scope, a screen's style, the app's settings, or `from`
-/// a version (HUDTools.propose).
 pub(super) fn draft(
     s: &mut State,
     id: &str,
@@ -60,6 +56,7 @@ pub(super) fn draft(
         if LAYOUT_KEYS
             .iter()
             .chain(TREE_KEYS)
+            .chain(&["panelSurface"])
             .any(|k| !params[*k].is_null())
         {
             return Err("Nothing was changed. Pass either from or a layout, not both.".into());
@@ -67,15 +64,15 @@ pub(super) fn draft(
         if !app.reasons.is_empty() {
             return Err(refusal(app.reasons));
         }
-        // A proposal is whole: for a screen, the previous version brings its look back,
-        // as Revert to Previous does; the default layout and the shared one leave the
-        // look as saved, so a style draft they do not bring is dropped.
         match from.as_str() {
             Some("default") => {
                 if id == "all" {
                     propose_shared(s, json!({}), &present);
+                    propose_panel_surface(s, "all", &Value::Null);
+                    s.styles.remove("all");
                 } else {
                     propose_choice(s, id, Some(json!({})));
+                    propose_panel_surface(s, id, &Value::Null);
                     s.styles.remove(id);
                 }
             }
@@ -92,8 +89,18 @@ pub(super) fn draft(
                 };
                 if id == "all" {
                     propose_shared(s, canonical(&previous.shared_layout), &present);
+                    restore_panel_surface(
+                        s,
+                        "all",
+                        &Value::Object(previous.shared_panel_surface.clone()),
+                    );
                 } else {
                     propose_choice(s, id, previous.layouts.get(id).map(canonical));
+                    restore_panel_surface(
+                        s,
+                        id,
+                        previous.panel_surfaces.get(id).unwrap_or(&Value::Null),
+                    );
                     match &screen {
                         Some(screen) => {
                             let look = style_rules::restoring(
@@ -119,11 +126,79 @@ pub(super) fn draft(
                     return Err("Nothing was changed. from \"shared\" is for a screen: it proposes that the screen use the shared layout, which is screen \"all\".".into());
                 }
                 propose_choice(s, id, None);
-                s.styles.remove(id);
+                propose_panel_surface(s, id, &Value::Null);
+                // Clear inheritable HUD overrides on this screen while preserving physical placement.
+                let mut clear_hud = Map::new();
+                if let Some(own) = s.saved.screens.get(id).and_then(Value::as_object) {
+                    for k in own.keys() {
+                        if !style_rules::PHYSICAL_STORED.contains(&k.as_str())
+                            && !PRESENCE.contains(&k.as_str())
+                            && !HARDWARE.contains(&k.as_str())
+                        {
+                            clear_hud.insert(k.clone(), Value::Null);
+                        }
+                    }
+                }
+                if clear_hud.is_empty() {
+                    s.styles.remove(id);
+                } else {
+                    s.styles.insert(id.into(), Value::Object(clear_hud));
+                }
+            }
+            Some(spec) if spec.starts_with("preset:") => {
+                let preset_name = spec.trim_start_matches("preset:").trim();
+                let Some(preset) = s.saved.presets.get(preset_name).cloned() else {
+                    let mut names: Vec<&str> =
+                        s.saved.presets.keys().map(String::as_str).collect();
+                    names.sort();
+                    let list = if names.is_empty() {
+                        "No presets are saved yet.".into()
+                    } else {
+                        format!("Saved presets: {}.", quoted(&names))
+                    };
+                    return Err(format!(
+                        "Nothing was changed. No preset is named \"{preset_name}\". {list}"
+                    ));
+                };
+                let layout = canonical(preset.get("layout").unwrap_or(&json!({})));
+                let ps = preset
+                    .get("panelSurface")
+                    .cloned()
+                    .unwrap_or_else(|| Value::Object(surface::legacy_panel_surface_from_layout(&layout)));
+                if id == "all" {
+                    propose_shared(s, layout, &present);
+                    restore_panel_surface(s, "all", &ps);
+                } else {
+                    propose_choice(s, id, Some(layout));
+                    restore_panel_surface(s, id, &ps);
+                }
+                if let Some(hud) = preset.get("hud").and_then(Value::as_object) {
+                    // Never clobber physical screen placement when loading a preset.
+                    let safe_hud: Map<String, Value> = hud
+                        .iter()
+                        .filter(|(k, _)| {
+                            !style_rules::PHYSICAL_STORED.contains(&k.as_str())
+                                && !PRESENCE.contains(&k.as_str())
+                                && !HARDWARE.contains(&k.as_str())
+                        })
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect();
+                    let has_notch = screen
+                        .as_ref()
+                        .is_some_and(|screen| screen["hasNotch"] == true);
+                    let look = style_rules::applying(&safe_hud, s, id, has_notch);
+                    if look.is_empty() {
+                        s.styles.remove(id);
+                    } else {
+                        s.styles.insert(id.into(), Value::Object(look));
+                    }
+                } else {
+                    s.styles.remove(id);
+                }
             }
             _ => {
                 return Err(
-                    "Nothing was changed. from is \"default\", \"previous\" or \"shared\".".into(),
+                    "Nothing was changed. from is \"default\", \"previous\", \"shared\" or \"preset:<name>\".".into(),
                 )
             }
         }
@@ -138,11 +213,19 @@ pub(super) fn draft(
         return Ok(listing(s, id, snapshot, catalog, Some(&note)));
     }
     let current = effective(s, id).clone();
+    let (current_surface, _) = surface::effective_panel_surface(s, id, &current);
     let whole_tree = params.get("panel").filter(|v| !v.is_null());
     let edits = params.get("edit").filter(|v| !v.is_null());
+    let top_panel_surface = params.get("panelSurface");
     let mut tree_reasons = vec![];
     let mut tree_notes = vec![];
-    let mut document = if whole_tree.is_some() || edits.is_some() {
+    let mut tree_surface: Option<Value> = None;
+    let has_layout_keys = LAYOUT_KEYS
+        .iter()
+        .any(|k| *k != "hud" && !params[*k].is_null())
+        || params["hud"]["agents"].is_array();
+    let has_tree = whole_tree.is_some() || edits.is_some();
+    let mut document = if has_tree {
         if whole_tree.is_some() && edits.is_some() {
             return Err(
                 "Nothing was changed. Pass either panel, the whole tree, or edit, steps that change it, not both."
@@ -156,13 +239,13 @@ pub(super) fn draft(
             .collect();
         if !spelled.is_empty() {
             return Err(format!(
-                "Nothing was changed. {} spell the layout the older way; with panel or edit, set them in the tree: the panel's spacing, separators, width and countdown, the blocks' and sections' fields, and their order as the children's order.",
+                "Nothing was changed. {} spell the layout the older way; with panel or edit, set them in the tree: the panel's spacing, separators, width, countdown and surface, the blocks' and sections' fields, and their order as the children's order.",
                 quoted(&spelled)
             ));
         }
         let mut panel = match whole_tree {
             Some(given) => given.clone(),
-            None => tree::tree(&current, &present),
+            None => tree::tree_with_surface(&current, &present, &current_surface),
         };
         if let Some(edits) = edits {
             let (issues, notes) = tree::apply(&mut panel, edits);
@@ -171,8 +254,8 @@ pub(super) fn draft(
         }
         let read = tree::layout_from(&panel, &present);
         tree_reasons.extend(read.issues);
+        tree_surface = read.surface;
         let mut document = read.layout;
-        // The tree does not spell the resting HUD's agents: they stay unless given.
         let mut hud = params["hud"].clone();
         if hud["agents"].is_null() && !current["hud"]["agents"].is_null() {
             if !hud.is_object() {
@@ -184,7 +267,7 @@ pub(super) fn draft(
             document["hud"] = hud;
         }
         document
-    } else {
+    } else if has_layout_keys {
         let mut document = Value::Object(
             arguments
                 .iter()
@@ -194,16 +277,47 @@ pub(super) fn draft(
         );
         tree::carry(&mut document, &current);
         document
+    } else {
+        current.clone()
     };
     let name = screen_name(s, id, false);
     let held = [canonical(effective(s, id)), canonical(saved_layout(s, id))];
-    // A project named by a path inside it, an agent's own working directory among
-    // them, is listed by its id.
     let projects = rules::project_match(&document["sessions"]["projects"], snapshot, &held);
-    // Every reason at once: what reading would forgive, then what the rest asks that
-    // the panel, the screen's resting HUD or the app cannot draw as asked.
     let mut reasons = tree_reasons;
-    reasons.extend(rules::misreadings(&document));
+    // Validate panel surface (either top-level panelSurface or root panel.surface)
+    let panel_surface_given = match (top_panel_surface, &tree_surface) {
+        (Some(top), Some(tree_s))
+            if !top.is_null() && !same(tree_s, &Value::Object(current_surface.clone())) =>
+        {
+            reasons.push("Pass either panelSurface or panel.surface, not both.".into());
+            None
+        }
+        (Some(top), _) => {
+            reasons.extend(surface::misreadings(
+                SurfaceKind::Panel,
+                "panelSurface",
+                top,
+            ));
+            Some(top.clone())
+        }
+        (None, Some(tree_s)) => {
+            reasons.extend(surface::misreadings(
+                SurfaceKind::Panel,
+                "panel.surface",
+                tree_s,
+            ));
+            Some(tree_s.clone())
+        }
+        (None, None) => None,
+    };
+    if has_tree || has_layout_keys {
+        reasons.extend(rules::misreadings(&document));
+        reasons.extend(rules::issues(&document, &present, &held));
+        reasons.extend(rules::filter_issues(&document, snapshot, checked, &held));
+        reasons.extend(projects.issues.iter().cloned());
+    } else if !params["hud"].is_null() {
+        reasons.extend(style_rules::misreadings(&params["hud"]));
+    }
     let style = style_rules::proposal(
         &params["hud"],
         id,
@@ -212,27 +326,46 @@ pub(super) fn draft(
         &name,
         &attached_list(s),
     );
-    reasons.extend(rules::issues(&document, &present, &held));
-    reasons.extend(rules::filter_issues(&document, snapshot, checked, &held));
-    reasons.extend(projects.issues.iter().cloned());
     reasons.extend(style.reasons.iter().cloned());
     let (available, whose) = hud_agents(s, id, style.mode.as_deref(), snapshot);
-    reasons.extend(rules::hud_issues(&document, &available, &whose, &held));
+    if has_tree || has_layout_keys {
+        reasons.extend(rules::hud_issues(&document, &available, &whose, &held));
+    }
     reasons.extend(app.reasons.iter().cloned());
+    let preset_name = match params.get("presetName").filter(|v| !v.is_null()) {
+        None => None,
+        Some(Value::String(name))
+            if !name.trim().is_empty()
+                && name.trim().chars().count() <= 40
+                && !name.contains(':')
+                && !name.chars().any(char::is_control) =>
+        {
+            Some(name.trim().to_owned())
+        }
+        Some(_) => {
+            reasons.push(
+                "presetName is a non-empty string up to 40 characters without colons.".into(),
+            );
+            None
+        }
+    };
     if !reasons.is_empty() {
         return Err(refusal(reasons));
     }
-    // A proposal that draws what is saved is the saved layout, however it is spelled
-    // out: it leaves no draft. A proposal is whole: a style it leaves out is the style
-    // the screen has saved. A call with the style alone leaves the layout as it is, and
-    // a call with the app's settings alone leaves the layout and the style.
     let style_alone = style_rules::gives_style_alone(arguments);
     let app_alone = app_rules::gives_app_alone(arguments);
-    if document["sessions"]["projects"].is_array() {
-        document["sessions"]["projects"] = json!(projects.ids);
-    }
-    let asked = rules::reduced(&normalize_layout(&document)?, &present);
-    if !style_alone && !app_alone {
+    let surface_only = panel_surface_given.is_some()
+        && !has_layout_keys
+        && (!has_tree || {
+            let asked_layout = rules::reduced(&normalize_layout(&document)?, &present);
+            let cur_layout = rules::reduced(&canonical(&current), &present);
+            same(&asked_layout, &cur_layout)
+        });
+    if !style_alone && !app_alone && !surface_only && (has_tree || has_layout_keys) {
+        if document["sessions"]["projects"].is_array() {
+            document["sessions"]["projects"] = json!(projects.ids);
+        }
+        let asked = rules::reduced(&normalize_layout(&document)?, &present);
         if id == "all" {
             propose_shared(s, asked, &present);
         } else {
@@ -240,15 +373,19 @@ pub(super) fn draft(
             propose_choice(s, id, choice);
         }
     }
-    if id != "all" && !app_alone {
+    if let Some(ps) = &panel_surface_given {
+        propose_panel_surface(s, id, ps);
+    }
+    if !app_alone && !params["hud"].is_null() {
         propose_style(s, id, &style);
+    }
+    if let Some(preset_name) = &preset_name {
+        s.preset_names.insert(id.into(), preset_name.clone());
     }
     if app.given {
         s.app = app.reduced.clone();
     }
-    // A layout edit holds its screen's panel open; the style alone closes it, so the
-    // HUD it restyled shows; the app's settings alone hold nothing and close nothing.
-    if style_alone {
+    if style_alone && panel_surface_given.is_none() {
         s.holds.remove(id);
     } else if !app_alone {
         hold_for_edit(s, id);
@@ -261,6 +398,9 @@ pub(super) fn draft(
         return Ok(listing(s, id, snapshot, catalog, Some(&note)));
     }
     let mut note = proposal_note(s, id);
+    if let Some(preset_name) = &preset_name {
+        note += &format!(" Saving this draft also saves the preset \"{preset_name}\".");
+    }
     for added in &tree_notes {
         note += &format!(" {added}");
     }
@@ -272,7 +412,7 @@ pub(super) fn draft(
             " \"{given}\" names the project \"{id}\", which sessions.projects lists by that id."
         );
     }
-    if style_alone {
+    if style_alone && panel_surface_given.is_none() {
         note += &format!(
             " The layout of the panel on {name} is unchanged: a call with only hud style fields leaves the layout as it is."
         );

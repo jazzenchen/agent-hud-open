@@ -18,6 +18,14 @@ pub(super) fn section_node(layout: &Value, id: &str, hidden: bool) -> Value {
                     node.insert(key.into(), tokens[key].clone());
                 }
             }
+            for key in ["title", "unit"] {
+                if let Some(text) = tokens[key].as_str().filter(|s| !s.is_empty()) {
+                    node.insert(key.into(), json!(text));
+                }
+            }
+            if tokens["header"] == false {
+                node.insert("header".into(), json!(false));
+            }
         }
         "quotaHistory" | "planValue" => {
             let options = &layout[id];

@@ -58,6 +58,36 @@ export const screen = z
   .describe(
     "An attached screen key from get_hud, or all for the shared layout.",
   );
+const surfaceAppearance = z.enum(["inherit", "dark", "light"]);
+const surfaceClearGlass = z.union([z.literal("inherit"), z.boolean()]);
+const surfaceFit = z.enum(["cover", "contain", "fill"]);
+const hudSurface = z
+  .object({
+    appearance: surfaceAppearance.nullable().optional(),
+    transparency: z.number().min(0).max(1).nullable().optional(),
+    clearGlass: surfaceClearGlass.nullable().optional(),
+    backgroundColor: z.string().nullable().optional(),
+    borderColor: z.string().nullable().optional(),
+    backgroundImage: z.string().nullable().optional(),
+    backgroundFit: surfaceFit.nullable().optional(),
+    backgroundImageOpacity: z.number().min(0).max(1).nullable().optional(),
+    backgroundBlur: z.number().min(0).max(40).nullable().optional(),
+  })
+  .strict();
+const panelSurface = z
+  .object({
+    appearance: surfaceAppearance.nullable().optional(),
+    transparency: z.number().min(0).max(1).nullable().optional(),
+    clearGlass: surfaceClearGlass.nullable().optional(),
+    backgroundColor: z.string().nullable().optional(),
+    cardColor: z.string().nullable().optional(),
+    backgroundImage: z.string().nullable().optional(),
+    backgroundFit: surfaceFit.nullable().optional(),
+    backgroundImageOpacity: z.number().min(0).max(1).nullable().optional(),
+    backgroundBlur: z.number().min(0).max(40).nullable().optional(),
+  })
+  .strict();
+
 const hud = z
   .object({
     agents: keys.optional(),
@@ -71,10 +101,10 @@ const hud = z
     simpleStyle: z.enum(["rings", "segments", "bars", "numbers"]).optional(),
     showNumbers: z.boolean().optional(),
     separateAgents: z.boolean().optional(),
-    transparency: z.number().min(0).max(1).optional(),
     dockTransparency: z.number().min(0).max(1).optional(),
     clearGlass: z.boolean().optional(),
     mergeBubbles: z.boolean().optional(),
+    surface: hudSurface.nullable().optional(),
     glow: z
       .object({
         style: z
@@ -102,6 +132,7 @@ const hud = z
 const app = z
   .object({
     appearance: z.enum(["dark", "light", "system"]).optional(),
+    windowTransparency: z.number().min(0).max(1).optional(),
     botLogos: z.boolean().optional(),
     showMenuBarIcon: z.boolean().optional(),
     language: z
@@ -151,7 +182,19 @@ export const proposal = z
       .describe(
         "The whole panel tree, as get_hud returns it in panel, changed. Use it or edit, not both, and not with order, sections, blocks, style, sessions, tokens, quotaHistory or planValue.",
       ),
-    from: z.enum(["default", "previous", "shared"]).optional(),
+    from: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("default, previous, shared, or preset:<name>."),
+    presetName: z
+      .string()
+      .min(1)
+      .max(40)
+      .optional()
+      .describe(
+        "Optional preset name to save this layout and HUD style under once the user presses Save.",
+      ),
     order: keys.optional(),
     sections: z.array(sectionIds).optional(),
     hiddenSections: z.array(sectionIds).optional(),
@@ -165,6 +208,12 @@ export const proposal = z
       })
       .strict()
       .optional(),
+    panelSurface: panelSurface
+      .nullable()
+      .optional()
+      .describe(
+        'Panel visual surface (appearance, transparency, clearGlass, backgroundColor, cardColor, backgroundImage, blur). Inherits from screen "all" and can be overridden per screen; pass null on a screen to revert to shared defaults.',
+      ),
     sessions: z
       .object({
         limit: z.number().int().min(1).max(10).optional(),
@@ -179,6 +228,9 @@ export const proposal = z
         period: period.optional(),
         agents: keys.optional(),
         models: keys.optional(),
+        title: z.string().max(60).optional(),
+        header: z.boolean().optional(),
+        unit: z.string().max(16).optional(),
       })
       .strict()
       .optional(),

@@ -146,6 +146,9 @@ export function SourceTokenChart({
     .filter(({ model }) =>
       points.some((point) => (point.models?.[model.id] ?? 0) > 0),
     );
+  const showHeader = layout.header !== false;
+  const heading = layout.title ?? t("Tokens");
+  const unit = layout.unit ?? "tok";
   return (
     <section
       className="hud-source-token-chart"
@@ -154,89 +157,94 @@ export function SourceTokenChart({
         // As wide as its place, never wider: a long total shortens instead.
         gridTemplateColumns: "minmax(0, 1fr)",
         // In a card taller than it needs, the chart takes the room left.
-        gridTemplateRows: "auto 1fr",
+        gridTemplateRows: showHeader ? "auto 1fr" : "1fr",
         gap: 6,
         paddingTop: bare ? 0 : 8,
         boxShadow: bare ? undefined : `inset 0 1px 0 ${colors.divider}`,
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          minHeight: 16,
-          gap: 8,
-        }}
-      >
-        <strong style={{ fontSize: 13, fontWeight: 600, color: colors.text }}>
-          {t("Tokens")}
-        </strong>
-        <span style={{ flex: 1 }} />
-        <div style={{ display: "flex", gap: 2 }}>
-          {periods.map((p) => {
-            const available = query.available || p.label === "24h";
-            return (
-              <Button
-                key={p.label}
-                size="xs"
-                variant="ghost"
-                aria-pressed={period === p.label}
-                disabled={!available}
-                title={
-                  available
-                    ? t("Last {{period}}", { period: p.label })
-                    : t("{{period}} history is not provided by this snapshot", {
-                        period: p.label,
-                      })
-                }
-                onClick={() => setPeriod(p.label)}
-                style={{
-                  height: 18,
-                  minHeight: 18,
-                  minWidth: 24,
-                  padding: "3px 2px",
-                  fontSize: 9,
-                  fontWeight: 600,
-                  borderRadius: 5,
-                  lineHeight: "12px",
-                  background:
-                    period === p.label ? colors.selected : "transparent",
-                  color: period === p.label ? colors.text : colors.tertiary,
-                }}
-              >
-                {p.label}
-              </Button>
-            );
-          })}
-        </div>
-        <span
+      {showHeader && (
+        <div
           style={{
-            ...tabular,
-            fontSize: 12,
-            color: colors.secondary,
-            whiteSpace: "nowrap",
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
+            display: "flex",
+            alignItems: "baseline",
+            minHeight: 16,
+            gap: 8,
           }}
-          title={notice ?? t("Recorded usage from the shared ledger")}
         >
-          {period} ·{" "}
-          {known ? (
-            <TokenCount tokens={total} still={still} moving={moving} />
-          ) : (
-            "—"
-          )}{" "}
-          tok
-        </span>
-      </div>
+          <strong style={{ fontSize: 13, fontWeight: 600, color: colors.text }}>
+            {heading}
+          </strong>
+          <span style={{ flex: 1 }} />
+          <div style={{ display: "flex", gap: 2 }}>
+            {periods.map((p) => {
+              const available = query.available || p.label === "24h";
+              return (
+                <Button
+                  key={p.label}
+                  size="xs"
+                  variant="ghost"
+                  aria-pressed={period === p.label}
+                  disabled={!available}
+                  title={
+                    available
+                      ? t("Last {{period}}", { period: p.label })
+                      : t(
+                          "{{period}} history is not provided by this snapshot",
+                          {
+                            period: p.label,
+                          },
+                        )
+                  }
+                  onClick={() => setPeriod(p.label)}
+                  style={{
+                    height: 18,
+                    minHeight: 18,
+                    minWidth: 24,
+                    padding: "3px 2px",
+                    fontSize: 9,
+                    fontWeight: 600,
+                    borderRadius: 5,
+                    lineHeight: "12px",
+                    background:
+                      period === p.label ? colors.selected : "transparent",
+                    color: period === p.label ? colors.text : colors.tertiary,
+                  }}
+                >
+                  {p.label}
+                </Button>
+              );
+            })}
+          </div>
+          <span
+            style={{
+              ...tabular,
+              fontSize: 12,
+              color: colors.secondary,
+              whiteSpace: "nowrap",
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+            title={notice ?? t("Recorded usage from the shared ledger")}
+          >
+            {period} ·{" "}
+            {known ? (
+              <TokenCount tokens={total} still={still} moving={moving} />
+            ) : (
+              "—"
+            )}
+            {unit ? ` ${unit}` : ""}
+          </span>
+        </div>
+      )}
       <div
         ref={histogram}
         className="hud-source-token-histogram"
         style={{
           position: "relative",
           minHeight: 40,
-          margin: "8px 6px 0",
+          margin: showHeader ? "8px 6px 0" : "2px 6px 0",
           boxShadow: `inset 0 -1px 0 ${colors.divider}`,
           display: "flex",
           alignItems: "flex-end",

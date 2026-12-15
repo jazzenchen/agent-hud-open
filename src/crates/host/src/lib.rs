@@ -21,6 +21,8 @@ mod glass_lab;
 mod glass_window;
 mod held;
 mod hud;
+mod hud_image;
+mod hud_widget;
 mod inspect;
 mod instance;
 mod launch_check;
@@ -142,6 +144,8 @@ pub fn run_with_options(
                 hud::hud_glass,
                 hud::hud_drag_start,
                 hud::hud_text_focus,
+                hud_image::hud_read_image,
+                hud_widget::widget_resize,
                 inspect::inspect_request,
                 held::held_request,
                 auxiliary::hud_show_main,
@@ -265,6 +269,7 @@ pub fn run_with_options(
             screens::install(app)?;
             shell::install(app.handle());
             coordinator::start(app.handle())?;
+            hud_widget::restore_all(app.handle(), app.state::<AppState>().demo);
             // Keep the claimed lock throughout setup, but accept handovers
             // only once Settings and every command owner can answer them.
             if let Some(lock) = instance {

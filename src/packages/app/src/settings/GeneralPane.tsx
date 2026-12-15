@@ -2,7 +2,14 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { guideEvents } from "../guide/use-hud-guide";
-import { Menu, Segments, SmallButton, ToggleRow } from "./SettingsControls";
+import {
+  Menu,
+  Segments,
+  Slide,
+  SmallButton,
+  ToggleRow,
+} from "./SettingsControls";
+import { GlassRow } from "./display/GlassRow";
 import { languages } from "@agent-hud/ui/format";
 import { useT } from "@agent-hud/ui/format-context";
 import {
@@ -21,7 +28,12 @@ const appearanceKeys = ["appearance", "language"];
 const usageKeys = ["quotaDisplay"];
 const startupKeys = ["launchAtLogin", "showMenuBarIcon"];
 
-export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
+export function GeneralPane({
+  snapshot,
+  config,
+  update,
+  action,
+}: SettingsPaneProps) {
   useEffect(() => {
     if (isTauri())
       void invoke("native_system_status").catch((error) =>
@@ -65,11 +77,13 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
       <Columns>
         <Column>
           <Section title={t("Appearance & language")}>
-            {/* One Appearance: the windows, the menu bar and every screen's
-                HUD and panel take it. */}
+            {/* Default Appearance for the app; a screen's HUD and panel can
+                each override it independently. */}
             <Row
               title={t("Appearance")}
-              subtitle={t("Windows, the menu bar and the HUD panel.")}
+              subtitle={t(
+                "Default look for windows, the menu bar, HUD and panel.",
+              )}
             >
               <Segments
                 label={t("Appearance")}
@@ -82,6 +96,16 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
                 change={setting("appearance")}
               />
             </Row>
+            <GlassRow config={config} update={update} t={t} />
+            <Slide
+              title={t("Window transparency")}
+              value={config.windowTransparency ?? 0}
+              min={0}
+              max={1}
+              step={0.05}
+              format={(value) => `${Math.round(value * 100)}%`}
+              change={(value) => update({ windowTransparency: value })}
+            />
             <Row title={t("Language")}>
               <Menu
                 label={t("Language")}

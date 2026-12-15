@@ -8,6 +8,7 @@ import type {
  * statistics, the sessions list, the quota history and the plan value. */
 export type PanelQuery =
   "statistics" | "sessions" | "quota_history" | "plan_value";
+export type PictureRequest = PanelQuery | "image";
 
 /** How long, from the picture page's start, its panel requests may take. The
  * host gives up on the whole picture after 25 s, and WebKit's own picture may
@@ -18,11 +19,12 @@ export type PanelQuery =
 export const QUERY_DEADLINE_MS = 8_000;
 
 /** Which section of the panel each request fills, as get_hud names them. */
-const SECTION: Record<PanelQuery, string> = {
+const SECTION: Record<PictureRequest, string> = {
   statistics: "tokens",
   sessions: "sessions",
   quota_history: "quotaHistory",
   plan_value: "planValue",
+  image: "image",
 };
 
 /** An answer as a picture shows it: sessions without their titles and
@@ -69,9 +71,9 @@ export function maskedAnswer(method: PanelQuery, value: unknown): unknown {
 }
 
 export class PictureQueries {
-  private open = new Map<Promise<unknown>, PanelQuery>();
+  private open = new Map<Promise<unknown>, PictureRequest>();
 
-  track<T>(method: PanelQuery, promise: Promise<T>): Promise<T> {
+  track<T>(method: PictureRequest, promise: Promise<T>): Promise<T> {
     this.open.set(promise, method);
     void promise.then(
       () => this.open.delete(promise),

@@ -89,10 +89,13 @@ export function useWindowTheme(
     : null;
   const theme =
     appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
-  const clear = Boolean(groundFollowsScreen && screenLook?.clearGlass);
-  const transparency =
-    groundFollowsScreen && screenLook ? screenLook.solidTransparency : 0;
-  const style = screenLook?.glassStyle ?? "clear";
+  const clear = Boolean(groundFollowsScreen && store.global.clearGlass);
+  const transparency = groundFollowsScreen
+    ? typeof store.global.windowTransparency === "number"
+      ? store.global.windowTransparency
+      : (screenLook?.solidTransparency ?? 0)
+    : 0;
+  const style = store.global.glassStyle ?? screenLook?.glassStyle ?? "clear";
   const [ground, setGround] = useState<Ground>("solid");
   useEffect(() => {
     const root = document.documentElement;

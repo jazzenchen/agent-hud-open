@@ -21,8 +21,8 @@ use super::*;
 pub(super) use edits::apply;
 pub(super) use read::layout_from;
 use section::section_node;
-pub(super) use vocabulary::catalog;
 use vocabulary::*;
+pub(super) use vocabulary::{catalog, is_hex_color, is_image_src, IMAGE_EXTENSIONS, IMAGE_FITS};
 
 // MARK: Layout to tree
 
@@ -108,7 +108,11 @@ fn custom_of(layout: &Value) -> Map<String, Value> {
 /// The panel a layout draws, as a tree: its sections in order with the controls of
 /// an agent's own placed among them, and the blocks in the order drawn, those that
 /// are away and the controls placed among them included.
-pub(super) fn tree(layout: &Value, present: &[Block]) -> Value {
+pub(super) fn tree_with_surface(
+    layout: &Value,
+    present: &[Block],
+    panel_surface: &Map<String, Value>,
+) -> Value {
     let layout = rules::normalize_layout(layout).unwrap_or_else(|_| json!({}));
     let custom = custom_of(&layout);
     let mut sections = strings(&layout["sections"]);
@@ -154,15 +158,21 @@ pub(super) fn tree(layout: &Value, present: &[Block]) -> Value {
         children.push(node);
     }
     let style = &layout["style"];
-    json!({
-        "id": "panel",
-        "type": "panel",
-        "spacing": style["spacing"].as_str().unwrap_or("regular"),
-        "separators": style["separators"] != false,
-        "width": whole(&style["width"]).unwrap_or(540),
-        "countdown": layout["countdown"] != false,
-        "children": children,
-    })
+    let mut panel = Map::new();
+    panel.insert("id".into(), json!("panel"));
+    panel.insert("type".into(), json!("panel"));
+    panel.insert(
+        "spacing".into(),
+        json!(style["spacing"].as_str().unwrap_or("regular")),
+    );
+    panel.insert("separators".into(), json!(style["separators"] != false));
+    panel.insert("width".into(), json!(whole(&style["width"]).unwrap_or(540)));
+    panel.insert("countdown".into(), json!(layout["countdown"] != false));
+    if !panel_surface.is_empty() {
+        panel.insert("surface".into(), Value::Object(panel_surface.clone()));
+    }
+    panel.insert("children".into(), json!(children));
+    Value::Object(panel)
 }
 
 fn blocks(

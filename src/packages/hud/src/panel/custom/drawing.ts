@@ -4,6 +4,7 @@
 import { createContext, type ReactNode } from "react";
 import type { PanelNode, Snapshot } from "@agent-hud/protocol";
 import { agentColor, palette, type Logo } from "../theme";
+import { isHexColor } from "../PanelBackdrop";
 import { sameAgent, type Collections, type Item } from "./custom-collections";
 import type { Scope } from "./custom-data";
 
@@ -28,6 +29,8 @@ export interface Drawing {
     bare: boolean,
   ) => ReactNode;
   separated: boolean;
+  /** Custom hex tint for cards when `style.cardColor` is set. */
+  cardColor?: string;
 }
 export const DrawingContext = createContext<Drawing | null>(null);
 
@@ -51,19 +54,23 @@ export function levelColor(level: unknown, colors: Colors, text: boolean) {
   }
 }
 
-export function textColor(
+export function resolveColor(
   color: unknown,
   scope: Scope,
   drawing: Drawing,
+  forText: boolean,
 ): string | undefined {
+  if (isHexColor(color)) return color;
   const { colors } = drawing;
   switch (color) {
+    case "primary":
+      return colors.text;
     case "secondary":
       return colors.secondary;
     case "tertiary":
       return colors.tertiary;
     case "level":
-      return levelColor(nearest(scope, "level")?.level, colors, true);
+      return levelColor(nearest(scope, "level")?.level, colors, forText);
     case "agent": {
       const agent = nearest(scope, "agent")?.agent ?? nearest(scope, "id")?.id;
       const index = drawing.snapshot.providers.findIndex((p) =>
@@ -72,12 +79,20 @@ export function textColor(
       return index < 0 ? colors.secondary : agentColor(index, drawing.light);
     }
     case "ok":
-      return colors.okText;
+      return forText ? colors.okText : colors.ok;
     case "warning":
-      return colors.warningText;
+      return forText ? colors.warningText : colors.warning;
     case "critical":
-      return colors.criticalText;
+      return forText ? colors.criticalText : colors.critical;
     default:
-      return colors.text;
+      return undefined;
   }
+}
+
+export function textColor(
+  color: unknown,
+  scope: Scope,
+  drawing: Drawing,
+): string | undefined {
+  return resolveColor(color, scope, drawing, true) ?? drawing.colors.text;
 }

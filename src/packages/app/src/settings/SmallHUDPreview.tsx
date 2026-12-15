@@ -4,10 +4,17 @@ import type { Snapshot } from "@agent-hud/protocol";
 import { BotMark } from "@agent-hud/hud/BotMark";
 import {
   darkensWithSee,
+  dockTransparency,
   glassLook,
   hudGround,
   readsLight,
 } from "@agent-hud/hud/hud-ground";
+import {
+  PanelBackdrop,
+  customSurfaceFill,
+  resolveSurfaceAppearance,
+  resolveSurfaceGlass,
+} from "@agent-hud/hud/PanelBackdrop";
 import { HUDGlow } from "@agent-hud/hud/HUDGlow";
 import {
   configuredVendors,
@@ -51,15 +58,28 @@ export function SmallHUDPreview({
   );
   const metrics = stripMetrics(sample, vendors, snapshot.settings.quotaDisplay);
   const simple = sample.mode === "simple";
-  const see = simple ? sample.dockTransparency : sample.solidTransparency;
-  const light = readsLight(
-    sample.appearance === "light" ||
-      (sample.appearance === "system" &&
-        !matchMedia("(prefers-color-scheme: dark)").matches),
-    { ...sample, solidTransparency: see },
-  );
+  const see = simple ? dockTransparency(sample) : sample.solidTransparency;
+  const systemLight = !matchMedia("(prefers-color-scheme: dark)").matches;
+  const hudGlass = simple
+    ? resolveSurfaceGlass(sample.hudSurface?.clearGlass, sample.clearGlass)
+    : sample.clearGlass;
+  const resolved = simple
+    ? resolveSurfaceAppearance(
+        sample.hudSurface?.appearance,
+        sample.appearance,
+        systemLight,
+      )
+    : resolveSurfaceAppearance(undefined, sample.appearance, systemLight);
+  const light = readsLight(resolved.light, {
+    ...sample,
+    clearGlass: hudGlass,
+    solidTransparency: see,
+  });
   const alpha = 1 - see;
-  const surface = hudGround(light, alpha, darkensWithSee(sample)).fill;
+  const surface =
+    (simple ? customSurfaceFill(sample.hudSurface, alpha) : null) ??
+    hudGround(light, alpha, darkensWithSee({ ...sample, clearGlass: hudGlass }))
+      .fill;
   const stage = useRef<HTMLDivElement>(null);
   const [stageWidth, setStageWidth] = useState(0);
   useEffect(() => {
@@ -143,12 +163,23 @@ export function SmallHUDPreview({
                   : 0,
                 borderRadius: simple ? metrics.radius : "0 0 10px 10px",
                 background: simple ? surface : "transparent",
+                border:
+                  simple && sample.hudSurface?.borderColor
+                    ? `1px solid ${sample.hudSurface.borderColor}`
+                    : undefined,
+                overflow: simple ? "hidden" : undefined,
                 color: light ? "#161618" : "#f2f2f5",
                 boxShadow: simple
                   ? `0 1px 3px rgba(0,0,0,${0.133 * alpha})`
                   : undefined,
               }}
             >
+              {simple && (
+                <PanelBackdrop
+                  style={sample.hudSurface}
+                  borderRadius={metrics.radius}
+                />
+              )}
               {sample.mode === "notch" && (
                 <svg
                   width={metrics.width + 16}

@@ -7,12 +7,13 @@ import { ChevronRight } from "lucide-react";
 import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
 import type { HUDConfig } from "@agent-hud/hud/model";
 import { isChinese, snapshotLanguage } from "@agent-hud/ui/format";
+import type { HUDConfigPatch } from "../lib/hud-config-store";
 
 export interface SettingsPaneProps {
   snapshot: Snapshot;
   active?: boolean;
   config: HUDConfig;
-  update: (patch: Partial<HUDConfig>) => void;
+  update: (patch: HUDConfigPatch) => void;
   action: (
     method: NativeMethod,
     params?: Record<string, unknown>,

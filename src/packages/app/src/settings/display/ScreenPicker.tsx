@@ -20,23 +20,31 @@ export function ScreenPicker({
   selectedScreenId: string;
   onSelectScreen: (id: string) => void;
 }) {
-  if (monitors.length < 2) return null;
+  if (monitors.length < 1) return null;
+  const isAll = selectedScreenId === "all";
   return (
     <Section>
       <Row
         anchor="screen-picker"
         title={t("Screen")}
-        subtitle={t("The screen whose HUD you're setting up.")}
+        subtitle={
+          isAll
+            ? t("Shared defaults for every screen unless overridden.")
+            : t("Overrides only this screen; unset fields follow All screens.")
+        }
       >
         <Menu
           label={t("Screen")}
           value={selectedScreenId}
-          options={monitors.map((monitor) => [
-            monitor.screenId,
-            screenName(monitor, t),
-          ])}
+          options={[
+            ["all", t("All screens (Default)")],
+            ...monitors.map((monitor): [string, string] => [
+              monitor.screenId,
+              screenName(monitor, t),
+            ]),
+          ]}
           change={onSelectScreen}
-          width={200}
+          width={220}
         />
       </Row>
     </Section>

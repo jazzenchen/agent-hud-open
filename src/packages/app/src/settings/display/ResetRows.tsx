@@ -45,7 +45,6 @@ const styleKeys = [
   "restBarLength",
   "restBarThickness",
   "restBarColor",
-  "solidTransparency",
   "dockTransparency",
   "mergesBubbles",
 ] as const;
@@ -63,19 +62,35 @@ const layoutDefault = {
 };
 
 /** The HUD's style and its position, back to defaults: rows for a card. */
-export function ResetStyleRows({ config, update, t }: DisplayProps) {
+export function ResetStyleRows({
+  config,
+  update,
+  t,
+  isAll = false,
+  hasHudOverrides = false,
+}: DisplayProps & { isAll?: boolean; hasHudOverrides?: boolean }) {
   const previousStyle = useRef<Partial<HUDConfig> | null>(null);
   // The ref doesn't render; this does, so Undo enables and disables.
   const [revision, setRevision] = useState(0);
   const resetStyle = () => {
-    previousStyle.current = Object.fromEntries(
-      styleKeys.map((key) => [key, config[key]]),
-    );
+    previousStyle.current = {
+      ...Object.fromEntries(styleKeys.map((key) => [key, config[key]])),
+      hudSurface: config.hudSurface,
+    };
     update({
       ...Object.fromEntries(
-        styleKeys.map((key) => [key, defaultHUDConfig[key]]),
+        styleKeys
+          .filter(
+            (key) =>
+              !(
+                isAll &&
+                (key === "mode" || key === "edge" || key === "offset")
+              ),
+          )
+          .map((key) => [key, defaultHUDConfig[key]]),
       ),
-      mode: config.hasNotch ? "notch" : "simple",
+      ...(isAll ? {} : { mode: config.hasNotch ? "notch" : "simple" }),
+      hudSurface: null,
     });
     setRevision(revision + 1);
   };
@@ -94,6 +109,16 @@ export function ResetStyleRows({ config, update, t }: DisplayProps) {
     });
   return (
     <>
+      {!isAll && hasHudOverrides && (
+        <Row
+          title={t("Reset HUD overrides")}
+          subtitle={t("Follow the All screens default HUD style again.")}
+        >
+          <SmallButton onClick={() => update({ resetHudOverrides: true })}>
+            {t("Follow default")}
+          </SmallButton>
+        </Row>
+      )}
       <Row
         title={t("Reset HUD style")}
         subtitle={t("Mode, position, sizes, look and glow.")}
@@ -103,12 +128,14 @@ export function ResetStyleRows({ config, update, t }: DisplayProps) {
         </SmallButton>
         <SmallButton onClick={resetStyle}>{t("Reset")}</SmallButton>
       </Row>
-      <Row
-        title={t("Reset position")}
-        subtitle={t("Back to the top of the screen.")}
-      >
-        <SmallButton onClick={resetPosition}>{t("Reset")}</SmallButton>
-      </Row>
+      {!isAll && (
+        <Row
+          title={t("Reset position")}
+          subtitle={t("Back to the top of the screen.")}
+        >
+          <SmallButton onClick={resetPosition}>{t("Reset")}</SmallButton>
+        </Row>
+      )}
     </>
   );
 }

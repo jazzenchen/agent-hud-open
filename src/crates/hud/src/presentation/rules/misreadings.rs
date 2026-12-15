@@ -149,10 +149,21 @@ fn style_misreadings(value: &Value) -> Vec<String> {
                     ));
                 }
             }
-            // The panel's style is no place for the HUD's look.
-            "appearance" => found.push("style has no property \"appearance\"; the style takes spacing, separators and width. The panel's appearance is the app's one Appearance, app.appearance.".into()),
-            "transparency" => found.push("style has no property \"transparency\"; the style takes spacing, separators and width. The HUD's transparency is hud.transparency, for one screen.".into()),
-            _ => found.push(format!("style has no property \"{property}\"; the style takes spacing, separators and width.")),
+            "backgroundColor"
+            | "cardColor"
+            | "backgroundOpacity"
+            | "backgroundImage"
+            | "backgroundFit"
+            | "backgroundImageOpacity"
+            | "backgroundBlur" => {
+                found.push(format!(
+                    "style.{property} moved under panelSurface (or panel.surface); use surface.transparency (0 solid to 1 clear) instead of backgroundOpacity."
+                ));
+            }
+            // The panel's style is no place for surface polarity or transparency.
+            "appearance" => found.push("style has no property \"appearance\"; the style takes spacing, separators and width. Set panelSurface.appearance (or panel.surface.appearance) for the panel, or app.appearance for the app default.".into()),
+            "transparency" => found.push("style has no property \"transparency\"; the style takes spacing, separators and width. Set panelSurface.transparency (or panel.surface.transparency) for the panel, hud.surface.transparency for a Simple dock, or app.windowTransparency for standalone windows.".into()),
+            _ => found.push(format!("style has no property \"{property}\"; the style takes spacing, separators and width (panel backdrop lives under panelSurface / panel.surface).")),
         }
     }
     found
@@ -217,8 +228,31 @@ fn token_misreadings(value: &Value) -> Vec<String> {
                     "a model's id from get_hud's tokens.offeredModels.",
                 ));
             }
+            "title" => {
+                if !value.is_null()
+                    && !value
+                        .as_str()
+                        .is_some_and(|s| !s.is_empty() && s.chars().count() <= 60)
+                {
+                    found.push("tokens.title is a non-empty string up to 60 characters.".into());
+                }
+            }
+            "header" => {
+                if !value.is_null() && !value.is_boolean() {
+                    found.push("tokens.header is true or false.".into());
+                }
+            }
+            "unit" => {
+                if !value.is_null()
+                    && !value
+                        .as_str()
+                        .is_some_and(|s| !s.is_empty() && s.chars().count() <= 16)
+                {
+                    found.push("tokens.unit is a non-empty string up to 16 characters.".into());
+                }
+            }
             _ => found.push(format!(
-                "tokens has no property \"{property}\"; tokens take period, agents, models, hiddenModels and modelOrder."
+                "tokens has no property \"{property}\"; tokens take period, agents, models, hiddenModels, modelOrder, title, header and unit."
             )),
         }
     }

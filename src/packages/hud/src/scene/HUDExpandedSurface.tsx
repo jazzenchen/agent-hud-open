@@ -11,8 +11,13 @@ import type { useNotchGeometry } from "./NotchSurface";
 import { outsideSimplePanel } from "./simple-panel";
 import { surfaceBorder } from "./simple-panel";
 import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
+import {
+  PanelBackdrop,
+  customSurfaceFill,
+  resolveSurfaceGlass,
+} from "../panel/PanelBackdrop";
 import { usePanelServices } from "../PanelContext";
-import { darkensWithSee, hudGround } from "./hud-ground";
+import { darkensWithSee, hudGround, panelTransparency } from "./hud-ground";
 import { useHUDGlass } from "./useHUDGlass";
 import {
   GLASS_FADE,
@@ -135,10 +140,13 @@ export function HUDExpandedSurface({
   // Over Clear glass where the look lets the desktop through, the glass follows the panel (useHUDGlass)
   // and the ground takes the look's transparency over it; solid where it cannot (a drag).
   const services = usePanelServices();
-  const lay =
-    config.solidTransparency > 0 && config.clearGlass
-      ? services?.glass
-      : undefined;
+  const panelSurface = config.panelSurface ?? config.panelLayout.style;
+  const panelSee = panelTransparency(config);
+  const panelClearGlass = resolveSurfaceGlass(
+    config.panelSurface?.clearGlass,
+    config.clearGlass,
+  );
+  const lay = panelSee > 0 && panelClearGlass ? services?.glass : undefined;
   // Over Liquid Glass a Simple panel or card fades with its glass (GLASS_FADE).
   const materialize = Boolean(lay) && config.mode !== "notch";
   const fadeFor = transition.duration ? GLASS_FADE : 0;
@@ -190,13 +198,15 @@ export function HUDExpandedSurface({
     tween: materialize ? fadeFor : transition.duration,
     reshape: materialize ? 0 : undefined,
   });
+  const panelDarkens = darkensWithSee({
+    clearGlass: panelClearGlass,
+    glassStyle: config.glassStyle,
+  });
   const ground = lay
-    ? hudGround(
-        light,
-        glassed ? 1 - config.solidTransparency : 1,
-        darkensWithSee(config),
-      ).fill
+    ? hudGround(light, glassed ? 1 - panelSee : 1, panelDarkens).fill
     : fill;
+  const surfaceAlpha = lay ? (glassed ? 1 - panelSee : 1) : 1 - panelSee;
+  const surfaceGround = customSurfaceFill(panelSurface, surfaceAlpha) ?? ground;
   const fade = lay && glassed ? "140ms ease" : "0ms";
   const targetHit =
     config.mode === "notch"
@@ -280,7 +290,9 @@ export function HUDExpandedSurface({
                   ? 26
                   : 0,
               background:
-                detached || config.mode === "simple" ? ground : "transparent",
+                detached || config.mode === "simple"
+                  ? surfaceGround
+                  : "transparent",
               transition: `background-color ${fade}`,
               // The Simple line is the panel growing: no outline of its own.
               border: border ? `${border}px solid ${outline}` : "none",
@@ -308,7 +320,7 @@ export function HUDExpandedSurface({
               >
                 <motion.path
                   d={notchGeometry.path}
-                  fill={inNotchRow ? "#000" : ground}
+                  fill={inNotchRow ? "#000" : surfaceGround}
                   style={{ transition: `fill ${fade}` }}
                   stroke={outline}
                   strokeWidth={0.7}
@@ -338,25 +350,35 @@ export function HUDExpandedSurface({
                       config.mode === "notch" ? notchGeometry.clip : undefined,
                   }}
                 >
-                  <SurfaceContent
-                    config={config}
-                    edge={edge}
-                    frame={frame}
-                    peek={peek}
-                    open={open}
-                    // Simple mode mounts the outer card and content together on
-                    // reveal in `main` (skipping SurfaceContent's 120 ms inner
-                    // fade); keep Simple pre-warmed content ready at opacity 1
-                    // so reveal never adds a blank delay, while Notch still
-                    // defers its inner slide-in until `cardVisible`.
-                    active={config.mode === "notch" ? cardVisible : true}
-                    reduceMotion={reduceMotion}
-                    surfaceFlare={surfaceFlare}
-                    light={light}
-                    rowLight={rowLight}
-                    {...content}
-                    bodyWidth={bodyWidth}
-                  />
+                  {!inNotchRow && <PanelBackdrop style={panelSurface} />}
+                  <div
+                    style={{
+                      position: "relative",
+                      zIndex: 1,
+                      width: "100%",
+                      height: "100%",
+                    }}
+                  >
+                    <SurfaceContent
+                      config={config}
+                      edge={edge}
+                      frame={frame}
+                      peek={peek}
+                      open={open}
+                      // Simple mode mounts the outer card and content together on
+                      // reveal in `main` (skipping SurfaceContent's 120 ms inner
+                      // fade); keep Simple pre-warmed content ready at opacity 1
+                      // so reveal never adds a blank delay, while Notch still
+                      // defers its inner slide-in until `cardVisible`.
+                      active={config.mode === "notch" ? cardVisible : true}
+                      reduceMotion={reduceMotion}
+                      surfaceFlare={surfaceFlare}
+                      light={light}
+                      rowLight={rowLight}
+                      {...content}
+                      bodyWidth={bodyWidth}
+                    />
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>

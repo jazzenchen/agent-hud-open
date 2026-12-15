@@ -104,6 +104,14 @@ pub(super) fn listing(
         screen["key"] = json!(key);
         let style = style_rules::effective(s, &key, screen["hasNotch"] == true);
         screen["hud"] = style_rules::listing(&style);
+        screen["hudOwnKeys"] = json!(style_rules::own_keys(s, &key));
+        let screen_layout = effective(s, &key).clone();
+        let (eff_ps, own_ps) = surface::effective_panel_surface(s, &key, &screen_layout);
+        screen["panelSurface"] = json!({
+            "effective": Value::Object(eff_ps),
+            "own": Value::Object(own_ps.clone()),
+            "inherits": own_ps.is_empty(),
+        });
         screen["held"] = json!(s.holds.get(&key).is_some_and(|until| *until > now()));
         screen["holdSecondsLeft"] = json!(s
             .holds
@@ -111,14 +119,26 @@ pub(super) fn listing(
             .map(|until| ((until - now()).max(0) + 999) / 1000)
             .unwrap_or(0));
     }
+    let (eff_ps, own_ps) = surface::effective_panel_surface(s, id, &layout);
     view["screen"] = json!(id);
     view["layout"] = layout.clone();
-    view["panel"] = tree::tree(&layout, &rules::present_blocks(snapshot));
+    view["panel"] = tree::tree_with_surface(&layout, &rules::present_blocks(snapshot), &eff_ps);
+    view["panelSurface"] = json!({
+        "effective": Value::Object(eff_ps),
+        "own": Value::Object(own_ps.clone()),
+        "inherits": id != "all" && own_ps.is_empty(),
+    });
+    view["hudDefaults"] = style_rules::listing(&style_rules::effective_defaults(s));
     view["catalog"] = tree::catalog();
     view["blocks"] = json!(blocks(snapshot, &layout));
     view["app"] = app_listing(s, snapshot);
     view["appUnsaved"] = json!(s.app.is_some());
-    view["unsaved"] = json!(s.layouts.contains_key(id) || s.styles.contains_key(id));
+    view["unsaved"] = json!(
+        s.layouts.contains_key(id)
+            || s.panel_surfaces.contains_key(id)
+            || s.styles.contains_key(id)
+            || s.preset_names.contains_key(id)
+    );
     view["screens"] = json!(screens);
     view["sessions"] = json!({"offeredAgents":rules::session_agents(snapshot),"offeredProjects":rules::offered_projects(snapshot).into_iter().map(|id|json!({"name":rules::project_title(&id),"id":id})).collect::<Vec<_>>(),"rows":snapshot["sessions"],"filter":layout["sessions"]});
     view["tokens"] = json!({"filter":layout["tokens"],"total":snapshot["totals"]});
@@ -134,6 +154,9 @@ pub(super) fn listing(
         }
         None => {}
     }
+    let mut presets: Vec<&str> = s.saved.presets.keys().map(String::as_str).collect();
+    presets.sort();
+    view["presets"] = json!(presets);
     if let Some(note) = note {
         view["note"] = json!(note);
     }

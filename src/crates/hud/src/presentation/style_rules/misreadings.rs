@@ -1,5 +1,6 @@
 //! What reading a hud as an agent sent it would forgive.
 use super::*;
+use crate::presentation::surface::{self, SurfaceKind};
 
 /// What is wrong with a hud as an agent sent it (HUDStyle.misreadings(ofField:)): a
 /// value of the wrong type or out of its range, a name this build does not know, a
@@ -21,6 +22,15 @@ pub(in crate::presentation) fn misreadings(value: &Value) -> Vec<String> {
                 }
             }
             "glow" => found.extend(glow_misreadings(value)),
+            "surface" => found.extend(surface::misreadings(SurfaceKind::Hud, "hud.surface", value)),
+            "transparency" => {
+                if !value.is_null() {
+                    found.push(
+                        "hud.transparency was split by surface: use panelSurface.transparency (or panel.surface.transparency) for the panel, hud.surface.transparency for a Simple dock, and app.windowTransparency for standalone windows."
+                            .into(),
+                    );
+                }
+            }
             name if RETIRED_FIELDS.contains(&name) => {
                 if !value.is_null() {
                     found.push(format!(
@@ -28,10 +38,9 @@ pub(in crate::presentation) fn misreadings(value: &Value) -> Vec<String> {
                     ));
                 }
             }
-            // The HUD takes the app's one Appearance, with its windows and menu bar.
             "appearance" => {
                 if !value.is_null() {
-                    found.push("hud has no property \"appearance\"; the HUD and its panel take the app's one Appearance, with its windows and the menu bar: app.appearance.".into());
+                    found.push("hud has no property \"appearance\"; set hud.surface.appearance (\"inherit\", \"dark\" or \"light\") for a Simple dock, panel.surface.appearance for the panel, or app.appearance for the app default.".into());
                 }
             }
             name => {

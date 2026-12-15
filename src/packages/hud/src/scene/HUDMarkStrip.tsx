@@ -20,7 +20,16 @@ import {
   dockGround,
   dockTransparency,
   glassFill,
+  hudGround,
+  panelTransparency,
 } from "./hud-ground";
+import { HUDGroundProvider } from "../ground";
+import {
+  PanelBackdrop,
+  customSurfaceFill,
+  isHexColor,
+  resolveSurfaceGlass,
+} from "../panel/PanelBackdrop";
 import { usePanelServices, type GlassShape } from "../PanelContext";
 import { useHUDGlass } from "./useHUDGlass";
 import { flushGlassShape } from "./glass-shape";
@@ -33,7 +42,7 @@ export function HUDMarkStrip({
   metrics,
   vendors,
   cardVisible,
-  light,
+  light: lights,
   marginStyle,
   dragVisual,
   hovered,
@@ -58,7 +67,9 @@ export function HUDMarkStrip({
   metrics: ReturnType<typeof stripMetrics>;
   vendors: HUDVendor[];
   cardVisible: boolean;
-  light: boolean;
+  /** Light or dark: the dock's own, and the open panel's, whose ground the
+   * marks sit on while `enclosed`. */
+  light: { dock: boolean; panel: boolean };
   marginStyle: CSSProperties;
   dragVisual: boolean;
   hovered: string | null;
@@ -79,6 +90,11 @@ export function HUDMarkStrip({
   rest?: Rest;
 }) {
   const t = useT();
+  const inPanel = Boolean(enclosed) && config.mode === "simple";
+  // Inside the open panel the marks stand on its ground, in its light or
+  // dark, which may differ from the dock's own.
+  const light = inPanel ? lights.panel : lights.dock;
+  const panelSee = panelTransparency(config);
   // A Simple dock stands on its own transparency (hud-ground.ts), and, with
   // Clear glass where the system has glass, on glass once it is still: solid
   // till then. Folded to its logos it keeps its glass, reaching past the edge
@@ -87,14 +103,19 @@ export function HUDMarkStrip({
   const { outline } = dockGround(config, light);
   const services = usePanelServices();
   const see = dockTransparency(config);
+  const simpleDock = config.mode === "simple" && !config.notchDocked;
+  const hudSurface = simpleDock ? config.hudSurface : undefined;
+  const dockClearGlass = resolveSurfaceGlass(
+    hudSurface?.clearGlass,
+    config.clearGlass,
+  );
   const lay =
-    config.mode === "simple" && see > 0 && config.clearGlass
+    config.mode === "simple" && see > 0 && dockClearGlass
       ? services?.glass
       : undefined;
   const dock = useRef<HTMLDivElement>(null);
   const folded = rest?.folded ?? false;
   const foldedLogos = folded && rest?.style === "logos";
-  const inPanel = Boolean(enclosed) && config.mode === "simple";
   const place = `${edge} ${strip.x} ${strip.y} ${metrics.width} ${metrics.height} ${vendors.length}`;
   // Where the dock's glass lay when it was last out and still, for it to
   // grow back there as the dock unfolds.
@@ -152,7 +173,11 @@ export function HUDMarkStrip({
   });
   // A Notch out of the notch keeps the notch's black, glass or not.
   // Off glass a Notch out of the notch keeps the notch's black.
-  const fill =
+  const dockDarkens = darkensWithSee({
+    clearGlass: dockClearGlass,
+    glassStyle: config.glassStyle,
+  });
+  const baseFill =
     config.notchDocked && !lay
       ? "#000"
       : // Held or inside the panel its glass is only hidden: never solid.
@@ -161,11 +186,16 @@ export function HUDMarkStrip({
           see,
           Boolean(lay),
           glassed || dragVisual || inPanel,
-          darkensWithSee(config),
+          dockDarkens,
         );
+  const dockAlpha = lay && !(glassed || dragVisual || inPanel) ? 1 : 1 - see;
+  const fill = customSurfaceFill(hudSurface, dockAlpha) ?? baseFill;
+  const dockOutline = isHexColor(hudSurface?.borderColor)
+    ? hudSurface.borderColor
+    : outline;
 
   return (
-    <>
+    <HUDGroundProvider look={{ solidTransparency: inPanel ? panelSee : see }}>
       {config.mode === "notch" ? (
         <div
           className="hud-classic-silhouette"
@@ -224,7 +254,9 @@ export function HUDMarkStrip({
                   // in, and the panel's ground is the dock's.
                   background: inPanel ? "transparent" : fill,
                   border: 0,
-                  boxShadow: inPanel ? "none" : `inset 0 0 0 1px ${outline}`,
+                  boxShadow: inPanel
+                    ? "none"
+                    : `inset 0 0 0 1px ${dockOutline}`,
                   backdropFilter: undefined,
                   ...(config.notchDocked ? notchTabStyle(edge, metrics) : {}),
                   ...restingDockStyle(rest),
@@ -237,32 +269,64 @@ export function HUDMarkStrip({
                 }),
           }}
         >
+          {simpleDock && !inPanel && (
+            <PanelBackdrop style={hudSurface} borderRadius={metrics.radius} />
+          )}
           {(config.notchDocked && !config.notchLogos ? [] : vendors).map(
             (vendor, index) => (
-              <AgentMark
+              <div
                 key={vendor.key}
-                ground={config.mode === "simple" ? fill : undefined}
-                vendor={vendor}
-                index={index}
-                config={config}
-                edge={edge}
-                strip={strip}
-                metrics={metrics}
-                light={light}
-                dragVisual={dragVisual}
-                hovered={hovered}
-                pointerInside={pointerInside}
-                open={open}
-                sender={sender}
-                focusedVendor={focusedVendor}
-                botDirections={botDirections}
-                dockMemory={dockMemory}
-                nativePointer={nativePointer}
-                reduceMotion={reduceMotion}
-                setHovered={setHovered}
-                pin={pin}
-                compact={rest?.style === "logos" ? rest.folded : undefined}
-              />
+                style={{
+                  position: "relative",
+                  zIndex: 1,
+                  display: "flex",
+                  flex: "none",
+                }}
+              >
+                <AgentMark
+                  ground={
+                    config.mode !== "simple"
+                      ? undefined
+                      : inPanel
+                        ? (customSurfaceFill(
+                            config.panelSurface,
+                            1 - panelSee,
+                          ) ??
+                          hudGround(
+                            light,
+                            1 - panelSee,
+                            darkensWithSee({
+                              clearGlass: resolveSurfaceGlass(
+                                config.panelSurface?.clearGlass,
+                                config.clearGlass,
+                              ),
+                              glassStyle: config.glassStyle,
+                            }),
+                          ).fill)
+                        : fill
+                  }
+                  vendor={vendor}
+                  index={index}
+                  config={config}
+                  edge={edge}
+                  strip={strip}
+                  metrics={metrics}
+                  light={light}
+                  dragVisual={dragVisual}
+                  hovered={hovered}
+                  pointerInside={pointerInside}
+                  open={open}
+                  sender={sender}
+                  focusedVendor={focusedVendor}
+                  botDirections={botDirections}
+                  dockMemory={dockMemory}
+                  nativePointer={nativePointer}
+                  reduceMotion={reduceMotion}
+                  setHovered={setHovered}
+                  pin={pin}
+                  compact={rest?.style === "logos" ? rest.folded : undefined}
+                />
+              </div>
             ),
           )}
           {config.mode === "simple" &&
@@ -284,6 +348,6 @@ export function HUDMarkStrip({
             ))}
         </div>
       )}
-    </>
+    </HUDGroundProvider>
   );
 }

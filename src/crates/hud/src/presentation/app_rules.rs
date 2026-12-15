@@ -6,7 +6,12 @@ use super::*;
 
 const APPEARANCES: &[&str] = &["system", "dark", "light"];
 /// The fields under `app`, beside `hover`.
-const FIELDS: &[&str] = &["appearance", "botLogos", "showMenuBarIcon"];
+const FIELDS: &[&str] = &[
+    "appearance",
+    "windowTransparency",
+    "botLogos",
+    "showMenuBarIcon",
+];
 /// Hover behavior's fields, under `app.hover`.
 const HOVER: &[&str] = &[
     "pressOptionToOpen",
@@ -20,6 +25,7 @@ const READ_ONLY: &[&str] = &["language", "writtenIn"];
 /// setting rather than the app's settings.
 pub(super) const SAVED_AS: &[(&str, &str, bool)] = &[
     ("appearance", "appearance", false),
+    ("windowTransparency", "windowTransparency", true),
     ("showMenuBarIcon", "showMenuBarIcon", false),
     ("botLogos", "botLogos", true),
     ("hover.delayMs", "hoverDelayMs", true),
@@ -39,8 +45,14 @@ pub(super) fn saved(s: &State, snapshot: &Value) -> Value {
         |key: &str, default: bool| global.get(key).and_then(Value::as_bool).unwrap_or(default);
     let delay =
         |key: &str, default: u64| global.get(key).and_then(Value::as_u64).unwrap_or(default);
+    let window_transparency = global
+        .get("windowTransparency")
+        .and_then(Value::as_f64)
+        .filter(|n| n.is_finite() && (0.0..=1.0).contains(n))
+        .unwrap_or(0.0);
     json!({
         "appearance": settings["appearance"],
+        "windowTransparency": window_transparency,
         "botLogos": flag("botLogos", true),
         "showMenuBarIcon": settings["showMenuBarIcon"].as_bool().unwrap_or(true),
         "hover": {
@@ -99,6 +111,10 @@ fn read(field: &str, value: &Value) -> Option<Value> {
             .as_str()
             .filter(|s| APPEARANCES.contains(s))
             .map(|s| json!(s)),
+        "windowTransparency" => value
+            .as_f64()
+            .filter(|n| n.is_finite() && (0.0..=1.0).contains(n))
+            .map(|n| json!(n)),
         "delayMs" | "collapseDelayMs" => whole(value).map(|n| json!(n)),
         _ => value.as_bool().map(|b| json!(b)),
     }
@@ -111,6 +127,7 @@ fn field_misreading(field: &str, value: &Value) -> Option<String> {
     let path = path(field);
     Some(match field {
         "appearance" => format!("{path} is one of {}.", quoted(APPEARANCES)),
+        "windowTransparency" => format!("{path} is a number from 0 to 1."),
         "delayMs" | "collapseDelayMs" => format!("{path} is a whole number of milliseconds."),
         _ => format!("{path} is true or false."),
     })

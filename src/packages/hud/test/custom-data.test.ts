@@ -26,6 +26,7 @@ import {
 } from "../src/panel/custom/custom-data.ts";
 import {
   collections,
+  tokenGlobals,
   windowKind,
 } from "../src/panel/custom/custom-collections.ts";
 
@@ -288,4 +289,39 @@ test("a row, column or grid holds sections, a repeat does not", () => {
     ["blocks", "sessions"],
   );
   assert.deepEqual(heldSections({ type: "text" }), []);
+});
+
+test("window.remaining and global tokens.* format cleanly", () => {
+  const withTotals = {
+    ...snapshot,
+    totals: {
+      total: 1_500_000,
+      input: 900_000,
+      output: 200_000,
+      cacheRead: 300_000,
+      cacheWrite: 50_000,
+      reasoning: 50_000,
+      usd: 12.5,
+      cny: 90.25,
+    },
+    timeline: [
+      { timestamp: "2026-11-04T08:00:00Z", tokens: 200_000 },
+      { timestamp: "2026-11-04T09:00:00Z", tokens: 300_000 },
+      { timestamp: "2026-11-01T00:00:00Z", tokens: 9_999_999 },
+    ],
+  } as unknown as Snapshot;
+  const all = collections(withTotals);
+  const first = all.windows[0];
+  assert.equal(first.remaining, 0.88);
+  const tokens = tokenGlobals(withTotals);
+  assert.equal(tokens.day, 500_000);
+  assert.equal(tokens.total, 1_500_000);
+  assert.equal(tokens.cache, 350_000);
+  assert.equal(
+    fill("HP {window.remaining} · Today {tokens.day} ({tokens.usd})", {
+      ...scope({ tokens }),
+      items: [{ name: "window", item: first }],
+    }),
+    "HP 88% · Today 500k ($12.50)",
+  );
 });

@@ -9,7 +9,8 @@ import { interfaceLanguage } from "@agent-hud/ui/format";
 
 const root = ReactDOM.createRoot(document.getElementById("root")!);
 const surface = new URLSearchParams(location.search).get("surface");
-const nativeSurface = surface === "hud" || surface === "picture";
+const nativeSurface =
+  surface === "hud" || surface === "picture" || surface === "widget";
 // No loading text: this boundary also catches a saved language's catalog
 // loading after the first render, where an English line would flash over
 // the whole window.

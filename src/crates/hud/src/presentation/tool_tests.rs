@@ -221,18 +221,24 @@ fn a_style_is_kept_as_what_it_changes() {
     // A change keeps only what it changes; reset on a default screen is no draft.
     draft(
         &owner,
-        json!({"screen": "main", "hud": {"transparency": 0.5, "edge": "top"}}),
+        json!({"screen": "main", "hud": {"mergeBubbles": true, "edge": "top"}}),
     );
     assert_eq!(
         owner.view()["store"]["screens"]["main"],
-        json!({"solidTransparency": 0.5})
+        json!({"mergesBubbles": true})
     );
     draft(&owner, json!({"screen": "side", "hud": {"reset": true}}));
     assert_eq!(drafts(&owner)["styles"], json!(["main"]));
-    // A proposal is whole: a layout alone drops the style draft it does not bring.
+    // Panel layout edits and HUD style drafts are independent: a layout edit alone preserves a pending HUD style draft.
     draft(
         &owner,
         json!({"screen": "main", "blocks": {"codex": {"hidden": true}}}),
+    );
+    assert_eq!(drafts(&owner)["styles"], json!(["main"]));
+    // Sending hud back to saved clears only the style draft.
+    draft(
+        &owner,
+        json!({"screen": "main", "hud": {"mergeBubbles": false}}),
     );
     assert_eq!(drafts(&owner)["styles"], json!([]));
 }
@@ -391,19 +397,38 @@ fn style_fields_the_mode_or_glow_does_not_draw_are_refused() {
         json!({"screen": "side", "hud": {"mode": "simple", "glow": {"brightness": 0.5}}}),
     );
     assert!(error.contains("hud.glow.brightness: A \"simple\" HUD draws a glow only round the bar it leaves when it auto-hides, which only the person turns on in Settings, and the HUD of \"Display 2\" would be \"simple\" without one."), "{error}");
+    let error = refused(&owner, json!({"screen": "all", "hud": {"mode": "simple"}}));
+    assert!(
+        error.contains("hud.mode sets one screen's physical placement"),
+        "{error}"
+    );
     let error = refused(
         &owner,
-        json!({"screen": "all", "hud": {"transparency": 0.5}}),
+        json!({"screen": "main", "hud": {"transparency": 0.5}}),
     );
-    assert!(error.contains("hud.transparency sets the resting HUD of one screen, so the proposal needs that screen's key"), "{error}");
+    assert!(
+        error.contains("hud.transparency was split by surface"),
+        "{error}"
+    );
     let error = refused(
         &owner,
         json!({"screen": "main", "hud": {"appearance": "light"}}),
     );
-    assert!(error.contains("hud has no property \"appearance\"; the HUD and its panel take the app's one Appearance, with its windows and the menu bar: app.appearance."), "{error}");
+    assert!(
+        error.contains("hud has no property \"appearance\""),
+        "{error}"
+    );
     let error = refused(
         &owner,
-        json!({"screen": "main", "hud": {"reset": true, "transparency": 0.5}}),
+        json!({"screen": "main", "hud": {"surface": {"backgroundColor": "#111111"}}}),
+    );
+    assert!(
+        error.contains("hud.surface: surface sets a \"simple\" HUD"),
+        "{error}"
+    );
+    let error = refused(
+        &owner,
+        json!({"screen": "main", "hud": {"reset": true, "mergeBubbles": false}}),
     );
     assert!(
         error.contains(
@@ -451,12 +476,12 @@ fn misreadings_are_refused_with_open_sentences() {
         &owner,
         json!({"style": {"appearance": "light", "width": 1000}, "blocks": {"claude": {"colour": "red"}}, "wat": 1}),
     );
-    assert_eq!(error, "Nothing was changed. Unknown: \"wat\". It takes: \"blocks\", \"order\", \"sections\", \"hiddenSections\", \"countdown\", \"style\", \"hud\", \"sessions\", \"tokens\", \"quotaHistory\", \"planValue\", \"panel\", \"edit\", \"app\", \"from\", \"revision\", \"screen\".");
+    assert_eq!(error, "Nothing was changed. Unknown: \"wat\". It takes: \"blocks\", \"order\", \"sections\", \"hiddenSections\", \"countdown\", \"style\", \"hud\", \"sessions\", \"tokens\", \"quotaHistory\", \"planValue\", \"panel\", \"edit\", \"panelSurface\", \"app\", \"from\", \"presetName\", \"revision\", \"screen\".");
     let error = refused(
         &owner,
         json!({"style": {"appearance": "light", "width": 1000}, "blocks": {"claude": {"colour": "red"}}}),
     );
-    assert!(error.contains("style has no property \"appearance\"; the style takes spacing, separators and width. The panel's appearance is the app's one Appearance, app.appearance."), "{error}");
+    assert!(error.contains("style has no property \"appearance\"; the style takes spacing, separators and width. Set panelSurface.appearance"), "{error}");
     assert!(
         error.contains("style.width is a whole number from 480 to 960."),
         "{error}"
@@ -587,7 +612,7 @@ fn from_is_a_whole_proposal_of_a_version() {
     let error = refused(&owner, json!({"from": "latest"}));
     assert_eq!(
         error,
-        "Nothing was changed. from is \"default\", \"previous\" or \"shared\"."
+        "Nothing was changed. from is \"default\", \"previous\", \"shared\" or \"preset:<name>\"."
     );
     let error = refused(&owner, json!({"screen": "main", "from": "previous"}));
     assert_eq!(
@@ -598,7 +623,7 @@ fn from_is_a_whole_proposal_of_a_version() {
     // shared layout it is a layout of its own.
     draft(
         &owner,
-        json!({"screen": "main", "hud": {"transparency": 0.5}}),
+        json!({"screen": "main", "hud": {"mergeBubbles": true}}),
     );
     assert_eq!(drafts(&owner)["styles"], json!(["main"]));
     draft(&owner, json!({"screen": "main", "from": "default"}));
@@ -1321,4 +1346,427 @@ fn antigravity_window_keys_keep_layout_across_accounts_and_accept_hashed_ids() {
             Some(&catalog()),
         )
         .unwrap();
+}
+
+#[test]
+fn rich_custom_controls_backgrounds_and_presets_round_trip() {
+    let (_folder, owner) = owner();
+    // 1. Hex colours, {window.remaining}, {tokens.*}, custom image, chart title/header/unit,
+    // panel.surface colour/image/blur/cardColor/transparency, and saving/loading a named preset.
+    let res = draft(
+        &owner,
+        json!({
+            "screen": "main",
+            "presetName": "wukong-v2",
+            "edit": [
+                {
+                    "update": "panel",
+                    "surface": {
+                        "appearance": "dark",
+                        "transparency": 0.1,
+                        "backgroundColor": "#140f0a",
+                        "backgroundImage": "~/Pictures/wukong.jpg",
+                        "backgroundFit": "cover",
+                        "backgroundImageOpacity": 0.42,
+                        "backgroundBlur": 6,
+                        "cardColor": "#201710cc"
+                    }
+                },
+                {
+                    "update": "tokens",
+                    "title": "Lingyun",
+                    "header": true,
+                    "unit": "pts"
+                },
+                {
+                    "insert": {
+                        "id": "hero",
+                        "type": "column",
+                        "gap": "small",
+                        "children": [
+                            {
+                                "type": "image",
+                                "src": "~/Pictures/gourd.png",
+                                "size": "large",
+                                "radius": 8,
+                                "fit": "cover",
+                                "opacity": 0.95
+                            },
+                            {
+                                "type": "text",
+                                "text": "Today {tokens.day} · {tokens.usd}",
+                                "color": "#f5c542"
+                            },
+                            {
+                                "type": "repeat",
+                                "over": "windows",
+                                "limit": 2,
+                                "children": [
+                                    {
+                                        "type": "bar",
+                                        "value": "{window.remaining}",
+                                        "color": "#ef4444",
+                                        "track": "#ffffff22"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "divider",
+                                "color": "#f5c54244"
+                            },
+                            {
+                                "type": "chart",
+                                "title": "Spirit {tokens.day}",
+                                "header": false,
+                                "unit": "sp"
+                            }
+                        ]
+                    },
+                    "into": "panel",
+                    "at": 0
+                }
+            ]
+        }),
+    );
+    assert!(
+        res["note"]
+            .as_str()
+            .unwrap()
+            .contains("Saving this draft also saves the preset \"wukong-v2\"."),
+        "{res}"
+    );
+    assert_eq!(res["panel"]["surface"]["backgroundColor"], "#140f0a");
+    assert_eq!(res["panel"]["surface"]["transparency"], 0.1);
+    assert_eq!(
+        res["panel"]["surface"]["backgroundImage"],
+        "~/Pictures/wukong.jpg"
+    );
+    assert_eq!(res["panel"]["surface"]["backgroundBlur"], 6);
+    assert_eq!(res["panel"]["surface"]["cardColor"], "#201710cc");
+    assert_eq!(res["presets"], json!([]));
+
+    // Saving commits the named preset (without physical screen placement).
+    owner.save_panel_with("main", |_| Ok(())).unwrap();
+    let listed = call(&owner, "get_hud", json!({"screen": "main"})).unwrap();
+    assert_eq!(listed["presets"], json!(["wukong-v2"]));
+    assert_eq!(listed["panel"]["surface"]["backgroundColor"], "#140f0a");
+
+    // Switching to default then restoring from preset:<name> brings the layout + surface back.
+    draft(&owner, json!({"screen": "main", "from": "default"}));
+    owner.save_panel_with("main", |_| Ok(())).unwrap();
+    let after_reset = call(&owner, "get_hud", json!({"screen": "main"})).unwrap();
+    assert!(after_reset["panel"]["surface"]
+        .get("backgroundColor")
+        .is_none());
+
+    let restored = draft(
+        &owner,
+        json!({"screen": "main", "from": "preset:wukong-v2"}),
+    );
+    assert_eq!(restored["panel"]["surface"]["backgroundColor"], "#140f0a");
+    assert_eq!(
+        restored["panel"]["surface"]["backgroundImage"],
+        "~/Pictures/wukong.jpg"
+    );
+
+    // Restoring onto "side" preserves side's physical mode ("simple") without copying "main"'s notch!
+    let on_side = draft(
+        &owner,
+        json!({"screen": "side", "from": "preset:wukong-v2"}),
+    );
+    assert_eq!(on_side["panel"]["surface"]["backgroundColor"], "#140f0a");
+    assert_eq!(on_side["screens"][1]["hud"]["mode"], "simple");
+
+    // Invalid hex, path traversal, unknown preset, and non-image extension are refused.
+    let err = refused(&owner, json!({"screen": "main", "from": "preset:missing"}));
+    assert!(err.contains("No preset is named \"missing\""), "{err}");
+    assert!(err.contains("\"wukong-v2\""), "{err}");
+
+    let err = refused(
+        &owner,
+        json!({"edit": [
+            {"update": "panel", "surface": {"backgroundColor": "red", "backgroundImage": "~/notes.txt"}},
+            {"insert": {"id": "bad", "type": "image", "src": "~/../secret.png"}, "into": "panel"}
+        ]}),
+    );
+    assert!(err.contains("hex colour"), "{err}");
+    assert!(err.contains("image file path"), "{err}");
+}
+
+#[test]
+fn split_surfaces_inherit_from_all_and_allow_independent_polarity_on_same_screen() {
+    let (_folder, owner) = owner();
+    // 1. Set shared "all" defaults for panelSurface + inheritable HUD style/surface + app.windowTransparency.
+    draft(
+        &owner,
+        json!({
+            "screen": "all",
+            "panelSurface": {
+                "appearance": "dark",
+                "transparency": 0.2,
+                "backgroundColor": "#10141c"
+            },
+            "hud": {
+                "simpleSize": 28,
+                "surface": {
+                    "appearance": "dark",
+                    "transparency": 0.15,
+                    "backgroundColor": "#181410",
+                    "borderColor": "#d4af37"
+                }
+            },
+            "app": {
+                "windowTransparency": 0.35
+            }
+        }),
+    );
+    owner.save_panel_with("all", |_| Ok(())).unwrap();
+
+    // Both screens inherit panelSurface; "side" (Simple) inherits hud.surface + simpleSize.
+    let read_side = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(read_side["app"]["windowTransparency"], 0.35);
+    assert_eq!(read_side["panelSurface"]["inherits"], true);
+    assert_eq!(read_side["panelSurface"]["effective"]["appearance"], "dark");
+    assert_eq!(
+        read_side["panelSurface"]["effective"]["backgroundColor"],
+        "#10141c"
+    );
+    assert_eq!(read_side["screens"][1]["hud"]["simpleSize"], 28);
+    assert_eq!(
+        read_side["screens"][1]["hud"]["surface"]["borderColor"],
+        "#d4af37"
+    );
+    assert_eq!(read_side["screens"][1]["hudOwnKeys"], json!([]));
+
+    // 2. Override ONLY "side"'s panelSurface to LIGHT while keeping its Simple HUD DARK (same screen!).
+    // Verify layout is NOT forked when changing panelSurface alone!
+    draft(
+        &owner,
+        json!({
+            "screen": "side",
+            "panelSurface": {
+                "appearance": "light",
+                "backgroundColor": "#f7f3e8"
+            },
+            "hud": {
+                "surface": {
+                    "appearance": "dark",
+                    "transparency": 0.05
+                }
+            }
+        }),
+    );
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    let after = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(after["panelSurface"]["inherits"], false);
+    assert_eq!(after["panelSurface"]["effective"]["appearance"], "light");
+    assert_eq!(
+        after["panelSurface"]["effective"]["backgroundColor"],
+        "#f7f3e8"
+    );
+    // Un-overridden field `transparency: 0.2` is STILL inherited from "all"!
+    assert_eq!(after["panelSurface"]["effective"]["transparency"], 0.2);
+    // Same screen's Simple HUD stays dark and keeps inherited borderColor while overriding transparency!
+    assert_eq!(after["screens"][1]["hud"]["surface"]["appearance"], "dark");
+    assert_eq!(after["screens"][1]["hud"]["surface"]["transparency"], 0.05);
+    assert_eq!(
+        after["screens"][1]["hud"]["surface"]["borderColor"],
+        "#d4af37"
+    );
+    assert_eq!(owner.view()["layouts"].get("side"), None);
+
+    // 3. Clearing a field with null falls back to "all"; `from: "shared"` restores full inheritance.
+    draft(
+        &owner,
+        json!({"screen": "side", "panelSurface": {"backgroundColor": null}}),
+    );
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    let cleared = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(
+        cleared["panelSurface"]["effective"]["backgroundColor"],
+        "#10141c"
+    );
+
+    draft(&owner, json!({"screen": "side", "from": "shared"}));
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    let shared_again = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(shared_again["panelSurface"]["inherits"], true);
+    assert_eq!(
+        shared_again["panelSurface"]["effective"]["appearance"],
+        "dark"
+    );
+    assert_eq!(shared_again["screens"][1]["hudOwnKeys"], json!([]));
+}
+
+#[test]
+fn desktop_widgets_create_update_restore_and_delete_round_trip() {
+    let (_folder, owner) = owner();
+    // Create an unsaved draft on "main", then pin it as a Desktop Widget (should capture draft!).
+    draft(
+        &owner,
+        json!({
+            "screen": "main",
+            "panelSurface": {
+                "appearance": "dark",
+                "backgroundColor": "#1c1208",
+                "transparency": 0.12
+            },
+            "blocks": {"codex": {"hidden": true}}
+        }),
+    );
+    let (widget, _view) = owner
+        .create_widget(json!({"screen": "main", "name": "Wukong Raid"}))
+        .unwrap();
+    let wid = widget["id"].as_str().unwrap().to_owned();
+    assert_eq!(widget["name"], "Wukong Raid");
+    assert_eq!(widget["layer"], "desktop");
+    assert_eq!(widget["panelSurface"]["backgroundColor"], "#1c1208");
+    assert_eq!(widget["layout"]["blocks"]["codex"]["hidden"], true);
+
+    // Move and switch layer to floating.
+    owner
+        .update_widget(json!({"id": wid, "x": 120, "y": 80, "layer": "floating"}))
+        .unwrap();
+    let listed = owner.widgets();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["x"], 120.0);
+    assert_eq!(listed[0]["layer"], "floating");
+
+    // Discard main's draft, then one-click restore widget onto "side"!
+    owner.discard_panel("main");
+    owner
+        .restore_widget(json!({"id": wid, "targetScreen": "side"}))
+        .unwrap();
+    let side = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(
+        side["panelSurface"]["effective"]["backgroundColor"],
+        "#1c1208"
+    );
+    assert_eq!(side["layout"]["blocks"]["codex"]["hidden"], true);
+
+    // Delete removes it cleanly.
+    owner.delete_widget(&wid).unwrap();
+    assert!(owner.widgets().is_empty());
+}
+
+fn saved_file(folder: &tempfile::TempDir) -> Value {
+    serde_json::from_slice(&std::fs::read(folder.path().join("presentation.json")).unwrap())
+        .unwrap()
+}
+
+#[test]
+fn clearing_a_floating_surfaces_transparency_clears_its_older_copy_too() {
+    let (_folder, owner) = owner();
+    let side = |owner: &Presentation| {
+        call(owner, "get_hud", json!({"screen": "side"})).unwrap()["screens"][1]["hud"]["surface"]
+            ["transparency"]
+            .clone()
+    };
+    // "all" sets none, so a copy left in dockTransparency would be what shows.
+    draft(
+        &owner,
+        json!({"screen": "side", "hud": {"surface": {"transparency": 0.4}}}),
+    );
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    assert_eq!(side(&owner), 0.4);
+    draft(
+        &owner,
+        json!({"screen": "side", "hud": {"surface": {"transparency": null}}}),
+    );
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    assert_eq!(side(&owner), 0.0);
+
+    // Settings' own path: "Follow default" sends the whole surface as null.
+    owner
+        .update(json!({"screen": "side", "patch": {"hudSurface": {"transparency": 0.3}}}))
+        .unwrap();
+    assert_eq!(side(&owner), 0.3);
+    owner
+        .update(json!({"screen": "side", "patch": {"hudSurface": null}}))
+        .unwrap();
+    assert_eq!(side(&owner), 0.0);
+
+    // With a value on "all", a cleared screen follows it.
+    draft(
+        &owner,
+        json!({"screen": "all", "hud": {"surface": {"transparency": 0.2}}}),
+    );
+    owner.save_panel_with("all", |_| Ok(())).unwrap();
+    assert_eq!(side(&owner), 0.2);
+}
+
+#[test]
+fn a_preset_saved_on_a_screen_keeps_that_screens_own_layout() {
+    let (folder, owner) = owner();
+    draft(&owner, json!({"screen": "side", "sessions": {"limit": 3}}));
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    // Only the look changes in the call that names the preset.
+    draft(
+        &owner,
+        json!({"screen": "side", "presetName": "side-look", "panelSurface": {"backgroundColor": "#123456"}}),
+    );
+    owner.save_panel_with("side", |_| Ok(())).unwrap();
+    let file = saved_file(&folder);
+    assert_ne!(file["layouts"]["side"], file["sharedLayout"]);
+    assert_eq!(
+        file["presets"]["side-look"]["layout"],
+        file["layouts"]["side"]
+    );
+}
+
+#[test]
+fn the_previous_version_takes_back_a_surface_value_added_since() {
+    let (_folder, owner) = owner();
+    draft(
+        &owner,
+        json!({"screen": "all", "panelSurface": {"backgroundColor": "#111111"}}),
+    );
+    owner.save_panel_with("all", |_| Ok(())).unwrap();
+    draft(
+        &owner,
+        json!({"screen": "all", "panelSurface": {"backgroundImage": "~/Pictures/a.png"}}),
+    );
+    owner.save_panel_with("all", |_| Ok(())).unwrap();
+    draft(&owner, json!({"screen": "all", "from": "previous"}));
+    owner.save_panel_with("all", |_| Ok(())).unwrap();
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    let surface = &read["panelSurface"]["effective"];
+    assert_eq!(surface["backgroundColor"], "#111111", "{surface}");
+    assert!(surface["backgroundImage"].is_null(), "{surface}");
+}
+
+#[test]
+fn a_second_surface_call_adds_to_the_first_one_waiting() {
+    let (_folder, owner) = owner();
+    draft(
+        &owner,
+        json!({"screen": "side", "panelSurface": {"backgroundColor": "#ffffff"}}),
+    );
+    draft(
+        &owner,
+        json!({"screen": "side", "panelSurface": {"appearance": "light"}}),
+    );
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    let surface = &read["panelSurface"]["effective"];
+    assert_eq!(surface["backgroundColor"], "#ffffff", "{surface}");
+    assert_eq!(surface["appearance"], "light", "{surface}");
+    // And a null in a later call takes one back.
+    draft(
+        &owner,
+        json!({"screen": "side", "panelSurface": {"backgroundColor": null}}),
+    );
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    let surface = &read["panelSurface"]["effective"];
+    assert!(surface["backgroundColor"].is_null(), "{surface}");
+    assert_eq!(surface["appearance"], "light", "{surface}");
+}
+
+#[test]
+fn an_older_screen_saved_with_rings_off_reads_as_numbers() {
+    let (_folder, owner) = owner();
+    owner
+        .update(json!({"screen": "side", "patch": {"showsRings": false}}))
+        .unwrap();
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(read["screens"][1]["hud"]["simpleStyle"], "numbers");
 }

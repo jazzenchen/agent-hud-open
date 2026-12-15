@@ -30,6 +30,7 @@ export function QuotaBlocks({
   density,
   separated,
   colors,
+  cardColor,
 }: {
   blocks: { key: string; content: ReactNode }[];
   custom: Record<string, PanelNode>;
@@ -38,6 +39,7 @@ export function QuotaBlocks({
   density: (typeof densityMetrics)[keyof typeof densityMetrics];
   separated: boolean;
   colors: ReturnType<typeof palette>;
+  cardColor?: string;
 }) {
   const span = (key: string) => {
     const asked = custom[key]?.span ?? layouts?.[key]?.span;
@@ -78,7 +80,10 @@ export function QuotaBlocks({
               key={block.key}
               data-hud-block={block.key}
               data-hud-half={columns > 1 ? "true" : undefined}
-              style={{ minWidth: 0, ...(separated ? card(colors) : {}) }}
+              style={{
+                minWidth: 0,
+                ...(separated ? card(colors, cardColor) : {}),
+              }}
             >
               {block.content}
             </div>

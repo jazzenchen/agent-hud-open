@@ -53,12 +53,14 @@ export interface AppProps {
   version?: string;
 }
 const PictureView = lazy(() => import("./HUDPicture"));
+const WidgetView = lazy(() => import("./HUDWidget"));
 const MarkWindow = lazy(() => import("./mark/MarkWindow"));
 const GlassLab = lazy(() => import("./glass-lab/GlassLab"));
 const noFooterActions = (): FooterAction[] => [];
 export default function App(props: AppProps = {}) {
   const parameters = new URLSearchParams(location.search);
   if (parameters.get("surface") === "picture") return <PictureView />;
+  if (parameters.get("surface") === "widget") return <WidgetView />;
   if (parameters.get("window") === "glass-lab")
     return (
       <Suspense fallback={null}>
@@ -129,6 +131,9 @@ function AppContent({
     saveDraft,
     discardDraft,
     releaseHold,
+    createWidget,
+    deleteWidget,
+    restoreWidget,
   } = useHUDConfig(selectedId, screenContexts, windowActive);
   const snapshot = useMemo(
     () => withAppDraft(collectedSnapshot, store.appDraft),
@@ -182,6 +187,14 @@ function AppContent({
       }
     },
     query: (method, params) => act(method, params),
+    readImage: (src) =>
+      isTauri()
+        ? invoke<string>("hud_read_image", { path: src })
+        : Promise.resolve(src),
+    saveAsWidget:
+      surface && isTauri() && navigator.userAgent.includes("Mac")
+        ? () => createWidget(selectedId)
+        : undefined,
     refresh: () => refresh(),
     openSettingsPage: (page) => {
       if (isTauri()) void invoke("hud_show_main", { page });
@@ -220,19 +233,27 @@ function AppContent({
         presentation &&
         (presentation.drafts.app ||
           presentation.drafts.styles.includes(selectedId) ||
+          presentation.drafts.styles.includes("all") ||
+          presentation.drafts.panelSurfaces?.includes(selectedId) ||
+          presentation.drafts.panelSurfaces?.includes("all") ||
           presentation.drafts.layouts.includes(selectedId) ||
           (!presentation.layouts[selectedId] &&
             presentation.drafts.layouts.includes("all"))),
       ),
       layout: !presentation
         ? null
-        : presentation.drafts.layouts.includes(selectedId)
+        : presentation.drafts.layouts.includes(selectedId) ||
+            presentation.drafts.panelSurfaces?.includes(selectedId)
           ? "screen"
-          : !presentation.layouts[selectedId] &&
-              presentation.drafts.layouts.includes("all")
+          : (!presentation.layouts[selectedId] &&
+                presentation.drafts.layouts.includes("all")) ||
+              presentation.drafts.panelSurfaces?.includes("all")
             ? "shared"
             : null,
-      style: Boolean(presentation?.drafts.styles.includes(selectedId)),
+      style: Boolean(
+        presentation?.drafts.styles.includes(selectedId) ||
+        presentation?.drafts.styles.includes("all"),
+      ),
       app: Boolean(presentation?.drafts.app),
       heldUntil: presentation?.holds[selectedId] ?? null,
       save: () => saveDraft(),
@@ -295,6 +316,30 @@ function AppContent({
         active: windowActive,
       }
     : null;
+  const physicalHudKeys = new Set([
+    "mode",
+    "edge",
+    "offset",
+    "notchOut",
+    "hidden",
+    "hidesInFullScreen",
+  ]);
+  const hasHudOverrides =
+    selectedId !== "all" &&
+    Object.keys(store.screens[selectedId] ?? {}).some(
+      (key) => !physicalHudKeys.has(key),
+    );
+  const hasPanelSurfaceOverrides =
+    selectedId !== "all" &&
+    Object.keys(store.panelSurfaces?.[selectedId] ?? {}).length > 0;
+  const widgetActions = isTauri()
+    ? {
+        create: (screen = selectedId) => createWidget(screen),
+        restore: (id: string, targetScreen: string) =>
+          restoreWidget(id, targetScreen),
+        remove: (id: string) => deleteWidget(id),
+      }
+    : undefined;
   return provide(
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
@@ -318,6 +363,10 @@ function AppContent({
         selectScreen={selectScreen}
         layout={config.panelLayout}
         onLayout={(layout) => setLayout(layout)}
+        hasHudOverrides={hasHudOverrides}
+        hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
+        widgets={store.widgets ?? []}
+        widgetActions={widgetActions}
         preferences={store.sources ?? {}}
         onPreferences={setSource}
       />

@@ -2,13 +2,14 @@
  * to change them, the language, and the slider and switch rows built on
  * them. */
 import type { HUDConfig } from "@agent-hud/hud/model";
+import type { HUDConfigPatch } from "../../lib/hud-config-store";
 import { Slide, ToggleRow } from "../SettingsControls";
 import type { Translate } from "@agent-hud/ui/format";
 
 export interface DisplayProps {
   /** The selected screen's settings, with defaults filled in. */
   config: HUDConfig;
-  update: (patch: Partial<HUDConfig>) => void;
+  update: (patch: HUDConfigPatch) => void;
   t: Translate;
 }
 

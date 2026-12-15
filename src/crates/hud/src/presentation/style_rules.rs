@@ -8,12 +8,24 @@ mod proposal;
 
 use super::rules::{listed, quoted, same};
 use super::*;
-pub(super) use look::{effective, listing, restoring};
-pub(super) use misreadings::misreadings;
-pub(super) use proposal::{gives_style_alone, proposal, StyleProposal};
-
 const ALL: &[&str] = &["notch", "simple"];
 const DOCKS: &[&str] = &["simple"];
+/// Physical per-screen HUD fields that never inherit from `"all"`.
+const SCREEN_ONLY: &[&str] = &["mode", "edge", "position"];
+pub(super) const PHYSICAL_STORED: &[&str] = &[
+    "mode",
+    "edge",
+    "offset",
+    "hidden",
+    "hidesInFullScreen",
+    "notchOut",
+];
+pub(super) use look::{
+    applying, effective, effective_defaults, inheritable_snapshot, listing, own_keys, restoring,
+};
+
+pub(super) use misreadings::misreadings;
+pub(super) use proposal::{gives_style_alone, proposal, StyleProposal};
 
 /// A style field: its name in a hud, the setting it writes, the modes whose HUD it
 /// changes as Settings shows it for them, and the range a number keeps within.
@@ -78,12 +90,6 @@ const FIELDS: &[Field] = &[
         stored: "separatesAgents",
         modes: DOCKS,
         range: None,
-    },
-    Field {
-        name: "transparency",
-        stored: "solidTransparency",
-        modes: ALL,
-        range: Some((0., 1.)),
     },
     Field {
         name: "clearGlass",
@@ -245,5 +251,9 @@ fn number_in(value: &Value, (low, high): (f64, f64)) -> bool {
 
 /// The names a hud takes beside `agents`.
 fn names() -> Vec<&'static str> {
-    FIELDS.iter().map(|f| f.name).chain(["glow"]).collect()
+    FIELDS
+        .iter()
+        .map(|f| f.name)
+        .chain(["glow", "surface"])
+        .collect()
 }
