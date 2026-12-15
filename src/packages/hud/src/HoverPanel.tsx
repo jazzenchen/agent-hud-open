@@ -29,7 +29,6 @@ import {
 } from "./panel/theme";
 import { OwnSection, ownSectionShown } from "./panel/OwnSection";
 import { SourceIndexing } from "./panel/IndexingSection";
-import { isHexColor } from "./panel/PanelBackdrop";
 import { CustomControl } from "./panel/custom/CustomControl";
 import { heldSections, SECTIONS } from "./panel/custom/custom-data";
 import { snapshotLanguage } from "@agent-hud/ui/format";
@@ -85,12 +84,9 @@ export const SourceHoverPanel = memo(function SourceHoverPanel({
   }, []);
   const density = densityMetrics[config.layoutDensity] ?? densityMetrics.normal;
   const separated = config.panelLayout.style?.separators !== false;
-  const rawCardColor =
-    config.panelSurface?.cardColor ?? config.panelLayout.style?.cardColor;
-  const cardColor = isHexColor(rawCardColor) ? rawCardColor : undefined;
   // Each block and section is a card of its own, unless the panel's style
   // asks for none.
-  const carded = separated ? card(colors, cardColor) : undefined;
+  const carded = separated ? card(colors) : undefined;
   // Controls an agent added, placed among the blocks by `order` or among the
   // sections by `sections`; an agent's own panel shows its blocks alone.
   const custom = focusVendor ? {} : (config.panelLayout.custom ?? {});
@@ -107,7 +103,6 @@ export const SourceHoverPanel = memo(function SourceHoverPanel({
         onStats={onStats}
         section={(key, width, bare) => sectionContent(key, width, bare)}
         separated={separated}
-        cardColor={cardColor}
       />
     ) : null;
   };
@@ -141,7 +136,6 @@ export const SourceHoverPanel = memo(function SourceHoverPanel({
             density={density}
             separated={separated}
             colors={colors}
-            cardColor={cardColor}
           />
         )
       );
@@ -281,7 +275,6 @@ export const SourceHoverPanel = memo(function SourceHoverPanel({
         readAt={latestReading(snapshot)}
         asking={(snapshot.accountsAsking?.length ?? 0) > 0}
         onRefresh={services?.refresh}
-        onSaveAsWidget={services?.saveAsWidget}
         actions={services?.footerActions}
       />
     </div>

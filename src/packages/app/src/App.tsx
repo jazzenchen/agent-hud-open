@@ -53,14 +53,12 @@ export interface AppProps {
   version?: string;
 }
 const PictureView = lazy(() => import("./HUDPicture"));
-const WidgetView = lazy(() => import("./HUDWidget"));
 const MarkWindow = lazy(() => import("./mark/MarkWindow"));
 const GlassLab = lazy(() => import("./glass-lab/GlassLab"));
 const noFooterActions = (): FooterAction[] => [];
 export default function App(props: AppProps = {}) {
   const parameters = new URLSearchParams(location.search);
   if (parameters.get("surface") === "picture") return <PictureView />;
-  if (parameters.get("surface") === "widget") return <WidgetView />;
   if (parameters.get("window") === "glass-lab")
     return (
       <Suspense fallback={null}>
@@ -131,9 +129,6 @@ function AppContent({
     saveDraft,
     discardDraft,
     releaseHold,
-    createWidget,
-    deleteWidget,
-    restoreWidget,
   } = useHUDConfig(selectedId, screenContexts, windowActive);
   const snapshot = useMemo(
     () => withAppDraft(collectedSnapshot, store.appDraft),
@@ -161,13 +156,7 @@ function AppContent({
   };
   const glowHidden = presentation?.glowHidden ?? false;
   const hudVisible = snapshot?.settings.hudVisible !== false;
-  const { theme, ink } = useWindowTheme(
-    snapshot,
-    store,
-    monitors,
-    surface,
-    statistics,
-  );
+  const { theme, ink } = useWindowTheme(snapshot, store, surface, statistics);
   // SettingsWindow still takes Chinese or not.
   const sourceMenu = <SourceMenu hudVisible={hudVisible} act={act} />;
   const hudGlass = useHUDGlassService(surface);
@@ -191,10 +180,6 @@ function AppContent({
       isTauri()
         ? invoke<string>("hud_read_image", { path: src })
         : Promise.resolve(src),
-    saveAsWidget:
-      surface && isTauri() && navigator.userAgent.includes("Mac")
-        ? () => createWidget(selectedId)
-        : undefined,
     refresh: () => refresh(),
     openSettingsPage: (page) => {
       if (isTauri()) void invoke("hud_show_main", { page });
@@ -332,14 +317,6 @@ function AppContent({
   const hasPanelSurfaceOverrides =
     selectedId !== "all" &&
     Object.keys(store.panelSurfaces?.[selectedId] ?? {}).length > 0;
-  const widgetActions = isTauri()
-    ? {
-        create: (screen = selectedId) => createWidget(screen),
-        restore: (id: string, targetScreen: string) =>
-          restoreWidget(id, targetScreen),
-        remove: (id: string) => deleteWidget(id),
-      }
-    : undefined;
   return provide(
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
@@ -365,8 +342,6 @@ function AppContent({
         onLayout={(layout) => setLayout(layout)}
         hasHudOverrides={hasHudOverrides}
         hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
-        widgets={store.widgets ?? []}
-        widgetActions={widgetActions}
         preferences={store.sources ?? {}}
         onPreferences={setSource}
       />

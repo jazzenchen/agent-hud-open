@@ -3,7 +3,6 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type {
-  DesktopWidget,
   PanelLayout,
   PanelSurface,
   SourcePreferences,
@@ -34,7 +33,6 @@ export interface PresentationState {
   layouts: Record<string, PanelLayout>;
   sharedPanelSurface?: PanelSurface;
   panelSurfaces?: Record<string, PanelSurface>;
-  widgets?: DesktopWidget[];
   sources: Record<string, SourcePreferences>;
   appDraft: Record<string, any> | null;
   drafts: {
@@ -75,7 +73,6 @@ export function presentationStore(state: PresentationState): HUDConfigStore {
     layouts: state.layouts,
     sharedPanelSurface: state.sharedPanelSurface,
     panelSurfaces: state.panelSurfaces,
-    widgets: state.widgets,
     sources: state.sources,
     appDraft: state.appDraft,
   };
@@ -230,15 +227,5 @@ export function useHUDConfig(
       presentationRequest("discard", { screen }),
     releaseHold: async (screen = selectedId) =>
       presentationRequest("release", { screen }),
-    createWidget: async (
-      screen = selectedId,
-      extra: Record<string, unknown> = {},
-    ) => presentationRequest("create_widget", { screen, ...extra }),
-    updateWidget: async (id: string, patch: Record<string, unknown>) =>
-      presentationRequest("update_widget", { id, ...patch }),
-    deleteWidget: async (id: string) =>
-      presentationRequest("delete_widget", { id }),
-    restoreWidget: async (id: string, targetScreen: string) =>
-      presentationRequest("restore_widget", { id, targetScreen }),
   };
 }

@@ -99,6 +99,9 @@ impl Presentation {
                         }
                     }
                 }
+                // The page's store spells the looks as version 3 did.
+                s.saved.version = 3;
+                super::surface::migrate(&mut s.saved);
                 if let Err(error) = self.persist(&mut s, before) {
                     *s = checkpoint;
                     return Err(error);

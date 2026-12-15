@@ -2,45 +2,27 @@
 import type { CustomPrice } from "./prices-relays.ts";
 
 export type ApprovalWaitMinutes = 1 | 3 | 5 | 10 | 30 | 60;
-export type SurfaceAppearance = "inherit" | "dark" | "light";
-export type SurfaceClearGlass = "inherit" | boolean;
+/** A surface's style: dark, light, the system's, or a colour of its own
+ * (`backgroundColor`), whose text is dark or light as the colour needs. */
+export type SurfaceAppearance = "dark" | "light" | "system" | "custom";
+/** Glass behind a surface: none, regular, clear, or clear glass whose
+ * transparency follows System Settings. */
+export type SurfaceGlass = "off" | "system" | "regular" | "clear";
 export type SurfaceFit = "cover" | "contain" | "fill";
-/** Visual surface of the expanded hover panel (inherits from `"all"` to screens). */
-export interface PanelSurface {
-  appearance?: SurfaceAppearance;
-  transparency?: number;
-  clearGlass?: SurfaceClearGlass;
-  backgroundColor?: string;
-  cardColor?: string;
-  backgroundImage?: string;
-  backgroundFit?: SurfaceFit;
-  backgroundImageOpacity?: number;
-  backgroundBlur?: number;
-}
-/** Visual surface of the resting Simple (Floating) HUD dock (inherits from `"all"` to screens). */
+/** The look of the resting HUD (the Floating dock, and a notch dragged out
+ * of the notch); a screen inherits field by field from `"all"`. */
 export interface HUDSurface {
   appearance?: SurfaceAppearance;
-  transparency?: number;
-  clearGlass?: SurfaceClearGlass;
   backgroundColor?: string;
-  borderColor?: string;
+  glass?: SurfaceGlass;
+  transparency?: number;
+}
+/** The look of the hover panel, which can also lay an image behind it. */
+export interface PanelSurface extends HUDSurface {
   backgroundImage?: string;
   backgroundFit?: SurfaceFit;
   backgroundImageOpacity?: number;
   backgroundBlur?: number;
-}
-/** Persistent macOS Desktop Widget saved from a HUD panel. */
-export interface DesktopWidget {
-  id: string;
-  name: string;
-  layout: PanelLayout;
-  panelSurface?: PanelSurface;
-  x?: number;
-  y?: number;
-  width: number;
-  layer: "desktop" | "floating";
-  sourceScreen?: string;
-  createdAt?: number;
 }
 export interface PanelBlockLayout {
   /**
@@ -91,7 +73,6 @@ export interface PanelLayout {
     backgroundFit?: "cover" | "contain" | "fill";
     backgroundImageOpacity?: number;
     backgroundBlur?: number;
-    cardColor?: string;
   };
   sessions?: {
     limit?: number;

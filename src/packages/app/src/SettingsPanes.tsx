@@ -1,16 +1,11 @@
 import type { ReactNode } from "react";
-import type {
-  DesktopWidget,
-  PanelLayout,
-  SourcePreferences,
-} from "@agent-hud/protocol";
+import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
 import type { NativeHUDMonitor } from "./lib/use-hud-geometry";
 import { useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
 import { DisplayPane } from "./settings/DisplayPane";
 import { PanelPane } from "./settings/PanelPane";
-import type { WidgetActions } from "./settings/display/PanelSurfaceSection";
 import { ExperimentalPane } from "./settings/ExperimentalPane";
 import { GeneralPane } from "./settings/GeneralPane";
 import { OverviewPane } from "./settings/OverviewPane";
@@ -32,8 +27,6 @@ export default function SettingsPane({
   onLayout,
   hasHudOverrides,
   hasPanelSurfaceOverrides,
-  widgets,
-  widgetActions,
   agent,
   statusRows,
 }: {
@@ -47,8 +40,6 @@ export default function SettingsPane({
   onLayout: (layout: PanelLayout) => Promise<unknown>;
   hasHudOverrides?: boolean;
   hasPanelSurfaceOverrides?: boolean;
-  widgets?: DesktopWidget[];
-  widgetActions?: WidgetActions;
   preferences: Record<string, SourcePreferences>;
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
   agentPlugins?: AgentPluginItem[];
@@ -102,8 +93,6 @@ export default function SettingsPane({
           selectedScreenId={selectedId}
           onSelectScreen={selectScreen}
           hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
-          widgets={widgets}
-          widgetActions={widgetActions}
         />
       );
     }

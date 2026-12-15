@@ -97,9 +97,6 @@ export interface PanelServices {
   /** Reads a local image path (or data URI) as a safe data URL for custom
    * HUD backgrounds and image controls. */
   readImage?(src: string): Promise<string>;
-  /** Saves the panel currently shown on this display as a persistent macOS
-   * Desktop Widget and opens it immediately. */
-  saveAsWidget?(): Promise<unknown>;
   selectSession?(session: Session): void;
   selectProvider?(provider: string): void;
   /** Resolves false when the session could not be reached (the reply card then offers a retry). */

@@ -1,6 +1,7 @@
-/* The glass behind the HUD and the Statistics window, for every screen:
- * Liquid Glass on a Mac (Off, Match system, Regular, Clear), Acrylic on
- * Windows (Off, Regular, Clear); none where the system has no glass. */
+/* The glass behind the Statistics window: Liquid Glass on a Mac (Off,
+ * Match system, Regular, Clear), Acrylic on Windows (Off, Regular, Clear);
+ * none where the system has no glass. The HUD and the panel have their own
+ * (SurfaceRows). */
 import { Row } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { useGlassAvailable } from "../../lib/use-glass-available";
@@ -15,11 +16,9 @@ export function GlassRow({ config, update, t }: DisplayProps) {
       subtitle={
         glass === "liquid"
           ? t(
-              "Glass behind the HUD and the Statistics window where they are see-through. Match system follows System Settings → Appearance → Liquid Glass. Off, they are simply see-through.",
+              "Behind the Statistics window where it is see-through. Match system follows System Settings → Appearance → Liquid Glass.",
             )
-          : t(
-              "Glass behind the HUD and the Statistics window where they are see-through. Off, they are simply see-through.",
-            )
+          : t("Behind the Statistics window where it is see-through.")
       }
     >
       <Segments

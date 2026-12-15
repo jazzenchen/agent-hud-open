@@ -77,12 +77,12 @@ export function GeneralPane({
       <Columns>
         <Column>
           <Section title={t("Appearance & language")}>
-            {/* Default Appearance for the app; a screen's HUD and panel can
-                each override it independently. */}
+            {/* The windows' and the menu bar's; the HUD and the panel set
+                their own on their pages. */}
             <Row
               title={t("Appearance")}
               subtitle={t(
-                "Default look for windows, the menu bar, HUD and panel.",
+                "Windows and the menu bar. The HUD and the panel set their own.",
               )}
             >
               <Segments

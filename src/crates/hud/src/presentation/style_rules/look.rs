@@ -221,7 +221,8 @@ pub(super) fn reduced(
                 let saved_s = saved.get(k).and_then(Value::as_object);
                 let default_val = |sk: &str| -> Option<Value> {
                     match sk {
-                        "appearance" | "clearGlass" => Some(json!("inherit")),
+                        "appearance" => Some(json!("system")),
+                        "glass" => Some(json!("off")),
                         "transparency" => Some(json!(saved
                             .get("dockTransparency")
                             .and_then(Value::as_f64)
@@ -268,28 +269,16 @@ pub(in crate::presentation) fn restoring(
 }
 
 /// A whole look, as a preset keeps it, proposed for `key` ("all" or a
-/// screen): only what differs from what the scope draws now, never a Simple
-/// surface on a screen in notch mode, and the scope's own surface values the
-/// look does not have cleared.
+/// screen): only what differs from what the scope draws now, and the scope's
+/// own surface values the look does not have cleared.
 pub(in crate::presentation) fn applying(
     look: &Map<String, Value>,
     s: &State,
     key: &str,
     has_notch: bool,
 ) -> Map<String, Value> {
-    let mut look = look.clone();
-    let notch = key != "all"
-        && effective(s, key, has_notch)
-            .get("mode")
-            .and_then(Value::as_str)
-            == Some("notch");
-    if notch {
-        look.remove("hudSurface");
-    }
-    let mut out = reduced(&look, &drawn(&s.saved, key, has_notch));
-    if !notch {
-        clear_left_surface(&mut out, look.get("hudSurface"), s, key);
-    }
+    let mut out = reduced(look, &drawn(&s.saved, key, has_notch));
+    clear_left_surface(&mut out, look.get("hudSurface"), s, key);
     out
 }
 
@@ -398,23 +387,23 @@ pub(in crate::presentation) fn listing(style: &Map<String, Value>) -> Value {
         }
     }
     hud.insert("glow".into(), Value::Object(glow));
-    if style.get("mode").and_then(Value::as_str) != Some("notch") {
-        let mut surface = style
-            .get("hudSurface")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        if !surface.contains_key("appearance") {
-            surface.insert("appearance".into(), json!("inherit"));
-        }
-        if !surface.contains_key("transparency") {
-            let t = style
-                .get("dockTransparency")
-                .and_then(Value::as_f64)
-                .unwrap_or(0.0);
-            surface.insert("transparency".into(), json!(t));
-        }
-        hud.insert("surface".into(), Value::Object(surface));
+    // Every mode lists it: a notch takes it once dragged out of the notch.
+    let mut surface = style
+        .get("hudSurface")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    surface
+        .entry("appearance")
+        .or_insert_with(|| json!("system"));
+    surface.entry("glass").or_insert_with(|| json!("off"));
+    if !surface.contains_key("transparency") {
+        let t = style
+            .get("dockTransparency")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        surface.insert("transparency".into(), json!(t));
     }
+    hud.insert("surface".into(), Value::Object(surface));
     Value::Object(hud)
 }

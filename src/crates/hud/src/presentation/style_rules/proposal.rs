@@ -42,16 +42,6 @@ fn issues(
             ));
         }
     }
-    // hud.surface applies to Simple (Floating) HUD only — Notch keeps pure black
-    // when docked to the hardware camera housing.
-    if let Some(Value::Object(surf)) = changes.get("hudSurface") {
-        let sets_any = surf.values().any(|v| !v.is_null());
-        if sets_any && mode != "simple" {
-            found.push(format!(
-                "hud.surface: surface sets a \"simple\" HUD, and {named}. Leave it out, set mode to \"simple\", or use panelSurface / panel.surface for the expanded panel."
-            ));
-        }
-    }
     let (style, effect) = (text("glowStyle"), text("glowEffect"));
     let bar = mode == "simple" && rests_as_bar;
     let grids = quoted(&GLOW_STYLES[1..]);

@@ -418,14 +418,26 @@ fn style_fields_the_mode_or_glow_does_not_draw_are_refused() {
         error.contains("hud has no property \"appearance\""),
         "{error}"
     );
-    let error = refused(
+    // A notch takes the HUD's surface once it is dragged out of the notch.
+    draft(
         &owner,
         json!({"screen": "main", "hud": {"surface": {"backgroundColor": "#111111"}}}),
     );
+    let error = refused(
+        &owner,
+        json!({"screen": "main", "hud": {"clearGlass": true}}),
+    );
+    assert!(error.contains("set hud.surface.glass"), "{error}");
+    let error = refused(
+        &owner,
+        json!({"screen": "main", "hud": {"surface": {"glass": "on", "borderColor": "#fff"}}}),
+    );
+    assert!(error.contains("hud.surface.glass is one of"), "{error}");
     assert!(
-        error.contains("hud.surface: surface sets a \"simple\" HUD"),
+        error.contains("hud.surface has no property \"borderColor\""),
         "{error}"
     );
+    call(&owner, "discard_hud_draft", json!({"screen": "main"})).unwrap();
     let error = refused(
         &owner,
         json!({"screen": "main", "hud": {"reset": true, "mergeBubbles": false}}),
@@ -1352,7 +1364,7 @@ fn antigravity_window_keys_keep_layout_across_accounts_and_accept_hashed_ids() {
 fn rich_custom_controls_backgrounds_and_presets_round_trip() {
     let (_folder, owner) = owner();
     // 1. Hex colours, {window.remaining}, {tokens.*}, custom image, chart title/header/unit,
-    // panel.surface colour/image/blur/cardColor/transparency, and saving/loading a named preset.
+    // panel.surface colour/image/blur/transparency, and saving/loading a named preset.
     let res = draft(
         &owner,
         json!({
@@ -1368,8 +1380,7 @@ fn rich_custom_controls_backgrounds_and_presets_round_trip() {
                         "backgroundImage": "~/Pictures/wukong.jpg",
                         "backgroundFit": "cover",
                         "backgroundImageOpacity": 0.42,
-                        "backgroundBlur": 6,
-                        "cardColor": "#201710cc"
+                        "backgroundBlur": 6
                     }
                 },
                 {
@@ -1442,7 +1453,7 @@ fn rich_custom_controls_backgrounds_and_presets_round_trip() {
         "~/Pictures/wukong.jpg"
     );
     assert_eq!(res["panel"]["surface"]["backgroundBlur"], 6);
-    assert_eq!(res["panel"]["surface"]["cardColor"], "#201710cc");
+    assert_eq!(res["panel"]["surface"]["appearance"], "dark");
     assert_eq!(res["presets"], json!([]));
 
     // Saving commits the named preset (without physical screen placement).
@@ -1494,159 +1505,68 @@ fn rich_custom_controls_backgrounds_and_presets_round_trip() {
 }
 
 #[test]
-fn split_surfaces_inherit_from_all_and_allow_independent_polarity_on_same_screen() {
+fn each_surface_takes_its_style_glass_and_transparency_from_all_field_by_field() {
     let (_folder, owner) = owner();
-    // 1. Set shared "all" defaults for panelSurface + inheritable HUD style/surface + app.windowTransparency.
+    // "all": the panel in a colour of its own over regular glass, the HUD dark over clear glass.
     draft(
         &owner,
         json!({
             "screen": "all",
-            "panelSurface": {
-                "appearance": "dark",
-                "transparency": 0.2,
-                "backgroundColor": "#10141c"
-            },
+            "panelSurface": {"backgroundColor": "#10141c", "transparency": 0.2, "glass": "regular"},
             "hud": {
                 "simpleSize": 28,
-                "surface": {
-                    "appearance": "dark",
-                    "transparency": 0.15,
-                    "backgroundColor": "#181410",
-                    "borderColor": "#d4af37"
-                }
+                "surface": {"appearance": "dark", "transparency": 0.15, "glass": "clear"}
             },
-            "app": {
-                "windowTransparency": 0.35
-            }
+            "app": {"windowTransparency": 0.35}
         }),
     );
     owner.save_panel_with("all", |_| Ok(())).unwrap();
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(read["app"]["windowTransparency"], 0.35);
+    assert_eq!(read["panelSurface"]["inherits"], true);
+    // A colour alone asks for that colour.
+    assert_eq!(read["panelSurface"]["effective"]["appearance"], "custom");
+    assert_eq!(read["panelSurface"]["effective"]["glass"], "regular");
+    assert_eq!(read["screens"][1]["hud"]["simpleSize"], 28);
+    assert_eq!(read["screens"][1]["hud"]["surface"]["glass"], "clear");
+    assert_eq!(read["screens"][1]["hudOwnKeys"], json!([]));
 
-    // Both screens inherit panelSurface; "side" (Simple) inherits hud.surface + simpleSize.
-    let read_side = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
-    assert_eq!(read_side["app"]["windowTransparency"], 0.35);
-    assert_eq!(read_side["panelSurface"]["inherits"], true);
-    assert_eq!(read_side["panelSurface"]["effective"]["appearance"], "dark");
-    assert_eq!(
-        read_side["panelSurface"]["effective"]["backgroundColor"],
-        "#10141c"
-    );
-    assert_eq!(read_side["screens"][1]["hud"]["simpleSize"], 28);
-    assert_eq!(
-        read_side["screens"][1]["hud"]["surface"]["borderColor"],
-        "#d4af37"
-    );
-    assert_eq!(read_side["screens"][1]["hudOwnKeys"], json!([]));
-
-    // 2. Override ONLY "side"'s panelSurface to LIGHT while keeping its Simple HUD DARK (same screen!).
-    // Verify layout is NOT forked when changing panelSurface alone!
+    // One screen: a light panel over its HUD's dark, each keeping what it does not set.
     draft(
         &owner,
         json!({
             "screen": "side",
-            "panelSurface": {
-                "appearance": "light",
-                "backgroundColor": "#f7f3e8"
-            },
-            "hud": {
-                "surface": {
-                    "appearance": "dark",
-                    "transparency": 0.05
-                }
-            }
+            "panelSurface": {"appearance": "light"},
+            "hud": {"surface": {"transparency": 0.05}}
         }),
     );
     owner.save_panel_with("side", |_| Ok(())).unwrap();
     let after = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
     assert_eq!(after["panelSurface"]["inherits"], false);
     assert_eq!(after["panelSurface"]["effective"]["appearance"], "light");
-    assert_eq!(
-        after["panelSurface"]["effective"]["backgroundColor"],
-        "#f7f3e8"
-    );
-    // Un-overridden field `transparency: 0.2` is STILL inherited from "all"!
     assert_eq!(after["panelSurface"]["effective"]["transparency"], 0.2);
-    // Same screen's Simple HUD stays dark and keeps inherited borderColor while overriding transparency!
+    assert_eq!(after["panelSurface"]["effective"]["glass"], "regular");
     assert_eq!(after["screens"][1]["hud"]["surface"]["appearance"], "dark");
     assert_eq!(after["screens"][1]["hud"]["surface"]["transparency"], 0.05);
-    assert_eq!(
-        after["screens"][1]["hud"]["surface"]["borderColor"],
-        "#d4af37"
-    );
+    assert_eq!(after["screens"][1]["hud"]["surface"]["glass"], "clear");
     assert_eq!(owner.view()["layouts"].get("side"), None);
+    // The other screen still follows "all".
+    let main = call(&owner, "get_hud", json!({"screen": "main"})).unwrap();
+    assert_eq!(main["panelSurface"]["effective"]["appearance"], "custom");
 
-    // 3. Clearing a field with null falls back to "all"; `from: "shared"` restores full inheritance.
+    // null on a field follows "all" again; from "shared" follows it whole.
     draft(
         &owner,
-        json!({"screen": "side", "panelSurface": {"backgroundColor": null}}),
+        json!({"screen": "side", "panelSurface": {"appearance": null}}),
     );
     owner.save_panel_with("side", |_| Ok(())).unwrap();
     let cleared = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
-    assert_eq!(
-        cleared["panelSurface"]["effective"]["backgroundColor"],
-        "#10141c"
-    );
-
+    assert_eq!(cleared["panelSurface"]["effective"]["appearance"], "custom");
     draft(&owner, json!({"screen": "side", "from": "shared"}));
     owner.save_panel_with("side", |_| Ok(())).unwrap();
     let shared_again = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
     assert_eq!(shared_again["panelSurface"]["inherits"], true);
-    assert_eq!(
-        shared_again["panelSurface"]["effective"]["appearance"],
-        "dark"
-    );
     assert_eq!(shared_again["screens"][1]["hudOwnKeys"], json!([]));
-}
-
-#[test]
-fn desktop_widgets_create_update_restore_and_delete_round_trip() {
-    let (_folder, owner) = owner();
-    // Create an unsaved draft on "main", then pin it as a Desktop Widget (should capture draft!).
-    draft(
-        &owner,
-        json!({
-            "screen": "main",
-            "panelSurface": {
-                "appearance": "dark",
-                "backgroundColor": "#1c1208",
-                "transparency": 0.12
-            },
-            "blocks": {"codex": {"hidden": true}}
-        }),
-    );
-    let (widget, _view) = owner
-        .create_widget(json!({"screen": "main", "name": "Wukong Raid"}))
-        .unwrap();
-    let wid = widget["id"].as_str().unwrap().to_owned();
-    assert_eq!(widget["name"], "Wukong Raid");
-    assert_eq!(widget["layer"], "desktop");
-    assert_eq!(widget["panelSurface"]["backgroundColor"], "#1c1208");
-    assert_eq!(widget["layout"]["blocks"]["codex"]["hidden"], true);
-
-    // Move and switch layer to floating.
-    owner
-        .update_widget(json!({"id": wid, "x": 120, "y": 80, "layer": "floating"}))
-        .unwrap();
-    let listed = owner.widgets();
-    assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0]["x"], 120.0);
-    assert_eq!(listed[0]["layer"], "floating");
-
-    // Discard main's draft, then one-click restore widget onto "side"!
-    owner.discard_panel("main");
-    owner
-        .restore_widget(json!({"id": wid, "targetScreen": "side"}))
-        .unwrap();
-    let side = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
-    assert_eq!(
-        side["panelSurface"]["effective"]["backgroundColor"],
-        "#1c1208"
-    );
-    assert_eq!(side["layout"]["blocks"]["codex"]["hidden"], true);
-
-    // Delete removes it cleanly.
-    owner.delete_widget(&wid).unwrap();
-    assert!(owner.widgets().is_empty());
 }
 
 fn saved_file(folder: &tempfile::TempDir) -> Value {
@@ -1769,4 +1689,43 @@ fn an_older_screen_saved_with_rings_off_reads_as_numbers() {
         .unwrap();
     let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
     assert_eq!(read["screens"][1]["hud"]["simpleStyle"], "numbers");
+}
+
+#[test]
+fn looks_saved_before_each_surface_had_its_own_glass_keep_drawing_the_same() {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(
+        folder.path().join("presentation.json"),
+        serde_json::to_vec(&json!({
+            "version": 3,
+            "global": {"clearGlass": true, "glassStyle": "regular"},
+            "screens": {
+                "side": {"mode": "simple", "solidTransparency": 0.45, "dockTransparency": 1.0},
+                "main": {"mode": "notch", "solidTransparency": 0.3}
+            },
+            "panelSurfaces": {"side": {"clearGlass": false, "cardColor": "#000000"}}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let owner = Presentation::new(folder.path().to_path_buf()).unwrap();
+    owner.screens(vec![
+        json!({"id": "main", "hasNotch": true, "primary": true}),
+        json!({"id": "side", "hasNotch": false, "primary": false}),
+    ]);
+    let side = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    // The one glass switch is both surfaces' glass on "all"; side's panel had turned it off.
+    assert_eq!(side["panelSurface"]["effective"]["glass"], "off");
+    assert_eq!(side["panelSurface"]["effective"]["transparency"], 0.45);
+    assert!(side["panelSurface"]["effective"]["cardColor"].is_null());
+    assert_eq!(side["screens"][1]["hud"]["surface"]["glass"], "regular");
+    assert_eq!(side["screens"][1]["hud"]["surface"]["transparency"], 1.0);
+    let main = call(&owner, "get_hud", json!({"screen": "main"})).unwrap();
+    assert_eq!(main["panelSurface"]["effective"]["glass"], "regular");
+    assert_eq!(main["panelSurface"]["effective"]["transparency"], 0.3);
+    // The notch, which never set the dock's own, keeps the panel's for its dock.
+    assert_eq!(main["screens"][0]["hud"]["surface"]["transparency"], 0.3);
+    // Statistics keeps the transparency it took from a screen ("all"'s, else
+    // the first screen's by key).
+    assert_eq!(main["app"]["windowTransparency"], 0.3);
 }

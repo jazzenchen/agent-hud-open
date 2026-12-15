@@ -2,7 +2,6 @@
 // and its panel layout. Reads, migrates and updates them, and works out one
 // screen's HUD configuration from them.
 import type {
-  DesktopWidget,
   HUDSurface,
   PanelLayout,
   PanelSurface,
@@ -68,7 +67,6 @@ export interface HUDConfigStore {
   layouts?: Record<string, PanelLayout>;
   sharedPanelSurface?: PanelSurface;
   panelSurfaces?: Record<string, PanelSurface>;
-  widgets?: DesktopWidget[];
   sources?: Record<string, SourcePreferences>;
   appDraft?: Record<string, unknown> | null;
 }
@@ -236,11 +234,6 @@ export function getScreenHUDConfig(
   const global = pickSettings(store.global, globalKeys);
   const defaults = screenSettings(store.screenDefaults);
   const own = isAll ? {} : screenSettings(store.screens[screen.id]);
-  const follows =
-    glassTint !== null &&
-    Boolean(global.clearGlass) &&
-    (global.glassFollowsSystem ?? defaultHUDConfig.glassFollowsSystem);
-  const systemSee = follows ? glassTransparencyFromTint(glassTint) : null;
   const legacyDockT = own.dockTransparency ?? defaults.dockTransparency;
   const legacySolidT = own.solidTransparency ?? defaults.solidTransparency;
   const hudSurface: HUDSurface = {
@@ -250,10 +243,11 @@ export function getScreenHUDConfig(
   if (hudSurface.transparency === undefined && legacyDockT !== undefined) {
     hudSurface.transparency = legacyDockT;
   }
+  // The panel's first look lived in its layout's style.
   const legacyStyle = layout.style;
   const legacyPanel: PanelSurface = {
     ...(legacyStyle?.backgroundColor
-      ? { backgroundColor: legacyStyle.backgroundColor }
+      ? { appearance: "custom", backgroundColor: legacyStyle.backgroundColor }
       : {}),
     ...(typeof legacyStyle?.backgroundOpacity === "number"
       ? {
@@ -272,7 +266,6 @@ export function getScreenHUDConfig(
     ...(typeof legacyStyle?.backgroundBlur === "number"
       ? { backgroundBlur: legacyStyle.backgroundBlur }
       : {}),
-    ...(legacyStyle?.cardColor ? { cardColor: legacyStyle.cardColor } : {}),
   };
   const panelSurface: PanelSurface = {
     ...legacyPanel,
@@ -282,10 +275,11 @@ export function getScreenHUDConfig(
   if (panelSurface.transparency === undefined && legacySolidT !== undefined) {
     panelSurface.transparency = legacySolidT;
   }
-  if (systemSee !== null) {
-    if (hudSurface.clearGlass !== false) hudSurface.transparency = systemSee;
-    if (panelSurface.clearGlass !== false)
-      panelSurface.transparency = systemSee;
+  // Glass that follows the system is clear glass at the system's own tint.
+  if (glassTint !== null) {
+    const systemSee = glassTransparencyFromTint(glassTint);
+    if (hudSurface.glass === "system") hudSurface.transparency = systemSee;
+    if (panelSurface.glass === "system") panelSurface.transparency = systemSee;
   }
   return {
     ...defaultHUDConfig,
@@ -303,13 +297,6 @@ export function getScreenHUDConfig(
       hudSurface.transparency ??
       legacyDockT ??
       defaultHUDConfig.dockTransparency,
-    ...(systemSee !== null
-      ? {
-          glassStyle: "clear" as const,
-          solidTransparency: systemSee,
-          dockTransparency: systemSee,
-        }
-      : {}),
     monitorIndex: screen.monitorIndex,
     hasNotch: screen.hasNotch,
     panelLayout: layout,

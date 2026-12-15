@@ -92,12 +92,6 @@ const FIELDS: &[Field] = &[
         range: None,
     },
     Field {
-        name: "clearGlass",
-        stored: "clearGlass",
-        modes: ALL,
-        range: None,
-    },
-    Field {
         name: "mergeBubbles",
         stored: "mergesBubbles",
         modes: &["notch"],

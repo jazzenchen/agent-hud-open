@@ -5,7 +5,7 @@ import type { GlowAlert } from "../glow-alert";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
 import { NotchGlow } from "./NotchSurface";
 import { usePanelServices } from "../PanelContext";
-import { dockTransparency } from "./hud-ground";
+import { dockSurface, dockTransparency, surfaceGlass } from "./hud-ground";
 import type { Rest } from "./rest";
 import { DOCKED_FLARE, notchTabRadius, restTransition } from "./rest-style";
 import { SIMPLE_EDGE_MARGIN } from "./simple-panel";
@@ -68,7 +68,10 @@ export const DockGlow = memo(function DockGlow({
   const folded = Boolean(rest?.folded);
   // A dock on glass wears no shoulders (HUDMarkStrip), nor does its glow.
   const glass = Boolean(usePanelServices()?.glass);
-  const onGlass = glass && config.clearGlass && dockTransparency(config) > 0;
+  const onGlass =
+    glass &&
+    surfaceGlass(dockSurface(config)).on &&
+    dockTransparency(config) > 0;
   const across = horizontal(edge);
   // A Notch out of the notch fills its slot, flush as the notch is.
   const tab = Boolean(config.notchDocked);

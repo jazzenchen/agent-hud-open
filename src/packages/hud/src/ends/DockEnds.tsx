@@ -9,7 +9,12 @@ import { EndPill } from "./EndPill";
 import type { DockEndsState } from "./useDockEnds";
 import type { EndFade } from "./useParkedEnds";
 import { HUDGroundProvider } from "../ground";
-import { dockGround, dockTransparency } from "../scene/hud-ground";
+import {
+  dockGround,
+  dockSurface,
+  dockTransparency,
+  surfaceGlass,
+} from "../scene/hud-ground";
 import { usePanelServices } from "../PanelContext";
 
 const inside = (rect: HUDRect, point: { x: number; y: number }, pad = 0) =>
@@ -117,8 +122,9 @@ export function DockEnds({
   const { outline } = ground;
   const services = usePanelServices();
   const see = dockTransparency(config);
+  const glass = surfaceGlass(dockSurface(config));
   const lay =
-    config.mode === "simple" && see > 0 && config.clearGlass
+    config.mode === "simple" && see > 0 && glass.on
       ? services?.glass
       : undefined;
   return (
@@ -137,7 +143,7 @@ export function DockEnds({
               outline={outline}
               glass={lay}
               transparency={see}
-              clearGlass={config.glassStyle === "clear"}
+              clearGlass={glass.style === "clear"}
               fade={side === "clip" ? clip.fade : fade}
               reduceMotion={reduceMotion}
               onEnter={(altKey) => {

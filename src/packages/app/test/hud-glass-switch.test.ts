@@ -38,20 +38,25 @@ test("a Mac's glass style is the clear one until chosen, and one for every scree
   assert.equal(getScreenHUDConfig(restored, second).glassStyle, "regular");
 });
 
-test("Liquid Glass set to Match system draws the clear glass at the system's transparency", () => {
-  const on = updateScreenHUDConfig(saved, screen.id, {
-    clearGlass: true,
-    glassFollowsSystem: true,
-    glassStyle: "regular",
-    solidTransparency: 0.4,
-  });
-  assert.equal(getScreenHUDConfig(on, screen).glassFollowsSystem, true);
-  assert.equal(getScreenHUDConfig(on, screen, 0).glassStyle, "clear");
-  assert.equal(getScreenHUDConfig(on, screen, 0).solidTransparency, 1);
-  assert.equal(getScreenHUDConfig(on, screen, 0).dockTransparency, 1);
-  assert.ok(
-    Math.abs(getScreenHUDConfig(on, second, 1).solidTransparency - 0.3) < 1e-9,
-  );
+test("glass that follows the system draws at the system's transparency, each surface its own", () => {
+  const on = {
+    ...updateScreenHUDConfig(saved, screen.id, {
+      hudSurface: { glass: "system", transparency: 0.4 },
+    }),
+    panelSurfaces: {
+      [screen.id]: { glass: "regular" as const, transparency: 0.4 },
+    },
+  };
+  const drawn = getScreenHUDConfig(on, screen, 0);
+  assert.equal(drawn.hudSurface.transparency, 1);
+  assert.equal(drawn.dockTransparency, 1);
+  // The panel's own glass does not follow the system.
+  assert.equal(drawn.panelSurface.transparency, 0.4);
+  assert.equal(drawn.solidTransparency, 0.4);
+  const tinted = getScreenHUDConfig(on, screen, 1);
+  assert.ok(Math.abs(tinted.dockTransparency - 0.3) < 1e-9);
+  // Without a system tint the transparency chosen stays.
+  assert.equal(getScreenHUDConfig(on, screen).dockTransparency, 0.4);
 });
 
 test("Match system is off until chosen, and the sliders' own transparency stays", () => {

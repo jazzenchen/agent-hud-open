@@ -102,19 +102,21 @@ export interface HUDConfig {
   dockTransparency: number;
   /** How much shows through standalone windows (Statistics), 0 to 1. */
   windowTransparency: number;
-  /** Simple (Floating) HUD dock surface (appearance, transparency, color, border, image). */
+  /** The resting HUD's look (the Floating dock, and a notch dragged out):
+   * style, colour, glass, transparency. */
   hudSurface: HUDSurface;
-  /** Expanded hover panel surface (appearance, transparency, color, cardColor, image). */
+  /** The hover panel's look: style, colour, glass, transparency, image. */
   panelSurface: PanelSurface;
-  /** Glass behind the see-through HUD and Statistics, where the system has it. */
+  /** Glass behind the windows (Statistics, Settings) where the system has
+   * it; the HUD and the panel each have their own (`surface.glass`). */
   clearGlass: boolean;
-  /** Which glass: regular (frosted, darker) or clear (lets more through). */
+  /** The windows' glass: regular (frosted, darker) or clear. */
   glassStyle: "regular" | "clear";
   glassFollowsSystem: boolean;
   /** A chosen Notch out of the notch (`drawnConfig`), and its logos anywhere. */
   notchOut: boolean;
   notchLogos: boolean;
-  notchDocked?: boolean; // Drawn only: that Notch, as a black pill (`drawnConfig`).
+  notchDocked?: boolean; // Drawn only: that Notch, as a pill of logos (`drawnConfig`).
   /** In the notch, the dock's ends join the notch, which widens to hold
    * them; apart, each stays a bubble of its own beside it. */
   mergesBubbles: boolean;
@@ -167,9 +169,9 @@ export function restsInNotch(
 /** What the HUD draws: the mode the person chose, except that a Simple dock
  * resting in the notch draws as the notch until it is dragged out (the
  * host's `Screen::mode`), and a Notch dragged out of the notch draws at its
- * edge as a dock of bare logos in the notch's shape: black, or on Liquid
- * Glass at the notch's transparency, with its glow, which auto-hides as a
- * Floating dock does. Dragging never changes the chosen mode. */
+ * edge as a dock of logos in the notch's shape, in the HUD's own style,
+ * glass and transparency, with its glow, which auto-hides as a Floating dock
+ * does. Dragging never changes the chosen mode. */
 export function drawnConfig<T extends HUDConfig>(config: T): T {
   if (config.mode === "simple" && restsInNotch(config))
     return { ...config, mode: "notch" };
@@ -178,7 +180,6 @@ export function drawnConfig<T extends HUDConfig>(config: T): T {
       ...config,
       mode: "simple",
       notchDocked: true,
-      dockTransparency: config.clearGlass ? config.solidTransparency : 0,
     };
   return config;
 }

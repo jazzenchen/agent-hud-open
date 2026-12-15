@@ -2,7 +2,7 @@
  * opens and closes; its sections, their order and density; each agent's
  * quota block and its place (an agent's accounts and windows are on its
  * Quota page). */
-import type { DesktopWidget, PanelLayout } from "@agent-hud/protocol";
+import type { PanelLayout } from "@agent-hud/protocol";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
@@ -15,11 +15,7 @@ import {
   type SettingsPaneProps,
 } from "./SettingsPrimitives";
 import { PanelSection } from "./display/PanelSection";
-import {
-  DesktopWidgetsSection,
-  PanelSurfaceSection,
-  type WidgetActions,
-} from "./display/PanelSurfaceSection";
+import { PanelSurfaceSection } from "./display/PanelSurfaceSection";
 import { QuotaBlocks } from "./display/QuotaBlocks";
 import { ScreenPicker } from "./display/ScreenPicker";
 import { displayControls } from "./display/controls";
@@ -34,8 +30,6 @@ export function PanelPane({
   selectedScreenId,
   onSelectScreen,
   hasPanelSurfaceOverrides = false,
-  widgets = [],
-  widgetActions,
 }: SettingsPaneProps & {
   /** The selected screen's panel layout, and the way to save it. */
   layout: PanelLayout;
@@ -44,8 +38,6 @@ export function PanelPane({
   selectedScreenId: string;
   onSelectScreen: (id: string) => void;
   hasPanelSurfaceOverrides?: boolean;
-  widgets?: DesktopWidget[];
-  widgetActions?: WidgetActions;
 }) {
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
@@ -91,15 +83,6 @@ export function PanelPane({
             layout={layout}
             onLayout={onLayout}
           />
-          {snapshot.connection.platform === "macos" && widgetActions && (
-            <DesktopWidgetsSection
-              widgets={widgets}
-              monitors={monitors}
-              selectedScreenId={selectedScreenId}
-              actions={widgetActions}
-              t={t}
-            />
-          )}
         </Column>
       </Columns>
     </Page>

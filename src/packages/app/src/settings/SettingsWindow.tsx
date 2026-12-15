@@ -20,12 +20,10 @@ import {
   AlertTitle,
 } from "@agent-hud/ui/components/alert";
 import type {
-  DesktopWidget,
   PanelLayout,
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
-import type { WidgetActions } from "./display/PanelSurfaceSection";
 import appIcon from "../assets/app-icon.png";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { LoadingState } from "../LoadingState";
@@ -83,8 +81,6 @@ export function SettingsWindow({
   onLayout,
   hasHudOverrides,
   hasPanelSurfaceOverrides,
-  widgets,
-  widgetActions,
   preferences,
   onPreferences,
 }: {
@@ -110,8 +106,6 @@ export function SettingsWindow({
   onLayout: (layout: PanelLayout) => Promise<unknown>;
   hasHudOverrides?: boolean;
   hasPanelSurfaceOverrides?: boolean;
-  widgets?: DesktopWidget[];
-  widgetActions?: WidgetActions;
   preferences: Record<string, SourcePreferences>;
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
 }) {
@@ -283,8 +277,6 @@ export function SettingsWindow({
                         onLayout={onLayout}
                         hasHudOverrides={hasHudOverrides}
                         hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
-                        widgets={widgets}
-                        widgetActions={widgetActions}
                         preferences={preferences}
                         onPreferences={onPreferences}
                         agentPlugins={agentPlugins}

@@ -40,7 +40,6 @@ export function CustomControl({
   onStats,
   section,
   separated = true,
-  cardColor,
 }: {
   node: PanelNode;
   snapshot: Snapshot;
@@ -58,8 +57,6 @@ export function CustomControl({
   ) => ReactNode;
   /** The panel draws lines between its parts. */
   separated?: boolean;
-  /** Custom card background colour from `panelLayout.style.cardColor`. */
-  cardColor?: string;
 }) {
   const colors = palette(useGround(light));
   const format = useFormat();
@@ -83,7 +80,6 @@ export function CustomControl({
     root,
     section,
     separated,
-    cardColor,
     setState: (name, value) =>
       value === undefined
         ? undefined

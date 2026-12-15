@@ -5,7 +5,7 @@
 // a message, a card. Pure, so the tests run it in Node.
 import type { HUDRect, StripMetrics } from "../geometry.ts";
 import type { HUDConfig, HUDEdge, RestStyle } from "../model.ts";
-import { darkensWithSee, hudGround } from "./hud-ground.ts";
+import { darkensWithSee, hudGround, surfaceGlass } from "./hud-ground.ts";
 
 /** How deep the edge stays live where the dock hides, in points. */
 export const REST_EDGE = 4;
@@ -181,11 +181,16 @@ export function restZone(shape: HUDRect, edge: HUDEdge): HUDRect {
  * wallpaper. */
 export function barPaint(
   look: Pick<HUDConfig, "restBarColor" | "dockTransparency"> &
-    Partial<Pick<HUDConfig, "clearGlass" | "glassStyle">>,
+    Partial<Pick<HUDConfig, "hudSurface">>,
   light: boolean,
 ): { fill: string; edge: string } {
   const alpha = Math.max(0.3, 1 - look.dockTransparency);
-  const edge = hudGround(light, alpha, darkensWithSee(look)).fill;
+  const glass = surfaceGlass(look.hudSurface);
+  const edge = hudGround(
+    light,
+    alpha,
+    darkensWithSee({ clearGlass: glass.on, glassStyle: glass.style }),
+  ).fill;
   if (/^#[0-9a-f]{3,8}$/i.test(look.restBarColor))
     return { fill: look.restBarColor, edge };
   const ink = light ? "28,28,30" : "242,242,247";

@@ -11,7 +11,6 @@ mod style_rules;
 mod surface;
 mod tools;
 mod tree;
-mod widgets;
 pub use rules::{mark, resting_agents, QUEUE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -81,8 +80,6 @@ struct Saved {
     sources: Map<String, Value>,
     #[serde(default)]
     presets: Map<String, Value>,
-    #[serde(default)]
-    widgets: Vec<Value>,
 }
 impl Default for Saved {
     fn default() -> Self {
@@ -97,7 +94,6 @@ impl Default for Saved {
             panel_surfaces: Map::new(),
             sources: Map::new(),
             presets: Map::new(),
-            widgets: vec![],
         }
     }
 }
@@ -205,6 +201,7 @@ impl Presentation {
             Saved::default()
         };
         live_status::forget_defaults(&mut saved.sources);
+        surface::migrate(&mut saved);
         Ok(Self {
             path,
             state: Mutex::new(State {
@@ -325,7 +322,6 @@ impl Presentation {
             "layouts": layouts,
             "sharedPanelSurface": shared_panel_surface,
             "panelSurfaces": panel_surfaces,
-            "widgets": s.saved.widgets,
             "sources": s.saved.sources,
             "appDraft": s.app,
             "drafts": {

@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import type { Snapshot } from "@agent-hud/protocol";
-import { LIGHT_INK_TURNS_AT } from "@agent-hud/hud/hud-ground";
-import { getScreenHUDConfig, type HUDConfigStore } from "./hud-config-store";
+import {
+  LIGHT_INK_TURNS_AT,
+  glassTransparencyFromTint,
+} from "@agent-hud/hud/hud-ground";
+import type { HUDConfigStore } from "./hud-config-store";
 import { useGlassTint } from "./use-glass-tint";
-import type { NativeHUDMonitor } from "./use-hud-geometry";
 
 /** The window's look: the Appearance setting, or the system's while that
- * says System; the HUD and its panel take the same setting. The document is
- * marked with it. A window whose ground follows its screen
- * (Statistics) also takes that screen's transparency: where the host can
+ * says System; the HUD and its panel have looks of their own. The document
+ * is marked with it. A window whose ground can be see-through (Statistics)
+ * takes General's glass and window transparency: where the host can
  * draw it, the native window becomes the ground and the document is marked
  * see-through ("clear"), so the page draws none of its own. Where the system
  * has Liquid Glass (and Clear glass is on) the mark is "glass": the glass is
@@ -32,7 +33,6 @@ type Ground = "solid" | "clear" | "glass" | "painted" | "acrylic";
 export function useWindowTheme(
   snapshot: Snapshot | null,
   store: HUDConfigStore,
-  monitors: NativeHUDMonitor[],
   surface: boolean,
   groundFollowsScreen = false,
 ) {
@@ -48,54 +48,25 @@ export function useWindowTheme(
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
-  const [windowScreen, setWindowScreen] = useState<string | null>(null);
-  useEffect(() => {
-    if (!isTauri() || surface || !groundFollowsScreen) return;
-    let disposed = false;
-    const window = getCurrentWindow();
-    const read = () =>
-      void currentMonitor().then((monitor) => {
-        if (disposed || !monitor) return;
-        const match = monitors.find(
-          (m) =>
-            m.bounds.x === monitor.position.x / monitor.scaleFactor &&
-            m.bounds.y === monitor.position.y / monitor.scaleFactor,
-        );
-        setWindowScreen(match?.screenId ?? null);
-      });
-    read();
-    const moved = window.onMoved(read);
-    return () => {
-      disposed = true;
-      void moved.then((unlisten) => unlisten());
-    };
-  }, [surface, monitors, groundFollowsScreen]);
   const savedAppearance = snapshot?.settings.appearance ?? initialAppearance;
   const appearance: "light" | "dark" | "system" =
     savedAppearance === "light" || savedAppearance === "dark"
       ? savedAppearance
       : "system";
   const glassTint = useGlassTint();
-  const screenLook = windowScreen
-    ? getScreenHUDConfig(
-        store,
-        {
-          id: windowScreen,
-          monitorIndex: 0,
-          hasNotch: false,
-        },
-        glassTint,
-      )
-    : null;
   const theme =
     appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
+  // The windows' own glass and transparency, General's: the HUD and the
+  // panel have theirs.
   const clear = Boolean(groundFollowsScreen && store.global.clearGlass);
-  const transparency = groundFollowsScreen
-    ? typeof store.global.windowTransparency === "number"
-      ? store.global.windowTransparency
-      : (screenLook?.solidTransparency ?? 0)
-    : 0;
-  const style = store.global.glassStyle ?? screenLook?.glassStyle ?? "clear";
+  const followsSystem =
+    clear && Boolean(store.global.glassFollowsSystem) && glassTint !== null;
+  const transparency = !groundFollowsScreen
+    ? 0
+    : followsSystem
+      ? glassTransparencyFromTint(glassTint)
+      : (store.global.windowTransparency ?? 0);
+  const style = followsSystem ? "clear" : (store.global.glassStyle ?? "clear");
   const [ground, setGround] = useState<Ground>("solid");
   useEffect(() => {
     const root = document.documentElement;

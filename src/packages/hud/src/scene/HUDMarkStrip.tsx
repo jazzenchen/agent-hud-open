@@ -22,14 +22,10 @@ import {
   glassFill,
   hudGround,
   panelTransparency,
+  surfaceGlass,
 } from "./hud-ground";
 import { HUDGroundProvider } from "../ground";
-import {
-  PanelBackdrop,
-  customSurfaceFill,
-  isHexColor,
-  resolveSurfaceGlass,
-} from "../panel/PanelBackdrop";
+import { customSurfaceFill } from "../panel/PanelBackdrop";
 import { usePanelServices, type GlassShape } from "../PanelContext";
 import { useHUDGlass } from "./useHUDGlass";
 import { flushGlassShape } from "./glass-shape";
@@ -103,14 +99,12 @@ export function HUDMarkStrip({
   const { outline } = dockGround(config, light);
   const services = usePanelServices();
   const see = dockTransparency(config);
-  const simpleDock = config.mode === "simple" && !config.notchDocked;
-  const hudSurface = simpleDock ? config.hudSurface : undefined;
-  const dockClearGlass = resolveSurfaceGlass(
-    hudSurface?.clearGlass,
-    config.clearGlass,
-  );
+  // A Floating dock, and a notch dragged out of the notch, take the HUD's
+  // own style, glass and transparency; the notch at the notch stays black.
+  const hudSurface = config.mode === "simple" ? config.hudSurface : undefined;
+  const dockGlass = surfaceGlass(hudSurface);
   const lay =
-    config.mode === "simple" && see > 0 && dockClearGlass
+    config.mode === "simple" && see > 0 && dockGlass.on
       ? services?.glass
       : undefined;
   const dock = useRef<HTMLDivElement>(null);
@@ -153,7 +147,7 @@ export function HUDMarkStrip({
       if (!folded) unfolded.current = { place, shape };
     },
     dark: !light,
-    clear: config.glassStyle === "clear",
+    clear: dockGlass.style === "clear",
     measure: () => {
       const box = dock.current?.getBoundingClientRect();
       if (!box || box.width < 1 || box.height < 1) return null;
@@ -171,28 +165,20 @@ export function HUDMarkStrip({
       };
     },
   });
-  // A Notch out of the notch keeps the notch's black, glass or not.
-  // Off glass a Notch out of the notch keeps the notch's black.
   const dockDarkens = darkensWithSee({
-    clearGlass: dockClearGlass,
-    glassStyle: config.glassStyle,
+    clearGlass: dockGlass.on,
+    glassStyle: dockGlass.style,
   });
-  const baseFill =
-    config.notchDocked && !lay
-      ? "#000"
-      : // Held or inside the panel its glass is only hidden: never solid.
-        glassFill(
-          light,
-          see,
-          Boolean(lay),
-          glassed || dragVisual || inPanel,
-          dockDarkens,
-        );
+  // Held or inside the panel its glass is only hidden: never solid.
+  const baseFill = glassFill(
+    light,
+    see,
+    Boolean(lay),
+    glassed || dragVisual || inPanel,
+    dockDarkens,
+  );
   const dockAlpha = lay && !(glassed || dragVisual || inPanel) ? 1 : 1 - see;
   const fill = customSurfaceFill(hudSurface, dockAlpha) ?? baseFill;
-  const dockOutline = isHexColor(hudSurface?.borderColor)
-    ? hudSurface.borderColor
-    : outline;
 
   return (
     <HUDGroundProvider look={{ solidTransparency: inPanel ? panelSee : see }}>
@@ -254,9 +240,7 @@ export function HUDMarkStrip({
                   // in, and the panel's ground is the dock's.
                   background: inPanel ? "transparent" : fill,
                   border: 0,
-                  boxShadow: inPanel
-                    ? "none"
-                    : `inset 0 0 0 1px ${dockOutline}`,
+                  boxShadow: inPanel ? "none" : `inset 0 0 0 1px ${outline}`,
                   backdropFilter: undefined,
                   ...(config.notchDocked ? notchTabStyle(edge, metrics) : {}),
                   ...restingDockStyle(rest),
@@ -269,9 +253,6 @@ export function HUDMarkStrip({
                 }),
           }}
         >
-          {simpleDock && !inPanel && (
-            <PanelBackdrop style={hudSurface} borderRadius={metrics.radius} />
-          )}
           {(config.notchDocked && !config.notchLogos ? [] : vendors).map(
             (vendor, index) => (
               <div
@@ -296,11 +277,9 @@ export function HUDMarkStrip({
                             light,
                             1 - panelSee,
                             darkensWithSee({
-                              clearGlass: resolveSurfaceGlass(
-                                config.panelSurface?.clearGlass,
-                                config.clearGlass,
-                              ),
-                              glassStyle: config.glassStyle,
+                              clearGlass: surfaceGlass(config.panelSurface).on,
+                              glassStyle: surfaceGlass(config.panelSurface)
+                                .style,
                             }),
                           ).fill)
                         : fill

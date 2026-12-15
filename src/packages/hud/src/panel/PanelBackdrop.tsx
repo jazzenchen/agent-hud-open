@@ -1,70 +1,27 @@
-/* Custom surface colour and image layer, shared by the live hover panel
- * (`HUDExpandedSurface`), Simple resting dock (`HUDMarkStrip`), offscreen
- * pictures (`HUDPicture`), and macOS Desktop Widgets (`HUDWidget`). */
+/* A surface's own colour, and the panel's background image, shared by the
+ * live hover panel (`HUDExpandedSurface`), the resting dock (`HUDMarkStrip`)
+ * and offscreen pictures (`HUDPicture`). */
 import { useEffect, useState } from "react";
-import type {
-  HUDSurface,
-  PanelLayout,
-  PanelSurface,
-} from "@agent-hud/protocol";
+import type { HUDSurface, PanelSurface } from "@agent-hud/protocol";
 import { usePanelServices } from "../PanelContext";
+import { colorWithOpacity, surfaceColor } from "../scene/hud-ground";
 export {
-  resolveSurfaceAppearance,
-  resolveSurfaceGlass,
+  colorWithOpacity,
+  isHexColor,
+  surfaceColor,
+  surfaceGlass,
+  surfaceLight,
 } from "../scene/hud-ground";
 
-const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-
-export function isHexColor(value: unknown): value is string {
-  return typeof value === "string" && HEX_COLOR.test(value);
-}
-
-/** Expand #rgb/#rgba/#rrggbb/#rrggbbaa with an optional opacity multiplier. */
-export function colorWithOpacity(hex: string, opacity?: number): string {
-  const raw = hex.slice(1);
-  let r: number,
-    g: number,
-    b: number,
-    a = 1;
-  if (raw.length === 3 || raw.length === 4) {
-    r = parseInt(raw[0] + raw[0], 16);
-    g = parseInt(raw[1] + raw[1], 16);
-    b = parseInt(raw[2] + raw[2], 16);
-    if (raw.length === 4) a = parseInt(raw[3] + raw[3], 16) / 255;
-  } else {
-    r = parseInt(raw.slice(0, 2), 16);
-    g = parseInt(raw.slice(2, 4), 16);
-    b = parseInt(raw.slice(4, 6), 16);
-    if (raw.length === 8) a = parseInt(raw.slice(6, 8), 16) / 255;
-  }
-  const alpha =
-    opacity === undefined
-      ? a
-      : Math.max(0, Math.min(1, a * Math.max(0, Math.min(1, opacity))));
-  return `rgba(${r},${g},${b},${Number(alpha.toFixed(3))})`;
-}
-
-export type SurfaceVisual = PanelSurface | HUDSurface | PanelLayout["style"];
-
-/** Resolved surface ground colour when `backgroundColor` is set, scaled by the
- * surface's `alpha` (1 - transparency). */
+/** A surface's own colour as its ground, as see-through as `alpha` (1 less
+ * its transparency) lets it be: none unless its style is a colour. */
 export function customSurfaceFill(
-  surface: SurfaceVisual | undefined,
+  surface: HUDSurface | undefined,
   alpha = 1,
 ): string | null {
-  if (!surface || !isHexColor(surface.backgroundColor)) return null;
-  const legacyOp =
-    "backgroundOpacity" in surface &&
-    typeof surface.backgroundOpacity === "number"
-      ? surface.backgroundOpacity
-      : undefined;
-  const effectiveAlpha =
-    legacyOp !== undefined && alpha === 1 ? legacyOp : alpha;
-  return colorWithOpacity(surface.backgroundColor, effectiveAlpha);
+  const color = surfaceColor(surface);
+  return color ? colorWithOpacity(color, alpha) : null;
 }
-
-/** Backward-compatible alias for panel surface ground colour. */
-export const customPanelFill = customSurfaceFill;
 
 const resolvedCache = new Map<string, string>();
 
@@ -118,13 +75,13 @@ export function useResolvedImage(src: string | undefined): string | null {
   return immediate ?? resolved;
 }
 
-/** Custom background image layer drawn behind panel or Simple dock content. */
+/** The panel's background image, under its content. */
 export function PanelBackdrop({
   style,
   clipPath,
   borderRadius,
 }: {
-  style: SurfaceVisual | undefined;
+  style: PanelSurface | undefined;
   clipPath?: string;
   borderRadius?: number;
 }) {
@@ -142,9 +99,8 @@ export function PanelBackdrop({
     typeof style?.backgroundBlur === "number" && style.backgroundBlur > 0
       ? Math.min(40, style.backgroundBlur)
       : 0;
-  const tint = isHexColor(style?.backgroundColor)
-    ? colorWithOpacity(style.backgroundColor, 0.28)
-    : undefined;
+  const color = surfaceColor(style);
+  const tint = color ? colorWithOpacity(color, 0.28) : undefined;
   return (
     <div
       aria-hidden="true"

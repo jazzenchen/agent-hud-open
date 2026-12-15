@@ -110,12 +110,9 @@ export function ResetStyleRows({
   return (
     <>
       {!isAll && hasHudOverrides && (
-        <Row
-          title={t("Reset HUD overrides")}
-          subtitle={t("Follow the All screens default HUD style again.")}
-        >
+        <Row title={t("This screen has its own HUD settings")}>
           <SmallButton onClick={() => update({ resetHudOverrides: true })}>
-            {t("Follow default")}
+            {t("Follow All screens")}
           </SmallButton>
         </Row>
       )}

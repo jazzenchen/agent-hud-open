@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Local Settings, Statistics, HUD and desktop widget surfaces can listen and emit their shared configuration events.",
-  "windows": ["main", "hud-*", "widget-*", "statistics", "inspect-mark"],
+  "description": "Local Settings, Statistics and HUD surfaces can listen and emit their shared configuration events.",
+  "windows": ["main", "hud-*", "statistics", "inspect-mark"],
   "permissions": ["core:default", "core:window:allow-start-dragging"]
 }

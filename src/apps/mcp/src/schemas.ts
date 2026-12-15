@@ -58,29 +58,19 @@ export const screen = z
   .describe(
     "An attached screen key from get_hud, or all for the shared layout.",
   );
-const surfaceAppearance = z.enum(["inherit", "dark", "light"]);
-const surfaceClearGlass = z.union([z.literal("inherit"), z.boolean()]);
+const surfaceAppearance = z.enum(["dark", "light", "system", "custom"]);
+const surfaceGlass = z.enum(["off", "system", "regular", "clear"]);
 const surfaceFit = z.enum(["cover", "contain", "fill"]);
-const hudSurface = z
-  .object({
-    appearance: surfaceAppearance.nullable().optional(),
-    transparency: z.number().min(0).max(1).nullable().optional(),
-    clearGlass: surfaceClearGlass.nullable().optional(),
-    backgroundColor: z.string().nullable().optional(),
-    borderColor: z.string().nullable().optional(),
-    backgroundImage: z.string().nullable().optional(),
-    backgroundFit: surfaceFit.nullable().optional(),
-    backgroundImageOpacity: z.number().min(0).max(1).nullable().optional(),
-    backgroundBlur: z.number().min(0).max(40).nullable().optional(),
-  })
-  .strict();
+const surfaceFields = {
+  appearance: surfaceAppearance.nullable().optional(),
+  backgroundColor: z.string().nullable().optional(),
+  glass: surfaceGlass.nullable().optional(),
+  transparency: z.number().min(0).max(1).nullable().optional(),
+};
+const hudSurface = z.object(surfaceFields).strict();
 const panelSurface = z
   .object({
-    appearance: surfaceAppearance.nullable().optional(),
-    transparency: z.number().min(0).max(1).nullable().optional(),
-    clearGlass: surfaceClearGlass.nullable().optional(),
-    backgroundColor: z.string().nullable().optional(),
-    cardColor: z.string().nullable().optional(),
+    ...surfaceFields,
     backgroundImage: z.string().nullable().optional(),
     backgroundFit: surfaceFit.nullable().optional(),
     backgroundImageOpacity: z.number().min(0).max(1).nullable().optional(),
@@ -102,7 +92,6 @@ const hud = z
     showNumbers: z.boolean().optional(),
     separateAgents: z.boolean().optional(),
     dockTransparency: z.number().min(0).max(1).optional(),
-    clearGlass: z.boolean().optional(),
     mergeBubbles: z.boolean().optional(),
     surface: hudSurface.nullable().optional(),
     glow: z
@@ -212,7 +201,7 @@ export const proposal = z
       .nullable()
       .optional()
       .describe(
-        'Panel visual surface (appearance, transparency, clearGlass, backgroundColor, cardColor, backgroundImage, blur). Inherits from screen "all" and can be overridden per screen; pass null on a screen to revert to shared defaults.',
+        'The panel\'s look: appearance (dark, light, system, or custom with backgroundColor), glass (off, system, regular, clear), transparency, and a background image. A screen takes "all"\'s field by field; null on a screen\'s field follows "all" again, panelSurface: null on a screen follows it whole.',
       ),
     sessions: z
       .object({

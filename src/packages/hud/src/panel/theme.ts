@@ -59,12 +59,9 @@ export const noButtonChrome: CSSProperties = {
 
 /** A block's own ground and frame, as a bento's cell has: a tint of the ink
  * under it and a hairline around it. */
-export function card(
-  colors: ReturnType<typeof hudPalette>,
-  background?: string,
-): CSSProperties {
+export function card(colors: ReturnType<typeof hudPalette>): CSSProperties {
   return {
-    background: background ?? colors.card,
+    background: colors.card,
     boxShadow: `inset 0 0 0 1px ${colors.divider}`,
     borderRadius: 10,
     padding: "8px 10px",

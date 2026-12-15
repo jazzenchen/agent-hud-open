@@ -17,6 +17,7 @@ import {
 import { GlowSection } from "./display/GlowSection";
 import { AutoHideSection } from "./display/RestRows";
 import { StyleSection, UsageSection } from "./display/HUDSection";
+import { HUDSurfaceSection } from "./display/PanelSurfaceSection";
 import { AgentSelection } from "./display/AgentSelection";
 import { ScreenPicker } from "./display/ScreenPicker";
 import { displayControls } from "./display/controls";
@@ -60,6 +61,7 @@ export function DisplayPane({
             hasHudOverrides={hasHudOverrides}
             {...shared}
           />
+          <HUDSurfaceSection {...shared} />
           <UsageSection isAll={isAll} {...shared} />
           <Section
             title={isAll ? t("Visible on screens") : t("On this screen")}

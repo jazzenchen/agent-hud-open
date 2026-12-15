@@ -18,13 +18,13 @@ Agent HUD adds its tools to this client as an MCP server named `agent-hud`. This
 ## What you can change
 
 - **Panel layout (`edit` / `panel`):** what the hover panel shows and in what order.
-- **Panel surface (`panelSurface` or `panel.surface`):** the hover panel's own appearance (`inherit` / `dark` / `light`), transparency (`0` solid to `1` clear), per-surface `clearGlass` (`inherit` / `true` / `false`), custom hex `backgroundColor` / `cardColor`, and custom `backgroundImage` (`backgroundFit`, `backgroundImageOpacity`, `backgroundBlur`). Inherits field-by-field from `"all"` to each display without forking the panel layout.
-- **HUD style & surface (`hud`):** how the resting HUD looks. Inheritable visual fields (`simpleSize`, `simpleGap`, `ringWidth`, `simpleStyle`, `showNumbers`, `separateAgents`, `mergeBubbles`, `glow`, and Simple-only `hud.surface`) can be set on `"all"` as shared defaults and overridden field-by-field on any display. Screen-physical fields (`mode`, `edge`, `position`) always target one display key. Custom `hud.surface` (`appearance`, `transparency`, `clearGlass`, `backgroundColor`, `borderColor`, `backgroundImage`, `backgroundFit`, `backgroundImageOpacity`, `backgroundBlur`) applies to Simple (Floating) HUDs only — a docked Notch stays hardware black.
-- **Independent polarity on the same screen:** a display's `panelSurface.appearance` and `hud.surface.appearance` are completely independent (for example, a dark Floating dock that opens a light hover panel on the same display).
-- **App settings (`app`):** change these only when the person explicitly asks (`appearance`, `windowTransparency` for Statistics and standalone windows, `botLogos`, `showMenuBarIcon`, `hover`).
-- **Scope (`screen`):** `"all"` is the shared default for panel layout, `panelSurface`, and inheritable `hud` style/surface. A key from `get_hud`'s `screens[].key` overrides just that display; pass `null` on a surface field to fall back to `"all"`, or `from: "shared"` to clear a display's layout, panel surface and inheritable HUD overrides.
-- **Nothing you do is saved.** `draft_hud` shows a draft right away. The person keeps it by hovering the HUD and pressing **Save** in the panel, or throws it away with **Discard**. On macOS they can also pin any displayed HUD panel (drafts included) as a persistent **Desktop Widget** from the panel footer or **Settings → Panel**, and restore any widget back to a chosen screen's HUD in one click.
-- **One exception, `hud_set_preference`:** it saves the app-wide `appearance` (dark, light or system) or `animations` (true or false) **immediately**. Use it only when the person explicitly asks for that setting.
+- **The panel's look (`panelSurface` or `panel.surface`):** `appearance` (`dark`, `light`, `system` or `custom`, which draws `backgroundColor`), `glass` (`off`, `regular`, `clear` or `system`), `transparency` (`0` solid to `1` clear) and a background image (`backgroundImage`, `backgroundFit`, `backgroundImageOpacity`, `backgroundBlur`).
+- **The resting HUD's style and look (`hud`):** the style fields (`simpleSize`, `simpleGap`, `ringWidth`, `simpleStyle`, `showNumbers`, `separateAgents`, `mergeBubbles`, `glow`) and its look, `hud.surface`: `appearance`, `backgroundColor`, `glass` and `transparency` as for the panel, with no image. The look is the Floating dock's, and a notch's once it is dragged out of the camera notch; at the notch the notch stays black. Screen placement (`mode`, `edge`, `position`) always takes one display key.
+- **Each its own:** a display's panel and resting HUD take their looks separately, so a dark dock can open a light panel. Neither follows `app.appearance`, which is the windows' and the menu bar's.
+- **App settings (`app`):** change these only when the person explicitly asks (`appearance` and `windowTransparency`, the windows' and the menu bar's; `botLogos`, `showMenuBarIcon`, `hover`).
+- **Scope (`screen`):** `"all"` sets every display's panel layout, panel look and HUD style and look at once. A key from `get_hud`'s `screens[].key` sets that display alone, which takes `"all"`'s values field by field for what it does not set: `null` on a field follows `"all"` again, and `from: "shared"` makes the display follow `"all"` whole.
+- **Nothing you do is saved.** `draft_hud` shows a draft right away. The person keeps it by hovering the HUD and pressing **Save** in the panel, or throws it away with **Discard**. Drafts are lost when Agent HUD restarts, and you cannot save one yourself.
+- **One exception, `hud_set_preference`:** it saves the windows' and menu bar's `appearance` (dark, light or system) or `animations` (true or false) **immediately**. Use it only when the person explicitly asks for that setting; a lighter or darker HUD or panel is `hud.surface` or `panelSurface` in a draft.
 
 ## Workflow
 
@@ -48,7 +48,7 @@ Agent HUD adds its tools to this client as an MCP server named `agent-hud`. This
 
 ## The panel tree
 
-- **The panel's own parts:** the root `panel` (`spacing`, `separators`, `width`, `countdown`, plus optional `surface`: `appearance`, `transparency`, `clearGlass`, `backgroundColor`, `cardColor`, `backgroundImage`, `backgroundFit`, `backgroundImageOpacity`, `backgroundBlur`), its sections `blocks`, `tokens` (optional custom `title`, `header`, `unit`), `sessions`, `quotaHistory` and `planValue`, and inside `blocks` one `quota` or `balance` block per agent, named by its block key (`claude`, `codex`, `api:deepseek`). The blocks' order is also the order of the agents on the resting HUD. They cannot be deleted; `hidden: true` hides one. Their fields are in `catalog.own`.
+- **The panel's own parts:** the root `panel` (`spacing`, `separators`, `width`, `countdown`, and its look, `surface`), its sections `blocks`, `tokens` (optional custom `title`, `header`, `unit`), `sessions`, `quotaHistory` and `planValue`, and inside `blocks` one `quota` or `balance` block per agent, named by its block key (`claude`, `codex`, `api:deepseek`). The blocks' order is also the order of the agents on the resting HUD. They cannot be deleted; `hidden: true` hides one. Their fields are in `catalog.own`.
 - **Quota history and plan value:** two sections that start hidden. `quotaHistory` draws each quota window's used share over a day, week or month; `planValue` sets each signed-in plan beside what its last 30 days of calls on this Mac would cost at API list prices. Show one with `{"update": "quotaHistory", "hidden": false}`. Both take `agents` (only these agents) and `hiddenModels` (model ids from `tokens.offeredModels`); `quotaHistory` also takes `period`.
 - **Your own controls:** from `catalog.controls`: `row`, `column`, `grid`, `repeat`, `text`, `logo`, `image`, `bar`, `rings`, `segments`, `chart`, `divider` and `picker`. Put one in `panel` as a section of its own, or in `blocks` among the agents' blocks. A control placed there needs an `id`. `text`, `bar` (`color`/`track`), `rings`, `segments` and `divider` accept custom hex colours (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`) alongside semantic colour names; `image` draws a local image (`png`, `jpg`, `webp`, `gif`, `svg`) or `data:image/...` URI; `chart` supports custom `title`, `header` (`false` hides the default heading/period bar) and `unit`.
 - **Side by side:** a `row` (or a `column` or `grid` inside it) that you place in `panel` can hold the sections `blocks`, `tokens`, `sessions`, `quotaHistory` and `planValue`: `move` them into it. Sections, columns and grids in a row share its width equally; give one a `width` in points to fix it. A row of sections wants a wider panel: set `panel.width` (480–960) to 720 or more. Moving a section back into `panel` puts it under the others again.
@@ -97,25 +97,24 @@ The same style name can mean the resting HUD or the panel. When the person talks
 - `hud.agents`: which agents the resting HUD shows. Their order is not this list's: the HUD and the panel share one order, the order of the blocks inside `blocks` (Settings' agent order). To move an agent on the HUD, `move` its block. It is a layout field, so it is allowed with `"all"`, and it stays as it is unless you send it.
 - The older spelling (`order`, `sections`, `blocks`, `style`, `sessions`, `tokens`, `quotaHistory`, `planValue`) still works, but not together with `edit` or `panel`.
 
-**Panel surface (`panelSurface` or `panel.surface`):**
+**The panel's look (`panelSurface` or `panel.surface`):**
 
-- `appearance`: `"inherit"` (follow app), `"dark"`, or `"light"` (independent from the resting HUD on the same screen).
-- `transparency`: 0–1 (0 solid, 1 completely clear; replaces legacy `backgroundOpacity` and panel's share of `hud.transparency`).
-- `clearGlass`: `"inherit"`, `true`, or `false` (overrides app glass for the panel).
-- `backgroundColor`, `cardColor`: hex colour (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`).
+- `appearance`: `"dark"`, `"light"`, `"system"` (the default; follows macOS) or `"custom"`, which draws `backgroundColor` with dark or light text as the colour needs. A `backgroundColor` sent alone sets `"custom"`.
+- `backgroundColor`: hex colour (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`).
+- `glass`: `"off"` (the default), `"regular"`, `"clear"` or `"system"` (clear glass whose transparency follows System Settings → Appearance → Liquid Glass).
+- `transparency`: 0–1 (0 solid, 1 clear).
 - `backgroundImage`: local image path (`png`, `jpg`, `webp`, `gif`, `svg`) or `data:image/...;base64,...` URI, with `backgroundFit` (`cover` / `contain` / `fill`), `backgroundImageOpacity` (0–1) and `backgroundBlur` (0–40).
-- Pass `null` for any field to clear a screen override back to `"all"`, or `panelSurface: null` to clear all screen overrides. Changing `panelSurface` alone does not fork the screen's layout from `"all"`.
+- On a display, `null` on a field follows `"all"` again; `panelSurface: null` follows it whole. Changing `panelSurface` alone does not give the display a layout of its own.
 
-**HUD style (`hud` — `"all"` for inheritable defaults, or a display key for overrides & placement):**
+**HUD style (`hud`: `"all"` for every display, or a display key):**
 
-- **Display key only (physical placement, never inherited):**
+- **Display key only (placement):**
   - `mode`: `notch` (only on a display with a notch) or `simple`. Dynamic mode (动态) was retired; a screen saved in it shows as `simple`.
-  - `edge` (`top`, `right`, `bottom`, `left`) and `position` (0–1) — `simple` mode only.
-- **Inheritable (`"all"` or display key):**
-  - `clearGlass`: true or false (app-level Liquid Glass / Frosted Glass fallback).
+  - `edge` (`top`, `right`, `bottom`, `left`) and `position` (0–1): `simple` mode only.
+- **Every display or `"all"`:**
   - `mergeBubbles` (`notch` only): true or false.
-  - `simple` visual fields: `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` (`rings`, `segments`, `bars`, `numbers`) and `showNumbers`.
-  - `surface` (`simple` only — refused on a `notch` screen because Notch stays hardware black): `appearance` (`inherit` / `dark` / `light`), `transparency` (0–1), `clearGlass` (`inherit` / `true` / `false`), `backgroundColor`, `borderColor`, `backgroundImage`, `backgroundFit`, `backgroundImageOpacity`, `backgroundBlur`. Pass `null` on a field or `surface: null` to fall back to `"all"`.
+  - `simple` style fields: `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` (`rings`, `segments`, `bars`, `numbers`) and `showNumbers`.
+  - `surface`: the resting HUD's look, `appearance`, `backgroundColor`, `glass` and `transparency` as for the panel (no image). It is the Floating dock's, and a notch's once dragged out of the camera notch; at the notch the notch stays black. `null` on a field or `surface: null` follows `"all"` again.
 - **`reset: true`:** restores the default look. Send it alone, with no other style field.
 - **`glow`:** round the notch in `notch`. In `simple`, only round the bar a Simple HUD leaves when it auto-hides (the person turns that on in Settings): there it is always the soft glow, so `style` and the `grid*` fields do not apply.
   - `enabled`: true or false; false leaves the notch and the bar without a glow
@@ -131,12 +130,12 @@ The same style name can mean the resting HUD or the panel. When the person talks
   - `gridCore` and `gridFade`: whole numbers from 0 to 8
   - The four `grid*` fields work with grid styles only.
 
-**Versions & presets:** `from` takes `"default"`, `"previous"` (the version saved before the last Save), `"shared"` (a display only: clears its layout, `panelSurface`, and inheritable HUD overrides so it follows `"all"`) or `"preset:<name>"` (any saved preset from `get_hud`'s `presets` list). Send `from` with no layout fields. Passing `presetName` on a `draft_hud` proposal saves `{ layout, panelSurface, hud }` (stripping physical screen placement so presets apply cleanly to any display) when the person presses **Save** in the panel.
+**Versions & presets:** `from` takes `"default"`, `"previous"` (the version saved before the last Save), `"shared"` (a display only: it follows `"all"` again for its layout, its panel look and its HUD style and look) or `"preset:<name>"` (any saved preset from `get_hud`'s `presets` list). Send `from` with no layout fields. Passing `presetName` on a `draft_hud` proposal saves `{ layout, panelSurface, hud }` (stripping physical screen placement so presets apply cleanly to any display) when the person presses **Save** in the panel.
 
 **App (only on request), under `app`:**
 
-- `appearance`: `dark`, `light` or `system` (default for windows, the menu bar, and any HUD or panel set to `"inherit"`).
-- `windowTransparency`: 0–1 (transparency for Statistics and standalone windows — decoupled from HUD and panel).
+- `appearance`: `dark`, `light` or `system`: the windows' and the menu bar's. The HUD and the panel take `hud.surface` and `panelSurface`.
+- `windowTransparency`: 0–1, the Statistics window's.
 - `botLogos` and `showMenuBarIcon`.
 - Under `hover`: `delayMs` and `collapseDelayMs` (0–1500, in steps of 50), `pressOptionToOpen` and `openAtTopEdge`.
 - `language` and `writtenIn` are read-only.

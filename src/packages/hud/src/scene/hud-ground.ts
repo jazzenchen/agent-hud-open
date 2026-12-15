@@ -1,27 +1,75 @@
-import type { SurfaceAppearance, SurfaceClearGlass } from "@agent-hud/protocol";
+import type { HUDSurface } from "@agent-hud/protocol";
 import type { HUDConfig } from "../model";
 
-/** Resolve a surface's light/dark polarity, honoring explicit `dark`/`light`
- * independently of the app or sibling surface. */
-export function resolveSurfaceAppearance(
-  surfaceAppearance: SurfaceAppearance | undefined,
-  appAppearance: "dark" | "light" | "system",
-  systemLight: boolean,
-): { light: boolean; explicit: boolean } {
-  if (surfaceAppearance === "light") return { light: true, explicit: true };
-  if (surfaceAppearance === "dark") return { light: false, explicit: true };
-  const light =
-    appAppearance === "light" || (appAppearance === "system" && systemLight);
-  return { light, explicit: false };
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+export function isHexColor(value: unknown): value is string {
+  return typeof value === "string" && HEX_COLOR.test(value);
 }
 
-/** Resolve whether a surface uses system glass, falling back to app setting. */
-export function resolveSurfaceGlass(
-  surfaceClearGlass: SurfaceClearGlass | undefined,
-  appClearGlass: boolean,
+function channels(hex: string): [number, number, number, number] {
+  const raw = hex.slice(1);
+  const pair = (at: number, short: boolean) =>
+    parseInt(short ? raw[at] + raw[at] : raw.slice(at * 2, at * 2 + 2), 16);
+  const short = raw.length <= 4;
+  const alpha = raw.length === 4 || raw.length === 8 ? pair(3, short) / 255 : 1;
+  return [pair(0, short), pair(1, short), pair(2, short), alpha];
+}
+
+/** Expand #rgb/#rgba/#rrggbb/#rrggbbaa with an optional opacity multiplier. */
+export function colorWithOpacity(hex: string, opacity?: number): string {
+  const [r, g, b, a] = channels(hex);
+  const alpha =
+    opacity === undefined
+      ? a
+      : Math.max(0, Math.min(1, a * Math.max(0, Math.min(1, opacity))));
+  return `rgba(${r},${g},${b},${Number(alpha.toFixed(3))})`;
+}
+
+/** A surface's own colour, where its style is a colour of its own. */
+export function surfaceColor(surface: HUDSurface | undefined): string | null {
+  return surface?.appearance === "custom" && isHexColor(surface.backgroundColor)
+    ? surface.backgroundColor
+    : null;
+}
+
+/** Whether a surface's style is light: as chosen, the system's where it
+ * follows the system (or is unset), and for a colour of its own whether the
+ * colour is light, so its text is dark. */
+export function surfaceLight(
+  surface: HUDSurface | undefined,
+  systemLight: boolean,
 ): boolean {
-  if (typeof surfaceClearGlass === "boolean") return surfaceClearGlass;
-  return appClearGlass;
+  if (surface?.appearance === "light") return true;
+  if (surface?.appearance === "dark") return false;
+  const color = surfaceColor(surface);
+  if (!color) return systemLight;
+  const [r, g, b] = channels(color).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4;
+}
+
+/** Whether glass goes behind a surface, and which: "system" is clear glass
+ * whose transparency follows System Settings (`getScreenHUDConfig`). */
+export function surfaceGlass(surface: HUDSurface | undefined): {
+  on: boolean;
+  style: "regular" | "clear";
+} {
+  const glass = surface?.glass ?? "off";
+  return {
+    on: glass !== "off",
+    style: glass === "regular" ? "regular" : "clear",
+  };
+}
+
+/** The surface a screen's resting HUD draws on: a Floating dock's (a notch
+ * dragged out included) its own, the notch row the panel's. */
+export function dockSurface(
+  config: Pick<HUDConfig, "mode" | "hudSurface" | "panelSurface">,
+): HUDSurface | undefined {
+  return config.mode === "simple" ? config.hudSurface : config.panelSurface;
 }
 
 /** Where a light look lets the desktop through, the transparency past which
@@ -89,19 +137,21 @@ export function dockTransparency(
 }
 
 export function dockGround(
-  config: Pick<HUDConfig, "mode" | "dockTransparency" | "solidTransparency"> &
-    Partial<Pick<HUDConfig, "hudSurface" | "panelSurface">> &
-    GlassChoice,
+  config: Pick<
+    HUDConfig,
+    | "mode"
+    | "dockTransparency"
+    | "solidTransparency"
+    | "hudSurface"
+    | "panelSurface"
+  >,
   light: boolean,
 ) {
-  const clearGlass = resolveSurfaceGlass(
-    config.mode === "simple" ? config.hudSurface?.clearGlass : undefined,
-    Boolean(config.clearGlass),
-  );
+  const glass = surfaceGlass(dockSurface(config));
   return hudGround(
     light,
     1 - dockTransparency(config),
-    darkensWithSee({ ...config, clearGlass }),
+    darkensWithSee({ clearGlass: glass.on, glassStyle: glass.style }),
   );
 }
 
@@ -122,55 +172,39 @@ export function glassFill(
 export const HUD_FONT =
   '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
 
-/** How the panel and its Simple dock read, light or dark, and the panel's
- * ground. The panel and the Simple dock resolve their `appearance`,
- * `transparency` and `clearGlass` independently on the same screen. */
+/** How the panel and the resting HUD read, light or dark, and the panel's
+ * ground. Each takes its own surface's style, glass and transparency; the
+ * notch row at the hardware notch reads dark. */
 export function hudLook(config: HUDConfig, systemLight: boolean) {
   const panelSee = panelTransparency(config);
-  const panelGlass = resolveSurfaceGlass(
-    config.panelSurface?.clearGlass,
-    config.clearGlass,
-  );
-  const panelApp = resolveSurfaceAppearance(
-    config.panelSurface?.appearance,
-    config.appearance,
-    systemLight,
-  );
-  // Light chosen for the panel alone still takes the dark ink once its
-  // ground has darkened with the desktop it lets through, as the app's does.
-  const light = readsLight(panelApp.light, {
-    clearGlass: panelGlass,
-    glassStyle: config.glassStyle,
+  const panelGlass = surfaceGlass(config.panelSurface);
+  // A light style still takes the dark ink once its ground has darkened
+  // with the desktop it lets through.
+  const light = readsLight(surfaceLight(config.panelSurface, systemLight), {
+    clearGlass: panelGlass.on,
+    glassStyle: panelGlass.style,
     solidTransparency: panelSee,
   });
-
   const dockSee = dockTransparency(config);
-  const dockGlass = resolveSurfaceGlass(
-    config.mode === "simple" ? config.hudSurface?.clearGlass : undefined,
-    config.clearGlass,
-  );
-  const dockApp = resolveSurfaceAppearance(
-    config.mode === "simple" ? config.hudSurface?.appearance : undefined,
-    config.appearance,
-    systemLight,
-  );
-  // A Notch out of the notch keeps the notch's black, off glass.
+  const dockGlass = surfaceGlass(dockSurface(config));
+  // The notch row at the notch is black, so what it holds reads dark.
   const dockLight =
-    !(config.notchDocked && dockSee === 0) &&
-    readsLight(dockApp.light, {
-      clearGlass: dockGlass,
-      glassStyle: config.glassStyle,
+    config.mode === "simple" &&
+    readsLight(surfaceLight(config.hudSurface, systemLight), {
+      clearGlass: dockGlass.on,
+      glassStyle: dockGlass.style,
       solidTransparency: dockSee,
     });
-
-  const see = 1 - panelSee;
   return {
     light,
     dockLight,
     ...hudGround(
       light,
-      see,
-      darkensWithSee({ clearGlass: panelGlass, glassStyle: config.glassStyle }),
+      1 - panelSee,
+      darkensWithSee({
+        clearGlass: panelGlass.on,
+        glassStyle: panelGlass.style,
+      }),
     ),
   };
 }
@@ -181,36 +215,29 @@ export function hudLook(config: HUDConfig, systemLight: boolean) {
 export function glassLook<
   T extends Pick<
     HUDConfig,
-    "clearGlass" | "solidTransparency" | "dockTransparency"
-  > &
-    Partial<Pick<HUDConfig, "hudSurface" | "panelSurface">>,
+    | "mode"
+    | "solidTransparency"
+    | "dockTransparency"
+    | "hudSurface"
+    | "panelSurface"
+  >,
 >(config: T, reducesTransparency: boolean): T {
   if (!reducesTransparency) return config;
-  const panelGlass = resolveSurfaceGlass(
-    config.panelSurface?.clearGlass,
-    config.clearGlass,
-  );
-  const dockGlass = resolveSurfaceGlass(
-    config.hudSurface?.clearGlass,
-    config.clearGlass,
-  );
+  const panelGlass = surfaceGlass(config.panelSurface).on;
+  const dockGlass = surfaceGlass(config.hudSurface).on;
   if (!panelGlass && !dockGlass) return config;
   return {
     ...config,
     ...(panelGlass
       ? {
           solidTransparency: 0,
-          panelSurface: config.panelSurface
-            ? { ...config.panelSurface, transparency: 0 }
-            : undefined,
+          panelSurface: { ...config.panelSurface, transparency: 0 },
         }
       : {}),
     ...(dockGlass
       ? {
           dockTransparency: 0,
-          hudSurface: config.hudSurface
-            ? { ...config.hudSurface, transparency: 0 }
-            : undefined,
+          hudSurface: { ...config.hudSurface, transparency: 0 },
         }
       : {}),
   };

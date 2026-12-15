@@ -7,7 +7,7 @@ import { PanelServicesProvider } from "@agent-hud/hud/PanelContext";
 import {
   PanelBackdrop,
   customSurfaceFill,
-  resolveSurfaceAppearance,
+  surfaceLight,
 } from "@agent-hud/hud/PanelBackdrop";
 import { panelTransparency } from "@agent-hud/hud/hud-ground";
 import { SourceHoverPanel } from "@agent-hud/hud/HoverPanel";
@@ -239,15 +239,14 @@ export default function HUDPicture() {
   }, [job, id, width]);
   if (!job || !config || !filtered) return null;
   const appLight = config.appearance === "light";
-  const panelSurface = config.panelSurface ?? config.panelLayout.style;
+  const panelSurface = config.panelSurface;
   const panelSee = panelTransparency(config);
   const light =
     target === "panel"
-      ? resolveSurfaceAppearance(
-          config.panelSurface?.appearance,
-          config.appearance,
-          appLight,
-        ).light
+      ? surfaceLight(
+          panelSurface,
+          matchMedia("(prefers-color-scheme: light)").matches,
+        )
       : appLight;
   const panelAlpha = Math.max(0.08, 1 - panelSee);
   return (

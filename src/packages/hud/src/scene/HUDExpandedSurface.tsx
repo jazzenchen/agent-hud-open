@@ -11,13 +11,14 @@ import type { useNotchGeometry } from "./NotchSurface";
 import { outsideSimplePanel } from "./simple-panel";
 import { surfaceBorder } from "./simple-panel";
 import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
-import {
-  PanelBackdrop,
-  customSurfaceFill,
-  resolveSurfaceGlass,
-} from "../panel/PanelBackdrop";
+import { PanelBackdrop, customSurfaceFill } from "../panel/PanelBackdrop";
 import { usePanelServices } from "../PanelContext";
-import { darkensWithSee, hudGround, panelTransparency } from "./hud-ground";
+import {
+  darkensWithSee,
+  hudGround,
+  panelTransparency,
+  surfaceGlass,
+} from "./hud-ground";
 import { useHUDGlass } from "./useHUDGlass";
 import {
   GLASS_FADE,
@@ -140,13 +141,10 @@ export function HUDExpandedSurface({
   // Over Clear glass where the look lets the desktop through, the glass follows the panel (useHUDGlass)
   // and the ground takes the look's transparency over it; solid where it cannot (a drag).
   const services = usePanelServices();
-  const panelSurface = config.panelSurface ?? config.panelLayout.style;
+  const panelSurface = config.panelSurface;
   const panelSee = panelTransparency(config);
-  const panelClearGlass = resolveSurfaceGlass(
-    config.panelSurface?.clearGlass,
-    config.clearGlass,
-  );
-  const lay = panelSee > 0 && panelClearGlass ? services?.glass : undefined;
+  const panelGlass = surfaceGlass(panelSurface);
+  const lay = panelSee > 0 && panelGlass.on ? services?.glass : undefined;
   // Over Liquid Glass a Simple panel or card fades with its glass (GLASS_FADE).
   const materialize = Boolean(lay) && config.mode !== "notch";
   const fadeFor = transition.duration ? GLASS_FADE : 0;
@@ -190,7 +188,7 @@ export function HUDExpandedSurface({
     active: cardVisible && !dragging,
     settleKey: `${config.mode} ${edge} ${detached} ${frame.x} ${frame.y} ${frame.width} ${frame.height}`,
     dark: !light,
-    clear: config.glassStyle === "clear",
+    clear: panelGlass.style === "clear",
     measure: () => glassShape(surface.current, shapeOptions),
     target: endShape,
     collapsed: materialize ? endShape : collapsed,
@@ -199,8 +197,8 @@ export function HUDExpandedSurface({
     reshape: materialize ? 0 : undefined,
   });
   const panelDarkens = darkensWithSee({
-    clearGlass: panelClearGlass,
-    glassStyle: config.glassStyle,
+    clearGlass: panelGlass.on,
+    glassStyle: panelGlass.style,
   });
   const ground = lay
     ? hudGround(light, glassed ? 1 - panelSee : 1, panelDarkens).fill

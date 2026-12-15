@@ -29,8 +29,6 @@ export interface Drawing {
     bare: boolean,
   ) => ReactNode;
   separated: boolean;
-  /** Custom hex tint for cards when `style.cardColor` is set. */
-  cardColor?: string;
 }
 export const DrawingContext = createContext<Drawing | null>(null);
 

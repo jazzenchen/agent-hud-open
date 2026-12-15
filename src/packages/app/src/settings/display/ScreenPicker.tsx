@@ -29,8 +29,8 @@ export function ScreenPicker({
         title={t("Screen")}
         subtitle={
           isAll
-            ? t("Shared defaults for every screen unless overridden.")
-            : t("Overrides only this screen; unset fields follow All screens.")
+            ? t("Every screen takes this unless it sets its own.")
+            : t("Only this screen. What it does not set follows All screens.")
         }
       >
         <Menu

@@ -26,7 +26,7 @@ pub(in crate::presentation) fn misreadings(value: &Value) -> Vec<String> {
             "transparency" => {
                 if !value.is_null() {
                     found.push(
-                        "hud.transparency was split by surface: use panelSurface.transparency (or panel.surface.transparency) for the panel, hud.surface.transparency for a Simple dock, and app.windowTransparency for standalone windows."
+                        "hud.transparency was split by surface: use panelSurface.transparency (or panel.surface.transparency) for the panel, hud.surface.transparency for the resting HUD, and app.windowTransparency for the windows."
                             .into(),
                     );
                 }
@@ -40,7 +40,12 @@ pub(in crate::presentation) fn misreadings(value: &Value) -> Vec<String> {
             }
             "appearance" => {
                 if !value.is_null() {
-                    found.push("hud has no property \"appearance\"; set hud.surface.appearance (\"inherit\", \"dark\" or \"light\") for a Simple dock, panel.surface.appearance for the panel, or app.appearance for the app default.".into());
+                    found.push("hud has no property \"appearance\"; set hud.surface.appearance (\"dark\", \"light\", \"system\" or \"custom\" with backgroundColor) for the resting HUD, or panelSurface.appearance for the panel. app.appearance is the windows' and the menu bar's.".into());
+                }
+            }
+            "clearGlass" => {
+                if !value.is_null() {
+                    found.push("hud has no property \"clearGlass\"; set hud.surface.glass (\"off\", \"regular\", \"clear\" or \"system\") for the resting HUD, or panelSurface.glass for the panel.".into());
                 }
             }
             name => {

@@ -8,7 +8,6 @@ import { restsInNotch, type HUDConfig } from "@agent-hud/hud/model";
 import { Row, Section } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
-import { TransparencyRows } from "./TransparencyRows";
 import { ResetStyleRows } from "./ResetRows";
 import { displayControls, type DisplayProps } from "./controls";
 
@@ -85,17 +84,7 @@ export function StyleSection({
         : t("Drag the HUD on screen to move it.");
 
   return (
-    <Section
-      title={t("Style")}
-      subtitle={
-        isAll
-          ? t(
-              "Default resting HUD style and Floating surface shared by every screen.",
-            )
-          : undefined
-      }
-      footer={isAll ? undefined : dragHint}
-    >
+    <Section title={t("Style")} footer={isAll ? undefined : dragHint}>
       <SmallHUDPreview snapshot={snapshot} config={config} active={active} />
       {!isAll && (
         <Row anchor="hud-mode" title={t("Mode")} subtitle={modeSubtitle}>
@@ -149,7 +138,6 @@ export function StyleSection({
         t("Bot logos"),
         t("Agents show as bots while they work."),
       )}
-      <TransparencyRows config={config} update={update} t={t} isAll={isAll} />
       <ResetStyleRows
         config={config}
         update={update}
