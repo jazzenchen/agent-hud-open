@@ -31,12 +31,14 @@ pub(crate) struct Window {
     pub(super) reset: Option<i64>,
     pub(super) duration: f64,
     all_models: bool,
+    /// The model whose windows these are: they stop together once one is spent.
+    pool: String,
     /// Prompts used and allowed, where the plan counts them.
     pub(super) counts: Option<(f64, f64)>,
 }
 impl Window {
     pub(crate) fn row(&self, account: &str, plan: Option<&str>) -> Value {
-        let mut row = json!({"id":format!("{account}:{}",self.key),"vendor":"minimax","name":self.name,"shortLabel":self.short,"usedPercent":self.used,"resetAt":self.reset.and_then(iso),"status":status(self.used),"account":plan,"accountId":account,"allModels":self.all_models,"windowDurationSeconds":self.duration});
+        let mut row = json!({"id":format!("{account}:{}",self.key),"vendor":"minimax","name":self.name,"shortLabel":self.short,"usedPercent":self.used,"resetAt":self.reset.and_then(iso),"status":status(self.used),"account":plan,"accountId":account,"allModels":self.all_models,"pool":self.pool,"windowDurationSeconds":self.duration});
         if let Some((used, capacity)) = self.counts {
             row["nativeUsage"] = json!({"used":used,"capacity":capacity,"unit":"prompts"});
         }
@@ -258,6 +260,7 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
                 reset,
                 duration,
                 all_models: named.is_none(),
+                pool: lower.clone(),
                 counts,
             });
         }

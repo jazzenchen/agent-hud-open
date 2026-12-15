@@ -114,6 +114,41 @@ fn shortest<'a>(quotas: &[&'a Value], now_ms: i64) -> Option<(f64, &'a Value)> {
         .or_else(|| tightest(quotas, now_ms))
 }
 
+/// The windows an agent's number can still come from. A spent window that
+/// limits only some models stops its pool, and the agent goes on with its
+/// other models, so that pool's windows are left out: the one an account's
+/// reader names (`pool`), else the window alone. A spent window over every
+/// model leaves nothing out, and neither does a reading with no live window
+/// left, so an agent with nothing left still reads all used
+/// (held-reading.ts `openWindows`).
+fn open_windows<'a>(quotas: &[&'a Value], now_ms: i64) -> Vec<&'a Value> {
+    fn pool(q: &Value) -> (Option<&str>, Option<&str>, Option<&str>) {
+        match q["pool"].as_str() {
+            Some(pool) => (q["accountId"].as_str(), Some(pool), None),
+            None => (None, None, q["id"].as_str()),
+        }
+    }
+    let spent: Vec<_> = quotas
+        .iter()
+        .filter(|q| {
+            q["allModels"] == false
+                && live(q, now_ms)
+                && q["usedPercent"].as_f64().is_some_and(|used| used >= 100.0)
+        })
+        .map(|q| pool(q))
+        .collect();
+    let open: Vec<&Value> = quotas
+        .iter()
+        .copied()
+        .filter(|q| q["allModels"] != false || !spent.contains(&pool(q)))
+        .collect();
+    if open.iter().any(|q| live(q, now_ms)) {
+        open
+    } else {
+        quotas.to_vec()
+    }
+}
+
 /// Every agent a resting HUD in `mode` shows without a list, one per mark; `mode` is
 /// "notch", "simple" or the bots' [`crate::presentation::QUEUE`].
 pub fn vendors<'a>(snapshot: &'a Value, mode: &str, now_ms: i64) -> Vec<Vendor<'a>> {
@@ -124,6 +159,8 @@ pub fn vendors<'a>(snapshot: &'a Value, mode: &str, now_ms: i64) -> Vec<Vendor<'
             let quotas: Vec<&Value> = list(snapshot, "quotas")
                 .filter(|q| mark(q["vendor"].as_str().unwrap_or("")) == key)
                 .collect();
+            // From the windows it can still spend; the level stays the tightest's.
+            let used = tightest(&open_windows(&quotas, now_ms), now_ms).map(|(used, _)| used);
             let tightest = tightest(&quotas, now_ms);
             let sessions: Vec<&Value> = list(snapshot, "sessions")
                 .filter(|s| mark(s["source"].as_str().unwrap_or("")) == key)
@@ -139,7 +176,7 @@ pub fn vendors<'a>(snapshot: &'a Value, mode: &str, now_ms: i64) -> Vec<Vendor<'
                 .then(|| deepseek_balances(snapshot, &Value::Null));
             Vendor {
                 name: vendor_name(&source),
-                used: tightest.map(|(used, _)| used),
+                used,
                 held: held(&quotas, now_ms),
                 // An agent billed by balance alone takes its balance's level.
                 level: tightest
@@ -198,19 +235,21 @@ pub fn configured<'a>(
                 .any(|row| matches!(row, std::borrow::Cow::Owned(_)));
         let shown: Vec<&Value> = rows.iter().map(|row| row.as_ref()).collect();
         if changed || shortest_first {
-            let tightest = tightest(&shown, now_ms);
-            // The switch moves only the number: the level, and with it every
+            let most_used = tightest(&shown, now_ms);
+            // The number comes from the windows it can still spend, and the
+            // switch moves only the number: the level, and with it every
             // colour, stays the tightest window's (held-reading.ts `windowReading`).
+            let open = open_windows(&shown, now_ms);
             let number = if shortest_first {
-                shortest(&shown, now_ms)
+                shortest(&open, now_ms)
             } else {
-                tightest
+                tightest(&open, now_ms)
             };
             vendor.used = number.map(|(used, _)| used);
             vendor.held = held(&shown, now_ms);
             // By name, since a merged row left with fewer accounts is a row
             // of its own that does not outlive this pass.
-            vendor.level = match tightest.and_then(|(_, q)| q["status"].as_str()) {
+            vendor.level = match most_used.and_then(|(_, q)| q["status"].as_str()) {
                 Some("normal") => "normal",
                 Some("warning") => "warning",
                 Some("critical") => "critical",

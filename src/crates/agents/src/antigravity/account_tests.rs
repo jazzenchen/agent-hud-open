@@ -430,6 +430,11 @@ fn native_quota_summary_supplies_exact_windows_with_account_identity() {
     assert_eq!(reading.quotas[1]["windowKey"], "antigravity:gemini-5h");
     assert_eq!(reading.quotas[2]["windowKey"], "antigravity:3p-weekly");
     assert_eq!(reading.quotas[3]["windowKey"], "antigravity:3p-5h");
+    // Each pool's windows name it, so they stop together (the HUD's `open_windows`).
+    assert_eq!(reading.quotas[0]["pool"], reading.quotas[1]["pool"]);
+    assert_eq!(reading.quotas[2]["pool"], "3rd-party");
+    assert_eq!(reading.quotas[3]["pool"], "3rd-party");
+    assert_ne!(reading.quotas[0]["pool"], reading.quotas[2]["pool"]);
     assert_eq!(reading.quotas[3]["shortLabel"], "3rd-party 5h");
     assert_eq!(reading.quotas[3]["account"], "Me@Example.com");
 }

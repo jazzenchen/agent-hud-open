@@ -8,7 +8,12 @@ import { agentArtworkKey, agentVendorName } from "./agent-artwork.ts";
 import { layoutMarks, restingAgents } from "./resting-agents.ts";
 import { recentLabel, recentUsage } from "./recent-usage.ts";
 import { balanceLevel, balanceText, visibleBalances } from "./balance-rows.ts";
-import { heldUsed, tightestWindow, windowReading } from "./held-reading.ts";
+import {
+  heldUsed,
+  openWindows,
+  tightestWindow,
+  windowReading,
+} from "./held-reading.ts";
 import { shownRows } from "./quota-rows.ts";
 import type { GlowEffect, GlowStyle } from "./HUDGlow";
 import type { UsageStyle } from "./usage-meter/arcs";
@@ -226,7 +231,8 @@ export function vendorsFromSnapshot(
     return {
       key,
       name: agentVendorName(name),
-      used: tightest?.usedPercent ?? null,
+      // From the windows it can still spend; the level stays the tightest's.
+      used: tightestWindow(openWindows(quotas, now), now)?.usedPercent ?? null,
       heldUsed: heldUsed(quotas, now),
       // An agent billed by balance alone takes its balance's level.
       level:

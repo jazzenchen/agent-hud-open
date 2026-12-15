@@ -97,6 +97,9 @@ impl Bucket<'_> {
 
     pub fn apply(&self, row: &mut Value) {
         let word = self.word();
+        // Windows of one pool stop together once one is spent (the HUD's
+        // `open_windows`).
+        row["pool"] = json!(&word);
         row["shortLabel"] = json!(match (self.pool, self.period()) {
             (Pool::UnknownKey(_), _) | (_, None) => word,
             (_, Some(period)) => format!("{word} {}", period.after_word()),

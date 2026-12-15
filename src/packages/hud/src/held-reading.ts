@@ -5,6 +5,12 @@ interface HeldWindow {
   resetAt?: string | null;
   /** The source's fixed window length; absent/null when it does not report one. */
   windowDurationSeconds?: number | null;
+  id?: string;
+  accountId?: string | null;
+  /** False when the window limits only some models. */
+  allModels?: boolean;
+  /** The pool of models the window limits, where its reader names one. */
+  pool?: string | null;
 }
 
 /** Whether a window's reset has passed: its share has started over, so its
@@ -87,18 +93,50 @@ export function shortestWindow<T extends HeldWindow>(
   );
 }
 
+/** The windows an agent's number can still come from. A spent window that
+ * limits only some models stops its pool, and the agent goes on with its
+ * other models, so that pool's windows are left out: the one an account's
+ * reader names (`pool`), else the window alone. A spent window over every
+ * model leaves nothing out, and neither does a reading with no live window
+ * left, so an agent with nothing left still reads all used (vendors.rs
+ * `open_windows`). */
+export function openWindows<T extends HeldWindow>(
+  quotas: readonly T[],
+  now: number,
+): readonly T[] {
+  const poolOf = (q: T): unknown =>
+    q.pool != null ? `${q.accountId ?? ""}\n${q.pool}` : (q.id ?? q);
+  const spent = new Set(
+    quotas
+      .filter(
+        (q) =>
+          q.allModels === false && liveWindow(q, now) && q.usedPercent! >= 100,
+      )
+      .map(poolOf),
+  );
+  if (!spent.size) return quotas;
+  const open = quotas.filter(
+    (q) => q.allModels !== false || !spent.has(poolOf(q)),
+  );
+  return open.some((q) => liveWindow(q, now)) ? open : quotas;
+}
+
 /** What an agent's windows set on its mark: the share of its tightest live
- * window, or of its shortest when the screen asks for that, else the share
- * its last reading holds, in the stale grey. The level, and with it every
- * colour, stays the tightest window's either way, so a spent weekly window
- * still glows while the number shows the 5-hour one. */
+ * window it can still spend from (`openWindows`), or of its shortest when the
+ * screen asks for that, else the share its last reading holds, in the stale
+ * grey. The level, and with it every colour, stays the tightest window's
+ * either way, so a spent weekly window still glows while the number shows the
+ * 5-hour one, or another pool's. */
 export function windowReading<T extends HeldWindow>(
   quotas: readonly T[],
   now: number,
   shortestFirst = false,
 ): { used: number | null; heldUsed: number | null; level: T["status"] } {
   const tightest = tightestWindow(quotas, now);
-  const shown = shortestFirst ? shortestWindow(quotas, now) : tightest;
+  const open = openWindows(quotas, now);
+  const shown = shortestFirst
+    ? shortestWindow(open, now)
+    : tightestWindow(open, now);
   return {
     used: shown?.usedPercent ?? null,
     heldUsed: heldUsed(quotas, now),

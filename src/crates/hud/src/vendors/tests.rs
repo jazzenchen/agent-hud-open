@@ -267,6 +267,74 @@ fn the_number_can_follow_the_shortest_window_first() {
     assert_eq!(meter_label(&list[0], false), "20%");
 }
 
+/// A spent window over only some models stops its pool, and the number moves
+/// to what the agent can still spend: another pool's windows, not the spent
+/// pool's other window. The level stays the tightest window's.
+#[test]
+fn the_number_skips_a_spent_pool_for_one_the_agent_can_still_spend() {
+    let row = |account: &str, window: &str, pool: Option<&str>, all: bool, used: f64| {
+        json!({"id": format!("{account}:{window}"), "vendor": "antigravity", "name": window,
+            "usedPercent": used, "resetAt": "2099-01-01T00:00:00Z",
+            "status": if used >= 100.0 { "critical" } else { "normal" },
+            "account": account, "accountId": account, "allModels": all, "pool": pool,
+            "windowDurationSeconds": if window.ends_with("5h") { 18_000.0 } else { 604_800.0 }})
+    };
+    let read = |quotas: Vec<Value>, shortest_first: bool| {
+        let snapshot = json!({
+            "language": "en", "billing": [], "sessions": [], "approvals": [], "providers": [],
+            "quotas": quotas
+        });
+        let list = configured(&snapshot, "simple", &json!({}), 0, shortest_first);
+        (meter_label(&list[0], false), list[0].level.to_owned())
+    };
+    let third = |used_weekly, used_5h| {
+        vec![
+            row("a", "3p-weekly", Some("3rd-party"), false, used_weekly),
+            row("a", "3p-5h", Some("3rd-party"), false, used_5h),
+        ]
+    };
+    let gemini = |used_5h, used_weekly| {
+        vec![
+            row("a", "gemini-5h", Some("Gemini"), false, used_5h),
+            row("a", "gemini-weekly", Some("Gemini"), false, used_weekly),
+        ]
+    };
+    // Both pools open: the most used window, as before.
+    let open = [third(90.0, 60.0), gemini(25.0, 20.0)].concat();
+    assert_eq!(read(open, false), ("90%".into(), "normal".into()));
+    // The third-party weekly window is spent: its 5-hour window goes with it,
+    // and Gemini's tightest window reads, both with and without the switch.
+    let spent = [third(100.0, 60.0), gemini(25.0, 20.0)].concat();
+    assert_eq!(
+        read(spent.clone(), false),
+        ("25%".into(), "critical".into())
+    );
+    assert_eq!(read(spent, true), ("25%".into(), "critical".into()));
+    // Every pool spent: the agent has nothing left.
+    let both = [third(100.0, 60.0), gemini(100.0, 20.0)].concat();
+    assert_eq!(read(both, false), ("100%".into(), "critical".into()));
+    // A spent window over every model stops the agent, whatever pools remain.
+    let all = vec![
+        row("a", "claude-5h", None, true, 100.0),
+        row("a", "sonnet-weekly", None, false, 30.0),
+    ];
+    assert_eq!(read(all, false), ("100%".into(), "critical".into()));
+    // A window no pool is named for stops alone.
+    let alone = vec![
+        row("a", "opus-weekly", None, false, 100.0),
+        row("a", "sonnet-weekly", None, false, 70.0),
+        row("a", "claude-5h", None, true, 40.0),
+    ];
+    assert_eq!(read(alone, false), ("70%".into(), "critical".into()));
+    // Another account's pool of the same name is its own.
+    let accounts = vec![
+        row("a", "3p-weekly", Some("3rd-party"), false, 100.0),
+        row("b", "3p-weekly", Some("3rd-party"), false, 30.0),
+        row("a", "gemini-5h", Some("Gemini"), false, 10.0),
+    ];
+    assert_eq!(read(accounts, false), ("30%".into(), "critical".into()));
+}
+
 #[test]
 fn vendors_follow_the_resting_order_and_a_layout_list() {
     let now = chrono::DateTime::parse_from_rfc3339("2026-10-21T12:00:00Z")
