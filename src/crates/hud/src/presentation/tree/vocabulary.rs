@@ -21,8 +21,6 @@ pub(super) const PARENTS: &[&str] = &["row", "column", "grid", "repeat"];
 /// The controls that can hold the panel's own sections: a repeat cannot.
 pub(super) const HOLDERS: &[&str] = &["row", "column", "grid"];
 pub(super) const VALIGNS: &[&str] = &["top", "center", "bottom"];
-/// A control's own width in points, for lining controls up across rows.
-pub(super) const CONTROL_WIDTHS: (i64, i64) = (16, 960);
 pub(super) const GAPS: &[&str] = &["none", "small", "medium", "large"];
 pub(super) const ALIGNS: &[&str] = &["start", "center", "end", "spread"];
 pub(super) const TEXT_ALIGNS: &[&str] = &["start", "center", "end"];
@@ -288,7 +286,7 @@ pub(in crate::presentation) fn catalog() -> Value {
             "Nothing is saved until the person presses Save in the panel."
         ],
         "own": {
-            "panel": {"fields": {"spacing": "compact, regular or roomy", "separators": "true or false: each block and section a card of its own, or none", "width": "480 to 960 points (540 by default)", "countdown": "true or false: the reset countdowns", "surface": super::super::surface::panel_surface_catalog()}, "children": "the sections blocks, tokens, sessions, quotaHistory and planValue, and your own controls; a row, column or grid of yours placed here may hold sections"},
+            "panel": {"fields": {"spacing": "compact, regular or roomy", "separators": "true or false: each block and section a card of its own, or none", "width": "points (540 by default); drawn at most as wide as the screen", "countdown": "true or false: the reset countdowns", "surface": super::super::surface::panel_surface_catalog()}, "children": "the sections blocks, tokens, sessions, quotaHistory and planValue, and your own controls; a row, column or grid of yours placed here may hold sections"},
             "blocks": {"fields": {"hidden": "true or false", "width": "points, for the section inside a row, column or grid of yours"}, "children": "one quota or balance block per agent, and your own controls; span half to sixth puts two to six on a line when there is room"},
             "quota": {"fields": {"widget": "bar, rings, segments, number or chart", "rows": "the order of its row ids", "hiddenRows": "row ids to hide", "accounts": "show only these account ids", "hiddenAccounts": "account ids to hide", "countdown": "true or false", "columns": "2 to 6, for number", "ringSize": "small, medium or large, for rings and segments with their legend", "legend": "false makes a compact block, about square: the logo and name with the account's plan at the right, then the picker, then one larger ring with the most used window's figure inside, then when that window resets", "span": "full, half, third, quarter, fifth or sixth of a line (not for bar); blocks next to each other asking the same share it where each keeps about 200 points, a compact block about 130, else fewer to a line", "period": "day, week or month, for chart", "hidden": "true or false"}},
             "balance": {"fields": {"widget": "number or chart", "period": "day, week or month", "span": "full, half, third, quarter, fifth or sixth", "hidden": "true or false"}},
@@ -304,7 +302,7 @@ pub(in crate::presentation) fn catalog() -> Value {
             "repeat": {"fields": {"over": "windows, balances, accounts, agents or sessions", "where": "only items whose fields have these values, such as {\"agent\": \"claude\"}; a list allows several", "sort": "a field to sort by; -used sorts largest first", "limit": "1 to 20"}, "children": "drawn once for each item, in the repeat's parent"},
             "text": {"fields": {"text": "words and placeholders, up to 200 characters", "style": "title, body, caption or figure (a large number)", "color": "primary, secondary, tertiary, level, agent, ok, warning, critical, or a hex colour (#rrggbb / #rrggbbaa)", "align": "start, center or end"}},
             "logo": {"fields": {"agent": "an agent's id, or {window.agent}", "size": "small, medium or large"}},
-            "image": {"fields": {"src": "local image path (png, jpg, webp, gif, svg) or data:image/... URI", "size": "small (16px), medium (24px), large (36px) or fill", "height": "optional height in points, 16 to 480", "radius": "optional corner radius in points, 0 to 240", "fit": "contain (default), cover or fill", "opacity": "0 to 1"}},
+            "image": {"fields": {"src": "local image path (png, jpg, webp, gif, svg) or data:image/... URI", "size": "small (16px), medium (24px), large (36px) or fill", "height": "optional height in points", "radius": "optional corner radius in points, 0 to 240", "fit": "contain (default), cover or fill", "opacity": "0 to 1"}},
             "bar": {"fields": {"value": "0 to 1, or a placeholder such as {window.used} or {window.remaining}", "level": "normal, warning, critical, or {window.level}; sets the colour", "color": "optional override colour: semantic name or hex (#rrggbb / #rrggbbaa)", "track": "optional hex colour for the bar's background track"}},
             "rings": {"fields": {"items": "which windows: {\"over\": \"windows\", \"where\": {...}, \"sort\": ..., \"limit\": up to 4}; one ring each, the first outermost", "size": "small, medium, large, or fill: as wide as its place, up to 200 points", "legend": "true or false: the windows' names and percentages beside it; without them, pointing at the ring shows them", "center": "with legend false: percent (the most used window's share) or none (the default)", "color": "optional override colour: semantic name or hex (#rrggbb / #rrggbbaa)"}},
             "segments": {"fields": {"items": "as for rings; one segment each, the first on top", "size": "as for rings", "legend": "as for rings", "center": "as for rings", "color": "as for rings"}},
@@ -318,7 +316,7 @@ pub(in crate::presentation) fn catalog() -> Value {
             "onClick": "what a click does; see actions",
             "hidden": "true or false",
             "span": "full, half, third, quarter, fifth or sixth of a line; for a control placed in blocks",
-            "width": "16 to 960 points: a fixed width, so controls in different rows line up; left out, it takes what it needs",
+            "width": "points: a fixed width, so controls in different rows line up; left out, it takes what it needs",
             "colSpan": "1 to 6: how many columns it covers, inside a grid",
             "rowSpan": "1 to 4: how many rows it covers, inside a grid",
             "state": "for a control placed in panel or blocks: {\"name\": {\"options\": [...], \"default\": ...}}, read as {state.name} by everything inside it"

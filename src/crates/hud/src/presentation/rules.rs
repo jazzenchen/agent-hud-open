@@ -48,8 +48,9 @@ const STORED_SESSION_PERIODS: &[&str] = &[
 ];
 const DEFAULT_COLUMNS: i64 = 4;
 const DEFAULT_WIDTH: i64 = 540;
-/// The panel's widths: two columns of sections side by side need about twice the narrowest.
-pub(super) const WIDTHS: std::ops::RangeInclusive<i64> = 480..=960;
+/// The panel's width in points: any an agent asks for. It is drawn at most
+/// as wide as its screen (useHUDLayout.ts).
+pub(super) const WIDTHS: std::ops::RangeFrom<i64> = 1..;
 
 // MARK: Small helpers
 

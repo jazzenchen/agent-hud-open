@@ -486,16 +486,16 @@ fn misreadings_are_refused_with_open_sentences() {
     let (_folder, owner) = owner();
     let error = refused(
         &owner,
-        json!({"style": {"appearance": "light", "width": 1000}, "blocks": {"claude": {"colour": "red"}}, "wat": 1}),
+        json!({"style": {"appearance": "light", "width": 0}, "blocks": {"claude": {"colour": "red"}}, "wat": 1}),
     );
     assert_eq!(error, "Nothing was changed. Unknown: \"wat\". It takes: \"blocks\", \"order\", \"sections\", \"hiddenSections\", \"countdown\", \"style\", \"hud\", \"sessions\", \"tokens\", \"quotaHistory\", \"planValue\", \"panel\", \"edit\", \"panelSurface\", \"app\", \"from\", \"presetName\", \"revision\", \"screen\".");
     let error = refused(
         &owner,
-        json!({"style": {"appearance": "light", "width": 1000}, "blocks": {"claude": {"colour": "red"}}}),
+        json!({"style": {"appearance": "light", "width": 0}, "blocks": {"claude": {"colour": "red"}}}),
     );
     assert!(error.contains("style has no property \"appearance\"; the style takes spacing, separators and width. Set panelSurface.appearance"), "{error}");
     assert!(
-        error.contains("style.width is a whole number from 480 to 960."),
+        error.contains("style.width is a whole number of points, 1 or more."),
         "{error}"
     );
     assert!(
@@ -981,8 +981,43 @@ fn a_section_goes_only_where_it_can_be_drawn() {
         error.contains("a section takes a width only inside a row"),
         "{error}"
     );
-    let error = refused(&owner, json!({"edit": [{"update": "panel", "width": 961}]}));
-    assert!(error.contains("480 to 960"), "{error}");
+    let error = refused(&owner, json!({"edit": [{"update": "panel", "width": 0}]}));
+    assert!(error.contains("1 or more"), "{error}");
+}
+
+/// Widths and heights are the agent's: the panel, a control and a picture
+/// take any size in points, as narrow or as large as it asks.
+#[test]
+fn an_agent_sizes_the_panel_and_its_controls_as_it_likes() {
+    let (_folder, owner) = owner();
+    let res = draft(
+        &owner,
+        json!({"screen": "main", "edit": [
+            {"update": "panel", "width": 1600},
+            {"insert": {"id": "banner", "type": "image", "src": "~/Pictures/banner.png", "size": "fill", "height": 900}, "into": "panel", "at": 0},
+            {"insert": {"id": "tag", "type": "text", "text": "Hi", "width": 4}, "into": "panel", "at": 1},
+            {"insert": {"id": "wide", "type": "text", "text": "Wide", "width": 2400}, "into": "panel", "at": 2}
+        ]}),
+    );
+    assert_eq!(res["panel"]["width"], 1600, "{res}");
+    let children = res["panel"]["children"].as_array().unwrap();
+    let find = |id: &str| children.iter().find(|c| c["id"] == id).unwrap().clone();
+    assert_eq!(find("banner")["height"], 900);
+    assert_eq!(find("tag")["width"], 4);
+    assert_eq!(find("wide")["width"], 2400);
+    let narrow = draft(
+        &owner,
+        json!({"screen": "main", "edit": [{"update": "panel", "width": 200}]}),
+    );
+    assert_eq!(narrow["panel"]["width"], 200, "{narrow}");
+    let error = refused(
+        &owner,
+        json!({"screen": "main", "edit": [{"update": "banner", "height": 0}]}),
+    );
+    assert!(
+        error.contains("height is a whole number of points, 1 or more"),
+        "{error}"
+    );
 }
 
 /// The older spelling keeps the sections a row holds where they are.

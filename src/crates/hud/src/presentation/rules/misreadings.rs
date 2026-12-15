@@ -142,11 +142,7 @@ fn style_misreadings(value: &Value) -> Vec<String> {
             }
             "width" => {
                 if !value.is_null() && !whole(value).is_some_and(|n| WIDTHS.contains(&n)) {
-                    found.push(format!(
-                        "style.width is a whole number from {} to {}.",
-                        WIDTHS.start(),
-                        WIDTHS.end()
-                    ));
+                    found.push("style.width is a whole number of points, 1 or more.".into());
                 }
             }
             "backgroundColor"

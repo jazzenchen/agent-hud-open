@@ -29,6 +29,17 @@ impl Check {
         false
     }
 
+    /// A width or height in points: any whole number above 0, so an agent
+    /// sizes its controls as it likes.
+    pub(super) fn points(&mut self, value: &Value, at: &str) -> bool {
+        if whole(value).is_some_and(|n| n >= 1) {
+            return true;
+        }
+        self.issues
+            .push(format!("{at} is a whole number of points, 1 or more."));
+        false
+    }
+
     pub(super) fn fraction(&mut self, value: &Value, at: &str) -> bool {
         if value
             .as_f64()
@@ -100,7 +111,7 @@ impl Check {
             ("logo", "size") => self.named(value, at, SIZES),
             ("image", "src") => self.image_src(value, at),
             ("image", "size") => self.named(value, at, IMAGE_SIZES),
-            ("image", "height") => self.number_in(value, at, 16, 480),
+            ("image", "height") => self.points(value, at),
             ("image", "radius") => self.number_in(value, at, 0, 240),
             ("image", "fit") => self.named(value, at, IMAGE_FITS),
             ("image", "opacity") => self.fraction(value, at),

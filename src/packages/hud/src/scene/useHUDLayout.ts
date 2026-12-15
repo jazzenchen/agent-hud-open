@@ -122,6 +122,9 @@ export function useHUDLayout({
   // the dock, at any edge.
   // The frame's outline, inside its width and height (border-box).
   const border = surfaceBorder(config.mode, detached, simplePeek);
+  // The panel takes the width its layout asks (an agent's may be any), at
+  // most as wide as its screen.
+  const onScreen = (width: number) => Math.min(screen.width - 16, width);
   const fullWidth = endPanel
     ? (ends.view === "held" ? 440 : 380) +
       (detached || horizontal(edge) ? 0 : metrics.width + 12)
@@ -130,14 +133,15 @@ export function useHUDLayout({
       : focusedVendor
         ? Math.max(440, config.panelWidth - 100)
         : !horizontal(edge) && !detached
-          ? Math.min(
-              screen.width - 16,
+          ? // On a side edge the panel holds the dock beside its content:
+            // never narrower than the dock needs.
+            onScreen(
               Math.max(
                 config.panelWidth,
-                404 + metrics.width + 12 + surfaceFlare + 16,
+                metrics.width + 12 + surfaceFlare + 16 + 1,
               ),
             )
-          : config.panelWidth;
+          : onScreen(config.panelWidth);
   // On a side edge the line starts behind the dock, so it reads as the dock growing; that side carries no text.
   const peekTuck =
     simplePeek && !horizontal(edge) ? Math.round(strip.width / 2) : 0;

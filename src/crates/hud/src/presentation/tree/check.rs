@@ -203,7 +203,7 @@ impl Check {
                 "onClick" => self.action(value, &at, &scope),
                 "hidden" => self.boolean(value, &at),
                 "span" if root && in_blocks => self.named(value, &at, SPANS),
-                "width" => self.number_in(value, &at, CONTROL_WIDTHS.0, CONTROL_WIDTHS.1),
+                "width" => self.points(value, &at),
                 "colSpan" | "rowSpan" if !in_grid => {
                     self.issues.push(format!(
                         "{at}: {key} applies to a control inside a grid, which it makes cover more cells."
@@ -289,7 +289,7 @@ impl Check {
         out.insert("type".into(), json!(kind));
         if let Some(width) = fields.get("width").filter(|w| !w.is_null()) {
             let at = format!("{path}.width");
-            if self.number_in(width, &at, CONTROL_WIDTHS.0, CONTROL_WIDTHS.1) {
+            if self.points(width, &at) {
                 out.insert("width".into(), width.clone());
             }
         }
