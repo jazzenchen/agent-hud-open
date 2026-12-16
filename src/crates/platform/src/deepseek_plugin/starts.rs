@@ -1,7 +1,7 @@
 //! New sessions asked of a Harness host: which hosts run the plugin now,
 //! the request the app leaves for one of them, and what the plugin wrote
 //! back about it.
-use super::DeepSeekChannel;
+use super::{DeepSeekChannel, HudTools};
 use crate::claude_plugin::{file_age, millis, valid_name, write_json, Refusal, CHECK_IN_LIFETIME};
 use serde_json::{json, Value};
 use std::{
@@ -15,7 +15,7 @@ use std::{
 pub const START_LIFETIME: Duration = Duration::from_secs(60);
 
 /// A Harness host running the plugin now.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Host {
     /// The host's process id, which names its folders in the channel.
     pub process: u32,
@@ -23,6 +23,9 @@ pub struct Host {
     pub desktop: bool,
     /// The plugin's channel version: 2 and later choose a model.
     pub version: u64,
+    /// How Agent HUD's MCP tools stand in it: from channel version 8, and
+    /// None where nothing there told.
+    pub hud_tools: Option<HudTools>,
 }
 
 /// How a new session asked of a host stands, as the plugin wrote it.
@@ -66,6 +69,7 @@ impl DeepSeekChannel {
                     process,
                     desktop: value["desktop"] == true,
                     version: value["channelVersion"].as_u64().unwrap_or(0),
+                    hud_tools: HudTools::read(&value["hudTools"]),
                 })
             })
             .collect::<Vec<_>>();

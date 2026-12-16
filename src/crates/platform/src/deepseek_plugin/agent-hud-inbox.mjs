@@ -13,15 +13,16 @@
 //   leaves beside it (<id>.cancel) takes them out of the queue again
 //   (Harness's `updateQueue`), and the file says `cancelledAt` (Open #145);
 // - hosts/<host>.json: this host checks in with its sessions, so the app
-//   knows a host is there to start a session in, and with the models Harness
-//   offers and the one new sessions start in;
+//   knows a host is there to start a session in, with the models Harness
+//   offers and the one new sessions start in, and with how Agent HUD's MCP
+//   tools stand here (`hudTools`, agent-hud-tools.mjs);
 // - starts/<host>/<id>.json: a new session the app asks this host for, in a
 //   folder and with its first message, in the model it names, if any. It is
 //   created in the folder's Workspace when Harness has one, and the file then
 //   says which session it is and how the message went.
 
 /** The rounds that take words and starts, and the host's own check-in. */
-function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, folder, host, version, desktop, roots, waiting }) {
+function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, folder, host, version, desktop, tools, roots, waiting }) {
   const queues = new Map();
   // The Desktop app's host is preferred for a new session: it has a window
   // the session shows in. The app starts its host from this entry file; the
@@ -301,11 +302,16 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
     starts,
     checkIn: () => {
       const offered = models();
+      let report;
+      try {
+        report = tools();
+      } catch {}
       write(hostFile, {
         at: now(),
         desktop: inDesktop,
         channelVersion: version,
         ...(offered === undefined ? {} : { models: offered }),
+        ...(report === undefined ? {} : { hudTools: report }),
       });
     },
     stop: () => remove(hostFile),

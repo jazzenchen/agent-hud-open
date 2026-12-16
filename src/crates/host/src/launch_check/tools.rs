@@ -1,6 +1,7 @@
 //! The HUD tools in an agent's client, for the check at launch: one the
 //! person turned off stays off, one they took out after Agent HUD added it
-//! stays out, and Codex's cut by an update on Windows is said.
+//! stays out, and Codex's cut by an update on Windows is said, as is
+//! DeepSeek Harness's, turned off or failed in a running Harness.
 use super::Outcome;
 use agent_hud_runtime::brand::model as brand;
 use agent_hud_runtime::l10n::tr;
@@ -29,6 +30,14 @@ pub(super) fn tools(app: &tauri::AppHandle, brand: &brand::Brand) -> Outcome {
         && agent_hud_runtime::hud_tools::codex_tools_cut()
     {
         return Outcome::Cut(tr!("Agent HUD was updated while Codex was open, so Codex sessions open since then can't send messages until Codex starts its tools again: start a new Codex session, or restart Codex."));
+    }
+    // In Harness's settings, but Harness turned them off or could not load
+    // them: its plugin says so from each running host.
+    if brand.id == "deepseek" && matches!(outcome, Outcome::There | Outcome::Added) {
+        let added = matches!(outcome, Outcome::Added);
+        if let Some(note) = super::super::deepseek_plugin::tools_cut(app, added) {
+            return Outcome::Cut(note);
+        }
     }
     outcome
 }

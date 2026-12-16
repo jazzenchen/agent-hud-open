@@ -65,6 +65,12 @@ impl DeepSeekChannel {
     pub fn runs(&self, session: &str, now: SystemTime) -> bool {
         self.loaded(now).contains(bare(session))
     }
+    /// Whether `session` (either form) has no Agent HUD tools because its
+    /// host's entry for them is turned off, failed or never connected: it
+    /// takes messages but cannot reply. False when nothing says.
+    pub fn without_tools(&self, session: &str, now: SystemTime) -> bool {
+        self.0.without_tools(bare(session), now).is_some()
+    }
     /// Reject input that cannot be handed over before the caller journals a send.
     pub(super) fn check_request(&self, request: &SendRequest, now: SystemTime) -> Result<()> {
         let steer = request.operation == Operation::Steer;

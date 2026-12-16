@@ -127,6 +127,14 @@ impl LocalClients {
             .as_ref()
             .is_some_and(|channel| channel.takes_steer(session_id))
     }
+    /// Whether DeepSeek Harness session `session_id` has no Agent HUD tools,
+    /// as its plugin says: Harness turned them off or could not load them,
+    /// so it takes messages but cannot reply.
+    pub fn deepseek_without_tools(&self, session_id: &str) -> bool {
+        self.deepseek
+            .as_ref()
+            .is_some_and(|channel| channel.without_tools(session_id, SystemTime::now()))
+    }
     /// Whether a message can go into session `session` as it is now: a client
     /// whose plugin takes it has to have the session open.
     pub fn takes_words(&self, provider: Provider, session: &str) -> bool {

@@ -310,6 +310,17 @@ impl Messaging {
         if let Work::Send { replaces, .. } = &work {
             self.replace_all(replaces, &mut answer, &message.id, language);
         }
+        // Words that went in, or may have, to a session with no tool to
+        // reply with.
+        let went_in = !matches!(state.as_str(), "refused" | "held" | "cancelled");
+        if went_in && self.without_tools(&recipient.client, &recipient.session_id) {
+            let note = words::deepseek_no_tools(language);
+            answer["note"] = match answer["note"].as_str() {
+                Some(before) => format!("{before} {note}"),
+                None => note,
+            }
+            .into();
+        }
         self.journal.add(message, &text);
         if let Some((sender, to, from_left)) = plane {
             let to = if start { recipient } else { to };

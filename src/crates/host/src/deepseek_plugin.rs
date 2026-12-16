@@ -6,15 +6,22 @@
 //! runs in and the module it loads. At launch, an installed plugin whose module changed with
 //! this version of the app is written again under its new version. The
 //! module, its row and the folder it shares with the app live in
-//! `agent_hud_runtime::deepseek_plugin`.
-use agent_hud_runtime::deepseek_plugin::{self as plugin, DeepSeekChannel};
+//! `agent_hud_runtime::deepseek_plugin`. Its host check-ins also say whether
+//! Harness loaded the HUD tools, which the check at launch reads (`tools_cut`).
+use agent_hud_runtime::deepseek_plugin::{self as plugin, DeepSeekChannel, HudTools, ToolsState};
 use agent_hud_runtime::hud_tools::{Client, Places};
+use agent_hud_runtime::l10n::tr;
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
+
+/// How long a running Harness host is given to load the HUD tools once they
+/// went into its settings, or while it says they are loading. A host checks
+/// in every 5 seconds.
+const TOOLS_WAIT: Duration = Duration::from_secs(15);
 use tauri::Manager;
 
 pub struct DeepSeekPlugin {
@@ -102,6 +109,58 @@ pub(crate) fn unloaded(app: &tauri::AppHandle) -> bool {
     plugin::harness_runs()
 }
 
+/// Why DeepSeek Harness's sessions have no HUD tools though Harness's
+/// settings list them: a running host's plugin says Harness turned its entry
+/// off, the entry failed, or its server never connected. With `added`, the
+/// tools went into Harness's settings just now, and a running host is given
+/// `TOOLS_WAIT` to load them first. None when every host has them, nothing
+/// says, or no host runs the plugin.
+pub(crate) fn tools_cut(app: &tauri::AppHandle, added: bool) -> Option<String> {
+    let channel = &app.state::<DeepSeekPlugin>().channel;
+    let reports = || {
+        let hosts = channel.hosts(SystemTime::now()).into_iter();
+        hosts.filter_map(|host| host.hud_tools).collect::<Vec<_>>()
+    };
+    let deadline = Instant::now() + TOOLS_WAIT;
+    let mut found = reports();
+    while !settled(&found, added) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_secs(1));
+        found = reports();
+    }
+    found.iter().find(|tools| tools.cut()).map(cut_note)
+}
+
+/// Whether every host's report is final: none still loading the tools, nor,
+/// once they were `added`, still without them while Harness reloads.
+fn settled(reports: &[HudTools], added: bool) -> bool {
+    reports.iter().all(|tools| match tools.state {
+        ToolsState::Loading => false,
+        ToolsState::Missing => !added,
+        _ => true,
+    })
+}
+
+/// What the check at launch says of a host whose sessions have no HUD tools.
+fn cut_note(tools: &HudTools) -> String {
+    if let Some(stale) = tools.stale_client() {
+        return tr!(
+            "DeepSeek Harness turned off Agent HUD's tools: the {{profile}} profile keeps its own dsh-mcp-client {{client}}, which doesn't match DeepSeek Harness {{harness}}. Its sessions take messages but can't reply. Update that profile's dsh-mcp-client to {{harness}}, then restart DeepSeek Harness.",
+            profile = stale.profile,
+            client = stale.client,
+            harness = stale.harness
+        );
+    }
+    match (tools.state, tools.error.as_deref()) {
+        (ToolsState::Off, _) => tr!("Agent HUD's tools are turned off in DeepSeek Harness, so its sessions take messages but can't reply. Turn them on again in DeepSeek Harness."),
+        (ToolsState::Failed, Some(error)) => tr!(
+            "DeepSeek Harness couldn't load Agent HUD's tools: {{error}}. Its sessions take messages but can't reply.",
+            error = error.trim_end_matches('.')
+        ),
+        (ToolsState::Failed, None) => tr!("DeepSeek Harness couldn't load Agent HUD's tools, so its sessions take messages but can't reply. Restart DeepSeek Harness."),
+        _ => tr!("DeepSeek Harness loaded Agent HUD's tools, but they never connected, so its sessions take messages but can't reply. Restart DeepSeek Harness."),
+    }
+}
+
 /// At launch: when the user installed the plugin and this version of the
 /// app carries another module, or keeps it elsewhere, writes it again. Never
 /// installs a plugin the user has not, and only logs a failure.
@@ -173,6 +232,51 @@ pub async fn native_deepseek_plugin(
 mod tests {
     use super::*;
     use std::{collections::HashMap, fs};
+
+    fn report(value: Value) -> HudTools {
+        let channel = tempfile::tempdir().unwrap();
+        let hosts = channel.path().join("hosts");
+        fs::create_dir_all(&hosts).unwrap();
+        let record = json!({"at": 1, "channelVersion": 8, "hudTools": value});
+        fs::write(hosts.join("7.json"), record.to_string()).unwrap();
+        let channel = DeepSeekChannel::new(channel.path().to_owned());
+        let host = channel.hosts(SystemTime::now()).pop().unwrap();
+        host.hud_tools.unwrap()
+    }
+
+    #[test]
+    fn the_launch_check_names_the_profiles_stale_client_and_both_versions() {
+        let stale = report(
+            json!({"state":"off","profile":"desktop","harness":"0.3.0-rc.2",
+            "client":{"version":"0.2.2-rc.5","own":true,"peers":["0.2.2-rc.5"]}}),
+        );
+        assert_eq!(
+            cut_note(&stale),
+            "DeepSeek Harness turned off Agent HUD's tools: the desktop profile keeps its own dsh-mcp-client 0.2.2-rc.5, which doesn't match DeepSeek Harness 0.3.0-rc.2. Its sessions take messages but can't reply. Update that profile's dsh-mcp-client to 0.3.0-rc.2, then restart DeepSeek Harness."
+        );
+        let off = report(json!({"state":"off","harness":"0.3.0-rc.2",
+            "client":{"version":"0.3.0-rc.2","own":false,"peers":["0.3.0-rc.2"]}}));
+        assert!(cut_note(&off).starts_with("Agent HUD's tools are turned off in DeepSeek Harness"));
+        let failed = report(json!({"state":"failed","error":"spawn agent-hud ENOENT."}));
+        assert_eq!(
+            cut_note(&failed),
+            "DeepSeek Harness couldn't load Agent HUD's tools: spawn agent-hud ENOENT. Its sessions take messages but can't reply."
+        );
+        let failed = report(json!({"state":"failed"}));
+        assert!(cut_note(&failed).contains("Restart DeepSeek Harness"));
+        let never = report(json!({"state":"no-tools"}));
+        assert!(cut_note(&never).contains("never connected"));
+    }
+
+    #[test]
+    fn the_check_waits_for_hosts_still_loading_and_after_an_add_for_hosts_without_them() {
+        let state = |state: &str| report(json!({ "state": state }));
+        assert!(settled(&[], true));
+        assert!(settled(&[state("ready"), state("off")], true));
+        assert!(!settled(&[state("ready"), state("loading")], false));
+        assert!(settled(&[state("missing")], false));
+        assert!(!settled(&[state("missing")], true));
+    }
 
     fn setup() -> (tempfile::TempDir, DeepSeekChannel, PathBuf, Places) {
         let temp = tempfile::tempdir().unwrap();

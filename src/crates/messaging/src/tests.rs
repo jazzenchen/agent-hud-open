@@ -3575,6 +3575,7 @@ mod codex_stopped;
 mod commit;
 mod exchanges;
 mod flying;
+mod harness_tools;
 mod held;
 mod journal_file;
 mod kept_folders;

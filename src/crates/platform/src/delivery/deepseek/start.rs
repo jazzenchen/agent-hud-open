@@ -25,7 +25,7 @@ impl DeepSeekChannel {
         request: &StartRequest,
         open: Option<&dyn Fn(&str) -> Result<()>>,
     ) -> Result<StartReceipt> {
-        let mut host = self.0.hosts(SystemTime::now()).first().copied();
+        let mut host = self.0.hosts(SystemTime::now()).into_iter().next();
         if host.is_none() {
             let open = open.ok_or_else(|| {
                 Failure::Unavailable(
@@ -36,7 +36,7 @@ impl DeepSeekChannel {
             let deadline = Instant::now() + HOST_WAIT;
             while host.is_none() && Instant::now() < deadline {
                 std::thread::sleep(POLL);
-                host = self.0.hosts(SystemTime::now()).first().copied();
+                host = self.0.hosts(SystemTime::now()).into_iter().next();
             }
         }
         let host = host.ok_or_else(|| {

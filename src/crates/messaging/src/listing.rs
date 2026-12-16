@@ -117,6 +117,17 @@ impl Messaging {
         }
     }
 
+    /// Whether `client`'s session `id` takes messages but has no Agent HUD
+    /// tools to reply with, while agents message each other: a DeepSeek
+    /// Harness session whose host's entry for them is turned off, failed or
+    /// never connected.
+    pub(crate) fn without_tools(&self, client: &str, id: &str) -> bool {
+        client == "deepseek"
+            && self.preferences.enabled
+            && self.preferences.deepseek
+            && self.clients.deepseek_without_tools(id)
+    }
+
     /// Why Agent HUD does not use `client` for `what` when `by` asks, where
     /// it has closed that (`delivery::Access`). `client` is the session's own
     /// source, so TRAE and TRAE CN are told apart.
@@ -173,6 +184,16 @@ impl Messaging {
             "claude" => (json!(false), words::claude_not_loaded(language)),
             "deepseek" if !self.preferences.deepseek => {
                 (json!(false), DEEPSEEK_MESSAGES_OFF.into())
+            }
+            // Words go in, but no tool is there to reply with.
+            "deepseek"
+                if loaded.contains(id) && by == By::Agent && self.without_tools(client, id) =>
+            {
+                let ready = words::deepseek_ready(language);
+                (
+                    json!(true),
+                    format!("{ready} {}", words::deepseek_no_tools(language)),
+                )
             }
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),

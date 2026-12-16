@@ -15,6 +15,9 @@
 // - archives/<host>/<id>.json: a session the app asks this host to archive in
 //   Harness, or to restore (agent-hud-archive.mjs).
 //
+// The host's check-in says how Agent HUD's MCP tools stand in it, and each
+// session's whether the session has them (`hudTools`, agent-hud-tools.mjs).
+//
 // Harness loads this file with agent-hud-inbox.mjs and agent-hud-steer.mjs
 // after it (`SCRIPT` in mod.rs): `inbox` there takes what the app leaves for
 // this host, words for a session and new sessions, and checks the host in.
@@ -32,7 +35,7 @@ export const name = "agent-hud";
 export const inject = ["agents"];
 
 /** The folder layout this file writes; the app reads it as `channelVersion`. */
-export const CHANNEL_VERSION = 7;
+export const CHANNEL_VERSION = 8;
 const CHECK_IN_MS = 5_000;
 const PROMPT_POLL_MS = 1_000;
 const ANSWER_POLL_MS = 250;
@@ -58,6 +61,7 @@ export function start(ctx, channel, options = {}) {
     checkIn: options.checkInMs ?? CHECK_IN_MS,
     prompts: options.promptPollMs ?? PROMPT_POLL_MS,
     answers: options.answerPollMs ?? ANSWER_POLL_MS,
+    toolsGrace: options.toolsGraceMs,
   };
   const folder = (...parts) => path.join(channel, ...parts);
   const timers = new Set();
@@ -118,8 +122,11 @@ export function start(ctx, channel, options = {}) {
     } catch {}
   };
 
+  // ---- Agent HUD's MCP tools here (agent-hud-tools.mjs) ----
+  const tools = hudTools({ fs, path, service, now, prefix: MCP_PREFIX, grace: timing.toolsGrace });
+
   // ---- What the app leaves for this host (agent-hud-inbox.mjs) ----
-  const left = inbox({ fs, path, service, read, write, remove, now, quietly, NAME, folder, host, version: CHANNEL_VERSION, desktop: options.desktop, roots: () => roots(), waiting: (id) => [...asks.values()].some((ask) => ask.sessionId === id) });
+  const left = inbox({ fs, path, service, read, write, remove, now, quietly, NAME, folder, host, version: CHANNEL_VERSION, desktop: options.desktop, tools: () => tools.host(), roots: () => roots(), waiting: (id) => [...asks.values()].some((ask) => ask.sessionId === id) });
 
   const archives = archiver({ fs, path, service, read, write, now, quietly, NAME, folder, host });
 
@@ -136,23 +143,30 @@ export function start(ctx, channel, options = {}) {
   const root = (agent) =>
     agent && typeof agent.id === "string" && NAME.test(agent.id) && !agent.parent;
   const roots = () => agents().filter(root);
-  const checkIn = (id) => {
-    write(folder("sessions", `${id}.json`), {
+  const checkIn = (agent) => {
+    let has;
+    try {
+      has = tools.session(agent);
+    } catch {}
+    write(folder("sessions", `${agent.id}.json`), {
       at: now(),
       host,
       channelVersion: CHANNEL_VERSION,
+      ...(typeof has === "boolean" ? { hudTools: has } : {}),
     });
-    checkedIn.add(id);
+    checkedIn.add(agent.id);
   };
   const end = (id) => {
+    tools.forget(id);
     if (!checkedIn.delete(id)) return;
     quietly(() => write(folder("sessions", `${id}.json`), { ended: now() }));
   };
   const checkIns = () => {
+    quietly(tools.look);
     const open = new Set();
     for (const agent of roots()) {
       open.add(agent.id);
-      quietly(() => checkIn(agent.id));
+      quietly(() => checkIn(agent));
     }
     for (const id of [...checkedIn]) if (!open.has(id)) end(id);
     quietly(left.checkIn);
@@ -357,7 +371,7 @@ export function start(ctx, channel, options = {}) {
   });
   ctx.on("agent/created", (event) => {
     quietly(() => {
-      if (root(event?.agent)) checkIn(event.agent.id);
+      if (root(event?.agent)) checkIn(event.agent);
     });
     return undefined;
   });
