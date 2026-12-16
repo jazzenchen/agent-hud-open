@@ -342,6 +342,51 @@ test("the tail holds at most its limit, dropping the oldest", () => {
   assert.equal(ends.tail[0].id, String(TAIL_LIMIT + 4));
 });
 
+const reply = (id: string, session: string, at: string): IslandEvent => ({
+  id,
+  kind: "completion",
+  at,
+  source: "codex",
+  sessionId: session,
+});
+
+test("the tail keeps one reply per session, its newest", () => {
+  const park = (ends: typeof emptyEnds, event: IslandEvent) =>
+    parkCard(ends, { type: "news", id: event.id, at: event.at, event });
+  let ends = park(emptyEnds, reply("a1", "a", "2026-12-16T10:00:00Z"));
+  ends = park(ends, reply("b1", "b", "2026-12-16T10:01:00Z"));
+  ends = park(ends, reply("a2", "a", "2026-12-16T10:02:00Z"));
+  assert.deepEqual(
+    ends.tail.map((item) => item.id),
+    ["a2", "b1"],
+  );
+  // One that parks after a newer reply of its session is stale already.
+  assert.equal(park(ends, reply("a0", "a", "2026-12-16T09:59:00Z")), ends);
+  // Other news, and a reply that names no session, are each kept.
+  ends = park(ends, message("x"));
+  ends = park(ends, message("y"));
+  assert.deepEqual(
+    ends.tail.map((item) => item.id),
+    ["y", "x", "a2", "b1"],
+  );
+});
+
+test("screens that merge their tails keep one reply per session", () => {
+  const item = (event: IslandEvent) => ({ id: event.id, at: event.at, event });
+  const mine = {
+    head: [],
+    tail: [item(reply("a1", "a", "2026-12-16T10:00:00Z"))],
+  };
+  const theirs = {
+    head: [],
+    tail: [item(reply("a2", "a", "2026-12-16T10:02:00Z"))],
+  };
+  assert.deepEqual(
+    mergeEnds(mine, theirs).tail.map((entry) => entry.id),
+    ["a2"],
+  );
+});
+
 test("a request answered anywhere leaves the head", () => {
   const ends = { head: ["a", "b"], tail: [] };
   assert.deepEqual(keepWaiting(ends, ["b"]).head, ["b"]);

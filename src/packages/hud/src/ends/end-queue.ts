@@ -1,6 +1,7 @@
 // What waits at the dock's ends. A card that has had its moment parks: a
 // request in the head, until it is answered; a message in the tail, which
-// lets one go every TAIL_FADE_MS, the oldest first.
+// lets one go every TAIL_FADE_MS, the oldest first, and keeps one reply per
+// session, its newest.
 import type { IslandEvent } from "@agent-hud/protocol";
 import type { EndSide } from "./end-geometry.ts";
 
@@ -35,14 +36,49 @@ export type ParkedCard =
 export const endFor = (card: ParkedCard): EndSide =>
   card.type === "request" ? "head" : "tail";
 
+/** The session a reply ends a turn of, for the tail's one reply per
+ * session; none for other news, or a reply that names no session. */
+const replySession = (event: IslandEvent) =>
+  event.kind === "completion" && event.sessionId
+    ? `${event.source}\0${event.sessionId}`
+    : null;
+
+/** Newest first, a session's reply that a newer one of the same session
+ * follows goes: the newer turn has moved on from it. */
+function oneReplyPerSession(tail: TailItem[]): TailItem[] {
+  const seen = new Set<string>();
+  const kept = tail.filter((item) => {
+    const session = replySession(item.event);
+    if (!session) return true;
+    if (seen.has(session)) return false;
+    seen.add(session);
+    return true;
+  });
+  return kept.length === tail.length ? tail : kept;
+}
+
 export function parkCard(ends: EndQueues, card: ParkedCard): EndQueues {
   if (card.type === "request")
     return ends.head.includes(card.id)
       ? ends
       : { ...ends, head: [...ends.head, card.id] };
   if (ends.tail.some((item) => item.id === card.id)) return ends;
+  const session = replySession(card.event);
+  // A reply that parks after a newer one of its session is already stale.
+  if (
+    session &&
+    ends.tail.some(
+      (item) =>
+        replySession(item.event) === session &&
+        Date.parse(item.at) > Date.parse(card.at),
+    )
+  )
+    return ends;
   const item = { id: card.id, at: card.at, event: card.event };
-  return { ...ends, tail: [item, ...ends.tail].slice(0, TAIL_LIMIT) };
+  return {
+    ...ends,
+    tail: oneReplyPerSession([item, ...ends.tail]).slice(0, TAIL_LIMIT),
+  };
 }
 
 /** The tail's oldest message goes. */
@@ -68,9 +104,11 @@ export function mergeEnds(ends: EndQueues, other: EndQueues): EndQueues {
   const known = new Set(ends.tail.map((item) => item.id));
   const extra = other.tail.filter((item) => !known.has(item.id));
   if (!extra.length && head.length === ends.head.length) return ends;
-  const tail = [...ends.tail, ...extra]
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .slice(0, TAIL_LIMIT);
+  const tail = oneReplyPerSession(
+    [...ends.tail, ...extra].sort(
+      (a, b) => Date.parse(b.at) - Date.parse(a.at),
+    ),
+  ).slice(0, TAIL_LIMIT);
   return { head, tail };
 }
 
