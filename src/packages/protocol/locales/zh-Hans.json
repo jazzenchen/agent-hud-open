@@ -93,6 +93,7 @@
   "Agent HUD · lowest remaining quota: {{value}}": "Agent HUD · 最低剩余额度: {{value}}",
   "Agent HUD's Claude Code plugin is not loaded in this session (run /reload-plugins in it), or the session is closed or paused by the desktop app.": "这个会话没有加载 Agent HUD 的 Claude Code 插件（在会话里执行一次 /reload-plugins），或者会话已关闭或被桌面版暂停。",
   "Agent HUD's DeepSeek Harness plugin is not running in this session (install it in Settings → Messages), or the session is closed.": "此会话未运行 Agent HUD 的 DeepSeek Harness 插件（可在“设置 → 智能体”中安装），或会话已关闭。",
+  "This session has no Agent HUD tools: DeepSeek Harness turned them off or couldn't load them, so it takes messages but can't reply. Agent HUD's Settings → Agents → DeepSeek Harness says why.": "此会话没有 Agent HUD 的工具：DeepSeek Harness 已将其关闭或未能加载，因此可以接收消息，但无法回复。原因见 Agent HUD 的“设置 → 智能体 → DeepSeek Harness”。",
   "Agent HUD's plugin checked in; the message joins the session's queue and goes in once it is idle.": "Agent HUD 插件已报到，消息会排进这个会话的队列，空闲时送达。",
   "Agent HUD's plugin checked in; the session takes it once idle.": "Agent HUD 插件已报到，会话空闲时就会收到。",
   "Agent HUD's plugin sends answers only into Claude Code sessions.": "Agent HUD 的插件只能把回答发进 Claude Code 会话。",

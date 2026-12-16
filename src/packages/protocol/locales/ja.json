@@ -93,6 +93,7 @@
   "Agent HUD · lowest remaining quota: {{value}}": "Agent HUD · 使用上限の最小残り: {{value}}",
   "Agent HUD's Claude Code plugin is not loaded in this session (run /reload-plugins in it), or the session is closed or paused by the desktop app.": "このセッションでは Agent HUD の Claude Code プラグインが読み込まれていない（セッション内で /reload-plugins を実行してください）か、セッションが閉じているか、デスクトップアプリによって一時停止されています。",
   "Agent HUD's DeepSeek Harness plugin is not running in this session (install it in Settings → Messages), or the session is closed.": "このセッションでは Agent HUD の DeepSeek Harness プラグインが実行されていない（設定 → エージェントでインストールしてください）か、セッションが閉じています。",
+  "This session has no Agent HUD tools: DeepSeek Harness turned them off or couldn't load them, so it takes messages but can't reply. Agent HUD's Settings → Agents → DeepSeek Harness says why.": "このセッションには Agent HUD のツールがありません。DeepSeek Harness がツールをオフにしたか読み込めなかったため、メッセージは受け取れますが、返信できません。理由は Agent HUD の 設定 → エージェント → DeepSeek Harness で確認できます。",
   "Agent HUD's plugin checked in; the message joins the session's queue and goes in once it is idle.": "Agent HUD のプラグインが応答しました。メッセージはセッションのキューに入り、アイドルになると届きます。",
   "Agent HUD's plugin checked in; the session takes it once idle.": "Agent HUD のプラグインが応答しました。セッションがアイドルになると受け取ります。",
   "Agent HUD's plugin sends answers only into Claude Code sessions.": "Agent HUD のプラグインは Claude Code のセッションにのみ回答を送信します。",

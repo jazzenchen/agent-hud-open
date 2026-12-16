@@ -14,6 +14,11 @@ pub fn claude_not_loaded(language: Language) -> String {
 pub fn deepseek_ready(language: Language) -> String {
     tr_in(language, "Agent HUD's plugin checked in; the message joins the session's queue and goes in once it is idle.")
 }
+/// A Harness session whose host has Agent HUD's tools turned off, or could
+/// not load them: words go in, but it has no tool to answer with.
+pub fn deepseek_no_tools(language: Language) -> String {
+    tr_in(language, "This session has no Agent HUD tools: DeepSeek Harness turned them off or couldn't load them, so it takes messages but can't reply. Agent HUD's Settings → Agents → DeepSeek Harness says why.")
+}
 pub fn deepseek_not_loaded(language: Language) -> String {
     tr_in(language, "Agent HUD's DeepSeek Harness plugin is not running in this session (install it in Settings → Messages), or the session is closed.")
 }

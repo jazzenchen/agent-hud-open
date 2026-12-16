@@ -93,6 +93,7 @@
   "Agent HUD · lowest remaining quota: {{value}}": "Agent HUD · 最低剩餘額度：{{value}}",
   "Agent HUD's Claude Code plugin is not loaded in this session (run /reload-plugins in it), or the session is closed or paused by the desktop app.": "這個工作階段沒有載入 Agent HUD 的 Claude Code 外掛（在工作階段裡執行一次 /reload-plugins），或者工作階段已關閉或被桌面版暫停。",
   "Agent HUD's DeepSeek Harness plugin is not running in this session (install it in Settings → Messages), or the session is closed.": "此工作階段未執行 Agent HUD 的 DeepSeek Harness 外掛（可在「設定 → Agent」中安裝），或工作階段已關閉。",
+  "This session has no Agent HUD tools: DeepSeek Harness turned them off or couldn't load them, so it takes messages but can't reply. Agent HUD's Settings → Agents → DeepSeek Harness says why.": "此工作階段沒有 Agent HUD 的工具：DeepSeek Harness 已將其關閉或未能載入，因此可以接收訊息，但無法回覆。原因見 Agent HUD 的「設定 → Agent → DeepSeek Harness」。",
   "Agent HUD's plugin checked in; the message joins the session's queue and goes in once it is idle.": "Agent HUD 外掛已回報，訊息會排進這個工作階段的佇列，空閒時送達。",
   "Agent HUD's plugin checked in; the session takes it once idle.": "Agent HUD 外掛已回報，工作階段空閒時就會收到。",
   "Agent HUD's plugin sends answers only into Claude Code sessions.": "Agent HUD 的外掛只能把回答發進 Claude Code 工作階段。",
