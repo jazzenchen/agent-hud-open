@@ -3,14 +3,7 @@
 use std::{fs, path::Path};
 
 pub(super) fn annotation(path: &Path) -> (Option<String>, bool) {
-    let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-        return (None, false);
-    };
-    let Some(file) = path
-        .parent()
-        .and_then(Path::parent)
-        .map(|root| root.join("annotations").join(format!("{stem}.pbtxt")))
-    else {
+    let Some(file) = agent_hud_agents::antigravity::viewed::annotation(path) else {
         return (None, false);
     };
     let Ok(meta) = fs::metadata(&file) else {
