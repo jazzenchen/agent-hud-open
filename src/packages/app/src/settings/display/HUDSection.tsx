@@ -4,7 +4,11 @@
  * logos say of each agent's usage. */
 import { modePatch } from "../../lib/mode-patch";
 import type { Snapshot } from "@agent-hud/protocol";
-import { restsInNotch, type HUDConfig } from "@agent-hud/hud/model";
+import {
+  restsInNotch,
+  writesNumbers,
+  type HUDConfig,
+} from "@agent-hud/hud/model";
 import { Row, Section } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
@@ -25,6 +29,8 @@ function usageSubtitle(
       return t("One bar per window beside the logo, the first on top.");
     case "numbers":
       return t("The most used window's percentage beside the logo.");
+    case "logos":
+      return t("The logo alone, with no usage shown.");
   }
 }
 
@@ -160,25 +166,30 @@ export function UsageSection({
   if (!isAll && config.mode !== "simple") return null;
   return (
     <Section title={t("Usage")}>
+      {/* Five choices are wider than a row keeps for its control, in two
+          columns or a longer language: they go under the title. */}
       <Row
         title={t("Usage style")}
         subtitle={usageSubtitle(config.simpleStyle, t)}
-      >
-        <Segments
-          label={t("Usage style")}
-          value={config.simpleStyle}
-          options={[
-            ["rings", t("Rings")],
-            ["segments", t("Segments")],
-            ["bars", t("Bars")],
-            ["numbers", t("Numbers")],
-          ]}
-          change={(value) =>
-            update({ simpleStyle: value as HUDConfig["simpleStyle"] })
-          }
-        />
-      </Row>
+        below={
+          <Segments
+            label={t("Usage style")}
+            value={config.simpleStyle}
+            options={[
+              ["rings", t("Rings")],
+              ["segments", t("Segments")],
+              ["bars", t("Bars")],
+              ["numbers", t("Numbers")],
+              ["logos", t("Logos only")],
+            ]}
+            change={(value) =>
+              update({ simpleStyle: value as HUDConfig["simpleStyle"] })
+            }
+          />
+        }
+      />
       {config.simpleStyle !== "numbers" &&
+        config.simpleStyle !== "logos" &&
         slider(
           "ringWidth",
           config.simpleStyle === "bars"
@@ -191,12 +202,13 @@ export function UsageSection({
             `${(config.simpleStyle === "bars" ? value + 0.5 : value).toFixed(1)} pt`,
         )}
       {config.simpleStyle !== "numbers" &&
+        config.simpleStyle !== "logos" &&
         toggle(
           "showsNumbers",
           t("Show numbers"),
           t("The most used window's percentage beside each logo."),
         )}
-      {(config.simpleStyle === "numbers" || config.showsNumbers) && (
+      {writesNumbers(config) && (
         <>
           {toggle("greyNumbers", t("Grey numbers"))}
           {config.greyNumbers &&

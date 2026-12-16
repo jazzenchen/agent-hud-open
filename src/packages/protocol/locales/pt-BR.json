@@ -2035,5 +2035,7 @@
   "Background image": "Imagem de fundo",
   "This screen has its own HUD settings": "Esta tela tem ajustes próprios do HUD",
   "Transparency": "Transparência",
-  "Corner radius": "Raio dos cantos"
+  "Corner radius": "Raio dos cantos",
+  "Logos only": "Só logos",
+  "The logo alone, with no usage shown.": "Só o logo, sem mostrar o uso."
 }

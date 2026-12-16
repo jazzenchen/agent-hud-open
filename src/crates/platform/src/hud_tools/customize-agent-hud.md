@@ -68,6 +68,7 @@ Agent HUD adds its tools to this client as an MCP server named `agent-hud`. This
 | 分段环, 组合圆, split ring | `segments`, in the same two places |
 | 进度条, bars | a block's `widget` `bar`, or `hud.simpleStyle` `bars` |
 | 数字, numbers | a block's `widget` `number`, or `hud.simpleStyle` `numbers` |
+| 只显示 logo, logos only, 不显示进度条 | `hud.simpleStyle` `logos`: the resting HUD's logos with no usage at all |
 | 用量画法 (Settings, Simple mode) | `hud.simpleStyle` |
 | 刘海 / 简约 | `hud.mode` `notch` / `simple` |
 | 悬停面板, the panel, 展开后 | the `panel` tree |
@@ -115,7 +116,7 @@ The same style name can mean the resting HUD or the panel. When the person talks
   - `edge` (`top`, `right`, `bottom`, `left`) and `position` (0–1): `simple` mode only.
 - **Every display or `"all"`:**
   - `mergeBubbles` (`notch` only): true or false.
-  - `simple` style fields: `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` (`rings`, `segments`, `bars`, `numbers`) and `showNumbers`.
+  - `simple` style fields: `separateAgents`, `simpleSize` (12–60), `simpleGap` (0.1–0.6), `ringWidth` (1–4), `simpleStyle` (`rings`, `segments`, `bars`, `numbers` or `logos`; `catalog.simpleStyles` says what each draws) and `showNumbers`. `logos` draws the logos alone, so `showNumbers` and `ringWidth` do not apply to it.
   - `surface`: the resting HUD's look, `appearance`, `backgroundColor`, `glass`, `transparency` and `cornerRadius` as for the panel (no image). It is the Floating dock's, and a notch's once dragged out of the camera notch; at the notch the notch stays black. `null` on a field or `surface: null` follows `"all"` again.
 - **`reset: true`:** restores the default look. Send it alone, with no other style field.
 - **`glow`:** round the notch in `notch`. In `simple`, only round the bar a Simple HUD leaves when it auto-hides (the person turns that on in Settings): there it is always the soft glow, so `style` and the `grid*` fields do not apply.

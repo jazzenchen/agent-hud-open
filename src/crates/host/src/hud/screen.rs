@@ -77,10 +77,15 @@ impl<'a> Screen<'a> {
         ])
     }
 
-    /// Whether a Simple HUD on this screen writes a number beside each logo
-    /// (geometry.ts `stripMetrics`).
+    /// Whether a Simple HUD on this screen writes a number beside each logo:
+    /// always as numbers, never as logos alone, else as Show numbers says
+    /// (model.ts `writesNumbers`).
     pub(super) fn shows_numbers(&self) -> bool {
-        self.simple_style() == "numbers" || self.flag("showsNumbers")
+        match self.simple_style() {
+            "numbers" => true,
+            "logos" => false,
+            _ => self.flag("showsNumbers"),
+        }
     }
 
     /// Whether this screen's numbers follow the shortest live window: only

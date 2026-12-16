@@ -1993,5 +1993,7 @@
   "Background image": "背景イメージ",
   "This screen has its own HUD settings": "この画面には独自の HUD 設定があります",
   "Transparency": "透明度",
-  "Corner radius": "角の丸み"
+  "Corner radius": "角の丸み",
+  "Logos only": "ロゴのみ",
+  "The logo alone, with no usage shown.": "ロゴだけを表示し、使用量は表示しません。"
 }

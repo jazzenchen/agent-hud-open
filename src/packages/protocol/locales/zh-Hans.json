@@ -1993,5 +1993,7 @@
   "Background image": "背景图片",
   "This screen has its own HUD settings": "此屏幕已单独设置 HUD",
   "Transparency": "透明度",
-  "Corner radius": "圆角"
+  "Corner radius": "圆角",
+  "Logos only": "只显示 logo",
+  "The logo alone, with no usage shown.": "仅显示标志，不显示用量。"
 }

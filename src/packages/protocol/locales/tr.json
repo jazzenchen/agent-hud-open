@@ -2035,5 +2035,7 @@
   "Background image": "Arka plan görseli",
   "This screen has its own HUD settings": "Bu ekranın kendi HUD ayarları var",
   "Transparency": "Saydamlık",
-  "Corner radius": "Köşe yarıçapı"
+  "Corner radius": "Köşe yarıçapı",
+  "Logos only": "Yalnızca logolar",
+  "The logo alone, with no usage shown.": "Yalnızca logo, kullanım gösterilmez."
 }
