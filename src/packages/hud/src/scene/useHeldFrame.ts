@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type { HUDRect } from "../geometry";
 import type { HUDNativePointer } from "./useHUDInteraction";
 
@@ -14,33 +20,42 @@ function rectContains(rect: HUDRect, point: { x: number; y: number }) {
 /** When the card shrinks away from under the pointer, the space it covered
  * stays the HUD's (`heldFrame`, the hover floor's box) until the pointer
  * reaches the card or the strip, so the panel does not close under it.
+ * A moment off the HUD while the panel is still open (a stray pointer
+ * reading) leaves the floor where it was; it goes `releaseMs` after the
+ * pointer left, as the panel itself does (Open #291).
  * `trackPointer` follows the pointer across the scene outside a native host. */
 export function useHeldFrame({
   cardVisible,
+  open,
   pointerInside,
   dragging,
   frame,
   strip,
   nativePointer,
   scene,
+  releaseMs,
 }: {
   cardVisible: boolean;
+  /** The panel is open or closing. */
+  open: boolean;
   pointerInside: boolean;
   dragging: boolean;
   frame: HUDRect;
   strip: HUDRect;
   nativePointer?: HUDNativePointer;
   scene: RefObject<HTMLElement | null>;
+  releaseMs: number;
 }) {
   const [heldFrame, setHeldFrame] = useState<HUDRect | null>(null);
   const lastFrameRef = useRef<HUDRect | null>(null);
   const lastPointerPointRef = useRef<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
-    if (!cardVisible || !pointerInside || dragging) {
+    if (!cardVisible || !open || dragging) {
       lastFrameRef.current = cardVisible ? frame : null;
       setHeldFrame((current) => (current ? null : current));
       return;
     }
+    if (!pointerInside) return;
     const prev = heldFrame ?? lastFrameRef.current;
     lastFrameRef.current = frame;
     if (!prev) return;
@@ -75,6 +90,7 @@ export function useHeldFrame({
     }
   }, [
     cardVisible,
+    open,
     pointerInside,
     dragging,
     frame.x,
@@ -89,6 +105,11 @@ export function useHeldFrame({
     nativePointer?.point?.y,
     heldFrame,
   ]);
+  useEffect(() => {
+    if (pointerInside || !heldFrame) return;
+    const timer = setTimeout(() => setHeldFrame(null), Math.max(0, releaseMs));
+    return () => clearTimeout(timer);
+  }, [pointerInside, heldFrame, releaseMs]);
   const trackPointer = (event: { clientX: number; clientY: number }) => {
     if (nativePointer) return;
     const bounds = scene.current?.getBoundingClientRect();

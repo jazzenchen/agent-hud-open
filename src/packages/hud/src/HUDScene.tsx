@@ -338,12 +338,14 @@ export function HUDScene({
   });
   const { heldFrame, trackPointer } = useHeldFrame({
     cardVisible,
+    open,
     pointerInside,
     dragging,
     frame,
     strip,
     nativePointer,
     scene,
+    releaseMs: config.collapseDelayMs,
   });
 
   const {
@@ -462,7 +464,7 @@ export function HUDScene({
             showing={!cardVisible && !dragVisual}
           />
           <HoverFloor
-            frame={cardVisible && pointerInside && !dragging ? heldFrame : null}
+            frame={cardVisible && open && !dragging ? heldFrame : null}
             native={Boolean(nativePointer)}
             entered={entered}
             domExited={domExited}

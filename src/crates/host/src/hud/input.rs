@@ -191,12 +191,14 @@ fn pointer_in_viewport(
     Ok(Point { x, y })
 }
 
+/// A region's edges are its own, all four, as the HUD counts them when it
+/// decides whether the pointer is still on a card that shrank (Open #291).
 fn region_contains(regions: &[InteractiveRegion], point: Point) -> bool {
     regions.iter().any(|region| {
         point.x >= region.x
             && point.y >= region.y
-            && point.x < region.x + region.width
-            && point.y < region.y + region.height
+            && point.x <= region.x + region.width
+            && point.y <= region.y + region.height
     })
 }
 
@@ -267,6 +269,21 @@ pub(super) fn pointer_poll_interval(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_regions_far_edges_are_inside_it() {
+        let regions = [InteractiveRegion {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 50.0,
+        }];
+        let at = |x, y| region_contains(&regions, Point { x, y });
+        assert!(at(10.0, 20.0));
+        assert!(at(110.0, 70.0));
+        assert!(!at(110.5, 70.0));
+        assert!(!at(60.0, 70.5));
+    }
 
     #[test]
     fn near_field_band_outside_regions_steps_polling_up_to_60hz() {
