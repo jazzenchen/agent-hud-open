@@ -25,6 +25,12 @@ pub struct ClaudeDesktopIndex {
     /// The next-step box the app drew itself under a session's answer, by
     /// the Claude Code session id: its words are kept nowhere else.
     pub answer_boxes: HashMap<String, ClaudeAnswerBox>,
+    /// When the person last brought each session's tab to the front, in
+    /// milliseconds (`lastFocusedAt`), by the Claude Code session id. A
+    /// session open in two tabs has no one time. No part of what `refresh`
+    /// says changed: it changes as the person moves between tabs, and no
+    /// list depends on it.
+    pub focused: HashMap<String, i64>,
     /// Each metadata file as last read, so a pass re-reads only the files that
     /// changed (agent-hud-native-open ClaudeDesktopSessions keeps the same
     /// cache): the tab it records, None for a file that is no such record.
@@ -64,6 +70,8 @@ struct DesktopTab {
     goes_along: bool,
     /// The next-step box the app drew under its latest answer.
     answer_box: Option<ClaudeAnswerBox>,
+    /// When the person last brought it to the front.
+    focused_at: Option<i64>,
 }
 
 impl ClaudeDesktopIndex {
@@ -221,6 +229,15 @@ impl ClaudeDesktopIndex {
             .filter(|tab| !tab.archived && !ambiguous.contains(&tab.cli_id))
             .filter_map(|tab| Some((tab.cli_id.clone(), tab.answer_box.clone()?)))
             .collect();
+        let mut focused: HashMap<String, i64> = HashMap::new();
+        let tabs = self.files.values().filter_map(|file| file.says.as_ref());
+        for tab in tabs.filter(|tab| !tab.archived && !ambiguous.contains(&tab.cli_id)) {
+            if let Some(at) = tab.focused_at {
+                let latest = focused.entry(tab.cli_id.clone()).or_insert(at);
+                *latest = (*latest).max(at);
+            }
+        }
+        self.focused = focused;
         for id in &ambiguous {
             if project_workers.contains_key(id) {
                 ambiguous_project_workers.insert(id.clone());
@@ -276,7 +293,8 @@ fn desktop_metadata_files(root: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The tab a metadata file records: only its ids, archive flag and box are read.
+/// The tab a metadata file records: only its ids, archive flag, box and
+/// focus time are read.
 fn desktop_tab(path: &Path, kind: &'static str, bytes: &[u8]) -> Option<DesktopTab> {
     let stem = path.file_stem()?.to_str()?.to_owned();
     let value = serde_json::from_slice::<Value>(bytes).ok()?;
@@ -328,6 +346,9 @@ fn desktop_tab(path: &Path, kind: &'static str, bytes: &[u8]) -> Option<DesktopT
             && value["isStarred"] != true,
         answer_box: (kind == "claude-desktop")
             .then(|| ClaudeAnswerBox::read(&value["answerBox"]))
+            .flatten(),
+        focused_at: (kind == "claude-desktop")
+            .then(|| value["lastFocusedAt"].as_i64())
             .flatten(),
     })
 }
