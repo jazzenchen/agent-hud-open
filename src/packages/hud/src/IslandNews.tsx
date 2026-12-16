@@ -82,6 +82,13 @@ export function reconcileIslandCards(
   return next.filter((card) => card.type === "request" || ++news <= 32);
 }
 
+/** News of a quota: a window running low or reset, or resets added to an
+ * account. */
+export const isQuotaNews = (event: IslandEvent) =>
+  event.kind === "quota-exhaustion" ||
+  event.kind === "quota-reset" ||
+  event.kind === "reset-credits";
+
 export function dismissIslandCard(previous: IslandCard[]): IslandCard[] {
   return promoteOldestWaiting(previous.slice(1));
 }
@@ -101,6 +108,8 @@ export function useIslandNews(
     onPark?: (card: ParkedCard, source: string) => void;
     /** How often the tail lets its oldest message go; 0, never. */
     fadeMs?: number;
+    /** This screen leaves quota news out: no card, and not in its tail. */
+    hidesQuotaAlerts?: boolean;
   },
 ) {
   const services = usePanelServices(),
@@ -112,6 +121,7 @@ export function useIslandNews(
     hovered: ends?.hovered ?? null,
     link: services?.ends,
     fadeMs: ends?.fadeMs,
+    leavesOut: ends?.hidesQuotaAlerts ? isQuotaNews : undefined,
   });
   const latestRequests = useRef(requests);
   latestRequests.current = requests;
@@ -156,6 +166,7 @@ export function useIslandNews(
           (event) =>
             event.islandAlert !== false &&
             shown.includes(vendorKey(event.source)) &&
+            !(ends?.hidesQuotaAlerts && isQuotaNews(event)) &&
             (event.kind !== "completion" ||
               remindsOf(event.source, event.sessionId)),
         );

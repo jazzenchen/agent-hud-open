@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Approval } from "@agent-hud/protocol";
+import type { Approval, IslandEvent } from "@agent-hud/protocol";
 import type { EndSide } from "./end-geometry";
 import {
   dropMessages,
@@ -25,6 +25,7 @@ export function useParkedEnds({
   hovered,
   link,
   fadeMs,
+  leavesOut,
 }: {
   requests: Approval[];
   /** The end whose panel is open. */
@@ -32,6 +33,9 @@ export function useParkedEnds({
   link?: EndsLink;
   /** How often the tail lets its oldest message go; 0, never. */
   fadeMs?: number;
+  /** Messages this screen does not show, though it holds them for the
+   * screens that do. */
+  leavesOut?: (event: IslandEvent) => boolean;
 }) {
   const [parked, setParked] = useState(emptyEnds);
   const [picked, setPicked] = useState<string | null>(null);
@@ -40,13 +44,16 @@ export function useParkedEnds({
     () => setParked((ends) => keepWaiting(ends, waitingIds)),
     [waitingIds.join("\0")],
   );
+  const tail = leavesOut
+    ? parked.tail.filter((item) => !leavesOut(item.event))
+    : parked.tail;
   const head = parked.head
     .map((id) => requests.find((request) => request.id === id))
     .filter((request): request is Approval => Boolean(request));
   const view: EndSide | null =
     hovered === "head" && head.length
       ? "head"
-      : hovered === "tail" && parked.tail.length
+      : hovered === "tail" && tail.length
         ? "tail"
         : null;
   useEffect(() => setPicked(null), [view]);
@@ -71,7 +78,7 @@ export function useParkedEnds({
       : undefined;
   const message =
     view === "tail"
-      ? (parked.tail.find((item) => item.id === picked) ?? parked.tail[0])
+      ? (tail.find((item) => item.id === picked) ?? tail[0])
       : undefined;
   const park = useCallback(
     (card: ParkedCard) => {
@@ -88,7 +95,7 @@ export function useParkedEnds({
     [share],
   );
   const drop = useCallback((id: string) => dropAll([id]), [dropAll]);
-  const clear = () => dropAll(parked.tail.map((item) => item.id));
+  const clear = () => dropAll(tail.map((item) => item.id));
   /** This screen shows these cards and will park them. */
   const claim = useCallback(
     (ids: string[]) => {
@@ -99,7 +106,7 @@ export function useParkedEnds({
   return {
     view,
     head,
-    tail: parked.tail,
+    tail,
     request,
     message,
     fade,

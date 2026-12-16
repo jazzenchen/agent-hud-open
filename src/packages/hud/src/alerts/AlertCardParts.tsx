@@ -1,8 +1,10 @@
 // The pieces the quota, reset and sign-in cards share.
-import { ArrowUpRight } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, X } from "lucide-react";
 import type { IslandEvent } from "@agent-hud/protocol";
 import { ReminderMark } from "./ReminderMark";
 import { alertInk, onAlertFill } from "../tokens";
+import { useGround } from "../ground";
 import { cardColumn } from "../card-column";
 import { MiddleTruncated } from "../panel/MiddleTruncated";
 import { useT } from "@agent-hud/ui/format-context";
@@ -48,6 +50,7 @@ export function Heading({
   accentText,
   light,
   botLogos,
+  dismiss,
 }: {
   event: IslandEvent;
   name: string;
@@ -57,7 +60,10 @@ export function Heading({
   accentText: string;
   light: boolean;
   botLogos: boolean;
+  /** Lets the card go on its own, from its corner. */
+  dismiss?: () => void;
 }) {
+  const t = useT();
   const ink = (alpha: number) => alertInk(alpha, { light });
   return (
     <header style={{ display: "flex", alignItems: "center", gap: 9 }}>
@@ -93,7 +99,53 @@ export function Heading({
       >
         {news}
       </span>
+      {dismiss && (
+        <DismissButton
+          label={t("Dismiss alert")}
+          onClick={dismiss}
+          light={light}
+        />
+      )}
     </header>
+  );
+}
+
+/** The × in a card's corner that lets the card go. */
+export function DismissButton({
+  label,
+  onClick,
+  light,
+}: {
+  label: string;
+  onClick: () => void;
+  light: boolean;
+}) {
+  const [hover, setHover] = useState(false);
+  const ground = useGround(light);
+  const ink = (alpha: number) => alertInk(alpha, ground);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      style={{
+        width: 24,
+        height: 24,
+        flex: "0 0 24px",
+        display: "grid",
+        placeItems: "center",
+        border: 0,
+        borderRadius: 6,
+        background: hover ? ink(0.08) : "transparent",
+        color: ink(hover ? 0.92 : 0.65),
+        cursor: "pointer",
+      }}
+    >
+      <X size={10} strokeWidth={2.4} />
+    </button>
   );
 }
 

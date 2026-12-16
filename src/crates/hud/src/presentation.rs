@@ -56,6 +56,7 @@ const PRESENCE: &[&str] = &[
     "hidden",
     "hidesInFullScreen",
     "hidesMessages",
+    "hidesQuotaAlerts",
     "hidesRequests",
     "hidesFlights",
     "autoHide",

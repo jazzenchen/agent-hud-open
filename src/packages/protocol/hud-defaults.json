@@ -9,6 +9,7 @@
   "monitorIndex": 0,
   "hidden": false,
   "hidesMessages": false,
+  "hidesQuotaAlerts": false,
   "hidesRequests": false,
   "hidesFlights": false,
   "hidesInFullScreen": false,

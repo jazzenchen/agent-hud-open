@@ -100,8 +100,19 @@ export function DisplayPane({
                   checked={!config.hidesMessages}
                   change={(value) => update({ hidesMessages: !value })}
                 />
-                {!config.hidesMessages &&
-                  fadeSlide("messageFadeSeconds", t("Messages fade every"))}
+                {!config.hidesMessages && (
+                  <>
+                    {fadeSlide("messageFadeSeconds", t("Messages fade every"))}
+                    <ToggleRow
+                      title={t("Quota alerts")}
+                      subtitle={t(
+                        "Cards when a quota runs low or resets, or an account gets resets.",
+                      )}
+                      checked={!config.hidesQuotaAlerts}
+                      change={(value) => update({ hidesQuotaAlerts: !value })}
+                    />
+                  </>
+                )}
                 <ToggleRow
                   title={t("Requests")}
                   subtitle={t(

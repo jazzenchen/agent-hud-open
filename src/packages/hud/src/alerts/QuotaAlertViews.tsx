@@ -55,6 +55,7 @@ export function ResetCreditAlertView({
         accentText={alertText("calm", ground)}
         light={light}
         botLogos={botLogos}
+        dismiss={dismiss}
       />
       <div style={{ fontSize: 12, color: ink(0.58) }}>{copy.title}</div>
       <div
@@ -178,6 +179,7 @@ export function QuotaAlertView({
         accentText={accentText}
         light={light}
         botLogos={botLogos}
+        dismiss={dismiss}
       />
       <div style={{ fontSize: 12, color: ink(0.58) }}>{copy.title}</div>
       <div

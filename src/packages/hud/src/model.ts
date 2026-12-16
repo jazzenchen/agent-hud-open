@@ -68,6 +68,9 @@ export interface HUDConfig {
   hidden: boolean;
   /** This screen's HUD shows no message cards and keeps no tail. */
   hidesMessages: boolean;
+  /** Of the messages, this screen's HUD leaves out quota news: a window
+   * running low or reset, and resets added to an account. */
+  hidesQuotaAlerts: boolean;
   /** This screen's HUD shows no request cards and keeps no head. */
   hidesRequests: boolean;
   /** This screen's HUD plays no flights of messages between agents. */

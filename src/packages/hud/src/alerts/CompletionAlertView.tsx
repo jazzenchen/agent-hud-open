@@ -5,7 +5,6 @@ import {
   MessageSquareText,
   RotateCcw,
   TriangleAlert,
-  X,
 } from "lucide-react";
 import type { IslandEvent, Session, Snapshot } from "@agent-hud/protocol";
 import { usePanelServices } from "../PanelContext";
@@ -17,6 +16,7 @@ import {
   newsTitle,
 } from "../IslandNews";
 import { ReminderMark } from "./ReminderMark";
+import { DismissButton } from "./AlertCardParts";
 import { dateFormat } from "@agent-hud/ui/format";
 import { alertFill, alertInk, alertText, onAlertFill } from "../tokens";
 import { useGround } from "../ground";
@@ -43,8 +43,7 @@ export function CompletionAlertView({
 }) {
   const t = useT();
   const services = usePanelServices(),
-    [failed, setFailed] = useState(false),
-    [closeHover, setCloseHover] = useState(false);
+    [failed, setFailed] = useState(false);
   const session = snapshot.sessions.find((s) => s.id === event.sessionId);
   const hasSession = Boolean(
     session?.navigationTarget || event.navigationTarget,
@@ -144,27 +143,11 @@ export function CompletionAlertView({
         <span style={{ color: headText, fontSize: 12, fontWeight: 500 }}>
           {completionLabel(event, t)}
         </span>
-        <button
-          type="button"
-          aria-label={t("Dismiss reply")}
-          title={t("Dismiss reply")}
+        <DismissButton
+          label={t("Dismiss reply")}
           onClick={dismiss}
-          onPointerEnter={() => setCloseHover(true)}
-          onPointerLeave={() => setCloseHover(false)}
-          style={{
-            width: 24,
-            height: 24,
-            display: "grid",
-            placeItems: "center",
-            border: 0,
-            borderRadius: 6,
-            background: closeHover ? ink(0.08) : "transparent",
-            color: ink(closeHover ? 0.92 : 0.65),
-            cursor: "pointer",
-          }}
-        >
-          <X size={10} strokeWidth={2.4} />
-        </button>
+          light={light}
+        />
       </header>
       <div style={cardColumn(8)}>
         <strong

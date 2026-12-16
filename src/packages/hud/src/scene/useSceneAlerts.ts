@@ -65,6 +65,7 @@ export function useSceneAlerts({
           : null,
       onPark: ends.onPark,
       fadeMs: config.messageFadeSeconds * 1000,
+      hidesQuotaAlerts: config.hidesQuotaAlerts,
     },
   );
   const event = news.event;
