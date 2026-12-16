@@ -604,16 +604,19 @@ fn running_hosts_are_listed_with_the_desktop_apps_first() {
                 process: 300,
                 desktop: true,
                 version: 2,
+                hud_tools: None,
             },
             Host {
                 process: 100,
                 desktop: false,
                 version: 2,
+                hud_tools: None,
             },
             Host {
                 process: 200,
                 desktop: false,
                 version: 2,
+                hud_tools: None,
             },
         ]
     );
@@ -623,6 +626,68 @@ fn running_hosts_are_listed_with_the_desktop_apps_first() {
     assert!(channel
         .hosts(now + crate::claude_plugin::CHECK_IN_LIFETIME + Duration::from_secs(1))
         .is_empty());
+}
+
+#[test]
+fn a_session_without_agent_huds_tools_is_told_from_its_hosts_record() {
+    let temp = tempfile::tempdir().unwrap();
+    let channel = DeepSeekChannel::new(temp.path().join("channel"));
+    let now = SystemTime::now();
+    let host = |process: u32, tools: Value| {
+        let file = channel.directory().join(format!("hosts/{process}.json"));
+        crate::os::private_directory(file.parent().unwrap()).unwrap();
+        let record = json!({"at": 1, "desktop": false, "channelVersion": 8, "hudTools": tools});
+        fs::write(file, record.to_string()).unwrap();
+    };
+    let session = |id: &str, process: u32, tools: Option<bool>| {
+        let file = channel.directory().join(format!("sessions/{id}.json"));
+        crate::os::private_directory(file.parent().unwrap()).unwrap();
+        let mut record = json!({"at": 1, "host": process, "channelVersion": 8});
+        if let Some(tools) = tools {
+            record["hudTools"] = json!(tools);
+        }
+        fs::write(file, record.to_string()).unwrap();
+    };
+    let stale = json!({"state":"off","profile":"desktop","harness":"0.3.0-rc.2",
+        "client":{"version":"0.2.2-rc.5","own":true,"peers":["0.2.2-rc.5"]}});
+    host(10, stale.clone());
+    host(20, json!({"state":"ready"}));
+    host(30, json!({"state":"sleeping"}));
+    session("session-a", 10, Some(false));
+    session("session-b", 20, Some(false));
+    session("session-c", 10, None);
+    session("session-d", 10, Some(true));
+    session("session-e", 30, Some(false));
+    // The host's record is read with its check-in.
+    let hosts = channel.hosts(now);
+    let first = hosts.iter().find(|it| it.process == 10).unwrap();
+    let tools = first.hud_tools.as_ref().unwrap();
+    assert_eq!(tools.state, super::ToolsState::Off);
+    assert_eq!(tools.stale_client().unwrap().client, "0.2.2-rc.5");
+    assert_eq!(
+        hosts.iter().find(|it| it.process == 30).unwrap().hud_tools,
+        None
+    );
+    assert_eq!(channel.hud_tools("session-a"), Some(false));
+    assert_eq!(channel.hud_tools("session-c"), None);
+    assert_eq!(channel.hud_tools("../a"), None);
+    // Only a session that says it has none, of a host whose entry is cut.
+    assert_eq!(
+        channel.without_tools("session-a", now).as_ref(),
+        Some(tools)
+    );
+    for other in [
+        "session-b",
+        "session-c",
+        "session-d",
+        "session-e",
+        "session-x",
+    ] {
+        assert_eq!(channel.without_tools(other, now), None, "{other}");
+    }
+    // A host gone quiet tells nothing.
+    let later = now + crate::claude_plugin::CHECK_IN_LIFETIME + Duration::from_secs(1);
+    assert_eq!(channel.without_tools("session-a", later), None);
 }
 
 #[test]

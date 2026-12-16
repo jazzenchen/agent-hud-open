@@ -39,10 +39,12 @@ pub mod asks;
 mod channel;
 mod queue;
 mod starts;
+mod tools;
 
 pub(crate) use archives::{Archived, ARCHIVE_LIFETIME};
 pub use channel::DeepSeekChannel;
 pub use starts::{Host, Started, START_LIFETIME};
+pub use tools::{HudTools, StaleClient, ToolsClient, ToolsState};
 
 /// The plugin module Harness loads.
 pub const SCRIPT: &str = concat!(

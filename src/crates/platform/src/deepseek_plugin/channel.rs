@@ -1,6 +1,6 @@
 //! The folder the plugin and the app share: check-ins and words for a
 //! session, the notes that name a call's session, and the module itself.
-use super::{file_name, CALL_LIFETIME, SCRIPT};
+use super::{file_name, HudTools, CALL_LIFETIME, SCRIPT};
 use crate::claude_plugin::{file_age, valid_name, ClaudeChannel, Refusal};
 use serde_json::Value;
 use std::{
@@ -121,32 +121,52 @@ impl DeepSeekChannel {
         if now.duration_since(at).unwrap_or_default() >= crate::claude_plugin::CHECK_IN_LIFETIME {
             return None;
         }
-        let data = fs::read(
-            self.directory
-                .join("sessions")
-                .join(format!("{session}.json")),
-        )
-        .ok()?;
-        let value: Value = serde_json::from_slice(&data).ok()?;
-        u32::try_from(value["host"].as_u64()?).ok()
+        u32::try_from(self.session_check_in(session)?["host"].as_u64()?).ok()
+    }
+
+    /// What `session` last wrote at its check-in.
+    fn session_check_in(&self, session: &str) -> Option<Value> {
+        if !valid_name(session) {
+            return None;
+        }
+        let file = self
+            .directory
+            .join("sessions")
+            .join(format!("{session}.json"));
+        serde_json::from_slice(&fs::read(file).ok()?).ok()
     }
 
     /// The channel version of the plugin `session` last checked in from:
     /// 2 and later choose a model for a message or a new session; 3 and
-    /// later take a steer.
+    /// later take a steer; 8 and later say whether Agent HUD's MCP tools
+    /// are there (`hud_tools`).
     pub fn channel_version(&self, session: &str) -> u64 {
-        if !valid_name(session) {
-            return 0;
+        self.session_check_in(session)
+            .and_then(|value| value["channelVersion"].as_u64())
+            .unwrap_or(0)
+    }
+
+    /// Whether `session` sees one of Agent HUD's MCP tools, as its last
+    /// check-in says; None when it does not say.
+    pub fn hud_tools(&self, session: &str) -> Option<bool> {
+        self.session_check_in(session)?["hudTools"].as_bool()
+    }
+
+    /// How Agent HUD's MCP tools stand in the host that has `session` open,
+    /// when the session has none of them because that host's entry is
+    /// turned off, failed or never connected (`HudTools::cut`): the session
+    /// takes messages but cannot reply. None when it has them, or nothing
+    /// says.
+    pub fn without_tools(&self, session: &str, now: SystemTime) -> Option<HudTools> {
+        if self.hud_tools(session) != Some(false) {
+            return None;
         }
-        fs::read(
-            self.directory
-                .join("sessions")
-                .join(format!("{session}.json")),
-        )
-        .ok()
-        .and_then(|data| serde_json::from_slice::<Value>(&data).ok())
-        .and_then(|value| value["channelVersion"].as_u64())
-        .unwrap_or(0)
+        let host = self.host(session, now)?;
+        let hosts = self.hosts(now).into_iter();
+        let tools = hosts
+            .filter(|it| it.process == host)
+            .find_map(|it| it.hud_tools);
+        tools.filter(HudTools::cut)
     }
 
     /// Leaves `text` for a loaded `session`; refused when it is empty or
