@@ -115,6 +115,28 @@ Local MCP exposes the same queries as `hud_sessions` and `hud_session`. Syntheti
 responses are available only after explicit `--demo`; failures never activate
 sample data.
 
+## Whether a reply was seen
+
+A snapshot session's `replySeen` says whether the person has opened the
+session in its own app since its latest reply: `true` or `false`. It is there
+only once the latest turn has ended and only where that app keeps a record of
+it; a session without it is unknown. The answer is worked out against the
+session's own `liveFacts` as they are in the same row, so the HUD lets go of
+the reminder it keeps for a turn only when `replySeen` is `true` and
+`liveFacts.turnId` is still that turn.
+
+| App | Where it is read | Seen when |
+| --- | --- | --- |
+| Codex | `thread_read_receipts` in `state_5.sqlite` under the Codex home (since Codex's migration 61): the thread's `first_unread_turn` and `last_published_turn` | The receipt has caught up with the session's latest turn (`last_published_turn` is that turn or a later one), and `first_unread_turn` is empty, as opening the thread leaves it, or a later turn. `''` (marked unread from the start), that turn or an earlier one is not seen. No receipt, an older Codex without the table, or a receipt that has not caught up yet: unknown. Turn ids are UUIDv7, the same as the rollout's `turn_id`, so they compare by time. A `codex exec` thread is almost always unread. |
+| Antigravity's app | `last_user_view_time` in the conversation's annotation, `annotations/<id>.pbtxt` beside `conversations/` | That time is at or after `liveFacts.endedAt`. The command line's annotations, and those of the sessions Agent HUD starts through it, hold a title alone: unknown. |
+| The Claude desktop app | `lastFocusedAt`, in milliseconds, in the session's tab: `claude-code-sessions/<org>/<account>/local_<id>.json` | The tab came to the front at or after `liveFacts.endedAt`. A session open in two tabs, or in none, is unknown. The app moves that time only as a tab comes to the front, so a reply watched as it came in, and then left, reads as not seen. |
+
+The cheap look between passes and each pass stat these files for the sessions
+the last snapshot listed, and read again only those that changed: Codex's
+database read-only, by those threads' ids alone. An answer that changes brings
+a snapshot on, and a changes-only request carries it; no list changes with it,
+so the usage projection stays as it is.
+
 ## The session directory
 
 Core's `directory` says of every session where it stands, the session it comes

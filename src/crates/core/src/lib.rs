@@ -44,6 +44,7 @@ mod pricing;
 pub mod projects;
 mod quota_history;
 pub mod replies;
+mod reply_seen;
 pub mod requests;
 mod session_breakdown;
 mod session_usage;
@@ -159,6 +160,9 @@ pub struct AgentHudCore {
     render: snapshot::Rendered,
     /// The lists agents keep of their own sessions (`directory`).
     own_lists: agent_hud_agents::sessions::OwnLists,
+    /// Whether the person saw each listed session's latest reply in its own
+    /// app (`reply_seen`).
+    reply_seen: reply_seen::ReplySeen,
     claude_desktop: crate::clients::claude_desktop::ClaudeDesktop,
     claude_projects_supported: bool,
     /// The host's way into a session (`replies`); None in the public build.
@@ -317,6 +321,7 @@ impl AgentHudCore {
             metrics_clock: None,
             render: Default::default(),
             own_lists: Default::default(),
+            reply_seen: Default::default(),
             claude_desktop: Default::default(),
             claude_projects_supported: false,
             session_replies: None,

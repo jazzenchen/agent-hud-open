@@ -80,6 +80,9 @@ impl crate::AgentHudCore {
         if self.own_lists.refresh(&self.provider_roots) {
             self.usage_projection = None;
         }
+        // So is what the apps keep of whether the person saw a session's
+        // latest reply, which no list depends on.
+        self.refresh_reply_seen();
         // So is Claude Code's process registry, so that a session whose
         // process has gone stops running or waiting within a pass, not after
         // the transcript's half hour.
@@ -145,8 +148,9 @@ impl crate::AgentHudCore {
     }
 
     /// What a snapshot is rendered from, apart from the clock: the logs and
-    /// the ledger, the account readings, hook facts, requests, settings, and
-    /// what the collection pass noticed.
+    /// the ledger, the account readings, hook facts, requests, whether the
+    /// person saw the latest replies, settings, and what the collection pass
+    /// noticed.
     fn render_key(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut hash = std::collections::hash_map::DefaultHasher::new();
@@ -155,6 +159,7 @@ impl crate::AgentHudCore {
         self.hook_events.revision().hash(&mut hash);
         self.requests.revision().hash(&mut hash);
         self.claude_desktop.processes.revision().hash(&mut hash);
+        self.reply_seen.revision().hash(&mut hash);
         crate::starters::revision().hash(&mut hash);
         self.settings.to_string().hash(&mut hash);
         self.source_notice.hash(&mut hash);

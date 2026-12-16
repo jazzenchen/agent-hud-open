@@ -12,6 +12,7 @@ mod kimi;
 mod message_settings;
 mod plan_value;
 mod quota_history;
+mod reply_seen;
 mod sessions;
 mod statistics;
 mod workbuddy;

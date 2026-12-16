@@ -2,6 +2,13 @@
 //! session input changed, with the window shares and hook-only sessions.
 use super::*;
 
+impl ListedRows {
+    /// Each listed session's row.
+    pub(crate) fn rows(&self) -> impl Iterator<Item = &Value> {
+        self.rows.iter().map(|(_, row)| row)
+    }
+}
+
 impl crate::AgentHudCore {
     /// The recent sessions, most recently active first, with their titles,
     /// context, window shares and totals, and the sessions only client events
@@ -9,8 +16,9 @@ impl crate::AgentHudCore {
     /// The session list. Its rows are built again only when a session input
     /// changed: the session fingerprint, the logs read, the indexes sessions
     /// are presented from, the hook facts, the requests, or the currency
-    /// costs are shown in. The Claude window shares are laid over them and
-    /// the sessions only a hook knows are added.
+    /// costs are shown in. The Claude window shares are laid over them, the
+    /// sessions only a hook knows are added, and each row says whether its
+    /// latest reply was seen (`reply_seen`).
     pub(super) fn session_rows(&mut self, presented_at: i64, now: i64, at: i64) -> Vec<Value> {
         use std::hash::{Hash, Hasher};
         let currency = self.deepseek_account_currency();
@@ -82,6 +90,7 @@ impl crate::AgentHudCore {
                     .is_some_and(|timestamp| timestamp >= presented_at - 86_400_000)
             }));
         }
+        self.mark_replies_seen(&mut sessions);
         presentation::sort_sessions(&mut sessions);
         sessions
     }

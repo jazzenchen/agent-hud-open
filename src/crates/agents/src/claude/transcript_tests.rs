@@ -750,3 +750,49 @@ fn the_desktop_index_keeps_the_box_the_app_drew_under_an_answer() {
     assert!(index.refresh(&[]));
     assert!(!index.answer_boxes.contains_key(asking.1));
 }
+
+#[test]
+fn the_desktop_index_keeps_when_each_tab_was_last_in_front_apart_from_its_changes() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().join("AppData/Roaming/Claude");
+    let account = base.join("claude-code-sessions/org/acct");
+    fs::create_dir_all(&account).unwrap();
+    let one = (
+        "local_11111111-1111-4111-8111-111111111111",
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
+    let archived = (
+        "local_22222222-2222-4222-8222-222222222222",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    );
+    let twice = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    let write = |stem: &str, cli: &str, is_archived: bool, at: i64| {
+        let meta = json!({"sessionId":stem,"cliSessionId":cli,"isArchived":is_archived,"lastFocusedAt":at});
+        fs::write(account.join(format!("{stem}.json")), meta.to_string()).unwrap();
+    };
+    write(one.0, one.1, false, 1_000);
+    write(archived.0, archived.1, true, 2_000);
+    // One session open in two tabs has no one time.
+    write(
+        "local_33333333-3333-4333-8333-333333333333",
+        twice,
+        false,
+        3_000,
+    );
+    write(
+        "local_44444444-4444-4444-8444-444444444444",
+        twice,
+        false,
+        4_000,
+    );
+    let mut index = ClaudeDesktopIndex::default();
+    index.set_bases(vec![base]);
+    assert!(index.refresh(&[]));
+    assert_eq!(index.focused.get(one.1), Some(&1_000));
+    assert!(!index.focused.contains_key(archived.1));
+    assert!(!index.focused.contains_key(twice));
+    // Bringing a tab to the front changes no list.
+    write(one.0, one.1, false, 15_000);
+    assert!(!index.refresh(&[]));
+    assert_eq!(index.focused.get(one.1), Some(&15_000));
+}

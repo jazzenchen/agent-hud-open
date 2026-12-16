@@ -17,6 +17,7 @@ pub mod routes;
 pub mod statusline;
 pub mod transcript;
 mod usage;
+pub mod viewed;
 
 use crate::sessions::{said, Action, Answer, Cannot, Holder, Sessions};
 use crate::Discovery;
