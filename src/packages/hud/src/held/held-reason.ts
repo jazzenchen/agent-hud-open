@@ -10,6 +10,7 @@ export const HELD_CODES = [
   "messagesOff",
   "clientClosed",
   "notStartedHere",
+  "languageServerOff",
   "refused",
   "timedOut",
   "mayHaveRun",
@@ -49,6 +50,10 @@ export function heldReason(code: string, client: string, t: Translate): string {
       return t(
         "Agent HUD didn't start this session, so it goes on only in {{client}}.",
         named,
+      );
+    case "languageServerOff":
+      return t(
+        "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.",
       );
     case "refused":
       return t("{{client}} turned it down.", named);

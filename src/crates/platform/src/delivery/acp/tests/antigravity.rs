@@ -229,16 +229,19 @@ fn a_message_goes_into_a_session_agent_hud_started() {
 
 /// A page offers its box only where a message can go in: on agy alone, in
 /// the sessions Agent HUD started; with the language server on, in the
-/// apps' conversations too.
+/// apps' conversations too. One of the apps' says the switch that opens it.
 #[test]
 fn only_sessions_a_message_can_reach_are_offered_one() {
-    use crate::delivery::undelivered::NOT_STARTED_HERE;
+    use crate::delivery::undelivered::LANGUAGE_SERVER_OFF;
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers::default());
     let session = format!("antigravity:{CONVERSATION}");
     let agy = || Access::with_route(Some(&AGY));
     let others = clients(&fixture, &fake, agy());
-    assert_eq!(others.antigravity_refusal(&session), Some(NOT_STARTED_HERE));
+    assert_eq!(
+        others.antigravity_refusal(&session),
+        Some(LANGUAGE_SERVER_OFF)
+    );
     let service = clients(&fixture, &fake, Access::with_route(Some(&LANGUAGE_SERVER)));
     assert_eq!(service.antigravity_refusal(&session), None);
     let own = started(&fixture, &fake, agy());
@@ -247,7 +250,8 @@ fn only_sessions_a_message_can_reach_are_offered_one() {
 }
 
 /// A session Agent HUD did not start takes nothing, and the server is not
-/// asked about it; one the server turns down was not sent.
+/// asked about it: one of the apps' says the language server's switch is
+/// off. One the server turns down was not sent.
 #[test]
 fn a_message_for_a_session_agent_hud_did_not_start_goes_nowhere() {
     let fixture = StartFixture::new();
@@ -257,8 +261,11 @@ fn a_message_for_a_session_agent_hud_did_not_start_goes_nowhere() {
     assert_eq!(sent.state, DeliveryState::Failed);
     // Its own code, not "closed": the client may well have it open.
     let code = crate::delivery::undelivered::code(&sent);
-    assert_eq!(code, Some(crate::delivery::undelivered::NOT_STARTED_HERE));
-    assert!(sent.reason.unwrap().contains("did not start this session"));
+    assert_eq!(
+        code,
+        Some(crate::delivery::undelivered::LANGUAGE_SERVER_OFF)
+    );
+    assert!(sent.reason.unwrap().contains("language server"));
     assert!(fake.log().is_empty(), "{:?}", fake.log());
     let words = "Session not found".to_owned();
     fake.refuse(CONVERSATION, crate::acp::AcpError::Failed(words));

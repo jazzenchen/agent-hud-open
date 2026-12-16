@@ -1593,6 +1593,7 @@
   "Sending messages to {{client}} is turned off in Agent HUD.": "El envío de mensajes a {{client}} está desactivado en Agent HUD.",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} no está abierto, o no tiene esta sesión abierta.",
   "Agent HUD didn't start this session, so it goes on only in {{client}}.": "Agent HUD no inició esta sesión, así que solo continúa en {{client}}.",
+  "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.": "El servidor de lenguaje local de Antigravity está desactivado. Actívalo en Ajustes → Agentes → Antigravity para enviar a esta conversación.",
   "{{client}} turned it down.": "{{client}} lo rechazó.",
   "{{client}} didn't answer in time.": "{{client}} no respondió a tiempo.",
   "It was cancelled before it went in.": "Se canceló antes de entrar.",

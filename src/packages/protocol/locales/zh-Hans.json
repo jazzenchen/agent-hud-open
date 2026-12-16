@@ -1559,6 +1559,7 @@
   "Sending messages to {{client}} is turned off in Agent HUD.": "在 Agent HUD 里，给 {{client}} 发消息已关闭。",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} 没有打开，或者没有打开这个会话。",
   "Agent HUD didn't start this session, so it goes on only in {{client}}.": "这个会话不是 Agent HUD 开的，只能在 {{client}} 里继续。",
+  "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.": "Antigravity 的本地语言服务没开。在“设置 → 智能体 → Antigravity”里打开它，就能给这个对话发消息。",
   "{{client}} turned it down.": "{{client}} 拒收了它。",
   "{{client}} didn't answer in time.": "{{client}} 没有及时回应。",
   "It was cancelled before it went in.": "它在送进去之前就被取消了。",

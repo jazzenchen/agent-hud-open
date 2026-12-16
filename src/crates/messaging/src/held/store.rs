@@ -208,6 +208,7 @@ mod tests {
             undelivered::MESSAGES_OFF,
             undelivered::CLIENT_CLOSED,
             undelivered::NOT_STARTED_HERE,
+            undelivered::LANGUAGE_SERVER_OFF,
             undelivered::REFUSED,
             undelivered::TIMED_OUT,
             undelivered::MAY_HAVE_RUN,

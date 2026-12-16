@@ -16,6 +16,11 @@ pub const CLIENT_CLOSED: &str = "clientClosed";
 /// one. Nothing left for the client. Carried at the head of an
 /// `Unavailable` failure's words: `notStartedHere: …`.
 pub const NOT_STARTED_HERE: &str = "notStartedHere";
+/// A conversation of Antigravity's apps, which only its local language
+/// server reaches, and the person has that server's switch off (Settings →
+/// Agents → Antigravity). Unlike `notStartedHere` it goes in once the switch
+/// is on. Carried as `notStartedHere` is: `languageServerOff: …`.
+pub const LANGUAGE_SERVER_OFF: &str = "languageServerOff";
 /// The client turned the message down.
 pub const REFUSED: &str = "refused";
 /// The client did not answer in time.
@@ -86,6 +91,9 @@ impl Failure {
     pub fn code(&self) -> &'static str {
         match self {
             Failure::Unavailable(why) if why.starts_with(NOT_STARTED_HERE) => NOT_STARTED_HERE,
+            Failure::Unavailable(why) if why.starts_with(LANGUAGE_SERVER_OFF) => {
+                LANGUAGE_SERVER_OFF
+            }
             Failure::Unavailable(_) => CLIENT_CLOSED,
             Failure::Rejected(why) if why.starts_with(TURN_ELSEWHERE) => TURN_ELSEWHERE,
             Failure::Rejected(_) => REFUSED,
@@ -116,6 +124,7 @@ pub fn code(receipt: &Receipt) -> Option<&'static str> {
             match reason.split('(').next().unwrap_or_default() {
                 "Rejected" if reason.contains(TURN_ELSEWHERE) => TURN_ELSEWHERE,
                 "Unavailable" if reason.contains(NOT_STARTED_HERE) => NOT_STARTED_HERE,
+                "Unavailable" if reason.contains(LANGUAGE_SERVER_OFF) => LANGUAGE_SERVER_OFF,
                 "Unavailable" => CLIENT_CLOSED,
                 "Rejected" => REFUSED,
                 "TimedOut" => TIMED_OUT,
@@ -230,6 +239,12 @@ mod tests {
         assert_eq!(failure.code(), NOT_STARTED_HERE);
         let failed = receipt(DeliveryState::Failed, Some(failure.to_string()));
         assert_eq!(code(&failed), Some(NOT_STARTED_HERE));
+        let off = Failure::Unavailable(format!(
+            "{LANGUAGE_SERVER_OFF}: Antigravity's language server is off"
+        ));
+        assert_eq!(off.code(), LANGUAGE_SERVER_OFF);
+        let failed = receipt(DeliveryState::Failed, Some(off.to_string()));
+        assert_eq!(code(&failed), Some(LANGUAGE_SERVER_OFF));
         let closed = receipt(
             DeliveryState::Failed,
             Some(Failure::Unavailable("no service".into()).to_string()),
