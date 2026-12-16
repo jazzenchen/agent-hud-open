@@ -10,6 +10,7 @@ use std::{
 use tauri::Manager;
 
 mod configure;
+mod context_menu;
 mod depth;
 mod displays;
 mod drag;
@@ -59,6 +60,8 @@ mod host;
 mod host;
 
 use configure::{configure, configure_display, emit_geometry};
+pub(super) use context_menu::*;
+pub use context_menu::{hud_context_menu, HudContextMenu};
 pub use depth::hud_set_depth;
 pub(super) use depth::*;
 pub(super) use displays::*;

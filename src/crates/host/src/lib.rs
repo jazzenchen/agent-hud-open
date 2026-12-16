@@ -143,6 +143,7 @@ pub fn run_with_options(
                 hud::hud_glass,
                 hud::hud_drag_start,
                 hud::hud_text_focus,
+                hud::hud_context_menu,
                 hud_image::hud_read_image,
                 inspect::inspect_request,
                 held::held_request,
@@ -261,6 +262,7 @@ pub fn run_with_options(
             launch_check::run(app.handle());
             inspect::install(app.handle(), app.state::<AppState>().demo)?;
             app.manage(hud::HudWindows::default());
+            app.manage(hud::HudContextMenu::default());
             app.manage(auxiliary::AuxiliaryWindows::default());
             app.manage(tray::TrayState::default());
             tray::install(app)?;

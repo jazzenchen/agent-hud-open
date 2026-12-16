@@ -114,6 +114,8 @@ struct State {
     /// The menu bar's Hide notch glow, for every screen until the app quits
     /// (Open's `UsageStore.glowHidden`).
     glow_hidden: bool,
+    /// Session-only HUD visibility override, reset on next launch (never written to disk).
+    hud_visible: Option<bool>,
 }
 pub struct Presentation {
     path: PathBuf,
@@ -218,6 +220,7 @@ impl Presentation {
                 holds: HashMap::new(),
                 screens: vec![],
                 glow_hidden: false,
+                hud_visible: None,
             }),
         })
     }
@@ -313,6 +316,7 @@ impl Presentation {
             "revision": s.revision,
             "initialized": s.initialized,
             "glowHidden": s.glow_hidden,
+            "sessionHudVisible": s.hud_visible,
             "store": {
                 "version": 3,
                 "global": s.saved.global,
@@ -343,9 +347,25 @@ impl Presentation {
         s.revision = s.revision.wrapping_add(1);
         Self::view_of(&mut s)
     }
+
+    /// Temporarily overrides HUD visibility for the current session only.
+    /// Passing `None` restores the persisted `hudVisible` setting.
+    pub fn set_session_hud_visible(&self, visible: Option<bool>) -> Value {
+        let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        if s.hud_visible != visible {
+            s.hud_visible = visible;
+            s.revision = s.revision.wrapping_add(1);
+        }
+        Self::view_of(&mut s)
+    }
+
     pub fn manual_app_edit(&self, key: &str) -> Option<Value> {
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if !clear_app_field(&mut s, key) {
+        let mut changed = clear_app_field(&mut s, key);
+        if key == "hudVisible" && s.hud_visible.take().is_some() {
+            changed = true;
+        }
+        if !changed {
             return None;
         }
         s.revision = s.revision.wrapping_add(1);
@@ -370,6 +390,54 @@ impl Presentation {
         catalog: Option<&Value>,
     ) -> Result<Value, String> {
         tools::call(self, name, params, snapshot, catalog)
+    }
+}
+
+/// Effective global HUD visibility: a session-only override takes precedence
+/// over the persisted `settings.hudVisible` preference until the app restarts.
+pub fn effective_hud_visible(view: &Value, snapshot: Option<&Value>) -> bool {
+    view["sessionHudVisible"]
+        .as_bool()
+        .unwrap_or_else(|| snapshot.is_none_or(|s| s["settings"]["hudVisible"] != false))
+}
+
+#[cfg(test)]
+mod session_visibility_tests {
+    use super::*;
+
+    #[test]
+    fn session_hud_visibility_stays_in_memory_and_clears_on_settings_edit() {
+        let folder = tempfile::tempdir().unwrap();
+        let owner = Presentation::new(folder.path().to_path_buf()).unwrap();
+        let shown = json!({"settings": {"hudVisible": true}});
+        let saved_hidden = json!({"settings": {"hudVisible": false}});
+
+        let initial = owner.view();
+        assert!(initial["sessionHudVisible"].is_null());
+        assert!(effective_hud_visible(&initial, Some(&shown)));
+        assert!(!effective_hud_visible(&initial, Some(&saved_hidden)));
+        assert!(effective_hud_visible(&initial, None));
+
+        // Hiding for the session overrides the persisted setting without writing to disk.
+        let hidden_view = owner.set_session_hud_visible(Some(false));
+        assert_eq!(hidden_view["sessionHudVisible"], json!(false));
+        assert!(!effective_hud_visible(&hidden_view, Some(&shown)));
+        assert!(!folder.path().join("presentation.json").exists());
+
+        // Reopening (next app launch) resets the session-only override.
+        let reopened = Presentation::new(folder.path().to_path_buf()).unwrap();
+        assert!(reopened.view()["sessionHudVisible"].is_null());
+        assert!(effective_hud_visible(&reopened.view(), Some(&shown)));
+
+        // Showing for the session can also override a persisted hudVisible=false.
+        let shown_view = owner.set_session_hud_visible(Some(true));
+        assert!(effective_hud_visible(&shown_view, Some(&saved_hidden)));
+
+        // Editing hudVisible in Settings clears the session override immediately.
+        let cleared = owner.manual_app_edit("hudVisible").unwrap();
+        assert!(cleared["sessionHudVisible"].is_null());
+        assert!(!effective_hud_visible(&cleared, Some(&saved_hidden)));
+        assert!(owner.manual_app_edit("hudVisible").is_none());
     }
 }
 

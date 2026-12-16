@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import type { HUDEdge } from "@agent-hud/hud/model";
 import type { NativeHUDGeometry } from "./lib/use-hud-geometry";
 import { useHUDDepth } from "./lib/use-hud-depth";
@@ -10,12 +10,14 @@ export function HUDCanvas({
   geometry,
   zoom,
   edge,
+  onContextMenu,
   children,
 }: {
   /** In CSS pixels; `zoom` host points to each (`hud-units`). */
   geometry: NativeHUDGeometry | null;
   zoom: number;
   edge: HUDEdge;
+  onContextMenu?: MouseEventHandler<HTMLDivElement>;
   children: ReactNode;
 }) {
   useHUDDepth(edge, Boolean(geometry?.followsDepth), zoom);
@@ -23,6 +25,7 @@ export function HUDCanvas({
   return (
     <div
       className="hud-canvas"
+      onContextMenu={onContextMenu}
       style={{
         position: "fixed",
         width: geometry.canvas.width,

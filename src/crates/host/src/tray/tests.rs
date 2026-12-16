@@ -272,3 +272,15 @@ fn web_routes_show_greyed_with_their_reason() {
     );
     assert!(WebState::Replaces.opens() && !WebState::NeedsSeat.opens());
 }
+
+#[test]
+fn hud_visibility_changes_the_projected_menu() {
+    let snapshot =
+        json!({"language": "en", "quotas": [], "billing": [], "providers": [], "sessions": []});
+    let shown = project(&snapshot, &[], true, false, None, 0).with_hud_visible(true);
+    let hidden = shown.clone().with_hud_visible(false);
+    assert!(shown.hud_visible);
+    assert!(!hidden.hud_visible);
+    // `apply` skips an unchanged presentation, so toggling HUD visibility must redraw the menu.
+    assert!(shown != hidden);
+}

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { HUDScene } from "@agent-hud/hud/HUDScene";
@@ -20,6 +26,7 @@ import type {
 } from "./lib/use-hud-geometry";
 import { useHUDPointer } from "./lib/use-hud-pointer";
 import { dragToHost, notchInCanvas } from "./lib/hud-units";
+import { shouldOpenHUDContextMenu } from "./lib/hud-context-menu";
 import { HUDCanvas } from "./HUDCanvas";
 import { useHUDTextFocus } from "./lib/use-hud-text-focus";
 import type { ProductGuide } from "./guide/plan";
@@ -95,6 +102,25 @@ export default function NativeHUDSurface({
   const configure = useCallback(() => {
     void invoke("hud_show_main");
   }, []);
+  const openContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (!isTauri()) return;
+      const raw = event.target;
+      const target =
+        raw instanceof Text
+          ? raw.parentElement
+          : raw instanceof Element
+            ? raw
+            : null;
+      const selected = window.getSelection()?.toString() ?? "";
+      if (!shouldOpenHUDContextMenu(target, selected)) {
+        return;
+      }
+      event.preventDefault();
+      void invoke("hud_context_menu");
+    },
+    [],
+  );
   // Statistics opens on Tokens (Open's footer button), or where a session row points.
   const stats = useCallback((target?: { tab?: string; sessionId?: string }) => {
     void invoke("open_statistics", {
@@ -259,6 +285,7 @@ export default function NativeHUDSurface({
       geometry={geometry}
       zoom={zoom}
       edge={shownConfig.mode === "notch" ? "top" : shownConfig.edge}
+      onContextMenu={openContextMenu}
     >
       <HUDScene
         snapshot={snapshot}
