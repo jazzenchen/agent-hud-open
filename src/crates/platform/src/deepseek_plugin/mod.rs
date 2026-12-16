@@ -18,7 +18,9 @@
 //! asked of a host, `archives/` sessions a host is to archive or restore,
 //! `asks/<id>.answer`, `app.json` while the app watches
 //! asks). Check-ins and prompts are the Claude Code plugin's
-//! protocol, read and written with `ClaudeChannel`'s code.
+//! protocol, read and written with `ClaudeChannel`'s code. A host's check-in
+//! also says how Agent HUD's MCP tools stand in it, and a session's whether
+//! it has them (`HudTools`): Harness can turn them off unseen.
 use crate::clients::deepseek::{
     homes,
     patch::{self, Block},
@@ -49,7 +51,8 @@ pub const SCRIPT: &str = concat!(
     include_str!("agent-hud-starts.mjs"),
     include_str!("agent-hud-steer.mjs"),
     include_str!("agent-hud-queue.mjs"),
-    include_str!("agent-hud-archive.mjs")
+    include_str!("agent-hud-archive.mjs"),
+    include_str!("agent-hud-tools.mjs")
 );
 /// A note older than this belongs to a call that ended without removing it.
 pub const CALL_LIFETIME: Duration = Duration::from_secs(120);

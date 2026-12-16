@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 const joined = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-plugin-module-"));
 fs.writeFileSync(
   path.join(joined, "agent-hud.mjs"),
-  ["agent-hud.mjs", "agent-hud-inbox.mjs", "agent-hud-starts.mjs", "agent-hud-steer.mjs", "agent-hud-queue.mjs", "agent-hud-archive.mjs"]
+  ["agent-hud.mjs", "agent-hud-inbox.mjs", "agent-hud-starts.mjs", "agent-hud-steer.mjs", "agent-hud-queue.mjs", "agent-hud-archive.mjs", "agent-hud-tools.mjs"]
     .map((name) => fs.readFileSync(new URL(name, import.meta.url), "utf8"))
     .join(""),
 );
@@ -38,6 +38,8 @@ function harness() {
   const effects = [];
   const ctx = {
     controller: undefined,
+    /** Other services by name: the loader, tools and the like. */
+    services: {},
     on(name, fn, options) {
       const list = listeners.get(name) ?? [];
       if (options?.prepend) list.unshift(fn);
@@ -49,6 +51,7 @@ function harness() {
       effects.push(fn());
     },
     get(key) {
+      if (key in ctx.services) return ctx.services[key];
       if (key === "sessionController") return ctx.controller;
       if (key === "agentDefaultModel") return ctx.defaults;
       return key === "workspaceRegistry" ? ctx.workspaces : undefined;
@@ -77,14 +80,16 @@ function harness() {
   };
 }
 
-function setup(t) {
+function setup(t, options = {}, services = {}) {
   const channel = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-plugin-"));
   const h = harness();
+  Object.assign(h.ctx.services, services);
   const plugin = start(h.ctx, channel, {
     host: 4242,
     checkInMs: 60_000,
     promptPollMs: 60_000,
     answerPollMs: 5,
+    ...options,
   });
   t.after(() => {
     plugin.stop();
@@ -118,7 +123,7 @@ test("open sessions check in, subagents do not, and ended sessions say so", (t) 
   assert.deepEqual(files("sessions"), [`${session}.json`]);
   const checkIn = json("sessions", `${session}.json`);
   assert.equal(checkIn.host, 4242);
-  assert.equal(checkIn.channelVersion, 7);
+  assert.equal(checkIn.channelVersion, 8);
   assert.equal(typeof checkIn.at, "number");
   h.agents.delete(session);
   plugin.tick();
@@ -533,7 +538,7 @@ test("a named start uses a session-only model and effort; the host lists availab
     plugin.tick();
     return json("hosts", "4242.json").models;
   });
-  assert.equal(json("hosts", "4242.json").channelVersion, 7);
+  assert.equal(json("hosts", "4242.json").channelVersion, 8);
   assert.deepEqual(listed, {
     default: { provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" },
     groups: [{ id: "deepseek-official", name: "DeepSeek", models: [
@@ -887,4 +892,212 @@ test("a host with no registry says it cannot archive", (t) => {
   );
   plugin.tick();
   assert.match(json("archives", "4242", "a.json").refused, /cannot archive/);
+});
+
+// ---- Agent HUD's MCP tools in the host (agent-hud-tools.mjs) ----
+
+const other = "session-99999999-2222-4333-8444-555555555555";
+
+/**
+ * A Harness whose loader has Agent HUD's MCP entry (`entry`, or none), with
+ * tools listed in its 0.3 form (`getAll`) or its 0.2 form (`schemas`), and a
+ * profile whose own folder may hold a dsh-mcp-client of another version.
+ */
+function harnessWithTools({ entry, tools = [], seen = () => true, listing = "getAll", client }) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-home-"));
+  const profileDir = path.join(root, "profiles", "desktop");
+  const runtime = path.join(root, "runtime");
+  const anchor = path.join(runtime, "node_modules", "@deepseek-ai", "dsh", "package.json");
+  fs.mkdirSync(path.dirname(anchor), { recursive: true });
+  fs.mkdirSync(profileDir, { recursive: true });
+  fs.writeFileSync(anchor, JSON.stringify({ name: "@deepseek-ai/dsh", version: "0.3.0-rc.2" }));
+  const named = tools.map((name) => ({ name }));
+  const registry = {
+    get: (name, agent) => (tools.includes(name) && seen(agent, name) ? { name } : undefined),
+    [listing]: (scope) => (scope === undefined ? named : named.filter(({ name }) => seen(scope, name))),
+  };
+  const packageDir =
+    client?.own === true
+      ? path.join(profileDir, "node_modules", "@deepseek-ai", "dsh-mcp-client")
+      : path.join(runtime, "node_modules", "@deepseek-ai", "dsh-mcp-client");
+  const services = {
+    tools: registry,
+    profileContext: { name: "desktop", dir: profileDir, installAnchor: anchor, home: root },
+    loader: { entries: function* () { if (entry) yield entry; } },
+    pluginPackages: {
+      packageOf: (specifier, base) => {
+        assert.equal(specifier, "@deepseek-ai/dsh-mcp-client");
+        assert.equal(base, "file:///profiles/desktop/cordis.yml");
+        return client === undefined
+          ? undefined
+          : { dir: packageDir, version: client.version, manifest: client.manifest };
+      },
+    },
+  };
+  return { services, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+/** Agent HUD's entry as Harness's loader holds it. */
+const hudEntry = (fiber, options = {}) => ({
+  options: {
+    id: "agent-hud",
+    name: "@deepseek-ai/dsh-mcp-client",
+    config: { serverName: "agent-hud" },
+    ...options,
+  },
+  disabled: options.disabled === true,
+  fiber,
+  parent: { tree: { ctx: { baseUrl: "file:///profiles/desktop/cordis.yml" } } },
+});
+const pinned = (version) => ({
+  peerDependencies: {
+    "@deepseek-ai/cordis": "~4.0.5",
+    "@deepseek-ai/dsh-tools": version,
+    "@deepseek-ai/dsh-scope": version,
+  },
+});
+
+test("the host says Agent HUD's tools are there, and each session whether it sees them", (t) => {
+  const tools = harnessWithTools({
+    entry: hudEntry({ state: 2 }),
+    tools: ["read", "mcp__agent-hud__send_message", "mcp__agent-hud__list_sessions"],
+    seen: (agent) => agent?.id !== other,
+    client: { version: "0.3.0-rc.2", manifest: pinned("0.3.0-rc.2") },
+  });
+  t.after(tools.cleanup);
+  const { h, plugin, json } = setup(t, {}, tools.services);
+  h.agents.set(session, { id: session });
+  h.agents.set(other, { id: other });
+  plugin.tick();
+  assert.deepEqual(json("hosts", "4242.json").hudTools, {
+    state: "ready",
+    profile: "desktop",
+    harness: "0.3.0-rc.2",
+    client: { version: "0.3.0-rc.2", own: false, peers: ["0.3.0-rc.2"] },
+  });
+  assert.equal(json("sessions", `${session}.json`).hudTools, true);
+  assert.equal(json("sessions", `${other}.json`).hudTools, false);
+});
+
+test("a profile's own dsh-mcp-client of another version, turned off by Harness, reads off with both versions", (t) => {
+  // Harness 0.2 lists its tools with `schemas`; a row may name the server
+  // under an id of its own.
+  const tools = harnessWithTools({
+    entry: hudEntry(undefined, { id: "my-hud", disabled: true }),
+    tools: ["read"],
+    listing: "schemas",
+    client: { own: true, version: "0.2.2-rc.5", manifest: pinned("0.2.2-rc.5") },
+  });
+  t.after(tools.cleanup);
+  const { h, plugin, json } = setup(t, {}, tools.services);
+  h.agents.set(session, { id: session });
+  plugin.tick();
+  assert.deepEqual(json("hosts", "4242.json").hudTools, {
+    state: "off",
+    profile: "desktop",
+    harness: "0.3.0-rc.2",
+    client: { version: "0.2.2-rc.5", own: true, peers: ["0.2.2-rc.5"] },
+  });
+  assert.equal(json("sessions", `${session}.json`).hudTools, false);
+});
+
+test("an entry whose fiber failed reads failed, with Harness's error once it is read", async (t) => {
+  const fiber = { state: 3, await: async () => { throw new Error("spawn agent-hud ENOENT"); } };
+  const tools = harnessWithTools({ entry: hudEntry(fiber), tools: ["read"] });
+  t.after(tools.cleanup);
+  const { plugin, json } = setup(t, {}, tools.services);
+  plugin.tick();
+  assert.equal(json("hosts", "4242.json").hudTools.state, "failed");
+  const error = await until(() => {
+    plugin.tick();
+    return json("hosts", "4242.json").hudTools.error;
+  });
+  assert.equal(error, "spawn agent-hud ENOENT");
+  assert.equal(json("hosts", "4242.json").hudTools.client, undefined, "no package found");
+});
+
+test("an entry still loading reads loading; one with no tool after the grace reads no-tools", (t) => {
+  let clock = 1_000;
+  const fiber = { state: 1 };
+  const tools = harnessWithTools({ entry: hudEntry(fiber), tools: ["read"] });
+  t.after(tools.cleanup);
+  const { plugin, json } = setup(t, { now: () => clock, toolsGraceMs: 20_000 }, tools.services);
+  const state = () => {
+    plugin.tick();
+    return json("hosts", "4242.json").hudTools.state;
+  };
+  assert.equal(state(), "loading");
+  clock += 60_000;
+  assert.equal(state(), "loading", "a fiber that is loading is waited for");
+  // Active, but its server never connected: given the grace, then said.
+  fiber.state = 2;
+  assert.equal(state(), "loading");
+  clock += 19_000;
+  assert.equal(state(), "loading");
+  clock += 1_000;
+  assert.equal(state(), "no-tools");
+});
+
+test("an entry the loader never started reads failed after the grace", (t) => {
+  let clock = 1_000;
+  const tools = harnessWithTools({ entry: hudEntry(undefined), tools: [] });
+  t.after(tools.cleanup);
+  const { plugin, json } = setup(t, { now: () => clock, toolsGraceMs: 20_000 }, tools.services);
+  plugin.tick();
+  assert.equal(json("hosts", "4242.json").hudTools.state, "loading");
+  clock += 20_000;
+  plugin.tick();
+  assert.deepEqual(json("hosts", "4242.json").hudTools, {
+    state: "failed",
+    profile: "desktop",
+    harness: "0.3.0-rc.2",
+  });
+});
+
+test("no entry for Agent HUD's server reads missing; a Harness with nothing to read says nothing", (t) => {
+  const tools = harnessWithTools({ entry: undefined, tools: ["read"] });
+  t.after(tools.cleanup);
+  const { h, plugin, json } = setup(t, {}, tools.services);
+  h.agents.set(session, { id: session });
+  plugin.tick();
+  assert.equal(json("hosts", "4242.json").hudTools.state, "missing");
+  assert.equal(json("sessions", `${session}.json`).hudTools, false);
+
+  // Neither a loader nor a tools service: no record, unknown to the app.
+  const bare = setup(t);
+  bare.h.agents.set(session, { id: session });
+  bare.plugin.tick();
+  assert.equal(bare.json("hosts", "4242.json").hudTools, undefined);
+  assert.equal(bare.json("sessions", `${session}.json`).hudTools, undefined);
+});
+
+test("tools that came after all read ready, whatever the entry says", (t) => {
+  const tools = harnessWithTools({ entry: hudEntry({ state: 3, await: async () => {} }), tools: [] });
+  t.after(tools.cleanup);
+  const { h, plugin, json } = setup(t, {}, tools.services);
+  h.agents.set(session, { id: session });
+  plugin.tick();
+  assert.equal(json("hosts", "4242.json").hudTools.state, "failed");
+  // Loaded on demand: only the loader tool is there at first.
+  tools.services.tools.getAll = () => [{ name: "mcp__agent-hud__load_tools" }];
+  tools.services.tools.get = (name) => (name === "mcp__agent-hud__load_tools" ? { name } : undefined);
+  plugin.tick();
+  assert.equal(json("hosts", "4242.json").hudTools.state, "ready");
+  // A session's answer holds a while, unless the host's tools changed.
+  assert.equal(json("sessions", `${session}.json`).hudTools, true);
+});
+
+test("a broken loader or tools service never throws out of a check-in", (t) => {
+  const broken = () => {
+    throw new Error("broken");
+  };
+  const { h, plugin, json } = setup(t, {}, {
+    loader: { entries: broken },
+    tools: { getAll: broken, get: broken },
+    profileContext: undefined,
+  });
+  h.agents.set(session, { id: session });
+  plugin.tick();
+  assert.equal(typeof json("hosts", "4242.json").at, "number");
+  assert.equal(typeof json("sessions", `${session}.json`).at, "number");
 });
