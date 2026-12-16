@@ -11,11 +11,12 @@ export function takeoverHint(
   t: Translate,
 ): string | null {
   if (!takeover || takeover.state === "ours") return null;
-  if (takeover.state === "free") {
-    return takeover.takes
-      ? null
-      : t("Agent HUD can't take Antigravity conversations over yet.");
+  // Held or free alike: closing the other program would not let Agent HUD
+  // take it either.
+  if (!takeover.takes) {
+    return t("Agent HUD can't take Antigravity conversations over yet.");
   }
+  if (takeover.state === "free") return null;
   switch (takeover.holder) {
     case "claudeTerminal":
       return t(
