@@ -107,6 +107,9 @@ impl AgentHudCore {
             self.usage_projection = None;
             due = true;
         }
+        // Opening a session in its own app changes no log either, nor any
+        // list: the usage projection stands.
+        due |= self.refresh_reply_seen();
         due
     }
 
