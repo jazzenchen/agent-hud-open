@@ -40,7 +40,7 @@ impl InstallPlan {
     }
 }
 pub(super) fn canonical(context: &InstallContext) -> Result<(), String> {
-    let fixed=context.canonical_executable.as_ref().ok_or_else(|| tr!("This build has no approved fixed hook-owner executable yet. Keep hooks disabled until an explicit migration supplies its canonical installation path."))?;
+    let fixed=context.canonical_executable.as_ref().ok_or_else(|| tr!("This build does not install client hooks: it names no fixed program to run them, so no client settings were changed. The docs' Build from source page says why, and how to name one."))?;
     let text = fixed.to_string_lossy();
     if !fixed.is_absolute()
         || text.starts_with("/Volumes/")

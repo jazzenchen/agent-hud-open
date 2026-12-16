@@ -114,7 +114,7 @@ impl Clients {
     /// the notice; the others still go in, so one broken client folder never turns the switch off (Open #16). The
     /// error is only what stops every client.
     pub fn install(&mut self, enabled: bool) -> Result<(), String> {
-        let context=self.context.as_ref().ok_or_else(|| tr!("No fixed hook-owner executable has been delegated; no client configuration was changed"))?;
+        let context=self.context.as_ref().ok_or_else(|| tr!("This build does not install client hooks: it names no fixed program to run them, so no client settings were changed. The docs' Build from source page says why, and how to name one."))?;
         if enabled {
             install::canonical(context)?;
         }
@@ -155,7 +155,7 @@ impl Clients {
     /// Brings `source`'s hooks up to this copy, the ones a client keeps
     /// until the user reviews them included: only when the user asks.
     pub fn update(&mut self, source: &str) -> Result<(), String> {
-        let context = self.context.as_ref().ok_or_else(|| tr!("No fixed hook-owner executable has been delegated; no client configuration was changed"))?;
+        let context = self.context.as_ref().ok_or_else(|| tr!("This build does not install client hooks: it names no fixed program to run them, so no client settings were changed. The docs' Build from source page says why, and how to name one."))?;
         install::canonical(context)?;
         if !launches(source, crate::os::OS) {
             return Err(unsupported_notice(source));

@@ -14,7 +14,33 @@ Use `build:windows` or `build:linux` on those systems; each command builds only 
 
 **A patched Tao.** On macOS the HUD has to be a panel that never takes focus from the app you are using, and upstream Tao cannot create one yet ([tao#414](https://github.com/tauri-apps/tao/issues/414)). Until it can, the workspace takes `tao` from [a public fork](https://github.com/jazzenchen/tao/tree/agent-hud/nonactivating-panel) with one small commit on top of 0.37.1, pinned by revision in `Cargo.toml`; Cargo fetches it from GitHub on the first build. What the commit changes, and how to move it to a new Tao release: [Tao patch](tao-panel-patch.md).
 
-**Preview.** This build is checked against the native Swift app, [agent-hud-native-open](https://github.com/jazzenchen/agent-hud-native-open) (formerly agent-hud-open), behavior by behavior, in the [parity ledger](parity/README.md). It does not install client hooks yet, so approvals, questions and most replies stay in each agent's own prompt.
+**Preview.** This build is checked against the native Swift app, [agent-hud-native-open](https://github.com/jazzenchen/agent-hud-native-open) (formerly agent-hud-open), behavior by behavior, in the [parity ledger](parity/README.md). 
+
+**Client hooks and HUD tools.** A source build does not install client hooks, and does not add the HUD tools (the MCP server through which agents message each other) to your agents. It is a guard in the code, not a check against a server or a paid build: all the hook code is in this repository. Both are written into each agent's own settings (`~/.claude/settings.json`, `~/.codex/hooks.json` and the like) as a command that runs Agent HUD, so they must name a program that stays where it is. A build under `target/` moves with every build, and two copies that each wrote their own path would keep rewriting the agents' settings; Codex then marks its hooks as changed and skips them until you review them again in Codex. So the code that starts the app names that program (`HostOptions::canonical_executable`), and this repository's `main.rs` names none. Without hooks Agent HUD still shows sessions, tokens and quotas from each agent's own files, but approvals, questions and most replies stay in each agent's own prompt.
+
+To give your own build hooks and HUD tools:
+
+1. Build it, copy the app to a folder of your own outside `target/` (on macOS not on a disk image), and always start it from there.
+2. In `src/apps/desktop/src-tauri/src/main.rs`, name the program inside that copy, then build and copy again:
+
+   ```rust
+   fn main() {
+       agent_hud_host::run_with_options(
+           tauri::generate_context!(),
+           None,
+           agent_hud_host::HostOptions {
+               // macOS; on Windows the copy's `Agent HUD.exe`.
+               canonical_executable: Some(
+                   "/Users/you/Applications/Agent HUD.app/Contents/MacOS/Agent HUD".into(),
+               ),
+           },
+       );
+   }
+   ```
+
+3. Settings can then install each agent's hooks and HUD tools. They are refused from any other copy, and from a path under `target/`, a disk image or a translocated app.
+
+Keep to one such copy. While it runs, another copy that installs hooks (an Agent HUD you installed, say) will not start; and each time you change which copy owns the hooks, its path is written into the agents' settings again, and Codex asks you to review its hooks again.
 
 <details>
 <summary><strong>Development</strong></summary>
