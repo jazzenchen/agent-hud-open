@@ -248,8 +248,12 @@ fn fix(app: &tauri::AppHandle, brand: &str, fitting: Fitting, fix: &str) -> Resu
             super::deepseek_plugin::ensure(app).map(|_| ())
         }
         (Fitting::Tools, "enable") => super::mcp_clients::turn_on(app, brand),
-        (Fitting::Tools, _) => super::mcp_clients::ensure(app, brand).map(|_| {
+        (Fitting::Tools, _) => super::mcp_clients::ensure(app, brand).map(|added| {
             note_tools_added(brand);
+            // The check after it reads whether a running Harness loaded them.
+            if added && brand == "deepseek" {
+                super::deepseek_plugin::tools_cut(app, true);
+            }
         }),
         (Fitting::Hooks | Fitting::Observer, _) => {
             let service = app
