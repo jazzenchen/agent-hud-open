@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { IslandEvent } from "@agent-hud/protocol";
+import type { IslandEvent, Session } from "@agent-hud/protocol";
 import {
   dockEnds,
   endAnchor,
@@ -12,6 +12,7 @@ import {
   mergeEnds,
   emptyEnds,
   fadeOldest,
+  keepUnseen,
   keepWaiting,
   parkCard,
   TAIL_LIMIT,
@@ -384,6 +385,53 @@ test("screens that merge their tails keep one reply per session", () => {
   assert.deepEqual(
     mergeEnds(mine, theirs).tail.map((entry) => entry.id),
     ["a2"],
+  );
+});
+
+test("a reply leaves the tail once its session is opened in its own app or begins a newer turn", () => {
+  const turn = (id: string, session: string, turnId: string): IslandEvent => ({
+    ...reply(id, session, "2026-12-16T10:00:00Z"),
+    turnId,
+  });
+  const session = (
+    id: string,
+    turnId: string,
+    turnStartedAt: string,
+    replySeen?: boolean,
+  ) =>
+    ({
+      id,
+      source: "codex",
+      updatedAt: turnStartedAt,
+      state: "idle",
+      tokens: 0,
+      liveFacts: { turnId, turnStartedAt },
+      replySeen,
+    }) as unknown as Session;
+  const item = (event: IslandEvent) => ({ id: event.id, at: event.at, event });
+  const ends = {
+    head: [],
+    tail: [
+      item(turn("seen", "a", "t1")),
+      item(turn("unseen", "b", "t1")),
+      item(turn("moved-on", "c", "t1")),
+      item(turn("unknown", "d", "t1")),
+    ],
+  };
+  const sessions = [
+    session("a", "t1", "2026-12-16T09:59:00Z", true),
+    session("b", "t1", "2026-12-16T09:59:00Z", false),
+    session("c", "t2", "2026-12-16T10:05:00Z"),
+  ];
+  assert.deepEqual(
+    keepUnseen(ends, sessions).tail.map((entry) => entry.id),
+    ["unseen", "unknown"],
+  );
+  // A turn the session's facts name but that began before the reply is no newer turn.
+  const late = [session("c", "t0", "2026-12-16T09:00:00Z")];
+  assert.equal(
+    keepUnseen({ head: [], tail: [ends.tail[2]] }, late).tail.length,
+    1,
   );
 });
 

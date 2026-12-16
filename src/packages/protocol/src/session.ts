@@ -91,6 +91,10 @@ export interface Session {
   desktopProject?: DesktopProjectSession;
   /** Authoritative client events, when the provider supplies them; absent is unknown. */
   liveFacts?: SessionLiveFacts;
+  /** From Core: whether the person has opened the session in its own app
+   * since the turn `liveFacts` names ended (Codex's read receipts,
+   * Antigravity's last view, the Claude app's focus); absent is unknown. */
+  replySeen?: boolean;
 }
 /** The kinds a turn adds, as the charts stack them from the base up. */
 export type NewTokenKind = "cacheWrite" | "input" | "reasoning" | "output";

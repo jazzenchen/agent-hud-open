@@ -1,8 +1,9 @@
 // What waits at the dock's ends. A card that has had its moment parks: a
 // request in the head, until it is answered; a message in the tail, which
 // lets one go every TAIL_FADE_MS, the oldest first, and keeps one reply per
-// session, its newest.
-import type { IslandEvent } from "@agent-hud/protocol";
+// session, its newest, until the person opens that session in its own app
+// or it begins a newer turn.
+import type { IslandEvent, Session } from "@agent-hud/protocol";
 import type { EndSide } from "./end-geometry.ts";
 
 /** How long a card shows beside its agent's mark before it parks, unless the
@@ -120,4 +121,31 @@ export function keepWaiting(
 ): EndQueues {
   const head = ends.head.filter((id) => waiting.includes(id));
   return head.length === ends.head.length ? ends : { ...ends, head };
+}
+
+/** Whether a parked reply is behind its session now: the person opened the
+ * session in its own app since that turn ended, or a newer turn began. */
+export function replyBehind(
+  event: IslandEvent,
+  sessions: readonly Session[],
+): boolean {
+  if (event.kind !== "completion" || !event.sessionId || !event.turnId)
+    return false;
+  const session = sessions.find(
+    (s) => s.id === event.sessionId && s.source === event.source,
+  );
+  const facts = session?.liveFacts;
+  if (!session || !facts?.turnId) return false;
+  if (facts.turnId === event.turnId) return session.replySeen === true;
+  const started = Date.parse(facts.turnStartedAt ?? "");
+  return started > Date.parse(event.at);
+}
+
+/** The tail keeps only the replies its sessions have not moved past. */
+export function keepUnseen(
+  ends: EndQueues,
+  sessions: readonly Session[],
+): EndQueues {
+  const tail = ends.tail.filter((item) => !replyBehind(item.event, sessions));
+  return tail.length === ends.tail.length ? ends : { ...ends, tail };
 }

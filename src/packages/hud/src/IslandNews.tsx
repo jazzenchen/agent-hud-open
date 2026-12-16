@@ -122,6 +122,7 @@ export function useIslandNews(
     link: services?.ends,
     fadeMs: ends?.fadeMs,
     leavesOut: ends?.hidesQuotaAlerts ? isQuotaNews : undefined,
+    sessions: snapshot.sessions,
   });
   const latestRequests = useRef(requests);
   latestRequests.current = requests;

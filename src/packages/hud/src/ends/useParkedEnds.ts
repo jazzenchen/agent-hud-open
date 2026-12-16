@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Approval, IslandEvent } from "@agent-hud/protocol";
+import type { Approval, IslandEvent, Session } from "@agent-hud/protocol";
 import type { EndSide } from "./end-geometry";
 import {
   dropMessages,
   emptyEnds,
   fadeOldest,
+  keepUnseen,
   keepWaiting,
   parkCard,
   TAIL_FADE_MS,
@@ -26,6 +27,7 @@ export function useParkedEnds({
   link,
   fadeMs,
   leavesOut,
+  sessions,
 }: {
   requests: Approval[];
   /** The end whose panel is open. */
@@ -36,6 +38,9 @@ export function useParkedEnds({
   /** Messages this screen does not show, though it holds them for the
    * screens that do. */
   leavesOut?: (event: IslandEvent) => boolean;
+  /** The snapshot's sessions: a reply whose session the person opened in
+   * its own app, or that began a newer turn, leaves the tail. */
+  sessions?: readonly Session[];
 }) {
   const [parked, setParked] = useState(emptyEnds);
   const [picked, setPicked] = useState<string | null>(null);
@@ -44,6 +49,10 @@ export function useParkedEnds({
     () => setParked((ends) => keepWaiting(ends, waitingIds)),
     [waitingIds.join("\0")],
   );
+  // Every screen reads the same sessions, so each lets the same replies go.
+  useEffect(() => {
+    if (sessions) setParked((ends) => keepUnseen(ends, sessions));
+  }, [sessions, parked.tail]);
   const tail = leavesOut
     ? parked.tail.filter((item) => !leavesOut(item.event))
     : parked.tail;
