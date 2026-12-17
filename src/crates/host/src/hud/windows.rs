@@ -2,7 +2,7 @@
 //! pixels, with Win32 button and modifier state. Geometry, hover and drag state
 //! stay in the shared owner.
 pub(super) use super::generic::{
-    global_pointer, panel_builder, place, set_drag_cursor, set_ignore_cursor, shown,
+    global_pointer, panel_builder, set_drag_cursor, set_ignore_cursor, shown,
 };
 use super::{HudMonitor, PointerKeys};
 use crate::shell::hud_log;
@@ -12,7 +12,10 @@ mod backdrop;
 mod displays;
 #[path = "windows/page.rs"]
 mod page;
+#[path = "windows/place.rs"]
+mod place;
 pub(super) use displays::{measure_screens, screen};
+pub(super) use place::place;
 
 /// Windows reports global physical desktop pixels, with a per-window DPI scale.
 pub(super) const GLOBAL_POINTS: bool = false;

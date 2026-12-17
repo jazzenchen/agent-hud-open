@@ -16,6 +16,7 @@ mod drag;
 mod glass;
 mod input;
 mod plans;
+pub(crate) mod rebuild;
 mod recovery;
 mod screen;
 mod snap;

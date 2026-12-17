@@ -43,7 +43,7 @@ The table describes the release downloads. A build from this repository can diff
 
 ## When the HUD goes wrong on Windows
 
-Agent HUD on Windows keeps `hud-windows.log` in its data folder, `%USERPROFILE%\.agenthud\data`: one line, with the time in UTC, for each WebView2 process failure in a HUD window, each change of the screens or of a HUD window's scale, and each display, DWM, sleep, display on or off and power source change Windows reports. It holds no messages, sessions or account details, so attach it to an issue about the HUD, with `hud-windows.1.log`, the log before it, if there is one.
+Agent HUD on Windows keeps `hud-windows.log` in its data folder, `%USERPROFILE%\.agenthud\data`: one line, with the time in UTC, for each WebView2 process failure in a HUD window, each change of the screens or of a HUD window's scale, and each display, DWM, sleep, display on or off and power source change Windows reports. It also notes when a HUD window had to be placed a second time because it took another screen's scale on the way, and when every HUD window was built again. That happens when WebView2's GPU process ends or DWM restarts its composition, as after a graphics driver reset, which can otherwise leave a HUD window as a black box until the app quits. A rebuild happens at most once every two minutes. The log holds no messages, sessions or account details, so attach it to an issue about the HUD, with `hud-windows.1.log`, the log before it, if there is one.
 
 [release]: https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.6.5
 [installer]: https://github.com/jazzenchen/agent-hud-open/blob/v0.6.5/src/apps/installer/README.md
