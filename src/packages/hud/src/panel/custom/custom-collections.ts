@@ -102,6 +102,7 @@ export function collections(snapshot: Snapshot): Collections {
         name: provider.name,
         sessions: own.length,
         running: own.filter((session) => session.state === "running").length,
+        tokens: provider.recent?.tokens ?? 0,
       };
     });
   const sessions = snapshot.sessions.map((session): Item => ({

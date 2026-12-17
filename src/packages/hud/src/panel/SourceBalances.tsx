@@ -9,21 +9,28 @@ import { agentVendorName } from "../agent-artwork";
 import {
   balanceColumns,
   balanceMeasures,
+  knowsDayCost,
   visibleBalances,
   type BalanceMeasure,
 } from "../balance-rows";
+import type { RecentUsage } from "../recent-usage";
+import { RecentLine } from "./RecentLine";
 import { noButtonChrome, palette, tabular, type Logo } from "./theme";
 
 /** An agent's API balances: each account's balance, consumption or cost over
- * 24 hours, 7 or 30 days, as figures or a spending chart. */
+ * 24 hours, 7 or 30 days, as figures or a spending chart. When none of them
+ * knows what the last 24 hours cost, as when the agent's calls go to an API
+ * of its own (#295), the agent's own last 24 hours follow. */
 export function SourceBalances({
   billing,
+  recent,
   light,
   Logo,
   layout = {},
   onStats,
 }: {
   billing: Snapshot["billing"];
+  recent?: RecentUsage | null;
   light: boolean;
   Logo: Logo;
   layout?: PanelBlockLayout;
@@ -41,9 +48,11 @@ export function SourceBalances({
   const t = useT();
   const money = (amount: number, currency: string) =>
     moneyAmount(amount, currency, language);
+  const accounts = visibleBalances(billing, layout);
+  const uncovered = recent && !knowsDayCost(accounts);
   return (
     <>
-      {visibleBalances(billing, layout).map((account) => {
+      {accounts.map((account) => {
         const isCredits = account.currency.toLowerCase() === "credits";
         const metrics = account.metrics?.periods[period];
         const points = metrics?.series ?? [],
@@ -229,6 +238,9 @@ export function SourceBalances({
           </section>
         );
       })}
+      {uncovered && recent && (
+        <RecentLine recent={recent} light={light} style={{ paddingLeft: 26 }} />
+      )}
     </>
   );
 }
