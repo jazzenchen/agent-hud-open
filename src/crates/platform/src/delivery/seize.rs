@@ -21,6 +21,7 @@
 //! services over the same receipts.
 use super::driver::Seize;
 use super::journal::{read_attempt, write_attempt, Attempt};
+use super::undelivered::TAKE_OVER_FAILED;
 use super::*;
 use agent_hud_agents::{split, switches::TAKE_OVER};
 use std::{
@@ -115,18 +116,19 @@ impl LocalClients {
     }
 
     /// Takes the session of `request` over. Where that fails the message goes
-    /// the usual way, which says for itself when there is none.
-    pub(super) fn seize(&self, request: &SendRequest) {
+    /// the usual way; where there is none, why it was not taken over is what
+    /// the person hears (`not_taken_over`).
+    pub(super) fn seize(&self, request: &SendRequest) -> Result<()> {
         let Some(drivers) = self.drivers() else {
-            return;
+            return Ok(());
         };
         let (provider, session) = (request.provider, &request.session_id);
         if let Err(why) = drivers.seize(provider, session) {
             eprintln!("{} {session} was not taken over: {why}", provider.as_str());
-            return;
+            return Err(not_taken_over(why));
         }
         if provider != Provider::Claude {
-            return;
+            return Ok(());
         }
         let channel = ClaudeChannel::new(self.paths.claude_channel.clone());
         let began = std::time::Instant::now();
@@ -134,6 +136,7 @@ impl LocalClients {
         {
             std::thread::sleep(Duration::from_millis(200));
         }
+        Ok(())
     }
 
     /// Keeps `request` until the turn in its session has ended.
@@ -291,14 +294,16 @@ impl LocalClients {
         // From here on a crash leaves it uncertain, never sent again.
         attempt.receipt.state = DeliveryState::Uncertain;
         write_attempt(&file, &attempt, false)?;
-        if seize == Seize::Now {
-            self.seize(&kept.request);
-        }
+        let seized = match seize {
+            Seize::Now => self.seize(&kept.request),
+            _ => Ok(()),
+        };
         let asked = Asked {
             by: kept.by,
             agent: kept.agent.as_deref(),
         };
-        if let Err(why) = self.check_ready(&kept.request, asked, now) {
+        let ready = self.check_ready(&kept.request, asked, now);
+        if let Err(why) = ready.map_err(|not| seized.err().unwrap_or(not)) {
             attempt.receipt.state = DeliveryState::Failed;
             attempt.receipt.reason = Some(why.to_string());
             return write_attempt(&file, &attempt, false);
@@ -306,6 +311,21 @@ impl LocalClients {
         self.hand(&kept.request, &kept.target, asked, (&file, attempt), now)
             .map(drop)
     }
+}
+
+/// Why a message went nowhere after its session could not be taken over:
+/// `takeOverFailed`, then the takeover's own failure for the log.
+fn not_taken_over(why: Failure) -> Failure {
+    let why = match why {
+        Failure::InvalidInput(why)
+        | Failure::Unavailable(why)
+        | Failure::Unsupported(why)
+        | Failure::Rejected(why)
+        | Failure::Protocol(why)
+        | Failure::Io(why) => why,
+        other => other.to_string(),
+    };
+    Failure::Rejected(format!("{TAKE_OVER_FAILED}: {why}"))
 }
 
 /// Takes a waiting file for oneself by renaming it: none where another did.

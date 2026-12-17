@@ -23,6 +23,11 @@ pub const NOT_STARTED_HERE: &str = "notStartedHere";
 pub const LANGUAGE_SERVER_OFF: &str = "languageServerOff";
 /// The client turned the message down.
 pub const REFUSED: &str = "refused";
+/// The person's message was to take its session over, and the client would
+/// not start it on Agent HUD's side (Claude Code in a folder it does not
+/// trust); no program took the message either. Carried at the head of a
+/// `Rejected` failure's words: `takeOverFailed: …`.
+pub const TAKE_OVER_FAILED: &str = "takeOverFailed";
 /// The client did not answer in time.
 pub const TIMED_OUT: &str = "timedOut";
 /// The client may have taken it; nothing confirmed either way.
@@ -96,6 +101,7 @@ impl Failure {
             }
             Failure::Unavailable(_) => CLIENT_CLOSED,
             Failure::Rejected(why) if why.starts_with(TURN_ELSEWHERE) => TURN_ELSEWHERE,
+            Failure::Rejected(why) if why.starts_with(TAKE_OVER_FAILED) => TAKE_OVER_FAILED,
             Failure::Rejected(_) => REFUSED,
             Failure::TimedOut => TIMED_OUT,
             Failure::AcceptanceUncertain => MAY_HAVE_RUN,
@@ -123,6 +129,7 @@ pub fn code(receipt: &Receipt) -> Option<&'static str> {
             let reason = receipt.reason.as_deref().unwrap_or_default();
             match reason.split('(').next().unwrap_or_default() {
                 "Rejected" if reason.contains(TURN_ELSEWHERE) => TURN_ELSEWHERE,
+                "Rejected" if reason.contains(TAKE_OVER_FAILED) => TAKE_OVER_FAILED,
                 "Unavailable" if reason.contains(NOT_STARTED_HERE) => NOT_STARTED_HERE,
                 "Unavailable" if reason.contains(LANGUAGE_SERVER_OFF) => LANGUAGE_SERVER_OFF,
                 "Unavailable" => CLIENT_CLOSED,
@@ -163,6 +170,7 @@ mod tests {
         for failure in [
             Failure::Unavailable("Native owner socket".into()),
             Failure::Rejected("no-client-found".into()),
+            Failure::Rejected(format!("{TAKE_OVER_FAILED}: Workspace not trusted")),
             Failure::TimedOut,
             Failure::AcceptanceUncertain,
             Failure::Protocol("Desktop IPC".into()),

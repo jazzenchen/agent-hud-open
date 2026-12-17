@@ -118,12 +118,15 @@ impl LocalClients {
             receipt,
             settled: false,
         };
-        match self.seizes(&request, asked.by) {
+        let seized = match self.seizes(&request, asked.by) {
             Seize::AfterTurn => return self.keep(&request, &target, asked, (&file, attempt)),
             Seize::Now => self.seize(&request),
-            Seize::No => {}
-        }
-        self.check_ready(&request, asked, now)?;
+            Seize::No => Ok(()),
+        };
+        // A session that could not be taken over and that no program takes
+        // the message in fails with why it was not taken over.
+        self.check_ready(&request, asked, now)
+            .map_err(|not| seized.err().unwrap_or(not))?;
         write_attempt(&file, &attempt, true)?;
         self.hand(&request, &target, asked, (&file, attempt), now)
     }
