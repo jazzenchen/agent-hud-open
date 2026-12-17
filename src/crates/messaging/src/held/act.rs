@@ -3,10 +3,14 @@
 //! (`By::Agent`): a click passes no rule that is closed to agents.
 use super::super::*;
 use super::*;
-use std::time::SystemTime;
+use agent_hud_platform::delivery::Takeover;
+use std::time::{Duration, Instant, SystemTime};
 
 /// The most of a message's words the person is shown.
 const SHOWN_TEXT: usize = 20_000;
+/// The longest the bubble waits for the app's index to say whether a
+/// session it no longer lists is archived.
+const ARCHIVED_WAIT: Duration = Duration::from_millis(500);
 
 /// What a click leaves to do.
 pub enum HeldStep {
@@ -41,18 +45,31 @@ impl Messaging {
         let loaded = self.loaded();
         let rows = self.held.rows().iter().rev().filter(shown).map(|row| {
             let Message { id, from, to, .. } = &row.message;
+            let ways = self.ways(row, host, &extras, &loaded);
+            // A session archived since takes nothing, and taking it over
+            // would bring it back: the row says so and offers neither.
+            let archived = ways.is_none() && self.archived_to(row, host, &extras);
+            let takeover = match archived {
+                true => None,
+                false => self.held_takeover(row, ways.is_some()),
+            };
+            let actions = self.actions(row, host, ways.as_ref(), takeover.as_ref());
+            // Why it waits, for the person's screen to word; the reason is
+            // its sender's, never shown.
+            let code = match archived {
+                true => shown::ARCHIVED.to_owned(),
+                false => row.shown_code(),
+            };
             json!({
                 "id": id,
                 "sentAtMs": row.sent_at_ms,
                 "from": {"client": from.client, "title": from.title},
                 "to": {"client": to.client, "title": to.title, "sessionId": to.session_id},
                 "text": row.text.chars().take(SHOWN_TEXT).collect::<String>(),
-                // Why it waits, for the person's screen to word; the
-                // reason is its sender's, never shown.
-                "code": row.shown_code(),
+                "code": code,
                 "stage": row.stage,
-                "actions": self.actions(row, host, &extras, &loaded),
-                "takeover": self.held_takeover(row, self.ways(row, host, &extras, &loaded).is_some()),
+                "actions": actions,
+                "takeover": takeover,
             })
         });
         json!({"messages": rows.collect::<Vec<_>>()})
@@ -62,17 +79,13 @@ impl Messaging {
         &self,
         row: &Held,
         host: &Host<'_>,
-        extras: &[Value],
-        loaded: &std::collections::BTreeSet<String>,
+        ways: Option<&Ways>,
+        takeover: Option<&Takeover>,
     ) -> Vec<&'static str> {
         let mut actions = Vec::new();
-        let ways = self.ways(row, host, extras, loaded);
         // A session another program let go of is taken over first, where
         // nothing else would send the message.
-        if self
-            .held_takeover(row, ways.is_some())
-            .is_some_and(|takeover| takeover.may_take())
-        {
+        if takeover.is_some_and(|takeover| takeover.may_take()) {
             actions.push("takeOver");
         }
         if let Some(ways) = ways {
@@ -125,6 +138,29 @@ impl Messaging {
         })
     }
 
+    /// Whether `row`'s session was archived since it was written to: one the
+    /// lists leave out is looked up in the app's index, no longer than
+    /// `ARCHIVED_WAIT`, which then says nothing of it.
+    fn archived_to(&self, row: &Held, host: &Host<'_>, extras: &[Value]) -> bool {
+        if !matches!(row.stage, Stage::Parked | Stage::Queued) || self.doubtful(row) {
+            return false;
+        }
+        let to = &row.message.to;
+        if let Some(session) = find_in_any(host.snapshot, extras, &to.client, &to.session_id) {
+            return session["archived"] == true;
+        }
+        let now = Instant::now();
+        let index = &self.extra_cache;
+        let head = index.session_detail(
+            host,
+            &to.client,
+            &to.session_id,
+            now,
+            Some(now + ARCHIVED_WAIT),
+        );
+        head.is_some_and(|session| session["archived"] == true)
+    }
+
     /// The person's click on the message `id`: `queue`, `steer`, `cancel`,
     /// or `dismiss` for one nobody can tell the fate of.
     pub fn held_act(
@@ -162,7 +198,10 @@ impl Messaging {
                 Ok(HeldStep::Done)
             }
             ("queue" | "steer", Stage::Parked) => self.send_held(row, action == "steer", host, now),
-            ("takeOver", Stage::Parked | Stage::Queued) => self.held_session(&row, language),
+            // Never into a session archived since the row was shown.
+            ("takeOver", Stage::Parked | Stage::Queued) if !self.archived_to(&row, host, &[]) => {
+                self.held_session(&row, language)
+            }
             _ => Err(words::held_changed(language)),
         }
     }

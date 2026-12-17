@@ -1531,7 +1531,7 @@
   "This session couldn't be opened.": "이 세션을 열지 못했습니다.",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "아무것도 보내지 않았습니다. 이 메시지는 Agent HUD에서 사용자의 결정을 기다립니다. 다시 보내지 마세요. 사용자가 결정하면 알려 드립니다.",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "Agent HUD가 이 메시지를 사용자에게도 보여 줍니다. 사용자는 메시지를 취소하거나, 만료된 뒤에 보낼 수 있습니다. 직접 다시 보내지 마세요.",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}}에서 1시간 안에 메시지를 받지 않았습니다. 직접 보낼 때만 전달됩니다.",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}}에서 1시간 안에 메시지를 받지 않았습니다. 자동으로 보내지 않습니다.",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "전달되었을 수 있지만 확인되지 않았습니다. 세션에서 확인하세요. Agent HUD는 이 메시지를 다시 보내지 않습니다.",
   "It is in the session's queue and goes in when the session can take it.": "세션의 대기열에 있으며, 세션이 받을 수 있게 되면 전달됩니다.",
   "Agent HUD stopped before it was sent. Nothing went in.": "메시지를 보내기 전에 Agent HUD가 중지되었습니다. 아무것도 전달되지 않았습니다.",
@@ -1994,5 +1994,6 @@
   "Background image": "배경 이미지",
   "This screen has its own HUD settings": "이 화면에 고유한 HUD 설정이 있음",
   "Transparency": "투명도",
-  "Corner radius": "모서리 둥글기"
+  "Corner radius": "모서리 둥글기",
+  "This session is archived, so the message can't be sent.": "이 세션은 보관되어 메시지를 보낼 수 없습니다."
 }

@@ -1565,7 +1565,7 @@
   "This session couldn't be opened.": "No se pudo abrir esta sesión.",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "No se envió nada. El mensaje espera en Agent HUD a que el usuario decida: no lo envíes otra vez; se te avisará de lo que elija.",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "Agent HUD también se lo muestra al usuario, que puede cancelarlo o, cuando caduque, enviarlo: no lo envíes tú otra vez.",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}} no lo recibió en una hora. Solo se entregará si lo envías.",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}} no lo recibió en una hora. No se enviará automáticamente.",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "Puede que se haya entregado, pero no hay confirmación. Compruébalo en la sesión; Agent HUD no lo enviará otra vez.",
   "It is in the session's queue and goes in when the session can take it.": "Está en la cola de la sesión y se entregará cuando esta pueda recibirlo.",
   "Agent HUD stopped before it was sent. Nothing went in.": "Agent HUD se detuvo antes de enviarlo. No se entregó nada.",
@@ -2036,5 +2036,6 @@
   "Background image": "Imagen de fondo",
   "This screen has its own HUD settings": "Esta pantalla tiene sus propios ajustes del HUD",
   "Transparency": "Transparencia",
-  "Corner radius": "Radio de las esquinas"
+  "Corner radius": "Radio de las esquinas",
+  "This session is archived, so the message can't be sent.": "Esta sesión está archivada, así que el mensaje no se puede enviar."
 }
