@@ -7,7 +7,10 @@ use super::{
 };
 use crate::vendors;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Instant,
+};
 
 /// HUD_METRICS.expandedFlare: the open panel's flare on each side.
 const EXPANDED_FLARE: f64 = 16.0;
@@ -146,6 +149,8 @@ pub(crate) struct Planner {
     displays: Vec<Display>,
     measured: Vec<HudMonitor>,
     configured: HashMap<String, (HudConfig, Rect, f64)>,
+    /// Until then a rebuild pauses, and no screen has a HUD window (rebuild.rs).
+    paused_until: Option<Instant>,
 }
 
 impl Planner {
@@ -155,6 +160,12 @@ impl Planner {
         &mut self,
         app: &tauri::AppHandle,
     ) -> Result<Option<Vec<HudMonitor>>, String> {
+        if super::rebuild::take() {
+            // Every window ends now, and `apply` builds them again after the pause.
+            reconcile(app, &HashSet::new());
+            self.configured.clear();
+            self.paused_until = Some(Instant::now() + super::rebuild::PAUSE);
+        }
         let displays = display_catalog(app)?;
         let monitors: Vec<HudMonitor> = displays
             .iter()
@@ -210,6 +221,13 @@ impl Planner {
         snapshot: Option<&Value>,
         now_ms: i64,
     ) {
+        if self
+            .paused_until
+            .is_some_and(|until| Instant::now() < until)
+        {
+            return;
+        }
+        self.paused_until = None;
         let visible = snapshot.is_none_or(|snapshot| snapshot["settings"]["hudVisible"] != false);
         // Read only for a screen that asks: it is the system's own list.
         let mut full_screen = None;
