@@ -60,8 +60,8 @@ fn control() -> Control {
 fn callback_samples_age_and_expire_even_when_the_provider_cannot_be_read() {
     let directory = tempfile::tempdir().unwrap();
     let service = AccountService::with_readers(
-        directory.path().into(),
-        directory.path().into(),
+        directory.path().into(), // plain directory
+        directory.path().into(), // plain directory
         HashSet::new(),
         CollectionGate::default(),
         &[],
@@ -249,7 +249,7 @@ fn a_callback_during_an_account_read_remains_pending_after_that_read_commits() {
     static READERS: [&Provider; 1] = [&BLOCKED];
     let directory = tempfile::tempdir().unwrap();
     let service = AccountService::with_readers(
-        directory.path().into(),
+        directory.path().into(), // plain directory
         directory.path().join("data"),
         HashSet::new(),
         CollectionGate::default(),
@@ -326,7 +326,7 @@ fn callback_inbox_reaches_only_the_selected_account_context() {
     );
     assert!(output.is_empty());
     let service = AccountService::with_readers(
-        directory.path().into(),
+        directory.path().into(), // plain directory
         data,
         HashSet::new(),
         CollectionGate::default(),
@@ -368,8 +368,8 @@ fn configured_homes_enable_undetected_accounts_and_changes_retire_old_readings()
     for (provider, setting) in [("codex", "codexHomes"), ("claude", "claudeHomes")] {
         let directory = tempfile::tempdir().unwrap();
         let service = AccountService::with_readers(
-            directory.path().into(),
-            directory.path().into(),
+            directory.path().into(), // plain directory
+            directory.path().into(), // plain directory
             HashSet::new(),
             CollectionGate::default(),
             &[],
@@ -454,11 +454,11 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
     // A provider that has only failed has nothing to keep.
     entries.insert("third", entry(AccountReading::empty("third"), None, false));
     restart_copy::save(
-        directory.path(),
+        directory.path(), // plain directory
         &restart_copy::copy(&entries, &HashMap::new()),
     );
 
-    let restored = restart_copy::load(directory.path(), &FAKE).readings;
+    let restored = restart_copy::load(directory.path(), &FAKE).readings; // plain directory
     assert_eq!(restored.len(), 1);
     let saved = &restored[0];
     let reading = &saved.reading;
@@ -475,7 +475,7 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
         Some("Plan from the last sign-in")
     );
     assert!(
-        restart_copy::load(directory.path(), &FAKE[..1])
+        restart_copy::load(directory.path(), &FAKE[..1]) // plain directory
             .readings
             .is_empty(),
         "providers this build does not read are left out"
@@ -487,7 +487,7 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
     )
     .unwrap();
     assert!(
-        restart_copy::load(directory.path(), &FAKE)
+        restart_copy::load(directory.path(), &FAKE) // plain directory
             .readings
             .is_empty(),
         "a copy in another format restores nothing"
@@ -505,13 +505,13 @@ fn the_restart_copy_keeps_a_failed_reading_failed_on_restore() {
     failed.notice = Some("Sign in again".into());
     failed.failing_since = Some(1234);
     restart_copy::save(
-        directory.path(),
+        directory.path(), // plain directory
         &restart_copy::copy(&BTreeMap::from([("second", failed)]), &HashMap::new()),
     );
 
     let service = AccountService::with_readers(
-        directory.path().into(),
-        directory.path().into(),
+        directory.path().into(), // plain directory
+        directory.path().into(), // plain directory
         HashSet::new(),
         CollectionGate::default(),
         &FAKE,
@@ -552,12 +552,12 @@ fn restored_accounts_keep_their_home_scope_and_removed_homes_do_not_return() {
             ),
         )]);
         for (configured, retained) in [(json!(["~/work"]), true), (json!([]), false)] {
-            restart_copy::save(directory.path(), &restart_copy::copy(&entries, &homes));
+            restart_copy::save(directory.path(), &restart_copy::copy(&entries, &homes)); // plain directory
             let gate = CollectionGate::default();
             let pass = gate.lock().unwrap();
             let service = AccountService::with_readers(
-                directory.path().into(),
-                directory.path().into(),
+                directory.path().into(), // plain directory
+                directory.path().into(), // plain directory
                 HashSet::new(),
                 Arc::clone(&gate),
                 &READERS,
@@ -615,8 +615,8 @@ fn readings_run_one_at_a_time_and_never_beside_a_local_pass() {
     // A local pass is in progress: no reading may start until it ends.
     let pass = gate.lock().unwrap();
     let service = AccountService::with_readers(
-        directory.path().into(),
-        directory.path().into(),
+        directory.path().into(), // plain directory
+        directory.path().into(), // plain directory
         enabled,
         Arc::clone(&gate),
         &FAKE,
