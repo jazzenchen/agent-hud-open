@@ -45,8 +45,8 @@ fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unr
     let mut result = Reading::empty(provider);
     if entries.is_empty() {
         if stale_oauth {
-            return Err(Unread::transient(tr!(
-                "Kimi Code renews its sign-in the next time it runs; the quota updates then"
+            return Err(Unread::SignedOut(tr!(
+                "Existing sign-in expired or quota access is unavailable"
             )));
         }
         result.notice = Some(tr!(
@@ -54,10 +54,16 @@ fn read_provider(host: &dyn Host, provider: &'static str) -> Result<Reading, Unr
         ));
         return Ok(result);
     }
-    let mut failures = 0;
+    let mut failures = usize::from(stale_oauth);
     let mut transient = 0;
     // Why the accounts that could not be read failed, each reason once.
-    let mut reasons = Vec::<String>::new();
+    let mut reasons = if stale_oauth {
+        vec![tr!(
+            "Existing sign-in expired or quota access is unavailable"
+        )]
+    } else {
+        Vec::new()
+    };
     for entry in entries {
         if host.cancelled() {
             return Err(tr!("Account reading was stopped").into());

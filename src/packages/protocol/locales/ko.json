@@ -535,7 +535,6 @@
   "Keep planning": "계속 계획하기",
   "Keep the name to 40 characters on one line": "이름은 한 줄에 40자 이내로 입력하세요",
   "Key header": "키 헤더",
-  "Kimi Code renews its sign-in the next time it runs; the quota updates then": "Kimi Code가 다음 실행 시 로그인을 갱신하며, 그때 사용량 한도가 업데이트됩니다",
   "Kimi Code's config.toml is not TOML Agent HUD can read; it was not changed": "Kimi Code의 config.toml이 Agent HUD가 읽을 수 있는 TOML이 아니어서 변경하지 않았습니다",
   "Kimi quota capacity is unavailable": "Kimi 사용량 한도 총량을 사용할 수 없습니다",
   "Kimi quota usage is unavailable": "Kimi 사용량 한도 사용량을 사용할 수 없습니다",

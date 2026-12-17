@@ -7,7 +7,7 @@ import {
   simpleRingSpec,
   usageArcs,
 } from "../src/usage-meter/arcs.ts";
-import { markWindows } from "../src/usage-meter/mark-windows.ts";
+import { markWindows, markItems } from "../src/usage-meter/mark-windows.ts";
 
 const spec = { size: 60, width: 5, hole: 30, gap: 3 };
 
@@ -104,6 +104,32 @@ test("a mark draws the windows of the account nearest its limit, in the panel's 
     ["b/5h", "b/week", "b/sonnet"],
   );
   assert.deepEqual(markWindows({ quotas: [] }), []);
+});
+
+test("stale and expired marks keep no old numeric arc", () => {
+  const quotas = [
+    { ...row("stale", "a", 90, "stale") },
+    {
+      ...row("expired", "a", 100, "critical"),
+      resetAt: "2000-01-01T00:00:00Z",
+    },
+    row("live", "a", 40),
+  ];
+  assert.deepEqual(
+    markItems({ quotas }, "consumed", undefined, Date.now()).map(
+      (item) => item.percent,
+    ),
+    [null, null, 40],
+  );
+  assert.deepEqual(
+    markItems(
+      { quotas: quotas.slice(0, 2) },
+      "remaining",
+      undefined,
+      Date.now(),
+    ).map((item) => item.percent),
+    [null, null],
+  );
 });
 
 test("a small Simple mark keeps its logo under the thickest ring", () => {

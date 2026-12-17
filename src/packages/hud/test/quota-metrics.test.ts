@@ -64,6 +64,11 @@ test("missing quotas read as -- whether or not the window has been observed", ()
 test("a passed reset waits for its reading, and one inside a minute reads <1m", () => {
   assert.equal(
     quotaMetric(row({ resetAt: "2026-10-21T11:00:00Z" }), "quota", now, zh)
+      .value,
+    "--",
+  );
+  assert.equal(
+    quotaMetric(row({ resetAt: "2026-10-21T11:00:00Z" }), "quota", now, zh)
       .detail,
     "等待更新",
   );
@@ -222,7 +227,8 @@ test("remaining quota changes the figure without changing readings, risk or othe
     "--",
   );
   const stale = quotaMetric(row({ status: "stale" }), "quota", now, remaining);
-  assert.equal(stale.value, "60%");
+  assert.equal(stale.value, "--");
+  assert.equal(stale.available, false);
   assert.match(stale.hint, /stale/);
 });
 

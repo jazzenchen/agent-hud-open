@@ -151,13 +151,18 @@ export function enableCalls(
 
 /** The first account's windows of an agent, at most two, as its row
  * shows them: each window's short name and the share used. */
-export function quotaLine(quotas: Quota[]): string | null {
+export function quotaLine(quotas: Quota[], now = Date.now()): string | null {
   const first = quotas[0];
   if (!first) return null;
   const account = first.accountId ?? first.account;
   const shown = quotas
     .filter((quota) => (quota.accountId ?? quota.account) === account)
     .filter((quota) => quota.usedPercent !== null)
+    .filter((quota) => quota.status !== "stale")
+    .filter((quota) => {
+      const reset = quota.resetAt ? Date.parse(quota.resetAt) : NaN;
+      return !Number.isFinite(reset) || reset > now;
+    })
     .slice(0, 2);
   if (!shown.length) return null;
   return shown

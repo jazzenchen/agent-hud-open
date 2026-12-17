@@ -90,6 +90,41 @@ fn used_and_total_percentages_and_a_boost_read_against_the_boost() {
 }
 
 #[test]
+fn zero_capacity_and_reset_only_answers_do_not_become_true_zero_usage() {
+    for root in [
+        json!({"model_remains": [{"model_name": "general",
+            "current_interval_used_percent": "0%", "current_interval_total_percent": "0%"}]}),
+        json!({"base_resp": {"status_code": 0, "status_msg": "success"}, "model_remains": [{
+            "model_name": "general", "start_time": 1_800_000_000_000_i64,
+            "end_time": 1_800_018_000_000_i64, "remains_time": 18_000_000,
+            "weekly_start_time": 1_800_000_000_000_i64,
+            "weekly_end_time": 1_800_604_800_000_i64, "weekly_remains_time": 604_800_000
+        }]}),
+    ] {
+        assert_eq!(parse(&root, 0).err(), Some(Answer::Unrecognized));
+    }
+
+    let zero = json!({"model_remains": [{"model_name": "general",
+        "current_interval_used_percent": "0%", "current_interval_total_percent": "100%",
+        "current_interval_status": 1}]});
+    let parsed = parse(&zero, 0).unwrap();
+    assert_eq!(parsed.windows.len(), 1);
+    assert_eq!(parsed.windows[0].used, 0.0);
+}
+
+#[test]
+fn positive_counts_take_precedence_over_placeholder_percentages() {
+    let root = json!({"model_remains": [{"model_name": "general",
+        "current_interval_total_count": 100, "current_interval_usage_count": 25,
+        "current_interval_remaining_percent": 100,
+        "current_interval_used_percent": "0%", "current_interval_total_percent": "100%"}]});
+    let parsed = parse(&root, 0).unwrap();
+    assert_eq!(parsed.windows.len(), 1);
+    assert_eq!(parsed.windows[0].used, 75.0);
+    assert_eq!(parsed.windows[0].counts, Some((75.0, 100.0)));
+}
+
+#[test]
 fn refusals_and_statuses_are_told_apart() {
     let refused = json!({"base_resp": {"status_code": 1004, "status_msg": "login fail"}});
     assert_eq!(parse(&refused, 0).err(), Some(Answer::Refused));

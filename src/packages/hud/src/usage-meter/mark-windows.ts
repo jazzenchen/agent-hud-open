@@ -1,6 +1,8 @@
 /* The windows a Simple mark draws round and beside its logo: those of one
  * account, as the panel shows them. */
 import type { PanelLayout, Quota } from "@agent-hud/protocol";
+import { quotaPercent, type QuotaDisplay } from "@agent-hud/ui/format";
+import { statusColor } from "../mark-colors.ts";
 import { liveWindow, resetPassed } from "../held-reading.ts";
 import { blockRows, quotaAccountKey, shownRows } from "../quota-rows.ts";
 import { MAX_USAGE_ITEMS } from "./arcs.ts";
@@ -42,6 +44,20 @@ export function markWindows(
     0,
     MAX_USAGE_ITEMS,
   );
+}
+
+/** Each live window as a ring draws it. Stale and expired readings keep
+ * their colour but have no numeric arc. */
+export function markItems(
+  vendor: { quotas: readonly Quota[] },
+  display: QuotaDisplay | undefined,
+  layout?: PanelLayout,
+  now = Date.now(),
+): RingItem[] {
+  return markWindows(vendor, layout, now).map((q) => ({
+    percent: liveWindow(q, now) ? quotaPercent(q.usedPercent, display) : null,
+    color: statusColor(q.status),
+  }));
 }
 
 /** The track under a Simple mark's arcs and bars. */

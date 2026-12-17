@@ -535,7 +535,6 @@
   "Keep planning": "繼續規劃",
   "Keep the name to 40 characters on one line": "名稱最多 40 個字，不能換行",
   "Key header": "金鑰標頭",
-  "Kimi Code renews its sign-in the next time it runs; the quota updates then": "Kimi Code 下次執行時會續期登入，之後更新額度",
   "Kimi Code's config.toml is not TOML Agent HUD can read; it was not changed": "Kimi Code 的 config.toml 不是 Agent HUD 能讀懂的 TOML，未作改動",
   "Kimi quota capacity is unavailable": "Kimi 未提供額度總量",
   "Kimi quota usage is unavailable": "Kimi 未提供已用額度",

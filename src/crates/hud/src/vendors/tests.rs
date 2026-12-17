@@ -362,11 +362,11 @@ fn vendors_follow_the_resting_order_and_a_layout_list() {
     assert_eq!(simple[0].level, "warning");
     assert_eq!(simple[0].working, 1);
     assert_eq!(simple[1].name, "OpenAI");
-    // A stale reading gives no level; its mark keeps the share in grey.
+    // A stale reading gives no level or current-looking number.
     assert_eq!(simple[1].used, None);
     assert_eq!(simple[1].level, "stale");
     assert_eq!(simple[1].held, Some(90.0));
-    assert_eq!(meter_label(&simple[1], false), "90%");
+    assert_eq!(meter_label(&simple[1], false), "--");
     assert_eq!(simple[0].held, None);
     assert_eq!(simple[2].balance.as_deref(), Some("¥8.85"));
     assert_eq!(meter_label(&simple[0], false), "72%");

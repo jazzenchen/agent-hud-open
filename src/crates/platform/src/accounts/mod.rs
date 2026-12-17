@@ -175,23 +175,24 @@ impl AccountService {
         let entries = restored
             .readings
             .into_iter()
-            .map(|(reading, checked_at)| {
-                let attempted_ms = date_ms(&checked_at).unwrap_or_default();
+            .map(|saved| {
+                let attempted_ms = date_ms(&saved.checked_at).unwrap_or_default();
+                let provider = saved.reading.provider;
                 let entry = Entry {
-                    notice: reading.notice.clone(),
-                    reading,
-                    checked_at: Some(checked_at),
+                    notice: saved.notice,
+                    reading: saved.reading,
+                    checked_at: Some(saved.checked_at),
                     attempted: Instant::now(),
                     attempted_ms,
-                    failed: false,
+                    failed: saved.failed,
                     spread: 0,
                     restored: true,
-                    failures: 0,
-                    failure: None,
-                    failing_since: None,
+                    failures: u32::from(saved.failed),
+                    failure: saved.failure,
+                    failing_since: saved.failing_since,
                     retry_at: None,
                 };
-                (entry.reading.provider, entry)
+                (provider, entry)
             })
             .collect();
         let context = AccountContext {

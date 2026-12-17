@@ -186,9 +186,13 @@ test("a path the person set is an issue only as a reminder about it", () => {
   );
 });
 
-test("a row shows the first account's first two windows", () => {
-  const quota = (name: string, usedPercent: number | null, accountId: string) =>
-    ({ name, usedPercent, accountId }) as never;
+test("a row shows the first account's first two live windows", () => {
+  const quota = (
+    name: string,
+    usedPercent: number | null,
+    accountId: string,
+    extra: object = {},
+  ) => ({ name, usedPercent, accountId, ...extra }) as never;
   assert.equal(
     quotaLine([
       quota("5h", 41.6, "a"),
@@ -199,4 +203,21 @@ test("a row shows the first account's first two windows", () => {
     "5h 42% · Weekly 18%",
   );
   assert.equal(quotaLine([]), null);
+  assert.equal(
+    quotaLine([
+      quota("Old", 100, "a", { status: "stale" }),
+      quota("Expired", 90, "a", { resetAt: "2000-01-01T00:00:00Z" }),
+    ]),
+    null,
+  );
+  assert.equal(
+    quotaLine(
+      [
+        quota("Old", 100, "a", { status: "stale" }),
+        quota("Weekly", 18, "a", { status: "normal" }),
+      ],
+      Date.now(),
+    ),
+    "Weekly 18%",
+  );
 });

@@ -18,6 +18,7 @@ import {
   type FormatSettings,
 } from "@agent-hud/ui/format";
 import { capacityHint, missing } from "./quota-metric-copy.ts";
+import { liveWindow } from "./held-reading.ts";
 
 export interface QuotaMetricReading {
   value: string;
@@ -80,13 +81,15 @@ export function quotaMetric(
   if (measure === "quota") {
     result.value = "--";
     result.detail = rowResetLabel(row, now, settings);
-    if (row.usedPercent != null) {
+    if (liveWindow(row, now)) {
       result.value = quotaPercentLabel(row.usedPercent, settings.quotaDisplay);
       result.available = true;
       result.hint =
         row.status === "stale"
           ? stale
           : `${row.name}: ${result.value} · ${quotaDisplayLabel(settings.quotaDisplay, language)} · ${result.detail}${budgetLine ? ` · ${budgetLine}` : ""}`;
+    } else if (row.status === "stale") {
+      result.hint = stale;
     }
     return result;
   }

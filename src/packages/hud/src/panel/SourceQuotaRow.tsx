@@ -38,7 +38,9 @@ export function SourceQuotaRow({
   };
   const format = useFormat();
   const reading = quotaMetric(row, measure, now, format);
-  const pct = quotaPercent(row.usedPercent, format.quotaDisplay);
+  const pct = reading.available
+    ? quotaPercent(row.usedPercent, format.quotaDisplay)
+    : null;
   const projection =
     measure === "burn" &&
     reading.projectedPercent != null &&

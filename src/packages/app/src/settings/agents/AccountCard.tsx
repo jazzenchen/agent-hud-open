@@ -147,10 +147,15 @@ export function AccountCard({
                 ) : undefined
               }
               title={window.name}
-              tag={quotaPercentLabel(
-                window.usedPercent,
-                snapshot.settings.quotaDisplay,
-              )}
+              tag={
+                window.status === "stale" ||
+                (window.resetAt && Date.parse(window.resetAt) <= Date.now())
+                  ? "--"
+                  : quotaPercentLabel(
+                      window.usedPercent,
+                      snapshot.settings.quotaDisplay,
+                    )
+              }
             >
               {arrange === true && (
                 <ReorderButtons

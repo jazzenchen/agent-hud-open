@@ -48,30 +48,35 @@ pub(super) fn parse(
     };
     match entry.provider {
         "kimi" => {
-            let mut current = false;
-            for (field, key, name, duration) in [
+            // New and old spellings of one period share an identity. The
+            // string distinguishes only non-standard windows under a minute.
+            let mut seen = Vec::<(Option<Period>, String)>::new();
+            for (field, key, name, duration, period) in [
                 (
                     "limit_5h",
                     "limit:TIME_UNIT_MINUTE:300.0",
                     kimi_name(Some(Period::FiveHours)),
                     Some(18000.0),
+                    Period::FiveHours,
                 ),
                 (
                     "limit_7d",
                     "weekly",
                     kimi_name(Some(Period::Week)),
                     Some(604800.0),
+                    Period::Week,
                 ),
                 (
                     "limit_month_total",
                     "monthly",
                     ("Monthly total quota".into(), Period::Month.short_name()),
                     None,
+                    Period::Month,
                 ),
             ] {
                 let value = &root["usages"][field];
                 if let Some(ratio) = numeric(&value["used_ratio"]) {
-                    current = true;
+                    seen.push((Some(period), String::new()));
                     add(
                         key.into(),
                         name,
@@ -83,12 +88,21 @@ pub(super) fn parse(
                     );
                 }
             }
-            if !current {
-                let mut old = Vec::new();
-                if root["usage"].is_object() {
-                    old.push(("weekly".into(), 604800.0, &root["usage"]));
-                }
-                for value in root["limits"].as_array().into_iter().flatten() {
+            // During the usages migration an answer can carry both formats.
+            // Once a new window was read, old fields are best-effort only:
+            // an empty or malformed old item must not discard that reading.
+            let mixed = !seen.is_empty();
+            let mut old: Vec<(String, f64, Option<Period>, &Value)> = Vec::new();
+            if root["usage"].is_object() {
+                old.push((
+                    "weekly".into(),
+                    604800.0,
+                    Some(Period::Week),
+                    &root["usage"],
+                ));
+            }
+            for value in root["limits"].as_array().into_iter().flatten() {
+                let parsed = (|| {
                     let spec = &value["window"];
                     let count = numeric(&spec["duration"])
                         .filter(|n| *n > 0.0)
@@ -103,29 +117,57 @@ pub(super) fn parse(
                         "TIME_UNIT_WEEK" => 604800.0,
                         _ => return Err(tr!("Kimi quota window unit is unsupported")),
                     };
-                    old.push((
-                        format!("limit:{unit}:{count:.1}"),
-                        count * multiplier,
-                        &value["detail"],
-                    ));
+                    let duration = count * multiplier;
+                    let period = Period::from_seconds(Some(duration));
+                    Ok((format!("limit:{unit}:{count:.1}"), duration, period))
+                })();
+                match parsed {
+                    Ok((key, duration, period)) => {
+                        old.push((key, duration, period, &value["detail"]));
+                    }
+                    Err(_) if mixed => continue,
+                    Err(why) => return Err(why),
                 }
-                for (key, duration, value) in old {
+            }
+            for (key, duration, period, value) in old {
+                let identity = (
+                    period,
+                    if period.is_none() {
+                        key.clone()
+                    } else {
+                        String::new()
+                    },
+                );
+                if mixed && seen.contains(&identity) {
+                    continue;
+                }
+                let parsed = (|| {
                     let limit = numeric(&value["limit"])
                         .filter(|n| *n > 0.0)
                         .ok_or_else(|| tr!("Kimi quota capacity is unavailable"))?;
                     let used = numeric(&value["used"])
                         .or_else(|| numeric(&value["remaining"]).map(|n| (limit - n).max(0.0)))
                         .ok_or_else(|| tr!("Kimi quota usage is unavailable"))?;
-                    add(
-                        key,
-                        kimi_name(Period::from_seconds(Some(duration))),
-                        used / limit * 100.0,
-                        date(&value["resetTime"]),
-                        Some(duration),
-                        true,
-                        Some((used, Some(limit), "units")),
-                    );
+                    Ok((limit, used))
+                })();
+                let (limit, used) = match parsed {
+                    Ok(counts) => counts,
+                    Err(_) if mixed => continue,
+                    Err(why) => return Err(why),
+                };
+                if seen.contains(&identity) {
+                    continue;
                 }
+                add(
+                    key,
+                    kimi_name(period),
+                    used / limit * 100.0,
+                    date(&value["resetTime"]),
+                    Some(duration),
+                    true,
+                    Some((used, Some(limit), "units")),
+                );
+                seen.push(identity);
             }
         }
         "opencode" => {

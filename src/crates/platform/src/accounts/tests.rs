@@ -460,10 +460,11 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
 
     let restored = restart_copy::load(directory.path(), &FAKE).readings;
     assert_eq!(restored.len(), 1);
-    let (reading, checked_at) = &restored[0];
+    let saved = &restored[0];
+    let reading = &saved.reading;
     assert_eq!(reading.provider, "second");
     assert_eq!(
-        checked_at, "2026-10-20T10:00:00+00:00",
+        saved.checked_at, "2026-10-20T10:00:00+00:00",
         "a kept reading keeps the time it was read"
     );
     assert_eq!(reading.quotas[0]["usedPercent"], 42);
@@ -491,6 +492,39 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
             .is_empty(),
         "a copy in another format restores nothing"
     );
+}
+
+#[test]
+fn the_restart_copy_keeps_a_failed_reading_failed_on_restore() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut reading = AccountReading::empty("second");
+    reading.quotas = vec![json!({"id":"second:5h","usedPercent":100,"status":"normal"})];
+    let mut failed = entry(reading, Some("2026-10-20T10:00:00+00:00"), false);
+    failed.failed = true;
+    failed.failure = Some("signedOut");
+    failed.notice = Some("Sign in again".into());
+    failed.failing_since = Some(1234);
+    restart_copy::save(
+        directory.path(),
+        &restart_copy::copy(&BTreeMap::from([("second", failed)]), &HashMap::new()),
+    );
+
+    let service = AccountService::with_readers(
+        directory.path().into(),
+        directory.path().into(),
+        HashSet::new(),
+        CollectionGate::default(),
+        &FAKE,
+    )
+    .unwrap();
+    let state = service.shared.state.lock().unwrap();
+    let restored = &state.entries["second"];
+    assert!(restored.failed);
+    assert_eq!(restored.failure, Some("signedOut"));
+    assert_eq!(restored.notice.as_deref(), Some("Sign in again"));
+    assert_eq!(restored.failing_since, Some(1234));
+    drop(state);
+    service.stop();
 }
 
 #[test]

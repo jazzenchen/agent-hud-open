@@ -13,6 +13,7 @@ import {
   type HUDEdge,
   type HUDVendor,
 } from "../model";
+import { liveWindow } from "../held-reading";
 
 export interface PeekItem {
   id: string;
@@ -30,6 +31,7 @@ export function peekItems(
   display?: QuotaDisplay,
 ): PeekItem[] {
   const t = translator(language);
+  const now = Date.now();
   const seen = new Set<string>();
   const items: PeekItem[] = vendor.quotas
     .filter((q) => {
@@ -41,11 +43,10 @@ export function peekItems(
     .map((q) => ({
       id: q.id,
       label: quotaShortName(q),
-      value:
-        q.usedPercent == null
-          ? "--"
-          : quotaPercentLabel(q.usedPercent, display),
-      color: q.usedPercent == null ? undefined : color(q.status),
+      value: !liveWindow(q, now)
+        ? "--"
+        : quotaPercentLabel(q.usedPercent, display),
+      color: liveWindow(q, now) ? color(q.status) : undefined,
     }));
   if (vendor.balance)
     items.push({
@@ -180,11 +181,11 @@ export function AgentPeek({
           <span style={{ opacity: 0.55 }}>{quotaShortName(q)}</span>
           <strong
             style={{
-              color: q.usedPercent == null ? undefined : color(q.status),
+              color: liveWindow(q, Date.now()) ? color(q.status) : undefined,
               fontSize: 12 * scale,
             }}
           >
-            {q.usedPercent == null
+            {!liveWindow(q, Date.now())
               ? "--"
               : quotaPercentLabel(q.usedPercent, quotaDisplay)}
           </strong>

@@ -37,7 +37,10 @@ pub(super) fn windows(
     match parse(&body, chrono::Utc::now().timestamp_millis()) {
         Ok(parsed) => Ok(Some(parsed)),
         Err(Answer::Refused) => Err(super::signed_out()),
-        Err(Answer::Status(NO_PLAN) | Answer::Unrecognized) => Ok(None),
+        Err(Answer::Status(NO_PLAN)) => Ok(None),
+        Err(Answer::Unrecognized) => {
+            Err(tr!("MiniMax did not return a verifiable plan quota").into())
+        }
         Err(Answer::Status(code)) => {
             Err(tr!("MiniMax plan quota returned status {{code}}", code = code).into())
         }

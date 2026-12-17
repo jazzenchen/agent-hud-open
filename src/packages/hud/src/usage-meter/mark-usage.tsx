@@ -2,30 +2,17 @@
  * ring or bars. The HUD strip and Settings' preview both draw marks with
  * these. */
 import type { CSSProperties } from "react";
-import type { PanelLayout } from "@agent-hud/protocol";
-import { quotaPercent, type QuotaDisplay } from "@agent-hud/ui/format";
-import { statusColor, type HUDVendor } from "../model";
-import { simpleRingSpec, type RingStyle } from "./arcs";
-import { resetPassed } from "../held-reading";
-import { markTrack, markWindows, type RingItem } from "./mark-windows";
+import { markTrack, type RingItem } from "./mark-windows";
 import { UsageBars } from "./UsageBars";
 import { UsageRing } from "./UsageRing";
+import { simpleRingSpec, type RingStyle } from "./arcs";
 
-export { markTrack, markWindows, type RingItem } from "./mark-windows";
-
-/** Each window as a ring draws it: its share as the panel shows shares, in
- * its level's colour; a window whose reset has passed starts over at 0. */
-export function markItems(
-  vendor: Pick<HUDVendor, "quotas">,
-  display: QuotaDisplay | undefined,
-  layout?: PanelLayout,
-  now = Date.now(),
-): RingItem[] {
-  return markWindows(vendor, layout, now).map((q) => ({
-    percent: resetPassed(q, now) ? 0 : quotaPercent(q.usedPercent, display),
-    color: statusColor(q.status),
-  }));
-}
+export {
+  markTrack,
+  markWindows,
+  markItems,
+  type RingItem,
+} from "./mark-windows";
 
 /** A Simple mark's ring, filling the mark round its logo. A mark with no
  * window to draw, such as one billed by balance alone, keeps an empty track,

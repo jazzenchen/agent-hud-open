@@ -25,6 +25,7 @@ import {
 } from "@agent-hud/ui/components/tooltip";
 import { palette, type Measure } from "./theme";
 import { levelFill, markLevelText } from "../tokens";
+import { liveWindow } from "../held-reading";
 
 /** The ring's diameter and line for each `ringSize`. */
 const RINGS = {
@@ -36,14 +37,16 @@ const RINGS = {
 const COMPACT_RING = { size: 72, width: 7 };
 
 /** The window with the largest share: the one a ring's figure shows. */
-export function mostUsed(rows: Quota[]): Quota | undefined {
-  return rows.reduce<Quota | undefined>(
-    (a, b) =>
-      b.usedPercent != null && (!a || b.usedPercent > (a.usedPercent ?? -1))
-        ? b
-        : a,
-    undefined,
-  );
+export function mostUsed(rows: Quota[], now = Date.now()): Quota | undefined {
+  return rows
+    .filter((row) => liveWindow(row, now))
+    .reduce<Quota | undefined>(
+      (a, b) =>
+        b.usedPercent != null && (!a || b.usedPercent > (a.usedPercent ?? -1))
+          ? b
+          : a,
+      undefined,
+    );
 }
 
 /** Under a compact block's ring: when its most used window resets. */
@@ -58,7 +61,7 @@ export function RingReset({
 }) {
   const colors = palette(useGround(light));
   const format = useFormat();
-  const most = mostUsed(rows);
+  const most = mostUsed(rows, now);
   const reset = most ? quotaMetric(most, "quota", now, format).detail : "";
   if (!reset) return null;
   return (
@@ -121,7 +124,7 @@ export function QuotaRingCard({
     (row.status === "stale"
       ? colors.secondary
       : markLevelText(row.status, ground));
-  const tightest = mostUsed(drawn);
+  const tightest = mostUsed(drawn, now);
   // Alone, the ring's figure is the picked measure's, as the lines' would be.
   const figureText = tightest
     ? !legend && measure !== "quota"
@@ -166,7 +169,7 @@ export function QuotaRingCard({
         aria-label={drawn
           .map(
             (row) =>
-              `${row.name} · ${quotaDisplayLabel(format.quotaDisplay, format.language)} · ${quotaPercentLabel(row.usedPercent, format.quotaDisplay)}`,
+              `${row.name} · ${quotaDisplayLabel(format.quotaDisplay, format.language)} · ${quotaMetric(row, "quota", now, format).value}`,
           )
           .join(", ")}
         style={{
@@ -179,7 +182,9 @@ export function QuotaRingCard({
         <UsageRing
           style={style}
           items={drawn.map((row) => ({
-            percent: quotaPercent(row.usedPercent, format.quotaDisplay),
+            percent: liveWindow(row, now)
+              ? quotaPercent(row.usedPercent, format.quotaDisplay)
+              : null,
             color: fill(row),
           }))}
           spec={{

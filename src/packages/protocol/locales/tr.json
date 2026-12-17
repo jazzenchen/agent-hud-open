@@ -540,7 +540,6 @@
   "Keep planning": "Planlamaya devam et",
   "Keep the name to 40 characters on one line": "Adı tek satırda en fazla 40 karakter tutun",
   "Key header": "Anahtar başlığı",
-  "Kimi Code renews its sign-in the next time it runs; the quota updates then": "Kimi Code bir sonraki çalıştığında oturumunu yeniler; kota o zaman güncellenir",
   "Kimi Code's config.toml is not TOML Agent HUD can read; it was not changed": "Kimi Code'un config.toml dosyası Agent HUD'un okuyabileceği bir TOML değil; dosya değiştirilmedi",
   "Kimi quota capacity is unavailable": "Kimi kota kapasitesi alınamıyor",
   "Kimi quota usage is unavailable": "Kimi kota kullanımı alınamıyor",
