@@ -25,6 +25,7 @@ export const HELD_CODES = [
   "taken",
   "notSent",
   "notChosen",
+  "archived",
 ] as const;
 
 /** The words for `code`; `client` is the recipient's name as people know it. */
@@ -33,7 +34,7 @@ export function heldReason(code: string, client: string, t: Translate): string {
   switch (code) {
     case "notTaken":
       return t(
-        "{{client}} did not take it within an hour. It goes in only if you send it.",
+        "{{client}} did not take it within an hour. It won't be sent automatically.",
         named,
       );
     case "messagesOff":
@@ -101,6 +102,8 @@ export function heldReason(code: string, client: string, t: Translate): string {
         "The engine chosen for {{client}} in Settings → Messages can't take messages in this session.",
         named,
       );
+    case "archived":
+      return t("This session is archived, so the message can't be sent.");
     default:
       return t("It wasn't delivered.");
   }

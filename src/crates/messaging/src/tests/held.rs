@@ -71,7 +71,7 @@ impl World {
         view["messages"].as_array().unwrap().clone()
     }
     /// A click, up to what it leaves to hand over.
-    fn click(&mut self, id: &str, action: &str, now: i64) -> Result<HeldStep> {
+    pub(super) fn click(&mut self, id: &str, action: &str, now: i64) -> Result<HeldStep> {
         let query = self.transcripts.query();
         let host = Host {
             snapshot: &self.snapshot,

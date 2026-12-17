@@ -1531,7 +1531,7 @@
   "This session couldn't be opened.": "このセッションを開けませんでした。",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "何も送信されていません。このメッセージは Agent HUD でユーザーの判断を待っています。再送しないでください。ユーザーが決めたら通知します。",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "Agent HUD はこのメッセージをユーザーにも表示しています。ユーザーはキャンセルでき、期限切れ後は送信もできます。自分で再送しないでください。",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}} は 1 時間以内に受け取りませんでした。あなたが送信した場合だけ届きます。",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}} は 1 時間以内に受け取りませんでした。自動では送信されません。",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "届いた可能性がありますが、確認できませんでした。セッションを確認してください。Agent HUD が再送することはありません。",
   "It is in the session's queue and goes in when the session can take it.": "セッションのキューに入っており、セッションが受け取れるようになると届きます。",
   "Agent HUD stopped before it was sent. Nothing went in.": "送信前に Agent HUD が停止しました。何も届いていません。",
@@ -1994,5 +1994,6 @@
   "Background image": "背景イメージ",
   "This screen has its own HUD settings": "この画面には独自の HUD 設定があります",
   "Transparency": "透明度",
-  "Corner radius": "角の丸み"
+  "Corner radius": "角の丸み",
+  "This session is archived, so the message can't be sent.": "このセッションはアーカイブ済みのため、メッセージを送信できません。"
 }

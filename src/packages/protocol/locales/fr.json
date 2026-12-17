@@ -1565,7 +1565,7 @@
   "This session couldn't be opened.": "Impossible d’ouvrir cette session.",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "Rien n’a été envoyé. Le message attend dans Agent HUD la décision de l’utilisateur : ne le renvoyez pas, vous serez informé de son choix.",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "Agent HUD le montre aussi à l’utilisateur, qui peut l’annuler ou, une fois le message expiré, l’envoyer : ne le renvoyez pas vous-même.",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}} ne l’a pas reçu en une heure. Il ne sera remis que si vous l’envoyez.",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}} ne l’a pas reçu en une heure. Il ne sera pas envoyé automatiquement.",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "Il a peut-être été remis, mais rien ne l’a confirmé. Vérifiez dans la session ; Agent HUD ne le renverra pas.",
   "It is in the session's queue and goes in when the session can take it.": "Il est dans la file d’attente de la session et sera remis quand elle pourra le recevoir.",
   "Agent HUD stopped before it was sent. Nothing went in.": "Agent HUD s’est arrêté avant de l’envoyer. Rien n’a été remis.",
@@ -2036,5 +2036,6 @@
   "Background image": "Image d’arrière-plan",
   "This screen has its own HUD settings": "Cet écran a ses propres réglages du HUD",
   "Transparency": "Transparence",
-  "Corner radius": "Rayon des angles"
+  "Corner radius": "Rayon des angles",
+  "This session is archived, so the message can't be sent.": "Cette session est archivée : le message ne peut pas être envoyé."
 }
