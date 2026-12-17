@@ -48,6 +48,9 @@ pub(super) fn live_pointer_origin() -> bool {
     false
 }
 
+/// The HUD log is Windows's (hud/windows.rs).
+pub(super) fn displays_changed(_before: &[super::HudMonitor], _after: &[super::HudMonitor]) {}
+
 /// Tauri itself reloads a WKWebView whose content process ended.
 pub(super) fn watch_page(
     _window: &tauri::WebviewWindow,

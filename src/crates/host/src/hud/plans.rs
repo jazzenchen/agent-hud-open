@@ -170,6 +170,7 @@ impl Planner {
             .collect();
         reconcile(app, &connected);
         self.configured.retain(|id, _| connected.contains(id));
+        super::host::displays_changed(&self.measured, &monitors);
         self.measured = monitors.clone();
         Ok(Some(monitors))
     }

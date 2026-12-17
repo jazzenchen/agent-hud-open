@@ -108,6 +108,9 @@ pub(super) fn edge_hud_unsupported() -> Option<&'static str> {
     )
 }
 
+/// The HUD log is Windows's (hud/windows.rs).
+pub(super) fn displays_changed(_before: &[super::HudMonitor], _after: &[super::HudMonitor]) {}
+
 /// Not followed yet: a WebKitGTK page whose web process ended stays as it is.
 pub(super) fn watch_page(
     _window: &tauri::WebviewWindow,

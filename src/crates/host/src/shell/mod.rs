@@ -36,6 +36,9 @@ mod host;
 /// The Acrylic Statistics and the HUD's pieces lay on Windows.
 #[cfg(target_os = "windows")]
 pub(crate) use host::accent;
+/// The HUD log on Windows: WebView2 failures, display and power changes.
+#[cfg(target_os = "windows")]
+pub(crate) use host::hud_log;
 pub(crate) use host::{
     alert, clip_shortcut, glass_available, glass_tint, in_sight, install, pointer_monitor, prepare,
     reopened, see_through, snap_layouts, system_languages, toolbar_chrome, window_ground,

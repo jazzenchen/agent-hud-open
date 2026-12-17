@@ -1,5 +1,6 @@
 //! A hidden top-level window, made before any reading starts, that hears
-//! Windows ask to end the session, cancel that, or end it.
+//! Windows ask to end the session, cancel that, or end it. The HUD log
+//! (`hud_log`) also notes the display, DWM and power changes it hears.
 use agent_hud_runtime::windows_session;
 use std::sync::{Arc, OnceLock};
 use tauri::Manager;
@@ -27,7 +28,10 @@ struct Monitor {
 
 pub(super) fn install(app: &tauri::AppHandle) -> Result<(), String> {
     let handle = app.clone();
-    app.manage(Monitor::new(move || handle.exit(0))?);
+    let monitor = Monitor::new(move || handle.exit(0))?;
+    let version = app.package_info().version.to_string();
+    super::hud_log::listen(HWND(monitor.window as *mut _), &version);
+    app.manage(monitor);
     Ok(())
 }
 
@@ -134,7 +138,10 @@ unsafe extern "system" fn window_proc(
             }
             DefWindowProcW(window, message, wp, lp)
         }
-        _ => DefWindowProcW(window, message, wp, lp),
+        _ => {
+            super::hud_log::system_message(message, wp, lp);
+            DefWindowProcW(window, message, wp, lp)
+        }
     }
 }
 
