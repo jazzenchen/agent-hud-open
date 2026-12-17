@@ -35,8 +35,8 @@ mod shims;
 mod shortcut;
 pub(crate) use crate::windows_session::spawn;
 pub(crate) use apps::{
-    activate_app, app_running, bring_window_forward, codex_applications, desktop_for,
-    is_main_window, launch_app, registered_bundle, start_program,
+    activate_app, antigravity_desktops, app_running, bring_window_forward, codex_applications,
+    desktop_for, is_main_window, launch_app, registered_bundle, start_program,
 };
 pub(crate) use engines::{
     application_installed, application_places, bundle_path, claude_desktop_bases,
