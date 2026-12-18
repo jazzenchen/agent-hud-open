@@ -1685,7 +1685,7 @@
   "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI 允許本機應用程式使用你的登入資訊呼叫 Codex 的 app-server，但不允許商業服務這樣做。此用法是否在允許範圍內，目前尚無定論。",
   "This source needs Quota reading set to {{level}}.": "此來源需要將「讀取額度」設為「{{level}}」。",
   "Use Antigravity's local language server": "使用 Antigravity 的本機語言服務",
-  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.": "Google 支援人員表示，其他應用程式不應呼叫它，違反條款可能導致 Antigravity 遭停用。開啟後，可操作桌面版和 IDE 中既有的工作階段，並可在進行中的一輪插話；但無法操作 Agent HUD 透過 agy 啟動的工作階段。",
+  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It works with existing sessions in Antigravity Desktop and IDE, including messages during a turn. It cannot access CLI sessions, including those Agent HUD starts with agy.": "Google 支援人員表示，其他應用程式不應呼叫它，違反條款可能導致 Antigravity 遭停用。開啟後，可在 Antigravity 桌面版和 IDE 的現有工作階段中傳送訊息，也可以在回覆過程中插話。此功能不適用於 CLI 工作階段，包括 Agent HUD 透過 agy 啟動的工作階段。",
   "Let other agents message Antigravity": "允許其他智慧體傳訊息給 Antigravity",
   "Google's support says agy acp is fine for one person using it interactively on their own computer. It does not say whether other agents may drive it.": "Google 支援人員表示，個人在自己的電腦上互動使用 agy acp 沒有問題，但未說明能否由其他智慧體驅動。",
   "Move {{name}}: drag it, or press the up or down arrow": "移動 {{name}}：拖移或按上下方向鍵",

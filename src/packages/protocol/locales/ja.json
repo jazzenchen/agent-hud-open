@@ -1685,7 +1685,7 @@
   "OpenAI lets local apps use Codex's app-server with your sign-in, and says commercial services may not. Whether that covers this is not settled.": "OpenAI はローカルアプリがあなたのサインインで Codex の app-server を使うことを認めていますが、商用サービスは不可としています。この使い方が該当するかは明確ではありません。",
   "This source needs Quota reading set to {{level}}.": "この読み取り元を使うには、「使用上限の読み取り」を「{{level}}」に設定する必要があります。",
   "Use Antigravity's local language server": "Antigravity のローカル言語サーバーを使う",
-  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.": "Google のサポートは他のアプリから呼び出すべきでないとしており、規約違反は Antigravity の利用停止につながることがあります。オンにすると、アプリ内の既存セッションを操作できます。そこでは進行中のターンにメッセージを入れることもできます。Agent HUD が agy で開始したセッションには届きません。",
+  "Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It works with existing sessions in Antigravity Desktop and IDE, including messages during a turn. It cannot access CLI sessions, including those Agent HUD starts with agy.": "Google のサポートは他のアプリから呼び出すべきでないとしており、規約違反は Antigravity の利用停止につながることがあります。Antigravity デスクトップ版と IDE の既存のセッションに、応答中でもメッセージを送れます。Agent HUD が agy で開始したものを含め、CLI セッションにはアクセスできません。",
   "Let other agents message Antigravity": "ほかのエージェントから Antigravity へのメッセージを許可",
   "Google's support says agy acp is fine for one person using it interactively on their own computer. It does not say whether other agents may drive it.": "Google のサポートは、1 人が自分のコンピュータで対話的に使う agy acp は問題ないとしています。ほかのエージェントが操作してよいかは述べていません。",
   "Move {{name}}: drag it, or press the up or down arrow": "{{name}}を移動：ドラッグするか、上下の矢印キーを押します",
