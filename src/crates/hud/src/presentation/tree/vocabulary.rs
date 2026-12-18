@@ -159,6 +159,10 @@ pub(super) const COLLECTIONS: &[Collection] = &[
             ("name", "such as Claude Code"),
             ("sessions", "how many sessions it has in the list"),
             ("running", "how many of them are running now"),
+            (
+                "tokens",
+                "its tokens in the last 24 hours, cache reads included; shown short, such as 9.6M",
+            ),
         ],
     },
     Collection {

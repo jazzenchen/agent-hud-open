@@ -1563,7 +1563,7 @@
   "This session couldn't be opened.": "Bu oturum açılamadı.",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "Hiçbir şey gönderilmedi. Mesaj, kullanıcının karar vermesi için Agent HUD'da bekliyor: yeniden göndermeyin; kullanıcının seçimi size bildirilecek.",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "Agent HUD bunu kullanıcıya da gösterir; kullanıcı iptal edebilir ya da süresi dolunca gönderebilir: siz yeniden göndermeyin.",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}} bunu bir saat içinde almadı. Yalnızca siz gönderirseniz iletilir.",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}} bunu bir saat içinde almadı. Otomatik olarak gönderilmeyecek.",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "İletilmiş olabilir, ancak hiçbir şey bunu doğrulamadı. Oturuma bakın; Agent HUD bunu yeniden göndermeyecek.",
   "It is in the session's queue and goes in when the session can take it.": "Oturumun kuyruğunda; oturum alabildiğinde iletilir.",
   "Agent HUD stopped before it was sent. Nothing went in.": "Agent HUD gönderilmeden önce durdu. Hiçbir şey iletilmedi.",
@@ -1591,6 +1591,7 @@
   "Sending messages to {{client}} is turned off in Agent HUD.": "{{client}}'e mesaj gönderme Agent HUD'da kapalı.",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} açık değil ya da bu oturumu açmamış.",
   "Agent HUD didn't start this session, so it goes on only in {{client}}.": "Bu oturumu Agent HUD başlatmadı, bu yüzden yalnızca {{client}} içinde devam eder.",
+  "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.": "Antigravity'nin yerel dil sunucusu kapalı. Bu sohbete mesaj göndermek için Ayarlar → Ajanlar → Antigravity'de açın.",
   "{{client}} turned it down.": "{{client}} onu reddetti.",
   "{{client}} didn't answer in time.": "{{client}} zamanında yanıt vermedi.",
   "It was cancelled before it went in.": "Girmeden önce iptal edildi.",
@@ -2035,5 +2036,6 @@
   "Background image": "Arka plan görseli",
   "This screen has its own HUD settings": "Bu ekranın kendi HUD ayarları var",
   "Transparency": "Saydamlık",
-  "Corner radius": "Köşe yarıçapı"
+  "Corner radius": "Köşe yarıçapı",
+  "This session is archived, so the message can't be sent.": "Bu oturum arşivlendi, bu yüzden mesaj gönderilemez."
 }

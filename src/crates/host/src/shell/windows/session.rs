@@ -1,5 +1,6 @@
 //! A hidden top-level window, made before any reading starts, that hears
-//! Windows ask to end the session, cancel that, or end it.
+//! Windows ask to end the session, cancel that, or end it. The HUD log
+//! (`hud_log`) also notes the display, DWM and power changes it hears.
 use agent_hud_runtime::windows_session;
 use std::sync::{Arc, OnceLock};
 use tauri::Manager;
@@ -11,8 +12,8 @@ use windows::{
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, PostMessageW,
             RegisterClassW, SetWindowLongPtrW, CREATESTRUCTW, GWLP_USERDATA, WM_CLOSE,
-            WM_ENDSESSION, WM_NCCREATE, WM_NCDESTROY, WM_QUERYENDSESSION, WNDCLASSW,
-            WS_EX_TOOLWINDOW, WS_OVERLAPPED,
+            WM_DWMCOMPOSITIONCHANGED, WM_ENDSESSION, WM_NCCREATE, WM_NCDESTROY, WM_QUERYENDSESSION,
+            WNDCLASSW, WS_EX_TOOLWINDOW, WS_OVERLAPPED,
         },
     },
 };
@@ -27,7 +28,10 @@ struct Monitor {
 
 pub(super) fn install(app: &tauri::AppHandle) -> Result<(), String> {
     let handle = app.clone();
-    app.manage(Monitor::new(move || handle.exit(0))?);
+    let monitor = Monitor::new(move || handle.exit(0))?;
+    let version = app.package_info().version.to_string();
+    super::hud_log::listen(HWND(monitor.window as *mut _), &version);
+    app.manage(monitor);
     Ok(())
 }
 
@@ -134,7 +138,15 @@ unsafe extern "system" fn window_proc(
             }
             DefWindowProcW(window, message, wp, lp)
         }
-        _ => DefWindowProcW(window, message, wp, lp),
+        _ => {
+            super::hud_log::system_message(message, wp, lp);
+            // DWM started its composition over, as after a graphics driver
+            // reset: HUD windows can lose their see-through (Open #296).
+            if message == WM_DWMCOMPOSITIONCHANGED && crate::hud::rebuild::ask() {
+                super::hud_log::record("hud-rebuild", "after=dwm-composition-changed");
+            }
+            DefWindowProcW(window, message, wp, lp)
+        }
     }
 }
 

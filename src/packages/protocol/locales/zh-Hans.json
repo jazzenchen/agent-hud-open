@@ -1531,7 +1531,7 @@
   "This session couldn't be opened.": "没能打开这个会话。",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "什么都没有发送。这条消息留在 Agent HUD 里等用户决定：不要再发一次，用户决定后会告诉你。",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "Agent HUD 也把它显示给用户了。用户可以取消；过期后，也可以再发送。你自己不要再发一次。",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}} 一小时内没有收下这条消息。只有你点发送，它才会送进去。",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}} 一小时内没有收下这条消息，不会再自动发送。",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "它可能已经送到，但没有得到确认。请到会话里看看；Agent HUD 不会再发送它。",
   "It is in the session's queue and goes in when the session can take it.": "它在这个会话的队列里，会话能接收时就会送到。",
   "Agent HUD stopped before it was sent. Nothing went in.": "Agent HUD 在发送之前就停止了，什么都没有送进去。",
@@ -1559,6 +1559,7 @@
   "Sending messages to {{client}} is turned off in Agent HUD.": "在 Agent HUD 里，给 {{client}} 发消息已关闭。",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} 没有打开，或者没有打开这个会话。",
   "Agent HUD didn't start this session, so it goes on only in {{client}}.": "这个会话不是 Agent HUD 开的，只能在 {{client}} 里继续。",
+  "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.": "Antigravity 的本地语言服务没开。在“设置 → 智能体 → Antigravity”里打开它，就能给这个对话发消息。",
   "{{client}} turned it down.": "{{client}} 拒收了它。",
   "{{client}} didn't answer in time.": "{{client}} 没有及时回应。",
   "It was cancelled before it went in.": "它在送进去之前就被取消了。",
@@ -1993,5 +1994,6 @@
   "Background image": "背景图片",
   "This screen has its own HUD settings": "此屏幕已单独设置 HUD",
   "Transparency": "透明度",
-  "Corner radius": "圆角"
+  "Corner radius": "圆角",
+  "This session is archived, so the message can't be sent.": "此会话已归档，消息无法发送。"
 }

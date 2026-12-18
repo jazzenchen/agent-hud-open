@@ -90,6 +90,8 @@ pub mod shown {
     pub const NOT_SENT: &str = "notSent";
     /// The engine the person chose alone for the agent cannot take it.
     pub const NOT_CHOSEN: &str = "notChosen";
+    /// Its session was archived since, so it can't be sent there.
+    pub const ARCHIVED: &str = "archived";
 }
 
 impl Held {
@@ -208,6 +210,7 @@ mod tests {
             undelivered::MESSAGES_OFF,
             undelivered::CLIENT_CLOSED,
             undelivered::NOT_STARTED_HERE,
+            undelivered::LANGUAGE_SERVER_OFF,
             undelivered::REFUSED,
             undelivered::TIMED_OUT,
             undelivered::MAY_HAVE_RUN,

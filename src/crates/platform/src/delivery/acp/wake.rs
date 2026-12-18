@@ -313,6 +313,19 @@ impl LocalClients {
             Err(AcpError::Unsupported(words) | AcpError::Old(words)) => {
                 Err(Failure::Unsupported(words))
             }
+            // Not one it started, and one of the apps' conversations, which
+            // only the language server reaches: its code says the switch
+            // that opens it.
+            Err(AcpError::Failed(words))
+                if words.starts_with(undelivered::NOT_STARTED_HERE)
+                    && provider == Provider::Antigravity
+                    && self.antigravity_refusal(session) == Some(undelivered::LANGUAGE_SERVER_OFF) =>
+            {
+                Err(Failure::Unavailable(format!(
+                    "{}: only {name}'s language server reaches this conversation, and the person has it off in Agent HUD (Settings → Agents → {name})",
+                    undelivered::LANGUAGE_SERVER_OFF
+                )))
+            }
             Err(AcpError::InUse(words) | AcpError::Failed(words) | AcpError::SignedOut(words)) => {
                 Err(Failure::Unavailable(words))
             }

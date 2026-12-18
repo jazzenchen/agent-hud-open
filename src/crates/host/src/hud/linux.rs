@@ -108,6 +108,9 @@ pub(super) fn edge_hud_unsupported() -> Option<&'static str> {
     )
 }
 
+/// The HUD log is Windows's (hud/windows.rs).
+pub(super) fn displays_changed(_before: &[super::HudMonitor], _after: &[super::HudMonitor]) {}
+
 /// Not followed yet: a WebKitGTK page whose web process ended stays as it is.
 pub(super) fn watch_page(
     _window: &tauri::WebviewWindow,
@@ -149,6 +152,18 @@ fn requested(frame: Rect, scale: f64) -> LogicalRect {
     }
 }
 
+/// Sizes, positions and shows an X11 window at `frame` (physical pixels);
+/// show() keeps focusable/focused disabled and never calls set_focus().
+fn show_at(window: &tauri::WebviewWindow, frame: Rect) -> Result<(), String> {
+    window
+        .set_size(tauri::PhysicalSize::new(frame.width, frame.height))
+        .map_err(|error| error.to_string())?;
+    window
+        .set_position(tauri::PhysicalPosition::new(frame.x, frame.y))
+        .map_err(|error| error.to_string())?;
+    window.show().map_err(|error| error.to_string())
+}
+
 /// On layer-shell, makes the window a layer surface before its first show and
 /// lets it cover the whole output that contains the requested frame. Its
 /// pointer events are relative to the surface, so a surface that moved or
@@ -159,12 +174,12 @@ fn requested(frame: Rect, scale: f64) -> LogicalRect {
 pub(super) fn place(
     window: &tauri::WebviewWindow,
     frame: Rect,
-    canvas: Rect,
+    _canvas: Rect,
     scale: f64,
-    mode: super::types::Mode,
+    _mode: super::types::Mode,
 ) -> Result<LogicalRect, String> {
     if !layer_shell() {
-        super::generic::place(window, frame, canvas, scale, mode)?;
+        show_at(window, frame)?;
         // GTK moves an X11 window when the window manager gets to it, and
         // tao's outer position is a copy kept from the last configure event:
         // read right after the move it is still the old place (0,0 for a new

@@ -66,28 +66,30 @@ fn same_user(process: HANDLE) -> bool {
     }
 }
 
-fn desktop_exe(home: &Path) -> PathBuf {
-    let local = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join("AppData/Local"));
-    local.join("Programs/antigravity/Antigravity.exe")
+/// Where Antigravity Desktop is installed, resolved, so a running program
+/// is compared with each copy once.
+fn installed_desktops(home: &Path) -> Vec<PathBuf> {
+    crate::os::antigravity_desktops(home)
+        .into_iter()
+        .filter_map(|path| std::fs::canonicalize(path).ok())
+        .collect()
 }
 
-fn installed_desktop(process: HANDLE, home: &Path) -> bool {
+/// Whether `process` runs one of the installed copies in `desktops`.
+fn installed_desktop(process: HANDLE, desktops: &[PathBuf]) -> bool {
     let mut name = vec![0u16; 32768];
     let mut size = name.len() as u32;
     if unsafe { QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut size) } == 0 {
         return false;
     }
     let name = String::from_utf16_lossy(&name[..size as usize]);
-    let expected = desktop_exe(home);
-    let (Ok(actual), Ok(expected)) = (std::fs::canonicalize(name), std::fs::canonicalize(expected))
-    else {
+    let Ok(actual) = std::fs::canonicalize(name) else {
         return false;
     };
-    actual
-        .to_string_lossy()
-        .eq_ignore_ascii_case(&expected.to_string_lossy())
+    let actual = actual.to_string_lossy();
+    desktops
+        .iter()
+        .any(|desktop| actual.eq_ignore_ascii_case(&desktop.to_string_lossy()))
 }
 
 fn is_app_window(window: HWND) -> bool {
@@ -100,14 +102,14 @@ fn is_app_window(window: HWND) -> bool {
     len > 0 && String::from_utf16_lossy(&class_name[..len as usize]) == "Chrome_WidgetWin_1"
 }
 
-struct Candidates<'a> {
-    home: &'a Path,
+struct Candidates {
+    desktops: Vec<PathBuf>,
     windows: Vec<(HWND, u32)>,
     pids: Vec<u32>,
 }
 
 unsafe extern "system" fn collect_window(window: HWND, parameter: LPARAM) -> i32 {
-    let candidates = unsafe { &mut *(parameter as *mut Candidates<'_>) };
+    let candidates = unsafe { &mut *(parameter as *mut Candidates) };
     let mut pid = 0;
     unsafe { GetWindowThreadProcessId(window, &mut pid) };
     if pid == 0 {
@@ -118,7 +120,7 @@ unsafe extern "system" fn collect_window(window: HWND, parameter: LPARAM) -> i32
         return 1;
     }
     let process = Handle(process);
-    if same_user(process.0) && installed_desktop(process.0, candidates.home) {
+    if same_user(process.0) && installed_desktop(process.0, &candidates.desktops) {
         if !candidates.pids.contains(&pid) {
             candidates.pids.push(pid);
         }
@@ -133,15 +135,19 @@ unsafe extern "system" fn collect_window(window: HWND, parameter: LPARAM) -> i32
 /// one of its processes listens on `port`; with no port, every window, and
 /// listening means it runs at all.
 fn find_matching_windows(home: &Path, port: Option<u16>) -> Option<(Vec<(HWND, u32)>, bool)> {
+    let desktops = installed_desktops(home);
+    if desktops.is_empty() {
+        return Some((Vec::new(), false));
+    }
     let mut candidates = Candidates {
-        home,
+        desktops,
         windows: Vec::new(),
         pids: Vec::new(),
     };
     if unsafe {
         EnumWindows(
             Some(collect_window),
-            (&mut candidates as *mut Candidates<'_>) as LPARAM,
+            (&mut candidates as *mut Candidates) as LPARAM,
         )
     } == 0
     {
@@ -169,8 +175,9 @@ fn find_matching_windows(home: &Path, port: Option<u16>) -> Option<(Vec<(HWND, u
 /// already running; through the host's own start, so not while Windows ends
 /// the session.
 fn wake_desktop(home: &Path) -> bool {
-    let exe = desktop_exe(home);
-    exe.is_file() && crate::os::start_program(&exe)
+    crate::os::antigravity_desktops(home)
+        .first()
+        .is_some_and(|exe| crate::os::start_program(exe))
 }
 
 /// What a click on an Antigravity session does here: open the conversation

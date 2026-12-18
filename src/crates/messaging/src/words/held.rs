@@ -19,7 +19,7 @@ pub fn held_expired(language: Language, client: &str) -> String {
     fill(
         &tr_in(
             language,
-            "{{client}} did not take it within an hour. It goes in only if you send it.",
+            "{{client}} did not take it within an hour. It won't be sent automatically.",
         ),
         &[("client", &super::client(client))],
     )

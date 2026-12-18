@@ -1565,7 +1565,7 @@
   "This session couldn't be opened.": "Não foi possível abrir esta sessão.",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "Nada foi enviado. A mensagem espera no Agent HUD pela decisão do usuário: não a envie de novo; você será avisado do que ele escolher.",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "O Agent HUD também a mostra ao usuário, que pode cancelá-la ou, depois que ela expirar, enviá-la: não a envie de novo por conta própria.",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}} não a recebeu em uma hora. Ela só será entregue se você a enviar.",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}} não a recebeu em uma hora. Ela não será enviada automaticamente.",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "Ela pode ter sido entregue, mas não houve confirmação. Verifique na sessão; o Agent HUD não a enviará de novo.",
   "It is in the session's queue and goes in when the session can take it.": "Ela está na fila da sessão e será entregue quando a sessão puder recebê-la.",
   "Agent HUD stopped before it was sent. Nothing went in.": "O Agent HUD parou antes de enviá-la. Nada foi entregue.",
@@ -1593,6 +1593,7 @@
   "Sending messages to {{client}} is turned off in Agent HUD.": "O envio de mensagens para o {{client}} está desligado no Agent HUD.",
   "{{client}} isn't open, or doesn't have this session open.": "O {{client}} não está aberto, ou não está com esta sessão aberta.",
   "Agent HUD didn't start this session, so it goes on only in {{client}}.": "O Agent HUD não iniciou esta sessão, então ela só continua no {{client}}.",
+  "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.": "O servidor de linguagem local do Antigravity está desligado. Ligue-o em Ajustes → Agentes → Antigravity para enviar a esta conversa.",
   "{{client}} turned it down.": "O {{client}} recusou.",
   "{{client}} didn't answer in time.": "O {{client}} não respondeu a tempo.",
   "It was cancelled before it went in.": "Foi cancelada antes de entrar.",
@@ -2035,5 +2036,6 @@
   "Background image": "Imagem de fundo",
   "This screen has its own HUD settings": "Esta tela tem ajustes próprios do HUD",
   "Transparency": "Transparência",
-  "Corner radius": "Raio dos cantos"
+  "Corner radius": "Raio dos cantos",
+  "This session is archived, so the message can't be sent.": "Esta sessão está arquivada, então a mensagem não pode ser enviada."
 }

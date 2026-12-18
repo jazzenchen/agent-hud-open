@@ -155,6 +155,24 @@ pub(super) fn installed_in(home: &Path, env: &Environment, bundle_id: &str) -> V
     found
 }
 
+/// Antigravity Desktop's program wherever it was installed: the one its
+/// installer registered for `antigravity:` links, one behind a Start menu or
+/// desktop shortcut, then the standard folders, so a copy in `D:\Software`
+/// is found too (agent-hud-open#294). Never a running process: navigation
+/// asks this which running program is the installed app.
+pub(crate) fn antigravity_desktops(home: &Path) -> Vec<PathBuf> {
+    const DESKTOP: &[&str] = &["Antigravity.exe"];
+    let env: Environment = std::env::vars().collect();
+    let mut found: Vec<PathBuf> = link::scheme_program("antigravity")
+        .into_iter()
+        .chain(shortcut::programs())
+        .chain(installed_in(home, &env, ANTIGRAVITY))
+        .filter(|path| running::named(path, DESKTOP) && path.is_file())
+        .collect();
+    dedup_paths(&mut found);
+    found
+}
+
 fn dedup_paths(paths: &mut Vec<PathBuf>) {
     let mut seen = HashSet::new();
     paths.retain(|path| seen.insert(path.to_string_lossy().to_ascii_lowercase()));

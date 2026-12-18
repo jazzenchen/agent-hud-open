@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addCatalog } from "@agent-hud/ui/format";
-import { balanceColumns, visibleBalances } from "../src/balance-rows.ts";
+import {
+  balanceColumns,
+  knowsDayCost,
+  visibleBalances,
+} from "../src/balance-rows.ts";
 
 // The Chinese below is zh-Hans.json's.
 const locales = join(import.meta.dirname, "../../protocol/locales");
@@ -83,4 +87,18 @@ test("workbuddy credit balances show total, plan and reward credits as numbers",
     { name: "套餐积分", value: "499.53" },
     { name: "奖励积分", value: "1,600" },
   ]);
+});
+
+test("a balance that knows no cost for the last 24 hours leaves the card to the agent's own usage", () => {
+  // A custom API in DeepSeek Harness: the DeepSeek balance reads 0 and has
+  // no cost for the day, though the agent made calls (#295).
+  assert.equal(knowsDayCost(rows as never), false);
+  assert.equal(knowsDayCost([]), false);
+  const spent = {
+    ...rows[1],
+    metrics: {
+      periods: { day: { cost: { amount: 1.2, currency: "CNY" } } },
+    },
+  };
+  assert.equal(knowsDayCost([rows[0], spent] as never), true);
 });

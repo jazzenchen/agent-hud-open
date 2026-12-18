@@ -17,6 +17,7 @@ mod drag;
 mod glass;
 mod input;
 mod plans;
+pub(crate) mod rebuild;
 mod recovery;
 mod screen;
 mod snap;
@@ -44,7 +45,10 @@ mod worker;
 //     left_mouse_down, pointer_keys        or dragging
 //   edge_hud_unsupported                 what this host cannot do
 //   watch_page                           report a page whose process ended, and
-//                                          finished loads (recovery.rs)
+//                                          finished loads (recovery.rs); Windows also
+//                                          logs its failures and scale changes
+//   displays_changed                     the HUD log notes the screens measured
+//                                          before and after a change (Windows only)
 // generic.rs holds the pieces that need only Tauri's own window API; a host
 // re-exports those until it has a native adapter.
 #[cfg(not(target_os = "macos"))]

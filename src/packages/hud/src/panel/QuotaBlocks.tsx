@@ -9,6 +9,7 @@ import { blockRows, quotaRowKey, vendorKey, type HUDConfig } from "../model";
 import { pickedAgents } from "../resting-agents";
 import { SourceProviderBlock } from "./QuotaSection";
 import { SourceBalances } from "./SourceBalances";
+import { recentUsage } from "../recent-usage";
 import { apiLines } from "../api-lines";
 import { SourceApiLines } from "./SourceApiLines";
 import { blockLines, COMPACT_LEAST } from "./block-lines";
@@ -212,6 +213,7 @@ export function usePanelBlocks({
         content: (
           <SourceBalances
             billing={billing.filter((account) => account.vendor === vendor)}
+            recent={recentUsage(snapshot, vendorKey(vendor))}
             layout={config.panelLayout.blocks?.[`api:${vendor}`]}
             light={light}
             Logo={Logo}

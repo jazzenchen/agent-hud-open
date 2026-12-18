@@ -7,6 +7,8 @@ pub(crate) mod accent;
 mod caption;
 #[path = "windows/frame.rs"]
 mod frame;
+#[path = "windows/hud_log.rs"]
+pub(crate) mod hud_log;
 #[path = "windows/session.rs"]
 mod session;
 

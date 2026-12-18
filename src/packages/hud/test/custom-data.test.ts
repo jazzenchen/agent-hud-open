@@ -166,6 +166,27 @@ test("agents count their sessions under every name they go by", () => {
   );
 });
 
+test("an agent's tokens are its last 24 hours, none when it made no calls", () => {
+  const withRecent = {
+    ...snapshot,
+    providers: snapshot.providers.map((provider) =>
+      provider.id === "codex"
+        ? {
+            ...provider,
+            recent: { tokens: 9_600_000, costs: {}, unpricedTokens: 0 },
+          }
+        : provider,
+    ),
+  } as Snapshot;
+  assert.deepEqual(
+    collections(withRecent).agents.map((a) => [a.id, a.tokens]),
+    [
+      ["claude", 0],
+      ["codex", 9_600_000],
+    ],
+  );
+});
+
 test("a repeat picks, sorts and limits", () => {
   const tight = pick(
     all,

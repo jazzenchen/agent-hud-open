@@ -70,20 +70,28 @@ impl LocalClients {
             && !antigravity::of_command_line(session_id))
     }
     /// Why Antigravity session `session_id` takes no message from the person
-    /// while Antigravity's messages are open, as a code
-    /// (`undelivered::NOT_STARTED_HERE`): Agent HUD did not start it with its
-    /// agy server, and the language server, which reaches the apps' own
-    /// conversations, is off (or it is the command line's). None where a
-    /// message can go in, so a page offers its box only where it can.
+    /// while Antigravity's messages are open, as a code: Agent HUD did not
+    /// start it with its agy server, and either it is the command line's,
+    /// which nothing else reaches (`undelivered::NOT_STARTED_HERE`), or it
+    /// is one of the apps', which the language server reaches but its switch
+    /// is off (`undelivered::LANGUAGE_SERVER_OFF`). None where a message can
+    /// go in, so a page offers its box only where it can.
     pub fn antigravity_refusal(&self, session_id: &str) -> Option<&'static str> {
+        use super::undelivered::{LANGUAGE_SERVER_OFF, NOT_STARTED_HERE};
         let provider = Provider::Antigravity;
         let own = self
             .acp
             .as_ref()
             .is_some_and(|acp| acp.is_own(provider, session_id));
-        let service = closed_entirely(self.access, provider, Use::LocalService).is_none()
-            && !antigravity::of_command_line(session_id);
-        (!own && !service).then_some(super::undelivered::NOT_STARTED_HERE)
+        if own {
+            return None;
+        }
+        if antigravity::of_command_line(session_id) {
+            return Some(NOT_STARTED_HERE);
+        }
+        // Only the language server's route opens it (`access`): closed, its
+        // switch is off.
+        closed_entirely(self.access, provider, Use::LocalService).map(|_| LANGUAGE_SERVER_OFF)
     }
     /// Whether Antigravity session `session_id` takes no message at all: a
     /// conversation of its command line's that Agent HUD did not start. Its

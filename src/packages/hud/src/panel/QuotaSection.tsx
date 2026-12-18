@@ -2,9 +2,9 @@ import { memo, useMemo, useState } from "react";
 import type { PanelBlockLayout, Quota, Snapshot } from "@agent-hud/protocol";
 import { quotaMetricAvailability } from "../quota-metrics";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
-import { tokensShort } from "@agent-hud/ui/format";
 import { quotaAccountKey, vendorKey } from "../model";
-import { recentCost, recentUsage } from "../recent-usage";
+import { recentUsage } from "../recent-usage";
+import { RecentLine } from "./RecentLine";
 import { AccountHeader, BlockNotice, WebSignInNotice } from "./AccountHeader";
 import {
   missingReadingNotice,
@@ -112,7 +112,6 @@ export const SourceProviderBlock = memo(function SourceProviderBlock({
   const recent = missingReading
     ? recentUsage(snapshot, vendorKey(vendor))
     : null;
-  const recentMoney = recent ? recentCost(recent, format.language) : null;
   const countdown = layout.countdown ?? showReset;
   // A ring with no legend makes a compact block: stacked, the account and the
   // reset under the ring.
@@ -176,33 +175,7 @@ export const SourceProviderBlock = memo(function SourceProviderBlock({
         <>
           {missingNotice && <BlockNotice text={missingNotice} light={light} />}
           {recent ? (
-            <div
-              className="hud-source-recent"
-              title={
-                recent.unpricedTokens > 0
-                  ? t(
-                      "{{tokens}} of these tokens came from models with no API list price and are not in the cost",
-                      {
-                        tokens: new Intl.NumberFormat("en").format(
-                          recent.unpricedTokens,
-                        ),
-                      },
-                    )
-                  : undefined
-              }
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 8,
-                color: colors.secondary,
-              }}
-            >
-              <span>{t("Last 24 hours")}</span>
-              <strong style={{ color: colors.text }}>
-                {`${tokensShort(recent.tokens)} Token`}
-                {recentMoney ? ` · ${recentMoney}` : ""}
-              </strong>
-            </div>
+            <RecentLine recent={recent} light={light} />
           ) : (
             <div
               style={{

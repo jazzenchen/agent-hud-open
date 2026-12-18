@@ -2,17 +2,20 @@
 //! pixels, with Win32 button and modifier state. Geometry, hover and drag state
 //! stay in the shared owner.
 pub(super) use super::generic::{
-    global_pointer, panel_builder, place, set_drag_cursor, set_ignore_cursor, shown,
+    global_pointer, panel_builder, set_drag_cursor, set_ignore_cursor, shown,
 };
-use super::PointerKeys;
+use super::{HudMonitor, PointerKeys};
+use crate::shell::hud_log;
 #[path = "windows/backdrop.rs"]
 mod backdrop;
 #[path = "windows/displays.rs"]
 mod displays;
 #[path = "windows/page.rs"]
 mod page;
+#[path = "windows/place.rs"]
+mod place;
 pub(super) use displays::{measure_screens, screen};
-pub(super) use page::watch_page;
+pub(super) use place::place;
 
 /// Windows reports global physical desktop pixels, with a per-window DPI scale.
 pub(super) const GLOBAL_POINTS: bool = false;
@@ -116,6 +119,66 @@ pub(super) fn lay_glass(
 
 pub(super) fn edge_hud_unsupported() -> Option<&'static str> {
     None
+}
+
+/// Follows a new HUD window's page (page.rs), and notes the window's scale
+/// changes (WM_DPICHANGED) in the HUD log (Open #296).
+pub(super) fn watch_page(
+    window: &tauri::WebviewWindow,
+    on_event: std::sync::Arc<dyn Fn(super::recovery::PageEvent) + Send + Sync>,
+) -> Result<(), String> {
+    // A window with no handle yet still has its page followed; the log
+    // names its screen unknown.
+    let raw = hwnd(window).map_or(0, |hud| hud.0 as isize);
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::ScaleFactorChanged {
+            scale_factor,
+            new_inner_size: size,
+            ..
+        } = event
+        {
+            let hud = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
+            let screen = hud_log::screen_of(hud);
+            let details = format!(
+                "screen={screen} scale={scale_factor} size={}x{}",
+                size.width, size.height
+            );
+            hud_log::record("hud-scale-changed", &details);
+        }
+    });
+    page::watch_page(window, raw, on_event)
+}
+
+/// Notes in the HUD log the screens the planner measured, before and after
+/// they changed (the first time, with none before): which screen, where,
+/// how large, its scale and work area.
+pub(super) fn displays_changed(before: &[HudMonitor], after: &[HudMonitor]) {
+    let list = |monitors: &[HudMonitor]| {
+        monitors
+            .iter()
+            .map(|monitor| {
+                let (bounds, work) = (monitor.bounds, monitor.work_area);
+                let name = monitor.runtime_id.trim_start_matches("monitor:");
+                format!(
+                    "{}{} {},{} {}x{} x{} work {},{} {}x{}",
+                    hud_log::screen_name(name),
+                    if monitor.primary { " primary" } else { "" },
+                    bounds.x,
+                    bounds.y,
+                    bounds.width,
+                    bounds.height,
+                    monitor.scale_factor,
+                    work.x,
+                    work.y,
+                    work.width,
+                    work.height,
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let details = format!("before=[{}] after=[{}]", list(before), list(after));
+    hud_log::record("displays", &details);
 }
 
 /// The window that had the keyboard before the HUD took it for typing.

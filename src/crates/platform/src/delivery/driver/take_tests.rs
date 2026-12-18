@@ -4,7 +4,7 @@ use super::super::fixtures::StartFixture;
 use super::super::process::{CommandPlan, Launched, ProcessOutput, ProcessRunner};
 use super::super::starts::read_json;
 use super::*;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::fs;
 
 pub(super) const SESSION: &str = "29eb4d0a-9e2a-46c5-b72f-d40a5a3a7df9";
@@ -12,6 +12,7 @@ pub(super) const JOB: &str = "29eb4d0a";
 
 /// Claude Code as the takeover runs it: `--bg --resume` prints `prints` and
 /// its process is in the registry `registers_after` later, `stop` ends it.
+/// Where `prints` says the folder is not trusted, nothing starts.
 pub(super) struct Claude {
     calls: Mutex<Vec<Vec<String>>>,
     /// The folder each call was run in.
@@ -29,7 +30,9 @@ impl ProcessRunner for Claude {
     fn run(&self, plan: &CommandPlan) -> Result<ProcessOutput> {
         self.calls.lock().unwrap().push(plan.arguments.clone());
         self.folders.lock().unwrap().push(plan.directory.clone());
+        let refused = self.prints.contains("Workspace not trusted");
         let stdout = match plan.arguments.first().map(String::as_str) {
+            Some("--bg") if refused => self.prints.clone(),
             Some("--bg") => {
                 let (path, after) = (self.registry.clone(), self.registers_after);
                 std::thread::spawn(move || {
@@ -45,7 +48,7 @@ impl ProcessRunner for Claude {
             _ => String::new(),
         };
         Ok(ProcessOutput {
-            code: Some(0),
+            code: Some(if refused { 1 } else { 0 }),
             stdout: stdout.into_bytes(),
             stderr: Vec::new(),
             timed_out: false,
@@ -259,6 +262,46 @@ fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began()
     let calls = claude.commands();
     assert_eq!(calls, vec![vec!["--bg", "--resume", SESSION]]);
     assert_eq!(claude.folders.lock().unwrap().clone(), vec![Some(began)]);
+}
+
+#[test]
+fn a_claude_job_starts_where_the_session_belongs_not_where_its_agent_went() {
+    let fixture = StartFixture::new();
+    let (drivers, claude, _) = drivers(
+        &fixture,
+        &format!("backgrounded · {JOB} (idle — send a prompt to start)\n"),
+    );
+    let began = fixture.home().join("project");
+    let went = began.join("sub");
+    let moved = began.join(".claude/worktrees/task");
+    for folder in [&went, &moved] {
+        fs::create_dir_all(folder).unwrap(); // plain directory
+    }
+    let file = fixture
+        .home()
+        .join(".claude/projects/-home-project")
+        .join(format!("{SESSION}.jsonl"));
+    fs::create_dir_all(file.parent().unwrap()).unwrap(); // plain directory
+    let cwd = |folder: &Path| json!({"type": "user", "sessionId": SESSION, "cwd": folder});
+    let relocated = |folder: &Path| json!({"type": "relocated", "relocatedCwd": folder});
+    // Its agent ran `cd` into a folder of the project: the session stays
+    // where it began, also where Agent HUD saw it last.
+    let mut lines = vec![cwd(&began), cwd(&went), relocated(&began)];
+    let write = |lines: &[Value]| {
+        let lines = lines.iter().map(Value::to_string).collect::<Vec<_>>();
+        fs::write(&file, lines.join("\n")).unwrap();
+    };
+    write(&lines);
+    let (came, _) = drivers.take(Provider::Claude, &session(&went));
+    assert_eq!(came, Came::Done);
+    assert_eq!(claude.folders.lock().unwrap()[0], Some(began.clone()));
+    drivers.release(Provider::Claude, SESSION).unwrap();
+    // It moved into a worktree: there.
+    lines.extend([relocated(&moved), cwd(&moved), cwd(&went)]);
+    write(&lines);
+    let (came, _) = drivers.take(Provider::Claude, &session(&went));
+    assert_eq!(came, Came::Done);
+    assert_eq!(claude.folders.lock().unwrap().last(), Some(&Some(moved)));
 }
 
 #[test]

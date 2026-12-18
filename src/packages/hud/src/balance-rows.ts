@@ -29,6 +29,13 @@ export function visibleBalances(
     .sort((a, b) => position(a.id) - position(b.id));
 }
 
+/** Whether any of these balances knows what the last 24 hours cost. When
+ * none does, as when the agent's calls go to an API of its own, its card
+ * shows the agent's own last 24 hours instead (#295). */
+export function knowsDayCost(rows: readonly BillingAccount[]): boolean {
+  return rows.some((row) => row.metrics?.periods.day?.cost != null);
+}
+
 /** What a balance card can show, in picker order. */
 export const balanceMeasures = ["quota", "burn", "cost"] as const;
 export type BalanceMeasure = (typeof balanceMeasures)[number];

@@ -1531,7 +1531,7 @@
   "This session couldn't be opened.": "無法開啟這個工作階段。",
   "Nothing was sent. The message waits in Agent HUD for the user to decide: do not send it again, and you are told what they choose.": "什麼都沒有傳送。這則訊息留在 Agent HUD 裡等使用者決定：不要再傳一次，使用者決定後會告訴你。",
   "Agent HUD also shows it to the user, who can cancel it or, once it expires, send it: do not send it again yourself.": "Agent HUD 也把它顯示給使用者了。使用者可以取消；過期後，也可以再傳送。你自己不要再傳一次。",
-  "{{client}} did not take it within an hour. It goes in only if you send it.": "{{client}} 一小時內沒有收下這則訊息。只有你按傳送，它才會送進去。",
+  "{{client}} did not take it within an hour. It won't be sent automatically.": "{{client}} 一小時內沒有收下這則訊息，不會再自動傳送。",
   "It may have gone in, but nothing confirmed it. Look in the session; Agent HUD will not send it again.": "它可能已經送到，但沒有得到確認。請到工作階段裡看看；Agent HUD 不會再傳送它。",
   "It is in the session's queue and goes in when the session can take it.": "它在這個工作階段的佇列裡，工作階段能接收時就會送到。",
   "Agent HUD stopped before it was sent. Nothing went in.": "Agent HUD 在傳送之前就停止了，什麼都沒有送進去。",
@@ -1559,6 +1559,7 @@
   "Sending messages to {{client}} is turned off in Agent HUD.": "在 Agent HUD 裡，給 {{client}} 傳訊息已關閉。",
   "{{client}} isn't open, or doesn't have this session open.": "{{client}} 沒有開啟，或者沒有開啟這個工作階段。",
   "Agent HUD didn't start this session, so it goes on only in {{client}}.": "這個工作階段不是 Agent HUD 開的，只能在 {{client}} 裡繼續。",
+  "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.": "Antigravity 的本機語言服務沒開。在「設定 → Agent → Antigravity」中開啟它，就能傳訊息給這個對話。",
   "{{client}} turned it down.": "{{client}} 拒收了它。",
   "{{client}} didn't answer in time.": "{{client}} 沒有及時回應。",
   "It was cancelled before it went in.": "它在送進去之前就被取消了。",
@@ -1993,5 +1994,6 @@
   "Background image": "背景圖片",
   "This screen has its own HUD settings": "此螢幕已單獨設定 HUD",
   "Transparency": "透明度",
-  "Corner radius": "圓角"
+  "Corner radius": "圓角",
+  "This session is archived, so the message can't be sent.": "此工作階段已封存，訊息無法傳送。"
 }
