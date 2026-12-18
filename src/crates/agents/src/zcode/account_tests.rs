@@ -194,6 +194,7 @@ fn an_unknown_zcode_format_is_not_sent_as_a_token() {
 }
 
 const BIGMODEL_QUOTA: &str = "https://open.bigmodel.cn/api/monitor/usage/quota/limit";
+const ZAI_QUOTA: &str = "https://api.z.ai/api/monitor/usage/quota/limit";
 const BALANCE: &str = "https://zcode.z.ai/api/v1/zcode-plan/billing/balance?app_version=3.17.2";
 /// Sealed as `V2_OS` is: the login, its profile, the BigModel account linked
 /// to it, a login of the plan's own family and a link to another login.
@@ -249,6 +250,34 @@ fn own_login(quota: Result<Value, HttpFailure>) -> FakeHost {
         .answer_for(BIGMODEL_QUOTA, "Bearer direct-plan-token", quota)
 }
 
+fn balance() -> Value {
+    json!({"success": true, "data": {
+        "plans": [{"name": "ZCode Pro", "status": "active"}],
+        "balances": [{"name": "Monthly Credits", "total_units": 1000, "used_units": 250}],
+    }})
+}
+
+fn two_plan_login(bigmodel: Result<Value, HttpFailure>) -> FakeHost {
+    FakeHost::new("/tmp/zc")
+        .file(
+            V2_PATH,
+            &json!({
+                "zcodejwttoken": "start-token",
+                "oauth:active_provider": "zai",
+                "oauth:zai:user_info": json!({"id": "zai-user"}).to_string(),
+                "oauth:zai:access_token": "zai-plan-token",
+                "oauth:linked_bigmodel": json!({
+                    "userId": "zai-user", "customerId": "bm-customer-1",
+                    "accessToken": "linked-plan-token",
+                }).to_string(),
+            })
+            .to_string(),
+        )
+        .answer_for(BIGMODEL_QUOTA, "Bearer linked-plan-token", bigmodel)
+        .answer_for(ZAI_QUOTA, "Bearer zai-plan-token", Ok(credit_limits()))
+        .answer_for(BALANCE, "Bearer start-token", Ok(balance()))
+}
+
 #[test]
 fn reads_the_coding_plan_through_the_bigmodel_account_linked_to_the_login() {
     let host = linked_login(Ok(credit_limits()));
@@ -284,8 +313,8 @@ fn reads_the_coding_plan_through_the_bigmodel_account_linked_to_the_login() {
     assert_eq!(reading.quotas[1]["windowDurationSeconds"], 604800.0);
     assert_eq!(reading.quotas[1]["usedPercent"], 5.0);
     // The start plan is asked for as well, so that an account with both
-    // shows both. Its service refuses an account on a coding plan, as it
-    // does here: the plan's windows are the reading, on their own.
+    // shows both. The fake answers Unreachable: the plan's windows are
+    // returned with a transient failure, not as a complete reading.
     assert_eq!(
         *host.asked.borrow(),
         [
@@ -298,6 +327,7 @@ fn reads_the_coding_plan_through_the_bigmodel_account_linked_to_the_login() {
     );
     assert!(reading.additional_accounts.is_empty());
     assert!(reading.notice.is_none());
+    assert!(matches!(reading.failure, Some(Unread::Transient { .. })));
 }
 
 #[test]
@@ -305,10 +335,7 @@ fn an_account_with_a_coding_plan_and_the_start_plan_shows_both() {
     let host = linked_login(Ok(credit_limits())).answer_for(
         BALANCE,
         "Bearer v2-fixture-token",
-        Ok(json!({"success": true, "data": {
-            "plans": [{"name": "ZCode Pro", "status": "active"}],
-            "balances": [{"name": "Monthly Credits", "total_units": 1000, "used_units": 250}],
-        }})),
+        Ok(balance()),
     );
     let reading = read(&host).unwrap();
     let plan = reading.account.clone().unwrap();
@@ -331,6 +358,7 @@ fn an_account_with_a_coding_plan_and_the_start_plan_shows_both() {
         ]
     );
     assert_eq!(reading.quotas[2]["usedPercent"], 25.0);
+    assert!(reading.failure.is_none());
 
     // A start plan without allowances adds no account and no notice.
     let host = linked_login(Ok(credit_limits())).answer_for(
@@ -342,6 +370,7 @@ fn an_account_with_a_coding_plan_and_the_start_plan_shows_both() {
     assert_eq!(reading.quotas.len(), 2);
     assert!(reading.additional_accounts.is_empty());
     assert!(reading.notice.is_none());
+    assert!(reading.failure.is_none());
 }
 
 #[test]
@@ -409,39 +438,127 @@ fn a_linked_account_of_another_login_is_not_used() {
 }
 
 #[test]
-fn an_ended_coding_plan_sign_in_is_signed_out() {
+fn an_ended_coding_plan_sign_in_does_not_hide_other_plans() {
     // The service refuses it in the answer as well as with the status.
     for quota in [
         Err(HttpFailure::Status(401)),
+        Err(HttpFailure::Status(403)),
         Ok(json!({"code": 401, "msg": "token expired or incorrect"})),
+        Ok(json!({"code": 403, "msg": "token expired or incorrect"})),
     ] {
-        let host = linked_login(quota);
+        let host = linked_login(quota.clone()).answer_for(
+            BALANCE,
+            "Bearer v2-fixture-token",
+            Ok(balance()),
+        );
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.quotas.len(), 1);
+        assert_eq!(reading.account.unwrap()["plan"], "ZCode Pro");
+        assert!(reading.failure.is_none());
+        assert!(reading
+            .notice
+            .unwrap()
+            .contains("BigModel coding plan sign-in has ended"));
+        assert_eq!(host.asked.borrow().len(), 2);
+
+        let host = two_plan_login(quota.clone());
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.quotas.len(), 3);
+        assert!(reading.failure.is_none());
+        assert!(reading
+            .notice
+            .unwrap()
+            .contains("BigModel coding plan sign-in has ended"));
+        assert_eq!(host.asked.borrow().len(), 3);
+
+        let host = linked_login(quota).answer_for(
+            BALANCE,
+            "Bearer v2-fixture-token",
+            Err(HttpFailure::Status(401)),
+        );
         assert_eq!(read(&host).err().unwrap().kind(), "signedOut");
+        assert_eq!(host.asked.borrow().len(), 2);
     }
 }
 
 #[test]
-fn a_coding_plan_that_cannot_be_read_falls_back_to_the_start_plan() {
-    let start_plan = json!({"success": true, "data": {
-        "plans": [{"name": "ZCode Pro", "status": "active"}],
-        "balances": [],
-    }});
-    for quota in [
-        Err(HttpFailure::Unreachable),
-        Err(HttpFailure::Status(429)),
-        Err(HttpFailure::Status(503)),
-        // An answer that says there is no plan, in words this reader does not know.
-        Ok(
-            json!({"code": 500, "success": false, "msg": "This account is not entitled to a coding plan"}),
-        ),
-    ] {
-        let host = linked_login(quota).answer_for(
+fn an_ended_start_plan_sign_in_does_not_hide_the_coding_plan() {
+    for status in [401, 403] {
+        let host = linked_login(Ok(credit_limits())).answer_for(
             BALANCE,
             "Bearer v2-fixture-token",
-            Ok(start_plan.clone()),
+            Err(HttpFailure::Status(status)),
         );
         let reading = read(&host).unwrap();
+        assert_eq!(reading.quotas.len(), 2);
+        assert_eq!(reading.account.unwrap()["plan"], "lite");
+        assert!(reading.failure.is_none());
+        assert!(reading
+            .notice
+            .unwrap()
+            .contains("start plan sign-in has ended"));
+    }
+}
+
+#[test]
+fn temporary_failures_return_partial_readings_with_a_transient_failure() {
+    for failure in [
+        HttpFailure::Unreachable,
+        HttpFailure::Status(429),
+        HttpFailure::Status(503),
+        HttpFailure::Limited {
+            retry_after: Some(60),
+        },
+    ] {
+        let host = linked_login(Err(failure)).answer_for(
+            BALANCE,
+            "Bearer v2-fixture-token",
+            Ok(balance()),
+        );
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.quotas.len(), 1);
         assert_eq!(reading.account.unwrap()["plan"], "ZCode Pro");
-        assert!(reading.quotas.is_empty());
+        assert_eq!(reading.failure, Some(failure.unread()));
+
+        let host = linked_login(Ok(credit_limits())).answer_for(
+            BALANCE,
+            "Bearer v2-fixture-token",
+            Err(failure),
+        );
+        let reading = read(&host).unwrap();
+        assert_eq!(reading.quotas.len(), 2);
+        assert_eq!(reading.account.unwrap()["plan"], "lite");
+        assert_eq!(reading.failure, Some(failure.unread()));
+    }
+    let host = two_plan_login(Err(HttpFailure::Unreachable));
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.quotas.len(), 3);
+    assert!(matches!(reading.failure, Some(Unread::Transient { .. })));
+}
+
+#[test]
+fn an_unrecognized_no_plan_answer_does_not_fail_the_start_plan_reading() {
+    let host = linked_login(Ok(json!({
+        "code": 500, "success": false, "msg": "This account is not entitled to a coding plan",
+    })))
+    .answer_for(BALANCE, "Bearer v2-fixture-token", Ok(balance()));
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.account.unwrap()["plan"], "ZCode Pro");
+    assert_eq!(reading.quotas.len(), 1);
+    assert!(reading.failure.is_none());
+}
+
+#[test]
+fn cancellation_stops_before_each_remaining_request() {
+    for count in 0..3 {
+        let mut host = two_plan_login(Ok(credit_limits()));
+        host.cancel_after_requests = Some(count);
+        assert_eq!(
+            read(&host).err().unwrap().reason(),
+            "Account reading was stopped"
+        );
+        let asked = host.asked.borrow();
+        let urls: Vec<_> = asked.iter().map(|(url, _)| url.as_str()).collect();
+        assert_eq!(urls, [BIGMODEL_QUOTA, ZAI_QUOTA, BALANCE][..count]);
     }
 }

@@ -23,6 +23,7 @@ const FAMILIES: [(&str, &str); 2] = [
 
 /// A plan ZCode holds a sign-in for.
 struct Plan {
+    family: &'static str,
     quota: &'static str,
     token: String,
     /// The linked BigModel account, else the login: whose plan it is.
@@ -62,6 +63,7 @@ fn plans(creds: &Value, opener: &Opener, uid: Option<&str>) -> Vec<Plan> {
                 .and_then(|link| str_field(&link["accessToken"]))
                 .or_else(|| text(format!("oauth:{login}:access_token")))?;
             Some(Plan {
+                family,
                 quota,
                 token,
                 identity: linked
@@ -73,17 +75,21 @@ fn plans(creds: &Value, opener: &Opener, uid: Option<&str>) -> Vec<Plan> {
         .collect()
 }
 
-fn signed_out() -> Unread {
+fn signed_out(plan: &Plan) -> Unread {
     Unread::SignedOut(tr!(
-        "{{name}}'s saved sign-in has ended; sign in again in {{name}}.",
-        name = "ZCode"
+        "ZCode's {{plan}} coding plan sign-in has ended; sign in again in ZCode.",
+        plan = if plan.family == "bigmodel" {
+            "BigModel"
+        } else {
+            "Z.ai"
+        }
     ))
 }
 
-/// The plans' windows and accounts; None when ZCode holds no plan's sign-in,
-/// or no plan of the account could be read. Only a refused sign-in is an
-/// error: a plan that could not be read another way is left out, and the
-/// start plan's balance is read in its place (`super::read`).
+/// The plans' windows and accounts, and their sign-in and transient failures.
+/// A missing plan is left out; each sign-in failure is independent of the
+/// other plans and the start plan (`super::read`). Only cancellation stops
+/// reading the remaining plans.
 pub(super) fn read(
     host: &dyn Host,
     creds: &Value,
@@ -91,9 +97,13 @@ pub(super) fn read(
     uid: Option<&str>,
     email: Option<&str>,
     name: Option<&str>,
-) -> Result<Option<Reading>, Unread> {
+) -> Result<(Reading, Vec<Unread>), Unread> {
     let mut reading = Reading::empty("zcode");
+    let mut failures = Vec::new();
     for plan in plans(creds, opener, uid) {
+        if host.cancelled() {
+            return Err(tr!("Account reading was stopped").into());
+        }
         let bearer = format!("Bearer {}", plan.token);
         let asked = host.http_json(&HttpRequest {
             url: plan.quota,
@@ -104,17 +114,23 @@ pub(super) fn read(
         });
         // The service refuses an ended sign-in with the status or, with HTTP
         // 200, in its answer. That alone is the sign-in's end.
-        if matches!(asked, Err(HttpFailure::Status(401 | 403))) {
-            return Err(signed_out());
-        }
-        // No answer, the service busy or down, an answer that is no plan's,
-        // or one that names no plan this reader knows: none of these is the
-        // sign-in's doing. The start plan's balance stands in for the plan.
-        let Ok(body) = asked else {
-            continue;
+        let body = match asked {
+            Ok(body) => body,
+            Err(HttpFailure::Status(401 | 403)) => {
+                failures.push(signed_out(&plan));
+                continue;
+            }
+            Err(failure) => {
+                let unread = failure.unread();
+                if matches!(unread, Unread::Transient { .. }) {
+                    failures.push(unread);
+                }
+                continue;
+            }
         };
         if matches!(body["code"].as_i64(), Some(401 | 403)) {
-            return Err(signed_out());
+            failures.push(signed_out(&plan));
+            continue;
         }
         let id = account_id("zcode", &[&plan.identity]);
         let Some(Ok((quotas, level))) = coding_plans::signed_in_plan(&body, plan.quota, &id) else {
@@ -138,5 +154,5 @@ pub(super) fn read(
             reading.additional_accounts.push(account);
         }
     }
-    Ok(reading.account.is_some().then_some(reading))
+    Ok((reading, failures))
 }

@@ -3,8 +3,8 @@
 //! in memory, reads the coding plans it holds a sign-in for (`coding_plan`) and the
 //! start plan's balance from `https://zcode.z.ai/api/v1/zcode-plan/billing/balance`.
 use crate::account::{
-    account_id, merge, names_none, read_json_bounded, status, Answer, Host, HttpFailure,
-    HttpRequest, Provider, Reading, Unread,
+    account_id, append_notice, merge, names_none, read_json_bounded, status, Answer, Host,
+    HttpFailure, HttpRequest, Provider, Reading, Unread,
 };
 use crate::l10n::tr;
 use chrono::{DateTime, Utc};
@@ -46,23 +46,43 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
 
     let (uid, email, name) = extract_profile(&creds, &opener, &jwt);
     let (uid, email, name) = (uid.as_deref(), email.as_deref(), name.as_deref());
-    // Only a refused sign-in ends the reading here; a coding plan that could
-    // not be read another way is left out (`coding_plan::read`).
-    let mut reading = match coding_plan::read(host, &creds, &opener, uid, email, name) {
-        Ok(found) => found.unwrap_or_else(|| Reading::empty("zcode")),
-        Err(unread @ Unread::SignedOut(_)) => return Err(unread),
-        Err(_) => Reading::empty("zcode"),
-    };
+    let (mut reading, mut failures) = coding_plan::read(host, &creds, &opener, uid, email, name)?;
     // An account can hold a coding plan and the start plan: both are shown.
-    // A plan's windows stay when the start plan's cannot be read or it has
-    // none; without a plan, the start plan's reading is the whole reading.
+    // A plan's sign-in is independent of the start plan's sign-in. Try both,
+    // unless the engine stops the reading between requests.
+    if host.cancelled() {
+        return Err(tr!("Account reading was stopped").into());
+    }
     let planned = !names_none(&reading);
     match start_plan(host, &jwt, uid, email, name) {
         Ok(found) if !planned || !found.quotas.is_empty() => merge(&mut reading, found),
         Ok(_) => {}
-        Err(_) if planned => {}
-        Err(unread) => return Err(unread),
+        Err(unread) => failures.push(unread),
     }
+    if names_none(&reading) {
+        // Report an ended sign-in only when no account could be read.
+        if let Some(unread) = failures
+            .iter()
+            .find(|unread| matches!(unread, Unread::SignedOut(_)))
+        {
+            return Err(unread.clone());
+        }
+        if let Some(unread) = Unread::combined(failures) {
+            return Err(unread);
+        }
+        return Ok(reading);
+    }
+    let mut transient = Vec::new();
+    for unread in failures {
+        match unread {
+            Unread::SignedOut(notice) => append_notice(&mut reading, notice),
+            Unread::Transient { .. } => transient.push(unread),
+            Unread::Failed(_) => {}
+        }
+    }
+    // A temporary failure must not replace the last complete reading with
+    // only the accounts we could reach this time.
+    reading.failure = Unread::combined(transient);
     Ok(reading)
 }
 
@@ -89,8 +109,7 @@ fn start_plan(
         })
         .map_err(|failure| match failure {
             HttpFailure::Status(401 | 403) => Unread::SignedOut(tr!(
-                "{{name}}'s saved sign-in has ended; sign in again in {{name}}.",
-                name = "ZCode"
+                "ZCode's start plan sign-in has ended; sign in again in ZCode."
             )),
             other => other.unread(),
         })?;
