@@ -157,6 +157,7 @@ fn parse_user_info(
 ) -> Option<QoderLocal> {
     let inner = root
         .get("userInfo")
+        .or_else(|| root.get("user"))
         .filter(|v| v.is_object())
         .unwrap_or(root);
     let token = str_field(&inner["token"])
@@ -181,7 +182,7 @@ fn parse_user_info(
     let cached_plan = plan_val
         .as_ref()
         .and_then(plan_name)
-        .or_else(|| plan_name(inner));
+        .or_else(|| explicit_plan_name(inner));
     Some(QoderLocal {
         token,
         user_id,
@@ -195,13 +196,16 @@ fn parse_user_info(
 }
 
 pub(super) fn plan_name(v: &Value) -> Option<String> {
+    explicit_plan_name(v).or_else(|| str_field(&v["name"]))
+}
+
+fn explicit_plan_name(v: &Value) -> Option<String> {
     for key in [
         "plan_tier_name",
         "planTierName",
         "tier_name",
         "tierName",
         "planName",
-        "name",
     ] {
         if let Some(s) = str_field(&v[key]) {
             return Some(s);

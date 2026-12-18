@@ -1,4 +1,5 @@
-//! Parsing Qoder's `/sash/api/v2/me/usage`, `big_model_credits`, and cached `creditUsage`.
+//! Parsing Qoder's `/sash/api/v2/me/usage`, `big_model_credits`,
+//! `organization-shared-usages/big_model_credits`, and cached `creditUsage`.
 use super::local::{plan_name, LocalSpec};
 use crate::account::{status, Reading};
 use crate::l10n::tr;
@@ -7,18 +8,36 @@ use serde_json::{json, Value};
 
 pub(super) struct Summary {
     personal: Option<Quota>,
-    organization: Option<OrganizationQuota>,
+    pub(super) includes_shared: bool,
+    pub(super) organization: Option<OrganizationQuota>,
     pub plan: Option<String>,
 }
 
-struct Quota {
+impl Summary {
+    pub(super) fn from_organization(organization: OrganizationQuota) -> Self {
+        Self {
+            personal: None,
+            includes_shared: false,
+            organization: Some(organization),
+            plan: None,
+        }
+    }
+
+    pub(super) fn has_personal_credits(&self) -> bool {
+        self.personal
+            .as_ref()
+            .is_some_and(|quota| quota.total > 0.0)
+    }
+}
+
+pub(super) struct Quota {
     used: f64,
     total: f64,
     percent: f64,
     reset: Option<String>,
 }
 
-enum OrganizationQuota {
+pub(super) enum OrganizationQuota {
     Available(Quota),
     Unavailable,
 }
@@ -38,11 +57,7 @@ pub(super) fn finish_reading(
         // Said only when no personal credits show either: Qoder may mark the
         // package unavailable for accounts that never had one.
         Some(OrganizationQuota::Unavailable) => {
-            if !summary
-                .personal
-                .as_ref()
-                .is_some_and(|quota| quota.total > 0.0)
-            {
+            if !summary.has_personal_credits() {
                 reading.notice = Some(tr!("Organization credits are unavailable."));
             }
             None
@@ -108,31 +123,57 @@ fn amount(value: &Value) -> Option<f64> {
     value.as_f64().filter(|n| n.is_finite() && *n >= 0.0)
 }
 
-pub(super) fn parse(raw: &Value) -> Option<Summary> {
-    let root = raw
-        .get("result")
+fn unwrap_envelope(raw: &Value) -> &Value {
+    raw.get("result")
         .or_else(|| raw.get("data"))
         .filter(|v| v.is_object())
-        .unwrap_or(raw);
+        .unwrap_or(raw)
+}
+
+pub(super) fn is_enterprise_usage(raw: &Value) -> bool {
+    let root = unwrap_envelope(raw);
+    let mode = field(root, "displayMode", "display_mode").as_str();
+    mode.is_some_and(|m| m.eq_ignore_ascii_case("enterprise"))
+        && field(root, "qoderUsage", "qoder_usage").is_null()
+}
+
+pub(super) fn parse_organization_shared_usage(raw: &Value) -> Option<OrganizationQuota> {
+    let root = unwrap_envelope(raw);
+    let shared = field(root, "sharedQuota", "shared_quota");
+    let (used, total, _) = quota_summary(shared)?;
+    if total <= 0.0 {
+        return None;
+    }
+    // Use exact counts rather than the rounded usage_percentage integer, and
+    // leave reset unset because quota_detail.expires_at is the org pool expiry.
+    build_quota(used, total, None, None).map(OrganizationQuota::Available)
+}
+
+pub(super) fn parse(raw: &Value) -> Option<Summary> {
+    let root = unwrap_envelope(raw);
     let usage = root
         .get("qoderUsage")
         .or_else(|| root.get("qoder_usage"))
         .filter(|v| v.is_object())
         .unwrap_or(root);
     let plan = plan_name(usage).or_else(|| plan_name(root));
-    let personal = personal_quota(usage, root);
+    let (personal, includes_shared) = match personal_quota(usage, root) {
+        Some((quota, shared)) => (Some(quota), shared),
+        None => (None, false),
+    };
     let organization =
         organization_quota(field(usage, "orgResourcePackage", "org_resource_package")).or_else(
             || organization_quota(field(root, "orgResourcePackage", "org_resource_package")),
         );
     (personal.is_some() || organization.is_some()).then_some(Summary {
         personal,
+        includes_shared,
         organization,
         plan,
     })
 }
 
-fn personal_quota(usage: &Value, root: &Value) -> Option<Quota> {
+fn personal_quota(usage: &Value, root: &Value) -> Option<(Quota, bool)> {
     let reset = parse_reset(field(usage, "expiresAt", "expires_at"))
         .or_else(|| parse_reset(field(usage, "nextResetAt", "next_reset_at")))
         .or_else(|| parse_reset(field(root, "nextResetAt", "next_reset_at")));
@@ -145,20 +186,21 @@ fn personal_quota(usage: &Value, root: &Value) -> Option<Quota> {
         } else {
             (u, t, g)
         };
-        return build_quota(used, total, given, reset);
+        return build_quota(used, total, given, reset).map(|quota| (quota, false));
     }
     if let Some((u, t, g)) = quota_summary(field(usage, "totalQuota", "total_quota")) {
         let (su, st, _) =
             quota_summary(field(usage, "sharedQuota", "shared_quota")).unwrap_or((0.0, 0.0, None));
-        let (used, total, given) = if st > 0.0 || su > 0.0 {
+        let includes_shared = st > 0.0 || su > 0.0;
+        let (used, total, given) = if includes_shared {
             (u + su, t + st, None)
         } else {
             (u, t, g)
         };
-        return build_quota(used, total, given, reset);
+        return build_quota(used, total, given, reset).map(|quota| (quota, includes_shared));
     }
     let (u, t, g) = quota_pair(usage)?;
-    build_quota(u, t, g, reset)
+    build_quota(u, t, g, reset).map(|quota| (quota, false))
 }
 
 fn organization_quota(package: &Value) -> Option<OrganizationQuota> {
