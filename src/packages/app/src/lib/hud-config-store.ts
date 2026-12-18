@@ -339,3 +339,11 @@ export function updateScreenHUDConfig(
     },
   };
 }
+/** Effective global HUD visibility: a session-only override takes precedence
+ * over the persisted `settings.hudVisible` preference until the app restarts. */
+export function effectiveHudVisible(
+  sessionHudVisible: boolean | null | undefined,
+  savedHudVisible: boolean | undefined,
+): boolean {
+  return sessionHudVisible ?? savedHudVisible !== false;
+}

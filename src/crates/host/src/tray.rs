@@ -39,14 +39,13 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "tray-toggle-hud" => crate::coordinator::toggle_session_hud_visible(app),
-            "hud-context-hide" => crate::coordinator::set_session_hud_visible(app, false),
-            "tray-settings" | "hud-context-settings" => crate::auxiliary::show(app),
-            "tray-statistics" | "hud-context-statistics" => statistics(app),
+            "tray-settings" => crate::auxiliary::show(app),
+            "tray-statistics" => statistics(app),
             "tray-web-local" => web::open(app, WebRoute::Local),
             "tray-web-tailscale" => web::open(app, WebRoute::Tailscale),
             "tray-web-remote" => web::open(app, WebRoute::Remote),
             "tray-update" => crate::coordinator::open_update_page(app),
-            "tray-quit" | "hud-context-quit" => app.exit(0),
+            "tray-quit" => app.exit(0),
             id if id.starts_with("tray-data-") => statistics(app),
             _ => {}
         })

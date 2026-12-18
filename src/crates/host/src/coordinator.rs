@@ -152,28 +152,8 @@ pub(crate) fn presentation_changed(app: &tauri::AppHandle, view: &Value) {
     wake(app, DISPLAY, |_| {});
 }
 
-/// Sets or clears the session-only HUD visibility override without changing
-/// the persisted `hudVisible` setting on disk.
-pub(crate) fn set_session_hud_visible(app: &tauri::AppHandle, visible: bool) {
-    let Some(presentation) = app.try_state::<Presentation>() else {
-        return;
-    };
-    let persisted = app
-        .try_state::<crate::Service>()
-        .and_then(|service| {
-            service
-                .latest_snapshot
-                .read()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone()
-        })
-        .is_none_or(|snapshot| snapshot["settings"]["hudVisible"] != false);
-    let next = (visible != persisted).then_some(visible);
-    let view = presentation.set_session_hud_visible(next);
-    presentation_changed(app, &view);
-}
-
-/// Toggles the floating HUD for the current session only.
+/// Toggles the floating HUD for the current session only, without changing the
+/// persisted `hudVisible` setting on disk.
 pub(crate) fn toggle_session_hud_visible(app: &tauri::AppHandle) {
     let Some(presentation) = app.try_state::<Presentation>() else {
         return;
@@ -185,9 +165,15 @@ pub(crate) fn toggle_session_hud_visible(app: &tauri::AppHandle) {
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     });
+    let persisted = snapshot
+        .as_deref()
+        .is_none_or(|s| s["settings"]["hudVisible"] != false);
     let current =
         crate::presentation::effective_hud_visible(&presentation.view(), snapshot.as_deref());
-    set_session_hud_visible(app, !current);
+    let next_visible = !current;
+    let override_value = (next_visible != persisted).then_some(next_visible);
+    let view = presentation.set_session_hud_visible(override_value);
+    presentation_changed(app, &view);
 }
 
 /// A HUD dropped at a new place keeps it. Its mode stays the one chosen: a
