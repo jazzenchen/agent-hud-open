@@ -106,11 +106,15 @@ test("a mark draws the windows of the account nearest its limit, in the panel's 
   assert.deepEqual(markWindows({ quotas: [] }), []);
 });
 
-test("stale and expired marks keep no old numeric arc", () => {
+test("stale marks keep their arc in grey while passed resets draw an empty ring", () => {
   const quotas = [
     { ...row("stale", "a", 90, "stale") },
     {
       ...row("expired", "a", 100, "critical"),
+      resetAt: "2000-01-01T00:00:00Z",
+    },
+    {
+      ...row("expired-stale", "a", 85, "stale"),
       resetAt: "2000-01-01T00:00:00Z",
     },
     row("live", "a", 40),
@@ -119,16 +123,16 @@ test("stale and expired marks keep no old numeric arc", () => {
     markItems({ quotas }, "consumed", undefined, Date.now()).map(
       (item) => item.percent,
     ),
-    [null, null, 40],
+    [90, null, null, 40],
   );
   assert.deepEqual(
     markItems(
-      { quotas: quotas.slice(0, 2) },
+      { quotas: quotas.slice(0, 3) },
       "remaining",
       undefined,
       Date.now(),
     ).map((item) => item.percent),
-    [null, null],
+    [10, null, null],
   );
 });
 

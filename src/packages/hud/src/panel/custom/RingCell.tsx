@@ -17,7 +17,7 @@ import { UsageRing } from "../../usage-meter/UsageRing";
 import type { RingStyle } from "../../usage-meter/arcs";
 import { tabular } from "../theme";
 import { mostUsed } from "../QuotaRingCard";
-import { liveWindow } from "../../held-reading";
+import { resetPassed } from "../../held-reading";
 import { quotaMetric } from "../../quota-metrics";
 import { sameAgent } from "./custom-collections";
 import { formatted, type Scope } from "./custom-data";
@@ -111,9 +111,9 @@ export function RingCell({
         <UsageRing
           style={style}
           items={rows.map((row) => ({
-            percent: liveWindow(row, now)
-              ? quotaPercent(row.usedPercent, format.quotaDisplay)
-              : null,
+            percent: resetPassed(row, now)
+              ? null
+              : quotaPercent(row.usedPercent, format.quotaDisplay),
             color: color ?? levelColor(row.status, drawing.colors, false),
           }))}
           spec={{ size: ring, width: ring / 10, hole: ring * 0.56, gap: 3 }}

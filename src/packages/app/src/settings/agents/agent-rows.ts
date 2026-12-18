@@ -158,7 +158,6 @@ export function quotaLine(quotas: Quota[], now = Date.now()): string | null {
   const shown = quotas
     .filter((quota) => (quota.accountId ?? quota.account) === account)
     .filter((quota) => quota.usedPercent !== null)
-    .filter((quota) => quota.status !== "stale")
     .filter((quota) => {
       const reset = quota.resetAt ? Date.parse(quota.resetAt) : NaN;
       return !Number.isFinite(reset) || reset > now;

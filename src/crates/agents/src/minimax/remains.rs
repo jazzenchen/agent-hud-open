@@ -20,6 +20,10 @@ pub(crate) enum Answer {
 pub(crate) struct Parsed {
     pub(crate) plan: Option<String>,
     pub(crate) windows: Vec<Window>,
+    /// True when `model_remains` carried no verifiable usage fields (such as
+    /// reset timestamps alone or an explicit zero capacity) rather than an
+    /// explicitly unlimited plan (status 3).
+    pub(crate) unverifiable: bool,
 }
 
 #[derive(Debug)]
@@ -218,14 +222,14 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
                 continue;
             }
             let (used, counts) = match (remaining_percent, counted) {
-                (_, Some((total, left))) => {
+                (Some(left), _) => ((100.0 - left).clamp(0.0, 100.0), None),
+                (None, Some((total, left))) => {
                     let used = (total - left).max(0.0);
                     (
                         (used / total * 100.0).clamp(0.0, 100.0),
                         Some((used, total)),
                     )
                 }
-                (Some(left), None) => ((100.0 - left).clamp(0.0, 100.0), None),
                 (None, None) => {
                     unverifiable = true;
                     continue;
@@ -276,10 +280,13 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
         }
     }
     // A successful envelope with only reset timestamps says nothing about
-    // usage. An explicitly unlimited plan is different: it has no limited
-    // window to draw, but its state was understood.
-    if windows.is_empty() && (unverifiable || !explicitly_unlimited) {
-        return Err(Answer::Unrecognized);
-    }
-    Ok(Parsed { plan, windows })
+    // usage. Keep the reading so callers can attach a notice rather than fail
+    // the whole account, while telling it apart from an explicitly unlimited
+    // plan (status 3).
+    let unverifiable = windows.is_empty() && (unverifiable || !explicitly_unlimited);
+    Ok(Parsed {
+        plan,
+        windows,
+        unverifiable,
+    })
 }

@@ -442,15 +442,30 @@ fn kimi_fills_only_the_windows_missing_from_a_mixed_answer() {
                     "detail": {"limit": 50, "remaining": 40}}],
     });
 
+    // When `usages` is present without `limit_7d`, legacy `usage` is not
+    // assumed to be a weekly window.
     let mut root = old.clone();
     root["usages"] = json!({"limit_5h": {"used_ratio": 0.25}});
+    let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
+    assert_eq!(windows.len(), 1);
+    assert_eq!(windows[0]["shortLabel"], "5h");
+    assert_eq!(windows[0]["usedPercent"], 25.0);
+
+    // An explicit 7-day entry in `limits` still fills the missing weekly window.
+    root["limits"] = json!([
+        {"window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
+         "detail": {"limit": 50, "remaining": 40}},
+        {"window": {"duration": 7, "timeUnit": "TIME_UNIT_DAY"},
+         "detail": {"limit": 100, "used": 40}},
+    ]);
     let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
     assert_eq!(windows.len(), 2);
     assert_eq!(windows[0]["shortLabel"], "5h");
     assert_eq!(windows[0]["usedPercent"], 25.0);
     assert_eq!(windows[1]["shortLabel"], "Weekly");
-    assert_eq!(windows[1]["usedPercent"], 25.0);
+    assert_eq!(windows[1]["usedPercent"], 40.0);
 
+    let mut root = old;
     root["usages"] = json!({"limit_7d": {"used_ratio": 0.75}});
     let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
     assert_eq!(windows.len(), 2);
@@ -458,6 +473,10 @@ fn kimi_fills_only_the_windows_missing_from_a_mixed_answer() {
     assert_eq!(windows[0]["usedPercent"], 75.0);
     assert_eq!(windows[1]["shortLabel"], "5h");
     assert_eq!(windows[1]["usedPercent"], 20.0);
+
+    // Empty `usages` beside legacy `usage` does not synthesize a weekly window.
+    let empty_usages = json!({"usages": {}, "usage": {"limit": 200, "used": 50}});
+    assert!(parse::parse(&empty_usages, &entry, "id").is_err());
 }
 
 #[test]
@@ -587,12 +606,22 @@ fn a_plans_rows_count_the_calls_through_its_own_provider_ids() {
 }
 
 #[test]
-fn expired_kimi_oauth_token_is_signed_out_and_glm_without_plan_records_free_account() {
+fn expired_kimi_oauth_token_returns_transient_and_glm_without_plan_records_free_account() {
     let host = FakeHost::new("/u").file(
         "/u/.kimi-code/credentials/kimi-code.json",
         &json!({"access_token": "tok", "refresh_token": "ref", "expires_at": 1}).to_string(),
     );
-    assert_eq!(kimi(&host).err().unwrap().kind(), "signedOut");
+    assert!(matches!(
+        kimi(&host).err(),
+        Some(Unread::Transient { reason, .. })
+            if reason == "Kimi Code renews its sign-in the next time it runs; the quota updates then"
+    ));
+
+    // A real 401 from Kimi stays a plain failure, not signedOut or transient.
+    let refused = FakeHost::new("/u")
+        .env("KIMI_API_KEY", "revoked")
+        .answer(KIMI_USAGES, Err(HttpFailure::Status(401)));
+    assert_eq!(kimi(&refused).err().unwrap().kind(), "failed");
 
     let no_plan = FakeHost::new("/u")
         .env("ZAI_CODING_CN_API_KEY", "china-key")
@@ -610,22 +639,69 @@ fn expired_kimi_oauth_token_is_signed_out_and_glm_without_plan_records_free_acco
 }
 
 #[test]
-fn an_expired_kimi_oauth_is_noticed_when_a_backup_credential_reads() {
-    let host = FakeHost::new("/u")
+fn an_expired_kimi_oauth_beside_a_working_credential_does_not_pollute_the_reading() {
+    let with_expired = |answer| {
+        FakeHost::new("/u")
+            .file(
+                "/u/.kimi/credentials/kimi-code.json",
+                &json!({"access_token": "expired", "refresh_token": "ref", "expires_at": 1})
+                    .to_string(),
+            )
+            .env("KIMI_API_KEY", "working")
+            .answer(KIMI_USAGES, answer)
+    };
+    let good = kimi(&with_expired(Ok(kimi_usages()))).unwrap();
+    assert_eq!(good.quotas.len(), 2);
+    assert!(good.notice.is_none());
+
+    // A network drop on the working key stays transient (keeps 10-minute grace).
+    let offline = kimi(&with_expired(Err(HttpFailure::Unreachable)))
+        .err()
+        .unwrap();
+    assert_eq!(offline.kind(), "transient");
+
+    // A real 401 on the working key stays a plain failure with its own reason.
+    let refused = kimi(&with_expired(Err(HttpFailure::Status(401))))
+        .err()
+        .unwrap();
+    assert_eq!(refused.kind(), "failed");
+
+    // Counter-example: a real failed secondary key still produces a 1-account
+    // notice, and the expired OAuth is not added to that failure count.
+    let mixed = FakeHost::new("/u")
         .file(
-            "/u/.kimi-code/credentials/kimi-code.json",
+            "/u/.kimi/credentials/kimi-code.json",
             &json!({"access_token": "expired", "refresh_token": "ref", "expires_at": 1})
                 .to_string(),
         )
-        .env("KIMI_API_KEY", "backup")
-        .answer(KIMI_USAGES, Ok(kimi_usages()));
-    let reading = kimi(&host).unwrap();
-    assert_eq!(reading.quotas.len(), 2);
-    let notice = reading.notice.unwrap();
+        .env("KIMI_API_KEY", "working")
+        .env("KIMI_CODE_API_KEY", "revoked")
+        .answer_for(KIMI_USAGES, "Bearer working", Ok(kimi_usages()))
+        .answer_for(KIMI_USAGES, "Bearer revoked", Err(HttpFailure::Status(401)));
+    let partial = kimi(&mixed).unwrap();
+    assert_eq!(partial.quotas.len(), 2);
+    let notice = partial.notice.unwrap();
     assert!(
         notice.contains("1 configured coding-plan account"),
-        "{notice}"
+        "only the real 401 counts as failed: {notice}"
     );
-    assert!(notice.contains("Existing sign-in expired"), "{notice}");
     assert!(!notice.contains("ref"));
+
+    // An expired Kimi OAuth file on disk does not disrupt GLM's no-plan notice.
+    let glm_free = FakeHost::new("/u")
+        .file(
+            "/u/.kimi/credentials/kimi-code.json",
+            &json!({"access_token": "expired", "refresh_token": "ref", "expires_at": 1})
+                .to_string(),
+        )
+        .env("ZAI_CODING_CN_API_KEY", "china-key")
+        .answer(
+            GLM_CHINA,
+            Ok(json!({"code": 500, "msg": "当前用户不存在coding plan", "success": false})),
+        );
+    let free_reading = glm(&glm_free).unwrap();
+    assert_eq!(
+        free_reading.notice.as_deref(),
+        Some("No active Coding Plan subscription on this account")
+    );
 }

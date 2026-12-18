@@ -540,6 +540,7 @@
   "Keep planning": "Continuar planejando",
   "Keep the name to 40 characters on one line": "Use no máximo 40 caracteres em uma linha",
   "Key header": "Cabeçalho da chave",
+  "Kimi Code renews its sign-in the next time it runs; the quota updates then": "O Kimi Code renova o login na próxima vez que for executado; a cota é atualizada então",
   "Kimi Code's config.toml is not TOML Agent HUD can read; it was not changed": "O config.toml do Kimi Code não é um TOML que o Agent HUD consiga ler; ele não foi alterado",
   "Kimi quota capacity is unavailable": "A capacidade da cota do Kimi não está disponível",
   "Kimi quota usage is unavailable": "O uso da cota do Kimi não está disponível",

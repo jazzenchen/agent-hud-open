@@ -39,19 +39,35 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     };
     // With the windows read, the agent site's details only add to them: a
     // plan still shows when its membership is not answered (Open #217).
-    let required = !matches!(windows, Ok(Some(_)));
+    let required = !matches!(&windows, Ok(plan::Plan::Parsed(parsed)) if !parsed.unverifiable);
     let details = details(host, origin, &bearer, required);
     match (windows, details) {
-        (Ok(Some(parsed)), details) => {
+        (Ok(plan::Plan::Parsed(parsed)), details) if !parsed.unverifiable => {
             build_reading(&local.region, details.unwrap_or_default(), Some(parsed))
         }
-        (Ok(None), details) => build_reading(&local.region, details?, None),
+        (Ok(plan::Plan::Parsed(parsed)), Ok(details)) => {
+            if details.token_plan() || (parsed.plan.is_some() && !details.unsubscribed()) {
+                let mut reading = build_reading(&local.region, details, Some(parsed))?;
+                reading.notice = Some(tr!("MiniMax did not return a verifiable plan quota"));
+                Ok(reading)
+            } else {
+                build_reading(&local.region, details, None)
+            }
+        }
+        (Ok(plan::Plan::Unrecognized), Ok(details)) => {
+            let has_plan = details.token_plan();
+            let mut reading = build_reading(&local.region, details, None)?;
+            if has_plan {
+                reading.notice = Some(tr!("MiniMax did not return a verifiable plan quota"));
+            }
+            Ok(reading)
+        }
+        (Ok(plan::Plan::Absent), details) => build_reading(&local.region, details?, None),
+        (Ok(plan::Plan::Parsed(_) | plan::Plan::Unrecognized), Err(why)) => Err(why),
         // Credits alone stand for an account without a token plan; one with
         // a plan whose windows failed waits for them.
-        (Err(why), Ok(details)) if !details.token_plan() => {
-            let mut reading = build_reading(&local.region, details, None)?;
-            reading.notice = Some(why.reason().to_owned());
-            Ok(reading)
+        (Err(_), Ok(details)) if !details.token_plan() => {
+            build_reading(&local.region, details, None)
         }
         (Err(why), _) => Err(why),
     }
@@ -75,6 +91,12 @@ impl Details {
             membership["subscription_type"] != "none"
                 && str_field(&membership["token_plan_tier"]).is_some()
         })
+    }
+
+    fn unsubscribed(&self) -> bool {
+        self.membership
+            .as_ref()
+            .is_some_and(|membership| membership["subscription_type"] == "none")
     }
 }
 

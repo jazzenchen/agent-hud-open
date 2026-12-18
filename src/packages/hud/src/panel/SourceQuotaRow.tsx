@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Quota } from "@agent-hud/protocol";
 import { quotaDisplayLabel, quotaPercent } from "@agent-hud/ui/format";
 import { useFormat } from "@agent-hud/ui/format-context";
-import { quotaMetric } from "../quota-metrics";
+import { quotaBarPercent, quotaMetric } from "../quota-metrics";
 import { quotaShortName } from "../model";
 import { usePanelServices } from "../PanelContext";
 import { useGround } from "../ground";
@@ -38,9 +38,7 @@ export function SourceQuotaRow({
   };
   const format = useFormat();
   const reading = quotaMetric(row, measure, now, format);
-  const pct = reading.available
-    ? quotaPercent(row.usedPercent, format.quotaDisplay)
-    : null;
+  const pct = quotaBarPercent(row, measure, now, format.quotaDisplay);
   const projection =
     measure === "burn" &&
     reading.projectedPercent != null &&

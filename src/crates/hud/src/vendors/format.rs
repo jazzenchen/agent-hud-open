@@ -14,11 +14,11 @@ pub fn quota_percent(used: f64, remaining: bool) -> f64 {
     }
 }
 
-/// The number a Simple HUD writes beside a mark: its chosen live window,
-/// else its balance, else its last 24 hours (model.ts `meterLabel`). A stale
-/// reading keeps its level but never presents its old share as current.
+/// The number a Simple HUD writes beside a mark: its chosen window (held
+/// from the last reading when it failed), else its balance, else its last 24
+/// hours (model.ts `meterLabel`).
 pub fn meter_label(vendor: &Vendor, remaining: bool) -> String {
-    match vendor.used {
+    match vendor.used.or(vendor.held) {
         Some(used) => format!("{}%", quota_percent(used, remaining).round()),
         None => vendor
             .balance

@@ -25,7 +25,7 @@ import {
 } from "@agent-hud/ui/components/tooltip";
 import { palette, type Measure } from "./theme";
 import { levelFill, markLevelText } from "../tokens";
-import { liveWindow } from "../held-reading";
+import { liveWindow, resetPassed } from "../held-reading";
 
 /** The ring's diameter and line for each `ringSize`. */
 const RINGS = {
@@ -36,17 +36,21 @@ const RINGS = {
 /** A compact block's ring: one size in every block, larger than a legend's. */
 const COMPACT_RING = { size: 72, width: 7 };
 
-/** The window with the largest share: the one a ring's figure shows. */
+/** The window with the largest share: the one a ring's figure shows.
+ * Live windows stand before stale ones; a window whose reset has passed is
+ * left out. */
 export function mostUsed(rows: Quota[], now = Date.now()): Quota | undefined {
-  return rows
-    .filter((row) => liveWindow(row, now))
-    .reduce<Quota | undefined>(
-      (a, b) =>
-        b.usedPercent != null && (!a || b.usedPercent > (a.usedPercent ?? -1))
-          ? b
-          : a,
-      undefined,
-    );
+  const live = rows.filter((row) => liveWindow(row, now));
+  const pool = live.length
+    ? live
+    : rows.filter((row) => row.usedPercent != null && !resetPassed(row, now));
+  return pool.reduce<Quota | undefined>(
+    (a, b) =>
+      b.usedPercent != null && (!a || b.usedPercent > (a.usedPercent ?? -1))
+        ? b
+        : a,
+    undefined,
+  );
 }
 
 /** Under a compact block's ring: when its most used window resets. */
@@ -182,9 +186,9 @@ export function QuotaRingCard({
         <UsageRing
           style={style}
           items={drawn.map((row) => ({
-            percent: liveWindow(row, now)
-              ? quotaPercent(row.usedPercent, format.quotaDisplay)
-              : null,
+            percent: resetPassed(row, now)
+              ? null
+              : quotaPercent(row.usedPercent, format.quotaDisplay),
             color: fill(row),
           }))}
           spec={{

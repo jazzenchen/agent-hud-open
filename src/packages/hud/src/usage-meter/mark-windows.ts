@@ -46,8 +46,9 @@ export function markWindows(
   );
 }
 
-/** Each live window as a ring draws it. Stale and expired readings keep
- * their colour but have no numeric arc. */
+/** Each window as a ring draws it: its share as the panel shows shares, in
+ * its level's colour (grey while stale); a window whose reset has passed
+ * draws an empty arc. */
 export function markItems(
   vendor: { quotas: readonly Quota[] },
   display: QuotaDisplay | undefined,
@@ -55,7 +56,7 @@ export function markItems(
   now = Date.now(),
 ): RingItem[] {
   return markWindows(vendor, layout, now).map((q) => ({
-    percent: liveWindow(q, now) ? quotaPercent(q.usedPercent, display) : null,
+    percent: resetPassed(q, now) ? null : quotaPercent(q.usedPercent, display),
     color: statusColor(q.status),
   }));
 }

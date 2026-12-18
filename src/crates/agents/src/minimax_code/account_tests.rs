@@ -9,7 +9,8 @@ const EXTRA_CN: &str = "https://agent.minimax.cn/matrix/api/v1/user/get_user_ext
 const MEMBERSHIP_CN: &str = "https://agent.minimax.cn/matrix/api/v1/commerce/get_membership_info";
 
 fn reset_only_remains() -> serde_json::Value {
-    // The live, sanitized 2026-12-17 answer: success and reset times only.
+    // Defensive fixture: a successful envelope carrying reset times only,
+    // without usage percentage or count fields.
     json!({"base_resp": {"status_code": 0, "status_msg": "success"}, "model_remains": [{
         "model_name": "general", "start_time": 1_800_000_000_000_i64,
         "end_time": 1_800_018_000_000_i64, "remains_time": 18_000_000,
@@ -317,7 +318,7 @@ fn a_token_plan_whose_windows_did_not_answer_is_not_shown_as_credits_alone() {
 }
 
 #[test]
-fn an_unrecognized_plan_answer_is_not_treated_as_no_plan() {
+fn an_unrecognized_plan_answer_keeps_token_plan_details_with_notice() {
     let ok = |body: serde_json::Value| Ok(body);
     let host = signed_in("cn")
         .answer_for(
@@ -340,16 +341,18 @@ fn an_unrecognized_plan_answer_is_not_treated_as_no_plan() {
             "Bearer plan-token",
             ok(json!({"subscription_type": "monthly", "token_plan_tier": "M Plan Plus", "opcredit_balance": 10, "base_resp": {"status_code": 0}})),
         );
-    let why = read(&host).err().unwrap();
-    assert_eq!(why.kind(), "failed");
+    let reading = read(&host).unwrap();
+    assert!(reading.quotas.is_empty());
+    assert_eq!(reading.account.unwrap()["plan"], "M Plan Plus");
+    assert_eq!(reading.billing[0]["amount"], 10.0);
     assert_eq!(
-        why.reason(),
-        "MiniMax did not return a verifiable plan quota"
+        reading.notice.as_deref(),
+        Some("MiniMax did not return a verifiable plan quota")
     );
 }
 
 #[test]
-fn reset_only_plan_answers_are_unknown_not_zero_or_an_unlimited_plan() {
+fn reset_only_plan_answers_keep_the_reading_and_only_notice_token_plans() {
     for membership in [
         json!({"subscription_type": "monthly", "token_plan_tier": "M Plan Plus", "opcredit_balance": 10, "base_resp": {"status_code": 0}}),
         json!({"subscription_type": "none", "opcredit_balance": 40, "base_resp": {"status_code": 0}}),
@@ -359,20 +362,17 @@ fn reset_only_plan_answers_are_unknown_not_zero_or_an_unlimited_plan() {
             Err(HttpFailure::Status(400)),
             Ok(membership.clone()),
         );
+        let reading = read(&host).unwrap();
+        assert!(reading.quotas.is_empty());
         if membership["subscription_type"] == "none" {
-            let reading = read(&host).unwrap();
-            assert!(reading.quotas.is_empty());
             assert_eq!(reading.billing[0]["amount"], 40.0);
+            assert!(reading.notice.is_none());
+        } else {
+            assert_eq!(reading.account.unwrap()["plan"], "M Plan Plus");
+            assert_eq!(reading.billing[0]["amount"], 10.0);
             assert_eq!(
                 reading.notice.as_deref(),
                 Some("MiniMax did not return a verifiable plan quota")
-            );
-        } else {
-            let why = read(&host).err().unwrap();
-            assert_eq!(why.kind(), "failed");
-            assert_eq!(
-                why.reason(),
-                "MiniMax did not return a verifiable plan quota"
             );
         }
         assert_eq!(
@@ -384,12 +384,12 @@ fn reset_only_plan_answers_are_unknown_not_zero_or_an_unlimited_plan() {
 }
 
 #[test]
-fn no_plan_and_unrecognized_plan_can_fall_back_to_credits_after_user_info_400() {
+fn credit_only_accounts_keep_credits_without_a_plan_notice_after_user_info_400() {
     for plan in [
         json!({"base_resp": {"status_code": 2062, "status_msg": "no plan"}}),
+        json!({"base_resp": {"status_code": 0}}),
         reset_only_remains(),
     ] {
-        let unrecognized = plan["model_remains"].is_array();
         let host = detail_host(
             Some(Ok(plan)),
             Err(HttpFailure::Status(400)),
@@ -400,12 +400,7 @@ fn no_plan_and_unrecognized_plan_can_fall_back_to_credits_after_user_info_400() 
         let reading = read(&host).unwrap();
         assert!(reading.quotas.is_empty());
         assert_eq!(reading.billing[0]["amount"], 40.0);
-        if unrecognized {
-            assert_eq!(
-                reading.notice.as_deref(),
-                Some("MiniMax did not return a verifiable plan quota")
-            );
-        }
+        assert!(reading.notice.is_none());
         assert_eq!(host.asked.borrow().len(), 4);
     }
 }
@@ -457,7 +452,9 @@ fn a_plan_transport_failure_keeps_token_plan_errors_but_not_credit_only_accounts
             json!({"subscription_type": "none", "opcredit_balance": 40, "base_resp": {"status_code": 0}}),
         ),
     );
-    assert_eq!(read(&credits).unwrap().billing[0]["amount"], 40.0);
+    let reading = read(&credits).unwrap();
+    assert_eq!(reading.billing[0]["amount"], 40.0);
+    assert!(reading.notice.is_none());
 
     let token_plan = detail_host(
         None,

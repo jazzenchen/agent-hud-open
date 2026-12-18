@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addCatalog } from "@agent-hud/ui/format";
-import { quotaMetric, quotaMetricAvailability } from "../src/quota-metrics.ts";
+import {
+  quotaBarPercent,
+  quotaMetric,
+  quotaMetricAvailability,
+} from "../src/quota-metrics.ts";
 
 // The Chinese below is zh-Hans.json's.
 const locales = join(import.meta.dirname, "../../protocol/locales");
@@ -62,16 +66,24 @@ test("missing quotas read as -- whether or not the window has been observed", ()
 });
 
 test("a passed reset waits for its reading, and one inside a minute reads <1m", () => {
-  assert.equal(
-    quotaMetric(row({ resetAt: "2026-10-21T11:00:00Z" }), "quota", now, zh)
-      .value,
-    "--",
+  const passed = quotaMetric(
+    row({ resetAt: "2026-10-21T11:00:00Z" }),
+    "quota",
+    now,
+    zh,
   );
-  assert.equal(
-    quotaMetric(row({ resetAt: "2026-10-21T11:00:00Z" }), "quota", now, zh)
-      .detail,
-    "等待更新",
+  assert.equal(passed.value, "--");
+  assert.equal(passed.available, false);
+  assert.equal(passed.detail, "等待更新");
+  const passedStale = quotaMetric(
+    row({ status: "stale", resetAt: "2026-10-21T11:00:00Z" }),
+    "quota",
+    now,
+    en,
   );
+  assert.equal(passedStale.value, "--");
+  assert.equal(passedStale.available, false);
+  assert.match(passedStale.hint, /stale/);
   assert.equal(
     quotaMetric(row({ resetAt: "2026-10-21T12:00:30Z" }), "quota", now, en)
       .detail,
@@ -227,9 +239,45 @@ test("remaining quota changes the figure without changing readings, risk or othe
     "--",
   );
   const stale = quotaMetric(row({ status: "stale" }), "quota", now, remaining);
-  assert.equal(stale.value, "--");
-  assert.equal(stale.available, false);
+  assert.equal(stale.value, "60%");
+  assert.equal(stale.available, true);
   assert.match(stale.hint, /stale/);
+});
+
+test("burn bars use liveWindow even without a rate, while quota bars keep stale and hide passed resets", () => {
+  const liveNoRate = row({
+    usedPercent: 40,
+    metrics: {
+      burnRatePctPerHour: null,
+      outlook: { kind: "insufficient-data" },
+    },
+  });
+  assert.equal(quotaMetric(liveNoRate, "burn", now, en).available, false);
+  assert.equal(quotaBarPercent(liveNoRate, "burn", now, "consumed"), 40);
+  assert.equal(quotaBarPercent(liveNoRate, "burn", now, "remaining"), 60);
+
+  const staleBeforeReset = row({ usedPercent: 40, status: "stale" });
+  assert.equal(quotaBarPercent(staleBeforeReset, "quota", now, "consumed"), 40);
+  assert.equal(
+    quotaBarPercent(staleBeforeReset, "quota", now, "remaining"),
+    60,
+  );
+  assert.equal(
+    quotaBarPercent(staleBeforeReset, "burn", now, "consumed"),
+    null,
+  );
+
+  const resetExpired = row({
+    usedPercent: 100,
+    status: "critical",
+    resetAt: "2026-10-21T11:00:00Z",
+  });
+  assert.equal(quotaBarPercent(resetExpired, "quota", now, "consumed"), null);
+  assert.equal(quotaBarPercent(resetExpired, "burn", now, "consumed"), null);
+
+  const missingPercent = row({ usedPercent: null });
+  assert.equal(quotaBarPercent(missingPercent, "quota", now, "consumed"), null);
+  assert.equal(quotaBarPercent(missingPercent, "burn", now, "consumed"), null);
 });
 
 test("capacity estimates extend consumed and cost hints without changing output speed", () => {

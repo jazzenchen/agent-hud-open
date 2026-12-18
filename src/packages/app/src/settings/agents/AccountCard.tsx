@@ -148,8 +148,7 @@ export function AccountCard({
               }
               title={window.name}
               tag={
-                window.status === "stale" ||
-                (window.resetAt && Date.parse(window.resetAt) <= Date.now())
+                window.resetAt && Date.parse(window.resetAt) <= Date.now()
                   ? "--"
                   : quotaPercentLabel(
                       window.usedPercent,

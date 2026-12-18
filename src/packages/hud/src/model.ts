@@ -320,10 +320,9 @@ export function quotaShortName(quota: {
   return quota.shortLabel || quota.name;
 }
 
-/** The share a Simple mark's ring and number show: only a live window.
- * Stale readings keep their level, never a number that looks current. */
+/** The share a Simple mark's ring and number show: its chosen live window — the shortest when the screen asks for it, else the tightest — else the one its last reading holds, drawn grey since its level is then "stale". */
 export function markUsed(vendor: HUDVendor): number | null {
-  return vendor.used;
+  return vendor.used ?? vendor.heldUsed;
 }
 
 /** The number a Simple HUD writes beside a mark: its chosen window (`markUsed`), else its balance, else its last 24 hours (vendors.rs `meter_label`). */

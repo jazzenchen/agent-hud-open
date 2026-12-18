@@ -13,7 +13,7 @@ import {
   type HUDEdge,
   type HUDVendor,
 } from "../model";
-import { liveWindow } from "../held-reading";
+import { resetPassed } from "../held-reading";
 
 export interface PeekItem {
   id: string;
@@ -40,14 +40,15 @@ export function peekItems(
       seen.add(label);
       return true;
     })
-    .map((q) => ({
-      id: q.id,
-      label: quotaShortName(q),
-      value: !liveWindow(q, now)
-        ? "--"
-        : quotaPercentLabel(q.usedPercent, display),
-      color: liveWindow(q, now) ? color(q.status) : undefined,
-    }));
+    .map((q) => {
+      const missing = q.usedPercent == null || resetPassed(q, now);
+      return {
+        id: q.id,
+        label: quotaShortName(q),
+        value: missing ? "--" : quotaPercentLabel(q.usedPercent, display),
+        color: missing ? undefined : color(q.status),
+      };
+    });
   if (vendor.balance)
     items.push({
       id: "balance",
@@ -146,6 +147,7 @@ export function AgentPeek({
       </div>
     );
   }
+  const now = Date.now();
   return (
     <div
       className="hud-agent-peek-bubble"
@@ -167,30 +169,31 @@ export function AgentPeek({
       >
         {vendor.name}
       </div>
-      {vendor.quotas.map((q) => (
-        <div
-          key={q.id}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            gap: 8,
-            height: 18 * scale,
-            alignItems: "center",
-          }}
-        >
-          <span style={{ opacity: 0.55 }}>{quotaShortName(q)}</span>
-          <strong
+      {vendor.quotas.map((q) => {
+        const missing = q.usedPercent == null || resetPassed(q, now);
+        return (
+          <div
+            key={q.id}
             style={{
-              color: liveWindow(q, Date.now()) ? color(q.status) : undefined,
-              fontSize: 12 * scale,
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 8,
+              height: 18 * scale,
+              alignItems: "center",
             }}
           >
-            {!liveWindow(q, Date.now())
-              ? "--"
-              : quotaPercentLabel(q.usedPercent, quotaDisplay)}
-          </strong>
-        </div>
-      ))}
+            <span style={{ opacity: 0.55 }}>{quotaShortName(q)}</span>
+            <strong
+              style={{
+                color: missing ? undefined : color(q.status),
+                fontSize: 12 * scale,
+              }}
+            >
+              {missing ? "--" : quotaPercentLabel(q.usedPercent, quotaDisplay)}
+            </strong>
+          </div>
+        );
+      })}
       {!vendor.quotas.length && !vendor.balance && (
         <div
           style={{

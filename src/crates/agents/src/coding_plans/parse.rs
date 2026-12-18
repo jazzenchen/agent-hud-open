@@ -89,11 +89,13 @@ pub(super) fn parse(
                 }
             }
             // During the usages migration an answer can carry both formats.
-            // Once a new window was read, old fields are best-effort only:
+            // Once a new window was read, old `limits` are best-effort only:
             // an empty or malformed old item must not discard that reading.
+            // The legacy `usage` object carries no window duration, so only
+            // assume it is weekly in answers without `usages`.
             let mixed = !seen.is_empty();
             let mut old: Vec<(String, f64, Option<Period>, &Value)> = Vec::new();
-            if root["usage"].is_object() {
+            if !root["usages"].is_object() && root["usage"].is_object() {
                 old.push((
                     "weekly".into(),
                     604800.0,
