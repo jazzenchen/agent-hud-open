@@ -36,6 +36,7 @@ fn reduces_transcript_lifecycle_tools_and_items() {
         "type": "PLANNER_RESPONSE",
         "status": "DONE",
         "created_at": "2026-10-26T05:59:00Z",
+        "model": "gemini-4-hydrogen-medium",
         "input_tokens": 1000,
         "cache_read_tokens": 500,
         "output_tokens": 120,
@@ -43,6 +44,7 @@ fn reduces_transcript_lifecycle_tools_and_items() {
         "tool_calls": [{"name": "read_file", "args": {"Path": "/tmp/a"}}]
     });
     log.parse(&step1);
+    assert_eq!(log.model, "gemini-4-hydrogen-medium");
     assert!(log.live.turns.back().unwrap().running);
     assert_eq!(log.usage.input, 1000);
     assert_eq!(log.usage.read, 500);
@@ -60,10 +62,21 @@ fn reduces_transcript_lifecycle_tools_and_items() {
         "content": "All done."
     });
     log.parse(&step2);
+    assert_eq!(log.model, "gemini-4-hydrogen-medium");
     let turn = log.live.turns.back().unwrap();
     assert!(!turn.running);
     assert_eq!(turn.outcome.as_deref(), Some("completed"));
     assert_eq!(turn.message.as_deref(), Some("All done."));
+
+    // A separate inference record owns usage, but the session still follows model switches.
+    log.source_state["hasInference"] = json!(true);
+    let counted = log.usage.total();
+    let mut response = step2.clone();
+    response["step_index"] = json!(3);
+    response["model"] = json!("gemini-4-neon-xhigh");
+    log.parse(&response);
+    assert_eq!(log.model, "gemini-4-neon-xhigh");
+    assert_eq!(log.usage.total(), counted);
 
     let items0 = (ITEMS.read)(&step0, 0);
     assert_eq!(items0.len(), 1);

@@ -51,11 +51,14 @@ pub const MAX_TURNS: usize = 128;
 /// 8 read only logs written in the last 31 days and kept 31 days of calls.
 ///
 /// 10 distinguishes Codex threads spawned for a task from other child logs.
+///
+/// 11 reads the model from Antigravity planner responses.
 pub const DATA_VERSIONS: &[(&str, u32)] = &[
     ("0.6.0", 7),
     ("0.6.0-beta.6", 8),
     ("0.6.0-beta.8", 9),
     ("0.7.12-dev.1", 10),
+    ("0.7.13-dev.1", 11),
 ];
 
 /// The data version this build reads logs by.

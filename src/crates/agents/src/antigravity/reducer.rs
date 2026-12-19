@@ -105,6 +105,10 @@ impl Log {
             return;
         }
 
+        if let Some(model) = text(&v["model"]) {
+            self.model = model.to_owned();
+        }
+
         let turn = self.source_state["turn"]
             .as_str()
             .map(str::to_owned)
