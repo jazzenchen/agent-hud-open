@@ -75,6 +75,7 @@ pub static QODER: Hooks = Hooks {
     permission: Some(PERMISSION),
     completion: Some(COMPLETION),
     origin: None,
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: Some(REWAKE),
@@ -103,6 +104,7 @@ pub static QODER_CN: Hooks = Hooks {
     permission: Some(PERMISSION),
     completion: Some(COMPLETION),
     origin: None,
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: Some(REWAKE),
@@ -124,6 +126,7 @@ pub static QODER_WORK: Hooks = Hooks {
     permission: Some(PERMISSION),
     completion: Some(COMPLETION),
     origin: None,
+    call_note: None,
     attention: false,
     compaction: None,
     // Not checked in QoderWork's desktop app, which may wait for the hook.

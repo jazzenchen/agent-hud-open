@@ -38,6 +38,11 @@ pub struct Hooks {
     /// `SessionStart` and `UserPromptSubmit` say where a session started;
     /// the rule tells the host from the hook's caller.
     pub origin: Option<crate::process::OriginRule>,
+    /// The client's `PreToolUse` hook that notes which of its sessions calls
+    /// one of the messaging tools, for a client whose calls and environment
+    /// name no session and whose sessions share one process (`hooks::call_note`
+    /// writes the note the host reads).
+    pub call_note: Option<CallNote>,
     /// `Notification` says a session waits for the user.
     pub attention: bool,
     /// `PreCompact` says a session is being compacted.
@@ -86,6 +91,9 @@ impl Hooks {
         }
         if self.origin.is_some() {
             flags.push(("--session-origin-hook", false));
+        }
+        if self.call_note.is_some() {
+            flags.push(("--call-note-hook", false));
         }
         flags
     }
@@ -175,6 +183,28 @@ pub struct Rewake {
 pub struct Compaction {
     /// An older flag whose command still counts as the compaction hook's.
     pub legacy_flag: Option<&'static str>,
+}
+
+/// Matcher for the call-note hook: Agent HUD's own two messaging tools, the
+/// ones that refuse a call without a known sender. Another MCP server's tool
+/// of the same name sends no Agent HUD message and is left alone. Written as
+/// a regex (not bare `a|b`) so clients that treat `[A-Za-z0-9_|]+` as exact
+/// names (ZCode) still match prefixed MCP tool names
+/// (`mcp__agent-hud__send_message`).
+pub const CALL_NOTE_MATCHER: &str = "^(mcp__agent[-_]hud__)(send_message|start_session)$";
+
+/// The call-note hook: the client's `PreToolUse` and its end of a call, whose
+/// payloads carry the session, the call id and the arguments the relay is
+/// about to be asked with.
+pub struct CallNote {
+    /// The event that runs just before a tool call, leaving the note.
+    pub begin: &'static str,
+    /// The events that run once the call ends, clearing the note.
+    pub end: &'static [&'static str],
+    /// The tool names the hook runs for, as the client matches them.
+    pub matcher: &'static str,
+    /// How long the client waits for the hook, in its own unit.
+    pub timeout: u64,
 }
 
 /// How a hook's command is written into the settings file.

@@ -114,6 +114,13 @@ impl Provider {
     pub fn uses_observer(self) -> bool {
         self.abilities().takes == Takes::Observer
     }
+    /// Whether the client's own `PreToolUse` hook notes which session calls
+    /// a messaging tool (`hooks::call_note`), for a client whose MCP calls
+    /// and environment name no session and whose sessions share one relay
+    /// process.
+    pub fn notes_calls(self) -> bool {
+        matches!(self, Self::WorkBuddy | Self::ZCode)
+    }
     /// Whether a message may go into the session's turn in progress
     /// (`Abilities::steer`).
     pub fn takes_steer(self) -> bool {
@@ -364,6 +371,7 @@ mod tests {
         let hooks = [Cursor, Trae, WorkBuddy, ZCode, Qoder, Kimi, Pi, OpenCode];
         assert_eq!(with(Provider::uses_hook_channel), hooks);
         assert_eq!(with(Provider::uses_observer), [Pi, OpenCode]);
+        assert_eq!(with(Provider::notes_calls), [WorkBuddy, ZCode]);
         assert_eq!(with(Provider::takes_steer), [Claude, Antigravity, DeepSeek]);
         assert_eq!(
             with(Provider::queues_in_channel),

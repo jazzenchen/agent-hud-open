@@ -153,6 +153,25 @@ pub(super) fn handle_around(
         }
         return 0;
     }
+    // A call note says which session is about to call one of the messaging
+    // tools, or that such a call ended. It answers nothing and never
+    // blocks: a call's end event only prunes the note its beginning left.
+    if flag == "--call-note-hook" {
+        if payload["hook_event_name"] == "PreToolUse" {
+            super::call_note::record(
+                data,
+                source,
+                &payload,
+                parents,
+                std::time::SystemTime::now(),
+            );
+        } else {
+            super::call_note::clear(data, source, &payload);
+        }
+        let _ = serde_json::to_writer(&mut *output, &json!({}));
+        let _ = output.write_all(b"\n");
+        return 0;
+    }
     // A rewake hook waits for a message for its session; it reports nothing.
     if flag == "--rewake-hook" {
         return super::rewake::wait(data, source, &payload, &env);
@@ -201,30 +220,7 @@ pub(super) fn handle_around(
         // starts Agent HUD's MCP relay names the session of an MCP call
         // (`host::tools`), for clients whose calls carry no session.
         if turn {
-            let mut pids = parents
-                .iter()
-                .take(3)
-                .filter_map(|parent| parent.pid)
-                .collect::<Vec<_>>();
-            // A desktop app may run its hooks and its MCP servers from
-            // different helpers (TRAE): its own processes above the nearest
-            // ones let a call from another helper of the same app match.
-            if let Some(app) = parents
-                .iter()
-                .take(3)
-                .rev()
-                .find_map(|parent| crate::os::outer_bundle(&parent.executable))
-            {
-                pids.extend(
-                    parents
-                        .iter()
-                        .skip(3)
-                        .take_while(|parent| {
-                            crate::os::outer_bundle(&parent.executable).as_ref() == Some(&app)
-                        })
-                        .filter_map(|parent| parent.pid),
-                );
-            }
+            let pids = ancestor_pids(&parents);
             if !pids.is_empty() {
                 event.data["pids"] = json!(pids);
             }
@@ -287,6 +283,36 @@ pub(super) fn handle_around(
     let _ = serde_json::to_writer(&mut *output, &response);
     let _ = output.write_all(b"\n");
     0
+}
+
+/// The processes the client ran this hook from: its nearest ancestors, and
+/// its own processes above the nearest ones of the same application bundle
+/// (a desktop app may run its hooks and its MCP servers from different
+/// helpers, TRAE). The nearest process any session's hooks ran from — or a
+/// call note came from — decides.
+pub(super) fn ancestor_pids(parents: &[ProcessAncestor]) -> Vec<u32> {
+    let mut pids = parents
+        .iter()
+        .take(3)
+        .filter_map(|parent| parent.pid)
+        .collect::<Vec<_>>();
+    if let Some(app) = parents
+        .iter()
+        .take(3)
+        .rev()
+        .find_map(|parent| crate::os::outer_bundle(&parent.executable))
+    {
+        pids.extend(
+            parents
+                .iter()
+                .skip(3)
+                .take_while(|parent| {
+                    crate::os::outer_bundle(&parent.executable).as_ref() == Some(&app)
+                })
+                .filter_map(|parent| parent.pid),
+        );
+    }
+    pids
 }
 
 #[cfg(test)]

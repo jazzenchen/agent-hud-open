@@ -41,6 +41,7 @@ pub static HOOKS: Hooks = Hooks {
         }),
     }),
     origin: Some(super::process::origin),
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: None,
