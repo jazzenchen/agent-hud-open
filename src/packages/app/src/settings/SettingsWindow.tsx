@@ -21,6 +21,7 @@ import {
 } from "@agent-hud/ui/components/alert";
 import type {
   PanelLayout,
+  PanelSurface,
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
@@ -81,6 +82,7 @@ export function SettingsWindow({
   onLayout,
   hasHudOverrides,
   hasPanelSurfaceOverrides,
+  ownPanelSurface,
   preferences,
   onPreferences,
 }: {
@@ -106,6 +108,7 @@ export function SettingsWindow({
   onLayout: (layout: PanelLayout) => Promise<unknown>;
   hasHudOverrides?: boolean;
   hasPanelSurfaceOverrides?: boolean;
+  ownPanelSurface?: PanelSurface;
   preferences: Record<string, SourcePreferences>;
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
 }) {
@@ -277,6 +280,7 @@ export function SettingsWindow({
                         onLayout={onLayout}
                         hasHudOverrides={hasHudOverrides}
                         hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
+                        ownPanelSurface={ownPanelSurface}
                         preferences={preferences}
                         onPreferences={onPreferences}
                         agentPlugins={agentPlugins}

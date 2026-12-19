@@ -1,16 +1,15 @@
 /* Back to defaults for the selected screen: the HUD's style and its
- * position, on the HUD page; the panel's layout, on the Panel page. Undo
- * brings back what the last reset replaced, until the page closes or
+ * position, on the HUD page; the panel's layout and look, on the Panel page.
+ * Undo brings back what the last reset replaced, until the page closes or
  * another screen is picked. */
 import { useRef, useState } from "react";
+import type { PanelSurface } from "@agent-hud/protocol";
 import { defaultHUDConfig, type HUDConfig } from "@agent-hud/hud/model";
-import {
-  addedSections,
-  withAddedSection,
-} from "@agent-hud/hud/panel/added-sections";
+import type { HUDConfigPatch } from "../../lib/hud-config-store";
 import { Row } from "../SettingsPrimitives";
 import { SmallButton } from "../SettingsControls";
 import type { DisplayProps } from "./controls";
+import { isPanelDefault, panelResetPatch, panelUndoPatch } from "./panel-reset";
 
 /** Everything "HUD style" resets: mode, place, sizes, look and glow. */
 const styleKeys = [
@@ -48,18 +47,6 @@ const styleKeys = [
   "dockTransparency",
   "mergesBubbles",
 ] as const;
-
-/** What "Panel layout" resets to. */
-const layoutDefault = {
-  sessionList: true,
-  quotaDetails: true,
-  resetCountdown: true,
-  tokenUsage: true,
-  panelWidth: defaultHUDConfig.panelWidth,
-  layoutDensity: defaultHUDConfig.layoutDensity,
-  panelSections: defaultHUDConfig.panelSections,
-  panelOrder: defaultHUDConfig.panelOrder,
-};
 
 /** The HUD's style and its position, back to defaults: rows for a card. */
 export function ResetStyleRows({
@@ -137,31 +124,18 @@ export function ResetStyleRows({
   );
 }
 
-/** The panel's layout back to defaults: a row for a card. */
-export function ResetLayoutRow({ config, update, t }: DisplayProps) {
-  const previousLayout = useRef<Partial<HUDConfig> | null>(null);
+/** The panel's layout and look back to defaults: a row for a card. */
+export function ResetLayoutRow({
+  config,
+  update,
+  t,
+  ownPanelSurface,
+}: DisplayProps & { ownPanelSurface?: PanelSurface }) {
+  const previousLayout = useRef<HUDConfigPatch | null>(null);
   const [revision, setRevision] = useState(0);
   const resetLayout = () => {
-    previousLayout.current = {
-      sessionList: config.sessionList,
-      quotaDetails: config.quotaDetails,
-      resetCountdown: config.resetCountdown,
-      tokenUsage: config.tokenUsage,
-      panelWidth: config.panelWidth,
-      layoutDensity: config.layoutDensity,
-      panelSections: [...config.panelSections],
-      panelOrder: [...config.panelOrder],
-      panelLayout: config.panelLayout,
-    };
-    // The quota history and the plan value are off again, as by default.
-    update({
-      panelLayout: addedSections.reduce(
-        (layout, section) =>
-          withAddedSection(layout, config.panelSections, section, false),
-        config.panelLayout,
-      ),
-      ...layoutDefault,
-    });
+    previousLayout.current = panelUndoPatch(config, ownPanelSurface);
+    update(panelResetPatch());
     setRevision(revision + 1);
   };
   const revertLayout = () => {
@@ -172,17 +146,13 @@ export function ResetLayoutRow({ config, update, t }: DisplayProps) {
       setRevision(revision + 1);
     }
   };
-  // Whether this screen's panel already matches what the reset goes back to.
-  const layoutIsDefault = Object.entries(layoutDefault).every(
-    ([key, value]) =>
-      JSON.stringify(config[key as keyof typeof layoutDefault]) ===
-      JSON.stringify(value),
-  );
+  // Whether this scope's panel already matches what the reset goes back to.
+  const layoutIsDefault = isPanelDefault(config, ownPanelSurface);
   return (
     <Row
-      title={t("Reset panel layout")}
+      title={t("Reset panel")}
       tag={layoutIsDefault ? undefined : t("Custom")}
-      subtitle={t("Sections, order and density.")}
+      subtitle={t("Look, background, sections, order, density and blocks.")}
     >
       <SmallButton disabled={!previousLayout.current} onClick={revertLayout}>
         {t("Undo")}

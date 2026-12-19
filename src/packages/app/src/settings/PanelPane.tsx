@@ -2,7 +2,7 @@
  * opens and closes; its sections, their order and density; each agent's
  * quota block and its place (an agent's accounts and windows are on its
  * Quota page). */
-import type { PanelLayout } from "@agent-hud/protocol";
+import type { PanelLayout, PanelSurface } from "@agent-hud/protocol";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
@@ -30,6 +30,7 @@ export function PanelPane({
   selectedScreenId,
   onSelectScreen,
   hasPanelSurfaceOverrides = false,
+  ownPanelSurface,
 }: SettingsPaneProps & {
   /** The selected screen's panel layout, and the way to save it. */
   layout: PanelLayout;
@@ -38,6 +39,7 @@ export function PanelPane({
   selectedScreenId: string;
   onSelectScreen: (id: string) => void;
   hasPanelSurfaceOverrides?: boolean;
+  ownPanelSurface?: PanelSurface;
 }) {
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
@@ -74,7 +76,7 @@ export function PanelPane({
             {slider("hoverDelayMs", t("Hover delay"), 0, 1500, 50, ms)}
             {slider("collapseDelayMs", t("Collapse delay"), 0, 1500, 50, ms)}
           </Section>
-          <PanelSection {...shared} />
+          <PanelSection {...shared} ownPanelSurface={ownPanelSurface} />
         </Column>
         <Column>
           <QuotaBlocks

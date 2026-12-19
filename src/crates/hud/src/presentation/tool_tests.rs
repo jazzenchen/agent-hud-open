@@ -1802,3 +1802,95 @@ fn looks_saved_before_each_surface_had_its_own_glass_keep_drawing_the_same() {
     // the first screen's by key).
     assert_eq!(main["app"]["windowTransparency"], 0.3);
 }
+
+#[test]
+fn settings_panel_reset_clears_layout_custom_items_and_own_panel_surface() {
+    let (_folder, owner) = owner();
+    // Shared look on "all" plus a full custom theme on "side".
+    owner
+        .update(json!({"screen": "all", "patch": {"panelSurface": {"glass": "regular"}}}))
+        .unwrap();
+    owner
+        .update(json!({
+            "screen": "side",
+            "patch": {
+                "panelLayout": {
+                    "order": ["claude", "codex"],
+                    "sections": ["orbs", "blocks", "tokens", "sessions"],
+                    "blocks": {"claude": {"widget": "rings", "hidden": true}},
+                    "style": {"separators": false, "width": 620},
+                    "custom": {"orbs": {"type": "row"}}
+                },
+                "panelSurface": {
+                    "appearance": "custom",
+                    "backgroundColor": "#0a0605",
+                    "backgroundImage": "~/Pictures/diablo-frame.svg",
+                    "backgroundFit": "fill",
+                    "backgroundImageOpacity": 1,
+                    "backgroundBlur": 0,
+                    "transparency": 1
+                }
+            }
+        }))
+        .unwrap();
+    let before = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    let saved_layout = before["layout"].clone();
+    let saved_surface = before["panelSurface"]["own"].clone();
+
+    // Resetting "side" from Settings stores a canonical empty layout and drops
+    // its own panel surface back to "all".
+    let view = owner
+        .update(json!({
+            "screen": "side",
+            "patch": {
+                "sessionList": true,
+                "quotaDetails": true,
+                "resetCountdown": true,
+                "tokenUsage": true,
+                "panelWidth": 540,
+                "layoutDensity": "normal",
+                "panelSections": ["blocks", "tokens", "sessions", "quotaHistory", "planValue"],
+                "panelOrder": [],
+                "panelLayout": {},
+                "panelSurface": null
+            }
+        }))
+        .unwrap();
+    assert_eq!(view["layouts"]["side"], json!({}));
+    assert!(view["panelSurfaces"].get("side").is_none());
+    let after = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(after["panelSurface"]["inherits"], true);
+    assert_eq!(
+        after["panelSurface"]["effective"],
+        json!({"glass": "regular"})
+    );
+    assert!(after["layout"].as_object().unwrap().is_empty());
+
+    // Undo restores the whole layout (including custom nodes) and own surface.
+    owner
+        .update(json!({
+            "screen": "side",
+            "patch": {
+                "panelLayout": saved_layout,
+                "panelSurface": saved_surface
+            }
+        }))
+        .unwrap();
+    let restored = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(restored["layout"]["custom"]["orbs"]["type"], "row");
+    assert_eq!(restored["layout"]["style"]["separators"], false);
+    assert_eq!(
+        restored["panelSurface"]["own"]["backgroundImage"],
+        "~/Pictures/diablo-frame.svg"
+    );
+
+    // Resetting "all" clears the shared panel surface as well.
+    let all_view = owner
+        .update(json!({
+            "screen": "all",
+            "patch": {"panelLayout": {}, "panelSurface": null}
+        }))
+        .unwrap();
+    assert_eq!(all_view["sharedPanelSurface"], json!({}));
+    assert_eq!(all_view["sharedLayout"], json!({}));
+}

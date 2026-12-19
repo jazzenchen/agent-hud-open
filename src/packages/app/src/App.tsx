@@ -314,9 +314,12 @@ function AppContent({
     Object.keys(store.screens[selectedId] ?? {}).some(
       (key) => !physicalHudKeys.has(key),
     );
+  const ownPanelSurface =
+    selectedId === "all"
+      ? store.sharedPanelSurface
+      : store.panelSurfaces?.[selectedId];
   const hasPanelSurfaceOverrides =
-    selectedId !== "all" &&
-    Object.keys(store.panelSurfaces?.[selectedId] ?? {}).length > 0;
+    selectedId !== "all" && Object.keys(ownPanelSurface ?? {}).length > 0;
   return provide(
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
@@ -342,6 +345,7 @@ function AppContent({
         onLayout={(layout) => setLayout(layout)}
         hasHudOverrides={hasHudOverrides}
         hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
+        ownPanelSurface={ownPanelSurface}
         preferences={store.sources ?? {}}
         onPreferences={setSource}
       />
