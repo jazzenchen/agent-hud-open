@@ -1,7 +1,8 @@
 //! ZCode's permission and completion hooks, in its nested settings layout.
 //! Its plans stay with the client.
 use crate::hooks::{
-    stop, Began, Begin, Completed, Completion, Hooks, Launch, Layout, Permission, Reply,
+    stop, Began, Begin, CallNote, Completed, Completion, Hooks, Launch, Layout, Permission, Reply,
+    CALL_NOTE_MATCHER,
 };
 use crate::{text, Location, PerOs, Support};
 use serde_json::Value;
@@ -35,6 +36,13 @@ pub static HOOKS: Hooks = Hooks {
         }),
     }),
     origin: None,
+    call_note: Some(CallNote {
+        begin: "PreToolUse",
+        // ZCode ends a failed call with its own event, so the note goes.
+        end: &["PostToolUse", "PostToolUseFailure"],
+        matcher: CALL_NOTE_MATCHER,
+        timeout: 10,
+    }),
     attention: false,
     compaction: None,
     rewake: None,

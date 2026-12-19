@@ -66,10 +66,16 @@ pub(crate) fn standing(data: &Path, client: &str, session: &str, now: SystemTime
 }
 
 /// The session calling Agent HUD's MCP tool `tool` from the process `parent`
-/// (the relay's parent), as the observer in that process noted it: Agent
-/// HUD's id of the session (`pi:<id>`, `opencode:<id>`). A note with the
-/// same arguments wins; without one, the only session calling that tool.
-/// Several sessions that could be calling leave the caller unknown.
+/// (the relay's parent), as the observer in that process or the client's own
+/// call-note hook noted it: Agent HUD's id of the session (`pi:<id>`,
+/// `opencode:<id>`, `workbuddy:<id>`).
+///
+/// A call note must name the arguments the relay was asked with: a client
+/// that notes its calls leaves one note per call, and one whose call failed or
+/// whose hook timed out leaves none. Reading a lone note with other arguments
+/// as the caller would credit the session of a call that never reached the
+/// relay with one that did. An observer's word still stands for its process,
+/// so a lone observer note names its session.
 pub fn caller(
     data: &Path,
     parent: u32,
@@ -88,9 +94,15 @@ pub fn caller(
         .filter_map(|(_, note)| {
             let session = note["sessionId"].as_str()?;
             let (client, raw) = session.split_once(':')?;
-            (crate::delivery::Provider::parse(client).is_some_and(|p| p.uses_observer())
-                && crate::claude_plugin::valid_name(raw))
-            .then(|| (session.to_owned(), note["arguments"].clone()))
+            let provider = crate::delivery::Provider::parse(client)?;
+            if !(provider.uses_observer() || provider.notes_calls()) {
+                return None;
+            }
+            if !crate::claude_plugin::valid_name(raw) {
+                return None;
+            }
+            let exact = note["arguments"] == *arguments;
+            Some((session.to_owned(), provider.notes_calls(), exact))
         })
         .collect::<Vec<_>>();
     let only = |sessions: Vec<&String>| match sessions.as_slice() {
@@ -99,13 +111,20 @@ pub fn caller(
     };
     let same = notes
         .iter()
-        .filter(|(_, args)| args == arguments)
-        .map(|(session, _)| session)
+        .filter(|(_, _, exact)| *exact)
+        .map(|(session, _, _)| session)
         .collect::<Vec<_>>();
     if !same.is_empty() {
         return only(same);
     }
-    only(notes.iter().map(|(session, _)| session).collect())
+    // Without a note naming these arguments, only an observer's word stands.
+    only(
+        notes
+            .iter()
+            .filter(|(_, notes_calls, _)| !notes_calls)
+            .map(|(session, _, _)| session)
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -208,5 +227,74 @@ mod tests {
             json!({"tool":"list_sessions","arguments":{},"sessionId":"omp:s","at":at}),
         );
         assert_eq!(caller(&data, 4242, "list_sessions", &json!({}), now), None);
+    }
+
+    #[test]
+    fn a_call_note_with_other_arguments_names_no_session_even_when_it_is_the_only_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let calls = data.join("hook-channel/calls/4242");
+        let now = SystemTime::now();
+        let at = millis(now);
+        // The session's earlier call was refused or failed: its note stays
+        // until it ages out, and says nothing about the call now being made.
+        put(
+            &calls,
+            "call-1.json",
+            json!({"tool":"send_message","arguments":{"to":"y","text":"earlier"},"sessionId":"workbuddy:conv-1","at":at}),
+        );
+        assert_eq!(
+            caller(
+                &data,
+                4242,
+                "send_message",
+                &json!({"to":"x","text":"now"}),
+                now
+            ),
+            None
+        );
+        // The note of the call the relay is asked about names it.
+        put(
+            &calls,
+            "call-2.json",
+            json!({"tool":"send_message","arguments":{"to":"x","text":"now"},"sessionId":"workbuddy:conv-2","at":at}),
+        );
+        assert_eq!(
+            caller(
+                &data,
+                4242,
+                "send_message",
+                &json!({"to":"x","text":"now"}),
+                now
+            )
+            .as_deref(),
+            Some("workbuddy:conv-2")
+        );
+    }
+
+    #[test]
+    fn a_call_note_of_a_client_that_notes_its_calls_names_its_session() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let calls = data.join("hook-channel/calls/4242");
+        let now = SystemTime::now();
+        let at = millis(now);
+        let send = json!({"to":"pi:x","text":"hi"});
+        put(
+            &calls,
+            "w.json",
+            json!({"tool":"send_message","arguments":send,"sessionId":"workbuddy:conv-3","at":at}),
+        );
+        assert_eq!(
+            caller(&data, 4242, "send_message", &send, now).as_deref(),
+            Some("workbuddy:conv-3")
+        );
+        // A client that notes no calls of its own is never named.
+        put(
+            &calls,
+            "x.json",
+            json!({"tool":"start_session","arguments":{},"sessionId":"cursor:conv-1","at":at}),
+        );
+        assert_eq!(caller(&data, 4242, "start_session", &json!({}), now), None);
     }
 }

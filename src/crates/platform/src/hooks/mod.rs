@@ -7,6 +7,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
+mod call_note;
 mod callback;
 mod clients;
 pub(crate) use clients::unsupported_notice_on;

@@ -24,6 +24,7 @@ pub static HOOKS: Hooks = Hooks {
         reply: Some(r#"{"decision":"stop"}"#),
     }),
     origin: Some(super::process::origin),
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: None,

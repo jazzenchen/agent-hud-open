@@ -12,7 +12,7 @@
 //! Unix way, and are compared only where they do.
 use agent_hud_agents::{
     antigravity_permissions, configuration, enrich_codebuddy_completion, hook_commands,
-    parse_event, parse_observation, parse_request, patch_configuration,
+    hooks::CALL_NOTE_MATCHER, parse_event, parse_observation, parse_request, patch_configuration,
     patch_configuration_for_windows, HookEvent, Request, COMPLETION_SOURCES, HOOK_FLAGS,
     PERMISSION_SOURCES,
 };
@@ -65,6 +65,7 @@ const FLAGS: &[&str] = &[
     "--session-origin-hook",
     "--compaction-hook",
     "--rewake-hook",
+    "--call-note-hook",
     "--unknown-hook",
 ];
 /// Windows executables passed to `patch_configuration_for_windows`.
@@ -445,6 +446,7 @@ fn default_matcher(source: &str, flag: &str) -> Option<&'static str> {
         "--attention-hook" | "--compaction-hook" if source == "droid" => None,
         "--attention-hook" => Some("permission_prompt|agent_needs_input"),
         "--compaction-hook" => Some("auto"),
+        "--call-note-hook" => Some(CALL_NOTE_MATCHER),
         _ => None,
     }
 }

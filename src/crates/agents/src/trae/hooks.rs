@@ -34,6 +34,7 @@ const fn hooks(folder: &'static [&'static str]) -> Hooks {
             }),
         }),
         origin: None,
+        call_note: None,
         // `permission_prompt`: a tool call waits for the user's confirmation.
         attention: true,
         compaction: None,

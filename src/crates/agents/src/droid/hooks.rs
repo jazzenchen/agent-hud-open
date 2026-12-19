@@ -61,6 +61,7 @@ pub static HOOKS: Hooks = Hooks {
         }),
     }),
     origin: None,
+    call_note: None,
     attention: true,
     compaction: Some(Compaction { legacy_flag: None }),
     rewake: None,
