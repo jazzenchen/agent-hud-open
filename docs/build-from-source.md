@@ -52,6 +52,7 @@ Keep to one such copy. While it runs, another copy that installs hooks (an Agent
 | `pnpm run test:core` | Run the main Rust workspace |
 | `pnpm run test:acp` | Run the ACP helper's tests, a Cargo workspace of its own |
 | `pnpm run test:node` | Test the UI, desktop scripts, MCP, installer and client plugins |
+| `pnpm run test:browser` | Run Playwright regressions in [headless Chromium](development.md#run-the-workspace) |
 | `pnpm run dev` | Run the interface in a browser at `http://127.0.0.1:1420` on live data (run `pnpm run engine:build` first) |
 | `pnpm run build:macos` / `build:windows` / `build:linux` | Build the app for the system you are on |
 | `pnpm --silent run mcp` | Run the MCP server over stdio |

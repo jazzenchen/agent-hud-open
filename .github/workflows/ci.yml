@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   checks:
-    name: Formatting, platform boundary, TypeScript and Node tests
+    name: Formatting, platform boundary, TypeScript, Node and browser tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +31,8 @@ jobs:
       - run: node src/tooling/check-file-size.mjs
       - run: pnpm run typecheck
       - run: pnpm run test:node
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm run test:browser
 
   rust:
     name: Rust (${{ matrix.os }})

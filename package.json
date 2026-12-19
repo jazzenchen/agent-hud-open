@@ -30,6 +30,7 @@
     "test:core": "pnpm run prepare:resources && cargo test --workspace --locked",
     "test:acp": "cargo test --locked --manifest-path src/apps/acp/Cargo.toml",
     "test:node": "pnpm run test:ts && pnpm run test:mcp && pnpm run test:installer && pnpm run test:plugins",
+    "test:browser": "playwright test \"[.]spec[.]mjs$\"",
     "test:ts": "node --test \"src/packages/*/test/*.test.ts\" \"src/apps/desktop/test/*.test.mjs\"",
     "test:mcp": "node --test src/apps/mcp/test/*.test.mjs",
     "test:installer": "node --test src/apps/installer/test/*.test.mjs",

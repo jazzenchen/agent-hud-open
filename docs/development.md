@@ -64,8 +64,13 @@ pnpm run desktop:build     # Compile the Tauri executable; does not launch it
 pnpm test                  # Test both Rust workspaces and the Node.js suites
 pnpm run test:acp          # Test only the ACP helper
 pnpm run test:node         # Run the same Node.js suites as CI, including plugins
+pnpm run test:browser      # Run the Playwright regressions in headless Chromium
 pnpm --silent run mcp      # MCP stdio service; stdout is protocol-only
 ```
+
+CI runs the browser tests separately. Before the first local run, use
+`pnpm exec playwright install --only-shell chromium` or set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to an existing Chromium executable.
 
 `pnpm run build:macos`, `pnpm run build:windows` and `pnpm run build:linux` build
 on the matching host. They select the same shared runtime and that host's native

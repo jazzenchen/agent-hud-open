@@ -26,6 +26,7 @@ pnpm run build:macos -- --bundle
 | `pnpm run test:core` | 运行 Rust 主工作区的测试 |
 | `pnpm run test:acp` | 运行 ACP 辅助程序的测试（它是单独的 Cargo 工作区） |
 | `pnpm run test:node` | 测试界面、桌面脚本、MCP、安装器和客户端插件 |
+| `pnpm run test:browser` | 用 [无头 Chromium](development.md#run-the-workspace) 运行 Playwright 回归测试 |
 | `pnpm run dev` | 在浏览器中以实时数据运行界面，地址 `http://127.0.0.1:1420`（先运行 `pnpm run engine:build`） |
 | `pnpm run build:macos` / `build:windows` / `build:linux` | 为当前系统构建应用 |
 | `pnpm --silent run mcp` | 通过 stdio 运行 MCP 服务 |
