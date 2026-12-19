@@ -49,12 +49,19 @@ impl Service {
             if Instant::now() >= deadline {
                 break;
             }
+            // The plain HTTP port the server's own file names first (since
+            // Antigravity 2.42 it serves no HTTPS at all), then HTTPS on the
+            // others, as `conversations::doors` does.
             let mut candidates = crate::os::listening_ports(server.pid)
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|_| !server.token.is_empty())
-                .map(|port| ("https", port, server.token.clone()))
+                .map(|port| match server.http == Some(port) {
+                    true => ("http", port, server.token.clone()),
+                    false => ("https", port, server.token.clone()),
+                })
                 .collect::<Vec<_>>();
+            candidates.sort_by_key(|(scheme, ..)| *scheme != "http");
             if let Some((port, token)) = server.extension {
                 candidates.push(("http", port, token));
             }
