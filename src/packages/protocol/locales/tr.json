@@ -1727,6 +1727,8 @@
   "Quota in the panel": "Paneldeki kotalar",
   "Add an API": "API ekle",
   "No APIs yet": "Henüz API yok",
+  "Balance on HUD": "HUD’da bakiye",
+  "Choose an unused icon. This does not change where requests go or how usage is counted.": "Kullanılmayan bir simge seçin. Bu ayar isteklerin nereye gittiğini veya kullanım sayımını değiştirmez.",
   "API settings": "API ayarları",
   "Not read. Allow reading it on the API page.": "Okunmadı. API sayfasında okunmasına izin verin.",
   "The APIs and relays your agents go through, and their balances.": "Aracılarınızın geçtiği API’ler ve aktarıcılar ile bakiyeleri.",

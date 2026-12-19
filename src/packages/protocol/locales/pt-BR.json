@@ -1727,6 +1727,8 @@
   "Quota in the panel": "Cotas no painel",
   "Add an API": "Adicionar uma API",
   "No APIs yet": "Nenhuma API ainda",
+  "Balance on HUD": "Saldo no HUD",
+  "Choose an unused icon. This does not change where requests go or how usage is counted.": "Escolha um ícone sem uso. Isso não muda para onde vão as solicitações nem como o uso é contado.",
   "API settings": "Ajustes de API",
   "Not read. Allow reading it on the API page.": "Não lida. Permita a leitura na página API.",
   "The APIs and relays your agents go through, and their balances.": "As APIs e relays pelos quais seus agentes passam, e seus saldos.",

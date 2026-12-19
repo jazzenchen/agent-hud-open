@@ -196,6 +196,8 @@ export interface AppSettings {
   apiProfiles?: {
     names?: Record<string, string>;
     merged?: Record<string, string>;
+    /** Display-only agent marks for manually added, unused API balances. */
+    hud?: Record<string, string>;
   };
   /** Whether an agent's several accounts show apart or as one row, by the
    * agent's id; apart where unset. */

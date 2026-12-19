@@ -1693,6 +1693,8 @@
   "Quota in the panel": "面板中的额度",
   "Add an API": "添加 API",
   "No APIs yet": "尚未添加 API",
+  "Balance on HUD": "在悬浮栏显示余额",
+  "Choose an unused icon. This does not change where requests go or how usage is counted.": "选择一个空闲图标。此设置只影响显示，不改变请求去向和用量统计。",
   "API settings": "API 设置",
   "Not read. Allow reading it on the API page.": "未读取。可在“API”页面允许读取。",
   "The APIs and relays your agents go through, and their balances.": "智能体使用的 API 和中转站及其余额。",
