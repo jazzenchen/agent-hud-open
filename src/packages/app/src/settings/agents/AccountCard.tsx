@@ -12,11 +12,10 @@ import {
 } from "@agent-hud/hud/model";
 import { quotaPercentLabel, type Translate } from "@agent-hud/ui/format";
 import { Card, Row } from "../SettingsPrimitives";
-import { Grip, moveAmong, ReorderButtons } from "./Reorder";
+import { dropAmong, Grip, moveAmong, ReorderButtons } from "./Reorder";
+import { grabReorder } from "./pointer-reorder";
 import { accountLine } from "./ClientSections";
 import { mergedFrom } from "./steps";
-
-const dragType = "text/agent-hud-window";
 
 /** One account's card: the account, then its quota windows, which can be
  * dragged or moved with the arrows within the account. */
@@ -108,24 +107,26 @@ export function AccountCard({
           <div
             key={id}
             className={`${arrange ? "agents-draggable" : ""}${target === id ? " is-target" : ""}`}
-            draggable={Boolean(arrange) && !pending}
-            onDragStart={(event) => event.dataTransfer.setData(dragType, id)}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setTarget(id);
-            }}
-            onDragLeave={() => setTarget(null)}
-            onDragEnd={() => setTarget(null)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setTarget(null);
-              const from = event.dataTransfer.getData(dragType);
-              // Windows move only within their own account.
-              if (from === id || !ids.includes(from)) return;
-              const values = windowOrder.filter((key) => key !== from);
-              values.splice(values.indexOf(id), 0, from);
-              void changeBlock({ rows: values });
-            }}
+            data-reorder-item={arrange && ids.length > 1 ? id : undefined}
+            style={
+              arrange && ids.length > 1 ? { userSelect: "none" } : undefined
+            }
+            onPointerDown={
+              arrange
+                ? (event) =>
+                    grabReorder(event, {
+                      items: ids,
+                      source: id,
+                      disabled: pending,
+                      container: event.currentTarget.parentElement,
+                      onTarget: setTarget,
+                      onDrop: (to) =>
+                        void changeBlock({
+                          rows: dropAmong(windowOrder, ids, id, to),
+                        }),
+                    })
+                : undefined
+            }
           >
             <Row
               icon={
