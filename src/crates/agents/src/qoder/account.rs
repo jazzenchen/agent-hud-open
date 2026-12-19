@@ -13,7 +13,10 @@ mod local;
 mod parse;
 
 use local::{read_local, LocalSpec, QoderLocal};
-use parse::{finish_reading, parse};
+use parse::{
+    finish_reading, is_enterprise_usage, parse, parse_organization_shared_usage, OrganizationQuota,
+    Summary,
+};
 
 const GLOBAL_SITE: WebSite = WebSite {
     host: "qoder.com",
@@ -91,29 +94,44 @@ pub fn read_qoder_work(host: &dyn Host) -> Result<Reading, Unread> {
     read_one(host, &SPEC_QODER_WORK, None)
 }
 
+enum LocalReadError {
+    EnterpriseRedirect,
+    Unread(Unread),
+}
+
+fn find_web_session(host: &dyn Host, spec: &LocalSpec, site: &WebSite) -> Option<WebSession> {
+    host.web_session(spec.provider, site.host).or_else(|| {
+        spec.china
+            .then(|| host.web_session("qoder", site.host))
+            .flatten()
+    })
+}
+
 fn read_one(
     host: &dyn Host,
     spec: &LocalSpec,
     web_site: Option<&'static WebSite>,
 ) -> Result<Reading, Unread> {
     let mut local_failure = None;
+    let mut enterprise_redirect = false;
     match read_local(host, spec) {
         Ok(Some(local)) => match fetch_local_reading(host, spec, &local) {
             Ok(reading) => return Ok(reading),
-            Err(why) => local_failure = Some(why),
+            Err(LocalReadError::EnterpriseRedirect) => enterprise_redirect = true,
+            Err(LocalReadError::Unread(why)) => local_failure = Some(why),
         },
         Ok(None) => {}
         Err(why) => local_failure = Some(why),
     }
     if let Some(site) = web_site {
-        let session = host.web_session(spec.provider, site.host).or_else(|| {
-            spec.china
-                .then(|| host.web_session("qoder", site.host))
-                .flatten()
-        });
-        if let Some(session) = session {
-            return read_web(host, spec, site, &session);
+        if let Some(session) = find_web_session(host, spec, site) {
+            return read_web(host, spec, site, &session, enterprise_redirect);
         }
+        if enterprise_redirect {
+            return Ok(Reading::empty(spec.provider));
+        }
+    } else if enterprise_redirect {
+        return Err(format_err(spec.label));
     }
     if let Some(why) = local_failure {
         return Err(why);
@@ -125,7 +143,7 @@ fn fetch_local_reading(
     host: &dyn Host,
     spec: &LocalSpec,
     local: &QoderLocal,
-) -> Result<Reading, Unread> {
+) -> Result<Reading, LocalReadError> {
     let key = local
         .user_id
         .as_deref()
@@ -151,7 +169,11 @@ fn fetch_local_reading(
                 timeout: Duration::from_secs(15),
             }) {
                 Ok(body) => {
-                    let summary = parse(&body).ok_or_else(|| format_err(spec.label))?;
+                    if is_enterprise_usage(&body) {
+                        return Err(LocalReadError::EnterpriseRedirect);
+                    }
+                    let summary = parse(&body)
+                        .ok_or_else(|| LocalReadError::Unread(format_err(spec.label)))?;
                     let plan = summary.plan.clone().or_else(|| local.cached_plan.clone());
                     return Ok(finish_reading(
                         spec,
@@ -179,7 +201,7 @@ fn fetch_local_reading(
         // neither is hidden behind the client's cached usage, which is read
         // only when there is no token to ask with.
         if let Some(why) = last_err {
-            return Err(why);
+            return Err(LocalReadError::Unread(why));
         }
     }
     if let Some(cached) = local.cached_usage.as_ref().and_then(parse) {
@@ -194,7 +216,7 @@ fn fetch_local_reading(
             cached,
         ));
     }
-    Err(format_err(spec.label))
+    Err(LocalReadError::Unread(format_err(spec.label)))
 }
 
 fn openapi_endpoints(spec: &LocalSpec, local: &QoderLocal) -> Vec<String> {
@@ -216,11 +238,52 @@ fn openapi_endpoints(spec: &LocalSpec, local: &QoderLocal) -> Vec<String> {
     ]
 }
 
+fn web_http_err(site: &WebSite, failure: HttpFailure) -> Unread {
+    match failure {
+        HttpFailure::Status(401 | 403) => Unread::SignedOut(tr!(
+            "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.",
+            site = site.name
+        )),
+        other => other.unread(),
+    }
+}
+
+fn fetch_web_organization_shared_usage(
+    host: &dyn Host,
+    site: &WebSite,
+    session: &WebSession,
+) -> Result<Option<OrganizationQuota>, Unread> {
+    let origin = format!("https://{}", site.host);
+    let referer = format!("{origin}/account/usage");
+    let body = match host.http_json(&HttpRequest {
+        url: &format!("{origin}/api/v1/me/organization-shared-usages/big_model_credits"),
+        secrets: &[("Cookie", &session.cookie)],
+        headers: &[
+            ("Accept", "application/json, text/plain, */*"),
+            ("User-Agent", &session.user_agent),
+            ("Origin", &origin),
+            ("Referer", &referer),
+            ("X-Requested-With", "XMLHttpRequest"),
+        ],
+        body: None,
+        timeout: Duration::from_secs(15),
+    }) {
+        Ok(body) => body,
+        // The main web request just succeeded with the same cookie, so 403/404
+        // here means the account has no organization shared usage rather than
+        // a sign-out or hard HTTP error.
+        Err(HttpFailure::Status(403 | 404)) => return Ok(None),
+        Err(failure) => return Err(web_http_err(site, failure)),
+    };
+    Ok(parse_organization_shared_usage(&body))
+}
+
 fn read_web(
     host: &dyn Host,
     spec: &LocalSpec,
     site: &WebSite,
     session: &WebSession,
+    enterprise_redirect: bool,
 ) -> Result<Reading, Unread> {
     let origin = format!("https://{}", site.host);
     let referer = format!("{origin}/account/usage");
@@ -238,14 +301,29 @@ fn read_web(
             body: None,
             timeout: Duration::from_secs(15),
         })
-        .map_err(|failure| match failure {
-            HttpFailure::Status(401 | 403) => Unread::SignedOut(tr!(
-                "{{site}}'s sign-in in Agent HUD has ended. Sign in again on the agent's page under Settings > Quota, or below its quota in the HUD panel.",
-                site = site.name
-            )),
-            other => other.unread(),
-        })?;
-    let summary = parse(&body).ok_or_else(|| format_err(spec.label))?;
+        .map_err(|failure| web_http_err(site, failure))?;
+    let mut summary = parse(&body);
+    let has_personal = summary.as_ref().is_some_and(Summary::has_personal_credits);
+    let has_organization = summary
+        .as_ref()
+        .is_some_and(|parsed| parsed.organization.is_some());
+    let includes_shared = summary
+        .as_ref()
+        .is_some_and(|parsed| parsed.includes_shared);
+    let needs_organization =
+        !has_organization && !includes_shared && (enterprise_redirect || !has_personal);
+    if needs_organization {
+        match fetch_web_organization_shared_usage(host, site, session) {
+            Ok(Some(quota)) => match &mut summary {
+                Some(parsed) => parsed.organization = Some(quota),
+                None => summary = Some(Summary::from_organization(quota)),
+            },
+            Ok(None) => {}
+            Err(why) if !has_personal => return Err(why),
+            Err(_) => {}
+        }
+    }
+    let summary = summary.ok_or_else(|| format_err(spec.label))?;
     let id = account_id(spec.provider, &[site.host]);
     let plan = summary.plan.clone();
     Ok(finish_reading(
