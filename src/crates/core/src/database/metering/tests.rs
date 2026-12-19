@@ -4,6 +4,12 @@ use agent_hud_agents::transcript::metering::MarkKind;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
+fn test_database() -> Connection {
+    let db = Connection::open_in_memory().unwrap();
+    crate::database::schema(&db).unwrap();
+    db
+}
+
 fn event(key: &str, at: i64) -> Event {
     Event {
         key: key.into(),
@@ -27,8 +33,7 @@ fn count(db: &Connection, table: &str) -> i64 {
 
 #[test]
 fn a_forecast_runs_from_the_time_it_is_worked_out_at() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let observed = Utc::now().timestamp_millis() - 600_000;
     let view = View::load(&db, &[], observed, &pricing::PriceRegions::default()).unwrap();
     // 10% of the window a hour, 60% left, three hours to its reset.
@@ -53,8 +58,7 @@ fn a_forecast_runs_from_the_time_it_is_worked_out_at() {
 
 #[test]
 fn until_readings_give_a_pace_the_cycle_so_far_makes_the_forecast() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let view = View::load(&db, &[], now, &pricing::PriceRegions::default()).unwrap();
     // A five-hour window an hour into its cycle, read once just now.
@@ -141,8 +145,7 @@ fn only_a_forecast_from_recent_readings_alerts() {
 
 #[test]
 fn a_logs_list_cost_prices_each_call_on_its_tier() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let call = |key: &str, input: u64, read: u64| Event {
         key: key.into(),
@@ -228,8 +231,7 @@ fn a_logs_list_cost_prices_each_call_on_its_tier() {
 
 #[test]
 fn usage_of_any_age_is_written_and_kept() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let old = now - 400 * 86_400_000;
     write(
@@ -249,8 +251,7 @@ fn usage_of_any_age_is_written_and_kept() {
 
 #[test]
 fn marks_are_kept_once_and_leave_with_their_log() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let written = [
         Mark {
@@ -293,8 +294,7 @@ fn marks_are_kept_once_and_leave_with_their_log() {
 
 #[test]
 fn calls_keep_their_tools_and_window_and_each_model_its_largest_prompt() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let mut call = Event {
         tools: vec!["Bash".into()],
@@ -339,8 +339,7 @@ fn calls_keep_their_tools_and_window_and_each_model_its_largest_prompt() {
 
 #[test]
 fn a_deepseek_log_costs_its_calls_at_the_accounts_prices() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let call = Event {
         model: "deepseek-v4-pro#deepseek-official".into(),
@@ -400,8 +399,7 @@ fn a_deepseek_log_costs_its_calls_at_the_accounts_prices() {
 
 #[test]
 fn re_cached_prompts_from_a_time_on_are_those_of_the_whole_record() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let start = 1_790_000_000_000i64 / 900_000 * 900_000;
     // Calls five minutes apart over two hours, two of them at the same
     // moment now and then, with prompts that grow and lapse in turn.
@@ -506,8 +504,7 @@ fn re_cached_prompts_from_a_time_on_are_those_of_the_whole_record() {
 
 #[test]
 fn calls_with_no_model_are_found_through_their_own_index() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let plan = db
         .prepare(&format!("EXPLAIN QUERY PLAN {}", queries::UNKNOWN_CALLS))
         .unwrap()
@@ -626,21 +623,24 @@ fn kept(
     (view.replies.clone(), buckets)
 }
 
-#[test]
-fn the_sources_through_a_route_are_the_ones_whose_calls_name_it() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
-    let now = Utc::now().timestamp_millis();
-    let call = |key: &str, model: &str, at: i64| Event {
+fn calls_with(usage: Usage) -> impl Fn(&str, &str, i64) -> Event {
+    move |key, model, at| Event {
         key: key.into(),
         model: model.into(),
         at,
-        usage: Usage {
-            input: 10,
-            ..Default::default()
-        },
+        usage,
         ..Default::default()
-    };
+    }
+}
+
+#[test]
+fn the_sources_through_a_route_are_the_ones_whose_calls_name_it() {
+    let db = test_database();
+    let now = Utc::now().timestamp_millis();
+    let call = calls_with(Usage {
+        input: 10,
+        ..Default::default()
+    });
     write(
         &db,
         "/logs/a.jsonl",
@@ -677,21 +677,14 @@ fn the_sources_through_a_route_are_the_ones_whose_calls_name_it() {
 
 #[test]
 fn a_plans_spend_leaves_out_calls_through_a_route_and_other_sources() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let used = Usage {
         input: 1_000,
         output: 100,
         ..Default::default()
     };
-    let call = |key: &str, model: &str, at: i64| Event {
-        key: key.into(),
-        model: model.into(),
-        at,
-        usage: used,
-        ..Default::default()
-    };
+    let call = calls_with(used);
     write(
         &db,
         "logs/a.jsonl",
@@ -750,21 +743,14 @@ fn a_plans_spend_leaves_out_calls_through_a_route_and_other_sources() {
 
 #[test]
 fn recent_usage_sums_each_clients_last_day_with_its_unpriced_part() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let used = Usage {
         input: 1_000,
         output: 100,
         ..Default::default()
     };
-    let call = |key: &str, model: &str, at: i64| Event {
-        key: key.into(),
-        model: model.into(),
-        at,
-        usage: used,
-        ..Default::default()
-    };
+    let call = calls_with(used);
     write(
         &db,
         "/logs/a.jsonl",
@@ -833,8 +819,7 @@ fn recent_usage_sums_each_clients_last_day_with_its_unpriced_part() {
 
 #[test]
 fn the_meter_view_matches_its_queries_and_reads_a_changed_log_alone() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let call = |key: &str, model: &str, at: i64, output: u64| Event {
         key: key.into(),
@@ -970,8 +955,7 @@ fn the_meter_view_matches_its_queries_and_reads_a_changed_log_alone() {
 
 #[test]
 fn a_call_timed_by_a_later_line_changes_its_duration_alone() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let now = Utc::now().timestamp_millis();
     let call = |key: &str, at: i64, took: Option<u64>| Event {
         key: key.into(),
@@ -1075,8 +1059,7 @@ fn a_reply_rate_needs_three_calls_and_five_seconds() {
 
 #[test]
 fn whole_cycle_estimates_use_matching_meter_buckets_and_known_prices() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let to = 1_800_000_000_000;
     let from = to - 3_600_000;
     let path = "/logs/claude.jsonl";
@@ -1134,8 +1117,7 @@ fn whole_cycle_estimates_use_matching_meter_buckets_and_known_prices() {
 
 #[test]
 fn whole_cycle_estimates_need_sufficient_consumption_and_unambiguous_boundaries() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let to = 1_800_000_000_000;
     let from = to - 3_600_000;
     let path = "/logs/claude.jsonl";
@@ -1182,8 +1164,7 @@ fn whole_cycle_estimates_need_sufficient_consumption_and_unambiguous_boundaries(
 
 #[test]
 fn whole_cycle_estimates_walk_inward_without_splitting_usage_buckets() {
-    let db = Connection::open_in_memory().unwrap();
-    crate::database::schema(&db).unwrap();
+    let db = test_database();
     let start = 1_800_000_000_000;
     let from = start + 900_001;
     let to = start + 2_700_001;

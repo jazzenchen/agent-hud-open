@@ -176,9 +176,11 @@ mod tests {
         assert!(expired("turns-2026-08.jsonl", now));
         assert!(expired("turns-2025-12.jsonl", now));
         assert!(!expired("notes.jsonl", now));
-        assert!(accepts(Path::new("/d/clients/cursor/turns-2026-10.jsonl")));
-        assert!(!accepts(Path::new("/d/clients/cursor/turns-2026-1.jsonl")));
-        assert!(!accepts(Path::new("/d/other/cursor/turns-2026-10.jsonl")));
+        let data = std::env::temp_dir();
+        let cursor = data.join("clients/cursor");
+        assert!(accepts(&cursor.join("turns-2026-10.jsonl")));
+        assert!(!accepts(&cursor.join("turns-2026-1.jsonl")));
+        assert!(!accepts(&data.join("other/cursor/turns-2026-10.jsonl")));
     }
 
     #[test]

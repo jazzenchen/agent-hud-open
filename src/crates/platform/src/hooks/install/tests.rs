@@ -51,38 +51,42 @@ fn droid_hooks_copy_the_settings_hooks_they_would_shadow() {
 
 #[test]
 fn settings_follow_each_clients_folder_variable() {
-    let home = Path::new("/h");
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let custom = temp.path().join("custom settings");
+    let value = custom.to_str().unwrap();
+    let workbuddy = home.join(".workbuddy");
     let path = |source: &str, env: &[(&str, &str)]| {
         let relative = agent_hud_agents::configuration(source, "--permission-hook")
             .or_else(|_| agent_hud_agents::configuration(source, "--completion-hook"))
             .unwrap()
             .relative_path;
-        configurations(&context(home, env), source, &relative).remove(0)
+        configurations(&context(&home, env), source, &relative).remove(0)
     };
     assert_eq!(path("claude", &[]), home.join(".claude/settings.json"));
     assert_eq!(
-        path("claude", &[("CLAUDE_CONFIG_DIR", "/c")]),
-        Path::new("/c/settings.json")
+        path("claude", &[("CLAUDE_CONFIG_DIR", value)]),
+        custom.join("settings.json")
     );
     assert_eq!(
-        path("codex", &[("CODEX_HOME", " /x ")]),
-        Path::new("/x/hooks.json")
+        path("codex", &[("CODEX_HOME", &format!(" {value} "))]),
+        custom.join("hooks.json")
     );
     assert_eq!(
-        path("antigravity", &[("GEMINI_CLI_HOME", "/g")]),
-        Path::new("/g/config/hooks.json")
+        path("antigravity", &[("GEMINI_CLI_HOME", value)]),
+        custom.join("config/hooks.json")
     );
     assert_eq!(
-        path("codebuddy", &[("CODEBUDDY_CONFIG_DIR", "/h/.workbuddy")]),
+        path(
+            "codebuddy",
+            &[("CODEBUDDY_CONFIG_DIR", &workbuddy.to_string_lossy())]
+        ),
         home.join(".codebuddy/settings.json"),
         "WorkBuddy's folder is not CodeBuddy's"
     );
+    assert_eq!(path("workbuddy", &[]), workbuddy.join("settings.json"));
     assert_eq!(
-        path("workbuddy", &[]),
-        home.join(".workbuddy/settings.json")
-    );
-    assert_eq!(
-        path("qoder-work", &[("QWEN_HOME", "/q")]),
+        path("qoder-work", &[("QWEN_HOME", value)]),
         home.join(".qoderwork/settings.json")
     );
 }

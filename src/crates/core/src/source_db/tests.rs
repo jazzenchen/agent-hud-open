@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     checkpoints::{self, LogHead},
-    metering, SourceRoot, Usage,
+    grok_cache as bot, metering, SourceRoot, Usage,
 };
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
@@ -501,38 +501,63 @@ fn a_completion_for_an_archived_session_puts_no_placeholder_in_its_place() {
     assert_eq!(kept["session"]["restores"], false, "Cursor has no way in");
 }
 
-#[test]
-fn grok_bots_daily_tokens_land_on_the_rosters_own_bot_session() {
-    use crate::grok_cache as bot;
-    use std::fs;
-    let root = tempfile::tempdir().unwrap();
-    let cache = root.path().join("sand-client-persistence");
-    fs::create_dir_all(&cache).unwrap();
-    let write = |key: &str, schema: u64, value: Value| {
-        fs::write(
-            bot::path(&cache, key),
-            format!(
-                "{}\n{}",
-                serde_json::to_string(key).unwrap(),
-                json!({"schemaVersion": schema, "value": value})
-            ),
+struct BotCache {
+    root: tempfile::TempDir,
+    path: std::path::PathBuf,
+}
+
+impl BotCache {
+    fn new(last_activity: i64) -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("sand-client-persistence");
+        std::fs::create_dir_all(&path).unwrap();
+        let cache = Self { root, path };
+        cache.write(bot::ACCOUNT_KEY, 1, json!("slot-1"));
+        cache.roster(last_activity);
+        cache
+    }
+
+    fn write(&self, key: &str, schema: u64, value: Value) {
+        let record = json!({"schemaVersion": schema, "value": value});
+        std::fs::write(
+            bot::path(&self.path, key),
+            format!("{}\n{record}", serde_json::to_string(key).unwrap()),
         )
         .unwrap();
-    };
+    }
+
+    fn roster(&self, at: i64) {
+        self.write(
+            &bot::roster_key("slot-1"),
+            4,
+            json!({"rows": [{"id": "bot-a", "title": "SEO & AEO Desk", "lastActivityAt": at}]}),
+        );
+    }
+
+    fn transcript(&self, entries: Value) {
+        self.write(
+            &bot::transcript_key("slot-1", "bot-a"),
+            1,
+            json!({"entries": entries}),
+        );
+    }
+
+    fn backend(&self) -> AgentHudCore {
+        AgentHudCore::new(
+            vec![SourceRoot {
+                path: self.path.clone(),
+                provider: "grok-bot",
+            }],
+            self.root.path().join("hud"),
+        )
+    }
+}
+
+#[test]
+fn grok_bots_daily_tokens_land_on_the_rosters_own_bot_session() {
     let now = chrono::Utc::now().timestamp_millis();
-    write(bot::ACCOUNT_KEY, 1, json!("slot-1"));
-    write(
-        &bot::roster_key("slot-1"),
-        4,
-        json!({"rows": [{"id": "bot-a", "title": "SEO & AEO Desk", "lastActivityAt": now - 1_000}]}),
-    );
-    let mut backend = AgentHudCore::new(
-        vec![SourceRoot {
-            path: cache,
-            provider: "grok-bot",
-        }],
-        root.path().join("hud"),
-    );
+    let cache = BotCache::new(now - 1_000);
+    let mut backend = cache.backend();
     refresh(&mut backend);
     let id = bot::session_id("slot-1", "bot-a");
     let day = (now / 86_400_000) * 86_400_000;
@@ -562,47 +587,13 @@ fn grok_bots_daily_tokens_land_on_the_rosters_own_bot_session() {
 
 #[test]
 fn grok_bot_session_works_while_a_message_has_no_reply_and_idles_once_answered() {
-    use crate::grok_cache as bot;
-    use std::fs;
-    let root = tempfile::tempdir().unwrap();
-    let cache = root.path().join("sand-client-persistence");
-    fs::create_dir_all(&cache).unwrap();
-    let write = |key: &str, schema: u64, value: Value| {
-        fs::write(
-            bot::path(&cache, key),
-            format!(
-                "{}\n{}",
-                serde_json::to_string(key).unwrap(),
-                json!({"schemaVersion": schema, "value": value})
-            ),
-        )
-        .unwrap();
-    };
     let now = chrono::Utc::now().timestamp_millis();
     let user = json!({"kind":"message","role":"user","id":"t1u","requestId":"r1","timestampMs":now - 700_000,"isStreaming":false});
     let reply =
         json!({"kind":"send-message","id":"t1s1","requestId":"r1","timestampMs":now - 600_000});
-    write(bot::ACCOUNT_KEY, 1, json!("slot-1"));
-    write(
-        &bot::transcript_key("slot-1", "bot-a"),
-        1,
-        json!({"entries": [user.clone()]}),
-    );
-    let roster = |at: i64| {
-        write(
-            &bot::roster_key("slot-1"),
-            4,
-            json!({"rows": [{"id": "bot-a", "title": "SEO & AEO Desk", "lastActivityAt": at}]}),
-        )
-    };
-    roster(now - 5_000);
-    let mut backend = AgentHudCore::new(
-        vec![SourceRoot {
-            path: cache.clone(),
-            provider: "grok-bot",
-        }],
-        root.path().join("hud"),
-    );
+    let cache = BotCache::new(now - 5_000);
+    cache.transcript(json!([user.clone()]));
+    let mut backend = cache.backend();
     let state = |backend: &mut AgentHudCore| {
         refresh(backend);
         let sessions = backend
@@ -627,12 +618,8 @@ fn grok_bot_session_works_while_a_message_has_no_reply_and_idles_once_answered()
     backend.collect();
     assert!(backend.reads.bot_poll.as_ref().unwrap().0 > 0);
     assert!(backend.next_pass_due().unwrap() > std::time::Instant::now());
-    write(
-        &bot::transcript_key("slot-1", "bot-a"),
-        1,
-        json!({"entries": [user, reply]}),
-    );
-    roster(now - 600_000);
+    cache.transcript(json!([user, reply]));
+    cache.roster(now - 600_000);
     assert_eq!(state(&mut backend), "idle");
     assert!(backend.reads.bot_poll.is_none());
 }

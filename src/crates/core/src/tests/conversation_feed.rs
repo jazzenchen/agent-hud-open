@@ -40,6 +40,13 @@ impl Store {
 
 const ID: &str = "11111111-2222-3333-4444-cccccccccccc";
 
+fn claude_log() -> (tempfile::TempDir, PathBuf) {
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path().join(".claude/projects/p");
+    std::fs::create_dir_all(&root).unwrap();
+    (home, root.join(format!("{ID}.jsonl")))
+}
+
 fn iso(at: i64) -> String {
     chrono::DateTime::<Utc>::from_timestamp_millis(at)
         .unwrap()
@@ -82,10 +89,7 @@ fn texts(facts: &[Fact]) -> Vec<(Role, Kind, String, Option<String>)> {
 
 #[test]
 fn a_read_hands_the_store_its_turn_items_and_end_once() {
-    let home = tempfile::tempdir().unwrap();
-    let root = home.path().join(".claude/projects/p");
-    std::fs::create_dir_all(&root).unwrap();
-    let path = root.join(format!("{ID}.jsonl"));
+    let (home, path) = claude_log();
     let t = Utc::now().timestamp_millis() - 600_000;
     write(
         &path,
@@ -163,10 +167,7 @@ fn a_read_hands_the_store_its_turn_items_and_end_once() {
 /// once, and begins none.
 #[test]
 fn a_message_steered_into_a_claude_turn_is_the_users_words_in_it_once() {
-    let home = tempfile::tempdir().unwrap();
-    let root = home.path().join(".claude/projects/p");
-    std::fs::create_dir_all(&root).unwrap();
-    let path = root.join(format!("{ID}.jsonl"));
+    let (home, path) = claude_log();
     let t = Utc::now().timestamp_millis() - 600_000;
     let words = "also run the tests";
     let queue = |at: i64, operation: &str| json!({"type":"queue-operation","operation":operation,"timestamp":iso(at),"sessionId":ID,"content":words});
@@ -214,9 +215,7 @@ fn a_message_steered_into_a_claude_turn_is_the_users_words_in_it_once() {
 
 #[test]
 fn the_pictures_pasted_with_a_claude_prompt_are_kept_in_its_turn() {
-    let home = tempfile::tempdir().unwrap();
-    let root = home.path().join(".claude/projects/p");
-    std::fs::create_dir_all(&root).unwrap();
+    let (home, path) = claude_log();
     let t = Utc::now().timestamp_millis() - 600_000;
     let kept = "[Image: source: /tmp/s/images/1.png]";
     let mut companion = prompt(t, "prompt-1", "");
@@ -225,7 +224,7 @@ fn the_pictures_pasted_with_a_claude_prompt_are_kept_in_its_turn() {
     companion["turnCompanion"] = json!(true);
     companion["message"]["content"] = json!([{"type":"text","text":kept}]);
     write(
-        &root.join(format!("{ID}.jsonl")),
+        &path,
         &[prompt(t, "prompt-1", "What is this?"), companion],
         false,
     );
@@ -251,10 +250,7 @@ fn the_pictures_pasted_with_a_claude_prompt_are_kept_in_its_turn() {
 
 #[test]
 fn a_store_that_never_saw_a_log_gets_its_last_turns() {
-    let home = tempfile::tempdir().unwrap();
-    let root = home.path().join(".claude/projects/p");
-    std::fs::create_dir_all(&root).unwrap();
-    let path = root.join(format!("{ID}.jsonl"));
+    let (home, path) = claude_log();
     let t = Utc::now().timestamp_millis() - 600_000;
     write(
         &path,
@@ -314,10 +310,7 @@ fn a_store_that_never_saw_a_log_gets_its_last_turns() {
 
 #[test]
 fn a_store_left_behind_gets_only_the_span_it_lacks() {
-    let home = tempfile::tempdir().unwrap();
-    let root = home.path().join(".claude/projects/p");
-    std::fs::create_dir_all(&root).unwrap();
-    let path = root.join(format!("{ID}.jsonl"));
+    let (home, path) = claude_log();
     let t = Utc::now().timestamp_millis() - 600_000;
     write(
         &path,
@@ -366,10 +359,7 @@ fn a_store_left_behind_gets_only_the_span_it_lacks() {
 
 #[test]
 fn a_store_first_meeting_a_log_through_new_lines_still_gets_its_earlier_turns() {
-    let home = tempfile::tempdir().unwrap();
-    let root = home.path().join(".claude/projects/p");
-    std::fs::create_dir_all(&root).unwrap();
-    let path = root.join(format!("{ID}.jsonl"));
+    let (home, path) = claude_log();
     let t = Utc::now().timestamp_millis() - 600_000;
     write(
         &path,
@@ -480,10 +470,7 @@ fn a_codex_turn_takes_the_prompt_that_follows_its_start() {
 
 #[test]
 fn a_command_and_an_edit_carry_their_actions_and_a_later_read_their_results() {
-    let home = tempfile::tempdir().unwrap();
-    let root = home.path().join(".claude/projects/p");
-    std::fs::create_dir_all(&root).unwrap();
-    let path = root.join(format!("{ID}.jsonl"));
+    let (home, path) = claude_log();
     let t = Utc::now().timestamp_millis() - 600_000;
     write(
         &path,
