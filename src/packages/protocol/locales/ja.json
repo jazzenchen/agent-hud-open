@@ -1256,6 +1256,8 @@
   "Your logs go back to {{day}} · tokens and costs are incomplete until it finishes": "ログは {{day}} までさかのぼれます · 完了するまでトークンとコストは不完全です",
   "Your own answer": "自分の回答",
   "ZCode credentials have an unsupported format.": "ZCode の認証情報が未対応の形式です。",
+  "ZCode's start plan sign-in has ended; sign in again in ZCode.": "ZCode のスタートプランのセッションが切れました。ZCode で再度ログインしてください。",
+  "ZCode's {{plan}} coding plan sign-in has ended; sign in again in ZCode.": "ZCode の {{plan}} コーディングプランのセッションが切れました。ZCode で再度ログインしてください。",
   "ZCode reports no active plan allowance for this account.": "ZCode はこのアカウントの有効なプラン枠を報告していません。",
   "ZCode's balance response has an unsupported format.": "ZCode の残高の応答が未対応の形式です。",
   "Zhipu AI": "Zhipu AI",

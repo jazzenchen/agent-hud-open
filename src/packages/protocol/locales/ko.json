@@ -1256,6 +1256,8 @@
   "Your logs go back to {{day}} · tokens and costs are incomplete until it finishes": "로그가 {{day}}까지 있습니다 · 완료될 때까지 토큰과 비용이 불완전합니다",
   "Your own answer": "직접 입력한 답",
   "ZCode credentials have an unsupported format.": "ZCode 자격 증명 형식이 지원되지 않습니다.",
+  "ZCode's start plan sign-in has ended; sign in again in ZCode.": "ZCode의 시작 요금제 세션이 만료되었습니다. ZCode에서 다시 로그인하세요.",
+  "ZCode's {{plan}} coding plan sign-in has ended; sign in again in ZCode.": "ZCode의 {{plan}} 코딩 요금제 세션이 만료되었습니다. ZCode에서 다시 로그인하세요.",
   "ZCode reports no active plan allowance for this account.": "ZCode가 이 계정의 활성 요금제 한도를 제공하지 않습니다.",
   "ZCode's balance response has an unsupported format.": "ZCode의 잔액 응답 형식이 지원되지 않습니다.",
   "Zhipu AI": "Zhipu AI",

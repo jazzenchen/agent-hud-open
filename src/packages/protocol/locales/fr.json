@@ -1268,6 +1268,8 @@
   "Your logs go back to {{day}} · tokens and costs are incomplete until it finishes": "Vos journaux remontent au {{day}} · les tokens et les coûts sont incomplets jusqu’à la fin",
   "Your own answer": "Votre propre réponse",
   "ZCode credentials have an unsupported format.": "Les identifiants ZCode sont dans un format non pris en charge.",
+  "ZCode's start plan sign-in has ended; sign in again in ZCode.": "La session du forfait de démarrage a expiré. Reconnectez-vous à ZCode.",
+  "ZCode's {{plan}} coding plan sign-in has ended; sign in again in ZCode.": "La session du forfait de programmation {{plan}} a expiré. Reconnectez-vous à ZCode.",
   "ZCode reports no active plan allowance for this account.": "ZCode n’indique aucune allocation de forfait active pour ce compte.",
   "ZCode's balance response has an unsupported format.": "La réponse du solde ZCode est dans un format non pris en charge.",
   "Zhipu AI": "Zhipu AI",
