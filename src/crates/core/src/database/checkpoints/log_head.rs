@@ -280,6 +280,9 @@ impl LogHead {
             session["cost"] = json!(pico as f64 / 1e12);
             metering::write_currency(&mut session, Some(currency));
         }
+        if self.live.list_under_parent {
+            session["listUnderParent"] = json!(true);
+        }
         session["project"] = json!(crate::projects::project_id(self.cwd.as_deref()));
         session["folder"] = json!(self.listed_folder());
         // Beside the live facts, which a client's display can leave out.

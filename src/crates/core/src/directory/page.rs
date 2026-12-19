@@ -225,6 +225,9 @@ impl AgentHudCore {
                 let mut row = self.directory_row(log, at, State::Listed, 0, &presentation);
                 row["state"] = json!(presentation.session_state(log, None));
                 row["parentId"] = json!(id);
+                if log.live.list_under_parent && projection.directory.lists(log) {
+                    row["listUnderParent"] = json!(true);
+                }
                 (at, row)
             })
             .collect::<Vec<_>>();

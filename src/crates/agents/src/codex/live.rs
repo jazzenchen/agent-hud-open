@@ -26,6 +26,9 @@ impl LiveLog {
                     .as_str()
                     .or(subagent["thread_spawn"]["parent_thread_id"].as_str())
                     .map(str::to_owned);
+                self.list_under_parent = subagent["thread_spawn"].is_object()
+                    && !self.is_internal
+                    && self.parent_id.as_ref().is_some_and(|id| !id.is_empty());
             }
             return;
         }
