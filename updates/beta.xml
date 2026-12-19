@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.11</title>
-      <pubDate>Fri, 18 Dec 2026 03:40:58 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.11</link>
-      <sparkle:version>528</sparkle:version>
-      <sparkle:shortVersionString>0.7.11</sparkle:shortVersionString>
+      <title>0.7.12</title>
+      <pubDate>Sat, 19 Dec 2026 21:24:49 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.12</link>
+      <sparkle:version>529</sparkle:version>
+      <sparkle:shortVersionString>0.7.12</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.11
+      <description sparkle:format="markdown"># Agent HUD 0.7.12
 
 ## Compatibility
 
@@ -64,67 +64,34 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### A look of their own for the HUD and the panel
+### HUD and panel
 
-The resting HUD and the hover panel are now set apart, in Settings → HUD → **HUD appearance** and Settings → Panel → **Panel appearance**.
+- Choose **Settings → HUD → Usage style → Logos only** to keep just the agent icons on the Floating HUD. Rings, bars and numbers disappear, and the dock adjusts its spacing in both horizontal and vertical layouts.
+- You can also ask an agent to show just the logos. The HUD tools now describe all five usage styles and accept `hud.simpleStyle` set to `logos`.
+- **Reset panel** now restores the layout and appearance together, including custom blocks, filters, width, spacing, background image, colours, glass, transparency and corners.
+- Resetting one screen makes its panel follow the appearance set for All screens again. **Undo** restores that screen's previous settings until you leave the page or select another screen.
+- Fixed a blank token chart when switching from **24h** to **7d** and back before the animation finished. The total could stay visible while the bars disappeared.
 
-- **Colour scheme**: follow the system, light, dark, or a colour of your own. With your own colour the text turns dark or light as it needs to stay readable.
-- **Glass**: off, match the system, regular or clear. **Transparency** for each.
-- **Corner radius**, from square to fully round. The panel's rounds the open panel and its glass in either mode (26 points by default). The HUD's rounds the Floating dock, its glow and glass, and a notch dragged away from its edge. Left unset, the dock follows its Size as before. A change of corners eases in like the HUD's other changes.
-- **Background image** for the panel. The HUD has none.
-- **All screens or one screen**: All screens sets every screen at once. One screen can set only what it wants different and follows All screens for the rest, with **Follow All screens** to go back.
-- The notch at the camera stays black. The HUD's look applies to the Floating dock, and to the notch once it is dragged out.
-- Card and border colours are gone. Settings → General's appearance, glass and window transparency now apply only to the windows and the menu bar.
-- Settings you saved before are carried over once at the first launch: the old glass switch becomes both surfaces' glass, and each screen's panel and dock transparency move into their own surfaces.
+### Codex subagents in Web Remote
 
-Agents that customize the HUD through Agent HUD's HUD tools can set the same things (`hud.surface`, `panelSurface`, `cornerRadius`), work on All screens or one screen, and start from a named preset. They can also size the panel, its controls and pictures freely now: no more fixed ranges for the panel's width or a control's width and height (the panel is still drawn no wider than its screen). New in the panel's own controls: an image control, colours in hex, a chart's title, header and unit, and `{window.remaining}`, `{tokens.day}`, `{tokens.total}` and `{agent.tokens}` in text.
+- The sidebar now groups subagents that Codex starts for a task under their parent session. If a subagent delegates work again, you can follow the next level in the same tree.
+- Subagents stay out of the top-level session count and disappear from the sidebar when their parent is filtered out. Internal threads such as context compaction stay out of the tree.
+- The session directory and sync records now identify which Codex threads belong in the tree.
 
-### Messages in the HUD
+### Antigravity 2.42
 
-- **One reply per session** in the dock's tail, its newest. A long chat in one session used to park a reminder at every turn's end and fill the tail with the same session ([#290](https://github.com/jazzenchen/agent-hud-open/issues/290)).
-- **A reply you've read goes by itself**, with fading off too: once you open its session in its own app, or once the session starts a newer turn. Agent HUD reads this from Codex's database, from when you last looked at an Antigravity conversation, and from when a Claude desktop tab was last brought to the front. Where an app tells nothing, the reply stays until you clear it. A Claude reply you watched arrive and then left still reads as unseen ([#290](https://github.com/jazzenchen/agent-hud-open/issues/290)).
-- **Quota and reset cards have their own ×**, like a reply's, so one can go without Clear all ([#292](https://github.com/jazzenchen/agent-hud-open/issues/292)).
-- **Quota alerts** in Settings → HUD → Messages, per screen: switched off, that screen shows no card for a window running low or reset, or for resets added to an account, and leaves them out of its tail ([#292](https://github.com/jazzenchen/agent-hud-open/issues/292)).
-- **The panel stays open after it shrinks.** Picking a lower message makes the panel shorter; with the pointer resting on its new bottom edge, or after one stray reading outside it, it could close. Now it stays while the pointer is on it and closes as usual once the pointer leaves ([#291](https://github.com/jazzenchen/agent-hud-open/issues/291)).
+- Fixed a problem that could leave quotas out of date and messages undelivered even with Antigravity Desktop open and signed in. Agent HUD now recognises the local service when it listens only on HTTP.
+- Quota refreshes keep the reason each source failed, even when the CLI supplies a reading or the whole refresh fails.
+- Settings explains which existing Desktop and IDE conversations the local language server can reach. It cannot send messages to CLI sessions.
+- Web Remote now labels Antigravity sessions started in your terminal as read-only. Continue in that terminal, or start a new Antigravity session in Agent HUD to chat remotely.
 
-### Taking a session over for a message
+### Building and testing
 
-- **A Claude session is taken over in its own folder**: where the session was started, or the Git worktree it moved into. A `cd` the agent ran in its shell no longer counts. Until now the background job could be started in a folder Claude Code doesn't trust, refused there, and the message was lost.
-- **No program is closed unless the takeover can work.** Agent HUD now ends the terminal's or the Claude desktop app's process for a session only where Claude Code will start the job. Otherwise that program keeps the session.
-- **When a takeover fails**, and nothing else can take the message, the message now says so: Web Remote shows that Agent HUD couldn't take the session over and which program to continue it in, instead of a bare "Not delivered". Web Remote words every refusal it knows by its reason now.
-- **A waiting message whose session was archived** says so and offers only Cancel. The reason for a message that waited too long no longer names a button that isn't there.
-- **Antigravity**: a conversation of Antigravity's apps that takes no message only because its local language server is switched off now says that, in the HUD, the session window and Web Remote, with where to turn it on (Settings → Agents → Antigravity). Such a message was never sent, so it can go again once the switch is on. The hint for Antigravity conversations no longer tells you to quit Antigravity and take the conversation over: taking Antigravity conversations over isn't possible yet.
-
-### DeepSeek Harness
-
-When Harness turned off Agent HUD's tools or couldn't load them, its sessions still took messages but could never reply, and nothing said why ([#286](https://github.com/jazzenchen/agent-hud-open/issues/286)).
-
-- Agent HUD's plugin in Harness now reports whether each host and session has the HUD tools: ready, off, failed, loading or missing.
-- Settings says so after its check at launch. A profile's own `dsh-mcp-client` that doesn't match the running Harness is named with both versions and what to update. After the tools go into Harness's settings, a running Harness gets up to 15 seconds to load them before Settings says it didn't.
-- For agents: `list_sessions` still lists such a session as reachable, since words do go in, and its reason says it has no Agent HUD tools to reply with. `send_message` and `start_session` add the same note when their message went into one.
-
-### Quotas and usage
-
-- **The HUD's number follows what the agent can still use.** When a window that limits only some models is used up, the agent still runs on its other models, so the resting HUD now skips that window's pool and shows the tightest window left. Antigravity with its third-party weekly window spent used to read 0% left though Gemini still had most of its share; it now reads Gemini's. A spent window over every model still reads all used, and the colours still follow the tightest window.
-- **Balance cards show the last 24 hours** when none of their balances knows what that day cost, as with DeepSeek Harness on a custom API: the card ends with "Last 24 hours · 9.6M Token", and its cost at list prices when there is one ([#295](https://github.com/jazzenchen/agent-hud-open/issues/295)).
-
-### Windows
-
-- **HUD windows on screens with another scale** are no longer cut off. With a 175% main screen and 100% secondary screens, the dock and panel on the secondary screens were clipped on the right until you dragged them. Each HUD window is now moved to its screen before it is sized, and laid out again if Windows still changed its size ([#301](https://github.com/jazzenchen/agent-hud-open/issues/301)).
-- **After a graphics driver reset**, the HUD windows could turn into opaque black boxes over every screen, through Hide and Show, until Agent HUD quit. When the HUD's graphics process ends, or Windows restarts its desktop compositing, Agent HUD now closes every HUD window and builds them again five seconds later, at most once every two minutes ([#296](https://github.com/jazzenchen/agent-hud-open/issues/296)).
-- **A record for HUD trouble**: `hud-windows.log` in `%USERPROFILE%\.agenthud\data` notes the HUD's graphics process failures, screen and scale changes, display, sleep and power events, and each rebuild. If the HUD looks wrong, attach it to your report.
-- **Antigravity Desktop installed in another folder** (such as `D:\Software\Antigravity`) is found now, so clicking one of its sessions brings it to the front instead of opening File Explorer ([#294](https://github.com/jazzenchen/agent-hud-open/issues/294)).
-
-### Building from source
-
-- [docs/build-from-source.md](https://github.com/jazzenchen/agent-hud-open/blob/main/docs/build-from-source.md) now explains why a source build installs no client hooks or HUD tools (they are written into each agent's settings as a command, so they must name a program that stays in one place), and how to give your build that fixed program. Settings says the same in one plain sentence and points to the page ([#289](https://github.com/jazzenchen/agent-hud-open/issues/289)).
-- Unit tests for the language helpers. Thanks to @buer5 ([#285](https://github.com/jazzenchen/agent-hud-open/pull/285)).
-
-### Languages
-
-- The HUD and panel settings in Simplified and Traditional Chinese are written in a plainer, written register.
+- Added a Chromium regression test for the token chart to CI. You can run it locally with `pnpm run test:browser`.
+- Updated the test setup for fresh checkouts, Web Remote, the relay, sync notifications and updater signatures.
+- Corrected the DeepSeek settings path in the READMEs and clarified when the MCP tools are enabled.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.11/Agent-HUD-0.7.11-arm64.dmg" length="63426228" type="application/octet-stream" sparkle:edSignature="R00ib/FVNP2kYnGa92gYZv7CPy/39BikqAObX84GIjQRQWx1GIJ8PQz/AY12Fx4+t2S+HfNc1VLYpUuQpYiSAQ==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.12/Agent-HUD-0.7.12-arm64.dmg" length="63434184" type="application/octet-stream" sparkle:edSignature="u/FXMZ8b61biXKyYgLFhQbZ6j3BoAJgk/tCxQR3M3wlndY0SKWcqT4pXoXXkaacmoRkeYrH8JBBDXku3AhHUDA==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
