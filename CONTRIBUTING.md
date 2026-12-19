@@ -51,7 +51,7 @@ Every text file is checked out with LF line endings on every OS (`.gitattributes
 pnpm run format
 pnpm run check
 pnpm run lint
-cargo test --workspace
+pnpm test
 ```
 
 `pnpm run format` runs rustfmt and Prettier with the repository's settings, and CI refuses unformatted code. `pnpm run lint` is clippy with warnings as errors, as CI runs it on each operating system. Editors that read `.editorconfig`, `rustfmt.toml` and `.prettierrc.json` format the same way on save.

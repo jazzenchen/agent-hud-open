@@ -26,6 +26,8 @@ const output =
     ? resolve(process.argv[out + 1])
     : join(root, "src/apps/desktop/src-tauri/resources");
 mkdirSync(output, { recursive: true });
+// tauri-build checks that the directory exists even for a fresh checkout's tests.
+if (process.argv[2] === "--directory-only") process.exit(0);
 function run(exe, args) {
   const result = spawnSync(exe, args, { cwd: root, stdio: "inherit" });
   if (result.status !== 0)

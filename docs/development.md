@@ -61,7 +61,9 @@ A demo changes nothing in your agents. Its check in Settings looks into no clien
 ```sh
 pnpm run build             # React + MCP type/build checks
 pnpm run desktop:build     # Compile the Tauri executable; does not launch it
-pnpm run test:acp          # Test the ACP helper, which the root's cargo test leaves out
+pnpm test                  # Test both Rust workspaces and the Node.js suites
+pnpm run test:acp          # Test only the ACP helper
+pnpm run test:node         # Run the same Node.js suites as CI, including plugins
 pnpm --silent run mcp      # MCP stdio service; stdout is protocol-only
 ```
 
