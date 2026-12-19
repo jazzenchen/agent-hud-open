@@ -7,7 +7,11 @@ use chrono::Utc;
 
 /// These tests are of every route; Agent HUD has closed some of them.
 fn read(host: &dyn Host) -> Result<Reading, Unread> {
-    read_with(host, Access::OPEN)
+    static SMART: Provider = Provider {
+        read: |host| Ok(read_with(host, Access::OPEN)),
+        ..PROVIDER
+    };
+    ways::read(&SMART, host)
 }
 
 const SIGN_IN: &str = "/u/.gemini/antigravity-cli/antigravity-oauth-token";
@@ -79,7 +83,7 @@ fn with_only_its_command_open_the_cli_is_found_without_the_service() {
         let mut host = everything_there();
         host.os = os;
         host.occasion = Occasion::Asked;
-        let reading = read_with(&host, AGY).unwrap();
+        let reading = read_with(&host, AGY);
         assert_eq!(reading.quotas[0]["usedPercent"], 75.0);
         let account = reading.account.unwrap();
         assert_eq!(account["label"], "Antigravity CLI");
@@ -98,13 +102,13 @@ fn the_language_servers_route_never_runs_the_command() {
     let server = Access::with_route(Some(&crate::antigravity::routes::LANGUAGE_SERVER));
     let mut host = everything_there();
     host.occasion = Occasion::Asked;
-    let reading = read_with(&host, server).unwrap();
+    let reading = read_with(&host, server);
     assert_eq!(reading.account.unwrap()["readBy"], json!(["antigravity"]));
     host.natives.insert(
         ("antigravity".into(), "ReadAccounts".into()),
         Ok(json!({"accounts":[],"cliExecutable":"/installed/agy"})),
     );
-    assert!(read_with(&host, server).is_err());
+    assert!(read_with(&host, server).failure.is_some());
     assert!(host.started.borrow().is_empty());
     assert!(!host.read.borrow().contains(&SIGN_IN.into()));
 }
@@ -113,7 +117,7 @@ fn the_language_servers_route_never_runs_the_command() {
 fn the_command_never_runs_on_the_schedule_or_beside_a_status_line_report() {
     let open = AGY;
     let mut host = everything_there();
-    let reading = read_with(&host, open).unwrap();
+    let reading = read_with(&host, open);
     assert!(reading.account.is_none() && reading.quotas.is_empty());
     assert!(host.started.borrow().is_empty());
     // A report is the reading whoever asks, however old it is.
@@ -127,7 +131,7 @@ fn the_command_never_runs_on_the_schedule_or_beside_a_status_line_report() {
     );
     for occasion in [Occasion::Asked, Occasion::Schedule] {
         host.occasion = occasion;
-        let reading = read_with(&host, open).unwrap();
+        let reading = read_with(&host, open);
         assert_eq!(reading.account.unwrap()["label"], "me@example.com");
         assert!(host.started.borrow().is_empty(), "{occasion:?}");
     }
@@ -136,7 +140,7 @@ fn the_command_never_runs_on_the_schedule_or_beside_a_status_line_report() {
 #[test]
 fn with_nothing_read_the_notice_says_what_would_read_it() {
     let notice = |host: &FakeHost| {
-        let reading = read_with(host, AGY).unwrap();
+        let reading = read_with(host, AGY);
         reading.notice.unwrap()
     };
     // The CLI without a status line, connected or not: the language
@@ -171,7 +175,7 @@ fn the_desktop_ides_launcher_is_not_run_as_the_cli() {
         let mut host = everything_there().file(program, text);
         host.executables.insert("agy".into(), program.into());
         host.occasion = Occasion::Asked;
-        let reading = read_with(&host, AGY).unwrap();
+        let reading = read_with(&host, AGY);
         assert!(reading.notice.unwrap().contains("wasn't found"));
         assert!(host.started.borrow().is_empty(), "{program}");
     }
@@ -186,14 +190,14 @@ fn the_desktop_ides_launcher_is_not_run_as_the_cli() {
         let mut host = everything_there().file(agy, &wrapper).file(cask, target);
         host.executables.insert("agy".into(), agy.into());
         host.occasion = Occasion::Asked;
-        let reading = read_with(&host, AGY).unwrap();
+        let reading = read_with(&host, AGY);
         assert_eq!(reading.account.is_some(), found, "{target}");
     }
     let program = r"C:\Users\me\AppData\Local\agy\bin\agy.exe";
     let mut host = everything_there().file(program, "MZ");
     host.executables.insert("agy".into(), program.into());
     host.occasion = Occasion::Asked;
-    let reading = read_with(&host, AGY).unwrap();
+    let reading = read_with(&host, AGY);
     assert!(reading.account.is_some());
 }
 
@@ -280,10 +284,16 @@ fn windows_reads_the_account_service() {
 #[test]
 fn a_service_error_or_odd_answer_is_an_error() {
     assert_eq!(
-        read(&answering(Err("no service".into()))).err().unwrap(),
+        read(&answering(Err("no service".into())))
+            .unwrap()
+            .failure
+            .unwrap(),
         "no service"
     );
-    assert!(read(&answering(Ok(json!({"userStatus": {}})))).is_err());
+    assert!(read(&answering(Ok(json!({"userStatus": {}}))))
+        .unwrap()
+        .failure
+        .is_some());
 }
 
 #[test]
@@ -293,10 +303,15 @@ fn no_service_yet_passes_by_itself_and_a_native_error_stays() {
         ("antigravity".into(), "ReadAccounts".into()),
         Ok(json!({"accounts":[]})),
     );
-    assert!(matches!(read(&host), Err(Unread::Transient { .. })));
     assert!(matches!(
-        read(&answering(Err("no process list".into()))),
-        Err(Unread::Failed(_))
+        read(&host).unwrap().failure,
+        Some(Unread::Transient { .. })
+    ));
+    assert!(matches!(
+        read(&answering(Err("no process list".into())))
+            .unwrap()
+            .failure,
+        Some(Unread::Failed(_))
     ));
 }
 

@@ -262,6 +262,11 @@ fn tell_own_order(facts: &Provider, level: QuotaReading, reading: &mut Reading) 
         .iter()
         .copied()
         .map(|way| {
+            let recorded = said.iter().find(|row| row["id"] == way.id);
+            // Retained rows describe a previous success, not this failed refresh.
+            if let Some(row) = recorded.filter(|_| reading.failure.is_some()) {
+                return row.clone();
+            }
             let accounts: Vec<&Value> = reading
                 .account
                 .iter()
@@ -281,7 +286,7 @@ fn tell_own_order(facts: &Provider, level: QuotaReading, reading: &mut Reading) 
                 row["accounts"] = json!(accounts);
                 row["windows"] = json!(windows);
                 row
-            } else if let Some(row) = said.iter().find(|row| row["id"] == way.id) {
+            } else if let Some(row) = recorded {
                 row.clone()
             } else if !level.allows(way.level) {
                 told(way, "notAllowed", None, None)
@@ -290,6 +295,12 @@ fn tell_own_order(facts: &Provider, level: QuotaReading, reading: &mut Reading) 
             }
         })
         .collect();
+}
+
+/// Keep the result before another source can replace all of its rows.
+pub(crate) fn record_read(reading: &mut Reading, way: &Way) {
+    reading.tried.retain(|row| row["id"] != way.id);
+    reading.tried.push(told(way, "read", None, Some(reading)));
 }
 
 /// Says in `reading` that `way` was asked in the provider's own order and
