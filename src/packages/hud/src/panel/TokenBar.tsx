@@ -1,6 +1,6 @@
 /* A column's bar in the panel's token chart: its bucket's tokens, stacked by
- * model in each model's agent colour, growing in as its range comes and
- * shrinking away as it goes. */
+ * model in each model's agent colour. The column owns the exit fade. An
+ * interrupted exit must leave the bar at its bucket's height on return. */
 import { motion, type Transition } from "motion/react";
 import { HUD_METRICS } from "../model";
 import { agentColor } from "./theme";
@@ -34,7 +34,6 @@ export function TokenBar({
     <motion.div
       initial={still ? false : { height: "0%" }}
       animate={still ? undefined : { height }}
-      exit={still ? undefined : { height: "0%" }}
       transition={transition}
       style={{
         height: still ? height : undefined,
