@@ -16,6 +16,8 @@ mod credentials;
 use credentials::{detect_version, extract_profile, str_field, v2_dir, Opener, MAX_JSON};
 
 const BALANCE_URL: &str = "https://zcode.z.ai/api/v1/zcode-plan/billing/balance";
+/// Where ZCode 4 keeps the device it names in its requests: `deviceMid`.
+const DEVICE_STATE: &str = "telemetry-state.json";
 
 pub static PROVIDER: Provider = Provider {
     work_sources: &["zcode"],
@@ -86,7 +88,9 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     Ok(reading)
 }
 
-/// The start plan's balance, as ZCode's own usage page reads it.
+/// The start plan's balance, as ZCode's own usage page reads it. The service
+/// asks which device asks: ZCode names its own in `X-Device-Mid`, and without
+/// one it answers HTTP 400, "Invalid request parameters", whatever else is sent.
 fn start_plan(
     host: &dyn Host,
     jwt: &str,
@@ -97,13 +101,18 @@ fn start_plan(
     let version = detect_version(host);
     let url = format!("{BALANCE_URL}?app_version={version}");
     let bearer = format!("Bearer {}", jwt.trim());
+    let device = device_id(host);
+    let mut headers = vec![("Accept", "application/json")];
+    if let Some(device) = device.as_deref() {
+        headers.push(("X-Device-Mid", device));
+    }
     let body = host
         .http_json(&HttpRequest {
             url: &url,
             secrets: &[("Authorization", &bearer)],
-            // ZCode 4.0 sends only its sign-in and version, and the
+            // ZCode 4 names only its sign-in, its version and its device: the
             // service refuses the browser and ZCode headers 3.x accepted.
-            headers: &[("Accept", "application/json")],
+            headers: &headers,
             body: None,
             timeout: Duration::from_secs(15),
         })
@@ -114,6 +123,14 @@ fn start_plan(
             other => other.unread(),
         })?;
     parse_balance(&body, uid, email, name)
+}
+
+/// The device ZCode names in its requests, from the file it keeps it in.
+fn device_id(host: &dyn Host) -> Option<String> {
+    match read_json_bounded(host, &v2_dir(host).join(DEVICE_STATE), 64 * 1024) {
+        Answer::Found(state) => str_field(&state["deviceMid"]),
+        _ => None,
+    }
 }
 
 fn parse_balance(
@@ -147,6 +164,9 @@ fn parse_balance(
 
     let id = account_id("zcode", &[uid.or(email).unwrap_or("zcode")]);
     let label = email.or(name).unwrap_or("ZCode").to_owned();
+    // As a coding plan's windows do, each row names its plan, so the panel
+    // tells the start plan's account from a coding plan's shown beside it.
+    let owner = plan.clone().unwrap_or_else(|| label.clone());
 
     let mut reading = Reading::empty("zcode");
     let balances = data["balances"].as_array().ok_or_else(format_err)?;
@@ -171,9 +191,16 @@ fn parse_balance(
         })
         .unwrap_or(0.0);
         let share = (used / total * 100.0).clamp(0.0, 100.0);
-        let title = str_field(&item["name"])
+        let title = str_field(&item["show_name"])
+            .or_else(|| models(&item["capabilities"]))
+            .or_else(|| str_field(&item["name"]))
             .or_else(|| str_field(&item["cycle_type"]))
             .unwrap_or_else(|| "Plan balance".into());
+        let unit = match item["unit_type"].as_str().map(str::trim) {
+            Some("token") => "tokens".to_owned(),
+            Some(other) if !other.is_empty() => other.to_owned(),
+            _ => "units".to_owned(),
+        };
         let reset = parse_reset(
             item.get("period_end")
                 .or_else(|| item.get("expires_at"))
@@ -189,14 +216,14 @@ fn parse_balance(
             "vendor": "zcode",
             "consumerSource": "zcode",
             "accountId": id,
-            "account": label,
+            "account": owner,
             "name": title,
             "shortLabel": title,
             "usedPercent": share,
             "resetAt": reset,
             "allModels": true,
             "status": status(share),
-            "nativeUsage": {"used": used, "capacity": total, "unit": "units"},
+            "nativeUsage": {"used": used, "capacity": total, "unit": unit},
         }));
     }
     if reading.quotas.is_empty() {
@@ -226,6 +253,18 @@ fn num(v: Option<&Value>) -> Option<f64> {
         _ => None,
     }
     .filter(|n| n.is_finite() && *n >= 0.0)
+}
+
+/// The models a balance is for, as ZCode's capabilities name them (`model:glm-5.4`).
+fn models(capabilities: &Value) -> Option<String> {
+    let names = capabilities
+        .as_array()?
+        .iter()
+        .filter_map(|capability| capability.as_str())
+        .filter_map(|capability| capability.strip_prefix("model:"))
+        .filter(|model| !model.is_empty())
+        .collect::<Vec<_>>();
+    (!names.is_empty()).then(|| names.join(", "))
 }
 
 fn parse_reset(v: Option<&Value>) -> Option<String> {

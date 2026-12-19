@@ -373,6 +373,135 @@ fn an_account_with_a_coding_plan_and_the_start_plan_shows_both() {
     assert!(reading.failure.is_none());
 }
 
+/// What ZCode 4.2's service answers for an account with a start plan, as its
+/// own log shows it: one plan granting GLM-5.4 tokens once, until it ends.
+fn weekend_build() -> Value {
+    json!({"code": 0, "msg": "", "data": {
+        "server_time": 1_797_649_550,
+        "plans": [{
+            "user_plan_id": "upl-1",
+            "plan_id": "zcode-v3-start-plan-1218-e38c",
+            "name": "ZCODE WEEKEND BUILD",
+            "status": "active",
+            "starts_at": 1_797_599_826,
+            "ends_at": 1_797_814_800,
+            "entitlements": [{
+                "entitlement_id": "ent-zcode-v3-start-plan-1218-e38c-1",
+                "show_name": "GLM-5.4",
+                "meter": "model_usage",
+                "unit_type": "token",
+                "capabilities": ["model:glm-5.4"],
+                "grant_units": 100_000_000,
+                "period": "one_time",
+            }],
+        }],
+        "balances": [{
+            "bucket_id": "bucket-1",
+            "plan_id": "zcode-v3-start-plan-1218-e38c",
+            "entitlement_id": "ent-zcode-v3-start-plan-1218-e38c-1",
+            "show_name": "GLM-5.4",
+            "unit_type": "token",
+            "capabilities": ["model:glm-5.4"],
+            "total_units": 100_000_000,
+            "used_units": 25_000_000,
+            "remaining_units": 75_000_000,
+            "period_start": 1_797_599_826,
+            "period_end": 1_797_814_800,
+            "expires_at": 1_797_814_800,
+        }],
+    }})
+}
+
+#[test]
+fn the_start_plan_is_asked_for_with_the_device_zcode_names() {
+    let state = v2_path().with_file_name("telemetry-state.json");
+    let host = linked_login(Ok(credit_limits()))
+        .file(
+            state.to_str().unwrap(),
+            r#"{"deviceMid":"device-1","lastDailyActiveDate":"2026-12-18"}"#,
+        )
+        .answer_for(BALANCE, "Bearer v2-fixture-token", Ok(weekend_build()));
+    let reading = read(&host).unwrap();
+    // Each is asked with only what its service needs: the device is ZCode's
+    // own, and none of ZCode's other headers are sent.
+    assert_eq!(
+        *host.headers.borrow(),
+        [
+            vec![],
+            vec![
+                ("Accept".to_owned(), "application/json".to_owned()),
+                ("X-Device-Mid".to_owned(), "device-1".to_owned()),
+            ],
+        ]
+    );
+    let plan = reading.account.clone().unwrap();
+    let start_plan = &reading.additional_accounts[0];
+    assert_eq!(plan["plan"], "lite");
+    assert_eq!(start_plan["plan"], "ZCODE WEEKEND BUILD");
+    assert_eq!(reading.quotas.len(), 3);
+    let row = &reading.quotas[2];
+    assert_eq!(
+        row["id"],
+        format!("{}:balance", start_plan["id"].as_str().unwrap()).as_str()
+    );
+    // Named for its plan, as a coding plan's windows are, and for its model.
+    assert_eq!(row["accountId"], start_plan["id"].as_str().unwrap());
+    assert_eq!(row["account"], "ZCODE WEEKEND BUILD");
+    assert_eq!(row["name"], "GLM-5.4");
+    assert_eq!(row["shortLabel"], "GLM-5.4");
+    assert_eq!(row["usedPercent"], 25.0);
+    assert_eq!(row["resetAt"], "2026-12-21T01:00:00+00:00");
+    assert_eq!(
+        row["nativeUsage"],
+        json!({"used": 25_000_000.0, "capacity": 100_000_000.0, "unit": "tokens"})
+    );
+
+    // Without the file no device is named. A balance that names no model
+    // otherwise is named for the one it is for.
+    let host = linked_login(Ok(credit_limits())).answer_for(
+        BALANCE,
+        "Bearer v2-fixture-token",
+        Ok(weekend_build()),
+    );
+    let reading = read(&host).unwrap();
+    assert_eq!(
+        *host.headers.borrow(),
+        [
+            vec![],
+            vec![("Accept".to_owned(), "application/json".to_owned())]
+        ]
+    );
+    assert_eq!(reading.quotas[2]["name"], "GLM-5.4");
+    // ... otherwise for the one it is for, as the service spells its id.
+    let mut unnamed = weekend_build();
+    unnamed["data"]["balances"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("show_name");
+    let host = linked_login(Ok(credit_limits())).answer_for(
+        BALANCE,
+        "Bearer v2-fixture-token",
+        Ok(unnamed),
+    );
+    assert_eq!(read(&host).unwrap().quotas[2]["name"], "glm-5.4");
+}
+
+#[test]
+fn a_refused_balance_request_keeps_the_coding_plan_without_a_transient_failure() {
+    // Asked without the device ZCode names, the service answers HTTP 400:
+    // neither a sign-in's end nor a temporary failure. The coding plan stands
+    // as read.
+    let host = linked_login(Ok(credit_limits())).answer_for(
+        BALANCE,
+        "Bearer v2-fixture-token",
+        Err(HttpFailure::Status(400)),
+    );
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.quotas.len(), 2);
+    assert!(reading.failure.is_none());
+    assert!(reading.notice.is_none());
+}
+
 #[test]
 fn a_login_of_the_plan_family_reads_it_with_its_own_sign_in() {
     let host = own_login(Ok(credit_limits()));
