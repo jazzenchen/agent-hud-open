@@ -1,6 +1,6 @@
 //! An Antigravity account's quota windows, from its user status and the
 //! model quota summary.
-use super::buckets;
+use super::{buckets, plans};
 use crate::account::{account_id, legacy_account, legacy_unresolved, status, Reading};
 use crate::l10n::tr;
 use crate::naming::{vendor_windows, window_names};
@@ -81,6 +81,15 @@ fn parse_summary_quotas(
 
 pub(super) fn parse(scope: &str, body: &Value, summary: &Value) -> Result<Reading, String> {
     let user = &body["userStatus"];
+    // Both Ultra tiers share a display name, and planInfo can say "Pro" even on Ultra.
+    let tier = &user["userTier"];
+    let plan = match tier["id"].as_str() {
+        Some("g1-ultra-lite-tier") => Some(plans::ULTRA_5X),
+        Some("g1-ultra-tier") => Some(plans::ULTRA_20X),
+        _ => tier["name"]
+            .as_str()
+            .or_else(|| user["planStatus"]["planInfo"]["planName"].as_str()),
+    };
     let configs = user["cascadeModelConfigData"]["clientModelConfigs"]
         .as_array()
         .ok_or_else(|| tr!("Antigravity local service returned an unsupported quota format."))?;
@@ -200,7 +209,7 @@ pub(super) fn parse(scope: &str, body: &Value, summary: &Value) -> Result<Readin
         account: Some(
             json!({"id":account_identity,"provider":"antigravity","label":email,
             "identity":if email.is_some(){"account"}else{"local-home"},
-            "plan":user["userTier"]["name"].as_str().or_else(||user["planStatus"]["planInfo"]["planName"].as_str()),
+            "plan":plan,
             "checkedAt":Utc::now().to_rfc3339()}),
         ),
         unreviewed_hooks: vec![],
@@ -211,4 +220,41 @@ pub(super) fn parse(scope: &str, body: &Value, summary: &Value) -> Result<Readin
 /// is not in use 1970-01-01T00:00:00Z, which is none.
 pub(super) fn is_reset(value: &str) -> bool {
     chrono::DateTime::parse_from_rfc3339(value).is_ok_and(|reset| reset.timestamp() > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reported_plan(tier: Value) -> Value {
+        let status = json!({"userStatus": {
+            "userTier": tier,
+            "planStatus": {"planInfo": {"planName": "Pro"}},
+            "cascadeModelConfigData": {"clientModelConfigs": []}
+        }});
+        let reading = parse("desktop", &status, &Value::Null).unwrap();
+        reading.account.unwrap()["plan"].clone()
+    }
+
+    #[test]
+    fn ultra_tier_ids_distinguish_identical_display_names() {
+        for (id, expected) in [
+            ("g1-ultra-lite-tier", "Google AI Ultra 5x"),
+            ("g1-ultra-tier", "Google AI Ultra 20x"),
+        ] {
+            let tier = json!({"id": id, "name": "Google AI Ultra"});
+            assert_eq!(reported_plan(tier), expected, "{id}");
+        }
+    }
+
+    #[test]
+    fn unrecognized_tiers_keep_the_reported_name_before_the_legacy_plan() {
+        for tier in [
+            json!({"id": "g1-ultra-other-tier", "name": "Google AI Ultra"}),
+            json!({"name": "Google AI Ultra"}),
+        ] {
+            assert_eq!(reported_plan(tier), "Google AI Ultra");
+        }
+        assert_eq!(reported_plan(Value::Null), "Pro");
+    }
 }
