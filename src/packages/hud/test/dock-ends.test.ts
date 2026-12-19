@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { IslandEvent, Session } from "@agent-hud/protocol";
+import type { IslandEvent } from "@agent-hud/protocol";
+import { session as makeSession } from "@agent-hud/protocol/test-fixtures";
 import {
   dockEnds,
   endAnchor,
@@ -399,15 +400,21 @@ test("a reply leaves the tail once its session is opened in its own app or begin
     turnStartedAt: string,
     replySeen?: boolean,
   ) =>
-    ({
-      id,
-      source: "codex",
+    makeSession(id, {
       updatedAt: turnStartedAt,
-      state: "idle",
-      tokens: 0,
-      liveFacts: { turnId, turnStartedAt },
+      liveFacts: {
+        turnId,
+        turnStartedAt,
+        observedAt: turnStartedAt,
+        lastEventAt: turnStartedAt,
+        outcome: null,
+        endedAt: null,
+        limitedUntil: null,
+        activity: null,
+        requests: [],
+      },
       replySeen,
-    }) as unknown as Session;
+    });
   const item = (event: IslandEvent) => ({ id: event.id, at: event.at, event });
   const ends = {
     head: [],

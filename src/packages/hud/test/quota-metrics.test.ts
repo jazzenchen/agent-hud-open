@@ -1,38 +1,32 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { addCatalog } from "@agent-hud/ui/format";
+import { quota } from "@agent-hud/protocol/test-fixtures";
+import { en, zh } from "./catalogs.ts";
+import type { Quota, QuotaMetrics } from "@agent-hud/protocol";
 import { quotaMetric, quotaMetricAvailability } from "../src/quota-metrics.ts";
 
-// The Chinese below is zh-Hans.json's.
-const locales = join(import.meta.dirname, "../../protocol/locales");
-for (const language of ["en", "zh-Hans"] as const)
-  addCatalog(
-    language,
-    JSON.parse(readFileSync(join(locales, `${language}.json`), "utf8")),
-  );
-
 const now = Date.parse("2026-10-21T12:00:00Z");
-const zh = {
-  language: "zh-Hans" as const,
-  calendar: { timeZone: "UTC", firstWeekday: 2 },
-};
-const en = {
-  language: "en" as const,
-  calendar: { timeZone: "UTC", firstWeekday: 1 },
-};
-const row = (extra: object) =>
-  ({
-    id: "w",
-    vendor: "codex",
-    name: "Weekly",
-    usedPercent: 40,
+function row({
+  metrics,
+  ...extra
+}: Omit<Partial<Quota>, "metrics"> & {
+  metrics?: Partial<QuotaMetrics>;
+}): Quota {
+  return quota({
     resetAt: "2026-10-21T15:00:00Z",
-    status: "normal",
-    account: null,
     ...extra,
-  }) as never;
+    metrics: metrics && {
+      burnRatePctPerHour: null,
+      tokensPerHour: null,
+      replyRate: null,
+      consumed: null,
+      cost: null,
+      sampling: null,
+      outlook: null,
+      ...metrics,
+    },
+  });
+}
 
 test("missing quotas read as -- whether or not the window has been observed", () => {
   assert.deepEqual(

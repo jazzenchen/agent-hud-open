@@ -5,17 +5,20 @@ import { windowReading } from "../src/held-reading.ts";
 import { shownRows } from "../src/quota-rows.ts";
 
 const now = Date.parse("2026-11-18T12:00:00Z");
-const row = (window: string, usedPercent: number, status: string) =>
-  ({
-    id: `acct:${window}`,
-    vendor: "antigravity",
-    name: window,
-    usedPercent,
-    resetAt: "2026-11-18T17:00:00Z",
-    status,
-    account: "a@example.com",
-    accountId: "acct",
-  }) as Quota;
+const row = (
+  window: string,
+  usedPercent: number,
+  status: Quota["status"],
+): Quota => ({
+  id: `acct:${window}`,
+  vendor: "antigravity",
+  name: window,
+  usedPercent,
+  resetAt: "2026-11-18T17:00:00Z",
+  status,
+  account: "a@example.com",
+  accountId: "acct",
+});
 const quotas = [
   row("claude-5h", 100, "critical"),
   row("gemini-5h", 20, "normal"),
@@ -23,7 +26,7 @@ const quotas = [
 // What configuredVendors sets on a mark (model.ts `withShownWindows`).
 const reading = (blocks: PanelLayout["blocks"]) => {
   const { used, heldUsed, level } = windowReading(
-    shownRows(quotas, { blocks } as PanelLayout),
+    shownRows(quotas, { blocks }),
     now,
   );
   return [used, heldUsed, level];

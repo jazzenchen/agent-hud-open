@@ -37,6 +37,23 @@ fn the_setting_names_apart_or_merged_by_provider() {
     assert!(!merged(&setting, "codex") && !merged(&setting, "cursor"));
 }
 
+/// Both HUDs use this example for layouts saved by legacy window id.
+#[test]
+fn the_hud_fixture_matches_the_account_engine() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../packages/protocol/test/merged-quotas.json"
+    ))
+    .unwrap();
+    let apart = fixture["apart"].as_array().unwrap();
+    let mut accounts: Vec<_> = apart
+        .iter()
+        .map(|row| json!({"id": row["accountId"], "label": row["account"]}))
+        .collect();
+    accounts.dedup();
+    let (_, rows) = together("claude", &accounts, apart).unwrap();
+    assert_eq!(rows, *fixture["merged"].as_array().unwrap());
+}
+
 /// Each kind of window once, with the figures of the account closest to its
 /// limit, and each account's own under it.
 #[test]

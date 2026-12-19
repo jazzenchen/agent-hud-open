@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import catalog from "@agent-hud/protocol/locales/en.json" with { type: "json" };
 import { addCatalog, translator } from "@agent-hud/ui/format";
 import {
   mcpRow,
@@ -11,15 +10,7 @@ import {
 } from "../src/lib/agent-plugins.ts";
 
 // The counted forms ("1 session") are English's, in en.json.
-addCatalog(
-  "en",
-  JSON.parse(
-    readFileSync(
-      join(import.meta.dirname, "../../protocol/locales/en.json"),
-      "utf8",
-    ),
-  ),
-);
+addCatalog("en", catalog);
 const t = translator("en");
 
 const plugin = {

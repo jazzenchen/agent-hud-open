@@ -8,9 +8,21 @@ import {
   stillOffered,
 } from "../src/inspect/permission-levels.ts";
 
-const targets = {
+const idle = {
+  state: "idle",
+  title: null,
+  folder: null,
+  startFolder: null,
+  reachable: true,
+  reason: "",
+  updatedAt: "2026-11-04T10:00:00Z",
+} as const;
+
+const targets: InspectTargets = {
+  chosen: null,
   sessions: [
     {
+      ...idle,
       id: "t1",
       client: "codex",
       permission: "auto",
@@ -21,12 +33,13 @@ const targets = {
       ],
     },
     {
+      ...idle,
       id: "t2",
       client: "kimi",
       permission: null,
       permissions: [{ id: "plan", name: "Plan" }],
     },
-    { id: "t3", client: "claude", permission: null, permissions: [] },
+    { ...idle, id: "t3", client: "claude", permission: null, permissions: [] },
   ],
   starts: [
     {
@@ -41,7 +54,7 @@ const targets = {
     },
     { client: "cursor", folders: [], withoutFolder: true },
   ],
-} as unknown as InspectTargets;
+};
 
 const fresh = { kind: "new", client: "claude", folder: "" } as const;
 const thread = { kind: "session", client: "codex", sessionId: "t1" } as const;

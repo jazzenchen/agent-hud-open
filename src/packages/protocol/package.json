@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./test-fixtures": "./test/fixtures.ts",
+    "./test-fixtures/merged-quotas.json": "./test/merged-quotas.json",
     "./capabilities": "./capabilities.json",
     "./hud-defaults.json": "./hud-defaults.json",
     "./locales/*": "./locales/*"

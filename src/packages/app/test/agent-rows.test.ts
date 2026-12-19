@@ -4,7 +4,8 @@
 // turning it on or off writes every client.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AgentRow, ClientRow, Snapshot } from "@agent-hud/protocol";
+import type { AgentRow, ClientRow, Quota, Snapshot } from "@agent-hud/protocol";
+import { provider, snapshotWith } from "@agent-hud/protocol/test-fixtures";
 import {
   agentIssues,
   agentItems,
@@ -27,21 +28,17 @@ const client = (
   enabled,
   features: ["live", "answer", "talk"],
 });
-const snapshot = (clients: ClientRow[], extra: object = {}) =>
-  ({
+const snapshot = (clients: ClientRow[], extra: Partial<Snapshot> = {}) =>
+  snapshotWith({
     clients,
-    providers: [...new Set(clients.map((row) => row.agent))].map((id) => ({
-      id,
-      name: id,
-      detected: true,
-      enabled: clients.some((row) => row.agent === id && row.enabled),
-      notice: null,
-      sessions: 0,
-    })),
+    providers: [...new Set(clients.map((row) => row.agent))].map((id) =>
+      provider(id, {
+        enabled: clients.some((row) => row.agent === id && row.enabled),
+      }),
+    ),
     accounts: [],
-    quotas: [],
     ...extra,
-  }) as unknown as Snapshot;
+  });
 const line = (
   id: string,
   kind: "desktop" | "ide" | "cli",
@@ -139,7 +136,18 @@ test("an agent stands by what was found of it here", () => {
     found("glm", [], false),
     found("devin", [line("devin", "cli", false)], false),
   ];
-  const read = { accounts: [{ id: "a", provider: "glm" }] };
+  const read = {
+    accounts: [
+      {
+        id: "a",
+        provider: "glm",
+        label: null,
+        plan: null,
+        checkedAt: null,
+        stale: false,
+      },
+    ],
+  };
   const items = agentItems(snapshot(rows, read), answer);
   assert.deepEqual(
     items.map((item) => [item.id, item.standing, item.turnEndOnly]),
@@ -187,8 +195,20 @@ test("a path the person set is an issue only as a reminder about it", () => {
 });
 
 test("a row shows the first account's first two windows", () => {
-  const quota = (name: string, usedPercent: number | null, accountId: string) =>
-    ({ name, usedPercent, accountId }) as never;
+  const quota = (
+    name: string,
+    usedPercent: number | null,
+    accountId: string,
+  ): Quota => ({
+    id: accountId + ":" + name,
+    vendor: "claude",
+    status: "normal",
+    account: null,
+    resetAt: null,
+    name,
+    usedPercent,
+    accountId,
+  });
   assert.equal(
     quotaLine([
       quota("5h", 41.6, "a"),

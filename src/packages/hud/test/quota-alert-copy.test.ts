@@ -1,38 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { addCatalog } from "@agent-hud/ui/format";
+import { en, zh } from "./catalogs.ts";
 import {
   quotaAlertCopy,
   resetCreditCopy,
 } from "../src/alerts/quota-alert-copy.ts";
+import type { IslandEvent } from "@agent-hud/protocol";
 
-// The Chinese below is zh-Hans.json's.
-const locales = join(import.meta.dirname, "../../protocol/locales");
-for (const language of ["en", "zh-Hans"] as const)
-  addCatalog(
-    language,
-    JSON.parse(readFileSync(join(locales, `${language}.json`), "utf8")),
-  );
-
-const en = {
-  language: "en" as const,
-  calendar: { timeZone: "UTC", firstWeekday: 1 },
-};
-const zh = {
-  language: "zh-Hans" as const,
-  calendar: { timeZone: "UTC", firstWeekday: 2 },
-};
-const event = (extra: object) =>
-  ({
-    id: "e",
-    kind: "quota-exhaustion",
-    at: "2026-10-21T12:00:00Z",
-    source: "codex",
-    title: "Weekly",
-    ...extra,
-  }) as never;
+const event = (extra: Partial<IslandEvent>): IslandEvent => ({
+  id: "e",
+  kind: "quota-exhaustion",
+  at: "2026-10-21T12:00:00Z",
+  source: "codex",
+  title: "Weekly",
+  ...extra,
+});
 
 test("quota cards say what Open says, measured from the reading", () => {
   const empty = quotaAlertCopy(

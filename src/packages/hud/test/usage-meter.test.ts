@@ -66,7 +66,7 @@ const row = (
   id: string,
   account: string,
   used: number | null,
-  status = "normal",
+  status: Quota["status"] = "normal",
 ): Quota => ({
   id,
   vendor: "claude",
@@ -75,7 +75,7 @@ const row = (
   account,
   usedPercent: used,
   resetAt: "2099-01-01T00:00:00Z",
-  status: status as Quota["status"],
+  status,
 });
 
 test("a mark draws the windows of the account nearest its limit, in the panel's order", () => {

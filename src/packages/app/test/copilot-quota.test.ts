@@ -42,41 +42,41 @@ test("platform resolution prefers platformCapabilities.os over connection.platfo
   assert.equal(copilotConsentPlatform({}), "other");
 });
 
-test("macOS consent disclosure names keychain, gh hosts, Copilot files, and api.github.com", () => {
-  const text = copilotConsentBody("macos", identity);
-  assert.match(text, /GH_TOKEN/);
-  assert.match(text, /GITHUB_TOKEN/);
-  assert.match(text, /gh:github\.com/);
-  assert.match(text, /macOS keychain/);
-  assert.match(text, /~\/\.config\/gh\/hosts\.yml/);
-  assert.match(text, /~\/\.config\/github-copilot\/apps\.json/);
-  assert.match(text, /hosts\.json/);
-  assert.match(text, /api\.github\.com/);
-  assert.match(text, /macOS may ask for keychain access/);
-});
-
-test("Windows consent disclosure names Windows Credential Manager and AppData paths", () => {
-  const text = copilotConsentBody("windows", identity);
-  assert.match(text, /GH_TOKEN/);
-  assert.match(text, /GITHUB_TOKEN/);
-  assert.match(text, /%APPDATA%\\GitHub CLI\\hosts\.yml/);
-  assert.match(text, /gh:github\.com/);
-  assert.match(text, /Windows Credential Manager/);
-  assert.match(text, /%LOCALAPPDATA%\\github-copilot\\apps\.json/);
-  assert.match(text, /hosts\.json/);
-  assert.match(text, /api\.github\.com/);
-  assert.doesNotMatch(text, /macOS/i);
-});
-
-test("Linux and fallback consent disclosure names system credential store and XDG config paths", () => {
-  const text = copilotConsentBody("other", identity);
-  assert.match(text, /GH_TOKEN/);
-  assert.match(text, /GITHUB_TOKEN/);
-  assert.match(text, /gh:github\.com/);
-  assert.match(text, /system credential store/);
-  assert.match(text, /~\/\.config\/gh\/hosts\.yml/);
-  assert.match(text, /~\/\.config\/github-copilot\/apps\.json/);
-  assert.match(text, /hosts\.json/);
-  assert.match(text, /api\.github\.com/);
-  assert.doesNotMatch(text, /macOS|Windows/i);
-});
+const configFiles = [
+  "~/.config/gh/hosts.yml",
+  "~/.config/github-copilot/apps.json",
+];
+for (const [platform, files, store, excluded] of [
+  ["macos", configFiles, "macOS keychain", /Windows/i],
+  [
+    "windows",
+    [
+      "%APPDATA%\\GitHub CLI\\hosts.yml",
+      "%LOCALAPPDATA%\\github-copilot\\apps.json",
+    ],
+    "Windows Credential Manager",
+    /macOS/i,
+  ],
+  ["other", configFiles, "system credential store", /macOS|Windows/i],
+] as const) {
+  test(
+    "Copilot consent names the sign-in sources and endpoint on " + platform,
+    () => {
+      const text = copilotConsentBody(platform, identity);
+      for (const detail of [
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "gh:github.com",
+        "hosts.json",
+        "api.github.com",
+        store,
+        ...files,
+      ]) {
+        assert.ok(text.includes(detail), detail);
+      }
+      assert.doesNotMatch(text, excluded);
+      if (platform === "macos")
+        assert.match(text, /macOS may ask for keychain access/);
+    },
+  );
+}

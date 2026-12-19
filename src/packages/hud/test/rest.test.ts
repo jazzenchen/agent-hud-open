@@ -64,7 +64,8 @@ test("only a Simple dock with Auto-hide on, leaving logos, a bar or nothing, eve
   const on = { mode: "simple", autoHide: true } as const;
   assert.equal(foldStyle({ ...on, restStyle: "dock" }), null);
   assert.equal(foldStyle({ ...on, mode: "notch", restStyle: "bar" }), null);
-  assert.equal(foldStyle({ ...on, restStyle: "sideways" as never }), null);
+  // @ts-expect-error An unknown saved value must never make the dock fold.
+  assert.equal(foldStyle({ ...on, restStyle: "sideways" }), null);
   for (const style of ["logos", "bar", "hidden"] as const) {
     assert.equal(foldStyle({ ...on, restStyle: style }), style);
     // Off keeps the whole dock, and the choice for when it is on again.

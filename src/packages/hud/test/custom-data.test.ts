@@ -1,18 +1,13 @@
 // What a control of an agent's own reads: the collections a repeat goes over,
-
-// The Chinese below is zh-Hans.json's.
-const locales = join(import.meta.dirname, "../../protocol/locales");
-for (const language of ["en", "zh-Hans"] as const)
-  addCatalog(
-    language,
-    JSON.parse(readFileSync(join(locales, `${language}.json`), "utf8")),
-  );
 // the items it picks, its placeholders filled in and its conditions.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { addCatalog } from "@agent-hud/ui/format";
+import "./catalogs.ts";
+import {
+  provider,
+  quota,
+  snapshotWith,
+} from "@agent-hud/protocol/test-fixtures";
 import type { Snapshot } from "@agent-hud/protocol";
 import {
   fill,
@@ -31,8 +26,15 @@ import {
 } from "../src/panel/custom/custom-collections.ts";
 
 const now = Date.parse("2026-11-04T10:00:00Z");
-const snapshot = {
-  generatedAt: "2026-11-04T10:00:00Z",
+const sessionFields = {
+  model: "",
+  cwd: null,
+  cost: null,
+  contextPercent: null,
+  logPath: null,
+  parentId: null,
+};
+const snapshot = snapshotWith({
   quotas: [
     {
       id: "claude:a:claude-session",
@@ -74,6 +76,7 @@ const snapshot = {
       accountId: "ds",
       vendor: "deepseek",
       label: "API balance",
+      notice: null,
       amount: 8.85,
       currency: "CNY",
       level: "warning",
@@ -86,15 +89,19 @@ const snapshot = {
       label: "Personal",
       name: "Personal",
       planLabel: "Ultra",
+      plan: "Ultra",
+      checkedAt: null,
+      stale: false,
     },
   ],
   providers: [
-    { id: "claude", name: "Claude Code", detected: true, enabled: true },
-    { id: "codex", name: "Codex", detected: true, enabled: true },
-    { id: "cursor", name: "Cursor", detected: false, enabled: true },
+    provider("claude", { name: "Claude Code" }),
+    provider("codex", { name: "Codex" }),
+    provider("cursor", { name: "Cursor", detected: false }),
   ],
   sessions: [
     {
+      ...sessionFields,
       id: "s1",
       source: "claude",
       title: "Build the dashboard",
@@ -104,6 +111,7 @@ const snapshot = {
       tokens: 1_200_000,
     },
     {
+      ...sessionFields,
       id: "s2",
       source: "claude-code",
       title: "Fix the tests",
@@ -112,6 +120,7 @@ const snapshot = {
       tokens: 4_000,
     },
     {
+      ...sessionFields,
       id: "s3",
       source: "codex",
       title: "Review",
@@ -120,7 +129,7 @@ const snapshot = {
       tokens: 50,
     },
   ],
-} as unknown as Snapshot;
+});
 const all = collections(snapshot);
 const scope = (extra: Partial<Scope> = {}): Scope => ({
   items: [],
@@ -134,20 +143,24 @@ const scope = (extra: Partial<Scope> = {}): Scope => ({
 test("a window's kind is the same on every computer", () => {
   assert.equal(windowKind(snapshot.quotas[0]), "claude-session");
   assert.equal(
-    windowKind({
-      id: "x",
-      accountId: "acct1",
-      legacyWindowId: "acct1/claude-weekly",
-    } as never),
+    windowKind(
+      quota({
+        id: "x",
+        accountId: "acct1",
+        legacyWindowId: "acct1/claude-weekly",
+      }),
+    ),
     "claude-weekly",
   );
   assert.equal(
-    windowKind({
-      id: "antigravity:aaaa:gemini-5h",
-      vendor: "antigravity",
-      windowKey: "antigravity:gemini-5h",
-      accountId: "acct1",
-    } as never),
+    windowKind(
+      quota({
+        id: "antigravity:aaaa:gemini-5h",
+        vendor: "antigravity",
+        windowKey: "antigravity:gemini-5h",
+        accountId: "acct1",
+      }),
+    ),
     "gemini-5h",
   );
   assert.deepEqual(
@@ -177,7 +190,7 @@ test("an agent's tokens are its last 24 hours, none when it made no calls", () =
           }
         : provider,
     ),
-  } as Snapshot;
+  };
   assert.deepEqual(
     collections(withRecent).agents.map((a) => [a.id, a.tokens]),
     [
@@ -313,7 +326,7 @@ test("a row, column or grid holds sections, a repeat does not", () => {
 });
 
 test("window.remaining and global tokens.* format cleanly", () => {
-  const withTotals = {
+  const withTotals: Snapshot = {
     ...snapshot,
     totals: {
       total: 1_500_000,
@@ -326,11 +339,29 @@ test("window.remaining and global tokens.* format cleanly", () => {
       cny: 90.25,
     },
     timeline: [
-      { timestamp: "2026-11-04T08:00:00Z", tokens: 200_000 },
-      { timestamp: "2026-11-04T09:00:00Z", tokens: 300_000 },
-      { timestamp: "2026-11-01T00:00:00Z", tokens: 9_999_999 },
+      {
+        timestamp: "2026-11-04T08:00:00Z",
+        tokens: 200_000,
+        input: 200_000,
+        output: 0,
+        cache: 0,
+      },
+      {
+        timestamp: "2026-11-04T09:00:00Z",
+        tokens: 300_000,
+        input: 300_000,
+        output: 0,
+        cache: 0,
+      },
+      {
+        timestamp: "2026-11-01T00:00:00Z",
+        tokens: 9_999_999,
+        input: 9_999_999,
+        output: 0,
+        cache: 0,
+      },
     ],
-  } as unknown as Snapshot;
+  };
   const all = collections(withTotals);
   const first = all.windows[0];
   assert.equal(first.remaining, 0.88);
