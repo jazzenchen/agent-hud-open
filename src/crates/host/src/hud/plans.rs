@@ -228,7 +228,7 @@ impl Planner {
             return;
         }
         self.paused_until = None;
-        let visible = snapshot.is_none_or(|snapshot| snapshot["settings"]["hudVisible"] != false);
+        let visible = crate::presentation::effective_hud_visible(view, snapshot);
         // Read only for a screen that asks: it is the system's own list.
         let mut full_screen = None;
         for display in &self.displays {
