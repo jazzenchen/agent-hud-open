@@ -4,6 +4,39 @@ use serde_json::json;
 
 const PLAN_CN: &str = "https://api.minimaxi.com/backend/account/token_plan/remains_percent";
 const PLAN_EN: &str = "https://api.minimax.io/backend/account/token_plan/remains_percent";
+const INFO_CN: &str = "https://agent.minimax.cn/v1/api/user/info";
+const EXTRA_CN: &str = "https://agent.minimax.cn/matrix/api/v1/user/get_user_extra_info";
+const MEMBERSHIP_CN: &str = "https://agent.minimax.cn/matrix/api/v1/commerce/get_membership_info";
+
+fn reset_only_remains() -> serde_json::Value {
+    // Defensive fixture: a successful envelope carrying reset times only,
+    // without usage percentage or count fields.
+    json!({"base_resp": {"status_code": 0, "status_msg": "success"}, "model_remains": [{
+        "model_name": "general", "start_time": 1_800_000_000_000_i64,
+        "end_time": 1_800_018_000_000_i64, "remains_time": 18_000_000,
+        "weekly_start_time": 1_800_000_000_000_i64,
+        "weekly_end_time": 1_800_604_800_000_i64, "weekly_remains_time": 604_800_000
+    }]})
+}
+
+fn detail_host(
+    plan: Option<Result<serde_json::Value, HttpFailure>>,
+    info: Result<serde_json::Value, HttpFailure>,
+    membership: Result<serde_json::Value, HttpFailure>,
+) -> FakeHost {
+    let host = signed_in("cn");
+    let host = match plan {
+        Some(answer) => host.answer_for(PLAN_CN, "Bearer plan-token", answer),
+        None => host,
+    };
+    host.answer_for(INFO_CN, "Bearer plan-token", info)
+        .answer_for(
+            EXTRA_CN,
+            "Bearer plan-token",
+            Ok(json!({"workspaces": [], "base_resp": {"status_code": 0}})),
+        )
+        .answer_for(MEMBERSHIP_CN, "Bearer plan-token", membership)
+}
 
 /// MiniMax Code's own usage panel's answer (Open #217): the text models'
 /// 5-hour window is limited; their week and the video models are not.
@@ -282,6 +315,155 @@ fn a_token_plan_whose_windows_did_not_answer_is_not_shown_as_credits_alone() {
             ok(json!({"subscription_type": "monthly", "token_plan_tier": "M Plan Plus", "opcredit_balance": 10, "base_resp": {"status_code": 0}})),
         );
     assert_eq!(read(&host).err().unwrap().kind(), "transient");
+}
+
+#[test]
+fn an_unrecognized_plan_answer_keeps_token_plan_details_with_notice() {
+    let ok = |body: serde_json::Value| Ok(body);
+    let host = signed_in("cn")
+        .answer_for(
+            PLAN_CN,
+            "Bearer plan-token",
+            ok(json!({"base_resp": {"status_code": 0}})),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/v1/api/user/info",
+            "Bearer plan-token",
+            ok(json!({"data": {"id": "mm-7"}, "base_resp": {"status_code": 0}})),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/matrix/api/v1/user/get_user_extra_info",
+            "Bearer plan-token",
+            ok(json!({"workspaces": [], "base_resp": {"status_code": 0}})),
+        )
+        .answer_for(
+            "https://agent.minimax.cn/matrix/api/v1/commerce/get_membership_info",
+            "Bearer plan-token",
+            ok(json!({"subscription_type": "monthly", "token_plan_tier": "M Plan Plus", "opcredit_balance": 10, "base_resp": {"status_code": 0}})),
+        );
+    let reading = read(&host).unwrap();
+    assert!(reading.quotas.is_empty());
+    assert_eq!(reading.account.unwrap()["plan"], "M Plan Plus");
+    assert_eq!(reading.billing[0]["amount"], 10.0);
+    assert_eq!(
+        reading.notice.as_deref(),
+        Some("MiniMax did not return a verifiable plan quota")
+    );
+}
+
+#[test]
+fn reset_only_plan_answers_keep_the_reading_and_only_notice_token_plans() {
+    for membership in [
+        json!({"subscription_type": "monthly", "token_plan_tier": "M Plan Plus", "opcredit_balance": 10, "base_resp": {"status_code": 0}}),
+        json!({"subscription_type": "none", "opcredit_balance": 40, "base_resp": {"status_code": 0}}),
+    ] {
+        let host = detail_host(
+            Some(Ok(reset_only_remains())),
+            Err(HttpFailure::Status(400)),
+            Ok(membership.clone()),
+        );
+        let reading = read(&host).unwrap();
+        assert!(reading.quotas.is_empty());
+        if membership["subscription_type"] == "none" {
+            assert_eq!(reading.billing[0]["amount"], 40.0);
+            assert!(reading.notice.is_none());
+        } else {
+            assert_eq!(reading.account.unwrap()["plan"], "M Plan Plus");
+            assert_eq!(reading.billing[0]["amount"], 10.0);
+            assert_eq!(
+                reading.notice.as_deref(),
+                Some("MiniMax did not return a verifiable plan quota")
+            );
+        }
+        assert_eq!(
+            host.asked.borrow().len(),
+            4,
+            "user/info 400 does not stop details"
+        );
+    }
+}
+
+#[test]
+fn credit_only_accounts_keep_credits_without_a_plan_notice_after_user_info_400() {
+    for plan in [
+        json!({"base_resp": {"status_code": 2062, "status_msg": "no plan"}}),
+        json!({"base_resp": {"status_code": 0}}),
+        reset_only_remains(),
+    ] {
+        let host = detail_host(
+            Some(Ok(plan)),
+            Err(HttpFailure::Status(400)),
+            Ok(
+                json!({"subscription_type": "none", "opcredit_balance": 40, "base_resp": {"status_code": 0}}),
+            ),
+        );
+        let reading = read(&host).unwrap();
+        assert!(reading.quotas.is_empty());
+        assert_eq!(reading.billing[0]["amount"], 40.0);
+        assert!(reading.notice.is_none());
+        assert_eq!(host.asked.borrow().len(), 4);
+    }
+}
+
+#[test]
+fn only_user_info_http_400_is_optional_when_details_are_required() {
+    for (failure, kind) in [
+        (HttpFailure::Status(401), "signedOut"),
+        (HttpFailure::Status(403), "signedOut"),
+        (HttpFailure::Status(503), "transient"),
+        (HttpFailure::Unreachable, "transient"),
+        (HttpFailure::NotJson, "failed"),
+    ] {
+        let host = detail_host(
+            Some(Ok(json!({"base_resp": {"status_code": 2062}}))),
+            Err(failure),
+            Ok(json!({"subscription_type": "none", "opcredit_balance": 40})),
+        );
+        assert_eq!(read(&host).err().unwrap().kind(), kind, "{failure:?}");
+        assert_eq!(
+            host.asked.borrow().len(),
+            2,
+            "extra/membership are not asked"
+        );
+    }
+    let host = detail_host(
+        Some(Ok(json!({"base_resp": {"status_code": 2062}}))),
+        Ok(json!({"base_resp": {"status_code": 500}})),
+        Ok(json!({"subscription_type": "none", "opcredit_balance": 40})),
+    );
+    assert_eq!(read(&host).err().unwrap().kind(), "failed");
+    assert_eq!(host.asked.borrow().len(), 2);
+
+    let host = detail_host(
+        Some(Ok(json!({"base_resp": {"status_code": 2062}}))),
+        Err(HttpFailure::Status(400)),
+        Err(HttpFailure::Status(400)),
+    );
+    assert_eq!(read(&host).err().unwrap().kind(), "failed");
+    assert_eq!(host.asked.borrow().len(), 4);
+}
+
+#[test]
+fn a_plan_transport_failure_keeps_token_plan_errors_but_not_credit_only_accounts() {
+    let credits = detail_host(
+        None,
+        Err(HttpFailure::Status(400)),
+        Ok(
+            json!({"subscription_type": "none", "opcredit_balance": 40, "base_resp": {"status_code": 0}}),
+        ),
+    );
+    let reading = read(&credits).unwrap();
+    assert_eq!(reading.billing[0]["amount"], 40.0);
+    assert!(reading.notice.is_none());
+
+    let token_plan = detail_host(
+        None,
+        Err(HttpFailure::Status(400)),
+        Ok(
+            json!({"subscription_type": "monthly", "token_plan_tier": "M Plan Plus", "opcredit_balance": 10, "base_resp": {"status_code": 0}}),
+        ),
+    );
+    assert_eq!(read(&token_plan).err().unwrap().kind(), "transient");
 }
 
 #[test]

@@ -58,6 +58,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         return Ok(reading);
     }
     let mut failures = Vec::new();
+    let mut unverifiable = false;
     for key in &keys {
         if host.cancelled() {
             return Err(tr!("Account reading was stopped").into());
@@ -79,6 +80,7 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
         }
         match result {
             Ok(Some((parsed, _))) => {
+                unverifiable |= parsed.unverifiable;
                 let id = id.unwrap_or_default();
                 let account = json!({"id":id,"provider":"minimax","label":parsed.plan,"plan":parsed.plan,"clients":key.clients,"identityEvidence":"credential-scope"});
                 for window in parsed.windows {
@@ -111,6 +113,8 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
             count = failures.len(),
             "{{count}} configured MiniMax plans could not be read"
         ));
+    } else if unverifiable {
+        reading.notice = Some(no_usage());
     } else if reading.quotas.is_empty() {
         reading.notice = Some(tr!("The MiniMax plan reports no limited window right now"));
     }
@@ -133,6 +137,7 @@ fn read_key(host: &dyn Host, key: &Key) -> Result<Option<(Parsed, Region)>, Unre
     for region in regions {
         let mut refused_here = false;
         let mut missed = None;
+        let mut fallback = None;
         for url in endpoints(region) {
             let answer = host.http_json(&HttpRequest {
                 url,
@@ -143,7 +148,10 @@ fn read_key(host: &dyn Host, key: &Key) -> Result<Option<(Parsed, Region)>, Unre
             });
             match answer {
                 Ok(body) => match parse(&body, now) {
-                    Ok(parsed) => return Ok(Some((parsed, region))),
+                    Ok(parsed) if !parsed.unverifiable => return Ok(Some((parsed, region))),
+                    Ok(parsed) => {
+                        fallback.get_or_insert((parsed, region));
+                    }
                     Err(Answer::Refused) => refused_here = true,
                     Err(Answer::Status(code)) => {
                         status.get_or_insert(code);
@@ -156,6 +164,9 @@ fn read_key(host: &dyn Host, key: &Key) -> Result<Option<(Parsed, Region)>, Unre
                 Err(failure @ HttpFailure::Unreachable) => missed = Some(failure),
                 Err(failure) => return Err(failure.unread()),
             }
+        }
+        if let Some(parsed) = fallback {
+            return Ok(Some(parsed));
         }
         if !refused_here {
             if let Some(failure) = missed {

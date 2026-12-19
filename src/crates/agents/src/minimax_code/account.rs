@@ -39,13 +39,31 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     };
     // With the windows read, the agent site's details only add to them: a
     // plan still shows when its membership is not answered (Open #217).
-    let required = !matches!(windows, Ok(Some(_)));
+    let required = !matches!(&windows, Ok(plan::Plan::Parsed(parsed)) if !parsed.unverifiable);
     let details = details(host, origin, &bearer, required);
     match (windows, details) {
-        (Ok(Some(parsed)), details) => {
+        (Ok(plan::Plan::Parsed(parsed)), details) if !parsed.unverifiable => {
             build_reading(&local.region, details.unwrap_or_default(), Some(parsed))
         }
-        (Ok(None), details) => build_reading(&local.region, details?, None),
+        (Ok(plan::Plan::Parsed(parsed)), Ok(details)) => {
+            if details.token_plan() || (parsed.plan.is_some() && !details.unsubscribed()) {
+                let mut reading = build_reading(&local.region, details, Some(parsed))?;
+                reading.notice = Some(tr!("MiniMax did not return a verifiable plan quota"));
+                Ok(reading)
+            } else {
+                build_reading(&local.region, details, None)
+            }
+        }
+        (Ok(plan::Plan::Unrecognized), Ok(details)) => {
+            let has_plan = details.token_plan();
+            let mut reading = build_reading(&local.region, details, None)?;
+            if has_plan {
+                reading.notice = Some(tr!("MiniMax did not return a verifiable plan quota"));
+            }
+            Ok(reading)
+        }
+        (Ok(plan::Plan::Absent), details) => build_reading(&local.region, details?, None),
+        (Ok(plan::Plan::Parsed(_) | plan::Plan::Unrecognized), Err(why)) => Err(why),
         // Credits alone stand for an account without a token plan; one with
         // a plan whose windows failed waits for them.
         (Err(_), Ok(details)) if !details.token_plan() => {
@@ -74,6 +92,12 @@ impl Details {
                 && str_field(&membership["token_plan_tier"]).is_some()
         })
     }
+
+    fn unsubscribed(&self) -> bool {
+        self.membership
+            .as_ref()
+            .is_some_and(|membership| membership["subscription_type"] == "none")
+    }
 }
 
 /// The account's name, personal workspace and membership. When `required`,
@@ -84,12 +108,27 @@ fn details(host: &dyn Host, origin: &str, bearer: &str, required: bool) -> Resul
         &format!("{origin}{path}"),
         bearer,
         body,
+        false,
     ) {
-        Ok(value) => Ok(Some(value)),
+        Ok(value) => Ok(value),
         Err(why) if required => Err(why),
         Err(_) => Ok(None),
     };
-    let info = ask("/v1/api/user/info", None)?;
+    // MiniMax Code can use its plan without this optional profile answer.
+    // Only this endpoint's HTTP 400 is optional, including when the other
+    // details are required for a credits fallback. Every other error and
+    // every other endpoint keeps the `required` behavior above.
+    let info = match request(
+        host,
+        &format!("{origin}/v1/api/user/info"),
+        bearer,
+        None,
+        true,
+    ) {
+        Ok(value) => value,
+        Err(why) if required => return Err(why),
+        Err(_) => None,
+    };
     let (uid, nickname, email) = info.as_ref().map(parse_user_info).unwrap_or_default();
     let extra = ask("/matrix/api/v1/user/get_user_extra_info", Some(&json!({})))?;
     let workspace = extra.as_ref().and_then(|extra| {
@@ -123,21 +162,26 @@ fn request(
     url: &str,
     bearer: &str,
     body: Option<&Value>,
-) -> Result<Value, Unread> {
-    let root = host
-        .http_json(&HttpRequest {
-            url,
-            secrets: &[("Authorization", bearer)],
-            headers: &[("Accept", "application/json")],
-            body,
-            timeout: Duration::from_secs(15),
-        })
-        .map_err(|failure| match failure {
-            HttpFailure::Status(401 | 403) => signed_out(),
-            other => other.unread(),
-        })?;
+    optional_bad_request: bool,
+) -> Result<Option<Value>, Unread> {
+    let root = match host.http_json(&HttpRequest {
+        url,
+        secrets: &[("Authorization", bearer)],
+        headers: &[("Accept", "application/json")],
+        body,
+        timeout: Duration::from_secs(15),
+    }) {
+        Ok(root) => root,
+        Err(HttpFailure::Status(400)) if optional_bad_request => return Ok(None),
+        Err(failure) => {
+            return Err(match failure {
+                HttpFailure::Status(401 | 403) => signed_out(),
+                other => other.unread(),
+            });
+        }
+    };
     check_envelope(&root)?;
-    Ok(root)
+    Ok(Some(root))
 }
 
 fn check_envelope(body: &Value) -> Result<(), Unread> {

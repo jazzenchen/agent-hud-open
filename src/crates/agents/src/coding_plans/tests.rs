@@ -426,6 +426,142 @@ fn older_kimi_answers_count_units() {
 }
 
 #[test]
+fn kimi_fills_only_the_windows_missing_from_a_mixed_answer() {
+    let entry = Credential {
+        provider: "kimi",
+        base: "https://api.kimi.com/coding/v1".into(),
+        key: "k".into(),
+        organization: None,
+        project: None,
+        clients: HashSet::new(),
+        device: None,
+    };
+    let old = json!({
+        "usage": {"limit": 200, "used": 50},
+        "limits": [{"window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
+                    "detail": {"limit": 50, "remaining": 40}}],
+    });
+
+    // When `usages` is present without `limit_7d`, legacy `usage` is not
+    // assumed to be a weekly window.
+    let mut root = old.clone();
+    root["usages"] = json!({"limit_5h": {"used_ratio": 0.25}});
+    let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
+    assert_eq!(windows.len(), 1);
+    assert_eq!(windows[0]["shortLabel"], "5h");
+    assert_eq!(windows[0]["usedPercent"], 25.0);
+
+    // An explicit 7-day entry in `limits` still fills the missing weekly window.
+    root["limits"] = json!([
+        {"window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
+         "detail": {"limit": 50, "remaining": 40}},
+        {"window": {"duration": 7, "timeUnit": "TIME_UNIT_DAY"},
+         "detail": {"limit": 100, "used": 40}},
+    ]);
+    let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
+    assert_eq!(windows.len(), 2);
+    assert_eq!(windows[0]["shortLabel"], "5h");
+    assert_eq!(windows[0]["usedPercent"], 25.0);
+    assert_eq!(windows[1]["shortLabel"], "Weekly");
+    assert_eq!(windows[1]["usedPercent"], 40.0);
+
+    let mut root = old;
+    root["usages"] = json!({"limit_7d": {"used_ratio": 0.75}});
+    let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
+    assert_eq!(windows.len(), 2);
+    assert_eq!(windows[0]["shortLabel"], "Weekly");
+    assert_eq!(windows[0]["usedPercent"], 75.0);
+    assert_eq!(windows[1]["shortLabel"], "5h");
+    assert_eq!(windows[1]["usedPercent"], 20.0);
+
+    // Empty `usages` beside legacy `usage` does not synthesize a weekly window.
+    let empty_usages = json!({"usages": {}, "usage": {"limit": 200, "used": 50}});
+    assert!(parse::parse(&empty_usages, &entry, "id").is_err());
+}
+
+#[test]
+fn kimi_mixed_old_fields_are_best_effort_and_periods_deduplicate() {
+    let entry = Credential {
+        provider: "kimi",
+        base: "https://api.kimi.com/coding/v1".into(),
+        key: "k".into(),
+        organization: None,
+        project: None,
+        clients: HashSet::new(),
+        device: None,
+    };
+    let root = json!({
+        "usages": {
+            "limit_5h": {"used_ratio": 0.1},
+            "limit_7d": {"used_ratio": 0.2},
+            "limit_month_total": {"used_ratio": 0.3}
+        },
+        "usage": {},
+        "limits": [
+            {"window": {"duration": 0, "timeUnit": "TIME_UNIT_MINUTE"}},
+            {"window": {"duration": 5}},
+            {"window": {"duration": 1, "timeUnit": "TIME_UNIT_YEAR"}},
+            {"window": {"duration": 5, "timeUnit": "TIME_UNIT_HOUR"}, "detail": {}},
+            {"window": {"duration": 1, "timeUnit": "TIME_UNIT_WEEK"}, "detail": {}},
+            {"window": {"duration": 168, "timeUnit": "TIME_UNIT_HOUR"}, "detail": {}},
+            {"window": {"duration": 7, "timeUnit": "TIME_UNIT_DAY"}, "detail": {}},
+            {"window": {"duration": 30, "timeUnit": "TIME_UNIT_DAY"}, "detail": {}}
+        ]
+    });
+    let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
+    assert_eq!(windows.len(), 3);
+    assert_eq!(windows[0]["usedPercent"], 10.0);
+    assert_eq!(windows[1]["usedPercent"], 20.0);
+    assert_eq!(windows[2]["usedPercent"], 30.0);
+
+    for malformed in [
+        json!({"limits": [{"window": {"duration": 0, "timeUnit": "TIME_UNIT_MINUTE"}}]}),
+        json!({"limits": [{"window": {"duration": 5}}]}),
+        json!({"limits": [{"window": {"duration": 1, "timeUnit": "TIME_UNIT_YEAR"}}]}),
+        json!({"usage": {}}),
+    ] {
+        assert!(parse::parse(&malformed, &entry, "id").is_err());
+    }
+}
+
+#[test]
+fn old_kimi_windows_deduplicate_all_equivalent_period_spellings() {
+    let entry = Credential {
+        provider: "kimi",
+        base: "https://api.kimi.com/coding/v1".into(),
+        key: "k".into(),
+        organization: None,
+        project: None,
+        clients: HashSet::new(),
+        device: None,
+    };
+    let limit = |duration, unit, used| {
+        json!({"window": {"duration": duration, "timeUnit": unit},
+               "detail": {"limit": 100, "used": used}})
+    };
+    let root = json!({
+        "usage": {"limit": 100, "used": 25},
+        "limits": [
+            limit(300, "TIME_UNIT_MINUTE", 10),
+            limit(5, "TIME_UNIT_HOUR", 20),
+            limit(1, "TIME_UNIT_WEEK", 30),
+            limit(168, "TIME_UNIT_HOUR", 40),
+            limit(7, "TIME_UNIT_DAY", 50),
+            limit(30, "TIME_UNIT_DAY", 60),
+            limit(720, "TIME_UNIT_HOUR", 70)
+        ]
+    });
+    let (windows, _) = parse::parse(&root, &entry, "id").unwrap();
+    assert_eq!(windows.len(), 3);
+    assert_eq!(windows[0]["shortLabel"], "Weekly");
+    assert_eq!(windows[0]["usedPercent"], 25.0);
+    assert_eq!(windows[1]["shortLabel"], "5h");
+    assert_eq!(windows[1]["usedPercent"], 10.0);
+    assert_eq!(windows[2]["shortLabel"], "Monthly");
+    assert_eq!(windows[2]["usedPercent"], 60.0);
+}
+
+#[test]
 fn a_plans_rows_count_the_calls_through_its_own_provider_ids() {
     let entry = |provider, base: &str, clients: &[&str]| Credential {
         provider,
@@ -481,6 +617,12 @@ fn expired_kimi_oauth_token_returns_transient_and_glm_without_plan_records_free_
             if reason == "Kimi Code renews its sign-in the next time it runs; the quota updates then"
     ));
 
+    // A real 401 from Kimi stays a plain failure, not signedOut or transient.
+    let refused = FakeHost::new("/u")
+        .env("KIMI_API_KEY", "revoked")
+        .answer(KIMI_USAGES, Err(HttpFailure::Status(401)));
+    assert_eq!(kimi(&refused).err().unwrap().kind(), "failed");
+
     let no_plan = FakeHost::new("/u")
         .env("ZAI_CODING_CN_API_KEY", "china-key")
         .answer(
@@ -492,6 +634,74 @@ fn expired_kimi_oauth_token_returns_transient_and_glm_without_plan_records_free_
     assert_eq!(reading.account.unwrap()["plan"], "Free");
     assert_eq!(
         reading.notice.as_deref(),
+        Some("No active Coding Plan subscription on this account")
+    );
+}
+
+#[test]
+fn an_expired_kimi_oauth_beside_a_working_credential_does_not_pollute_the_reading() {
+    let with_expired = |answer| {
+        FakeHost::new("/u")
+            .file(
+                "/u/.kimi/credentials/kimi-code.json",
+                &json!({"access_token": "expired", "refresh_token": "ref", "expires_at": 1})
+                    .to_string(),
+            )
+            .env("KIMI_API_KEY", "working")
+            .answer(KIMI_USAGES, answer)
+    };
+    let good = kimi(&with_expired(Ok(kimi_usages()))).unwrap();
+    assert_eq!(good.quotas.len(), 2);
+    assert!(good.notice.is_none());
+
+    // A network drop on the working key stays transient (keeps 10-minute grace).
+    let offline = kimi(&with_expired(Err(HttpFailure::Unreachable)))
+        .err()
+        .unwrap();
+    assert_eq!(offline.kind(), "transient");
+
+    // A real 401 on the working key stays a plain failure with its own reason.
+    let refused = kimi(&with_expired(Err(HttpFailure::Status(401))))
+        .err()
+        .unwrap();
+    assert_eq!(refused.kind(), "failed");
+
+    // Counter-example: a real failed secondary key still produces a 1-account
+    // notice, and the expired OAuth is not added to that failure count.
+    let mixed = FakeHost::new("/u")
+        .file(
+            "/u/.kimi/credentials/kimi-code.json",
+            &json!({"access_token": "expired", "refresh_token": "ref", "expires_at": 1})
+                .to_string(),
+        )
+        .env("KIMI_API_KEY", "working")
+        .env("KIMI_CODE_API_KEY", "revoked")
+        .answer_for(KIMI_USAGES, "Bearer working", Ok(kimi_usages()))
+        .answer_for(KIMI_USAGES, "Bearer revoked", Err(HttpFailure::Status(401)));
+    let partial = kimi(&mixed).unwrap();
+    assert_eq!(partial.quotas.len(), 2);
+    let notice = partial.notice.unwrap();
+    assert!(
+        notice.contains("1 configured coding-plan account"),
+        "only the real 401 counts as failed: {notice}"
+    );
+    assert!(!notice.contains("ref"));
+
+    // An expired Kimi OAuth file on disk does not disrupt GLM's no-plan notice.
+    let glm_free = FakeHost::new("/u")
+        .file(
+            "/u/.kimi/credentials/kimi-code.json",
+            &json!({"access_token": "expired", "refresh_token": "ref", "expires_at": 1})
+                .to_string(),
+        )
+        .env("ZAI_CODING_CN_API_KEY", "china-key")
+        .answer(
+            GLM_CHINA,
+            Ok(json!({"code": 500, "msg": "当前用户不存在coding plan", "success": false})),
+        );
+    let free_reading = glm(&glm_free).unwrap();
+    assert_eq!(
+        free_reading.notice.as_deref(),
         Some("No active Coding Plan subscription on this account")
     );
 }

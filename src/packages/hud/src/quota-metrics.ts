@@ -2,6 +2,7 @@ import type { Quota, QuotaMeasure } from "@agent-hud/protocol";
 import {
   budgetText,
   moneyShort,
+  quotaPercent,
   quotaPercentLabel,
   quotaDisplayLabel,
   monthDayTime,
@@ -18,6 +19,7 @@ import {
   type FormatSettings,
 } from "@agent-hud/ui/format";
 import { capacityHint, missing } from "./quota-metric-copy.ts";
+import { liveWindow, resetPassed } from "./held-reading.ts";
 
 export interface QuotaMetricReading {
   value: string;
@@ -80,17 +82,19 @@ export function quotaMetric(
   if (measure === "quota") {
     result.value = "--";
     result.detail = rowResetLabel(row, now, settings);
-    if (row.usedPercent != null) {
+    if (row.usedPercent != null && !resetPassed(row, now)) {
       result.value = quotaPercentLabel(row.usedPercent, settings.quotaDisplay);
       result.available = true;
       result.hint =
         row.status === "stale"
           ? stale
           : `${row.name}: ${result.value} · ${quotaDisplayLabel(settings.quotaDisplay, language)} · ${result.detail}${budgetLine ? ` · ${budgetLine}` : ""}`;
+    } else if (row.status === "stale") {
+      result.hint = stale;
     }
     return result;
   }
-  if (row.status === "stale" || row.usedPercent == null) {
+  if (!liveWindow(row, now)) {
     result.hint = row.status === "stale" ? stale : missing("quota", language);
     return result;
   }
@@ -267,6 +271,22 @@ export function quotaMetric(
     }
   }
   return result;
+}
+
+/** The bar fill for a quota row in `measure`: live windows in Burn view
+ * (even while a rate is still sampling), and any non-reset-passed window
+ * in Quota view (stale rows keep their last bar in grey). */
+export function quotaBarPercent(
+  row: Quota,
+  measure: QuotaMeasure,
+  now: number,
+  quotaDisplay: FormatSettings["quotaDisplay"],
+): number | null {
+  const shown =
+    measure === "burn"
+      ? liveWindow(row, now)
+      : row.usedPercent != null && !resetPassed(row, now);
+  return shown ? quotaPercent(row.usedPercent, quotaDisplay) : null;
 }
 
 export function quotaMetricAvailability(
