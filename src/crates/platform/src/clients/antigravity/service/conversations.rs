@@ -10,11 +10,8 @@
 //!
 //! Read in the server of Antigravity 2.39 on 2026-12-13 and not tried on one
 //! that runs: the tests play it as its skill describes it.
-use super::{running, Endpoint, Unanswered};
-use reqwest::{
-    blocking::{Client, Response},
-    header::HeaderValue,
-};
+use super::{discovery::doors, running, Endpoint, Unanswered};
+use reqwest::blocking::{Client, Response};
 use serde_json::{json, Value};
 use std::{io::Read, time::Duration};
 
@@ -185,28 +182,6 @@ impl Conversations {
             false => Err(Refusal::read(status.as_u16(), &body)),
         })
     }
-}
-
-/// The addresses of one server among the `ports` it listens on: first the
-/// plain HTTP one its skill documents, which the server's own file names.
-/// Its token goes to no other.
-fn doors(server: &running::Server, ports: &[u16]) -> Vec<Endpoint> {
-    let Ok(mut csrf) = HeaderValue::from_str(&server.token) else {
-        return Vec::new();
-    };
-    csrf.set_sensitive(true);
-    let door = |scheme, port| Endpoint {
-        scheme,
-        port,
-        pid: server.pid,
-        csrf: csrf.clone(),
-        client: server.client,
-    };
-    let (plain, others): (Vec<u16>, Vec<u16>) =
-        ports.iter().partition(|port| server.http == Some(**port));
-    let plain = plain.into_iter().map(|port| door("http", port));
-    let others = others.into_iter().map(|port| door("https", port));
-    plain.chain(others).collect()
 }
 
 impl Found {

@@ -1,6 +1,7 @@
 //! The client against a server that answers as Antigravity's skill says it
 //! does. No Antigravity, token or conversation of the person's is touched.
 use super::*;
+use reqwest::header::HeaderValue;
 use std::{
     io::{BufRead, BufReader, Write},
     net::{TcpListener, TcpStream},
