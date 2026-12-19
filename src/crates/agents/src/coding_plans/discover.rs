@@ -1,7 +1,8 @@
 //! Coding-plan credentials other clients already hold: environment
 //! variables, Claude Code's and OpenCode's settings, Pi's and Kimi Code's
 //! sign-ins, WorkBuddy's models and keys saved in Agent HUD. Discovery only
-//! reads: no key resolver runs, no token is refreshed, nobody signs in.
+//! reads: no key resolver runs, no token is refreshed, nobody signs in. An
+//! expired sign-in is only said to be there (`Expired`).
 use super::{nonempty, numeric, Credential};
 use crate::account::{account_id, jwt_claims, read_bounded, variable, Host};
 use crate::l10n::tr;
@@ -60,10 +61,21 @@ pub(super) fn service(id: &str, base: Option<&str>, pi: bool) -> Option<(&'stati
     };
     Some((provider, base.into()))
 }
-pub(super) fn discover(host: &dyn Host, wanted: &str) -> Result<(Vec<Credential>, bool), String> {
+/// The sign-ins found expired, whose tokens are left out.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Expired {
+    /// Any of them.
+    pub any: bool,
+    /// Kimi Code's own, with what Kimi Code renews it by.
+    pub kimi_code: bool,
+}
+pub(super) fn discover(
+    host: &dyn Host,
+    wanted: &str,
+) -> Result<(Vec<Credential>, Expired), String> {
     let now = chrono::Utc::now().timestamp_millis();
     let mut entries = Vec::new();
-    let mut stale_oauth = false;
+    let mut expired = Expired::default();
     let mut add = |service: Option<(&'static str, String)>,
                    key: Option<&str>,
                    client: &str,
@@ -196,7 +208,7 @@ pub(super) fn discover(host: &dyn Host, wanted: &str) -> Result<(Vec<Credential>
             if numeric(&value["expires"]).is_some_and(|n| n > now as f64 + 60_000.0) {
                 add(target, value["access"].as_str(), "Pi", None, None, None);
             } else if wanted == "kimi" {
-                stale_oauth = true;
+                expired.any = true;
             }
         }
     }
@@ -245,7 +257,8 @@ pub(super) fn discover(host: &dyn Host, wanted: &str) -> Result<(Vec<Credential>
                         device,
                     );
                 } else if wanted == "kimi" {
-                    stale_oauth = true;
+                    expired.any = true;
+                    expired.kimi_code |= nonempty(auth["refresh_token"].as_str()).is_some();
                 }
             }
         }
@@ -290,5 +303,5 @@ pub(super) fn discover(host: &dyn Host, wanted: &str) -> Result<(Vec<Credential>
             "Too many independently configured coding-plan credentials"
         ));
     }
-    Ok((unique.into_values().collect(), stale_oauth))
+    Ok((unique.into_values().collect(), expired))
 }

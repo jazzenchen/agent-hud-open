@@ -36,6 +36,11 @@ pub struct FakeHost {
     pub cancelled: bool,
     /// Native answers by agent and method.
     pub natives: HashMap<(String, String), Result<Value, String>>,
+    /// Files as an agent leaves them once it was asked to renew its sign-in;
+    /// with none, it could not.
+    pub renewed: HashMap<PathBuf, Vec<u8>>,
+    /// Every time one was asked to: the agent, and whether it may be started.
+    pub renewals: RefCell<Vec<(String, bool)>>,
     pub consent: AtomicBool,
     /// Answers by URL; a URL not listed is unreachable.
     pub web: HashMap<String, Result<Value, HttpFailure>>,
@@ -97,6 +102,8 @@ impl FakeHost {
             info: HashMap::new(),
             cancelled: false,
             natives: HashMap::new(),
+            renewed: HashMap::new(),
+            renewals: RefCell::new(vec![]),
             consent: AtomicBool::new(false),
             web: HashMap::new(),
             web_sessions: HashMap::new(),
@@ -222,6 +229,13 @@ impl Host for FakeHost {
     fn start_engine(&self, start: &EngineStart) -> Result<Box<dyn Engine>, String> {
         fake_engine::start(self, start)
     }
+    fn renew_sign_in(&self, agent: &str, start: bool) -> Result<(), String> {
+        self.renewals.borrow_mut().push((agent.into(), start));
+        match self.renewed.is_empty() {
+            true => Err(format!("{agent} does not run")),
+            false => Ok(()),
+        }
+    }
     fn native(&self, agent: &str, method: &str, _params: &Value) -> Result<Value, String> {
         self.natives
             .get(&(agent.to_owned(), method.to_owned()))
@@ -233,6 +247,10 @@ impl Host for FakeHost {
     }
     fn read_file(&self, path: &Path, limit: u64) -> Answer<Vec<u8>> {
         self.read.borrow_mut().push(path.into());
+        let renewed = self.renewed.get(path);
+        if let Some(bytes) = renewed.filter(|_| !self.renewals.borrow().is_empty()) {
+            return Answer::Found(bytes.clone());
+        }
         match self.files.get(path) {
             Some(Answer::Found(bytes)) => {
                 Answer::Found(bytes[..bytes.len().min(limit as usize + 1)].to_vec())

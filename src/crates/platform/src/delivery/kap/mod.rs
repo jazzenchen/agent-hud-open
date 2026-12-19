@@ -8,10 +8,14 @@
 //! It is used only while its route is on, which it is by default until the
 //! person turns it off
 //! (`agents::kimi::kap::KAP`) and a Kimi Code desktop app or `kimi web` runs:
-//! Agent HUD starts neither, but a server to archive a session (`session`). One driver per app, made where `LocalClients`
+//! Agent HUD starts neither, but a server to archive a session (`session`) or
+//! to have Kimi Code renew its sign-in as the person refreshes its quota
+//! (`sign_in`). One driver per app, made where `LocalClients`
 //! is (`LocalClients::with_kap`) and shared with `SessionStarts`. Where it is
 //! there, Kimi's ACP server is never used for Kimi, whatever else is.
+mod errand;
 mod session;
+mod sign_in;
 mod wake;
 pub(in crate::delivery) use session::SessionDriver;
 pub(in crate::delivery) use wake::as_acp;

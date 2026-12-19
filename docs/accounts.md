@@ -15,7 +15,7 @@ The implementation follows the original Swift account readers:
 | Cursor       | Read-only Cursor account SQLite database; a sealed sign-in (`cursor-safe-storage:v1:`) opens with Cursor's "Cursor Safe Storage" keychain item, which macOS asks about once (Electron files it under "Cursor Key", older builds under "Cursor") | Current usage-summary endpoint and billing-cycle reset; for an account merged into SuperGrok (plan `super`), or when the summary is refused, the period Cursor itself shows (`DashboardService/GetCurrentPeriodUsage`): its percentages where it reports them (a merged plan), else the cents spent of each limit (a plan metered in dollars), as Cursor's usage bar works them out; a meter with neither is not shown |
 | Grok Bot     | The Bot's cache (`sand-client-persistence`), a matching Cursor sign-in or, with permission on macOS, the Bot's own sign-in | Weekly quota from `GetSandUsageStatus`. A matching Cursor sign-in also supplies the account name and optional period spend. Daily tokens still require Cursor's sign-in and are skipped for a merged account. |
 | DeepSeek     | Harness settings and versioned credential reference; the key Claude Code (`ANTHROPIC_BASE_URL`) or Codex (`[model_providers.*]` `base_url`) sends to `api.deepseek.com`, and the API key of Pi's `deepseek` provider in `auth.json`, or of a Pi provider whose `models.json` `baseUrl` is on that host (Open #64) | Official API balance endpoint and response currency; each client's own key is its own balance, labelled with the clients that send it, and a key Harness shares with them is read once |
-| Kimi, GLM, OpenCode Go | Keys other clients hold: the environment, Claude Code's settings files (as for relays below), OpenCode, Pi, Kimi Code, WorkBuddy | Each plan's own usage endpoint |
+| Kimi, GLM, OpenCode Go | Keys other clients hold: the environment, Claude Code's settings files (as for relays below), OpenCode, Pi, Kimi Code (which renews its own expired sign-in, "Kimi Code's sign-in" below), WorkBuddy | Each plan's own usage endpoint |
 | MiniMax      | Plan keys other clients send to MiniMax's own API: `MINIMAX_CODING_API_KEY`, `MINIMAX_API_KEY`, Pi's `MINIMAX_CN_API_KEY`, Claude Code's `ANTHROPIC_BASE_URL`, Codex's `[model_providers.*]`, OpenCode's and Pi's sign-ins; pay-as-you-go keys (`sk-api-`) are left out | `GET /v1/token_plan/remains` on the key's platform (`www.minimax.io`, or `www.minimax.cn` for China), else the older Coding Plan `/v1/api/openplatform/coding_plan/remains`; a key no client places on a platform is tried on the other when the first refuses it. Each model family's 5-hour and weekly windows; prompts used of the total where the plan counts them; a key with no active plan (status 2062) shows nothing, with a notice, rather than a failed reading |
 | Volcengine Ark | An installed `arkcli`, signed in through its own login; Agent HUD reads none of its credentials | `arkcli usage plan --format json`, with implicit updates off (`ARKCLI_NO_UPDATE_NOTIFIER=1`): Coding Plan and Agent Plan, personal and team, 5-hour, weekly and monthly windows; a plan the CLI could not read is named in a notice; no model call |
 | Grok CLI     | The CLI's own xAI sign-in (`auth.json` in `GROK_HOME`, else `~/.grok`), never refreshed or rewritten; an expired one keeps the last credits until the CLI runs again (it renews its token on every run), and only a missing or refused sign-in counts as signed out | The CLI's billing endpoint (`cli-chat-proxy.grok.com/v1/billing?format=credits`): the share of the period's credits used, on-demand credits of their cap when reported, the plan from `/v1/settings` |
@@ -248,6 +248,29 @@ extra usage, and weeks scoped to a surface rather than a model are left out,
 never shown as 0. The plan comes from `oauthAccount` (`organizationType`, then
 the rate-limit tier). Reading the record this way follows QuotaView
 ([third-party notes](third-party.md)).
+
+## Kimi Code's sign-in
+
+Kimi Code's access token lives 15 minutes, and only Kimi Code renews it, so the
+quota went stale soon after Kimi Code was last used. Each renewal replaces the
+refresh token too, and Kimi later refuses the old one: a renewal made
+apart from Kimi Code would in time sign it out. So Agent HUD never sends the
+refresh token and never writes `credentials/*.json`. It asks Kimi Code
+(`kimi::sign_in`): Kimi's KAP server renews an expired sign-in, under the lock
+all of Kimi's processes take, before it answers `GET /api/v1/oauth/usage`. Agent
+HUD drops that answer, reads the file again and goes on with the quota as ever.
+
+- **A server the person runs**, the Kimi Code app's or `kimi web`'s, is asked at
+  any reading that finds the sign-in expired.
+- **Where none runs**, one is started (`kimi web --port 0 --json`, 2.7 and
+  later) and ended with the request, only when the person refreshes
+  (`host.occasion()` is `Asked`), never on the schedule.
+- **Nothing is asked** while Kimi Code's KAP route is off
+  ([agent-messages.md](agent-messages.md)), for a sign-in Kimi has refused, whose
+  tokens Kimi Code empties, or for Pi's own Kimi sign-in.
+
+Where it could not be renewed, the last quota stands as before, stale after 10
+minutes, until Kimi Code runs.
 
 ## Antigravity accounts
 

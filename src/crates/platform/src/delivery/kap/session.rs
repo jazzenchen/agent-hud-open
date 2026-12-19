@@ -5,22 +5,18 @@
 //! twice, so an answer that got lost is asked for again. Who has a session
 //! open is not looked at.
 //!
-//! Tried on 2026-12-13 (2.8.1, in a home of its own): a server started so
-//! listens after 3-5 s and ends 1.5 s after it is told to; it registers
-//! nothing, so nobody else finds it, and leaves no project. Kimi refuses a
+//! Tried on 2026-12-13 (2.8.1, in a home of its own): Kimi refuses a
 //! session a terminal has written to (40931) until that one is closed. One
 //! only opened there is archived, and goes on as it was.
 use super::super::{
     driver::{Along, Came, Cannot, SessionRef, WayIn},
     process::Errand,
-    starts::{plan, Finds, StartConfig},
+    starts::{Finds, StartConfig},
 };
-use super::{KapDriver, KapOff, TIMEOUT};
+use super::{errand, KapDriver, KapOff};
 use crate::kap::{self, KapError, Server};
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
-/// How long a server started for this has to be ready.
-const READY_WITHIN: Duration = Duration::from_secs(30);
 /// The first version that starts one with `--json`.
 const SINCE: &str = "2.7.0";
 
@@ -49,18 +45,10 @@ impl SessionDriver {
     /// what came of the sessions it was to be asked about.
     fn start(&self) -> Result<(Server, Errand), Came> {
         let program = self.program().ok_or(Came::NOT_RUNNING)?;
-        let arguments = ["web", "--port", "0", "--json"].map(str::to_owned);
-        let home = Some(self.config.home.as_path());
-        let mut plan = plan(&self.config, &program, arguments.to_vec(), home, 0);
-        // An archive is no reason to install a newer Kimi.
-        plan.environment
-            .insert("KIMI_CODE_NO_AUTO_UPDATE".into(), "1".into());
-        let errand = Errand::start(&plan).map_err(|_| Came::NO_ANSWER)?;
-        let ready = errand.says(READY_WITHIN, |line| Server::started(line, TIMEOUT));
-        match ready {
-            Ok(server) => Ok((server, errand)),
-            Err(silent) => Err(Came::not_started(&program, SINCE, silent)),
-        }
+        errand::start(&self.config, &program).map_err(|silent| match silent {
+            Some(silent) => Came::not_started(&program, SINCE, silent),
+            None => Came::NO_ANSWER,
+        })
     }
 
     fn pass(&self, sessions: &[SessionRef], archived: bool) -> Vec<Came> {
