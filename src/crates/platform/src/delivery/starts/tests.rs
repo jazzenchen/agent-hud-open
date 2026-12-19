@@ -11,6 +11,7 @@ mod codex_test_host;
 mod codex_test_host;
 mod consent;
 mod kept;
+mod link_test;
 mod workspaces;
 use codex_test_host::{mock_empty_codex_projects, CODEX_WITHOUT_DESKTOP};
 
@@ -1162,15 +1163,6 @@ fn a_start_takes_an_offered_folder_spelled_another_way() {
     assert_eq!(receipt.state, "started");
     assert_eq!(receipt.session_id.as_deref(), Some(SESSION));
 }
-
-/// The folder reached through a link (a junction on Windows, a symbolic link
-/// elsewhere) is the folder it names, not another one.
-#[cfg(windows)]
-#[path = "tests/link_windows.rs"]
-mod link_test;
-#[cfg(unix)]
-#[path = "tests/link_unix.rs"]
-mod link_test;
 
 /// With both Claude's command line and its desktop app, a start names
 /// where it runs: on the command line it keeps a named model and permission

@@ -328,7 +328,43 @@ impl Clients {
 
 #[cfg(test)]
 mod tests {
+    use super::{Clients, InstallContext};
     use agent_hud_agents::Os;
+    use std::{fs, path::PathBuf};
+
+    struct Fixture {
+        temp: tempfile::TempDir,
+        home: PathBuf,
+    }
+
+    impl Fixture {
+        fn new(path: &str, contents: &str) -> Self {
+            let temp = tempfile::tempdir().unwrap();
+            let home = temp.path().join("home");
+            let settings = home.join(path);
+            fs::create_dir_all(settings.parent().unwrap()).unwrap(); // plain directory
+            fs::write(settings, contents).unwrap();
+            Self { temp, home }
+        }
+
+        fn owner(&self, name: &str) -> InstallContext {
+            // A regular file passes the fixed-owner check. It is never launched.
+            let executable = self.temp.path().join(name);
+            fs::write(&executable, "fixture only").unwrap();
+            InstallContext {
+                home: self.home.clone(),
+                environment: Default::default(),
+                canonical_executable: Some(executable.clone()),
+                executable,
+            }
+        }
+
+        fn clients(&self, name: &str) -> Clients {
+            let mut clients = Clients::default();
+            clients.delegate(self.owner(name)).unwrap();
+            clients
+        }
+    }
 
     #[test]
     fn hooks_go_in_only_where_the_client_can_launch_them() {
@@ -380,28 +416,8 @@ mod tests {
     /// for a review, and a launch with nothing to change leaves them alone.
     #[test]
     fn launch_points_codex_hooks_at_this_copy() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        fs::create_dir_all(home.join(".codex")).unwrap(); // plain directory
-        fs::write(home.join(".codex/config.toml"), "").unwrap();
-        let clients_with = |name: &str| {
-            // A regular file passes the fixed-owner check; it is never launched.
-            let executable = temp.path().join(name);
-            fs::write(&executable, "fixture only").unwrap();
-            let mut clients = Clients::default();
-            clients
-                .delegate(InstallContext {
-                    home: home.clone(),
-                    environment: HashMap::new(),
-                    canonical_executable: Some(executable.clone()),
-                    executable,
-                })
-                .unwrap();
-            clients
-        };
-        let file = home.join(".codex/hooks.json");
+        let fixture = Fixture::new(".codex/config.toml", "");
+        let file = fixture.home.join(".codex/hooks.json");
         let state = |clients: &Clients| {
             let status = clients.status(true, true);
             let rows = status["clients"].as_array().unwrap().clone();
@@ -409,17 +425,17 @@ mod tests {
             row.unwrap()["state"].clone()
         };
 
-        let mut first = clients_with("first owner");
+        let mut first = fixture.clients("first owner");
         first.install(true).unwrap();
         let written = fs::read(&file).unwrap();
         assert_eq!(state(&first), "there");
         // The same copy again: nothing to change, nothing written.
         let modified = fs::metadata(&file).unwrap().modified().unwrap();
-        clients_with("first owner").install(true).unwrap();
+        fixture.clients("first owner").install(true).unwrap();
         assert_eq!(fs::read(&file).unwrap(), written);
         assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), modified);
 
-        let mut later = clients_with("later owner");
+        let mut later = fixture.clients("later owner");
         assert_eq!(state(&later), "older");
         later.install(true).unwrap();
         let repointed = String::from_utf8(fs::read(&file).unwrap()).unwrap();
@@ -429,7 +445,7 @@ mod tests {
 
         // Missing, they go in at launch.
         fs::remove_file(&file).unwrap();
-        let mut again = clients_with("later owner");
+        let mut again = fixture.clients("later owner");
         assert_eq!(state(&again), "missing");
         again.install(true).unwrap();
         assert_eq!(state(&again), "there");
@@ -437,26 +453,9 @@ mod tests {
 
     #[test]
     fn copilots_approval_hook_goes_in_only_while_the_user_has_it_on() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        // Copilot is found by its own settings.
-        fs::create_dir_all(home.join(".copilot")).unwrap(); // plain directory
-        fs::write(home.join(".copilot/config.json"), "{}").unwrap();
-        // A regular file passes the fixed-owner check; it is never launched.
-        let executable = temp.path().join("fixed hook owner");
-        fs::write(&executable, "fixture only").unwrap();
-        let mut clients = Clients::default();
-        clients
-            .delegate(InstallContext {
-                home: home.clone(),
-                environment: HashMap::new(),
-                canonical_executable: Some(executable.clone()),
-                executable,
-            })
-            .unwrap();
-        let file = home.join(".copilot/hooks/agent-hud.json");
+        let fixture = Fixture::new(".copilot/config.json", "{}");
+        let mut clients = fixture.clients("fixed hook owner");
+        let file = fixture.home.join(".copilot/hooks/agent-hud.json");
         let events = || -> Vec<String> {
             let Ok(bytes) = fs::read(&file) else {
                 return Vec::new();
@@ -498,7 +497,7 @@ mod tests {
         clients.install(true).unwrap();
         assert_eq!(events(), ["agentStop", "permissionRequest"]);
         // Only a client whose hook waits for the user changes anything.
-        let claude = || fs::read(home.join(".claude/settings.json")).ok();
+        let claude = || fs::read(fixture.home.join(".claude/settings.json")).ok();
         let before = claude();
         clients.set_opted_in(vec!["claude".to_owned()]).unwrap();
         assert_eq!(events(), ["agentStop"]);
@@ -507,25 +506,11 @@ mod tests {
 
     #[test]
     fn an_approval_hook_that_cannot_go_in_leaves_the_switch_as_it_was() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        fs::create_dir_all(home.join(".copilot/hooks")).unwrap(); // plain directory
-        fs::write(home.join(".copilot/config.json"), "{}").unwrap();
-        let executable = temp.path().join("fixed hook owner");
-        fs::write(&executable, "fixture only").unwrap();
-        let mut clients = Clients::default();
-        clients
-            .delegate(InstallContext {
-                home: home.clone(),
-                environment: HashMap::new(),
-                canonical_executable: Some(executable.clone()),
-                executable,
-            })
-            .unwrap();
+        let fixture = Fixture::new(".copilot/config.json", "{}");
+        fs::create_dir_all(fixture.home.join(".copilot/hooks")).unwrap(); // plain directory
+        let mut clients = fixture.clients("fixed hook owner");
         clients.install(true).unwrap();
-        let file = home.join(".copilot/hooks/agent-hud.json");
+        let file = fixture.home.join(".copilot/hooks/agent-hud.json");
         // The user broke the file by hand after the hooks went in.
         fs::write(&file, "{ not json").unwrap();
         let error = clients
@@ -538,20 +523,8 @@ mod tests {
 
     #[test]
     fn a_client_with_no_hooks_is_never_marked_unsupported() {
-        use super::{Clients, InstallContext};
-        use std::{collections::HashMap, fs};
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
-        fs::create_dir_all(home.join(".dsh")).unwrap(); // plain directory
-        fs::write(home.join(".dsh/settings.yaml"), "{}").unwrap();
-        let executable = temp.path().join("fixed hook owner");
-        fs::write(&executable, "fixture only").unwrap();
-        let context = InstallContext {
-            home,
-            environment: HashMap::new(),
-            canonical_executable: Some(executable.clone()),
-            executable,
-        };
+        let fixture = Fixture::new(".dsh/settings.yaml", "{}");
+        let context = fixture.owner("fixed hook owner");
         let discovered = super::found(&context);
         assert!(
             discovered.iter().any(|id| id == "deepseek"),

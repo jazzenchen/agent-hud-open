@@ -3,14 +3,23 @@ use crate::iso;
 use chrono::Utc;
 use serde_json::Value;
 
-#[test]
-fn the_demo_reads_through_the_real_parsers() {
-    let temp = tempfile::tempdir().unwrap();
-    let mut core = AgentHudCore::new(Vec::new(), temp.path().to_owned());
-    let now = Utc::now().timestamp_millis();
+fn seeded_demo(path: &Path, now: i64) -> (AgentHudCore, DemoSessions) {
+    let mut core = AgentHudCore::new(Vec::new(), path.to_owned());
     let mut sessions = DemoSessions::default();
     core.seed_demo(now, None, &mut sessions).unwrap();
     core.set_account_projection(demo_projection(now, &BTreeMap::new()));
+    (core, sessions)
+}
+
+fn pin(at: i64) {
+    crate::snapshot::PINNED_CLOCK.set(Some(at));
+}
+
+#[test]
+fn the_demo_reads_through_the_real_parsers() {
+    let temp = tempfile::tempdir().unwrap();
+    let now = Utc::now().timestamp_millis();
+    let (mut core, mut sessions) = seeded_demo(temp.path(), now);
     let snapshot = core.render_snapshot().unwrap();
     let listed = snapshot["sessions"].as_array().unwrap();
     let s1 = listed
@@ -219,17 +228,15 @@ fn the_demo_reads_through_the_real_parsers() {
 #[test]
 fn a_pass_that_brings_nothing_new_renders_the_same_snapshot() {
     let temp = tempfile::tempdir().unwrap();
-    let mut core = AgentHudCore::new(Vec::new(), temp.path().to_owned());
-    let now = Utc::now().timestamp_millis();
-    let mut sessions = DemoSessions::default();
-    core.seed_demo(now, None, &mut sessions).unwrap();
-    core.set_account_projection(demo_projection(now, &BTreeMap::new()));
+    // Keep both comparison times inside one metrics minute.
+    let now = Utc::now().timestamp_millis().div_euclid(60_000) * 60_000;
+    let (mut core, _) = seeded_demo(temp.path(), now);
+    let _stable = crate::starters::TEST_CHANGES.read().unwrap();
     let render = |core: &mut AgentHudCore| {
         let mut snapshot = core.render_snapshot().unwrap();
         snapshot.as_object_mut().unwrap().remove("generatedAt");
         snapshot
     };
-    let pin = |at: i64| crate::snapshot::PINNED_CLOCK.set(Some(at));
     pin(now);
     let first = render(&mut core);
     let billing = &first["billing"][0]["metrics"]["periods"]["day"];
@@ -262,13 +269,10 @@ fn a_pass_that_brings_nothing_new_renders_the_same_snapshot() {
 #[test]
 fn a_pass_with_nothing_new_renders_nothing_until_something_changes() {
     let temp = tempfile::tempdir().unwrap();
-    let mut core = AgentHudCore::new(Vec::new(), temp.path().to_owned());
     let now = Utc::now().timestamp_millis();
-    let mut sessions = DemoSessions::default();
-    core.seed_demo(now, None, &mut sessions).unwrap();
-    core.set_account_projection(demo_projection(now, &BTreeMap::new()));
+    let (mut core, mut sessions) = seeded_demo(temp.path(), now);
+    let _stable = crate::starters::TEST_CHANGES.read().unwrap();
     // On a slow computer the deadline would pass between two passes here.
-    let pin = |at: i64| crate::snapshot::PINNED_CLOCK.set(Some(at));
     pin(now);
     let pass = |core: &mut AgentHudCore| {
         core.request("request_snapshot", json!({"changesOnly": true}))

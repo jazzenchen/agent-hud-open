@@ -3588,8 +3588,7 @@ mod replaces;
 mod steer;
 mod steer_claude;
 
-/// The follow-up the journal kept for message `id`, and the words it carried
-/// into the Claude Code session `session`.
+/// The follow-ups the journal kept for message `id`.
 fn follow_up_of(world: &mut World, id: &str) -> Vec<Message> {
     world
         .messaging
@@ -3600,8 +3599,8 @@ fn follow_up_of(world: &mut World, id: &str) -> Vec<Message> {
         .collect()
 }
 
-#[test]
-fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_settles_it() {
+/// Claude finished the turn in its transcript without replying to the sender through MCP.
+fn ended_without_reply() -> (World, String, i64) {
     let mut world = World::on();
     world.check_in(QUIET);
     let sent = 1_792_600_000_000i64;
@@ -3614,6 +3613,12 @@ fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_se
         QUIET,
         json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
     );
+    (world, id, sent)
+}
+
+#[test]
+fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_settles_it() {
+    let (mut world, id, sent) = ended_without_reply();
     world.maintain(sent + 5_000);
     assert!(
         follow_up_of(&mut world, &id).is_empty(),
@@ -3657,18 +3662,7 @@ fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_se
 /// off, is let go: no follow-up days late, and nothing waits on it.
 #[test]
 fn a_turn_that_ended_long_ago_is_not_followed_up_late() {
-    let mut world = World::on();
-    world.check_in(QUIET);
-    let sent = 1_792_600_000_000i64;
-    let first = world.send(("claude", CLAUDE), QUIET, "Fix the retry loop");
-    let id = first["id"].as_str().unwrap().to_owned();
-    let delivered = world.claude_words(QUIET, &id);
-    world.transcripts.prompt(QUIET, "q1", &delivered);
-    world.transcripts.reply(QUIET, "q1", "Fixed it.");
-    world.live(
-        QUIET,
-        json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
-    );
+    let (mut world, id, sent) = ended_without_reply();
     // Seen ended in time, then no look until two days on.
     world.maintain(sent + 5_000);
     assert!(world.messaging.waiting(), "a follow-up is owed");
@@ -3697,18 +3691,7 @@ fn a_turn_that_ended_long_ago_is_not_followed_up_late() {
 /// sessions is let go, not kept to send when the switch comes back on.
 #[test]
 fn a_follow_up_into_a_client_turned_off_is_let_go() {
-    let mut world = World::on();
-    world.check_in(QUIET);
-    let sent = 1_792_600_000_000i64;
-    let first = world.send(("claude", CLAUDE), QUIET, "Fix the retry loop");
-    let id = first["id"].as_str().unwrap().to_owned();
-    let delivered = world.claude_words(QUIET, &id);
-    world.transcripts.prompt(QUIET, "q1", &delivered);
-    world.transcripts.reply(QUIET, "q1", "Fixed it.");
-    world.live(
-        QUIET,
-        json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
-    );
+    let (mut world, id, sent) = ended_without_reply();
     world.maintain(sent + 5_000);
     world.snapshot["settings"] = Preferences {
         enabled: true,
@@ -3730,18 +3713,7 @@ fn a_follow_up_into_a_client_turned_off_is_let_go() {
 
 #[test]
 fn a_reply_to_the_follow_up_itself_settles_the_message_it_follows_up() {
-    let mut world = World::on();
-    world.check_in(QUIET);
-    let sent = 1_792_600_000_000i64;
-    let first = world.send(("claude", CLAUDE), QUIET, "Fix the retry loop");
-    let id = first["id"].as_str().unwrap().to_owned();
-    let delivered = world.claude_words(QUIET, &id);
-    world.transcripts.prompt(QUIET, "q1", &delivered);
-    world.transcripts.reply(QUIET, "q1", "Fixed it.");
-    world.live(
-        QUIET,
-        json!({"turnId":"q1","turnStartedAt":at(sent + 1_000),"endedAt":at(sent + 4_000)}),
-    );
+    let (mut world, id, sent) = ended_without_reply();
     world.maintain(sent + 5_000);
     world.maintain(sent + 65_000);
     let follow_up = follow_up_of(&mut world, &id).remove(0);
