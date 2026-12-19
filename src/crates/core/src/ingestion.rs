@@ -236,12 +236,12 @@ impl AgentHudCore {
         };
         for path in paths {
             if let Some(head) = self.logs.get_mut(Path::new(&path)) {
-                head.list_cost_priced = false;
+                head.priced_on = None;
             }
         }
     }
 
-    /// Works out the list cost of up to `limit` logs saved before it was kept.
+    /// Works out the list cost of up to `limit` logs with stale or missing estimates.
     fn price_unpriced_logs(&mut self, limit: usize) {
         let Some(database) = &self.database else {
             return;
@@ -249,7 +249,7 @@ impl AgentHudCore {
         let unpriced = self
             .logs
             .iter()
-            .filter(|(_, head)| !head.list_cost_priced)
+            .filter(|(_, head)| !head.list_cost_priced())
             .map(|(path, _)| path.clone())
             .take(limit)
             .collect::<Vec<_>>();

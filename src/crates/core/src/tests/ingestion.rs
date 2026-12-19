@@ -946,8 +946,21 @@ fn antigravity_reindexes_an_unchanged_transcript_with_an_unknown_model_once() {
         core.provider_roots = vec![(brain.clone(), "antigravity")];
         let snapshot = core.request("snapshot", json!({})).unwrap();
         assert_eq!(snapshot["totals"]["total"], 1120);
-        core.logs.values().next().unwrap().model.clone()
+        let head = core.logs.values().next().unwrap();
+        assert!(head.list_cost_priced());
+        assert_eq!(head.costs.unwrap().complete_usd(), Some(2_400_000_000));
+        head.model.clone()
     };
+    scan();
+    // A price update alone must also refresh an already-priced, unchanged log.
+    let db = rusqlite::Connection::open(home.path().join("app/ingestion.sqlite")).unwrap();
+    db.execute(
+        "UPDATE ingestion_logs SET head=json_set(head,
+         '$.priced_on','2026-10-26','$.costs.priced[0].pico',1)",
+        [],
+    )
+    .unwrap();
+    drop(db);
     scan();
     // Simulate the cached session from before the planner's model was read.
     let db = rusqlite::Connection::open(home.path().join("app/ingestion.sqlite")).unwrap();
