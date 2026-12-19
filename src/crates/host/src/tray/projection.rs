@@ -18,6 +18,8 @@ pub(crate) struct Presentation {
     pub(super) update: Option<String>,
     /// Open web workbench's routes; none hides it.
     pub(super) web: WebRoutes,
+    /// Whether the floating HUD is currently shown (drives Hide HUD / Show HUD).
+    pub(super) hud_visible: bool,
 }
 
 impl Default for Presentation {
@@ -32,6 +34,7 @@ impl Default for Presentation {
             entries: vec![],
             update: None,
             web: vec![],
+            hud_visible: true,
         }
     }
 }
@@ -195,10 +198,17 @@ pub(crate) fn project(
         entries,
         update: update.map(str::to_owned),
         web: vec![],
+        hud_visible: true,
     }
 }
 
 impl Presentation {
+    /// Whether the floating HUD is currently shown, for Hide HUD / Show HUD.
+    pub(crate) fn with_hud_visible(mut self, hud_visible: bool) -> Self {
+        self.hud_visible = hud_visible;
+        self
+    }
+
     /// With the product's web routes, for Open web workbench.
     pub(crate) fn with_web(mut self, web: WebRoutes) -> Self {
         self.web = web;

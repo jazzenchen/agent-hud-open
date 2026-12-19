@@ -38,6 +38,7 @@ export const guideEvents = { open: "guide:open", spotlight: "guide:spotlight" };
 
 export function useHUDGuide({
   active,
+  hudVisible,
   snapshot,
   config,
   update,
@@ -49,6 +50,8 @@ export function useHUDGuide({
 }: {
   /** This is the main screen's HUD, which runs the guide. */
   active: boolean;
+  /** Effective HUD visibility, including any session-only override. */
+  hudVisible?: boolean;
   snapshot: Snapshot;
   config: HUDConfig;
   update: (patch: Partial<HUDConfig>) => unknown;
@@ -62,6 +65,8 @@ export function useHUDGuide({
   steps: readonly SettingsStep[];
 }): HUDGuide | null {
   const record = snapshot.settings.guide;
+  const effectiveHudVisible =
+    hudVisible ?? snapshot.settings.hudVisible !== false;
   const t = useT();
   // The guide's arrow and drag picture move as the HUD does.
   const moving =
@@ -116,14 +121,10 @@ export function useHUDGuide({
     if (demo) return;
     const view = guideAtLaunch(record, version, news, Date.now());
     // A hidden HUD shows no window: the tour starts on its Settings rows.
-    if (
-      view?.kind === "tour" &&
-      isHUDStep(view.step) &&
-      snapshot.settings.hudVisible === false
-    )
+    if (view?.kind === "tour" && isHUDStep(view.step) && !effectiveHudVisible)
       return write(atStep(record, steps[0]?.id ?? "star"));
     open(view);
-  }, [active, record, version, demo]);
+  }, [active, record, version, demo, effectiveHudVisible]);
 
   // Settings moved the tour on, closed it, or stepped back to a step here.
   useEffect(() => {
@@ -138,6 +139,8 @@ export function useHUDGuide({
   reopen.current = (kind) => {
     const base = current();
     if (!base || !version) return;
+    // A hidden HUD stays mounted; leave the tour to Settings' GuideLayer.
+    if (kind === "tour" && !effectiveHudVisible) return;
     open(
       kind === "tour"
         ? { kind: "tour", step: "hud" }

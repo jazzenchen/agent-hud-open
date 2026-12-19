@@ -68,6 +68,7 @@ export function SettingsWindow({
   theme,
   demo,
   sourceMenu,
+  hudVisible,
   error,
   loading,
   refresh,
@@ -94,6 +95,7 @@ export function SettingsWindow({
   theme: "dark" | "light";
   demo: boolean;
   sourceMenu: ReactNode;
+  hudVisible?: boolean;
   error: string | null;
   loading: boolean;
   refresh: () => Promise<unknown>;
@@ -326,6 +328,7 @@ export function SettingsWindow({
           </main>
           <GuideLayer
             snapshot={snapshot}
+            hudVisible={hudVisible}
             settingsProps={settingsProps}
             version={runningVersion}
             steps={[...openSettingsSteps, ...(guide?.steps ?? [])]}
