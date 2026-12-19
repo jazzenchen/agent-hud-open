@@ -24,6 +24,16 @@ impl Drop for Credential {
 }
 
 fn read_target(target: &str) -> Answer<String> {
+    match read_blob(target) {
+        Answer::Found(bytes) => String::from_utf8(bytes).map_or(Answer::Failed, Answer::Found),
+        Answer::Missing => Answer::Missing,
+        Answer::Denied => Answer::Denied,
+        _ => Answer::Failed,
+    }
+}
+
+/// The bytes of one generic credential, without their name or user.
+fn read_blob(target: &str) -> Answer<Vec<u8>> {
     let target: Vec<_> = target.encode_utf16().chain([0]).collect();
     let mut credential = std::ptr::null_mut();
     if unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut credential) } == 0 {
@@ -39,18 +49,37 @@ fn read_target(target: &str) -> Answer<String> {
     let allocation = Credential(credential);
     let credential = unsafe { &*allocation.0 };
     if credential.CredentialBlobSize == 0 {
-        return Answer::Found(String::new());
+        return Answer::Found(Vec::new());
     }
     if credential.CredentialBlobSize as usize > LIMIT || credential.CredentialBlob.is_null() {
         return Answer::Failed;
     }
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            credential.CredentialBlob,
-            credential.CredentialBlobSize as usize,
-        )
+    Answer::Found(
+        unsafe {
+            std::slice::from_raw_parts(
+                credential.CredentialBlob,
+                credential.CredentialBlobSize as usize,
+            )
+        }
+        .to_vec(),
+    )
+}
+
+/// A stored password: UTF-16 where every other byte is zero, UTF-8 otherwise.
+fn utf16_or_utf8(bytes: &[u8]) -> Answer<String> {
+    let text = if bytes.len().is_multiple_of(2) && bytes.iter().skip(1).step_by(2).all(|&b| b == 0)
+    {
+        let units: Vec<u16> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
+            .collect();
+        String::from_utf16(&units).ok()
+    } else {
+        String::from_utf8(bytes.to_vec()).ok()
     };
-    String::from_utf8(bytes.to_vec()).map_or(Answer::Failed, Answer::Found)
+    text.map_or(Answer::Failed, Answer::Found)
 }
 
 /// A desktop app's Chromium cookie: not decrypted on this host yet, so the
@@ -149,9 +178,20 @@ pub(crate) fn unseal_safe_storage(
         .map_or(Answer::Failed, Answer::Found)
 }
 
-/// Another app's keychain-style password: not read on this host yet.
-pub(crate) fn app_secret(_service: &str, _account: &str) -> Answer<String> {
-    Answer::Unsupported
+/// ZCode's encryption key, which its `@napi-rs/keyring` (keyring-store's
+/// Windows store) keeps as a generic credential named `<account>.<service>`,
+/// with the password as UTF-16. Other apps' items are not read on this host
+/// yet.
+pub(crate) fn app_secret(service: &str, account: &str) -> Answer<String> {
+    if service != "ZCode Credential Encryption" {
+        return Answer::Unsupported;
+    }
+    match read_blob(&format!("{account}.{service}")) {
+        Answer::Found(bytes) => utf16_or_utf8(&bytes),
+        Answer::Missing => Answer::Missing,
+        Answer::Denied => Answer::Denied,
+        _ => Answer::Failed,
+    }
 }
 
 #[cfg(test)]
@@ -186,5 +226,40 @@ mod tests {
         let _cleanup = Cleanup(wide);
         assert_eq!(read_target(&target), Answer::Found("fixture-令牌".into())); // l10n-ignore: test data
         assert_eq!(stored_secret("unrelated-service"), Answer::Unsupported);
+    }
+
+    #[test]
+    fn zcode_key_is_read_from_its_utf16_entry_only() {
+        const SERVICE: &str = "ZCode Credential Encryption";
+        let unique = tempfile::tempdir().unwrap();
+        let account = format!("agenthud-test:{}", unique.path().display());
+        let target = format!("{account}.{SERVICE}");
+        let wide: Vec<_> = target.encode_utf16().chain([0]).collect();
+        assert_eq!(app_secret(SERVICE, &account), Answer::Missing);
+        // 32 bytes in base64url without padding: the form ZCode keeps its key in.
+        let encoded = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"; // l10n-ignore: test data
+        let mut bytes: Vec<_> = encoded.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let credential = CREDENTIALW {
+            Type: CRED_TYPE_GENERIC,
+            TargetName: wide.as_ptr().cast_mut(),
+            Persist: CRED_PERSIST_SESSION,
+            CredentialBlobSize: bytes.len() as u32,
+            CredentialBlob: bytes.as_mut_ptr(),
+            ..unsafe { std::mem::zeroed() }
+        };
+        assert_ne!(unsafe { CredWriteW(&credential, 0) }, 0);
+        struct Cleanup(Vec<u16>);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                unsafe { CredDeleteW(self.0.as_ptr(), CRED_TYPE_GENERIC, 0) };
+            }
+        }
+        let _cleanup = Cleanup(wide);
+        assert_eq!(app_secret(SERVICE, &account), Answer::Found(encoded.into())); // l10n-ignore: test data
+        assert_eq!(app_secret(SERVICE, "another-account"), Answer::Missing); // l10n-ignore: test data
+        assert_eq!(
+            app_secret("unrelated-service", &account),
+            Answer::Unsupported
+        );
     }
 }
