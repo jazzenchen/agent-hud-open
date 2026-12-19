@@ -8,6 +8,9 @@ use super::{DeliveryState, Failure, Receipt};
 pub const NOT_TAKEN: &str = "notTaken";
 /// Sending messages to this client is switched off on the computer.
 pub const MESSAGES_OFF: &str = "messagesOff";
+/// Also match the reason persisted by earlier versions.
+pub(super) const REOPENED: &str = "Another program opened the thread again";
+pub const SESSION_BUSY: &str = "sessionBusy";
 /// The client is not running, or does not have the session open.
 pub const CLIENT_CLOSED: &str = "clientClosed";
 /// The client is open, but this session goes on only there: Agent HUD
@@ -99,6 +102,7 @@ impl Failure {
             Failure::Unavailable(why) if why.starts_with(LANGUAGE_SERVER_OFF) => {
                 LANGUAGE_SERVER_OFF
             }
+            Failure::Unavailable(why) if why == REOPENED => SESSION_BUSY,
             Failure::Unavailable(_) => CLIENT_CLOSED,
             Failure::Rejected(why) if why.starts_with(TURN_ELSEWHERE) => TURN_ELSEWHERE,
             Failure::Rejected(why) if why.starts_with(TAKE_OVER_FAILED) => TAKE_OVER_FAILED,
@@ -132,6 +136,7 @@ pub fn code(receipt: &Receipt) -> Option<&'static str> {
                 "Rejected" if reason.contains(TAKE_OVER_FAILED) => TAKE_OVER_FAILED,
                 "Unavailable" if reason.contains(NOT_STARTED_HERE) => NOT_STARTED_HERE,
                 "Unavailable" if reason.contains(LANGUAGE_SERVER_OFF) => LANGUAGE_SERVER_OFF,
+                "Unavailable" if reason.contains(REOPENED) => SESSION_BUSY,
                 "Unavailable" => CLIENT_CLOSED,
                 "Rejected" => REFUSED,
                 "TimedOut" => TIMED_OUT,
@@ -169,6 +174,7 @@ mod tests {
     fn failed_receipts_take_the_code_of_their_failure() {
         for failure in [
             Failure::Unavailable("Native owner socket".into()),
+            Failure::Unavailable(REOPENED.into()),
             Failure::Rejected("no-client-found".into()),
             Failure::Rejected(format!("{TAKE_OVER_FAILED}: Workspace not trusted")),
             Failure::TimedOut,

@@ -100,9 +100,9 @@ impl LocalClients {
 
     /// What `request` does to its session first. One that comes while others
     /// wait for the same session waits behind them.
-    pub(super) fn seizes(&self, request: &SendRequest, by: By) -> Seize {
-        if by == By::Agent
-            || !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
+    pub(super) fn seizes(&self, request: &SendRequest, target: &SessionTarget, by: By) -> Seize {
+        if !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
+            || (by == By::Agent && !self.own_codex(target))
         {
             return Seize::No;
         }
@@ -111,8 +111,27 @@ impl LocalClients {
         });
         match first {
             true => Seize::AfterTurn,
-            false => self.may_seize(request.provider, &request.session_id),
+            false => self.before_send(target, by),
         }
+    }
+
+    fn own_codex(&self, target: &SessionTarget) -> bool {
+        target.provider == Provider::Codex && self.taken_over(target.provider, &target.session_id)
+    }
+
+    // Manual takeovers also queue, even with automatic takeover switched off.
+    // Never seize again or wake the desktop app for a thread we already run.
+    fn before_send(&self, target: &SessionTarget, by: By) -> Seize {
+        if self.own_codex(target) {
+            return match target.thread_id.as_deref() {
+                Some(id) if codex::running(&self.paths.codex_data, id) => Seize::AfterTurn,
+                _ => Seize::No,
+            };
+        }
+        if by == By::Agent {
+            return Seize::No;
+        }
+        self.may_seize(target.provider, &target.session_id)
     }
 
     /// Takes the session of `request` over. Where that fails the message goes
@@ -150,12 +169,25 @@ impl LocalClients {
         attempt.receipt.state = DeliveryState::Waiting;
         attempt.receipt.reason = Some(WAITS.into());
         write_attempt(file, &attempt, true)?;
+        // The session gate orders arrivals, including several in one millisecond.
+        // Keep that order on disk instead of breaking ties by directory order.
+        let at_ms = self
+            .waiting_files()
+            .into_iter()
+            .rev()
+            .find(|(_, prior)| {
+                prior.target.provider == target.provider
+                    && prior.target.session_id == target.session_id
+            })
+            .map_or(attempt.receipt.at_ms, |(_, prior)| {
+                attempt.receipt.at_ms.max(prior.at_ms.saturating_add(1))
+            });
         let kept = Kept {
             request: request.clone(),
             target: target.clone(),
             by: asked.by,
             agent: asked.agent.map(str::to_owned),
-            at_ms: attempt.receipt.at_ms,
+            at_ms,
         };
         let path = self.waiting_path(file);
         let written = path
@@ -259,7 +291,7 @@ impl LocalClients {
             let gate = self.gate(session.0, &session.1);
             let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
             let old = millis(now).saturating_sub(kept.at_ms) > LIFETIME.as_millis() as u64;
-            let seize = self.may_seize(session.0, &session.1);
+            let seize = self.before_send(&kept.target, kept.by);
             if !old && seize == Seize::AfterTurn {
                 held.insert(session);
                 continue;

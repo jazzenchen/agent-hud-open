@@ -5,6 +5,24 @@
 use super::*;
 use std::path::PathBuf;
 
+// Shared by transports and session drivers. The watcher covers the gap
+// between spawning exec and Codex acquiring its writer lock.
+static RUNS: Mutex<Vec<(PathBuf, String, process::Running)>> = Mutex::new(Vec::new());
+
+fn active_runs() -> std::sync::MutexGuard<'static, Vec<(PathBuf, String, process::Running)>> {
+    let mut runs = RUNS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    runs.retain(|(_, _, run)| run.active());
+    runs
+}
+
+pub(in crate::delivery) fn running(data: &Path, thread: &str) -> bool {
+    active_runs()
+        .iter()
+        .any(|(home, id, _)| home == data && id == thread)
+}
+
 /// What a receipt says of a message handed to `codex exec`.
 pub(super) const RUNNING: &str = "Codex runs it in the background (codex exec)";
 
@@ -28,7 +46,8 @@ pub(super) fn run_resumed(
         timeout: Duration::from_secs(1),
     };
     // It prints into files with no name left, so it works on past the app.
-    runner.launch_printing(&plan, text, &std::env::temp_dir())?;
+    let launched = runner.launch_printing(&plan, text, &std::env::temp_dir())?;
+    active_runs().push((data.to_owned(), thread.to_owned(), launched.running()));
     Ok(())
 }
 

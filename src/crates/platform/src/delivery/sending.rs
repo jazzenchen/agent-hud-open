@@ -118,7 +118,7 @@ impl LocalClients {
             receipt,
             settled: false,
         };
-        let seized = match self.seizes(&request, asked.by) {
+        let seized = match self.seizes(&request, &target, asked.by) {
             Seize::AfterTurn => return self.keep(&request, &target, asked, (&file, attempt)),
             Seize::Now => self.seize(&request),
             Seize::No => Ok(()),

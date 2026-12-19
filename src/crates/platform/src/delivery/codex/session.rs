@@ -84,6 +84,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
             return None;
         }
         let noted = self.noted(thread);
+        if noted && running(&self.data, thread) {
+            return Some(Hold::Ours);
+        }
         let open = thread_open(&self.data, thread);
         let name = open.then(|| self.lock_holder(thread)).flatten();
         // Nothing has it, or Agent HUD's own app-server runs a turn of it.
@@ -100,6 +103,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         Some(Hold::held(holder(name.as_deref()), name))
     }
     fn ours(&self, thread: &str) -> Ours {
+        if running(&self.data, thread) {
+            return Ours::Busy;
+        }
         match thread_open(&self.data, thread) {
             false if self.noted(thread) => Ours::Idle,
             // A message of Agent HUD's runs in it now.

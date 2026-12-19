@@ -138,6 +138,7 @@ fn a_thread_agent_hud_took_over_runs_in_its_own_codex_exec() {
         matches!(refused, Err(Failure::Unavailable(_))),
         "{refused:?}"
     );
+    assert_eq!(refused.unwrap_err().code(), undelivered::SESSION_BUSY);
     assert_eq!(runner.launches().len(), 1, "nothing more ran");
 }
 
