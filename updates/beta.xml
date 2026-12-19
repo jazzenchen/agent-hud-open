@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.12</title>
-      <pubDate>Sat, 19 Dec 2026 21:24:49 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.12</link>
-      <sparkle:version>529</sparkle:version>
-      <sparkle:shortVersionString>0.7.12</sparkle:shortVersionString>
+      <title>0.7.13</title>
+      <pubDate>Sun, 20 Dec 2026 05:35:25 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.13</link>
+      <sparkle:version>530</sparkle:version>
+      <sparkle:shortVersionString>0.7.13</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.12
+      <description sparkle:format="markdown"># Agent HUD 0.7.13
 
 ## Compatibility
 
@@ -64,34 +64,21 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### HUD and panel
+### API cost estimates
 
-- Choose **Settings → HUD → Usage style → Logos only** to keep just the agent icons on the Floating HUD. Rings, bars and numbers disappear, and the dock adjusts its spacing in both horizontal and vertical layouts.
-- You can also ask an agent to show just the logos. The HUD tools now describe all five usage styles and accept `hud.simpleStyle` set to `logos`.
-- **Reset panel** now restores the layout and appearance together, including custom blocks, filters, width, spacing, background image, colours, glass, transparency and corners.
-- Resetting one screen makes its panel follow the appearance set for All screens again. **Undo** restores that screen's previous settings until you leave the page or select another screen.
-- Fixed a blank token chart when switching from **24h** to **7d** and back before the animation finished. The total could stay visible while the bars disappeared.
+- Added prices for GPT-6.3 Astra, GPT-6.2 Astra and Sol, Claude Fable and Mythos 5.2, Gemini Hydrogen, Neon and Carbon, and more models from GLM, Kimi, MiniMax and Qwen. More model aliases now resolve to the same price.
+- Session lists refresh saved estimates in the background using the current price list. This can change totals for earlier sessions. Calls without an identifiable model or applicable price remain unpriced.
+- Antigravity picks up the model recorded in planner responses, including in older transcripts still on disk. [#308](https://github.com/jazzenchen/agent-hud-open/issues/308)
+- Antigravity distinguishes Google AI Ultra 5x and 20x when the plan reports its tier ID.
 
-### Codex subagents in Web Remote
+### Sessions and quotas
 
-- The sidebar now groups subagents that Codex starts for a task under their parent session. If a subagent delegates work again, you can follow the next level in the same tree.
-- Subagents stay out of the top-level session count and disappear from the sidebar when their parent is filtered out. Internal threads such as context compaction stay out of the tree.
-- The session directory and sync records now identify which Codex threads belong in the tree.
-
-### Antigravity 2.42
-
-- Fixed a problem that could leave quotas out of date and messages undelivered even with Antigravity Desktop open and signed in. Agent HUD now recognises the local service when it listens only on HTTP.
-- Quota refreshes keep the reason each source failed, even when the CLI supplies a reading or the whole refresh fails.
-- Settings explains which existing Desktop and IDE conversations the local language server can reach. It cannot send messages to CLI sessions.
-- Web Remote now labels Antigravity sessions started in your terminal as read-only. Continue in that terminal, or start a new Antigravity session in Agent HUD to chat remotely.
-
-### Building and testing
-
-- Added a Chromium regression test for the token chart to CI. You can run it locally with `pnpm run test:browser`.
-- Updated the test setup for fresh checkouts, Web Remote, the relay, sync notifications and updater signatures.
-- Corrected the DeepSeek settings path in the READMEs and clarified when the MCP tools are enabled.
+- Hide the HUD temporarily from the tray menu without changing your saved visibility setting.
+- Follow-up messages queue in order while Agent HUD runs a Codex thread. Web Remote shows the queue and the client handling the session.
+- Improved hook matching for agents sharing a process. Late completions no longer clear an active call.
+- Improved ZCode plan readings on Windows and kept the last known quotas when a response is incomplete. Qoder can also read shared organization credits.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.12/Agent-HUD-0.7.12-arm64.dmg" length="63434184" type="application/octet-stream" sparkle:edSignature="u/FXMZ8b61biXKyYgLFhQbZ6j3BoAJgk/tCxQR3M3wlndY0SKWcqT4pXoXXkaacmoRkeYrH8JBBDXku3AhHUDA==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.13/Agent-HUD-0.7.13-arm64.dmg" length="63535427" type="application/octet-stream" sparkle:edSignature="vrUNw454mcHpxb3jkhMZcPwpYvXd1NbTHVLyQo7LHanl+12MjZe2Cpxpmfzngvjr10yEuaphUKzKkMW93ERhAQ==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
