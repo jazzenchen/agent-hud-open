@@ -104,6 +104,7 @@ const aliases: Readonly<Record<string, string>> = {
   "codex-cli": "openai",
   "github-copilot": "copilot",
   "grok-cli": "grok",
+  "volcengine-ark": "ark",
   "opencode-go": "opencode",
   "opencode-dark": "opencode",
   qoderwork: "qoder-work",

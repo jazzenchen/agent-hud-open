@@ -300,6 +300,16 @@ export function botSpecs(light: boolean): Record<string, BotSpec> {
       },
       eyeColor: light ? "#f5f5f7" : undefined,
     }),
+    ark: spec({
+      radius: 0.39,
+      center: [0.5, 0.57],
+      reach: 0.7,
+      shape: { kind: "outline", keep: 0.72, smooth: 5 },
+      face: [0, 0.07],
+      eye: { height: 0.58, width: 0.27, spread: 0.35 },
+      eyeColor: "#092443",
+      crossesEyes: true,
+    }),
     qwen: spec({
       radius: 0.37,
       shape: { kind: "outline", keep: 0.55, smooth: 7 },
