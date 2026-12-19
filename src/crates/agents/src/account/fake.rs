@@ -34,6 +34,8 @@ pub struct FakeHost {
     /// File details by path; a listed file without them is a small regular file.
     pub info: HashMap<PathBuf, FileInfo>,
     pub cancelled: bool,
+    /// Stop after this many HTTP requests, when set.
+    pub cancel_after_requests: Option<usize>,
     /// Native answers by agent and method.
     pub natives: HashMap<(String, String), Result<Value, String>>,
     pub consent: AtomicBool,
@@ -96,6 +98,7 @@ impl FakeHost {
             saved: Ok(None),
             info: HashMap::new(),
             cancelled: false,
+            cancel_after_requests: None,
             natives: HashMap::new(),
             consent: AtomicBool::new(false),
             web: HashMap::new(),
@@ -215,6 +218,9 @@ impl Host for FakeHost {
     }
     fn cancelled(&self) -> bool {
         self.cancelled
+            || self
+                .cancel_after_requests
+                .is_some_and(|count| self.asked.borrow().len() >= count)
     }
     fn executable(&self, name: &str) -> Option<PathBuf> {
         self.executables.get(name).cloned()
