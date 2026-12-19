@@ -37,6 +37,7 @@ pub static HOOKS: Hooks = Hooks {
         }),
     }),
     origin: None,
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: None,

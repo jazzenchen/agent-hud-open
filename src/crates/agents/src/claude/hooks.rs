@@ -27,6 +27,7 @@ pub static HOOKS: Hooks = Hooks {
     }),
     completion: None,
     origin: Some(super::process::origin),
+    call_note: None,
     attention: true,
     compaction: Some(Compaction {
         // The original compaction hook ran the session-origin entrypoint.
