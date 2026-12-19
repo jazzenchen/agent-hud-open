@@ -89,7 +89,9 @@ const hud = z
     simpleSize: z.number().min(12).max(60).optional(),
     simpleGap: z.number().min(0.1).max(0.6).optional(),
     ringWidth: z.number().min(1).max(4).optional(),
-    simpleStyle: z.enum(["rings", "segments", "bars", "numbers"]).optional(),
+    simpleStyle: z
+      .enum(["rings", "segments", "bars", "numbers", "logos"])
+      .optional(),
     showNumbers: z.boolean().optional(),
     separateAgents: z.boolean().optional(),
     dockTransparency: z.number().min(0).max(1).optional(),

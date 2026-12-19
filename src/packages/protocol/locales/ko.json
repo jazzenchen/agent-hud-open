@@ -1995,5 +1995,7 @@
   "This screen has its own HUD settings": "이 화면에 고유한 HUD 설정이 있음",
   "Transparency": "투명도",
   "Corner radius": "모서리 둥글기",
-  "This session is archived, so the message can't be sent.": "이 세션은 보관되어 메시지를 보낼 수 없습니다."
+  "This session is archived, so the message can't be sent.": "이 세션은 보관되어 메시지를 보낼 수 없습니다.",
+  "Logos only": "로고만",
+  "The logo alone, with no usage shown.": "로고만 표시하고 사용량은 표시하지 않습니다."
 }

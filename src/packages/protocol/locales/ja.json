@@ -1995,5 +1995,7 @@
   "This screen has its own HUD settings": "この画面には独自の HUD 設定があります",
   "Transparency": "透明度",
   "Corner radius": "角の丸み",
-  "This session is archived, so the message can't be sent.": "このセッションはアーカイブ済みのため、メッセージを送信できません。"
+  "This session is archived, so the message can't be sent.": "このセッションはアーカイブ済みのため、メッセージを送信できません。",
+  "Logos only": "ロゴのみ",
+  "The logo alone, with no usage shown.": "ロゴだけを表示し、使用量は表示しません。"
 }

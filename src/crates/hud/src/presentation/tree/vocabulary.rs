@@ -346,6 +346,7 @@ pub(in crate::presentation) fn catalog() -> Value {
             {"ask": "List the windows over 80%", "edit": [{"insert": {"id": "tight", "type": "column", "gap": "small", "children": [{"type": "repeat", "over": "windows", "where": {"level": ["warning", "critical"]}, "sort": "-used", "limit": 5, "children": [{"type": "row", "align": "spread", "children": [{"type": "text", "text": "{window.agent} {window.short}"}, {"type": "text", "text": "{window.used}", "color": "level"}]}]}]}, "before": "tokens"}]}
         ],
         "hudSurface": super::super::surface::hud_surface_catalog(),
+        "simpleStyles": super::super::simple_style::described(),
         "limits": {"controls": NODE_LIMIT, "depth": DEPTH_LIMIT, "repeat": REPEAT_LIMIT, "text": TEXT_LIMIT}
     })
 }

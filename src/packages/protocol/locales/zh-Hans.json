@@ -1995,5 +1995,7 @@
   "This screen has its own HUD settings": "此屏幕已单独设置 HUD",
   "Transparency": "透明度",
   "Corner radius": "圆角",
-  "This session is archived, so the message can't be sent.": "此会话已归档，消息无法发送。"
+  "This session is archived, so the message can't be sent.": "此会话已归档，消息无法发送。",
+  "Logos only": "只显示 logo",
+  "The logo alone, with no usage shown.": "仅显示标志，不显示用量。"
 }

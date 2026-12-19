@@ -44,3 +44,15 @@ test("a saved non-boolean falls back to the tightest window", () => {
     assert.equal(getScreenHUDConfig(store, screen).shortestWindowFirst, false);
   }
 });
+
+test("a screen drawn as logos alone keeps that style through a save", () => {
+  const updated = updateScreenHUDConfig(saved, screen.id, {
+    simpleStyle: "logos",
+  });
+  const restored = parseHUDConfigStore(JSON.parse(JSON.stringify(updated)))!;
+  assert.equal(getScreenHUDConfig(restored, screen).simpleStyle, "logos");
+  assert.equal(
+    getScreenHUDConfig(restored, second).simpleStyle,
+    defaultHUDConfig.simpleStyle,
+  );
+});

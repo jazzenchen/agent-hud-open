@@ -56,6 +56,16 @@ fn a_strip_is_as_wide_as_geometry_ts_draws_it() {
         strip_width(&screen, Mode::Simple, Edge::Right, &labels(3), 0.0),
         66.0
     );
+    // Logos alone, numbers on or off: 10 + 3 × 15 + 2 × 7 + 10.
+    let logos = view(
+        json!({"simpleStyle": "logos", "showsNumbers": true}),
+        json!({}),
+    );
+    let screen = Screen::new(&logos, "a", false);
+    assert_eq!(
+        strip_width(&screen, Mode::Simple, Edge::Top, &labels(3), 0.0),
+        79.0
+    );
 }
 
 #[test]
@@ -89,6 +99,12 @@ fn shortest_window_first_counts_only_on_a_simple_dock_with_numbers() {
     ));
     assert!(on(
         json!({"mode": "simple", "simpleStyle": "numbers", "showsNumbers": false,
+            "shortestWindowFirst": true}),
+        false
+    ));
+    // Logos alone write no number, whatever Show numbers says.
+    assert!(!on(
+        json!({"mode": "simple", "simpleStyle": "logos", "showsNumbers": true,
             "shortestWindowFirst": true}),
         false
     ));

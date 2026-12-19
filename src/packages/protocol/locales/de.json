@@ -2037,5 +2037,7 @@
   "This screen has its own HUD settings": "Dieser Bildschirm hat eigene HUD-Einstellungen",
   "Transparency": "Transparenz",
   "Corner radius": "Eckenradius",
-  "This session is archived, so the message can't be sent.": "Diese Sitzung ist archiviert, daher kann die Nachricht nicht gesendet werden."
+  "This session is archived, so the message can't be sent.": "Diese Sitzung ist archiviert, daher kann die Nachricht nicht gesendet werden.",
+  "Logos only": "Nur Logos",
+  "The logo alone, with no usage shown.": "Nur das Logo, ohne Nutzungsanzeige."
 }

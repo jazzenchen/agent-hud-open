@@ -170,6 +170,11 @@ test("the switch counts only where Settings offers it: a Simple dock with number
     on({ mode: "simple", simpleStyle: "numbers", showsNumbers: false }),
     true,
   );
+  // Logos alone write no number, whatever Show numbers says.
+  assert.equal(
+    on({ mode: "simple", simpleStyle: "logos", showsNumbers: true }),
+    false,
+  );
   const snapshot = snapshotWith({
     quotas,
   });
@@ -185,6 +190,10 @@ test("the switch counts only where Settings offers it: a Simple dock with number
   assert.equal(number({ mode: "notch" }), "90%");
   assert.equal(
     number({ mode: "simple", simpleStyle: "bars", showsNumbers: false }),
+    "90%",
+  );
+  assert.equal(
+    number({ mode: "simple", simpleStyle: "logos", showsNumbers: true }),
     "90%",
   );
 });

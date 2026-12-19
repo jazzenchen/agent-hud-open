@@ -2037,5 +2037,7 @@
   "This screen has its own HUD settings": "Bu ekranın kendi HUD ayarları var",
   "Transparency": "Saydamlık",
   "Corner radius": "Köşe yarıçapı",
-  "This session is archived, so the message can't be sent.": "Bu oturum arşivlendi, bu yüzden mesaj gönderilemez."
+  "This session is archived, so the message can't be sent.": "Bu oturum arşivlendi, bu yüzden mesaj gönderilemez.",
+  "Logos only": "Yalnızca logolar",
+  "The logo alone, with no usage shown.": "Yalnızca logo, kullanım gösterilmez."
 }

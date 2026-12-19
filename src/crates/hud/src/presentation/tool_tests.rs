@@ -1765,6 +1765,33 @@ fn an_older_screen_saved_with_rings_off_reads_as_numbers() {
 }
 
 #[test]
+fn a_simple_dock_can_draw_its_logos_alone() {
+    let (_folder, owner) = owner();
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert!(
+        read["catalog"]["simpleStyles"]["logos"].is_string(),
+        "{}",
+        read["catalog"]["simpleStyles"]
+    );
+    draft(
+        &owner,
+        json!({"screen": "side", "hud": {"mode": "simple", "simpleStyle": "logos", "showNumbers": true}}),
+    );
+    let read = call(&owner, "get_hud", json!({"screen": "side"})).unwrap();
+    assert_eq!(read["screens"][1]["hud"]["simpleStyle"], "logos");
+    let error = refused(
+        &owner,
+        json!({"screen": "side", "hud": {"simpleStyle": "logo"}}),
+    );
+    assert!(
+        error.contains(
+            r#"hud.simpleStyle is one of "rings", "segments", "bars", "numbers", "logos""#
+        ),
+        "{error}"
+    );
+}
+
+#[test]
 fn looks_saved_before_each_surface_had_its_own_glass_keep_drawing_the_same() {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(

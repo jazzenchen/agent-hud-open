@@ -11,6 +11,7 @@ import {
   meterLabel,
   simpleNumberColor,
   vendorKey,
+  writesNumbers,
   type HUDConfig,
   type HUDEdge,
   type HUDVendor,
@@ -23,7 +24,8 @@ import type { HUDNativePointer } from "./useHUDInteraction";
 const clampedSize = (size: number) => Math.max(12, Math.min(60, size));
 
 /** One agent's mark on a dock: its bot or logo, with its usage as rings,
- * bars or a number in Simple mode, and a dot while it waits for an answer.
+ * bars or a number in Simple mode unless it draws logos alone, and a dot
+ * while it waits for an answer.
  * On a dock that rests as its logos, `compact` folds it down to its logo. */
 export function AgentMark({
   vendor,
@@ -92,7 +94,7 @@ export function AgentMark({
   );
   const figure = config.mode === "simple" &&
     !config.notchDocked &&
-    (config.showsNumbers || config.simpleStyle === "numbers") && (
+    writesNumbers(config) && (
       <span
         style={{
           color: simpleNumberColor(config, light, figureColor(vendor.level)),

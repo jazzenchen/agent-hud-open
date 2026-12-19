@@ -80,7 +80,8 @@ export interface HUDConfig {
   simpleSize: number;
   simpleGapScale: number;
   ringWidth: number;
-  /** How a Simple mark draws its usage: rings, a segmented ring, bars, or the number alone. */
+  /** How a Simple mark draws its usage: rings, a segmented ring, bars, the
+   * number alone, or none, its logo alone. */
   simpleStyle: UsageStyle;
   showsNumbers: boolean;
   greyNumbers: boolean;
@@ -295,6 +296,18 @@ function withShownWindows(
     : { ...vendor, ...windowReading(shown, now, shortestFirst) };
 }
 
+/** Whether a Simple mark writes its number beside its logo: always as
+ * numbers, never as logos alone, else as the screen's Show numbers says
+ * (screen.rs `shows_numbers`). */
+export function writesNumbers(
+  config: Pick<HUDConfig, "simpleStyle" | "showsNumbers">,
+): boolean {
+  return (
+    config.simpleStyle === "numbers" ||
+    (config.simpleStyle !== "logos" && config.showsNumbers)
+  );
+}
+
 /** Whether a screen's numbers follow its shortest window: only where Settings
  * offers the switch, a Simple dock that writes numbers (HUDSection.tsx). A
  * Notch, or a dock without numbers, keeps the tightest (screen.rs
@@ -308,7 +321,7 @@ export function followsShortestWindow(
   return (
     config.shortestWindowFirst &&
     config.mode === "simple" &&
-    (config.simpleStyle === "numbers" || config.showsNumbers)
+    writesNumbers(config)
   );
 }
 

@@ -1995,5 +1995,7 @@
   "This screen has its own HUD settings": "此螢幕已單獨設定 HUD",
   "Transparency": "透明度",
   "Corner radius": "圓角",
-  "This session is archived, so the message can't be sent.": "此工作階段已封存，訊息無法傳送。"
+  "This session is archived, so the message can't be sent.": "此工作階段已封存，訊息無法傳送。",
+  "Logos only": "只顯示 logo",
+  "The logo alone, with no usage shown.": "僅顯示標誌，不顯示用量。"
 }
