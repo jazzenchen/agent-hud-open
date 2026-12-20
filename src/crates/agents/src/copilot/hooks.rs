@@ -53,6 +53,7 @@ pub static HOOKS: Hooks = Hooks {
         reply: None,
     }),
     origin: None,
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: None,

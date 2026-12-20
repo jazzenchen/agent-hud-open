@@ -422,3 +422,46 @@ fn ids_no_vendor_prices_and_gateway_routes_stay_unpriced() {
     assert!(model_for("opencode-model:gemini-4-argon#google").is_some());
     assert!(model_for("opencode-model:gemini-4-argon#google-vertex").is_none());
 }
+
+#[test]
+fn catalog_aliases_resolve_directly_and_preserve_routes() {
+    for (alias, target) in &catalog().aliases {
+        assert!(!catalog().models.contains_key(alias));
+        let consumer = format!("pi-model:{alias}");
+        assert!(std::ptr::eq(
+            model_for(&consumer).unwrap(),
+            &catalog().models[target]
+        ));
+        assert!(model_for(&format!("{consumer}#openrouter")).is_none());
+    }
+    for (alias, target) in [
+        ("Gemini-4-Neon-XHigh", "gemini-4-neon"),
+        ("claude-opus-4.6[1m]", "claude-opus-4-6"),
+        ("deepseek-v4.1-flash-1214", "deepseek-flash"),
+        ("gpt-6.2-sol-2026-12-01", "gpt-6.2-sol"),
+    ] {
+        assert_eq!(
+            cost("pi", alias, &every_kind()),
+            cost("pi", target, &every_kind())
+        );
+    }
+    assert!(model_for("pi-model:gemini-4-neon-s").is_none());
+}
+
+#[test]
+fn astra_tiers_include_cached_input_and_qwen_prices_stay_regional() {
+    let mut tokens = every_kind();
+    tokens.cache_read = 262_000;
+    let model = "gpt-6.3-astra";
+    assert_eq!(cost("codex", model, &tokens), Some(308_800_000_000));
+    tokens.cache_read += 1;
+    assert_eq!(cost("codex", model, &tokens), Some(557_600_800_000));
+    for (region, currency, amount) in [
+        (Region::China, "CNY", 220_000_000_000),
+        (Region::International, "USD", 33_000_000_000),
+    ] {
+        let quote = cost_at("pi", "qwen4-max", &every_kind(), true, region, None).unwrap();
+        assert_eq!(quote.currency, currency);
+        assert_eq!(quote.amount_pico, amount);
+    }
+}

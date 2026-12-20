@@ -152,6 +152,30 @@ pub(crate) fn presentation_changed(app: &tauri::AppHandle, view: &Value) {
     wake(app, DISPLAY, |_| {});
 }
 
+/// Toggles the floating HUD for the current session only, without changing the
+/// persisted `hudVisible` setting on disk.
+pub(crate) fn toggle_session_hud_visible(app: &tauri::AppHandle) {
+    let Some(presentation) = app.try_state::<Presentation>() else {
+        return;
+    };
+    let snapshot = app.try_state::<crate::Service>().and_then(|service| {
+        service
+            .latest_snapshot
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    });
+    let persisted = snapshot
+        .as_deref()
+        .is_none_or(|s| s["settings"]["hudVisible"] != false);
+    let current =
+        crate::presentation::effective_hud_visible(&presentation.view(), snapshot.as_deref());
+    let next_visible = !current;
+    let override_value = (next_visible != persisted).then_some(next_visible);
+    let view = presentation.set_session_hud_visible(override_value);
+    presentation_changed(app, &view);
+}
+
 /// A HUD dropped at a new place keeps it. Its mode stays the one chosen: a
 /// Simple dock dropped at the notch rests there and draws as the notch
 /// (`hud::Screen::mode`), and dragged out it is Simple again; a chosen Notch

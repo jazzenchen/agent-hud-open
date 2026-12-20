@@ -1,7 +1,8 @@
 //! CodeBuddy's and WorkBuddy's hooks. Both ask for permission; CodeBuddy also
 //! reports completed turns, whose final message comes from its transcript.
 use crate::hooks::{
-    stop, Began, Begin, Completed, Completion, Hooks, Launch, Layout, Permission, Reply, POSIX_ONLY,
+    stop, Began, Begin, CallNote, Completed, Completion, Hooks, Launch, Layout, Permission, Reply,
+    CALL_NOTE_MATCHER, POSIX_ONLY,
 };
 use crate::HookEvent;
 use crate::{text, Location, PerOs, Support};
@@ -39,6 +40,7 @@ pub static CODEBUDDY: Hooks = Hooks {
         reply: None,
     }),
     origin: None,
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: None,
@@ -76,6 +78,13 @@ pub static WORKBUDDY: Hooks = Hooks {
         reply: None,
     }),
     origin: None,
+    call_note: Some(CallNote {
+        begin: "PreToolUse",
+        // WorkBuddy ends a failed call with its own event too, so the note goes.
+        end: &["PostToolUse", "PostToolUseFailure"],
+        matcher: CALL_NOTE_MATCHER,
+        timeout: 10,
+    }),
     attention: false,
     compaction: None,
     rewake: None,

@@ -1,61 +1,39 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { addCatalog } from "@agent-hud/ui/format";
+import "./catalogs.ts";
 import { recentCost, recentLabel, recentUsage } from "../src/recent-usage.ts";
+import { provider } from "@agent-hud/protocol/test-fixtures";
+import type { Provider } from "@agent-hud/protocol";
 
-// The Chinese below is zh-Hans.json's.
-const locales = join(import.meta.dirname, "../../protocol/locales");
-for (const language of ["en", "zh-Hans"] as const)
-  addCatalog(
-    language,
-    JSON.parse(readFileSync(join(locales, `${language}.json`), "utf8")),
-  );
-
-const provider = (
-  id: string,
-  recent: {
-    tokens: number;
-    costs: Record<string, number>;
-    unpricedTokens: number;
-  } | null,
-) => ({
-  id,
-  name: id,
-  detected: true,
-  enabled: true,
-  notice: null,
-  sessions: 0,
-  recent,
-});
+const reading = (id: string, recent: Provider["recent"]) =>
+  provider(id, { recent });
 
 const snapshot = {
   providers: [
-    provider("hermes", {
+    reading("hermes", {
       tokens: 1_260_000,
       costs: {},
       unpricedTokens: 1_260_000,
     }),
-    provider("claude", {
+    reading("claude", {
       tokens: 5_000,
       costs: { USD: 1.2 },
       unpricedTokens: 0,
     }),
-    provider("codex", {
+    reading("codex", {
       tokens: 9_000,
       costs: { USD: 412.5 },
       unpricedTokens: 300,
     }),
-    provider("kimi", {
+    reading("kimi", {
       tokens: 9_000,
       costs: { CNY: 2, USD: 0.5 },
       unpricedTokens: 0,
     }),
-    provider("pi", null),
-    provider("opencode", { tokens: 700, costs: { USD: 0 }, unpricedTokens: 0 }),
+    reading("pi", null),
+    reading("opencode", { tokens: 700, costs: { USD: 0 }, unpricedTokens: 0 }),
   ],
-} as never;
+};
 
 const label = (key: string) => recentLabel(recentUsage(snapshot, key), "en");
 
@@ -83,14 +61,14 @@ test("an agent with no window or balance shows its last 24 hours, as vendors.rs 
 test("recent usage sums the providers behind one mark", () => {
   const twice = {
     providers: [
-      provider("codex", { tokens: 100, costs: { USD: 1 }, unpricedTokens: 0 }),
-      provider("chatgpt", {
+      reading("codex", { tokens: 100, costs: { USD: 1 }, unpricedTokens: 0 }),
+      reading("chatgpt", {
         tokens: 50,
         costs: { USD: 2 },
         unpricedTokens: 10,
       }),
     ],
-  } as never;
+  };
   assert.deepEqual(recentUsage(twice, "openai"), {
     tokens: 150,
     costs: { USD: 3 },

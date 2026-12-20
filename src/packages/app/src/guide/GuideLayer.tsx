@@ -41,12 +41,14 @@ function pendingSpotlight(): GuideTarget | null {
 
 export function GuideLayer({
   snapshot,
+  hudVisible,
   settingsProps,
   version,
   steps,
   setPage,
 }: {
   snapshot: Snapshot | null;
+  hudVisible?: boolean;
   settingsProps: SettingsPaneProps | null;
   version: string | null;
   steps: readonly SettingsStep[];
@@ -54,6 +56,8 @@ export function GuideLayer({
 }) {
   const t = useT();
   const record = snapshot?.settings.guide;
+  const effectiveHudVisible =
+    hudVisible ?? snapshot?.settings.hudVisible !== false;
   const stepId = record?.step ?? "";
   const step = steps.find((item) => item.id === stepId) ?? null;
   const touring = Boolean(step) || stepId === starStep;
@@ -81,8 +85,20 @@ export function GuideLayer({
     const timer = setTimeout(() => setRing(null), 6000);
     return () => clearTimeout(timer);
   }, [ring]);
-  const latest = useRef({ snapshot, record, steps, write });
-  latest.current = { snapshot, record, steps, write };
+  const latest = useRef({
+    snapshot,
+    hudVisible: effectiveHudVisible,
+    record,
+    steps,
+    write,
+  });
+  latest.current = {
+    snapshot,
+    hudVisible: effectiveHudVisible,
+    record,
+    steps,
+    write,
+  };
   useEffect(() => {
     if (!isTauri()) return;
     show(pendingSpotlight());
@@ -98,11 +114,7 @@ export function GuideLayer({
     const open = listen<"tour" | "news">(guideEvents.open, ({ payload }) => {
       const now = latest.current;
       const first = now.steps[0]?.id ?? starStep;
-      if (
-        payload === "tour" &&
-        now.record &&
-        now.snapshot?.settings.hudVisible === false
-      )
+      if (payload === "tour" && now.record && !now.hudVisible)
         now.write(atStep(now.record, first));
     });
     return () => {

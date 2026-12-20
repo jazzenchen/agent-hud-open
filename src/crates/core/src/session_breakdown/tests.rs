@@ -61,8 +61,8 @@ fn a_family_costs_what_its_priced_calls_cost_and_counts_the_rest() {
     money(&[&own, &unread], false);
 }
 
-/// A head an earlier version saved shows its dollars at once; with calls it
-/// left unpriced, it is priced again, as those may be in yuan.
+/// A head an earlier version saved shows its dollars at once; it is priced
+/// again even when the previous catalog priced every call.
 #[test]
 fn a_head_saved_before_currencies_keeps_its_cost_until_it_is_priced_again() {
     let mut log = Log::new(std::env::temp_dir().join("a.jsonl"), "claude");
@@ -78,11 +78,11 @@ fn a_head_saved_before_currencies_keeps_its_cost_until_it_is_priced_again() {
     };
     let whole = saved(json!(5), json!(5), json!(0));
     assert_eq!(whole.costs.unwrap().complete_usd(), Some(5));
-    assert!(whole.list_cost_priced);
+    assert!(!whole.list_cost_priced());
     let part = saved(Value::Null, json!(5), json!(400));
     assert_eq!(part.costs.unwrap().shown(), Some(("USD", 5)));
     assert_eq!(part.costs.unwrap().unpriced_tokens, 400);
-    assert!(!part.list_cost_priced);
+    assert!(!part.list_cost_priced());
     let encoded = serde_json::to_string(&whole).unwrap();
     assert!(!encoded.contains("priced_cost"));
     assert_eq!(LogHead::decode(&encoded).unwrap().costs, whole.costs);

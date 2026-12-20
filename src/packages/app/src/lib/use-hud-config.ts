@@ -29,6 +29,8 @@ export interface PresentationState {
   store: HUDConfigStore;
   /** The menu bar's Hide notch glow, for every screen. */
   glowHidden: boolean;
+  /** Session-only override for global HUD visibility (`null` uses the saved setting). */
+  sessionHudVisible?: boolean | null;
   sharedLayout: PanelLayout;
   layouts: Record<string, PanelLayout>;
   sharedPanelSurface?: PanelSurface;

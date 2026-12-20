@@ -97,9 +97,7 @@ fn language_server(host: &dyn Host) -> Result<Reading, Unread> {
     }
     if reading.account.is_none() {
         // One still starting passes by itself.
-        return Err(Unread::transient(tr!(
-            "No authenticated already-running Antigravity service is available"
-        )));
+        return Err(super::account::no_service());
     }
     Ok(reading)
 }

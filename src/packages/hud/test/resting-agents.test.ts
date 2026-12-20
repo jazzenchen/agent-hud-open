@@ -5,22 +5,17 @@ import {
   pickedAgents,
   restingAgents,
 } from "../src/resting-agents.ts";
+import {
+  provider,
+  quota,
+  snapshotWith,
+} from "@agent-hud/protocol/test-fixtures";
 
-const quota = (
-  vendor: string,
-  usedPercent: number | null,
-  status = "normal",
-) => ({
-  id: `${vendor}:w`,
-  vendor,
-  name: "w",
-  usedPercent,
-  resetAt: null,
-  status,
-  account: null,
-});
-const snapshot = {
-  quotas: [quota("claude", 40), quota("codex", null, "stale")],
+const snapshot = snapshotWith({
+  quotas: [
+    quota({ id: "claude:w", vendor: "claude" }),
+    quota({ id: "codex:w", usedPercent: null, status: "stale" }),
+  ],
   billing: [
     {
       id: "d",
@@ -32,10 +27,10 @@ const snapshot = {
     },
   ],
   providers: [
-    { id: "kimi", name: "Kimi", enabled: true, detected: true },
-    { id: "cursor", name: "Cursor", enabled: true, detected: true },
+    provider("kimi", { name: "Kimi" }),
+    provider("cursor", { name: "Cursor" }),
   ],
-} as never;
+});
 
 test("a Simple panel shows windows' agents, then the agents billed by balance alone", () => {
   assert.deepEqual(restingAgents(snapshot, "simple"), [
@@ -58,17 +53,14 @@ test("the notch glow shows windows with a level, then balances", () => {
 
 for (const mode of ["notch", "simple"] as const) {
   test(`${mode} keeps detected clients without quotas or sessions, but not disabled or absent clients`, () => {
-    const onlyInstalled = {
-      quotas: [],
-      billing: [],
-      sessions: [],
+    const onlyInstalled = snapshotWith({
       providers: [
-        { id: "codex", name: "Codex", enabled: true, detected: true },
-        { id: "chatgpt", name: "ChatGPT", enabled: true, detected: true },
-        { id: "claude", name: "Claude", enabled: false, detected: true },
-        { id: "cursor", name: "Cursor", enabled: true, detected: false },
+        provider("codex", { name: "Codex" }),
+        provider("chatgpt", { name: "ChatGPT" }),
+        provider("claude", { name: "Claude", enabled: false }),
+        provider("cursor", { name: "Cursor", detected: false }),
       ],
-    } as never;
+    });
     assert.deepEqual(restingAgents(onlyInstalled, mode), ["codex"]);
   });
 }

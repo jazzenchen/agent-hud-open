@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import catalog from "@agent-hud/protocol/locales/zh-Hans.json" with { type: "json" };
 import { addCatalog } from "@agent-hud/ui/format";
 import {
   isPartial,
@@ -10,15 +9,7 @@ import {
   unpricedHelp,
 } from "../src/lib/sessions.ts";
 
-addCatalog(
-  "zh-Hans",
-  JSON.parse(
-    readFileSync(
-      join(import.meta.dirname, "../../protocol/locales/zh-Hans.json"),
-      "utf8",
-    ),
-  ),
-);
+addCatalog("zh-Hans", catalog);
 
 test("a whole cost is the session's money, with nothing left out", () => {
   assert.deepEqual(

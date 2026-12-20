@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import type { PanelLayout, SourcePreferences } from "@agent-hud/protocol";
+import type {
+  PanelLayout,
+  PanelSurface,
+  SourcePreferences,
+} from "@agent-hud/protocol";
 import type { NativeHUDMonitor } from "./lib/use-hud-geometry";
 import { useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
@@ -27,6 +31,7 @@ export default function SettingsPane({
   onLayout,
   hasHudOverrides,
   hasPanelSurfaceOverrides,
+  ownPanelSurface,
   agent,
   statusRows,
 }: {
@@ -40,6 +45,7 @@ export default function SettingsPane({
   onLayout: (layout: PanelLayout) => Promise<unknown>;
   hasHudOverrides?: boolean;
   hasPanelSurfaceOverrides?: boolean;
+  ownPanelSurface?: PanelSurface;
   preferences: Record<string, SourcePreferences>;
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
   agentPlugins?: AgentPluginItem[];
@@ -93,6 +99,7 @@ export default function SettingsPane({
           selectedScreenId={selectedId}
           onSelectScreen={selectScreen}
           hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
+          ownPanelSurface={ownPanelSurface}
         />
       );
     }

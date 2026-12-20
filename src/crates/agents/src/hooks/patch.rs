@@ -49,6 +49,14 @@ fn new_group(hooks: &Hooks, flag: &str, command: &str) -> Value {
     if flag == "--compaction-hook" && kinds {
         group["matcher"] = json!("auto");
     }
+    // The tools the call-note hook runs for, on every layout that carries a
+    // matcher (the payload's tool name may carry the MCP server's in front,
+    // so the bare names match as parts of it).
+    if flag == "--call-note-hook" {
+        if let Some(note) = hooks.call_note.as_ref() {
+            group["matcher"] = json!(note.matcher);
+        }
+    }
     group
 }
 fn setting_handlers(

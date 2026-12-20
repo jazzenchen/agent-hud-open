@@ -21,6 +21,7 @@ import {
 } from "@agent-hud/ui/components/alert";
 import type {
   PanelLayout,
+  PanelSurface,
   Snapshot,
   SourcePreferences,
 } from "@agent-hud/protocol";
@@ -67,6 +68,7 @@ export function SettingsWindow({
   theme,
   demo,
   sourceMenu,
+  hudVisible,
   error,
   loading,
   refresh,
@@ -81,6 +83,7 @@ export function SettingsWindow({
   onLayout,
   hasHudOverrides,
   hasPanelSurfaceOverrides,
+  ownPanelSurface,
   preferences,
   onPreferences,
 }: {
@@ -92,6 +95,7 @@ export function SettingsWindow({
   theme: "dark" | "light";
   demo: boolean;
   sourceMenu: ReactNode;
+  hudVisible?: boolean;
   error: string | null;
   loading: boolean;
   refresh: () => Promise<unknown>;
@@ -106,6 +110,7 @@ export function SettingsWindow({
   onLayout: (layout: PanelLayout) => Promise<unknown>;
   hasHudOverrides?: boolean;
   hasPanelSurfaceOverrides?: boolean;
+  ownPanelSurface?: PanelSurface;
   preferences: Record<string, SourcePreferences>;
   onPreferences: (source: string, patch: SourcePreferences) => Promise<unknown>;
 }) {
@@ -277,6 +282,7 @@ export function SettingsWindow({
                         onLayout={onLayout}
                         hasHudOverrides={hasHudOverrides}
                         hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
+                        ownPanelSurface={ownPanelSurface}
                         preferences={preferences}
                         onPreferences={onPreferences}
                         agentPlugins={agentPlugins}
@@ -322,6 +328,7 @@ export function SettingsWindow({
           </main>
           <GuideLayer
             snapshot={snapshot}
+            hudVisible={hudVisible}
             settingsProps={settingsProps}
             version={runningVersion}
             steps={[...openSettingsSteps, ...(guide?.steps ?? [])]}

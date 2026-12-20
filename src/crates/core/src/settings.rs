@@ -116,7 +116,7 @@ impl crate::AgentHudCore {
     pub(crate) fn apply_user_prices(&mut self) {
         if crate::pricing::set_user_prices(crate::pricing::user_prices_from(&self.settings)) {
             for head in self.logs.values_mut() {
-                head.list_cost_priced = false;
+                head.priced_on = None;
             }
             self.meters.view = None;
             self.statistics.revision = self.statistics.revision.wrapping_add(1);

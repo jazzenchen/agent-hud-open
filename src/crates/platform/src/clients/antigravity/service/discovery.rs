@@ -49,30 +49,11 @@ impl Service {
             if Instant::now() >= deadline {
                 break;
             }
-            let mut candidates = crate::os::listening_ports(server.pid)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|_| !server.token.is_empty())
-                .map(|port| ("https", port, server.token.clone()))
-                .collect::<Vec<_>>();
-            if let Some((port, token)) = server.extension {
-                candidates.push(("http", port, token));
-            }
-            for (scheme, port, token) in candidates {
+            let ports = crate::os::listening_ports(server.pid).unwrap_or_default();
+            for endpoint in candidates(&server, &ports) {
                 if Instant::now() >= deadline {
                     break;
                 }
-                let Ok(mut csrf) = HeaderValue::from_str(&token) else {
-                    continue;
-                };
-                csrf.set_sensitive(true);
-                let endpoint = Endpoint {
-                    scheme,
-                    port,
-                    pid: server.pid,
-                    csrf,
-                    client: server.client,
-                };
                 let handshake = json!({"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en","ideVersion":"unknown"}});
                 if self
                     .send(&endpoint, "GetUserStatus", &handshake)
@@ -84,5 +65,68 @@ impl Service {
             }
         }
         found
+    }
+}
+
+fn endpoint(
+    server: &running::Server,
+    scheme: &'static str,
+    port: u16,
+    token: &str,
+) -> Option<Endpoint> {
+    if token.is_empty() {
+        return None;
+    }
+    let mut csrf = HeaderValue::from_str(token).ok()?;
+    csrf.set_sensitive(true);
+    Some(Endpoint {
+        scheme,
+        port,
+        pid: server.pid,
+        csrf,
+        client: server.client,
+    })
+}
+
+/// The 2.42 desktop Hub can serve HTTP alone. Use the daemon's HTTP port
+/// only if this process owns it. Other listeners still require TLS.
+pub(super) fn doors(server: &running::Server, ports: &[u16]) -> Vec<Endpoint> {
+    let (plain, others): (Vec<u16>, Vec<u16>) =
+        ports.iter().partition(|port| server.http == Some(**port));
+    let plain = plain
+        .into_iter()
+        .filter_map(|port| endpoint(server, "http", port, &server.token));
+    let others = others
+        .into_iter()
+        .filter_map(|port| endpoint(server, "https", port, &server.token));
+    plain.chain(others).collect()
+}
+
+fn candidates(server: &running::Server, ports: &[u16]) -> Vec<Endpoint> {
+    let mut found = doors(server, ports);
+    if let Some((port, token)) = &server.extension {
+        found.extend(endpoint(server, "http", *port, token));
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hub_without_https_and_older_extension_servers() {
+        let mut server = running::Server::of(7, "hub", Some(54335));
+        let hub = candidates(&server, &[54335]);
+        assert_eq!(hub.len(), 1);
+        assert_eq!((hub[0].scheme, hub[0].port), ("http", 54335));
+        assert_eq!(hub[0].csrf, "hub");
+        assert!(hub[0].csrf.is_sensitive());
+        assert!(candidates(&server, &[]).is_empty());
+        server.extension = Some((5678, "extension".into()));
+        let old = candidates(&server, &[1234]);
+        assert_eq!((old[0].scheme, old[0].port), ("https", 1234));
+        assert_eq!((old[1].scheme, old[1].port), ("http", 5678));
+        assert_eq!(old[1].csrf, "extension");
     }
 }

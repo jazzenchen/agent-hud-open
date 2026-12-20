@@ -444,6 +444,57 @@ fn rollout(id: &str, at: &str, meta: Value, rest: &[Value]) -> String {
 }
 
 #[test]
+fn only_spawned_codex_threads_join_the_tree_in_both_feed_and_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".codex/sessions/2026/10/21");
+    fs::create_dir_all(&root).unwrap();
+    let at = Utc::now().to_rfc3339();
+    let main = "11111111-1111-4111-8111-111111111111";
+    let task = "22222222-2222-4222-8222-222222222222";
+    let spawn = json!({"thread_spawn":{"parent_thread_id":main,"agent_path":"/root/research"}});
+    for (id, meta) in [
+        (main, json!({})),
+        (task, json!({"source":{"subagent":spawn}})),
+        (
+            "33333333-3333-4333-8333-333333333333",
+            json!({"parent_thread_id":main,"source":{"subagent":{"other":"guardian"}}}),
+        ),
+        (
+            "44444444-4444-4444-8444-444444444444",
+            json!({"parent_thread_id":main,"source":{"subagent":"compact"}}),
+        ),
+        (
+            "55555555-5555-4555-8555-555555555555",
+            json!({"parent_thread_id":main,"source":{"subagent":{"other":"unknown"}}}),
+        ),
+    ] {
+        fs::write(
+            root.join(format!("rollout-a-{id}.jsonl")),
+            rollout(id, &at, meta, &[]),
+        )
+        .unwrap();
+    }
+    let mut core = fixture(temp.path());
+    core.request("snapshot", json!({})).unwrap();
+    let feed = core
+        .request("sessions", json!({"scope":"recent","rootsOnly":false}))
+        .unwrap();
+    let entry = core
+        .request("session_entry", json!({"source":"codex","id":main}))
+        .unwrap();
+    for rows in [&feed["items"], &entry["children"]] {
+        let shown: Vec<_> = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["listUnderParent"] == true)
+            .map(|row| (&row["id"], &row["parentId"]))
+            .collect();
+        assert_eq!(shown, [(&json!(task), &json!(main))]);
+    }
+}
+
+#[test]
 fn archived_codex_threads_count_but_leave_the_list_and_desktop_threads_open_in_codex() {
     let temp = tempfile::tempdir().unwrap();
     let sessions = temp.path().join(".codex/sessions/2026/10/21");

@@ -225,18 +225,19 @@ fn root_names<'a>(roots: impl Iterator<Item = &'a PathBuf>) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, path::Path};
+    use std::fs;
 
     #[test]
     fn a_database_root_is_watched_with_its_write_ahead_log() {
-        let names = root_names([PathBuf::from("/nowhere/User/globalStorage/state.vscdb")].iter());
-        assert!(names.contains(&PathBuf::from("/nowhere/User/globalStorage/state.vscdb")));
-        assert!(names.contains(&PathBuf::from(
-            "/nowhere/User/globalStorage/state.vscdb-wal"
-        )));
-        let wal = Path::new("/nowhere/User/globalStorage/state.vscdb-wal");
+        let temp = tempfile::tempdir().unwrap();
+        let storage = temp.path().join("User/globalStorage");
+        let db = storage.join("state.vscdb");
+        let wal = storage.join("state.vscdb-wal");
+        let names = root_names(std::iter::once(&db));
+        assert!(names.contains(&db));
+        assert!(names.contains(&wal));
         assert!(names.iter().any(|root| wal.starts_with(root)));
-        let other = Path::new("/nowhere/User/globalStorage/storage.json");
+        let other = storage.join("storage.json");
         assert!(!names.iter().any(|root| other.starts_with(root)));
     }
 

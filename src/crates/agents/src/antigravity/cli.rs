@@ -184,14 +184,18 @@ mod tests {
         assert!(parse("/u", &body).is_err());
     }
 
+    fn installed_cli() -> PathBuf {
+        std::env::temp_dir().join("installed/agy")
+    }
+
     #[test]
     fn reads_only_usage_from_the_running_executable() {
         let mut host = FakeHost::new("/u");
         host.engine_output.insert("-p".into(), vec![usage()]);
-        let result = read(&host, Path::new("/installed/agy")).unwrap();
+        let result = read(&host, &installed_cli()).unwrap();
         assert_eq!(result.quotas.len(), 4);
         let started = host.started.borrow();
-        assert_eq!(started[0].0, Path::new("/installed/agy"));
+        assert_eq!(started[0].0, installed_cli());
         assert_eq!(started[0].1, ["-p", "/usage", "--output-format", "json"]);
         assert_eq!(
             started[0].3,
@@ -226,6 +230,6 @@ mod tests {
         let mut host = FakeHost::new("/u");
         host.engine_output.insert("-p".into(), vec![usage()]);
         host.engine_ends = false;
-        assert!(read(&host, Path::new("/installed/agy")).is_err());
+        assert!(read(&host, &installed_cli()).is_err());
     }
 }

@@ -207,6 +207,13 @@ pub(super) fn run(
             let read = result
                 .as_ref()
                 .ok()
+                // A failure carrying only diagnostics has no clock of its own.
+                .filter(|r| {
+                    r.failure.is_none()
+                        || !agents::account::names_none(r)
+                        || !r.billing.is_empty()
+                        || agents::account::Host::quota_source(&context, r.provider).is_some()
+                })
                 .or(state.entries.get(selected.1.id).map(|entry| &entry.reading))
                 .unwrap_or(&empty);
             let pace = super::schedule::pace_of(&state.paces, selected.1.id, read);

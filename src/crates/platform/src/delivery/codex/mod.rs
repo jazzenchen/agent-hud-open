@@ -13,6 +13,7 @@ use std::path::Path;
 
 mod archive;
 mod exec;
+pub(super) use exec::running;
 mod session;
 pub(in crate::delivery) use session::SessionDriver;
 mod threads;
@@ -290,9 +291,7 @@ pub(super) fn deliver_own(
     let route = queue
         .ok_or_else(|| Failure::Unavailable("No Codex command line to run the message".into()))?;
     if thread_open(data, thread) {
-        return Err(Failure::Unavailable(
-            "Another program opened the thread again".into(),
-        ));
+        return Err(Failure::Unavailable(undelivered::REOPENED.into()));
     }
     let settings = exec::settings(request);
     exec::run_resumed(runner, route, data, thread, &request.text, &settings)?;

@@ -255,3 +255,97 @@ fn a_message_goes_into_codex_queue_and_the_app_is_woken_where_nobody_holds_it() 
     assert_eq!(queued(&log).len(), 3);
     lock.unlock().unwrap();
 }
+
+#[test]
+fn owned_exec_serializes_followups_before_and_during_the_writer_lock() {
+    let fixture = Fixture::new();
+    let paths = fixture.paths();
+    let data = paths.codex_data.clone();
+    let starts = paths.receipts.join("starts");
+    private_dir(&starts).unwrap();
+    private_dir(&data).unwrap();
+    atomic_json(
+        &starts.join(format!("takeover-Codex-{SESSION}.json")),
+        &json!({"atMs": 1}),
+    )
+    .unwrap();
+    let script = fixture.0.join("fake-codex");
+    fs::write(
+        &script,
+        r#"#!/usr/bin/env python3
+import fcntl, os, sys, time
+os.chdir(os.environ["CODEX_HOME"])
+text = sys.stdin.read()
+os.makedirs("thread-writer-locks", exist_ok=True)
+with open("thread-writer-locks/" + sys.argv[-2] + ".lock", "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with open("order", "a") as out:
+        print(text, file=out)
+    until = time.monotonic() + 10
+    while not os.path.exists(text) and time.monotonic() < until:
+        time.sleep(0.02)
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let queue = Some(QueueRoute {
+        executable: Some(script),
+        environment: [("PATH".into(), "/usr/bin:/bin".into())].into(),
+        applications: Vec::new(),
+    });
+    let mut thread = target(Provider::Codex);
+    thread.thread_id = Some(SESSION.into());
+    let clients = Arc::new(
+        LocalClients::with_transport(
+            paths,
+            vec![thread],
+            Arc::new(NativeCodexTransport { queue }),
+            Duration::from_secs(5),
+        )
+        .unwrap(),
+    );
+    let base = fixtures::StartFixture::new();
+    let mut config = base.config();
+    config.codex_data = data.clone();
+    let starts = SessionStarts::new(config, starts).unwrap();
+    let drivers = Arc::new(SessionDrivers::new(&clients, &starts));
+    clients.take_over_with(&drivers);
+    let now = SystemTime::now();
+    let send = |id: &str| {
+        let mut message = request(Provider::Codex);
+        message.request_id = id.into();
+        message.text = id.into();
+        message.permission = Some("read-only".into());
+        clients.send_at(message, now).unwrap().state
+    };
+    let wait_for = |order: &str| {
+        let start = std::time::Instant::now();
+        while fs::read_to_string(data.join("order")).unwrap_or_default() != order {
+            assert!(start.elapsed() < Duration::from_secs(6), "{order}");
+            clients.send_waiting(SystemTime::now());
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    };
+    assert_eq!(send("one"), DeliveryState::Started);
+    assert_eq!(send("two"), DeliveryState::Waiting);
+    wait_for("one\n");
+    assert!(codex::thread_open(&data, SESSION));
+    assert!(drivers.taken_over(Provider::Codex, SESSION));
+    assert_eq!(send("three"), DeliveryState::Waiting);
+    assert_eq!(send("two"), DeliveryState::Waiting);
+    assert_eq!(send("withdraw"), DeliveryState::Waiting);
+    assert_eq!(
+        clients
+            .cancel(Provider::Codex, SESSION, "withdraw")
+            .unwrap()
+            .state,
+        DeliveryState::Cancelled
+    );
+    clients.send_waiting(SystemTime::now());
+    fs::write(data.join("one"), "").unwrap();
+    wait_for("one\ntwo\n");
+    fs::write(data.join("two"), "").unwrap();
+    wait_for("one\ntwo\nthree\n");
+    fs::write(data.join("three"), "").unwrap();
+    assert_eq!(send("three"), DeliveryState::Started);
+}

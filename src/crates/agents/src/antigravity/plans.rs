@@ -9,6 +9,9 @@
 //! no monthly list price.
 use crate::plans::{Catalog, Plan};
 
+pub(super) const ULTRA_5X: &str = "Google AI Ultra 5x";
+pub(super) const ULTRA_20X: &str = "Google AI Ultra 20x";
+
 pub static CATALOG: Catalog = Catalog {
     provider: "antigravity",
     plans: &[
@@ -32,7 +35,7 @@ pub static CATALOG: Catalog = Catalog {
         },
         Plan {
             id: "antigravity.ultra5x",
-            name: "Google AI Ultra 5x",
+            name: ULTRA_5X,
             monthly_usd: 99.99,
             multiple: Some(5.0),
             short_multiple: None,
@@ -41,7 +44,7 @@ pub static CATALOG: Catalog = Catalog {
         },
         Plan {
             id: "antigravity.ultra20x",
-            name: "Google AI Ultra 20x",
+            name: ULTRA_20X,
             monthly_usd: 199.99,
             multiple: Some(20.0),
             short_multiple: None,

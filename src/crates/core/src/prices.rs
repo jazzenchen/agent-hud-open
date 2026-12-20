@@ -283,7 +283,7 @@ mod tests {
             ..Default::default()
         });
         let waiting = |core: &AgentHudCore| {
-            let heads = core.logs.values().filter(|head| !head.list_cost_priced);
+            let heads = core.logs.values().filter(|head| !head.list_cost_priced());
             heads.map(|head| head.model.clone()).collect::<Vec<_>>()
         };
         assert_eq!(waiting(&core), ["glm-5"], "no other log is priced again");

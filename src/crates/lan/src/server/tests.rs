@@ -232,57 +232,15 @@ fn an_event_stream_may_ask_from_a_cursor() {
     ));
 }
 
-/// Accepts the fixture's throwaway certificate: the test is about the stream, not the pin.
-#[derive(Debug)]
-struct AnyCertificate;
-impl rustls::client::danger::ServerCertVerifier for AnyCertificate {
-    fn verify_server_cert(
-        &self,
-        _: &rustls::pki_types::CertificateDer<'_>,
-        _: &[rustls::pki_types::CertificateDer<'_>],
-        _: &rustls::pki_types::ServerName<'_>,
-        _: &[u8],
-        _: rustls::pki_types::UnixTime,
-    ) -> std::result::Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
-        Ok(rustls::client::danger::ServerCertVerified::assertion())
-    }
-    fn verify_tls12_signature(
-        &self,
-        _: &[u8],
-        _: &rustls::pki_types::CertificateDer<'_>,
-        _: &rustls::DigitallySignedStruct,
-    ) -> std::result::Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
-        Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
-    }
-    fn verify_tls13_signature(
-        &self,
-        _: &[u8],
-        _: &rustls::pki_types::CertificateDer<'_>,
-        _: &rustls::DigitallySignedStruct,
-    ) -> std::result::Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
-        Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
-    }
-    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-        vec![rustls::SignatureScheme::ECDSA_NISTP256_SHA256]
-    }
-}
-
-#[test]
-fn a_commit_reaches_an_open_stream_at_once() {
-    use ring::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
-    let directory = std::env::temp_dir().join(format!("lan-live-{}", uuid::Uuid::new_v4()));
-    let credentials =
-        Credentials::new("fixture", directory.clone(), Arc::new(Secrets::default())).unwrap();
-    let pkcs8 = EcdsaKeyPair::generate_pkcs8(
-        &ECDSA_P256_SHA256_ASN1_SIGNING,
-        &ring::rand::SystemRandom::new(),
+// These cases use a real loopback connection with an ephemeral test identity.
+fn loopback_server(directory: &std::path::Path, extension: Extension) -> LanServer<Item> {
+    let credentials = Credentials::new(
+        "fixture",
+        directory.to_owned(),
+        Arc::new(Secrets::default()),
     )
     .unwrap();
-    let key = rustls::crypto::ring::sign::any_ecdsa_type(&rustls::pki_types::PrivateKeyDer::Pkcs8(
-        pkcs8.as_ref().to_vec().into(),
-    ))
-    .unwrap();
-    let identity = Identity::from_signer(vec![0x30, 0x00], key).unwrap();
+    let identity = crate::identity::test_identity();
     let cache = Arc::new(Mutex::new(
         SnapshotCache::<Item>::new(
             "fixture".into(),
@@ -291,20 +249,30 @@ fn a_commit_reaches_an_open_stream_at_once() {
         )
         .unwrap(),
     ));
-    cache
-        .lock()
-        .unwrap()
-        .update(&[Item("a".into())], 1_000)
-        .unwrap();
-    let since = cache.lock().unwrap().head().unwrap().cursor.clone();
-    let mut server = LanServer::new(
+    LanServer::new(
         "fixture".into(),
         "Fixture".into(),
         credentials,
-        cache.clone(),
+        cache,
         identity,
-        Arc::new(|_, _| Ok(None)),
-    );
+        extension,
+    )
+}
+
+fn echo(status: u16) -> Extension {
+    Arc::new(move |request, _| {
+        Ok((request.path == "/v1/echo").then(|| Handled {
+            status,
+            remember: false,
+            body: Some(serde_json::json!({
+                "echo": String::from_utf8_lossy(&request.body),
+                "nearby": request.nearby,
+            })),
+        }))
+    })
+}
+
+fn start_with_account(server: &mut LanServer<Item>) -> (u16, String) {
     let port = server
         .start_at(SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)))
         .unwrap();
@@ -317,22 +285,49 @@ fn a_commit_reaches_an_open_stream_at_once() {
         .automatic_credential()
         .unwrap()
         .to_owned();
+    (port, token)
+}
 
+fn connect(
+    server: &LanServer<Item>,
+    port: u16,
+) -> rustls::StreamOwned<rustls::ClientConnection, TcpStream> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots
+        .add(server.shared.identity.certificate.clone().into())
+        .unwrap();
     let client = rustls::ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .unwrap()
-    .dangerous()
-    .with_custom_certificate_verifier(Arc::new(AnyCertificate))
+    .with_root_certificates(roots)
     .with_no_client_auth();
     let socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(3)))
         .unwrap();
-    let session =
-        rustls::ClientConnection::new(Arc::new(client), "localhost".try_into().unwrap()).unwrap();
-    let mut stream = rustls::StreamOwned::new(session, socket);
+    let session = rustls::ClientConnection::new(
+        Arc::new(client),
+        "agenthud-fixture.local".try_into().unwrap(),
+    )
+    .unwrap();
+    rustls::StreamOwned::new(session, socket)
+}
+
+#[test]
+fn a_commit_reaches_an_open_stream_at_once() {
+    let directory = std::env::temp_dir().join(format!("lan-live-{}", uuid::Uuid::new_v4()));
+    let mut server = loopback_server(&directory, Arc::new(|_, _| Ok(None)));
+    let cache = server.shared.cache.clone();
+    cache
+        .lock()
+        .unwrap()
+        .update(&[Item("a".into())], 1_000)
+        .unwrap();
+    let since = cache.lock().unwrap().head().unwrap().cursor.clone();
+    let (port, token) = start_with_account(&mut server);
+    let mut stream = connect(&server, port);
     write!(
         stream,
         "GET /v1/events?since={} HTTP/1.1\r\nHost: fixture\r\nAuthorization: Bearer {token}\r\nX-AgentHUD-Stream: changes\r\n\r\n",
@@ -399,72 +394,10 @@ fn what_a_peer_says_of_itself_is_trimmed_and_bounded() {
 
 #[test]
 fn a_host_route_may_answer_with_json() {
-    use ring::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
     let directory = std::env::temp_dir().join(format!("lan-route-{}", uuid::Uuid::new_v4()));
-    let credentials =
-        Credentials::new("fixture", directory.clone(), Arc::new(Secrets::default())).unwrap();
-    let pkcs8 = EcdsaKeyPair::generate_pkcs8(
-        &ECDSA_P256_SHA256_ASN1_SIGNING,
-        &ring::rand::SystemRandom::new(),
-    )
-    .unwrap();
-    let key = rustls::crypto::ring::sign::any_ecdsa_type(&rustls::pki_types::PrivateKeyDer::Pkcs8(
-        pkcs8.as_ref().to_vec().into(),
-    ))
-    .unwrap();
-    let identity = Identity::from_signer(vec![0x30, 0x00], key).unwrap();
-    let cache = Arc::new(Mutex::new(
-        SnapshotCache::<Item>::new(
-            "fixture".into(),
-            "Fixture".into(),
-            directory.join("cursor.json"),
-        )
-        .unwrap(),
-    ));
-    let mut server = LanServer::new(
-        "fixture".into(),
-        "Fixture".into(),
-        credentials,
-        cache,
-        identity,
-        Arc::new(|request, _| {
-            Ok((request.path == "/v1/echo").then(|| Handled {
-                status: 200,
-                remember: false,
-                body: Some(serde_json::json!({
-                    "echo": String::from_utf8_lossy(&request.body),
-                    "nearby": request.nearby,
-                })),
-            }))
-        }),
-    );
-    let port = server
-        .start_at(SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)))
-        .unwrap();
-    server.set_account(Some("account")).unwrap();
-    let token = server
-        .shared
-        .credentials
-        .lock()
-        .unwrap()
-        .automatic_credential()
-        .unwrap()
-        .to_owned();
-    let client = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .dangerous()
-    .with_custom_certificate_verifier(Arc::new(AnyCertificate))
-    .with_no_client_auth();
-    let socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    socket
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
-    let session =
-        rustls::ClientConnection::new(Arc::new(client), "localhost".try_into().unwrap()).unwrap();
-    let mut stream = rustls::StreamOwned::new(session, socket);
+    let mut server = loopback_server(&directory, echo(200));
+    let (port, token) = start_with_account(&mut server);
+    let mut stream = connect(&server, port);
     write!(
         stream,
         "POST /v1/echo HTTP/1.1\r\nHost: fixture\r\nAuthorization: Bearer {token}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi"
@@ -492,80 +425,17 @@ fn a_host_route_may_answer_with_json() {
 
 #[test]
 fn a_link_answers_requests_pushes_changes_and_reaches_the_host() {
-    use ring::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
     use tungstenite::Message;
     let directory = std::env::temp_dir().join(format!("lan-link-{}", uuid::Uuid::new_v4()));
-    let credentials =
-        Credentials::new("fixture", directory.clone(), Arc::new(Secrets::default())).unwrap();
-    let pkcs8 = EcdsaKeyPair::generate_pkcs8(
-        &ECDSA_P256_SHA256_ASN1_SIGNING,
-        &ring::rand::SystemRandom::new(),
-    )
-    .unwrap();
-    let key = rustls::crypto::ring::sign::any_ecdsa_type(&rustls::pki_types::PrivateKeyDer::Pkcs8(
-        pkcs8.as_ref().to_vec().into(),
-    ))
-    .unwrap();
-    let identity = Identity::from_signer(vec![0x30, 0x00], key).unwrap();
-    let cache = Arc::new(Mutex::new(
-        SnapshotCache::<Item>::new(
-            "fixture".into(),
-            "Fixture".into(),
-            directory.join("cursor.json"),
-        )
-        .unwrap(),
-    ));
+    let mut server = loopback_server(&directory, echo(202));
+    let cache = server.shared.cache.clone();
     cache
         .lock()
         .unwrap()
         .update(&[Item("a".into())], 1_000)
         .unwrap();
-    let mut server = LanServer::new(
-        "fixture".into(),
-        "Fixture".into(),
-        credentials,
-        cache.clone(),
-        identity,
-        Arc::new(|request, _| {
-            Ok((request.path == "/v1/echo").then(|| Handled {
-                status: 202,
-                remember: false,
-                body: Some(serde_json::json!({
-                    "echo": String::from_utf8_lossy(&request.body),
-                    "nearby": request.nearby,
-                })),
-            }))
-        }),
-    );
-    let port = server
-        .start_at(SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)))
-        .unwrap();
-    server.set_account(Some("account")).unwrap();
-    let token = server
-        .shared
-        .credentials
-        .lock()
-        .unwrap()
-        .automatic_credential()
-        .unwrap()
-        .to_owned();
-    let client = Arc::new(
-        rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()
-        .unwrap()
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(AnyCertificate))
-        .with_no_client_auth(),
-    );
+    let (port, token) = start_with_account(&mut server);
     let open = |token: &str| {
-        let socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        socket
-            .set_read_timeout(Some(Duration::from_secs(3)))
-            .unwrap();
-        let session =
-            rustls::ClientConnection::new(client.clone(), "localhost".try_into().unwrap()).unwrap();
         let request = tungstenite::http::Request::builder()
             .uri("wss://localhost/v1/link")
             .header("Host", "fixture")
@@ -579,7 +449,7 @@ fn a_link_answers_requests_pushes_changes_and_reaches_the_host() {
             )
             .body(())
             .unwrap();
-        tungstenite::client::client(request, rustls::StreamOwned::new(session, socket))
+        tungstenite::client::client(request, connect(&server, port))
             .ok()
             .map(|(link, _)| link)
     };
@@ -721,62 +591,72 @@ fn the_pairing_codes_stay_scannable() {
     assert!(server.invitation(1_765_100_000_000).unwrap()["short"].is_null());
 }
 
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn handoff_server(directory: &std::path::Path) -> (LanServer<Item>, u16) {
+    let mut server = loopback_server(directory, Arc::new(|_, _| Ok(None)));
+    let port = server
+        .start_at(SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)))
+        .unwrap();
+    server.set_endpoints(Some(format!("https://127.0.0.1:{port}")), vec![]);
+    (server, port)
+}
+
+#[test]
+#[ignore = "requires the Swift client at SWIFT_SYNC_PACKAGE on macOS"]
+fn a_swift_client_collects_the_link_once() {
+    let package = std::env::var_os("SWIFT_SYNC_PACKAGE").expect("Swift package path");
+    let directory = std::env::temp_dir().join(format!("lan-swift-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&directory).unwrap();
+    let (mut server, _) = handoff_server(&directory);
+    let invitation = server
+        .invitation(chrono::Utc::now().timestamp_millis())
+        .unwrap();
+    let short = invitation["short"]["uri"].as_str().unwrap();
+    std::fs::write(directory.join("short.txt"), short).unwrap();
+    std::fs::write(
+        directory.join("full.txt"),
+        invitation["uri"].as_str().unwrap(),
+    )
+    .unwrap();
+    let client = std::process::Command::new("swift")
+        .current_dir(package)
+        .args([
+            "test",
+            "--filter",
+            "aShortCodeIsHandedTheFullLinkOnceByTheComputer",
+        ])
+        .env("HANDOFF_E2E", &directory)
+        .status();
+    // A Swift filter matching no tests can exit successfully. Check that the client took the offer.
+    let (secret, _, _) = crate::handoff::parse(short).unwrap();
+    let id = hex(&crate::handoff::derive(&secret).0);
+    let unclaimed = server
+        .shared
+        .credentials
+        .lock()
+        .unwrap()
+        .hand_off(&id, chrono::Utc::now().timestamp_millis());
+    server.stop(false).unwrap();
+    std::fs::remove_dir_all(&directory).unwrap();
+    assert!(client.unwrap().success());
+    assert!(
+        unclaimed.is_none(),
+        "Swift client did not collect the invitation"
+    );
+}
+
 /// A phone that scanned the short code fetches the full link once, sealed for
 /// it, before it holds any credential; then no more, and never with another
 /// name. A new code, or the full one used, closes the hand-off.
 #[test]
 fn the_short_code_hands_over_the_full_link_once() {
-    use ring::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
     let directory = std::env::temp_dir().join(format!("lan-handoff-{}", uuid::Uuid::new_v4()));
-    let credentials =
-        Credentials::new("fixture", directory.clone(), Arc::new(Secrets::default())).unwrap();
-    let pkcs8 = EcdsaKeyPair::generate_pkcs8(
-        &ECDSA_P256_SHA256_ASN1_SIGNING,
-        &ring::rand::SystemRandom::new(),
-    )
-    .unwrap();
-    let key = rustls::crypto::ring::sign::any_ecdsa_type(&rustls::pki_types::PrivateKeyDer::Pkcs8(
-        pkcs8.as_ref().to_vec().into(),
-    ))
-    .unwrap();
-    let identity = Identity::from_signer(vec![0x30, 0x00], key).unwrap();
-    let cache = Arc::new(Mutex::new(
-        SnapshotCache::<Item>::new(
-            "fixture".into(),
-            "Fixture".into(),
-            directory.join("cursor.json"),
-        )
-        .unwrap(),
-    ));
-    let mut server = LanServer::new(
-        "fixture".into(),
-        "Fixture".into(),
-        credentials,
-        cache,
-        identity,
-        Arc::new(|_, _| Ok(None)),
-    );
-    let port = server
-        .start_at(SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)))
-        .unwrap();
-    server.set_endpoints(Some(format!("https://127.0.0.1:{port}")), vec![]);
+    let (mut server, port) = handoff_server(&directory);
     let ask = |method: &str, path: &str, body: &str| -> (String, Vec<u8>) {
-        let client = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()
-        .unwrap()
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(AnyCertificate))
-        .with_no_client_auth();
-        let socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        socket
-            .set_read_timeout(Some(Duration::from_secs(3)))
-            .unwrap();
-        let session =
-            rustls::ClientConnection::new(Arc::new(client), "localhost".try_into().unwrap())
-                .unwrap();
-        let mut stream = rustls::StreamOwned::new(session, socket);
+        let mut stream = connect(&server, port);
         write!(
             stream,
             "{method} {path} HTTP/1.1\r\nHost: fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -791,7 +671,6 @@ fn the_short_code_hands_over_the_full_link_once() {
         (head, response[at + 4..].to_vec())
     };
     let get = |path: &str| ask("GET", path, "");
-    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
     let now = chrono::Utc::now().timestamp_millis();
 
     let made = server.invitation(now).unwrap();

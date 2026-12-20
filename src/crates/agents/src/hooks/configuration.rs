@@ -45,6 +45,12 @@ pub fn configuration(source_name: &str, flag: &str) -> Result<HookConfiguration,
             Some(rewake) => rewake.events.to_vec(),
             None => return Err("This client does not support the requested hook".into()),
         },
+        "--call-note-hook" => match &hooks.call_note {
+            Some(note) => std::iter::once(note.begin)
+                .chain(note.end.iter().copied())
+                .collect(),
+            None => return Err("This client does not support the requested hook".into()),
+        },
         "--attention-hook" if hooks.attention => vec!["Notification"],
         "--compaction-hook" if hooks.compaction.is_some() => vec!["PreCompact"],
         _ => return Err("This client does not support the requested hook".into()),
@@ -230,6 +236,7 @@ pub(super) fn timeout(hooks: &Hooks, flag: &str) -> u64 {
         "--permission-hook" => hooks.permission.as_ref().map(|hook| hook.timeout),
         "--completion-hook" => hooks.completion.as_ref().map(|hook| hook.timeout),
         "--rewake-hook" => hooks.rewake.as_ref().map(|hook| hook.timeout),
+        "--call-note-hook" => hooks.call_note.as_ref().map(|note| note.timeout),
         _ => None,
     }
     .unwrap_or(5)

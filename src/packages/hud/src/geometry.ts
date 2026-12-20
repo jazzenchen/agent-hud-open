@@ -3,18 +3,19 @@ import type { QuotaDisplay } from "@agent-hud/ui/format";
 import {
   HUD_METRICS,
   meterLabel,
+  writesNumbers,
   type HUDConfig,
   type HUDEdge,
   type HUDVendor,
-} from "./model";
+} from "./model.ts";
 import {
   isRingStyle,
   simpleLogoSize,
   simpleRingSpec,
   usageArcs,
-} from "./usage-meter/arcs";
-import { markWindows } from "./usage-meter/mark-windows";
-import { dockCornerRadius } from "./corners";
+} from "./usage-meter/arcs.ts";
+import { markWindows } from "./usage-meter/mark-windows.ts";
+import { dockCornerRadius } from "./corners.ts";
 
 /** Whether a HUD on `edge` runs across the screen. */
 export const horizontal = (edge: HUDEdge) =>
@@ -56,7 +57,7 @@ export {
   CORNER_RADIUS_MAX,
   dockCornerRadius,
   panelCornerRadius,
-} from "./corners";
+} from "./corners.ts";
 
 export function labelWidth(text: string, size: number): number {
   const context = document.createElement("canvas").getContext("2d")!;
@@ -109,12 +110,14 @@ export function stripMetrics(
     };
   }
   // A Notch out of the notch draws its logos bare, as the notch shows no
-  // usage, at the shared Size.
+  // usage, at the shared Size; a Simple dock drawn as logos alone draws
+  // them as it does, a little way off its edge.
   const bare = Boolean(config.notchDocked),
     size = clamp(config.simpleSize, 12, 60),
     style = config.simpleStyle,
-    ringed = !bare && isRingStyle(style),
-    numbers = !bare && (style === "numbers" || config.showsNumbers);
+    plain = bare || style === "logos",
+    ringed = !plain && isRingStyle(style),
+    numbers = !plain && writesNumbers(config);
   // Rings take every mark's logo down to what the agent with the most rings leaves.
   const logo = Math.round(
     ringed && style === "rings"
@@ -132,7 +135,7 @@ export function stripMetrics(
       : size * (ringed ? 0.55 : 0.68),
   );
   const mark = ringed ? size : logo;
-  const bar = !bare && style === "bars" ? Math.round(size * 1.09) : 0;
+  const bar = !plain && style === "bars" ? Math.round(size * 1.09) : 0;
   const font = Math.round(HUD_METRICS.dockTextSize * Math.max(1, size / 26));
   const labelGap = Math.round(size * 0.23);
   const gap = Math.round(
@@ -142,12 +145,12 @@ export function stripMetrics(
   );
   const tight = Math.max(3, Math.round(size * 0.18)),
     loose = Math.round(size * 0.45);
-  // Across a Notch out of the notch, as little round its logos as a
-  // Docked strip keeps (rest.ts logoStrip).
+  // Across bare logos, as little round them as a Docked strip keeps
+  // (rest.ts logoStrip).
   const across = Math.max(3, Math.round(mark * 0.3));
-  const left = bare && !horizontal ? across : ringed ? tight + 1 : loose,
+  const left = plain && !horizontal ? across : ringed ? tight + 1 : loose,
     right = numbers ? loose : left;
-  const ends = bare && horizontal ? across : tight + (horizontal ? 0 : 3);
+  const ends = plain && horizontal ? across : tight + (horizontal ? 0 : 3);
   const padding = { top: ends, right, bottom: ends, left };
   const labels = vendors.map((v) =>
     numbers ? labelWidth(meterLabel(v, display), font) : 0,

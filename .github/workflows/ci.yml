@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   checks:
-    name: Formatting, platform boundary and TypeScript parity
+    name: Formatting, platform boundary, TypeScript, Node and browser tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,9 +30,9 @@ jobs:
       - run: node src/tooling/check-test-paths.mjs
       - run: node src/tooling/check-file-size.mjs
       - run: pnpm run typecheck
-      - run: pnpm run test:ts
-      - run: pnpm run test:mcp
-      - run: pnpm run test:installer
+      - run: pnpm run test:node
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm run test:browser
 
   rust:
     name: Rust (${{ matrix.os }})
@@ -64,14 +64,8 @@ jobs:
           workspaces: |
             .
             src/apps/acp
-      # tauri-build requires the bundled resource folder; the packaged engine
-      # and MCP relay are not needed to check or test.
-      - name: Resource folder
-        shell: bash
-        run: mkdir -p src/apps/desktop/src-tauri/resources
       # Each host's own adapters only compile, and are only linted, on that host.
-      - run: cargo clippy --workspace --tests --locked -- -D warnings
-      - run: cargo clippy --manifest-path src/apps/acp/Cargo.toml --tests --locked -- -D warnings
+      - run: pnpm run lint
       # Every crate runs, so one run shows every failure.
-      - run: cargo test --workspace --locked --no-fail-fast
-      - run: cargo test --manifest-path src/apps/acp/Cargo.toml --locked --no-fail-fast
+      - run: pnpm run test:core --no-fail-fast
+      - run: pnpm run test:acp --no-fail-fast

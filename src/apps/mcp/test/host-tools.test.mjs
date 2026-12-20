@@ -423,3 +423,18 @@ test("on Windows the launcher names the client, which the relay gives as parent"
     }
   }
 });
+
+test("draft_hud offers every Simple usage style, logos alone included", async () => {
+  const fake = engine("styles", [tool]);
+  const client = await connect(fake.file);
+  try {
+    const { tools } = await client.listTools();
+    const draft = tools.find((item) => item.name === "draft_hud");
+    assert.deepEqual(
+      draft.inputSchema.properties.hud.properties.simpleStyle.enum,
+      ["rings", "segments", "bars", "numbers", "logos"],
+    );
+  } finally {
+    await client.close();
+  }
+});

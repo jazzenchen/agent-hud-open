@@ -156,8 +156,12 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
+    fn log_path(name: &str) -> PathBuf {
+        std::env::temp_dir().join(name)
+    }
+
     fn head(version: u32, offset: u64, length: u64) -> LogHead {
-        let mut log = Log::new(PathBuf::from("/l.jsonl"), "claude");
+        let mut log = Log::new(log_path("l.jsonl"), "claude");
         log.parser_version = version;
         log.offset = offset;
         log.length = length;
@@ -172,8 +176,8 @@ mod tests {
     #[test]
     fn a_launch_indexes_a_new_ledger_and_reads_another_versions_again() {
         let none = HashMap::new();
-        let current = HashMap::from([(PathBuf::from("/a"), head(PARSER_VERSION, 10, 10))]);
-        let older = HashMap::from([(PathBuf::from("/a"), head(PARSER_VERSION - 1, 10, 10))]);
+        let current = HashMap::from([(log_path("a"), head(PARSER_VERSION, 10, 10))]);
+        let older = HashMap::from([(log_path("a"), head(PARSER_VERSION - 1, 10, 10))]);
         assert_eq!(run_at_launch(None, &none), Some(Run::First));
         assert_eq!(run_at_launch(Some(DATA_VERSION), &older), None);
         assert_eq!(run_at_launch(Some("0.5.0"), &current), Some(Run::Again));
@@ -186,13 +190,13 @@ mod tests {
         let mut old = head(PARSER_VERSION - 1, 10, 10);
         old.modified = Some(days_ago(400));
         assert_eq!(
-            run_at_launch(None, &HashMap::from([(PathBuf::from("/a"), old.clone())])),
+            run_at_launch(None, &HashMap::from([(log_path("a"), old.clone())])),
             Some(Run::Again),
             "a log of any age is read again"
         );
         old.gone = true;
         assert_eq!(
-            run_at_launch(None, &HashMap::from([(PathBuf::from("/a"), old)])),
+            run_at_launch(None, &HashMap::from([(log_path("a"), old)])),
             None,
             "a removed log keeps what it counted"
         );
@@ -210,16 +214,16 @@ mod tests {
     fn progress_counts_the_bytes_this_builds_rules_read() {
         let now = SystemTime::now();
         let files = HashMap::from([
-            (PathBuf::from("/done"), stamp(100, now)),
-            (PathBuf::from("/half"), stamp(200, now)),
-            (PathBuf::from("/older"), stamp(300, now)),
-            (PathBuf::from("/new"), stamp(400, now)),
-            (std::env::temp_dir().join("past"), stamp(500, days_ago(400))),
+            (log_path("done"), stamp(100, now)),
+            (log_path("half"), stamp(200, now)),
+            (log_path("older"), stamp(300, now)),
+            (log_path("new"), stamp(400, now)),
+            (log_path("past"), stamp(500, days_ago(400))),
         ]);
         let logs = HashMap::from([
-            (PathBuf::from("/done"), head(PARSER_VERSION, 100, 100)),
-            (PathBuf::from("/half"), head(PARSER_VERSION, 50, 200)),
-            (PathBuf::from("/older"), head(PARSER_VERSION - 1, 300, 300)),
+            (log_path("done"), head(PARSER_VERSION, 100, 100)),
+            (log_path("half"), head(PARSER_VERSION, 50, 200)),
+            (log_path("older"), head(PARSER_VERSION - 1, 300, 300)),
         ]);
         assert_eq!(progress(&files, &logs), (150, 1_500));
     }
@@ -227,33 +231,34 @@ mod tests {
     #[test]
     fn reach_runs_from_the_oldest_log_to_the_newest_one_left() {
         let ms = |at: SystemTime| DateTime::<Utc>::from(at).timestamp_millis();
-        let at = |name: &str| std::env::temp_dir().join(name);
         let (today, week, month, year) = (days_ago(0), days_ago(7), days_ago(30), days_ago(365));
         let files = HashMap::from([
-            (at("today"), stamp(500, today)),
-            (at("week"), stamp(200, week)),
-            (at("month"), stamp(300, month)),
-            (at("year"), stamp(400, year)),
+            (log_path("today"), stamp(500, today)),
+            (log_path("week"), stamp(200, week)),
+            (log_path("month"), stamp(300, month)),
+            (log_path("year"), stamp(400, year)),
         ]);
         let mut logs = HashMap::from([
             // Read through, then written to again: only new lines wait.
-            (at("today"), head(PARSER_VERSION, 100, 100)),
+            (log_path("today"), head(PARSER_VERSION, 100, 100)),
             // Half read under these rules.
-            (at("week"), head(PARSER_VERSION, 100, 200)),
+            (log_path("week"), head(PARSER_VERSION, 100, 200)),
             // Read through under older rules.
-            (at("month"), head(PARSER_VERSION - 1, 300, 300)),
+            (log_path("month"), head(PARSER_VERSION - 1, 300, 300)),
         ]);
         let none = |_: &Path| false;
         assert_eq!(reach(&files, &logs, none), (Some(ms(year)), Some(ms(week))));
-        logs.insert(at("week"), head(PARSER_VERSION, 200, 200));
+        logs.insert(log_path("week"), head(PARSER_VERSION, 200, 200));
         assert_eq!(reach(&files, &logs, none).1, Some(ms(month)));
         assert_eq!(
-            reach(&files, &logs, |path: &Path| path == at("month").as_path()).1,
+            reach(&files, &logs, |path: &Path| path
+                == log_path("month").as_path())
+            .1,
             Some(ms(year)),
             "a log pausing after a failed read does not hold it back"
         );
-        logs.insert(at("month"), head(PARSER_VERSION, 300, 300));
-        logs.insert(at("year"), head(PARSER_VERSION, 400, 400));
+        logs.insert(log_path("month"), head(PARSER_VERSION, 300, 300));
+        logs.insert(log_path("year"), head(PARSER_VERSION, 400, 400));
         assert_eq!(reach(&files, &logs, none), (Some(ms(year)), None));
         assert_eq!(reach(&HashMap::new(), &logs, none), (None, None));
     }

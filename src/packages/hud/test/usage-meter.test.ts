@@ -8,6 +8,13 @@ import {
   usageArcs,
 } from "../src/usage-meter/arcs.ts";
 import { markWindows, markItems } from "../src/usage-meter/mark-windows.ts";
+import { stripMetrics } from "../src/geometry.ts";
+import {
+  defaultHUDConfig,
+  writesNumbers,
+  type HUDConfig,
+  type HUDVendor,
+} from "../src/model.ts";
 
 const spec = { size: 60, width: 5, hole: 30, gap: 3 };
 
@@ -66,7 +73,7 @@ const row = (
   id: string,
   account: string,
   used: number | null,
-  status = "normal",
+  status: Quota["status"] = "normal",
 ): Quota => ({
   id,
   vendor: "claude",
@@ -75,7 +82,7 @@ const row = (
   account,
   usedPercent: used,
   resetAt: "2099-01-01T00:00:00Z",
-  status: status as Quota["status"],
+  status,
 });
 
 test("a mark draws the windows of the account nearest its limit, in the panel's order", () => {
@@ -144,4 +151,48 @@ test("a small Simple mark keeps its logo under the thickest ring", () => {
   // From 20 pt up every ring width is drawn as chosen.
   assert.equal(simpleRingSpec(20, 4).width, 4);
   assert.equal(simpleRingSpec(60, 4).width, 4);
+});
+
+test("a Simple dock of logos alone draws them as a Notch out of the notch does, off its edge", () => {
+  const three = [{}, {}, {}] as HUDVendor[];
+  const dock = (config: Partial<HUDConfig>) =>
+    stripMetrics(
+      { ...defaultHUDConfig, mode: "simple", simpleSize: 30, ...config },
+      three,
+    );
+  for (const edge of ["top", "right"] as const) {
+    const logos = dock({ edge, simpleStyle: "logos", showsNumbers: true });
+    const bare = dock({ edge, notchDocked: true, notchLogos: true });
+    // No ring, bar or number: the logo is the whole mark, at the bare size.
+    assert.equal(logos.mark, logos.logo);
+    assert.equal(logos.logo, bare.logo);
+    assert.equal(logos.bar, 0);
+    assert.equal(logos.label, 0);
+    assert.deepEqual(logos.padding, bare.padding);
+    assert.deepEqual(logos.centers, bare.centers);
+    // The dock keeps its 3 pt off the edge; the Notch out of it is flush.
+    const across = edge === "top" ? "height" : "width";
+    assert.equal(logos[across], bare[across] + 3);
+  }
+  // Size and spacing still set the logos and the gap between them.
+  const small = dock({ simpleStyle: "logos", simpleSize: 20 });
+  const roomy = dock({
+    simpleStyle: "logos",
+    simpleSize: 20,
+    simpleGapScale: 0.6,
+  });
+  assert.ok(small.logo < dock({ simpleStyle: "logos" }).logo);
+  assert.ok(roomy.gap > small.gap);
+  assert.equal(
+    writesNumbers({ simpleStyle: "logos", showsNumbers: true }),
+    false,
+  );
+  assert.equal(
+    writesNumbers({ simpleStyle: "numbers", showsNumbers: false }),
+    true,
+  );
+  assert.equal(
+    writesNumbers({ simpleStyle: "bars", showsNumbers: true }),
+    true,
+  );
 });

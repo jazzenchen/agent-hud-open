@@ -1,0 +1,144 @@
+{
+  "apart": [
+    {
+      "account": "me@example.com",
+      "accountId": "account:code",
+      "allModels": true,
+      "id": "claude:code-hash:claude-session",
+      "legacyWindowId": "account:code/claude-session",
+      "name": "Current session",
+      "resetAt": null,
+      "shortLabel": "5h",
+      "status": "normal",
+      "usedPercent": 12.0,
+      "vendor": "claude",
+      "windowDurationSeconds": 18000
+    },
+    {
+      "account": "me@example.com",
+      "accountId": "account:code",
+      "allModels": true,
+      "id": "claude:code-hash:claude-weekly",
+      "legacyWindowId": "account:code/claude-weekly",
+      "name": "Weekly limit · All models",
+      "resetAt": null,
+      "shortLabel": "Weekly",
+      "status": "critical",
+      "usedPercent": 95.0,
+      "vendor": "claude",
+      "windowDurationSeconds": 604800
+    },
+    {
+      "account": "desk@example.com",
+      "accountId": "account:desk",
+      "allModels": true,
+      "id": "claude:desk-hash:claude-session",
+      "legacyWindowId": "account:desk/claude-session",
+      "name": "Current session",
+      "resetAt": null,
+      "shortLabel": "5h",
+      "status": "normal",
+      "usedPercent": 18.0,
+      "vendor": "claude",
+      "windowDurationSeconds": 18000
+    },
+    {
+      "account": "desk@example.com",
+      "accountId": "account:desk",
+      "allModels": true,
+      "id": "claude:desk-hash:claude-weekly",
+      "legacyWindowId": "account:desk/claude-weekly",
+      "name": "Weekly limit · All models",
+      "resetAt": null,
+      "shortLabel": "Weekly",
+      "status": "normal",
+      "usedPercent": 40.0,
+      "vendor": "claude",
+      "windowDurationSeconds": 604800
+    }
+  ],
+  "merged": [
+    {
+      "account": "desk@example.com",
+      "accountId": "claude:merged",
+      "allModels": true,
+      "id": "claude:merged:claude-session:18000",
+      "legacyWindowId": "claude:merged/claude-session",
+      "merged": true,
+      "name": "Current session",
+      "parts": [
+        {
+          "account": "desk@example.com",
+          "accountId": "account:desk",
+          "id": "claude:desk-hash:claude-session",
+          "legacyWindowId": "account:desk/claude-session",
+          "readFrom": null,
+          "resetAt": null,
+          "status": "normal",
+          "usedPercent": 18.0,
+          "windowKey": null
+        },
+        {
+          "account": "me@example.com",
+          "accountId": "account:code",
+          "id": "claude:code-hash:claude-session",
+          "legacyWindowId": "account:code/claude-session",
+          "readFrom": null,
+          "resetAt": null,
+          "status": "normal",
+          "usedPercent": 12.0,
+          "windowKey": null
+        }
+      ],
+      "resetAt": null,
+      "shortLabel": "5h",
+      "status": "normal",
+      "tightest": "account:desk",
+      "usedPercent": 18.0,
+      "vendor": "claude",
+      "windowDurationSeconds": 18000,
+      "windowKey": "claude-session"
+    },
+    {
+      "account": "me@example.com",
+      "accountId": "claude:merged",
+      "allModels": true,
+      "id": "claude:merged:claude-weekly:604800",
+      "legacyWindowId": "claude:merged/claude-weekly",
+      "merged": true,
+      "name": "Weekly limit · All models",
+      "parts": [
+        {
+          "account": "me@example.com",
+          "accountId": "account:code",
+          "id": "claude:code-hash:claude-weekly",
+          "legacyWindowId": "account:code/claude-weekly",
+          "readFrom": null,
+          "resetAt": null,
+          "status": "critical",
+          "usedPercent": 95.0,
+          "windowKey": null
+        },
+        {
+          "account": "desk@example.com",
+          "accountId": "account:desk",
+          "id": "claude:desk-hash:claude-weekly",
+          "legacyWindowId": "account:desk/claude-weekly",
+          "readFrom": null,
+          "resetAt": null,
+          "status": "normal",
+          "usedPercent": 40.0,
+          "windowKey": null
+        }
+      ],
+      "resetAt": null,
+      "shortLabel": "Weekly",
+      "status": "critical",
+      "tightest": "account:code",
+      "usedPercent": 95.0,
+      "vendor": "claude",
+      "windowDurationSeconds": 604800,
+      "windowKey": "claude-weekly"
+    }
+  ]
+}

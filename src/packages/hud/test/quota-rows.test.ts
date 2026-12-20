@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Quota } from "@agent-hud/protocol";
+import { quota } from "@agent-hud/protocol/test-fixtures";
 import {
   inRowOrder,
   quotaRowHidden,
@@ -11,15 +12,14 @@ import {
 const account = "account:aaa";
 const other = "account:bbb";
 const row = (window: string, accountId = account): Quota =>
-  ({
+  quota({
     id: `claude:${accountId}:${window}`,
     vendor: "claude",
     name: window,
     usedPercent: 0,
-    status: "normal",
     accountId,
     legacyWindowId: `${accountId}/${window}`,
-  }) as Quota;
+  });
 
 const session = row("claude-session");
 const weekly = row("claude-weekly");
@@ -60,15 +60,14 @@ test("showing a row hidden by its window alone keeps the other account's row hid
 });
 
 const agRow = (window: string, hash: string, accountId: string): Quota =>
-  ({
+  quota({
     id: `antigravity:${hash}:${window}`,
     windowKey: `antigravity:${window}`,
     vendor: "antigravity",
     name: window,
     usedPercent: 0,
-    status: "normal",
     accountId,
-  }) as Quota;
+  });
 
 test("an account-free windowKey keeps row order and hidden rows across accounts", () => {
   const aWeekly = agRow("gemini-weekly", "aaaa", account);

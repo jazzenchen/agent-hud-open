@@ -284,10 +284,9 @@ mod tests {
         );
         assert!(result.is_err());
         assert!(stopped.get() && !opened.get());
-        assert_eq!(
-            open(Path::new("/nonexistent"), "not-a-session", "abc"),
-            Ok(false)
-        );
-        assert_eq!(open(Path::new("/nonexistent"), SESSION, "../x"), Ok(false));
+        let temp = tempfile::tempdir().unwrap();
+        let missing = temp.path().join("missing");
+        assert_eq!(open(&missing, "not-a-session", "abc"), Ok(false));
+        assert_eq!(open(&missing, SESSION, "../x"), Ok(false));
     }
 }

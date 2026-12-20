@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { parseSync, Visitor } from "vite";
 import { cardColumn } from "../src/card-column.ts";
 
 const hud = fileURLToPath(new URL("../src/", import.meta.url));
@@ -26,17 +27,33 @@ test("every grid in the request and alert cards sets its columns", () => {
   const loose: string[] = [];
   for (const name of files) {
     const source = readFileSync(`${hud}${name}`, "utf8");
-    for (const match of source.matchAll(/display:\s*"grid"/g)) {
-      const start = source.lastIndexOf("{", match.index);
-      const end = source.indexOf("}", match.index);
-      const style = source.slice(start, end);
-      // A box that centres one icon holds no line.
-      if (!/gridTemplateColumns|placeItems/.test(style)) {
-        loose.push(
-          `${name}:${source.slice(0, match.index).split("\n").length}`,
-        );
-      }
-    }
+    const { program, errors } = parseSync(name, source);
+    assert.deepEqual(errors, [], name);
+    new Visitor({
+      ObjectExpression(node) {
+        // Check sibling properties only. Another style or a comment cannot give this grid its columns.
+        let grid = false;
+        for (const property of node.properties) {
+          if (property.type !== "Property" || property.computed) continue;
+          const { key, value } = property;
+          const field =
+            key.type === "Identifier"
+              ? key.name
+              : key.type === "Literal"
+                ? key.value
+                : null;
+          if (field === "gridTemplateColumns") return;
+          if (value.type !== "Literal") continue;
+          // The fixed-size box centering a single icon holds no line.
+          if (field === "placeItems" && value.value === "center") return;
+          if (field === "display" && value.value === "grid") grid = true;
+        }
+        if (grid)
+          loose.push(
+            name + ":" + source.slice(0, node.start).split("\n").length,
+          );
+      },
+    }).visit(program);
   }
   assert.deepEqual(loose, []);
 });

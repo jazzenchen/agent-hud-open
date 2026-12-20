@@ -59,7 +59,22 @@ pub struct Launched {
     printed: Arc<Mutex<Vec<u8>>>,
     ended: Arc<Mutex<Option<ProcessOutput>>>,
 }
+/// Observes a launch without keeping its captured output alive after the watcher exits.
+pub(super) struct Running(std::sync::Weak<Mutex<Option<ProcessOutput>>>);
+
+impl Running {
+    pub(super) fn active(&self) -> bool {
+        self.0
+            .upgrade()
+            .is_some_and(|end| end.lock().is_ok_and(|status| status.is_none()))
+    }
+}
+
 impl Launched {
+    pub(super) fn running(&self) -> Running {
+        Running(Arc::downgrade(&self.ended))
+    }
+
     /// Its exit code and what it wrote; none while it still runs.
     pub fn ended(&self) -> Option<ProcessOutput> {
         self.ended.lock().ok().and_then(|ended| ended.clone())

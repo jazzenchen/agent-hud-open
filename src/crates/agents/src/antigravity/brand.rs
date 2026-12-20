@@ -30,7 +30,7 @@ pub static LANGUAGE_SERVER: Switch = Switch {
     id: "antigravity.languageServer",
     name: || tr!("Use Antigravity's local language server"),
     line: || {
-        tr!("Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It reaches the sessions already in the apps. There a message can also go into a turn in progress. It does not reach the sessions Agent HUD starts through agy.")
+        tr!("Google's support says other apps should not call it, and breaking its terms can cost your Antigravity access. It works with existing sessions in Antigravity Desktop and IDE, including messages during a turn. It cannot access CLI sessions, including those Agent HUD starts with agy.")
     },
     source: Some(ANSWER),
 };

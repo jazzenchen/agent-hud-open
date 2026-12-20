@@ -21,6 +21,7 @@ impl Presentation {
                     .unwrap_or_else(|| s.saved.shared_layout.clone())
             };
             panel_keys::panel_patch(&mut layout, patch);
+            layout = rules::normalize_layout(&layout).unwrap_or(json!({}));
             if id == "all" {
                 s.saved.shared_layout = layout;
             } else {

@@ -153,6 +153,7 @@ pub(super) fn run(app: &tauri::AppHandle) {
                 .unwrap_or("system");
             let agents =
                 vendors::configured(snapshot, screen.mode_name(), screen.layout(), now_ms, false);
+            let hud_visible = crate::presentation::effective_hud_visible(&view, Some(snapshot));
             let state = tray::project(
                 snapshot,
                 &agents,
@@ -163,6 +164,7 @@ pub(super) fn run(app: &tauri::AppHandle) {
                 notice.as_ref().map(|notice| notice.version.as_str()),
                 now_ms,
             )
+            .with_hud_visible(hud_visible)
             .with_web(current_web(app));
             if let Err(error) = tray::apply(app, state) {
                 eprintln!("Agent HUD menu bar: {error}");

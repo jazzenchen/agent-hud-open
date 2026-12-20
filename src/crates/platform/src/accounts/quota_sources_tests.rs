@@ -191,3 +191,47 @@ fn what_each_way_came_to_outlives_a_restart_and_a_failure() {
     assert_eq!(entry.reading.tried[0]["id"], "desktop");
     assert_eq!(entry.reading.tried[1]["state"], "read");
 }
+
+#[test]
+fn a_failed_smart_refresh_updates_diagnostics_but_keeps_the_previous_windows() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = service(&directory);
+    let provider = facts("antigravity");
+    let now = chrono::Utc::now();
+    let mut previous = AccountReading::empty(provider.id);
+    previous.account = Some(json!({"id":"desktop","label":"me@example.com"}));
+    previous.quotas = vec![
+        json!({"id":"desktop:gemini-5h","accountId":"desktop","usedPercent":18,"status":"normal"}),
+    ];
+    previous.tried = vec![json!({"id":"languageServer","state":"read","windows":1})];
+    let mut missed = AccountReading::empty(provider.id);
+    let error = Unread::transient("No service");
+    agents::account::ways::unread(&mut missed, provider.way("languageServer").unwrap(), &error);
+    missed.failure = Some(error);
+    {
+        let mut state = service.shared.state.lock().unwrap();
+        state.enabled.insert(provider.id.into());
+        state
+            .entries
+            .insert(provider.id, entry(previous, Some(&now.to_rfc3339()), false));
+        settle(
+            &mut state.entries,
+            provider,
+            Ok(missed),
+            (Instant::now(), now.timestamp_millis()),
+            0,
+        );
+    }
+    let projection = service.projection();
+    assert_eq!(projection.quotas[0]["usedPercent"], 18);
+    let status = &projection.providers[provider.id];
+    assert_eq!(status["checkedAt"], now.to_rfc3339());
+    let server = status["quotaSources"]["ways"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|way| way["id"] == "languageServer")
+        .unwrap();
+    assert_eq!(server["state"], "unread");
+    assert_eq!(server["reason"], "No service");
+}

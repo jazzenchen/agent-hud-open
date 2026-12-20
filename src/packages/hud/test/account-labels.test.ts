@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { Snapshot } from "@agent-hud/protocol";
-import { addCatalog } from "@agent-hud/ui/format";
+import "./catalogs.ts";
+import { quota } from "@agent-hud/protocol/test-fixtures";
 import {
   accountReadLabel,
   latestReading,
@@ -13,14 +11,6 @@ import {
   nextExpiryLabel,
   webSignInOffer,
 } from "../src/panel/account-labels.ts";
-
-// The Chinese below is zh-Hans.json's.
-const locales = join(import.meta.dirname, "../../protocol/locales");
-for (const language of ["en", "zh-Hans"] as const)
-  addCatalog(
-    language,
-    JSON.parse(readFileSync(join(locales, `${language}.json`), "utf8")),
-  );
 
 const now = Date.parse("2026-10-21T12:00:00Z");
 const account = {
@@ -178,10 +168,10 @@ test("the panel footer says when the newest reading was taken", () => {
   const at = Date.parse("2026-11-23T10:00:00Z");
   const snapshot = {
     accounts: [
-      { checkedAt: "2026-11-23T09:50:00Z" },
-      { checkedAt: null },
-    ] as Snapshot["accounts"],
-    quotas: [{ observedAt: "2026-11-23T10:00:00Z" }] as Snapshot["quotas"],
+      { ...account, checkedAt: "2026-11-23T09:50:00Z" },
+      { ...account, id: "codex:b", checkedAt: null },
+    ],
+    quotas: [quota({ observedAt: "2026-11-23T10:00:00Z" })],
   };
   assert.equal(latestReading(snapshot), at);
   assert.equal(latestReading({ accounts: [], quotas: [] }), null);

@@ -286,39 +286,47 @@ mod tests {
         }
     }
 
+    fn folder(name: &str) -> PathBuf {
+        std::env::temp_dir().join(name)
+    }
+
     fn resolve(location: &Location, env: &[(&str, &str)], present: &[&str]) -> Vec<PathBuf> {
         let env: HashMap<String, String> = env
             .iter()
             .map(|(k, v)| ((*k).into(), (*v).into()))
             .collect();
         let disk = Disk {
-            present: present.iter().map(PathBuf::from).collect(),
+            present: present.iter().map(|name| folder(name)).collect(),
         };
-        location.resolve(Path::new("/h"), &|key| env.get(key).cloned(), &disk)
+        location.resolve(&folder("h"), &|key| env.get(key).cloned(), &disk)
     }
 
     #[test]
     fn the_first_set_variable_names_the_folder() {
         let qwen = Location::home(&["QWEN_RUNTIME_DIR", "QWEN_HOME"], &[".qwen"], "projects");
+        assert_eq!(resolve(&qwen, &[], &[]), [folder("h/.qwen/projects")]);
         assert_eq!(
-            resolve(&qwen, &[], &[]),
-            [PathBuf::from("/h/.qwen/projects")]
-        );
-        assert_eq!(
-            resolve(&qwen, &[("QWEN_HOME", " /q ")], &[]),
-            [PathBuf::from("/q/projects")]
+            resolve(
+                &qwen,
+                &[("QWEN_HOME", &format!(" {} ", folder("q").display()))],
+                &[]
+            ),
+            [folder("q/projects")]
         );
         assert_eq!(
             resolve(
                 &qwen,
-                &[("QWEN_RUNTIME_DIR", "/r"), ("QWEN_HOME", "/q")],
+                &[
+                    ("QWEN_RUNTIME_DIR", &folder("r").to_string_lossy()),
+                    ("QWEN_HOME", &folder("q").to_string_lossy())
+                ],
                 &[]
             ),
-            [PathBuf::from("/r/projects")]
+            [folder("r/projects")]
         );
         assert_eq!(
             resolve(&qwen, &[("QWEN_RUNTIME_DIR", " ")], &[]),
-            [PathBuf::from("/h/.qwen/projects")]
+            [folder("h/.qwen/projects")]
         );
     }
 
@@ -362,14 +370,21 @@ mod tests {
         assert_eq!(
             resolve(
                 &codebuddy,
-                &[("CODEBUDDY_CONFIG_DIR", "/h/.workbuddy")],
+                &[(
+                    "CODEBUDDY_CONFIG_DIR",
+                    &folder("h/.workbuddy").to_string_lossy()
+                )],
                 &[]
             ),
-            [PathBuf::from("/h/.codebuddy/projects")]
+            [folder("h/.codebuddy/projects")]
         );
         assert_eq!(
-            resolve(&codebuddy, &[("CODEBUDDY_CONFIG_DIR", "/c")], &[]),
-            [PathBuf::from("/c/projects")]
+            resolve(
+                &codebuddy,
+                &[("CODEBUDDY_CONFIG_DIR", &folder("c").to_string_lossy())],
+                &[]
+            ),
+            [folder("c/projects")]
         );
     }
 
@@ -378,8 +393,12 @@ mod tests {
         let claude = Location::named_by(&["CLAUDE_CONFIG_DIR"], "projects");
         assert!(resolve(&claude, &[], &[]).is_empty());
         assert_eq!(
-            resolve(&claude, &[("CLAUDE_CONFIG_DIR", "/c")], &[]),
-            [PathBuf::from("/c/projects")]
+            resolve(
+                &claude,
+                &[("CLAUDE_CONFIG_DIR", &folder("c").to_string_lossy())],
+                &[]
+            ),
+            [folder("c/projects")]
         );
     }
 
@@ -393,33 +412,30 @@ mod tests {
                 "agents",
             )
         };
-        assert_eq!(
-            resolve(&claw, &[], &[]),
-            [PathBuf::from("/h/.clawdbot/agents")]
-        );
+        assert_eq!(resolve(&claw, &[], &[]), [folder("h/.clawdbot/agents")]);
         assert_eq!(
             resolve(
                 &claw,
                 &[],
                 &[
-                    "/h/.openclaw",
-                    "/h/.openclaw-work",
-                    "/h/.openclaw-",
-                    "/h/.openclaw-a b"
+                    "h/.openclaw",
+                    "h/.openclaw-work",
+                    "h/.openclaw-",
+                    "h/.openclaw-a b"
                 ]
             ),
             [
-                PathBuf::from("/h/.openclaw/agents"),
-                PathBuf::from("/h/.openclaw-work/agents")
+                folder("h/.openclaw/agents"),
+                folder("h/.openclaw-work/agents")
             ]
         );
         assert_eq!(
             resolve(
                 &claw,
-                &[("OPENCLAW_STATE_DIR", "/s")],
-                &["/h/.openclaw-work"]
+                &[("OPENCLAW_STATE_DIR", &folder("s").to_string_lossy())],
+                &["h/.openclaw-work"]
             ),
-            [PathBuf::from("/s/agents")]
+            [folder("s/agents")]
         );
     }
 

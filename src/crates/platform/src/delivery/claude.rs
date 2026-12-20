@@ -9,6 +9,7 @@ use crate::claude_plugin::{self as plugin, PromptState, Refusal};
 use std::{collections::HashSet, path::PathBuf, time::SystemTime};
 
 mod archive;
+mod folder;
 mod session;
 mod steer;
 pub(in crate::delivery) use session::SessionDriver;

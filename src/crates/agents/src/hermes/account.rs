@@ -339,17 +339,7 @@ mod tests {
             asked.as_slice(),
             [(ACCOUNT.to_owned(), Some(format!("Bearer {key}")))]
         );
-        assert!(
-            host.sent
-                .borrow()
-                .iter()
-                .all(|(secrets, body)| body.is_none()
-                    && secrets
-                        .iter()
-                        .all(|(_, value)| !value.contains("never-sent"))),
-            "the refresh token never leaves the file"
-        );
-        assert!(host.own.borrow().is_empty(), "nothing is written");
+        host.assert_read_only_access("never-sent");
     }
 
     #[test]

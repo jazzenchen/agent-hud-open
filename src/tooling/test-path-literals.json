@@ -1,24 +1,14 @@
 {
   "unix-path": {
-    "src/crates/agents/src/antigravity/cli.rs": 3,
     "src/crates/agents/src/claude/account_tests.rs": 1,
     "src/crates/agents/src/codex/account_tests.rs": 3,
     "src/crates/agents/src/coding_plans/tests.rs": 1,
     "src/crates/agents/src/copilot/account_tests.rs": 4,
-    "src/crates/agents/src/hooks/turn_log.rs": 3,
-    "src/crates/agents/src/location.rs": 17,
     "src/crates/agents/src/process.rs": 3,
     "src/crates/agents/tests/golden.rs": 1,
-    "src/crates/core/src/data_version.rs": 12,
-    "src/crates/core/src/log_files/tests.rs": 9,
     "src/crates/host/src/instance.rs": 1,
-    "src/crates/platform/src/deepseek_plugin/tests.rs": 5,
-    "src/crates/platform/src/file_changes.rs": 4,
-    "src/crates/platform/src/hooks/install/tests.rs": 8,
     "src/crates/platform/src/hud_tools/tests.rs": 1,
-    "src/crates/platform/src/instance/mod.rs": 2,
-    "src/crates/platform/src/navigation/claude_job.rs": 2,
-    "src/crates/platform/src/os/mod.rs": 1
+    "src/crates/platform/src/instance/mod.rs": 2
   },
   "plain-dir": {
     "src/crates/platform/src/claude_plugin/tests.rs": 6,
@@ -29,7 +19,6 @@
     "src/crates/platform/src/accounts/homes.rs": 1,
     "src/crates/platform/src/accounts/tests.rs": 15,
     "src/crates/platform/src/claude_plugin/tests.rs": 6,
-    "src/crates/platform/src/deepseek_plugin/tests.rs": 3,
     "src/crates/platform/src/file_changes.rs": 1,
     "src/crates/platform/src/hooks/inbox/tests.rs": 2,
     "src/crates/platform/src/hooks/statusline.rs": 6,

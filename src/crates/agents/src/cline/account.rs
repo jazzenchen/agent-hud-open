@@ -269,17 +269,7 @@ mod tests {
             asked[..],
             [(USAGE_LIMITS.into(), Some(format!("Bearer workos:{access}")))]
         );
-        assert!(
-            host.sent
-                .borrow()
-                .iter()
-                .all(|(secrets, body)| body.is_none()
-                    && secrets
-                        .iter()
-                        .all(|(_, value)| !value.contains("never-sent"))),
-            "the refresh token never leaves the file"
-        );
-        assert!(host.own.borrow().is_empty(), "nothing is written");
+        host.assert_read_only_access("never-sent");
     }
 
     #[test]

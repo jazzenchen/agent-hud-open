@@ -11,7 +11,10 @@ import {
 import { useHUD } from "./lib/use-hud";
 import { useWindowActivity } from "./lib/use-window-activity";
 import { useBotDirections } from "./lib/use-bot-directions";
-import type { HUDScreenContext } from "./lib/hud-config-store";
+import {
+  effectiveHudVisible,
+  type HUDScreenContext,
+} from "./lib/hud-config-store";
 import { useHUDConfig } from "./lib/use-hud-config";
 import { useHUDGeometry } from "./lib/use-hud-geometry";
 import { useSelectedScreen } from "./lib/use-selected-screen";
@@ -155,7 +158,10 @@ function AppContent({
       24,
   };
   const glowHidden = presentation?.glowHidden ?? false;
-  const hudVisible = snapshot?.settings.hudVisible !== false;
+  const hudVisible = effectiveHudVisible(
+    presentation?.sessionHudVisible,
+    snapshot?.settings.hudVisible,
+  );
   const { theme, ink } = useWindowTheme(snapshot, store, surface, statistics);
   // SettingsWindow still takes Chinese or not.
   const sourceMenu = <SourceMenu hudVisible={hudVisible} act={act} />;
@@ -263,6 +269,7 @@ function AppContent({
         <PanelServicesProvider value={panelServices}>
           <NativeHUDSurface
             glowHidden={glowHidden}
+            hudVisible={hudVisible}
             botDirections={botDirections}
             screenId={selectedId}
             snapshot={snapshot}
@@ -314,9 +321,12 @@ function AppContent({
     Object.keys(store.screens[selectedId] ?? {}).some(
       (key) => !physicalHudKeys.has(key),
     );
+  const ownPanelSurface =
+    selectedId === "all"
+      ? store.sharedPanelSurface
+      : store.panelSurfaces?.[selectedId];
   const hasPanelSurfaceOverrides =
-    selectedId !== "all" &&
-    Object.keys(store.panelSurfaces?.[selectedId] ?? {}).length > 0;
+    selectedId !== "all" && Object.keys(ownPanelSurface ?? {}).length > 0;
   return provide(
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
@@ -328,6 +338,7 @@ function AppContent({
         theme={theme}
         demo={demo}
         sourceMenu={sourceMenu}
+        hudVisible={hudVisible}
         error={error}
         loading={loading}
         refresh={refresh}
@@ -342,6 +353,7 @@ function AppContent({
         onLayout={(layout) => setLayout(layout)}
         hasHudOverrides={hasHudOverrides}
         hasPanelSurfaceOverrides={hasPanelSurfaceOverrides}
+        ownPanelSurface={ownPanelSurface}
         preferences={store.sources ?? {}}
         onPreferences={setSource}
       />

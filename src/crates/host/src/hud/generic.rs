@@ -1,8 +1,8 @@
 //! HUD host pieces built only on Tauri's cross-platform window API. Hosts
 //! without a native adapter for a piece re-export it from here; a native
 //! adapter replaces the re-export with its own function of the same signature.
-use super::{monitor_bounds, LogicalRect, Point, Rect, ScreenMeasurement, Shared};
-use tauri::{Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use super::{monitor_bounds, LogicalRect, Point, ScreenMeasurement, Shared};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// Not a nonactivating panel: an ordinary Tauri window, never focused by
 /// configuration.
@@ -12,33 +12,6 @@ pub(super) fn panel_builder<'a>(
     url: WebviewUrl,
 ) -> WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
     WebviewWindowBuilder::new(app, label, url)
-}
-
-/// Sizes, positions and shows the window at `frame` (physical pixels); show()
-/// keeps focusable/focused disabled and never calls set_focus(). Returns the
-/// frame the system gave it in the monitor's points.
-pub(super) fn place(
-    window: &tauri::WebviewWindow,
-    frame: Rect,
-    _canvas: Rect,
-    scale: f64,
-    _mode: super::types::Mode,
-) -> Result<LogicalRect, String> {
-    window
-        .set_size(PhysicalSize::new(frame.width, frame.height))
-        .map_err(|error| error.to_string())?;
-    window
-        .set_position(PhysicalPosition::new(frame.x, frame.y))
-        .map_err(|error| error.to_string())?;
-    window.show().map_err(|error| error.to_string())?;
-    let position = window.outer_position().map_err(|error| error.to_string())?;
-    let size = window.outer_size().map_err(|error| error.to_string())?;
-    Ok(LogicalRect {
-        x: f64::from(position.x) / scale,
-        y: f64::from(position.y) / scale,
-        width: f64::from(size.width) / scale,
-        height: f64::from(size.height) / scale,
-    })
 }
 
 /// Ignoring the cursor passes the whole window through; the regions are only

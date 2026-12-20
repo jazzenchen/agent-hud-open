@@ -1,6 +1,7 @@
 //! The person's own message takes a session over from the program that has
 //! it, between that program's turns (`delivery::seize`).
 use super::super::seize::WAITS;
+use super::super::undelivered::TAKE_OVER_FAILED;
 use super::take_tests::{drivers, registry, JOB, SESSION};
 use super::*;
 use crate::delivery::fixtures::StartFixture;
@@ -50,14 +51,22 @@ struct Held {
 
 impl Held {
     fn new() -> Self {
+        Self::printing(&format!(
+            "backgrounded · {JOB} (idle — send a prompt to start)\n"
+        ))
+    }
+    /// Where Claude Code prints `printed` for the takeover's command.
+    fn printing(printed: &str) -> Self {
         let fixture = StartFixture::new();
-        let printed = format!("backgrounded · {JOB} (idle — send a prompt to start)\n");
-        let (drivers, claude, registry) = drivers(&fixture, &printed);
+        let (drivers, claude, registry) = drivers(&fixture, printed);
         let drivers = Arc::new(drivers);
         let config = fixture.home().join(".claude");
         let plugin = json!({"plugins": {crate::claude_plugin::PLUGIN_ID: [{"scope": "user"}]}});
         atomic_json(&config.join("plugins/installed_plugins.json"), &plugin).unwrap();
-        let began = json!({"type": "user", "sessionId": SESSION, "cwd": fixture.home()});
+        // A repository of its own, which Claude Code trusts.
+        let project = fixture.home().join("project");
+        fs::create_dir_all(project.join(".git")).unwrap(); // plain directory
+        let began = json!({"type": "user", "sessionId": SESSION, "cwd": project});
         let log = config.join(format!("projects/home/{SESSION}.jsonl"));
         fs::create_dir_all(log.parent().unwrap()).unwrap(); // plain directory
         fs::write(log, began.to_string()).unwrap();
@@ -80,13 +89,24 @@ impl Held {
         let clients = LocalClients::new(paths, vec![target]).unwrap();
         let clients = Arc::new(clients.recording_deliveries(Some(data)));
         clients.take_over_with(&drivers);
-        Self {
+        let held = Self {
             fixture,
             clients,
             _drivers: drivers,
             registry,
             commands: Box::new(move || claude.commands()),
-        }
+        };
+        held.trusts(true);
+        held
+    }
+    /// What Claude Code's global configuration says of the session's folder.
+    fn trusts(&self, trusted: bool) {
+        let project = self.fixture.home().join("project");
+        let mut projects = serde_json::Map::new();
+        let said = json!({"hasTrustDialogAccepted": trusted});
+        projects.insert(project.to_string_lossy().into(), said);
+        let global = json!({"projects": projects});
+        atomic_json(&self.fixture.home().join(".claude.json"), &global).unwrap();
     }
     fn send(&self, id: &str, by: By) -> Result<Receipt> {
         let request = json!({"provider": "claude", "sessionId": SESSION, "requestId": id, "text": "go on", "form": "own"});
@@ -183,6 +203,36 @@ fn an_agents_message_a_steer_and_a_switch_that_is_off_take_nothing() {
     atomic_json(&settings, &json!({"settings": on})).unwrap();
     held.send("on", By::Here).unwrap();
     assert!(!app.runs());
+}
+
+#[test]
+fn a_program_is_left_alone_where_claude_code_would_not_start_the_job() {
+    let held = Held::new();
+    let app = App::start();
+    app.is(&held.registry, "idle");
+    held.trusts(false);
+    // It goes into the program that has the session, as with no takeover.
+    held.send("untrusted", By::Here).unwrap();
+    assert!(app.runs() && held.left("untrusted"));
+    assert!((held.commands)().is_empty());
+}
+
+#[test]
+fn a_session_that_could_not_be_taken_over_says_why() {
+    let refused =
+        "Workspace not trusted. Run `claude` in /p once and accept the trust prompt, then retry.\n";
+    let held = Held::printing(refused);
+    // Nothing has it open, so nothing else takes the message.
+    let channel = held.fixture.root.join("claude-channel/sessions");
+    fs::remove_file(channel.join(format!("{SESSION}.json"))).unwrap();
+    let failed = held.send("refused", By::Here).unwrap_err();
+    assert_eq!(failed.code(), TAKE_OVER_FAILED, "{failed}");
+    // Claude Code's own words stay in it, for the log.
+    assert!(
+        failed.to_string().contains("Workspace not trusted"),
+        "{failed}"
+    );
+    assert_eq!((held.commands)(), resumed());
 }
 
 #[test]

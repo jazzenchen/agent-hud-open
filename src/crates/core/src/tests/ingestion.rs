@@ -928,3 +928,51 @@ fn a_log_gone_before_its_first_read_does_not_wait_forever() {
     assert!(!backend.reads.listing.files.contains_key(&path));
     assert_eq!(backend.waiting_reads(), 0, "nothing is left to read");
 }
+
+#[test]
+fn antigravity_reindexes_an_unchanged_transcript_with_an_unknown_model_once() {
+    let home = tempfile::tempdir().unwrap();
+    let brain = home.path().join(".gemini/antigravity/brain");
+    let dir = brain.join("3e144c9b-bb25-4894-af49-508ecf3540c3/.system_generated/logs");
+    std::fs::create_dir_all(&dir).unwrap();
+    let row = json!({
+        "step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE",
+        "created_at": Utc::now().to_rfc3339(), "model": "gemini-4-hydrogen-medium",
+        "input_tokens": 1000, "output_tokens": 120
+    });
+    std::fs::write(dir.join("transcript.jsonl"), format!("{row}\n")).unwrap();
+    let scan = || {
+        let mut core = fixture(home.path());
+        core.provider_roots = vec![(brain.clone(), "antigravity")];
+        let snapshot = core.request("snapshot", json!({})).unwrap();
+        assert_eq!(snapshot["totals"]["total"], 1120);
+        let head = core.logs.values().next().unwrap();
+        assert!(head.list_cost_priced());
+        assert_eq!(head.costs.unwrap().complete_usd(), Some(2_400_000_000));
+        head.model.clone()
+    };
+    scan();
+    // A price update alone must also refresh an already-priced, unchanged log.
+    let db = rusqlite::Connection::open(home.path().join("app/ingestion.sqlite")).unwrap();
+    db.execute(
+        "UPDATE ingestion_logs SET head=json_set(head,
+         '$.priced_on','2026-10-26','$.costs.priced[0].pico',1)",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    scan();
+    // Simulate the cached session from before the planner's model was read.
+    let db = rusqlite::Connection::open(home.path().join("app/ingestion.sqlite")).unwrap();
+    crate::data_version::record(&db, "0.7.12-dev.1").unwrap();
+    db.execute(
+        "UPDATE ingestion_logs SET
+         head=json_set(head,'$.parser_version',10,'$.model','Unknown'),
+         payload=json_set(payload,'$.parser_version',10,'$.model','Unknown')",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    assert_eq!(scan(), "gemini-4-hydrogen-medium");
+    assert_eq!(scan(), "gemini-4-hydrogen-medium");
+}

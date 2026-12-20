@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PanelLayout, Quota, Snapshot } from "@agent-hud/protocol";
+import type { PanelLayout, Quota } from "@agent-hud/protocol";
+import { snapshotWith } from "@agent-hud/protocol/test-fixtures";
 import {
   configuredVendors,
   defaultHUDConfig,
@@ -19,21 +20,20 @@ const hoursFromNow = (hours: number) =>
 const row = (
   window: string,
   usedPercent: number,
-  status: string,
+  status: Quota["status"],
   windowDurationSeconds?: number | null,
   resetAt = hoursFromNow(5),
-) =>
-  ({
-    id: `acct:${window}`,
-    vendor: "claude",
-    name: window,
-    usedPercent,
-    resetAt,
-    status,
-    account: "a@example.com",
-    accountId: "acct",
-    windowDurationSeconds,
-  }) as Quota;
+): Quota => ({
+  id: `acct:${window}`,
+  vendor: "claude",
+  name: window,
+  usedPercent,
+  resetAt,
+  status,
+  account: "a@example.com",
+  accountId: "acct",
+  windowDurationSeconds,
+});
 const quotas = [
   row("claude-5h", 80, "normal", 18_000),
   row("claude-7d", 90, "normal", 604_800),
@@ -121,23 +121,20 @@ test("the panel's hidden rows stay out of the shortest pick", () => {
 });
 
 test("configuredVendors picks the shortest window per display, balance alone unchanged", () => {
-  const snapshot = {
-    language: "en",
-    settings: { language: "en", quotaDisplay: "consumed" },
+  const snapshot = snapshotWith({
     quotas,
     billing: [
       {
         id: "ds:CNY",
+        label: "Balance",
+        notice: null,
         vendor: "deepseek",
         amount: 8.85,
         currency: "CNY",
         level: "normal",
       },
     ],
-    sessions: [],
-    approvals: [],
-    providers: [],
-  } as unknown as Snapshot;
+  });
   const marks = (shortestFirst: boolean) =>
     configuredVendors(snapshot, {
       ...defaultHUDConfig,
@@ -173,15 +170,14 @@ test("the switch counts only where Settings offers it: a Simple dock with number
     on({ mode: "simple", simpleStyle: "numbers", showsNumbers: false }),
     true,
   );
-  const snapshot = {
-    language: "en",
-    settings: { language: "en", quotaDisplay: "consumed" },
+  // Logos alone write no number, whatever Show numbers says.
+  assert.equal(
+    on({ mode: "simple", simpleStyle: "logos", showsNumbers: true }),
+    false,
+  );
+  const snapshot = snapshotWith({
     quotas,
-    billing: [],
-    sessions: [],
-    approvals: [],
-    providers: [],
-  } as unknown as Snapshot;
+  });
   const number = (config: Partial<HUDConfig>) =>
     meterLabel(
       configuredVendors(snapshot, {
@@ -194,6 +190,10 @@ test("the switch counts only where Settings offers it: a Simple dock with number
   assert.equal(number({ mode: "notch" }), "90%");
   assert.equal(
     number({ mode: "simple", simpleStyle: "bars", showsNumbers: false }),
+    "90%",
+  );
+  assert.equal(
+    number({ mode: "simple", simpleStyle: "logos", showsNumbers: true }),
     "90%",
   );
 });

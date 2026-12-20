@@ -21,6 +21,7 @@ import {
   meterLabel,
   simpleNumberColor,
   statusColor,
+  writesNumbers,
   type HUDConfig,
 } from "@agent-hud/hud/model";
 import { islandPath, stripMetrics } from "@agent-hud/hud/geometry";
@@ -248,23 +249,21 @@ export function SmallHUDPreview({
                         reduceMotion={!sample.animations}
                       />
                     )}
-                    {simple &&
-                      (sample.showsNumbers ||
-                        sample.simpleStyle === "numbers") && (
-                        <span
-                          style={{
-                            fontSize: metrics.font,
-                            color: simpleNumberColor(
-                              sample,
-                              light,
-                              statusColor(vendor.level),
-                            ),
-                            fontVariantNumeric: "tabular-nums",
-                          }}
-                        >
-                          {meterLabel(vendor, snapshot.settings.quotaDisplay)}
-                        </span>
-                      )}
+                    {simple && writesNumbers(sample) && (
+                      <span
+                        style={{
+                          fontSize: metrics.font,
+                          color: simpleNumberColor(
+                            sample,
+                            light,
+                            statusColor(vendor.level),
+                          ),
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        {meterLabel(vendor, snapshot.settings.quotaDisplay)}
+                      </span>
+                    )}
                   </div>
                 ))}
             </div>

@@ -18,16 +18,17 @@
 //!
 //! Tried on 2026-12-12 (2.1.346): Claude Code finds a conversation by its id
 //! from any folder it trusts, and goes on in the same conversation file; so
-//! a session whose own folder is gone (a worktree removed since) is opened in
-//! the folder its conversation was started in (`job_folder`).
+//! the job starts in the folder the session belongs to, while that is there
+//! (`folder::job_folder`). Where Claude Code would not start it, the process
+//! the person has the session in is never ended for it (`may_seize`).
 use super::super::driver::{
     record, Along, Came, Hold, Holder, Ours, Seize, SessionRef, WayIn, HELD,
 };
 use super::super::process::ProcessRunner;
 use super::super::starts::{plan, read_json, started_jobs, StartConfig, CLAUDE_CLI_NEEDED};
+use super::folder::{job_folder, trusted};
 use super::*;
 use agent_hud_agents::claude::processes::background;
-use serde_json::Value;
 use std::{fs, path::Path, time::Instant};
 
 /// How long a job just started may take to be in the registry.
@@ -181,7 +182,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         self.ask_app(sessions, false)
     }
     /// Not without what a background job needs to take the message: Claude
-    /// Code's command line, and Agent HUD's plugin on in it.
+    /// Code's command line, and Agent HUD's plugin on in it. A process is
+    /// ended only where Claude Code starts the job in the session's folder:
+    /// else the message goes into that process, as it does with no takeover.
     fn may_seize(&self, session: &str) -> Seize {
         use crate::claude_plugin::{enabled, installed};
         let config = &self.config.claude_config;
@@ -196,7 +199,10 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
             && processes
                 .iter()
                 .all(|process| !process.background && process.alone());
-        if !(processes.is_empty() || ends) || !ready() {
+        let starts =
+            || job_folder(config, session, None).is_ok_and(|folder| trusted(&self.config, &folder));
+        let free = processes.is_empty();
+        if !(free || ends) || !ready() || !(free || starts()) {
             Seize::No
         } else if processes.iter().all(|process| process.idle) {
             Seize::Now
@@ -224,15 +230,10 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     fn runs_there(&self) -> bool {
         true
     }
-    /// A job of Claude Code's starts in the session's own folder while it is
-    /// still there (`job_folder`).
+    /// A job of Claude Code's starts in the folder the session belongs to
+    /// while it is still there (`job_folder`).
     fn take(&self, session: &SessionRef) -> Result<Hold> {
-        let folder = session
-            .folder
-            .clone()
-            .or_else(|| worked_in(&self.config.claude_config, &session.id))
-            .unwrap_or_default();
-        let hold = self.take_in(&session.id, &folder)?;
+        let hold = self.take_in(&session.id, session.folder.as_deref())?;
         // Without it the job would only outlive an archive.
         let _ = record::write(&self.receipts, Provider::Claude, &session.id);
         Ok(hold)
@@ -284,66 +285,11 @@ fn printed_job(printed: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Session `session`'s conversation file. Claude Code keeps it under
-/// `projects` in a folder named after the session's with the separators
-/// lost, so the name alone does not give the folder back.
-fn conversation(claude_config: &Path, session: &str) -> Option<PathBuf> {
-    fs::read_dir(claude_config.join("projects"))
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path().join(format!("{session}.jsonl")))
-        .find(|file| file.is_file())
-}
-
-/// The folder the session works in now: the last one the end of its
-/// conversation file names.
-fn worked_in(claude_config: &Path, session: &str) -> Option<PathBuf> {
-    let end = super::super::files::end_of(&conversation(claude_config, session)?, 1024 * 1024)?;
-    end.lines().rev().find_map(|line| {
-        let line = serde_json::from_str::<Value>(line).ok()?;
-        line["cwd"].as_str().map(PathBuf::from)
-    })
-}
-
-/// The folder session `session`'s conversation was started in: the first one
-/// its conversation file names.
-fn started_in(claude_config: &Path, session: &str) -> Option<PathBuf> {
-    use std::io::BufRead;
-    let file = conversation(claude_config, session)?;
-    // Its first lines say how it was opened; a folder follows within a few.
-    std::io::BufReader::new(fs::File::open(file).ok()?)
-        .lines()
-        .take(64)
-        .map_while(|line| line.ok())
-        .find_map(|line| {
-            let line = serde_json::from_str::<Value>(&line).ok()?;
-            line["cwd"].as_str().map(PathBuf::from)
-        })
-}
-
-/// The folder a takeover's job starts in: the session's own (`folder`) while
-/// it is there, else the one its conversation was started in. No process
-/// starts in a folder that is gone, and a session outlives the worktree it
-/// worked in.
-fn job_folder(claude_config: &Path, session: &str, folder: &Path) -> Result<PathBuf> {
-    if folder.is_dir() {
-        return Ok(folder.to_path_buf());
-    }
-    started_in(claude_config, session)
-        .filter(|began| began.is_dir())
-        .ok_or_else(|| {
-            Failure::Unavailable(format!(
-                "The session's folder is gone: {}",
-                folder.display()
-            ))
-        })
-}
-
 impl SessionDriver {
     /// Opens `session` as a background job; answers where it stands then.
-    fn take_in(&self, session: &str, folder: &Path) -> Result<Hold> {
+    fn take_in(&self, session: &str, named: Option<&Path>) -> Result<Hold> {
         let executable = self.executable()?;
-        let folder = job_folder(&self.config.claude_config, session, folder)?;
+        let folder = job_folder(&self.config.claude_config, session, named)?;
         let run = |arguments: Vec<String>, directory: Option<&Path>| {
             self.runner
                 .run(&plan(&self.config, &executable, arguments, directory, 30))

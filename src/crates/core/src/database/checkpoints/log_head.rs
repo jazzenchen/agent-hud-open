@@ -80,10 +80,10 @@ pub(crate) struct LogHead {
     /// (`metering::list_cost`); None when unknown or not yet priced.
     #[serde(default)]
     pub costs: Option<metering::ListCost>,
-    /// Whether `costs` was worked out since the log's calls last changed;
-    /// heads from before it existed are priced a few at a time.
+    /// Catalog snapshot used for this estimate. Cleared when usage or
+    /// pricing settings change. Older heads have no snapshot.
     #[serde(default)]
-    pub list_cost_priced: bool,
+    pub priced_on: Option<String>,
     /// How heads kept their cost before `costs` did, in pico US dollars, with
     /// yuan among the unpriced: read once (`take_old_costs`).
     #[serde(default, rename = "list_cost", skip_serializing)]
@@ -138,7 +138,7 @@ impl LogHead {
             meter_target_at: log.meter_target_at,
             buckets: log.buckets.clone(),
             costs: None,
-            list_cost_priced: false,
+            priced_on: None,
             old_list_cost: None,
             old_priced_cost: None,
             old_unpriced_tokens: None,
@@ -175,19 +175,18 @@ impl LogHead {
     }
 
     /// Shows what an earlier version worked out until the log is priced
-    /// again, which only one with unpriced calls needs: some may be in yuan.
+    /// again against the current snapshot.
     fn take_old_costs(&mut self) {
         let unpriced_tokens = self.old_unpriced_tokens.take();
         let whole = self.old_list_cost.take();
         let part = self.old_priced_cost.take();
-        if self.costs.is_some() || !self.list_cost_priced {
+        if self.costs.is_some() {
             return;
         }
         let priced = match unpriced_tokens {
             Some(_) => part,
             None => whole,
         };
-        self.list_cost_priced = unpriced_tokens == Some(0);
         let unpriced_tokens = unpriced_tokens.unwrap_or(0);
         if priced.is_none() && unpriced_tokens == 0 {
             return;
@@ -237,10 +236,14 @@ impl LogHead {
         self.live.last_message_at.or_else(|| self.activity_at(None))
     }
 
+    pub(crate) fn list_cost_priced(&self) -> bool {
+        self.priced_on.as_deref() == Some(crate::pricing::checked_on())
+    }
+
     /// Records the log's list cost (`metering::list_cost`).
     pub(crate) fn set_list_cost(&mut self, cost: Option<metering::ListCost>) {
         self.costs = cost;
-        self.list_cost_priced = true;
+        self.priced_on = Some(crate::pricing::checked_on().to_owned());
         self.prepare();
     }
 
@@ -279,6 +282,9 @@ impl LogHead {
         if let Some((currency, pico)) = self.costs.and_then(|costs| costs.complete()) {
             session["cost"] = json!(pico as f64 / 1e12);
             metering::write_currency(&mut session, Some(currency));
+        }
+        if self.live.list_under_parent {
+            session["listUnderParent"] = json!(true);
         }
         session["project"] = json!(crate::projects::project_id(self.cwd.as_deref()));
         session["folder"] = json!(self.listed_folder());

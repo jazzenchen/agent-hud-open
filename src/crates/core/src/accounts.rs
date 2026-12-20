@@ -127,7 +127,7 @@ impl crate::AgentHudCore {
             // unpriced is priced again, and the rates and statistics follow.
             for head in self.logs.values_mut() {
                 if head.costs.is_some_and(|costs| costs.unpriced_tokens > 0) {
-                    head.list_cost_priced = false;
+                    head.priced_on = None;
                 }
             }
             self.meters.view = None;

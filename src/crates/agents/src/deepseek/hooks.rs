@@ -11,6 +11,7 @@ pub static HOOKS: Hooks = Hooks {
     permission: None,
     completion: None,
     origin: None,
+    call_note: None,
     attention: false,
     compaction: None,
     rewake: None,

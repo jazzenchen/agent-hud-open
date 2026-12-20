@@ -46,9 +46,11 @@ fn a_moved_folder_gives_the_row_a_new_id() {
 #[test]
 fn the_row_is_added_and_removed_beside_hud_tools() {
     let temp = tempfile::tempdir().unwrap();
-    let places = places(temp.path());
-    let file = Path::new("/Users/me/Library/Agent HUD/deepseek-plugin/agent-hud-x.mjs");
-    let channel = Path::new("/Users/me/Library/Agent HUD/deepseek-channel");
+    let root = temp.path().join("root");
+    let places = places(&root);
+    let data = root.join("Library/Agent HUD");
+    let file = &data.join("deepseek-plugin/agent-hud-x.mjs");
+    let channel = &data.join("deepseek-channel");
     assert!(!installed(&places));
 
     assert!(set_row(&places, Some((file, channel))).unwrap());
@@ -67,9 +69,7 @@ fn the_row_is_added_and_removed_beside_hud_tools() {
     Client::DeepSeek
         .set_server(
             &places,
-            Some(Path::new(
-                "/Applications/Agent HUD.app/Contents/MacOS/Agent HUD",
-            )),
+            Some(&root.join("Applications/Agent HUD.app/Contents/MacOS/Agent HUD")),
         )
         .unwrap();
     assert!(Client::DeepSeek.listed(&places) && installed(&places));
@@ -87,7 +87,8 @@ fn the_row_is_added_and_removed_beside_hud_tools() {
 #[test]
 fn an_older_version_is_replaced_and_the_users_rows_are_kept() {
     let temp = tempfile::tempdir().unwrap();
-    let places = places(temp.path());
+    let root = temp.path().join("root");
+    let places = places(&root);
     let user = "# my own\n- insert:\n    - id: mine\n      name: \"@someone/plugin\"\n";
     let old = format!(
         "{user}{start}\n- insert:\n    - id: agent-hud-plugin-000000000000\n      name: \"/old/agent-hud-000000000000.mjs\"\n      config:\n        channel: \"/old/channel\"\n{end}\n",
@@ -96,7 +97,8 @@ fn an_older_version_is_replaced_and_the_users_rows_are_kept() {
     );
     fs::write(places.deepseek.join("cordis.patch.yml"), &old).unwrap();
     assert!(installed(&places));
-    let (file, channel) = (Path::new("/new/agent-hud.mjs"), Path::new("/new/channel"));
+    let file = &root.join("new/agent-hud.mjs");
+    let channel = &root.join("new/channel");
     assert!(!installed_as(&places, file, channel));
     assert!(set_row(&places, Some((file, channel))).unwrap());
     let text = patch_text(&places).unwrap();
@@ -109,21 +111,22 @@ fn an_older_version_is_replaced_and_the_users_rows_are_kept() {
 #[test]
 fn a_plugin_row_agent_hud_did_not_write_is_left_alone() {
     let temp = tempfile::tempdir().unwrap();
-    let places = places(temp.path());
+    let root = temp.path().join("root");
+    let places = places(&root);
+    let file = root.join("a.mjs");
+    let channel = root.join("channel");
     let foreign =
         "- insert:\n    - id: agent-hud-plugin-mine\n      name: \"/somewhere/else.mjs\"\n";
     fs::write(places.deepseek.join("cordis.patch.yml"), foreign).unwrap();
     assert!(!installed(&places), "not Agent HUD's row");
-    let error = set_row(&places, Some((Path::new("/a.mjs"), Path::new("/c")))).unwrap_err();
+    let error = set_row(&places, Some((&file, &channel))).unwrap_err();
     assert!(error.contains("by hand"), "{error}");
     assert!(set_row(&places, None).unwrap_err().contains("by hand"));
     assert_eq!(patch_text(&places).unwrap(), foreign);
     fs::write(places.deepseek.join("cordis.patch.yml"), "mapping: true\n").unwrap();
-    assert!(
-        set_row(&places, Some((Path::new("/a.mjs"), Path::new("/c"))))
-            .unwrap_err()
-            .contains("not a list")
-    );
+    assert!(set_row(&places, Some((&file, &channel)))
+        .unwrap_err()
+        .contains("not a list"));
 }
 
 #[test]

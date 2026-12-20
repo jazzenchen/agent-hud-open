@@ -1,17 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Snapshot } from "@agent-hud/protocol";
+import { snapshotWith, provider } from "@agent-hud/protocol/test-fixtures";
 import { apiLines } from "../src/api-lines.ts";
 
 // Claude Code spends DeepSeek's API with a key merged into the signed-in
 // DeepSeek account.
-const snapshot = {
+const snapshot = snapshotWith({
   providers: [
-    {
-      id: "claude",
+    provider("claude", {
       thirdPartyApis: [
         {
           id: "api:deepseek",
+          kind: "thirdPartyApi",
+          state: "read",
+          reason: null,
+          client: null,
           name: "DeepSeek",
           shownUnder: "deepseek",
           accountId: "account:login",
@@ -19,20 +22,31 @@ const snapshot = {
           merged: true,
           balance: { label: "Balance", amount: 102.27, currency: "CNY" },
         },
-        { id: "relay:a.example", name: "Mine", shownUnder: null },
+        {
+          id: "relay:a.example",
+          kind: "thirdPartyApi",
+          state: "noBalance",
+          reason: null,
+          balance: null,
+          client: null,
+          name: "Mine",
+          shownUnder: null,
+        },
       ],
-    },
+    }),
   ],
   billing: [
     {
       id: "account:login:CNY",
       accountId: "account:login",
       vendor: "deepseek",
+      label: "Balance",
+      notice: null,
       amount: 102.27,
       currency: "CNY",
     },
   ],
-} as unknown as Snapshot;
+});
 
 test("an API whose account is drawn in its own block is only named", () => {
   const lines = apiLines(

@@ -35,10 +35,15 @@ fn a_reported_plan_is_matched_by_its_normalised_spelling() {
         tier(ANTIGRAVITY, "Pro").map(|plan| plan.monthly_usd),
         Some(19.99)
     );
-    assert_eq!(
-        plan_key(ANTIGRAVITY, "Google AI Ultra 5x").as_deref(),
-        Some("antigravity.ultra5x")
-    );
+    for (name, id, price, multiple) in [
+        ("Google AI Ultra 5x", "antigravity.ultra5x", 99.99, 5.0),
+        ("Google AI Ultra 20x", "antigravity.ultra20x", 199.99, 20.0),
+    ] {
+        assert_eq!(plan_key(ANTIGRAVITY, name).as_deref(), Some(id));
+        let plan = tier(ANTIGRAVITY, name).unwrap();
+        assert_eq!(plan.monthly_usd, price);
+        assert_eq!(plan.multiple, Some(multiple));
+    }
     assert!(tier(ANTIGRAVITY, "Google AI Ultra").is_none());
     assert!(tier(ANTIGRAVITY, "Antigravity Starter Quota").is_none());
     assert!(tier("no-such-provider", "pro").is_none(), "no catalog");

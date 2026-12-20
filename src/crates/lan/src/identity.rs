@@ -39,8 +39,27 @@ impl Identity {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(test, target_os = "macos", target_os = "windows"))]
 mod certificate;
+
+/// Use the native certificate format with an in-memory key for loopback clients.
+#[cfg(test)]
+pub(crate) fn test_identity() -> Identity {
+    use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
+    let random = ring::rand::SystemRandom::new();
+    let algorithm = &ECDSA_P256_SHA256_ASN1_SIGNING;
+    let document = EcdsaKeyPair::generate_pkcs8(algorithm, &random).unwrap();
+    let pair = EcdsaKeyPair::from_pkcs8(algorithm, document.as_ref(), &random).unwrap();
+    let certificate = certificate::certificate(pair.public_key().as_ref(), "fixture", |message| {
+        Ok(pair.sign(&random, message).unwrap().as_ref().to_vec())
+    })
+    .unwrap();
+    let key = rustls::crypto::ring::sign::any_ecdsa_type(&rustls::pki_types::PrivateKeyDer::Pkcs8(
+        document.as_ref().to_vec().into(),
+    ))
+    .unwrap();
+    Identity::from_signer(certificate, key).unwrap()
+}
 
 // Where the TLS identity's private key lives.
 #[cfg(target_os = "macos")]

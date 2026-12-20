@@ -2,7 +2,8 @@
 // still leaving it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Session, SessionsDay } from "@agent-hud/protocol";
+import type { SessionsDay } from "@agent-hud/protocol";
+import { session } from "@agent-hud/protocol/test-fixtures";
 import { Leaving } from "@agent-hud/ui/lib/leaving";
 import {
   byDay,
@@ -11,12 +12,20 @@ import {
   type ListedRow,
 } from "../src/lib/listed-rows.ts";
 
-const session = (id: string) => ({ id, source: "codex" }) as Session;
-const day = (start: string | null, sessions: number) =>
-  ({ start, sessions, tokens: sessions }) as unknown as SessionsDay;
+const day = (start: string | null, sessions: number): SessionsDay => ({
+  start,
+  sessions,
+  tokens: sessions,
+  usage: null,
+  cost: null,
+  pricedCost: null,
+  unpricedTokens: sessions,
+  top: [],
+  rest: { count: sessions, tokens: sessions },
+});
 const page = (ids: string, ...days: SessionsDay[]) => ({
   key: "day",
-  items: [...ids].map(session),
+  items: [...ids].map((id) => session(id)),
   days,
 });
 const seen = (groups: ReturnType<typeof byDay>) =>

@@ -269,7 +269,8 @@ mod tests {
     /// are checked after).
     #[test]
     fn roots_follow_the_descriptors() {
-        let home = Path::new("/h");
+        let temp = tempfile::tempdir().unwrap();
+        let home = &temp.path().join("home");
         let all = agent_source_roots(home, &Environment::new());
         let app_data = app_support(home, &Environment::new());
         let in_editor = |root: &agent_hud_core::SourceRoot| {

@@ -66,6 +66,10 @@ pub struct LiveLog {
     pub parent_id: Option<String>,
     pub is_subagent: bool,
     pub is_internal: bool,
+    /// The agent identifies this as a child people can open in the session tree.
+    /// A parent alone also covers internal work and usage attribution.
+    #[serde(default)]
+    pub list_under_parent: bool,
     pub started_at: Option<i64>,
     pub last_event: Option<i64>,
     /// When the person's last prompt or the agent's last words were written;

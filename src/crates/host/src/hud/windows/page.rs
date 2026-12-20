@@ -1,7 +1,8 @@
 //! WebView2 reports when a HUD page's process ends or stops responding, and
 //! when a load finishes. Without a reload, the window keeps WebView2's own
 //! opaque error page. Every process failure, of any kind, also goes into the
-//! HUD log (`shell::hud_log`).
+//! HUD log (`shell::hud_log`). A GPU process that ends, as after a graphics
+//! driver reset, has every HUD window built again (`hud::rebuild`, Open #296).
 use super::super::recovery::PageEvent;
 use crate::shell::hud_log;
 use std::{path::Path, sync::Arc};
@@ -11,6 +12,7 @@ use webview2_com::{
         ICoreWebView2ProcessFailedEventArgs, ICoreWebView2ProcessFailedEventArgs2,
         ICoreWebView2ProcessFailedEventArgs3, COREWEBVIEW2_PROCESS_FAILED_KIND,
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
         COREWEBVIEW2_PROCESS_FAILED_REASON,
@@ -140,6 +142,11 @@ fn register(
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         unsafe { args.ProcessFailedKind(&mut kind) }?;
         note_failure(&args, kind, hud);
+        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED
+            && super::super::rebuild::ask()
+        {
+            hud_log::record("hud-rebuild", "after=gpu-process-exited");
+        }
         if let Some(reason) = lost(kind) {
             failed(PageEvent::Lost(reason));
         }

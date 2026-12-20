@@ -41,9 +41,12 @@ fn flags_follow_each_clients_hooks() {
     );
     assert_eq!(
         flags("workbuddy"),
-        ["--permission-hook", "--completion-hook"]
+        ["--permission-hook", "--completion-hook", "--call-note-hook"]
     );
-    assert_eq!(flags("zcode"), ["--permission-hook", "--completion-hook"]);
+    assert_eq!(
+        flags("zcode"),
+        ["--permission-hook", "--completion-hook", "--call-note-hook"]
+    );
     // Only Qoder CLI wakes an idle session for a hook (`Rewake`).
     for qoder in ["qoder", "qoder-cn"] {
         assert_eq!(

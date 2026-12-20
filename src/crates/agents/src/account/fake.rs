@@ -34,6 +34,8 @@ pub struct FakeHost {
     /// File details by path; a listed file without them is a small regular file.
     pub info: HashMap<PathBuf, FileInfo>,
     pub cancelled: bool,
+    /// Stop after this many HTTP requests, when set.
+    pub cancel_after_requests: Option<usize>,
     /// Native answers by agent and method.
     pub natives: HashMap<(String, String), Result<Value, String>>,
     pub consent: AtomicBool,
@@ -96,6 +98,7 @@ impl FakeHost {
             saved: Ok(None),
             info: HashMap::new(),
             cancelled: false,
+            cancel_after_requests: None,
             natives: HashMap::new(),
             consent: AtomicBool::new(false),
             web: HashMap::new(),
@@ -120,6 +123,34 @@ impl FakeHost {
             started: RefCell::new(vec![]),
             engine_sent: Rc::new(RefCell::new(vec![])),
         }
+    }
+    /// Read-only quota checks use the saved access token and leave the refresh token on disk.
+    #[track_caller]
+    pub fn assert_read_only_access(&self, refresh: &str) {
+        assert!(
+            self.files.values().any(|file| match file {
+                Answer::Found(bytes) => String::from_utf8_lossy(bytes).contains(refresh),
+                _ => false,
+            }),
+            "the fixture must contain the refresh token"
+        );
+        for (url, _) in self.asked.borrow().iter() {
+            assert!(!url.contains(refresh), "refresh token in request URL");
+        }
+        for (secrets, body) in self.sent.borrow().iter() {
+            assert!(body.is_none(), "expected a read without a body");
+            assert!(
+                secrets.iter().all(|(_, value)| !value.contains(refresh)),
+                "refresh token in credentials"
+            );
+        }
+        for headers in self.headers.borrow().iter() {
+            assert!(
+                headers.iter().all(|(_, value)| !value.contains(refresh)),
+                "refresh token in headers"
+            );
+        }
+        assert!(self.own.borrow().is_empty(), "nothing is written");
     }
 }
 impl Host for FakeHost {
@@ -187,6 +218,9 @@ impl Host for FakeHost {
     }
     fn cancelled(&self) -> bool {
         self.cancelled
+            || self
+                .cancel_after_requests
+                .is_some_and(|count| self.asked.borrow().len() >= count)
     }
     fn executable(&self, name: &str) -> Option<PathBuf> {
         self.executables.get(name).cloned()

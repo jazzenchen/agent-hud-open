@@ -4,6 +4,7 @@
  * value are off until asked for). The agents' quota blocks and their order
  * are in ./QuotaBlocks. */
 import { Fragment } from "react";
+import type { PanelSurface } from "@agent-hud/protocol";
 import { Switch } from "@agent-hud/ui/components/switch";
 import { defaultHUDConfig, type HUDConfig } from "@agent-hud/hud/model";
 import {
@@ -30,7 +31,12 @@ type PanelSectionKey = keyof typeof sectionSettings | AddedSection;
 const builtIn = (key: string): key is PanelSectionKey =>
   Object.hasOwn(sectionSettings, key) || isAddedSection(key);
 
-export function PanelSection({ config, update, t }: DisplayProps) {
+export function PanelSection({
+  config,
+  update,
+  t,
+  ownPanelSurface,
+}: DisplayProps & { ownPanelSurface?: PanelSurface }) {
   const sectionNames: Record<PanelSectionKey, string> = {
     blocks: t("Quota details"),
     tokens: t("Token usage"),
@@ -126,7 +132,12 @@ export function PanelSection({ config, update, t }: DisplayProps) {
           </Fragment>
         );
       })}
-      <ResetLayoutRow config={config} update={update} t={t} />
+      <ResetLayoutRow
+        config={config}
+        update={update}
+        t={t}
+        ownPanelSurface={ownPanelSurface}
+      />
     </Section>
   );
 }

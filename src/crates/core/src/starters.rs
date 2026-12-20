@@ -12,9 +12,16 @@ pub type Key = (String, String);
 static STARTERS: RwLock<BTreeMap<Key, Key>> = RwLock::new(BTreeMap::new());
 static REVISION: AtomicU64 = AtomicU64::new(0);
 
+// A snapshot test needs a stable revision between renders while another test calls set().
+// It still reads STARTERS during each render, so it cannot hold that lock across the renders.
+#[cfg(test)]
+pub(crate) static TEST_CHANGES: RwLock<()> = RwLock::new(());
+
 /// Every started session with its starter, in place of what was told
 /// before; a change moves `revision` on.
 pub fn set(starters: BTreeMap<Key, Key>) {
+    #[cfg(test)]
+    let _change = TEST_CHANGES.write().unwrap();
     let mut known = STARTERS
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -2,18 +2,12 @@
 // not: every code has a line, one nobody here knows too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import "./catalogs.ts";
 import type { ArchiveWays } from "@agent-hud/protocol";
-import { addCatalog, translator } from "@agent-hud/ui/format";
+import { translator } from "@agent-hud/ui/format";
 import { waits } from "../src/archive-along.ts";
 import { archiveWays } from "../src/archive-ways.ts";
 
-const locales = join(import.meta.dirname, "../../protocol/locales");
-addCatalog(
-  "zh-Hans",
-  JSON.parse(readFileSync(join(locales, "zh-Hans.json"), "utf8")),
-);
 const session = (more: Partial<ArchiveWays>): ArchiveWays => ({
   along: "yes",
   archiver: "Claude Desktop",

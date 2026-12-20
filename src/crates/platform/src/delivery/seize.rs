@@ -21,6 +21,7 @@
 //! services over the same receipts.
 use super::driver::Seize;
 use super::journal::{read_attempt, write_attempt, Attempt};
+use super::undelivered::TAKE_OVER_FAILED;
 use super::*;
 use agent_hud_agents::{split, switches::TAKE_OVER};
 use std::{
@@ -99,9 +100,9 @@ impl LocalClients {
 
     /// What `request` does to its session first. One that comes while others
     /// wait for the same session waits behind them.
-    pub(super) fn seizes(&self, request: &SendRequest, by: By) -> Seize {
-        if by == By::Agent
-            || !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
+    pub(super) fn seizes(&self, request: &SendRequest, target: &SessionTarget, by: By) -> Seize {
+        if !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
+            || (by == By::Agent && !self.own_codex(target))
         {
             return Seize::No;
         }
@@ -110,23 +111,43 @@ impl LocalClients {
         });
         match first {
             true => Seize::AfterTurn,
-            false => self.may_seize(request.provider, &request.session_id),
+            false => self.before_send(target, by),
         }
     }
 
+    fn own_codex(&self, target: &SessionTarget) -> bool {
+        target.provider == Provider::Codex && self.taken_over(target.provider, &target.session_id)
+    }
+
+    // Manual takeovers also queue, even with automatic takeover switched off.
+    // Never seize again or wake the desktop app for a thread we already run.
+    fn before_send(&self, target: &SessionTarget, by: By) -> Seize {
+        if self.own_codex(target) {
+            return match target.thread_id.as_deref() {
+                Some(id) if codex::running(&self.paths.codex_data, id) => Seize::AfterTurn,
+                _ => Seize::No,
+            };
+        }
+        if by == By::Agent {
+            return Seize::No;
+        }
+        self.may_seize(target.provider, &target.session_id)
+    }
+
     /// Takes the session of `request` over. Where that fails the message goes
-    /// the usual way, which says for itself when there is none.
-    pub(super) fn seize(&self, request: &SendRequest) {
+    /// the usual way; where there is none, why it was not taken over is what
+    /// the person hears (`not_taken_over`).
+    pub(super) fn seize(&self, request: &SendRequest) -> Result<()> {
         let Some(drivers) = self.drivers() else {
-            return;
+            return Ok(());
         };
         let (provider, session) = (request.provider, &request.session_id);
         if let Err(why) = drivers.seize(provider, session) {
             eprintln!("{} {session} was not taken over: {why}", provider.as_str());
-            return;
+            return Err(not_taken_over(why));
         }
         if provider != Provider::Claude {
-            return;
+            return Ok(());
         }
         let channel = ClaudeChannel::new(self.paths.claude_channel.clone());
         let began = std::time::Instant::now();
@@ -134,6 +155,7 @@ impl LocalClients {
         {
             std::thread::sleep(Duration::from_millis(200));
         }
+        Ok(())
     }
 
     /// Keeps `request` until the turn in its session has ended.
@@ -147,12 +169,25 @@ impl LocalClients {
         attempt.receipt.state = DeliveryState::Waiting;
         attempt.receipt.reason = Some(WAITS.into());
         write_attempt(file, &attempt, true)?;
+        // The session gate orders arrivals, including several in one millisecond.
+        // Keep that order on disk instead of breaking ties by directory order.
+        let at_ms = self
+            .waiting_files()
+            .into_iter()
+            .rev()
+            .find(|(_, prior)| {
+                prior.target.provider == target.provider
+                    && prior.target.session_id == target.session_id
+            })
+            .map_or(attempt.receipt.at_ms, |(_, prior)| {
+                attempt.receipt.at_ms.max(prior.at_ms.saturating_add(1))
+            });
         let kept = Kept {
             request: request.clone(),
             target: target.clone(),
             by: asked.by,
             agent: asked.agent.map(str::to_owned),
-            at_ms: attempt.receipt.at_ms,
+            at_ms,
         };
         let path = self.waiting_path(file);
         let written = path
@@ -256,7 +291,7 @@ impl LocalClients {
             let gate = self.gate(session.0, &session.1);
             let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
             let old = millis(now).saturating_sub(kept.at_ms) > LIFETIME.as_millis() as u64;
-            let seize = self.may_seize(session.0, &session.1);
+            let seize = self.before_send(&kept.target, kept.by);
             if !old && seize == Seize::AfterTurn {
                 held.insert(session);
                 continue;
@@ -291,14 +326,16 @@ impl LocalClients {
         // From here on a crash leaves it uncertain, never sent again.
         attempt.receipt.state = DeliveryState::Uncertain;
         write_attempt(&file, &attempt, false)?;
-        if seize == Seize::Now {
-            self.seize(&kept.request);
-        }
+        let seized = match seize {
+            Seize::Now => self.seize(&kept.request),
+            _ => Ok(()),
+        };
         let asked = Asked {
             by: kept.by,
             agent: kept.agent.as_deref(),
         };
-        if let Err(why) = self.check_ready(&kept.request, asked, now) {
+        let ready = self.check_ready(&kept.request, asked, now);
+        if let Err(why) = ready.map_err(|not| seized.err().unwrap_or(not)) {
             attempt.receipt.state = DeliveryState::Failed;
             attempt.receipt.reason = Some(why.to_string());
             return write_attempt(&file, &attempt, false);
@@ -306,6 +343,21 @@ impl LocalClients {
         self.hand(&kept.request, &kept.target, asked, (&file, attempt), now)
             .map(drop)
     }
+}
+
+/// Why a message went nowhere after its session could not be taken over:
+/// `takeOverFailed`, then the takeover's own failure for the log.
+fn not_taken_over(why: Failure) -> Failure {
+    let why = match why {
+        Failure::InvalidInput(why)
+        | Failure::Unavailable(why)
+        | Failure::Unsupported(why)
+        | Failure::Rejected(why)
+        | Failure::Protocol(why)
+        | Failure::Io(why) => why,
+        other => other.to_string(),
+    };
+    Failure::Rejected(format!("{TAKE_OVER_FAILED}: {why}"))
 }
 
 /// Takes a waiting file for oneself by renaming it: none where another did.

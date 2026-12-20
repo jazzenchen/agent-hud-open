@@ -1,7 +1,8 @@
 /**
  * How usage is drawn: concentric rings (年轮), one ring split into a segment
- * per item (分段环), horizontal bars (进度条), or the number alone (数字). */
-export type UsageStyle = "rings" | "segments" | "bars" | "numbers";
+ * per item (分段环), horizontal bars (进度条), the number alone (数字), or not
+ * at all, the logos alone (只显示 logo). */
+export type UsageStyle = "rings" | "segments" | "bars" | "numbers" | "logos";
 export type RingStyle = Extract<UsageStyle, "rings" | "segments">;
 
 export const USAGE_STYLES: readonly UsageStyle[] = [
@@ -9,6 +10,7 @@ export const USAGE_STYLES: readonly UsageStyle[] = [
   "segments",
   "bars",
   "numbers",
+  "logos",
 ];
 
 /** A ring or segmented ring draws at most this many items; the rest stay in the panel's list. */

@@ -295,17 +295,16 @@ test("a row is in the currency that priced the more tokens, and tells the other 
     listCost: number,
     currency?: string,
   ) =>
-    ({
+    makeCall(t0 + total, {
       id,
       log: "main.jsonl",
-      timestamp: iso(t0 + total),
       input: total,
       output: 0,
       total,
       newTokens: total,
       listCost,
       currency,
-    }) as SessionCall;
+    });
   const money = (calls: SessionCall[]) =>
     lanes(calls, [], t0, t0 + 10_000, t0 + 10_000, false, THEME, "en")[0].money;
   assert.deepEqual(money([call("a", 900, 3.4, "CNY"), call("b", 100, 0.6)]), {

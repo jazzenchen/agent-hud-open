@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.10</title>
-      <pubDate>Tue, 15 Dec 2026 02:37:07 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.10</link>
-      <sparkle:version>527</sparkle:version>
-      <sparkle:shortVersionString>0.7.10</sparkle:shortVersionString>
+      <title>0.7.13</title>
+      <pubDate>Sun, 20 Dec 2026 05:35:25 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.13</link>
+      <sparkle:version>530</sparkle:version>
+      <sparkle:shortVersionString>0.7.13</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.10
+      <description sparkle:format="markdown"># Agent HUD 0.7.13
 
 ## Compatibility
 
@@ -64,69 +64,21 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### Write to a session wherever it's open
+### API cost estimates
 
-A message you send from the HUD, your phone or Web Remote now takes its Claude Code or Codex session over by itself. Until now you had to find the terminal or app that had the session open, close it there, and press Take over first.
+- Added prices for GPT-6.3 Astra, GPT-6.2 Astra and Sol, Claude Fable and Mythos 5.2, Gemini Hydrogen, Neon and Carbon, and more models from GLM, Kimi, MiniMax and Qwen. More model aliases now resolve to the same price.
+- Session lists refresh saved estimates in the background using the current price list. This can change totals for earlier sessions. Calls without an identifiable model or applicable price remain unpriced.
+- Antigravity picks up the model recorded in planner responses, including in older transcripts still on disk. [#308](https://github.com/jazzenchen/agent-hud-open/issues/308)
+- Antigravity distinguishes Google AI Ultra 5x and 20x when the plan reports its tier ID.
 
-- **Nothing has it open**: Agent HUD takes the session and your message goes in, usually within a few seconds.
-- **A terminal has it open**, Claude Code's or Codex's: Agent HUD waits for the turn in progress to end, closes the session there and goes on with it. No turn is cut off. The terminal is left usable, and shows the command that opens the session again (`claude --resume …` or `codex resume …`).
-- **The Claude desktop app has it open**: the same, for that session alone. The app and its other sessions keep running.
-- **The Codex app, an editor or an SDK has it open**: it stays there, and your message goes in the usual way, because closing that program could end other sessions.
-- While your message waits for a turn to end, you can still withdraw it. It's kept for up to an hour, also if Agent HUD restarts meanwhile.
-- A Claude session you take over runs as a background job of Claude Code's own, so `claude attach` opens it at any time. For a Codex session, Agent HUD runs the turns until you hand it back.
-- Messages between agents never take a session over, and neither does Steer now.
-- Text you had typed in that terminal but not sent is lost when the session is closed there.
-- It's on by default. To change it, use **Take over when I send a message** in Settings → Agents, for every agent at once or for Claude Code and Codex one by one. Claude Code also needs Agent HUD's plugin and its command line.
-- On Windows, Agent HUD closes no other program, so it takes over only sessions that nothing has open.
+### Sessions and quotas
 
-### Web Remote
-
-- **Steer now, after sending**: a message that still waits for the turn to end has a Steer now button under it. Press it and the message goes into the turn in progress after all. The waiting one is taken back first, so your words go in once. If the turn ends before that, the message starts the next one. It works for Claude Code and DeepSeek Harness, and not for a message that also changes the model, thinking or permission mode.
-- **Pictures and files in the conversation**: what you attach or paste shows in your own message, not only as a file name. That covers what you send from the page, what Codex was given, and pictures pasted in the Claude desktop app. On the iPhone this needs 1.7.23.
-- **Projects**: each session is listed under the folder it was started in, and one in a Git worktree under its repository. One old session in a parent folder, such as `~/Development`, no longer gathers every project below it.
-- **HTML files that use Tailwind's browser script** are drawn with their styles. Where a page needs other files from the web, a line says it may look different here.
-- **Approvals and questions**: the card that waits for you keeps its whole coloured edge, and a question and its answer box have more room.
-- **Who has a session** is looked up again every few seconds while your messages can't go in, so the page no longer keeps saying a program has the session open after it has let go.
-- A session that the Claude desktop app had open but hadn't started yet used to accept a message, never run it, and lose it when the app closed the session. Your message now takes that session over. With taking over switched off, the page says what to do instead.
-
-### Messages between agents
-
-- **OpenCode 2** sessions can send messages to other agents, read the replies and list what they sent, from OpenCode 2.1.0 on ([#282](https://github.com/jazzenchen/agent-hud-open/issues/282)).
-- **DeepSeek Harness in other desktop apps**: some apps built on Harness, such as DSH Desktop, keep its data in a folder of their own, so Agent HUD's plugin never reached them while Settings said it was installed. The plugin, the HUD tools and the skill now go there too, and a copy you had put in by hand is cleaned up ([#266](https://github.com/jazzenchen/agent-hud-open/issues/266)). If Harness is open and hasn't loaded the plugin, Agent HUD says so.
-- **Agents that could send but not receive**: a setting left over from 0.7.4 could still refuse every message to DeepSeek Harness and other agents without a message switch of their own, with nothing in Settings to turn on. It no longer counts.
-- **Codex sessions that were stopped**: Codex may hold its queue after you stop a turn, until you press Resume there. The sender is now told that its message may be waiting for that, and not to send it again ([#272](https://github.com/jazzenchen/agent-hud-open/issues/272)).
-- **Codex after an update**: Agent HUD looks for Codex each time it needs it. It used to keep the path it found at launch, so on Windows messages and new sessions failed after a Codex update until you restarted Agent HUD ([#277](https://github.com/jazzenchen/agent-hud-open/issues/277)).
-- **Claude Code messages that never began**: when Claude Code takes a message but starts no turn within a minute, the session is shown as out of reach, and later messages wait where you can see and withdraw them. Found by @wynneceles ([#278](https://github.com/jazzenchen/agent-hud-open/pull/278)).
-- **Starting in a worktree**: agents can start a session in a Harness workspace that is a Codex or Claude Code worktree, in that folder rather than in its repository ([#273](https://github.com/jazzenchen/agent-hud-open/issues/273)).
-- **Message history**: a damaged history file is set aside and kept, instead of being read as empty and overwritten. Proposed by @qiwuuu ([#212](https://github.com/jazzenchen/agent-hud-open/pull/212)).
-
-### More agents
-
-- **Alma** is new: its conversations, with their titles, folders and models, and the tokens of every call, read from its own database. Archived ones follow Alma's trash. Tested on Windows; macOS reads the same database but hasn't been tried yet. Thanks to @Y1005L ([#269](https://github.com/jazzenchen/agent-hud-open/pull/269)).
-- **ZCode on Windows** now shows live status and can receive messages when a turn ends. Thanks to @Nono-neko ([#271](https://github.com/jazzenchen/agent-hud-open/pull/271)).
-- **Qoder and WorkBuddy on Windows** do too. Qoder CN and QoderWork use the same hooks, but nobody has tried them there yet. Thanks to @WMR-Ram ([#263](https://github.com/jazzenchen/agent-hud-open/pull/263)).
-
-### Prices and quotas
-
-- **APIs priced in yuan** are counted and shown in yuan: by session, day, turn, call and sub-agent. That includes prices you enter in yuan yourself and relays that show yuan, which used to count as unpriced. Nothing is converted, and the two currencies are never added up ([#260](https://github.com/jazzenchen/agent-hud-open/issues/260)).
-- A session that used APIs in both currencies shows the one that priced more tokens, with a "+" and the other amount in the tooltip. Statistics lists each currency. Older sessions are recounted in the background after the update, so their amounts appear little by little.
-- **DeepSeek, GLM, Kimi, Qwen and MiMo** are priced by the platform your calls really go to, in China or abroad, now also in sessions, on the price page and in the cache figures. If you had entered a yuan price divided by the exchange rate, change it back to the original.
-- **What a full quota is worth**: when a quota row shows tokens or cost, its tooltip now also estimates what the whole quota comes to at your current rate, and says which period and what share of the quota that's based on. It counts this computer's use only. Thanks to @Code-suphub ([#224](https://github.com/jazzenchen/agent-hud-open/pull/224)).
-
-### HUD
-
-- The Floating panel opens and closes more smoothly, and its content is ready as it opens. Thanks to @Chain813 ([#234](https://github.com/jazzenchen/agent-hud-open/pull/234)).
-- In a panel you designed yourself, a control with a set width inside a column keeps its natural height. It used to be drawn as tall as it was wide, so some saved layouts will get shorter.
-
-### Fixes
-
-- New sessions no longer lose their timeline, tasks and changes when another session's log was deleted before it was read.
-- **macOS**: signing in to a service whose cookies belong to its parent domain now finishes. Thanks to @neal-wyz ([#283](https://github.com/jazzenchen/agent-hud-open/pull/283)).
-- **Linux**: Agent HUD keeps running on GNOME with Wayland instead of quitting at launch. The HUD itself can't be shown there, so use the dashboard and the tray. We have no such computer to test on: if it still quits, tell us in [#274](https://github.com/jazzenchen/agent-hud-open/issues/274).
-- **Linux**: the package now finds the Web Remote page it serves on your network. 0.7.9 said the page wasn't part of the build.
-- The README is available in Turkish. Thanks to @Burakceliks ([#200](https://github.com/jazzenchen/agent-hud-open/pull/200)).
+- Hide the HUD temporarily from the tray menu without changing your saved visibility setting.
+- Follow-up messages queue in order while Agent HUD runs a Codex thread. Web Remote shows the queue and the client handling the session.
+- Improved hook matching for agents sharing a process. Late completions no longer clear an active call.
+- Improved ZCode plan readings on Windows and kept the last known quotas when a response is incomplete. Qoder can also read shared organization credits.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.10/Agent-HUD-0.7.10-arm64.dmg" length="63234387" type="application/octet-stream" sparkle:edSignature="w2/x8g0Hb5G/MU9NeX4qug8/Z0HV/qGiJlHUGCf/e9UtHEa0QRhmX9oOUwsmQXEqSQZGXXFoi/tx77rvwYl3DQ==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.13/Agent-HUD-0.7.13-arm64.dmg" length="63535427" type="application/octet-stream" sparkle:edSignature="vrUNw454mcHpxb3jkhMZcPwpYvXd1NbTHVLyQo7LHanl+12MjZe2Cpxpmfzngvjr10yEuaphUKzKkMW93ERhAQ==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>

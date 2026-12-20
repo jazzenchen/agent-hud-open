@@ -1,12 +1,7 @@
-// A block's layout over accounts shown as one (`quotaAccounts`). The rows
-// are in the account engine's own shape: Claude's windows for two accounts
-// as a real reading gives them and as agents `account::together` puts them
-// together (the Rust side's `merged_fixture.rs` holds the same rows), with
-// the hashes in the ids shortened. Claude's rows have no `windowKey` of
-// their own; a layout names them by `legacyWindowId`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PanelBlockLayout, Quota } from "@agent-hud/protocol";
+import rows from "@agent-hud/protocol/test-fixtures/merged-quotas.json" with { type: "json" };
 import {
   accountRow,
   blockRows,
@@ -16,61 +11,31 @@ import {
 
 const CODE = "account:code";
 const DESK = "account:desk";
-const label = (account: string) =>
-  account === CODE ? "me@example.com" : "desk@example.com";
 
-const own = (account: string, hash: string, key: string, used: number): Quota =>
-  ({
-    id: `claude:${hash}:${key}`,
-    vendor: "claude",
-    name:
-      key === "claude-session"
-        ? "Current session"
-        : "Weekly limit · All models",
-    usedPercent: used,
-    resetAt: null,
-    status: used >= 90 ? "critical" : "normal",
-    account: label(account),
-    accountId: account,
-    legacyWindowId: `${account}/${key}`,
-    windowDurationSeconds: key === "claude-session" ? 18_000 : 604_800,
-  }) as Quota;
+// Both HUDs use the same Claude windows. The account engine checks the
+// merged rows against its output in together_tests.rs.
+function status(value: string): Quota["status"] {
+  assert.ok(value === "normal" || value === "critical", value);
+  return value;
+}
 
-const apart = [
-  own(CODE, "code-hash", "claude-session", 12),
-  own(CODE, "code-hash", "claude-weekly", 95),
-  own(DESK, "desk-hash", "claude-session", 18),
-  own(DESK, "desk-hash", "claude-weekly", 40),
-];
-
-const merged: Quota[] = ["claude-session", "claude-weekly"].map((key) => {
-  const parts = apart
-    .filter((row) => row.legacyWindowId!.endsWith(key))
-    .sort((a, b) => b.usedPercent! - a.usedPercent!);
-  return {
-    ...parts[0],
-    id: `claude:merged:${key}:${parts[0].windowDurationSeconds}`,
-    accountId: "claude:merged",
-    legacyWindowId: `claude:merged/${key}`,
-    windowKey: key,
-    merged: true,
-    tightest: parts[0].accountId!,
-    parts: parts.map((part) => ({
-      accountId: part.accountId!,
-      account: part.account,
-      id: part.id,
-      windowKey: null,
-      legacyWindowId: part.legacyWindowId,
-      usedPercent: part.usedPercent,
-      resetAt: part.resetAt,
-      status: part.status,
-    })),
-  };
-});
+const apart: Quota[] = rows.apart.map((row) => ({
+  ...row,
+  status: status(row.status),
+}));
+const merged: Quota[] = rows.merged.map((row) => ({
+  ...row,
+  status: status(row.status),
+  parts: row.parts.map((part) => ({
+    ...part,
+    status: status(part.status),
+    readFrom: part.readFrom ?? undefined,
+  })),
+}));
 
 const keys = (rows: readonly Quota[], block: PanelBlockLayout) =>
   blockRows(rows, block).map(
-    (row) => row.windowKey ?? row.legacyWindowId!.split("/").pop(),
+    (row) => row.windowKey ?? row.legacyWindowId?.split("/").pop(),
   );
 
 test("a merged row is of a named account when any of its accounts is", () => {
@@ -87,17 +52,19 @@ test("a merged row is of a named account when any of its accounts is", () => {
 test("an account hidden by itself is left out of the merged row", () => {
   const weekly = merged[1];
   assert.equal(weekly.tightest, CODE);
-  const left = accountRow(weekly, { hiddenAccounts: [CODE] })!;
+  const left = accountRow(weekly, { hiddenAccounts: [CODE] });
+  assert.ok(left);
   assert.equal(left.tightest, DESK);
   assert.equal(left.usedPercent, 40);
   assert.equal(left.status, "normal");
   assert.equal(left.account, "desk@example.com");
-  assert.equal(left.parts!.length, 1);
+  assert.equal(left.parts?.length, 1);
   assert.equal(left.accountId, "claude:merged");
   // The looser account hidden: the same figures, one account under them.
-  const tight = accountRow(weekly, { hiddenAccounts: [DESK] })!;
+  const tight = accountRow(weekly, { hiddenAccounts: [DESK] });
+  assert.ok(tight);
   assert.equal(tight.usedPercent, 95);
-  assert.equal(tight.parts!.length, 1);
+  assert.equal(tight.parts?.length, 1);
   assert.equal(accountRow(weekly, { hiddenAccounts: [CODE, DESK] }), null);
   // The panel's rows are the ones left, not the rows as they came.
   const shown = shownRows(merged, {
