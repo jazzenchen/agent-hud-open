@@ -44,9 +44,9 @@ pub(super) fn claude(env: &HashMap<String, String>, starting: bool) -> Value {
 }
 
 /// What model server answers at `host` (a local host and port), and the
-/// context window it runs with when it says: Ollama, LM Studio, llama.cpp or
-/// vLLM. None for anything else (a gateway, nothing listening) or when
-/// `budget` runs out.
+/// context window it runs with when it says: Ollama, LM Studio, llama.cpp,
+/// vLLM or Rapid-MLX. None for anything else (a gateway, nothing listening)
+/// or when `budget` runs out.
 pub(super) fn probe(host: &str, budget: Duration) -> Option<(&'static str, Option<u64>)> {
     let until = Instant::now() + budget;
     let get = |path: &str| get_json(host, path, until);
@@ -74,14 +74,29 @@ pub(super) fn probe(host: &str, budget: Duration) -> Option<(&'static str, Optio
             props["default_generation_settings"]["n_ctx"].as_u64(),
         ));
     }
-    if get("/version").is_some_and(|v| v["version"].is_string()) {
-        if let Some(models) = get("/v1/models") {
-            if models["data"][0]["owned_by"] == "vllm" {
-                return Some(("vllm", models["data"][0]["max_model_len"].as_u64()));
-            }
-        }
+    let versioned = get("/version").is_some_and(|v| v["version"].is_string());
+    let models = get("/v1/models")?;
+    if versioned && models["data"][0]["owned_by"] == "vllm" {
+        return Some(("vllm", models["data"][0]["max_model_len"].as_u64()));
     }
-    None
+    // Rapid-MLX lists its models as its own. `max_model_len` is the window it
+    // serves (`context_window` is the model's own maximum); a reranker or an
+    // unloaded model has none, so the window is the first one listed.
+    let rapid_mlx: Vec<&Value> = models["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|model| model["owned_by"] == "rapid-mlx")
+        .collect();
+    if rapid_mlx.is_empty() {
+        return None;
+    }
+    let window = rapid_mlx.iter().find_map(|model| {
+        model["max_model_len"]
+            .as_u64()
+            .or_else(|| model["context_window"].as_u64())
+    });
+    Some(("rapid-mlx", window))
 }
 
 /// A local GET of `path` answered with 200 and a JSON body, read before `until`.
@@ -205,12 +220,31 @@ mod tests {
             probe(&vllm, Duration::from_secs(3)),
             Some(("vllm", Some(65_536)))
         );
+        let rapid_mlx = serve(vec![(
+            "/v1/models",
+            r#"{"object":"list","data":[{"id":"q","owned_by":"rapid-mlx","capabilities":["text","tools"],"context_window":262144,"max_model_len":65536},{"id":"r","owned_by":"rapid-mlx","capabilities":["rerank"],"context_window":null,"max_model_len":null}]}"#,
+        )]);
+        assert_eq!(
+            probe(&rapid_mlx, Duration::from_secs(3)),
+            Some(("rapid-mlx", Some(65_536)))
+        );
     }
 
     #[test]
     fn a_gateway_or_nothing_listening_is_no_model_server() {
         let gateway = serve(vec![("/health", r#"{"status":"ok"}"#)]);
         assert_eq!(probe(&gateway, Duration::from_secs(3)), None);
+        let listing = serve(vec![(
+            "/v1/models",
+            r#"{"object":"list","data":[{"id":"m","owned_by":"openai"}]}"#,
+        )]);
+        assert_eq!(probe(&listing, Duration::from_secs(3)), None);
+        // vLLM is named only when its /version answers too.
+        let unversioned = serve(vec![(
+            "/v1/models",
+            r#"{"data":[{"id":"m","owned_by":"vllm","max_model_len":65536}]}"#,
+        )]);
+        assert_eq!(probe(&unversioned, Duration::from_secs(3)), None);
         // A port nobody listens on: bind one, then let it go.
         let free = TcpListener::bind("127.0.0.1:0")
             .unwrap()

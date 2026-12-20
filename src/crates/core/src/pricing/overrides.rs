@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 pub fn is_local_route(route: &str) -> bool {
     matches!(
         route,
-        "local" | "oss" | "ollama" | "lmstudio" | "llama.cpp" | "llamacpp" | "vllm"
+        "local" | "oss" | "ollama" | "lmstudio" | "llama.cpp" | "llamacpp" | "vllm" | "rapid-mlx"
     )
 }
 
