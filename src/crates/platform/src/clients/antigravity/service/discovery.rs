@@ -49,12 +49,14 @@ impl Service {
             if Instant::now() >= deadline {
                 break;
             }
-            let mut candidates = crate::os::listening_ports(server.pid)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|_| !server.token.is_empty())
-                .map(|port| ("https", port, server.token.clone()))
-                .collect::<Vec<_>>();
+            let ports = crate::os::listening_ports(server.pid).unwrap_or_default();
+            let (plain, others): (Vec<u16>, Vec<u16>) =
+                ports.into_iter().partition(|port| server.http == Some(*port));
+            let mut candidates = Vec::new();
+            if !server.token.is_empty() {
+                candidates.extend(plain.into_iter().map(|port| ("http", port, server.token.clone())));
+                candidates.extend(others.into_iter().map(|port| ("https", port, server.token.clone())));
+            }
             if let Some((port, token)) = server.extension {
                 candidates.push(("http", port, token));
             }
