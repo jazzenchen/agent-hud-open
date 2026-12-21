@@ -166,6 +166,9 @@ fn bringing_a_claude_tab_to_the_front_renders_its_reply_seen_and_keeps_the_usage
     let ended = Utc::now().timestamp_millis() - 600_000;
     let file = claude_desktop_session(home, id, tab, ended, ended - 60_000);
     let mut backend = fixture(home);
+    // Only the focus change below should invalidate the snapshot.
+    let _stable = crate::starters::TEST_CHANGES.read().unwrap();
+    crate::snapshot::PINNED_CLOCK.set(Some(ended + 600_000));
     let snapshot = backend.request("snapshot", json!({})).unwrap();
     assert_eq!(seen_in(&snapshot, id), Some(json!(false)));
     let changes_only = json!({"changesOnly": true});
