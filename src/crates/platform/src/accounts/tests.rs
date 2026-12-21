@@ -914,13 +914,11 @@ fn antigravity_usage_is_a_fallback_even_after_failure_and_restart() {
         .unwrap()
         .push(cli.quotas[0].clone());
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("last-account-readings.json"),
-        copy.to_string(),
-    )
-    .unwrap();
+    let data = dir.path().join("data");
+    crate::os::private_directory(&data).unwrap();
+    std::fs::write(data.join("last-account-readings.json"), copy.to_string()).unwrap();
     static READERS: Providers = &[&agents::antigravity::account::PROVIDER];
-    let restored = restart_copy::load(dir.path(), READERS);
+    let restored = restart_copy::load(&data, READERS);
     let kept = &restored.readings[0].0;
     assert_eq!(kept.quotas.len(), 2);
     assert_eq!(kept.additional_accounts.len(), 1);

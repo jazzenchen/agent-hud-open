@@ -125,13 +125,10 @@ impl SessionDriver {
         if !valid_uuid(session) {
             return Seize::No;
         }
-        #[cfg(target_os = "macos")]
         let sleeping_worker = matches!(processes, [p] if !p.background && p.idle
             && p.entrypoint == "claude-desktop-3p"
             && self.channel.asleep(session, SystemTime::now())
             && crate::os::desktop_resumes(p.pid, session));
-        #[cfg(not(target_os = "macos"))]
-        let sleeping_worker = false;
         let ends = crate::os::ENDS_PROCESSES
             && (sleeping_worker
                 || processes

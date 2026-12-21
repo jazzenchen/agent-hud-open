@@ -387,12 +387,11 @@ mod tests {
 
     #[test]
     fn native_actions_and_remote_share_one_owner_per_profile() {
-        let a = for_channel(std::path::Path::new("/qa/a"));
-        assert!(Arc::ptr_eq(&a, &for_channel(std::path::Path::new("/qa/a"))));
-        assert!(!Arc::ptr_eq(
-            &a,
-            &for_channel(std::path::Path::new("/qa/b"))
-        ));
+        let dir = tempfile::tempdir().unwrap();
+        let profile = dir.path().join("a");
+        let a = for_channel(&profile);
+        assert!(Arc::ptr_eq(&a, &for_channel(&profile)));
+        assert!(!Arc::ptr_eq(&a, &for_channel(&dir.path().join("b"))));
         let state = Arc::new(Mutex::new(State::default()));
         let (input, _) = mpsc::channel();
         lock(&a.0).insert(
