@@ -238,10 +238,10 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         let _ = record::write(&self.receipts, Provider::Claude, &session.id);
         Ok(hold)
     }
-    fn release(&self, session: &str) -> Result<()> {
-        self.stop_job(session)?;
+    fn release(&self, session: &str) -> Result<bool> {
+        let stopped = self.stop_job(session)?;
         record::remove(&self.receipts, Provider::Claude, session);
-        Ok(())
+        Ok(stopped)
     }
 }
 
@@ -339,14 +339,14 @@ impl SessionDriver {
     /// terminal can open it. The conversation and the job stay with Claude Code.
     /// Nothing to do while no job has it; refused while its turn runs or waits
     /// for the person, which stopping would end.
-    fn stop_job(&self, session: &str) -> Result<()> {
+    fn stop_job(&self, session: &str) -> Result<bool> {
         let config = &self.config.claude_config;
         let jobs: Vec<Process> = live(config, session)
             .into_iter()
             .filter(|process| process.background)
             .collect();
         if jobs.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         if jobs.iter().any(|process| process.busy) {
             return Err(Failure::Rejected("The session's turn has not ended".into()));
@@ -368,7 +368,7 @@ impl SessionDriver {
         if !wait(Duration::from_secs(10), || live(config, session).is_empty()) {
             return Err(Failure::TimedOut);
         }
-        Ok(())
+        Ok(true)
     }
 }
 

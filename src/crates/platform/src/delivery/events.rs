@@ -2,7 +2,7 @@
 //! A replay of a saved receipt never submits anything. No message text or
 //! second copy of the delivery state is retained by this observer.
 use super::*;
-use agent_hud_core::{MessagePhase, StandardEvent};
+use agent_hud_core::{MessagePhase, SessionAction, StandardEvent};
 use std::{
     path::Path,
     sync::{PoisonError, Weak},
@@ -44,6 +44,16 @@ fn desktop() -> Option<Arc<Observer>> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .upgrade()
+}
+
+pub(super) fn session_action(action: SessionAction, provider: Provider, session: &str) {
+    if let Some(observer) = desktop() {
+        observer.publish(StandardEvent::session_action(
+            action,
+            provider.as_str(),
+            session,
+        ));
+    }
 }
 
 pub(super) fn submitted(

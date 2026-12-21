@@ -190,9 +190,8 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         record::write(&self.receipts, Provider::Codex, &session.id)?;
         Ok(Hold::Ours)
     }
-    fn release(&self, thread: &str) -> Result<()> {
-        record::remove(&self.receipts, Provider::Codex, thread);
-        Ok(())
+    fn release(&self, thread: &str) -> Result<bool> {
+        Ok(record::remove(&self.receipts, Provider::Codex, thread))
     }
 }
 

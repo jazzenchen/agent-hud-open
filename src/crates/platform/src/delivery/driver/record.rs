@@ -37,10 +37,9 @@ pub(in crate::delivery) fn write(receipts: &Path, provider: Provider, session: &
     atomic_json(&path, &note)
 }
 
-pub(in crate::delivery) fn remove(receipts: &Path, provider: Provider, session: &str) {
-    if let Some(path) = path(receipts, provider, session) {
-        let _ = std::fs::remove_file(path);
-    }
+/// True only for the caller that actually removed the note.
+pub(in crate::delivery) fn remove(receipts: &Path, provider: Provider, session: &str) -> bool {
+    path(receipts, provider, session).is_some_and(|path| std::fs::remove_file(path).is_ok())
 }
 
 /// Whether a takeover note of `session` is kept beside the start receipts

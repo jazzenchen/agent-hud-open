@@ -19,6 +19,7 @@
 //! The host's `sessions` is the one entry above this: it looks the session
 //! up, asks here, and keeps what no agent could do.
 use super::*;
+use agent_hud_core::SessionAction;
 use std::path::Path;
 
 mod answers;
@@ -107,9 +108,9 @@ pub(in crate::delivery) trait SessionDriver: Send + Sync {
         Ok(())
     }
     /// Lets `session` go, for the program the person goes on with it in.
-    /// Nothing to do for one Agent HUD does not run.
-    fn release(&self, _session: &str) -> Result<()> {
-        Ok(())
+    /// True when handed back, false when there was nothing to release.
+    fn release(&self, _session: &str) -> Result<bool> {
+        Ok(false)
     }
 }
 
@@ -362,10 +363,11 @@ impl SessionDrivers {
             return Err(unsupported());
         }
         let driver = self.of(provider.as_str()).ok_or_else(unsupported)?;
-        Ok(Takeover {
-            hold: driver.take(session)?,
-            ..now
-        })
+        let hold = driver.take(session)?;
+        if hold.taken() {
+            events::session_action(SessionAction::TakenOver, provider, &session.id);
+        }
+        Ok(Takeover { hold, ..now })
     }
 
     /// Lets session `session` go, so the person goes on in the program they
@@ -375,11 +377,13 @@ impl SessionDrivers {
     pub fn release(&self, provider: Provider, session: &str) -> Result<()> {
         let back = self
             .of(provider.as_str())
-            .map_or(Ok(()), |driver| driver.release(session));
-        if let Err(why) = &back {
-            failures::keep(&self.receipts, "handBack", provider, session, why);
+            .map_or(Ok(false), |driver| driver.release(session));
+        match &back {
+            Ok(true) => events::session_action(SessionAction::Returned, provider, session),
+            Ok(false) => {}
+            Err(why) => failures::keep(&self.receipts, "handBack", provider, session, why),
         }
-        back
+        back.map(drop)
     }
 
     /// `release`, answered as every action is, with where the session stands
