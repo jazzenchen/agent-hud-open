@@ -1,0 +1,9 @@
+{
+  "name": "turn-log",
+  "version": "1.0.0",
+  "hooks": {
+    "session.turn.*": [
+      { "type": "command", "command": "./record.py", "timeout": 5 }
+    ]
+  }
+}

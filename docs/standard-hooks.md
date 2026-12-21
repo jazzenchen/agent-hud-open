@@ -1,0 +1,54 @@
+# Subscribe to Agent HUD events
+
+This preview supports read-only notifications from the desktop app. A handler can run a local executable or send an HTTP POST. Each receives the same flat UTF-8 JSON object. No listener or polling loop is needed in a command plugin.
+
+## Try a local command
+
+Copy [turn-log](../examples/plugins/turn-log) to `~/.agent-hud/plugins/turn-log/`. The sample needs Python 3 and an executable `record.py` on macOS or Linux. In `~/.agent-hud/enabled-plugins.json`, add the following entry, preserving any other entries.
+
+```json
+{ "turn-log": [] }
+```
+
+Restart Agent HUD, run a turn in a connected agent, then check `turns.log` in the plugin folder. Remove the entry and restart to turn it off. Copying a plugin alone leaves it disabled. Only enable code you trust. A command runs with your user account's privileges. The content setting only controls which fields Agent HUD sends.
+
+The folder name must match the manifest's `name` and use ASCII letters, digits, underscores or hyphens. The manifest is [plugin.json](../examples/plugins/turn-log/plugin.json). Use an exact event type or one trailing wildcard. Every matching handler runs, so avoid overlapping patterns for the same destination.
+
+For each notification Agent HUD starts the executable directly in the plugin directory. Use a relative path to an executable inside that directory. No shell expression is evaluated. Read one JSON document from stdin through EOF and exit with code zero for success. Stdout and stderr are ignored. A handler cannot approve a request or change a message.
+
+## Send a webhook
+
+Use a handler like this in the same manifest's hook list.
+
+```json
+{ "type": "http", "url": "http://127.0.0.1:5678/webhook/agent-hud", "timeout": 5 }
+```
+
+The body is JSON with content type `application/json`. Only loopback addresses and localhost may use plain HTTP. Other destinations require HTTPS. Redirects are disabled. A 2xx response signals success.
+
+## Payload and delivery
+
+```json
+{
+  "type": "session.turn.completed",
+  "version": 1,
+  "event_id": "evt_35c0d435b6630560",
+  "time": "2026-12-18T02:40:00.123Z",
+  "agent": { "id": "codex", "name": "Codex", "client": "Codex CLI" },
+  "session_id": "codex:abc",
+  "native_session_id": "abc",
+  "turn_id": "t1",
+  "usage": { "model": "example", "input_tokens": 10, "output_tokens": 20 }
+}
+```
+
+Fields depend on the source. Ignore unknown fields and types. Deduplicate with `event_id`. The desktop app writes the available event names and static agent integration capabilities to `~/.agent-hud/capabilities.json`. A capability describes integration support. The active client and session determine which facts actually arrive.
+
+- `session.created` and `session.ended` report a known creation time and detected process closure.
+- `session.turn.started` and one of `completed`, `failed`, `interrupted`, or `limited` under the same prefix describe observed turn changes. Token counts come from metered calls within the turn's time window when available.
+- `session.waiting` reports a client notification with no request card. `session.context.compacted` reports a confirmed transcript boundary.
+- `quota.low` and `quota.reset` follow quota alerts.
+
+By default payloads include metadata such as the working directory and session IDs. To receive available titles, prompts, messages and errors, request `"permissions": ["content"]` in the manifest and grant `["content"]` for that plugin in the enabled file. Missing grants and unknown permission requests disable the plugin.
+
+Delivery follows collection, so transcript events can arrive after the underlying action. Only visible top-level sessions are included. There is no historical replay on launch. Each plugin processes its own queue in order. The default handler timeout is five seconds, bounded to 1–60 seconds. Delivery is best effort. A full queue (256 events) drops new events. Failures are never retried.
