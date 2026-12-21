@@ -116,6 +116,7 @@ pub(in crate::delivery) trait SessionDriver: Send + Sync {
 
 /// Every agent's driver, over the senders and the starts of this app.
 pub struct SessionDrivers {
+    claude_sessions: Arc<claude::managed::Pool>,
     /// Where the starts keep their receipts, and the drivers their notes.
     receipts: PathBuf,
     /// Each agent that has a driver here, by its id.
@@ -127,6 +128,7 @@ impl SessionDrivers {
     pub fn new(clients: &LocalClients, starts: &SessionStarts) -> Self {
         use agent_hud_agents as agents;
         let (config, receipts, runner) = starts.parts();
+        let _ = starts.claude_sessions.set(clients.claude_sessions.clone());
         let mut drivers: Vec<(&'static str, Box<dyn SessionDriver>)> = vec![
             (
                 agents::claude::AGENT.id,
@@ -165,6 +167,7 @@ impl SessionDrivers {
             drivers.push((agents::kimi::AGENT.id, Box::new(driver)));
         }
         Self {
+            claude_sessions: clients.claude_sessions.clone(),
             receipts: receipts.to_path_buf(),
             drivers,
         }
@@ -398,6 +401,9 @@ impl SessionDrivers {
     /// messages itself. The processes are looked at only for one with a note
     /// of it.
     pub fn taken_over(&self, provider: Provider, session: &str) -> bool {
+        if provider == Provider::Claude {
+            return self.claude_sessions.owns(session);
+        }
         record::read(&self.receipts, provider, session).is_some()
             && matches!(
                 self.takeover(provider, session),

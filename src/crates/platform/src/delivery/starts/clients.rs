@@ -30,6 +30,54 @@ impl SessionStarts {
         if let Some(level) = &request.permission {
             arguments.extend(["--permission-mode".into(), level.clone()]);
         }
+        // start_linked has already verified the offered folder and Claude trust.
+        if let Some(pool) = self
+            .claude_sessions
+            .get()
+            .filter(|_| request.app == Some(StartApp::Cli))
+        {
+            if claude::managed::supported(
+                &*self.runner,
+                &self.plan(&executable, vec!["--version".into()], Some(folder), 5),
+            )? {
+                let id = uuid::Uuid::new_v4().to_string();
+                arguments.extend(claude::managed::arguments(&id, false));
+                pool.start(&id, &self.plan(&executable, arguments, Some(folder), 30))?;
+                let first = SendRequest {
+                    provider: Provider::Claude,
+                    session_id: id.clone(),
+                    request_id: request.request_id.clone(),
+                    text: request.text.clone(),
+                    form: PromptForm::Own,
+                    operation: Operation::Automatic,
+                    expected_turn_id: None,
+                    model: None,
+                    reasoning_effort: None,
+                    permission: None,
+                    images: Vec::new(),
+                };
+                if let Err(error) = pool.send(&first) {
+                    if !matches!(error, Failure::AcceptanceUncertain) {
+                        let _ = pool.release(&id);
+                    }
+                    return Err(error);
+                }
+                return Ok(StartReceipt {
+                    channel: Some(agent_hud_agents::brand::Means::Run),
+                    code: None,
+                    words: None,
+                    provider: Provider::Claude,
+                    request_id: request.request_id.clone(),
+                    session_id: Some(id),
+                    thread_id: None,
+                    state: "started".into(),
+                    reason: None,
+                    job_id: None,
+                    handoff_pending: false,
+                    permission: None,
+                });
+            }
+        }
         arguments.extend(["--bg".into(), "--".into(), request.text.clone()]);
         let output = self
             .runner

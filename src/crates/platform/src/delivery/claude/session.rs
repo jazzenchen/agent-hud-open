@@ -321,49 +321,30 @@ impl SessionDriver {
         // Print mode does not ask for directory trust. Never start it in a
         // directory Claude has not already trusted. Older installations keep
         // using Claude's background job, with its own trust check.
-        if self.runner.local_stdio() && trusted(&self.config, &folder) {
-            let version = self.runner.run(&plan(
-                &self.config,
-                &executable,
-                vec!["--version".into()],
-                Some(&folder),
-                5,
-            ))?;
-            let supported = String::from_utf8_lossy(&version.stdout)
-                .split_whitespace()
-                .next()
-                .and_then(|v| {
-                    v.split('.')
-                        .map(str::parse::<u32>)
-                        .collect::<std::result::Result<Vec<_>, _>>()
-                        .ok()
-                })
-                .is_some_and(|v| v.as_slice() >= &[2, 1, 353]);
-            if supported && version.code == Some(0) {
-                if !live(&self.config.claude_config, session).is_empty() {
-                    return Err(Failure::Rejected(format!("{HELD}: another process")));
-                }
-                let args = [
-                    "-p",
-                    "--resume",
-                    session,
-                    "--verbose",
-                    "--input-format",
-                    "stream-json",
-                    "--output-format",
-                    "stream-json",
-                    "--replay-user-messages",
-                ];
-                let command = plan(
+        if trusted(&self.config, &folder)
+            && managed::supported(
+                &*self.runner,
+                &plan(
                     &self.config,
                     &executable,
-                    args.into_iter().map(str::to_owned).collect(),
+                    vec!["--version".into()],
                     Some(&folder),
-                    30,
-                );
-                self.managed.start(session, &command)?;
-                return Ok(Hold::Ours);
+                    5,
+                ),
+            )?
+        {
+            if !live(&self.config.claude_config, session).is_empty() {
+                return Err(Failure::Rejected(format!("{HELD}: another process")));
             }
+            let command = plan(
+                &self.config,
+                &executable,
+                managed::arguments(session, true),
+                Some(&folder),
+                30,
+            );
+            self.managed.start(session, &command)?;
+            return Ok(Hold::Ours);
         }
         let run = |arguments: Vec<String>, directory: Option<&Path>| {
             self.runner

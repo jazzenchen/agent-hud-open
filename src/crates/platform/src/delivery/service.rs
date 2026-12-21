@@ -32,6 +32,7 @@ impl LocalClients {
         }
         private_dir(&paths.receipts)?;
         Ok(Self {
+            claude_sessions: claude::managed::for_channel(&paths.claude_channel),
             paths,
             targets: Mutex::new(targets),
             gates: Mutex::new(HashMap::new()),
@@ -45,7 +46,6 @@ impl LocalClients {
             access: Access::BUILT_IN,
             modes: Mutex::new(HashMap::new()),
             known: Mutex::default(),
-            claude_sessions: Default::default(),
             seizing: Default::default(),
         })
     }

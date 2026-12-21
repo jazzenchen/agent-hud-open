@@ -39,6 +39,59 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+pub(in crate::delivery) fn supported(
+    runner: &dyn crate::delivery::process::ProcessRunner,
+    probe: &CommandPlan,
+) -> Result<bool> {
+    if !runner.local_stdio() {
+        return Ok(false);
+    }
+    let version = runner.run(probe)?;
+    Ok(version.code == Some(0)
+        && String::from_utf8_lossy(&version.stdout)
+            .split_whitespace()
+            .next()
+            .and_then(|v| {
+                v.split('.')
+                    .map(str::parse::<u32>)
+                    .collect::<std::result::Result<Vec<_>, _>>()
+                    .ok()
+            })
+            .is_some_and(|v| v.as_slice() >= &[2, 1, 353]))
+}
+
+pub(in crate::delivery) fn arguments(id: &str, resume: bool) -> Vec<String> {
+    [
+        "-p",
+        if resume { "--resume" } else { "--session-id" },
+        id,
+        "--verbose",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--replay-user-messages",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
+}
+
+// The native session-action handler and Remote each construct LocalClients.
+// They must address the same actor, but never cross a profile boundary.
+pub(in crate::delivery) fn for_channel(channel: &std::path::Path) -> Arc<Pool> {
+    use std::sync::{LazyLock, Weak};
+    static POOLS: LazyLock<Mutex<HashMap<PathBuf, Weak<Pool>>>> = LazyLock::new(Default::default);
+    let mut pools = lock(&POOLS);
+    pools.retain(|_, value| value.strong_count() > 0);
+    if let Some(pool) = pools.get(channel).and_then(Weak::upgrade) {
+        return pool;
+    }
+    let pool = Arc::new(Pool::default());
+    pools.insert(channel.to_owned(), Arc::downgrade(&pool));
+    pool
+}
+
 impl Pool {
     fn get(&self, id: &str) -> Option<Arc<Session>> {
         let mut sessions = lock(&self.0);
@@ -70,18 +123,18 @@ impl Pool {
             if state.closed {
                 continue;
             }
-            turns.remove(id);
-            if let Some(value) = state
+            // Invalidate the cached row on idle takeover and hand-back too.
+            // This map is for change detection only. Only turn() goes on the wire.
+            let value = state
                 .active
                 .clone()
                 .or_else(|| state.stopped.as_ref().map(|s| format!("stopped:{s}")))
-            {
-                turns.insert(id.clone(), value);
-            }
+                .unwrap_or_else(|| "managed:idle".into());
+            turns.insert(id.clone(), value);
         }
     }
 
-    pub(super) fn start(&self, id: &str, plan: &CommandPlan) -> Result<()> {
+    pub(in crate::delivery) fn start(&self, id: &str, plan: &CommandPlan) -> Result<()> {
         let mut command = crate::os::engine_command(&plan.executable, &plan.arguments)
             .map_err(Failure::Unsupported)?;
         command
@@ -138,7 +191,7 @@ impl Pool {
             .map_err(|_| Failure::AcceptanceUncertain)?
     }
 
-    pub(super) fn release(&self, id: &str) -> Result<bool> {
+    pub(in crate::delivery) fn release(&self, id: &str) -> Result<bool> {
         let Some(session) = self.get(id) else {
             return Ok(false);
         };
@@ -331,6 +384,33 @@ fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_actions_and_remote_share_one_owner_per_profile() {
+        let a = for_channel(std::path::Path::new("/qa/a"));
+        assert!(Arc::ptr_eq(&a, &for_channel(std::path::Path::new("/qa/a"))));
+        assert!(!Arc::ptr_eq(
+            &a,
+            &for_channel(std::path::Path::new("/qa/b"))
+        ));
+        let state = Arc::new(Mutex::new(State::default()));
+        let (input, _) = mpsc::channel();
+        lock(&a.0).insert(
+            "qa".into(),
+            Arc::new(Session {
+                input,
+                state: state.clone(),
+            }),
+        );
+        let mut projected = Default::default();
+        a.project(&mut projected);
+        assert!(projected.contains_key("qa"));
+        assert!(a.turn("qa").is_none());
+        lock(&state).closed = true;
+        let mut released = Default::default();
+        a.project(&mut released);
+        assert!(released.is_empty());
+    }
 
     #[test]
     fn replay_joins_only_before_result() {

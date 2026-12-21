@@ -126,6 +126,7 @@ const DESKTOP_CACHE_TTL: Duration = Duration::from_secs(60);
 pub(super) type Finds = fn(&StartConfig, &str) -> Option<PathBuf>;
 
 pub struct SessionStarts {
+    pub(super) claude_sessions: std::sync::OnceLock<Arc<claude::managed::Pool>>,
     config: StartConfig,
     pub(super) receipts: PathBuf,
     offers: Vec<StartOffer>,
@@ -179,6 +180,7 @@ impl SessionStarts {
         Ok(Self {
             config,
             receipts,
+            claude_sessions: Default::default(),
             offers: Vec::new(),
             runner,
             applications: None,
