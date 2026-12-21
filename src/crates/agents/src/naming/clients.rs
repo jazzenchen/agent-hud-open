@@ -43,7 +43,9 @@ pub fn client_name(source: &str, client: Option<&str>) -> Option<String> {
         ),
         "claude" => Some(match client {
             Some("cli") => "Claude Code CLI".into(),
-            Some("claude-desktop") => "Claude Code Desktop".into(),
+            _ if crate::split::of_log(source, client) == crate::split::CLAUDE_DESKTOP => {
+                "Claude Code Desktop".into()
+            }
             Some("claude-vscode") => "Claude Code IDE extension".into(),
             Some(other) if other.starts_with("sdk-") => "Claude Agent SDK".into(),
             Some(other) if other != "Claude Code" => other.into(),

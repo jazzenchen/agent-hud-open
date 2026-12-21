@@ -259,7 +259,9 @@ fn hold(claude_config: &Path, session: &str) -> Option<Hold> {
     };
     Some(if process.background {
         in_background(process.job.clone())
-    } else if process.entrypoint == "claude-desktop" {
+    } else if agent_hud_agents::split::of_log("claude", Some(&process.entrypoint))
+        == agent_hud_agents::split::CLAUDE_DESKTOP
+    {
         Hold::held(Holder::ClaudeDesktop, None)
     } else {
         Hold::held(Holder::ClaudeTerminal, None)

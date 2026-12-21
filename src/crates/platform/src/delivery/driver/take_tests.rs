@@ -142,6 +142,12 @@ fn a_claude_session_is_held_by_whichever_live_process_has_it() {
             "claude-desktop",
             Hold::held(Holder::ClaudeDesktop, None),
         ),
+        (
+            "interactive",
+            "claude-desktop-3p",
+            Hold::held(Holder::ClaudeDesktop, None),
+        ),
+        ("bg", "claude-desktop-3p", in_background()),
         ("bg", "cli", in_background()),
         // A job the desktop app's own session started keeps its entrypoint.
         ("bg", "claude-desktop", in_background()),
