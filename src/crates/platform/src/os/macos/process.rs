@@ -72,6 +72,22 @@ pub(crate) fn app_ancestors(pid: u32) -> Vec<u32> {
     result
 }
 
+/// Confirm that the Desktop worker is dedicated to this exact conversation.
+pub(crate) fn desktop_resumes(pid: i32, session: &str) -> bool {
+    let Some(stamp) = process_start(pid) else {
+        return false;
+    };
+    let Some((args, _)) = arguments(pid).and_then(|data| parse_procargs2(&data, &[])) else {
+        return false;
+    };
+    executable_path(pid).is_some_and(|path| path.file_name().is_some_and(|name| name == "claude"))
+        && args.iter().any(|arg| arg == "--input-format")
+        && args
+            .iter()
+            .any(|arg| arg.strip_prefix("--resume=") == Some(session))
+        && process_start(pid) == Some(stamp)
+}
+
 /// The one `codex` process of this user that listens on loopback `port`: its
 /// arguments and the requested environment variables.
 pub(crate) fn codex_cli_on_port(

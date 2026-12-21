@@ -289,3 +289,25 @@ fn a_thread_is_between_turns_only_where_its_log_says_so() {
         assert_eq!(between(), ended, "{lines:?}");
     }
 }
+
+#[test]
+fn a_sleeping_desktop_registry_entry_alone_never_authorizes_ending_a_worker() {
+    let held = Held::new();
+    let app = App::start();
+    atomic_json(
+        &held.registry,
+        &json!({"pid":app.pid, "sessionId":SESSION,
+        "kind":"interactive","entrypoint":"claude-desktop-3p","status":"idle","statusUpdatedAt":1}),
+    )
+    .unwrap();
+    atomic_json(
+        &held
+            .fixture
+            .root
+            .join(format!("claude-channel/sessions/{SESSION}.json")),
+        &json!({"at":millis(SystemTime::now()), "asleep":true, "channelVersion":3}),
+    )
+    .unwrap();
+    assert!(!held.clients.would_take_over(Provider::Claude, SESSION));
+    assert!(app.runs());
+}

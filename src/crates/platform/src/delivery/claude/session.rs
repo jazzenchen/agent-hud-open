@@ -117,6 +117,39 @@ pub(in crate::delivery) struct SessionDriver {
 }
 
 impl SessionDriver {
+    fn eligibility(&self, session: &str, processes: &[Process]) -> Seize {
+        use crate::claude_plugin::{enabled, installed};
+        let config = &self.config.claude_config;
+        let ready = || {
+            self.config.claude().is_some() && installed(config) && enabled(config).unwrap_or(true)
+        };
+        if !valid_uuid(session) {
+            return Seize::No;
+        }
+        #[cfg(target_os = "macos")]
+        let sleeping_worker = matches!(processes, [p] if !p.background && p.idle
+            && p.entrypoint == "claude-desktop-3p"
+            && self.channel.asleep(session, SystemTime::now())
+            && crate::os::desktop_resumes(p.pid, session));
+        #[cfg(not(target_os = "macos"))]
+        let sleeping_worker = false;
+        let ends = crate::os::ENDS_PROCESSES
+            && (sleeping_worker
+                || processes
+                    .iter()
+                    .all(|process| !process.background && process.alone()));
+        let starts =
+            || job_folder(config, session, None).is_ok_and(|folder| trusted(&self.config, &folder));
+        let free = processes.is_empty();
+        if !(free || ends) || !ready() || !(free || starts()) {
+            Seize::No
+        } else if processes.iter().all(|process| process.idle) {
+            Seize::Now
+        } else {
+            Seize::AfterTurn
+        }
+    }
+
     pub fn new(
         config: StartConfig,
         receipts: PathBuf,
@@ -186,29 +219,7 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     /// ended only where Claude Code starts the job in the session's folder:
     /// else the message goes into that process, as it does with no takeover.
     fn may_seize(&self, session: &str) -> Seize {
-        use crate::claude_plugin::{enabled, installed};
-        let config = &self.config.claude_config;
-        let ready = || {
-            self.config.claude().is_some() && installed(config) && enabled(config).unwrap_or(true)
-        };
-        if !valid_uuid(session) {
-            return Seize::No;
-        }
-        let processes = live(config, session);
-        let ends = crate::os::ENDS_PROCESSES
-            && processes
-                .iter()
-                .all(|process| !process.background && process.alone());
-        let starts =
-            || job_folder(config, session, None).is_ok_and(|folder| trusted(&self.config, &folder));
-        let free = processes.is_empty();
-        if !(free || ends) || !ready() || !(free || starts()) {
-            Seize::No
-        } else if processes.iter().all(|process| process.idle) {
-            Seize::Now
-        } else {
-            Seize::AfterTurn
-        }
+        self.eligibility(session, &live(&self.config.claude_config, session))
     }
     /// Tried on 2026-12-14 (2.1.346): Claude Code ends on a SIGTERM within a
     /// second, gives the terminal back and prints the command that resumes
@@ -216,10 +227,11 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     /// exit. The same session then opens as a background job.
     fn end_holder(&self, session: &str) -> Result<()> {
         let config = &self.config.claude_config;
-        if self.may_seize(session) != Seize::Now {
+        let processes = live(config, session);
+        if self.eligibility(session, &processes) != Seize::Now {
             return Err(Failure::Rejected(format!("{HELD}: a turn runs")));
         }
-        for process in live(config, session) {
+        for process in processes {
             crate::os::end_process(process.pid)?;
         }
         match wait(Duration::from_secs(10), || live(config, session).is_empty()) {
