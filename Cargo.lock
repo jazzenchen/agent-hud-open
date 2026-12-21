@@ -35,6 +35,7 @@ dependencies = [
  "toml_edit",
  "unicode-segmentation",
  "url",
+ "zstd",
 ]
 
 [[package]]

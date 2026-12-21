@@ -24,8 +24,10 @@ pub(crate) fn page(
 ) -> Result<Value, String> {
     // ZCode keeps every session's messages in one database; a page is a run
     // of them in order (`agents::zcode::conversation`), its cursor a place.
-    if source == "zcode" {
-        return database_page(path, source, id, cursor, limit, tail);
+    if let agent_hud_agents::transcript::native::Source::Database(read) =
+        items::of(source).native.source
+    {
+        return database_page(path, source, id, cursor, limit, tail, read);
     }
     if source_db::accepts(path, source) {
         return Err(tr!("Message paging is not available for this compact source; usage and calls remain available"));
@@ -144,17 +146,10 @@ fn database_page(
     cursor: u64,
     limit: usize,
     tail: bool,
+    read: agent_hud_agents::transcript::native::ReadRows,
 ) -> Result<Value, String> {
-    use agent_hud_agents::zcode::conversation;
-    let unreadable = || tr!("Could not read the selected session transcript");
-    let database =
-        agent_hud_agents::sqlite::ReadOnlyDatabase::open(path).map_err(|_| unreadable())?;
-    let read = if tail {
-        conversation::last_messages(&database.connection, id, limit)
-    } else {
-        conversation::messages(&database.connection, id, cursor, limit)
-    }
-    .map_err(|_| unreadable())?;
+    let read = read(path, id, (!tail).then_some(cursor), limit)
+        .map_err(|_| tr!("Could not read the selected session transcript"))?;
     let rule = turns::of(source);
     let reader_items = items::of(source);
     let mut context = Context {

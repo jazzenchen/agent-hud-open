@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+zstd = "=0.14.3"
 agent-hud-l10n.workspace = true
 serde.workspace = true
 serde_json.workspace = true

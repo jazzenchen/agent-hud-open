@@ -9,7 +9,10 @@ use serde_json::{json, Value};
 /// `context.append_loop_event` for assistant text, tool calls and tool
 /// results. Each agent writes its own wire, so a sub-agent's log holds only
 /// its own lines.
-pub static ITEMS: Items = Items { read: items };
+pub static ITEMS: Items = Items {
+    native: crate::transcript::native::LINES,
+    read: items,
+};
 
 fn items(value: &Value, offset: u64) -> Vec<LineItem> {
     match value["type"].as_str() {

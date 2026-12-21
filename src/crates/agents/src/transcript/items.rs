@@ -151,6 +151,7 @@ impl Line {
 }
 
 pub struct Items {
+    pub native: super::native::Provider,
     /// The rows the line at byte `offset` shows.
     pub read: fn(&Value, u64) -> Vec<LineItem>,
 }
@@ -158,7 +159,10 @@ pub struct Items {
 /// The rule for clients that state none of their own yet: every client's
 /// rule in the order all transcripts were read before each client stated its
 /// own, then the shapes no client states yet.
-pub static SHARED: Items = Items { read: shared };
+pub static SHARED: Items = Items {
+    native: crate::transcript::native::LINES,
+    read: shared,
+};
 
 /// The rule of the client with this id, or the shared rule.
 pub fn of(source: &str) -> &'static Items {

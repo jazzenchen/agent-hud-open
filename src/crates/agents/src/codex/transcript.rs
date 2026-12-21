@@ -130,6 +130,17 @@ pub fn response_items(value: &Value, offset: u64) -> Option<Vec<LineItem>> {
 /// written before items were wrapped; `event_msg` lines and the rest show
 /// nothing.
 pub static ITEMS: Items = Items {
+    native: crate::transcript::native::Provider {
+        confirms: |c| {
+            c.exact()
+                || (c.reply.is_some()
+                    && c.native_replies.len() > 1
+                    && c.prompt
+                        .is_none_or(|p| Some(p.trim()) == c.native_prompt.map(str::trim))
+                    && c.reply.map(str::trim) == Some(c.native_replies.join("\n\n").trim()))
+        },
+        ..crate::transcript::native::LINES
+    },
     read: |value, offset| {
         response_items(value, offset)
             .or_else(|| {

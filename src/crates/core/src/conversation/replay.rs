@@ -97,20 +97,10 @@ pub(crate) fn replay(
     to: u64,
     log: &LogHead,
 ) -> Result<Stretch, String> {
-    use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
-    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    use std::io::{BufRead, BufReader, Read};
     let begin = start.unwrap_or(from);
-    // Offsets address a compressed log's decoded text, which has no seeking.
-    let text: Box<dyn Read> = if crate::compressed::is_archive(path) {
-        let mut decoded = zstd::stream::read::Decoder::new(file).map_err(|e| e.to_string())?;
-        std::io::copy(&mut (&mut decoded).take(begin), &mut std::io::sink())
-            .map_err(|e| e.to_string())?;
-        Box::new(decoded)
-    } else {
-        file.seek(SeekFrom::Start(begin))
-            .map_err(|e| e.to_string())?;
-        Box::new(file)
-    };
+    let text =
+        agent_hud_agents::transcript::native::open(path, begin).map_err(|e| e.to_string())?;
     let mut reader = BufReader::new(text.take(to.saturating_sub(begin)));
     let mut offset = begin;
     if start.is_none() && from > 0 {

@@ -47,7 +47,13 @@ fn turn(value: &Value) -> Option<TurnStart> {
 
 /// What a ZCode message shows: the user's words and the notices ZCode shows
 /// them, the replies' text, thinking and tool calls with what each returned.
-pub static ITEMS: Items = Items { read: items };
+pub static ITEMS: Items = Items {
+    native: crate::transcript::native::Provider {
+        source: crate::transcript::native::Source::Database(read_rows),
+        ..crate::transcript::native::LINES
+    },
+    read: items,
+};
 
 fn items(value: &Value, place: u64) -> Vec<LineItem> {
     let info = &value["info"];
@@ -217,3 +223,17 @@ fn millis(value: &Value) -> Option<String> {
 #[cfg(test)]
 #[path = "conversation_tests.rs"]
 mod tests;
+
+fn read_rows(
+    path: &std::path::Path,
+    id: &str,
+    from: Option<u64>,
+    limit: usize,
+) -> Result<Lines, String> {
+    let db = crate::sqlite::ReadOnlyDatabase::open(path).map_err(|e| e.to_string())?;
+    match from {
+        Some(place) => messages(&db.connection, id, place, limit),
+        None => last_messages(&db.connection, id, limit),
+    }
+    .map_err(|e| e.to_string())
+}

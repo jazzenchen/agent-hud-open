@@ -245,6 +245,7 @@ pub fn queued_words(value: &Value, offset: u64) -> Option<LineItem> {
 /// A Claude page shows its message lines and the words typed into a running
 /// turn; copies of a request show nothing.
 pub static ITEMS: Items = Items {
+    native: crate::transcript::native::LINES,
     read: |value, offset| {
         if request_copy(value) {
             return Vec::new();

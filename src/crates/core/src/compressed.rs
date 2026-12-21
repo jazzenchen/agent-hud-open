@@ -13,10 +13,7 @@ struct Held {
 pub(super) struct Archives {
     held: Option<Held>,
 }
-pub(super) fn is_archive(path: &Path) -> bool {
-    path.to_str()
-        .is_some_and(|s| s.ends_with(".jsonl.zst") || s.ends_with(".jsonl.zstd"))
-}
+pub(super) use agent_hud_agents::transcript::native::archive as is_archive;
 pub(super) fn counterpart(path: &Path) -> PathBuf {
     let text = path.to_string_lossy();
     if is_archive(path) {
@@ -31,15 +28,7 @@ pub(super) fn counterpart(path: &Path) -> PathBuf {
 }
 /// A log's text from its start, decoded where it is compressed.
 pub(super) fn text(path: &Path) -> io::Result<BufReader<Box<dyn Read>>> {
-    let file = File::open(path)?;
-    let text: Box<dyn Read> = if is_archive(path) {
-        let mut decoder = zstd::stream::read::Decoder::new(file)?;
-        decoder.window_log_max(27)?; // As `Archives` reads.
-        Box::new(decoder)
-    } else {
-        Box::new(file)
-    };
-    Ok(BufReader::new(text))
+    agent_hud_agents::transcript::native::open(path, 0).map(BufReader::new)
 }
 #[cfg(test)]
 thread_local! {

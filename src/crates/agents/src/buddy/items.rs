@@ -7,7 +7,10 @@
 use crate::transcript::items::{Items, Line, LineItem, LineKind, ToolCall, SHARED};
 use serde_json::{json, Value};
 
-pub static ITEMS: Items = Items { read };
+pub static ITEMS: Items = Items {
+    native: crate::transcript::native::LINES,
+    read,
+};
 
 fn read(value: &Value, offset: u64) -> Vec<LineItem> {
     let id = value["id"]

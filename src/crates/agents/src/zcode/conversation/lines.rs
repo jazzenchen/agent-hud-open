@@ -7,19 +7,7 @@ use serde_json::{json, Value};
 /// About as much message data as a page of a transcript file reads.
 const BUDGET: usize = 2 * 1024 * 1024;
 
-/// A page of a session's messages, each one line that `ITEMS` and `TURNS`
-/// read.
-#[derive(Debug)]
-pub struct Lines {
-    /// Each message at its place in the session.
-    pub lines: Vec<(u64, Value)>,
-    /// Where the page after this one starts.
-    pub next: u64,
-    /// No message comes after this page.
-    pub complete: bool,
-    /// A message comes before this page.
-    pub earlier: bool,
-}
+pub use crate::transcript::native::Rows as Lines;
 
 /// Session `id`'s messages from place `from` on: at most `limit` of them,
 /// and fewer when their data passes about 2 MiB. `id` is ZCode's own or

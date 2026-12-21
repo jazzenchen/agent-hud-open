@@ -108,6 +108,7 @@ pub static TURNS: Turns = Turns {
 };
 
 pub static ITEMS: Items = Items {
+    native: crate::transcript::native::LINES,
     read: |value, offset| {
         if value.get("ts").is_none() || value.get("data").is_none() {
             return (crate::claude::transcript::ITEMS.read)(value, offset);

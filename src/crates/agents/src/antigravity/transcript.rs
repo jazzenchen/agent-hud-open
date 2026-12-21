@@ -91,7 +91,10 @@ pub static TURNS: Turns = Turns {
 
 /// Visible user prompts, assistant thinking, assistant text, and tool calls in
 /// an Antigravity `transcript.jsonl` step.
-pub static ITEMS: Items = Items { read: read_items };
+pub static ITEMS: Items = Items {
+    native: crate::transcript::native::LINES,
+    read: read_items,
+};
 
 fn read_items(value: &Value, offset: u64) -> Vec<LineItem> {
     let timestamp = value["created_at"]

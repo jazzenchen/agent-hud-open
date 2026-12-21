@@ -12,6 +12,7 @@ mod kept_words;
 pub mod live;
 pub mod log;
 pub mod metering;
+pub mod native;
 pub mod records;
 pub mod segments;
 mod session_state;

@@ -274,7 +274,10 @@ pub static TURNS: crate::transcript::turns::Turns = crate::transcript::turns::Tu
 /// the model (runtime context, skill catalog, time, background jobs…). An
 /// `assistant/message` holds the reply in `data.message.content`, as text
 /// blocks next to its reasoning and tool calls; only the text shows.
-pub static ITEMS: Items = Items { read: items };
+pub static ITEMS: Items = Items {
+    native: crate::transcript::native::LINES,
+    read: items,
+};
 
 fn items(value: &Value, offset: u64) -> Vec<LineItem> {
     let data = &value["data"];
