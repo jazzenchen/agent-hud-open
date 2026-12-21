@@ -17,9 +17,24 @@ impl LocalClients {
         crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
             .checked_in(SystemTime::now())
             .filter_map(|(session, check)| {
-                crate::claude_plugin::ClaudeChannel::abortable(&check).map(|turn| (session, turn))
+                crate::claude_plugin::ClaudeChannel::abortable(&check)
+                    .or_else(|| {
+                        check["stoppedPrompt"]
+                            .as_str()
+                            .map(|id| format!("stopped:{id}"))
+                    })
+                    .map(|turn| (session, turn))
             })
             .collect()
+    }
+    /// Absence of a running turn alone is not evidence of interruption.
+    pub fn claude_stopped(&self, session: &str, prompt: &str) -> bool {
+        !prompt.is_empty()
+            && crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
+                .fresh_entry(session, SystemTime::now())
+                .is_some_and(|entry| {
+                    entry["stopTurn"].is_null() && entry["stoppedPrompt"] == prompt
+                })
     }
     /// Native turn identities can change independently of transcript revisions.
     pub fn codex_turns(&self) -> std::collections::BTreeMap<String, String> {

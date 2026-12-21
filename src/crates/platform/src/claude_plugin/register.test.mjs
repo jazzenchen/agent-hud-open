@@ -573,12 +573,17 @@ test("stop pins the main Claude turn and leaves the next message for idle", asyn
   assert.ok(c.state("stale").refused);
   assert.deepEqual(c.aborted, ["native"]);
   assert.equal(c.state("stop").stopped, "native");
+  assert.equal(c.checkIn().stoppedPrompt, undefined);
   assert.equal(c.submitted.length, 0);
   await c.fire("turn.complete", { turnId: "native", isAborted: true });
   await c.poll();
   assert.equal(c.checkIn().stopTurn, undefined);
   assert.equal(c.submitted.length, 1);
   assert.equal(c.submitted[0].text, "words of next");
+  assert.equal(c.checkIn().stoppedPrompt, "p1");
+  await c.fire("turn.start", { turnId: "next" });
+  await c.poll();
+  assert.equal(c.checkIn().stoppedPrompt, undefined);
 });
 
 test("an old Claude client never submits a stop as a prompt", async () => {

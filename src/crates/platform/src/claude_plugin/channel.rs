@@ -46,11 +46,14 @@ impl ClaudeChannel {
 
     /// Only a fresh check-in from a plugin with a running, abortable main turn.
     pub(crate) fn stop_turn(&self, session: &str, now: SystemTime) -> Option<String> {
+        Self::abortable(&self.fresh_entry(session, now)?)
+    }
+    pub(crate) fn fresh_entry(&self, session: &str, now: SystemTime) -> Option<Value> {
         let at = self.last_check_in(session)?;
         if now.duration_since(at).unwrap_or_default() >= CHECK_IN_LIFETIME {
             return None;
         }
-        Self::abortable(&self.check_in(session)?)
+        self.check_in(session)
     }
     pub(crate) fn abortable(entry: &Value) -> Option<String> {
         if entry["asleep"] == true {

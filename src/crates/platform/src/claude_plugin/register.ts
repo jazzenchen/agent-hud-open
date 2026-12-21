@@ -56,6 +56,9 @@ export const register: Register = on => {
   // The main loop's turn in progress, once Claude Code has begun it: what a
   // steer goes into. None where this Claude Code has no turn events.
   let turn: string | undefined
+  // An interrupted transcript can end on a partial assistant message.
+  // Publish the pinned prompt only after the main loop has also gone idle.
+  let stoppedPrompt: string | undefined
   let hearsTurns = false
   // Steers Claude Code has and has not taken in yet, by their file, with what
   // says that they never went in.
@@ -78,7 +81,7 @@ export const register: Register = on => {
   }
   try {
     on('turn.start', async ($, e, next) => {
-      if (e.agentId === undefined) { running = true; turn = e.turnId; moved(); woke = true }
+      if (e.agentId === undefined) { running = true; stoppedPrompt = undefined; turn = e.turnId; moved(); woke = true }
       return next(e)
     })
     // Answered, interrupted, refused or ended by an API error: idle all the same.
@@ -297,7 +300,7 @@ export const register: Register = on => {
             if (!runs && !archives && looks < APP_LOOKS) await findApp()
             // No check-in while a message's turn is stuck: the last one runs
             // out, and Agent HUD keeps what comes next for the person.
-            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(stops && turn ? { stopTurn: turn } : {}), ...(sleeps ? { asleep: true } : {}) }))
+            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(stops && turn ? { stopTurn: turn } : {}), ...(!running && stoppedPrompt ? { stoppedPrompt } : {}), ...(sleeps ? { asleep: true } : {}) }))
           }
           await askApp(id)
           const folder = `${CHANNEL}/prompts/${id}`
@@ -356,6 +359,7 @@ export const register: Register = on => {
                   continue
                 }
                 await $.turn.abort({ turnId: target })
+                if (!turn || turn === target) { stoppedPrompt = expected; woke = true }
                 await became({ stoppedAt: await $.clock.now(), stopped: target })
               } catch (error) {
                 await became({ refused: String(error) })
