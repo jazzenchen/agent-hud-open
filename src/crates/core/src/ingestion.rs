@@ -25,6 +25,8 @@ pub(crate) use lines::{line, read_lines};
 /// The logs waiting to be read, and how the listing finds them.
 #[derive(Default)]
 pub(crate) struct Reads {
+    pub(crate) timing: Option<crate::data_version::Timing>,
+    pub(crate) recent_input: Option<PathBuf>,
     pub(crate) listing: crate::LogFiles,
     pub(crate) active_checked_at: Option<std::time::Instant>,
     pub(crate) pending: HashSet<PathBuf>,

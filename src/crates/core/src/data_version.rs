@@ -9,6 +9,8 @@ use rusqlite::OptionalExtension;
 use std::time::SystemTime;
 
 mod lost_calls;
+mod timing;
+pub(crate) use timing::Timing;
 
 pub(crate) use lost_calls::mark_lost_calls;
 
@@ -83,7 +85,17 @@ impl AgentHudCore {
             )
             .map_err(|e| e.to_string())?;
         let marker = format!("manual:{cutoff}");
-        record(db, &marker).map_err(|e| e.to_string())?;
+        let timing = Timing {
+            started: Some(Utc::now().timestamp_millis()),
+            last_ms: Timing::load(db).last_ms,
+        };
+        let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
+        record(&tx, &marker)
+            .and_then(|_| timing.save(&tx))
+            .and_then(|_| tx.commit())
+            .map_err(|e| e.to_string())?;
+        self.reads.timing = Some(timing);
+        self.reads.recent_input = None;
         self.data_version = Some(marker);
         self.indexing_run = Some(Run::Again);
         self.listed_once = false;
@@ -120,12 +132,33 @@ impl AgentHudCore {
         let Some(db) = &self.database else {
             return;
         };
-        if self.data_version.as_deref() != Some(DATA_VERSION) {
-            if record(db, DATA_VERSION).is_err() {
-                return;
+        let result = (|| -> rusqlite::Result<()> {
+            let tx = db.unchecked_transaction()?;
+            record(&tx, DATA_VERSION)?;
+            let done = self
+                .reads
+                .timing
+                .as_ref()
+                .and_then(|t| t.started)
+                .map(|start| Timing {
+                    started: None,
+                    last_ms: Some((now - start).max(0)),
+                });
+            if let Some(t) = &done {
+                t.save(&tx)?;
             }
-            self.data_version = Some(DATA_VERSION.into());
+            tx.commit()?;
+            if let Some(t) = done {
+                self.reads.timing = Some(t);
+            }
+            Ok(())
+        })();
+        if let Err(e) = result {
+            eprintln!("Index completion: {e}");
+            return;
         }
+        self.data_version = Some(DATA_VERSION.into());
+        self.reads.recent_input = None;
         self.indexing_run = None;
     }
 }

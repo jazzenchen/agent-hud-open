@@ -725,6 +725,8 @@ fn a_ledger_is_indexed_with_its_progress_and_records_its_data_version() {
 
     let mut backend = fixture(home);
     let first = backend.request("snapshot", json!({})).unwrap();
+    assert_eq!(first["indexing"]["recentRead"]["agent"], "Claude Code");
+    assert!(first["indexing"]["startedAtMs"].is_number());
     assert_eq!(first["indexing"]["kind"], "first", "{}", first["indexing"]);
     assert_eq!(first["indexing"]["dataVersion"], crate::DATA_VERSION);
     let (done, total) = bytes(&first);
@@ -991,6 +993,8 @@ fn manual_reindex_resumes_after_restart_without_doubling_usage() {
     let starting = backend.request("reindex", json!({})).unwrap();
     assert_eq!(starting["indexing"]["kind"], "reindex");
     assert_eq!(starting["indexing"]["bytesDone"], 0);
+    let start = starting["indexing"]["startedAtMs"].as_i64().unwrap();
+    assert!(starting["indexing"]["lastDurationMs"].is_number());
     drop(backend);
     let mut backend = fixture(temp.path());
     assert_eq!(backend.logs[&path].parser_version, 0);
@@ -998,6 +1002,14 @@ fn manual_reindex_resumes_after_restart_without_doubling_usage() {
     assert_eq!(done["indexing"]["complete"], true);
     assert_eq!(done["indexing"]["kind"], Value::Null);
     assert_eq!(done["totals"]["total"], 13);
+    assert!(done["indexing"]["startedAtMs"].is_null());
+    assert!(done["indexing"]["recentRead"].is_null());
+    let elapsed = done["indexing"]["lastDurationMs"].as_i64().unwrap();
+    assert!(elapsed <= Utc::now().timestamp_millis() - start);
+    assert_eq!(
+        backend.request("snapshot", json!({})).unwrap()["indexing"]["lastDurationMs"],
+        elapsed
+    );
     drop(backend);
     assert_eq!(
         fixture(temp.path()).logs[&path].parser_version,

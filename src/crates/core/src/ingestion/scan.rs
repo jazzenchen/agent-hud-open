@@ -61,34 +61,7 @@ impl AgentHudCore {
             self.queue_changed_logs();
             handovers
         };
-        let mut found = self
-            .reads
-            .pending
-            .iter()
-            .filter(|path| only.as_ref().is_none_or(|only| only.contains(*path)))
-            .filter_map(|path| {
-                self.reads
-                    .listing
-                    .files
-                    .get(path)
-                    .map(|file| (path.clone(), *file))
-            })
-            .collect::<Vec<_>>();
-        found.sort_unstable_by_key(|(_, file)| std::cmp::Reverse(file.modified));
-        // A log that could not be read waits out its pause; its failure is
-        // still reported meanwhile.
-        let started = Utc::now().timestamp_millis();
-        if !reminder_only {
-            self.reads.failed.keep(&self.reads.listing.files);
-        }
-        found.retain(|(path, _)| {
-            if self.reads.failed.pausing(path, started) {
-                errors.extend(self.reads.failed.reason(path).map(str::to_owned));
-                false
-            } else {
-                true
-            }
-        });
+        let found = self.reads.ready(only.as_ref(), &mut errors);
         let mut removed = if reminder_only {
             HashSet::new()
         } else {
@@ -488,6 +461,9 @@ impl AgentHudCore {
                 head.set_list_cost(costs.0);
             }
             let held = path.to_string_lossy().into_owned();
+            if self.indexing_run.is_some() && !reminder_only {
+                self.reads.recent_input = Some(path.clone());
+            }
             self.logs.insert(path, head);
             self.parser_cache.insert(log, payload_bytes);
             let _ = self.sync_holding(&[&held]);

@@ -57,6 +57,7 @@ impl crate::AgentHudCore {
     /// The reading half of a collection pass: new log lines, the indexes the
     /// session list joins, and the notice the snapshot carries.
     pub(crate) fn collect(&mut self) {
+        self.prepare_timing();
         let previous_pending = self.reads.pending.len();
         let started = std::time::Instant::now();
         self.queue_due_bot_poll();
@@ -157,6 +158,8 @@ impl crate::AgentHudCore {
         self.source_notice.hash(&mut hash);
         self.storage_issue.hash(&mut hash);
         self.reads.pending.len().hash(&mut hash);
+        self.reads.recent_input.hash(&mut hash);
+        self.indexing_run.is_some().hash(&mut hash);
         (
             self.usage_projection.is_none(),
             self.meters.view.is_none(),
@@ -246,6 +249,9 @@ impl crate::AgentHudCore {
                 && self.storage_issue.is_none()
                 && pending == 0,
             "pending": pending,
+            "startedAtMs": self.reads.timing.as_ref().and_then(|t| t.started),
+            "lastDurationMs": self.reads.timing.as_ref().and_then(|t| t.last_ms),
+            "recentRead": self.recent_index_read(),
             "kind": self.indexing_run.map(data_version::Run::name),
             "dataVersion": crate::DATA_VERSION,
             "bytesDone": bytes_done,

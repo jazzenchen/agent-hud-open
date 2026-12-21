@@ -133,6 +133,12 @@ impl AgentHudCore {
             .commit()
             .map_err(|_| "Could not commit client database page")?;
 
+        if self.indexing_run.is_some() && !encoded[cursor].1.has_watermark {
+            // Prefer a session actually committed in this page. Some pages
+            // only advance the database cursor and have no session title.
+            let index = (0..cursor).rev().find(|&i| written[i]).unwrap_or(cursor);
+            self.reads.recent_input = Some(encoded[index].0.path.clone());
+        }
         let mut held = Vec::new();
         for (index, (mut log, mut head, _, bytes)) in encoded.into_iter().enumerate() {
             if written[index] {
