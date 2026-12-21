@@ -1136,8 +1136,10 @@ fn a_deepseek_steer_waits_for_the_plugin_and_names_the_turn_it_went_into() {
         }
         panic!("no steer was left");
     });
+    steer.expected_turn_id = Some("7".into());
     let receipt = service.send(steer).unwrap();
     let left = plugin.join().unwrap();
+    assert_eq!(left["turn"], "7");
     assert_eq!(left["mode"], "steer");
     assert_eq!(
         left["expiresAt"].as_u64().unwrap() - left["at"].as_u64().unwrap(),

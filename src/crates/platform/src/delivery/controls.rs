@@ -37,6 +37,20 @@ impl LocalClients {
                 })
     }
     /// Native turn identities can change independently of transcript revisions.
+    pub fn deepseek_turns(&self) -> impl Iterator<Item = (String, String)> + '_ {
+        self.deepseek
+            .iter()
+            .flat_map(|channel| channel.live_turns())
+    }
+    pub fn deepseek_turn(&self, session: &str) -> Option<String> {
+        Some(
+            self.deepseek
+                .as_ref()?
+                .live_turn(session)?
+                .as_str()?
+                .to_owned(),
+        )
+    }
     pub fn codex_turns(&self) -> std::collections::BTreeMap<String, String> {
         codex::managed::turns(&self.paths.codex_data)
     }
@@ -58,6 +72,15 @@ impl LocalClients {
                     steer: takes,
                     stop: takes,
                 }
+            }
+            Provider::DeepSeek
+                if self
+                    .deepseek
+                    .as_ref()
+                    .and_then(|channel| channel.live_turn(session))
+                    .is_some_and(|turn| turn.is_null()) =>
+            {
+                TurnControls::default()
             }
             Provider::DeepSeek => TurnControls {
                 steer: self.deepseek_takes_steer(session),

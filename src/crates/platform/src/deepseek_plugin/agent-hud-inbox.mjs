@@ -249,8 +249,8 @@ function inbox({ fs, path, service, read, write, remove, now, quietly, NAME, fol
       if (queues.get(sessionId) === next) queues.delete(sessionId);
     });
   };
-  const prompts = () => {
-    for (const agent of roots()) {
+  const prompts = (agents = roots()) => {
+    for (const agent of agents) {
         const dir = folder("prompts", agent.id);
         let names;
         try {

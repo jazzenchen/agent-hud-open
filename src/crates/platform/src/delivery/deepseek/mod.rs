@@ -50,6 +50,14 @@ pub(crate) fn valid_session(session: &str) -> bool {
 pub struct DeepSeekChannel(Plugin);
 
 impl DeepSeekChannel {
+    pub(super) fn live_turn(&self, session: &str) -> Option<serde_json::Value> {
+        self.0.turn(bare(session), SystemTime::now())
+    }
+
+    pub(super) fn live_turns(&self) -> impl Iterator<Item = (String, String)> {
+        self.0.turns(SystemTime::now())
+    }
+
     pub fn new(directory: PathBuf) -> Self {
         Self(Plugin::new(directory))
     }
@@ -121,7 +129,13 @@ impl DeepSeekChannel {
         }
         if request.operation == Operation::Steer {
             self.0
-                .leave_steer(session, &request.request_id, &request.text, now)
+                .leave_pinned(
+                    session,
+                    &request.request_id,
+                    &request.text,
+                    request.expected_turn_id.as_deref(),
+                    now,
+                )
                 .map_err(failure)?;
             return self.steered(session, &request.request_id);
         }

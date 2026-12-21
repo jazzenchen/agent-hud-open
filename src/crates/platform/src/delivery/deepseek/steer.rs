@@ -21,14 +21,8 @@ impl DeepSeekChannel {
     pub(crate) fn takes_steer(&self, session: &str) -> bool {
         self.0.channel_version(bare(session)) >= STEER_VERSION
     }
-    /// A steer names no turn ahead (the plugin finds the one in progress)
-    /// and no model, and needs a plugin new enough to take it.
+    /// The plugin checks a pinned turn immediately before calling Harness.
     pub(super) fn check_steer(&self, request: &SendRequest) -> Result<()> {
-        if request.expected_turn_id.is_some() {
-            return Err(Failure::Unsupported(
-                "DeepSeek Harness's plugin steers into the turn in progress and takes no turn named ahead".into(),
-            ));
-        }
         if request.model.is_some() {
             return Err(Failure::Unsupported(
                 "A steer goes into the turn in progress in its model; send a model with a queued message".into(),

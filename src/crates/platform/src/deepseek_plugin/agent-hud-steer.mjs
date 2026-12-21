@@ -9,13 +9,15 @@
 // the turn it stopped (stopped). Like agent-hud-inbox.mjs it is not a module
 // of its own: everything it uses comes from its caller there.
 
+function runningTurn(agent) {
+  return agent?.status === "running" && Number.isInteger(agent?.phase?.turn)
+    ? agent.phase.turn : undefined;
+}
+
 /** Steers the words a prompt file holds; `waiting` names a session's asks. */
 function steerer({ service, write, now, quietly, roots, waiting }) {
   /** The app's reason for a steer with no turn to go into (NO_TURN_TO_STEER). */
   const NO_TURN = "No turn is in progress to steer";
-  /** The turn `agent` runs now, or undefined when it runs none. */
-  const runningTurn = (agent) =>
-    agent?.status === "running" && Number.isInteger(agent?.phase?.turn) ? agent.phase.turn : undefined;
   /**
    * Steers the words into the session's turn in progress, out of its queue
    * of messages: Harness's steer reaches the turn's next step. With no turn
@@ -37,9 +39,16 @@ function steerer({ service, write, now, quietly, roots, waiting }) {
       return became({ refused: "The session waits on an approval or a question; a steer would not be read until it is answered" });
     const turn = runningTurn(agent);
     if (turn === undefined) return became({ refused: NO_TURN });
+    if (prompt.turn && prompt.turn !== String(turn))
+      return became({ refused: "The DeepSeek turn has changed" });
+    // Re-read the live root in the submission microtask. A controller may
+    // replace the agent object, even for the same session.
+    const current = () => runningTurn(roots().find((candidate) => candidate.id === sessionId));
     return Promise.resolve()
-      .then(() =>
-        controller.prompt(
+      .then(() => {
+        if (current() !== turn || now() >= prompt.expiresAt || waiting?.(sessionId))
+          throw new Error("The DeepSeek steer is stale");
+        return controller.prompt(
           {
             requestId: String(prompt.id),
             sessionId,
@@ -47,13 +56,13 @@ function steerer({ service, write, now, quietly, roots, waiting }) {
             content: [{ type: "text", text: prompt.text }],
           },
           new AbortController().signal,
-        ),
-      )
+        );
+      })
       .then(
         (result) => {
           if (result?.accepted === false)
             return became({ refused: String(result?.reason ?? "refused") });
-          const still = runningTurn(agent) === turn;
+          const still = current() === turn;
           became(still ? { startedAt: now(), steeredInto: String(turn) } : { startedAt: now() });
         },
         (error) => became({ refused: String(error?.message ?? error) }),

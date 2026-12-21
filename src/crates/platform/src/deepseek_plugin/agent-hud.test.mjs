@@ -232,14 +232,32 @@ test("words a turn takes at once, or on a Harness with no inbox to read, start a
 });
 
 /** Leaves a steer for `session`, as the app does (`leave_steer`). */
-function leaveSteer(channel, id, text) {
+function leaveSteer(channel, id, text, turn) {
   const dir = path.join(channel, "prompts", session);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, `${id}.json`),
-    JSON.stringify({ id, text, at: 1, expiresAt: Date.now() + 8_000, asUser: false, mode: "steer" }),
+    JSON.stringify({ id, text, at: 1, expiresAt: Date.now() + 8_000, asUser: false, mode: "steer", turn }),
   );
 }
+
+test("a delayed steer cannot enter a replacement Harness turn", async (t) => {
+  const { h, plugin, channel, json } = setup(t);
+  let sent = 0;
+  h.ctx.controller = { prompt: async () => { sent++; } };
+  h.agents.set(session, { id: session, status: "running", phase: { turn: 8 } });
+  leaveSteer(channel, "old", "old", "7");
+  leaveSteer(channel, "race", "race", "8");
+  plugin.tick();
+  assert.equal(json("sessions", session + ".json").turn, "8");
+  h.agents.set(session, { id: session, status: "running", phase: { turn: 9 } });
+  await until(() => json("prompts", session, "race.json").refused);
+  assert.match(json("prompts", session, "old.json").refused, /changed/);
+  assert.equal(sent, 0);
+  h.agents.set(session, { id: session, status: "idle" });
+  plugin.tick();
+  assert.equal(json("sessions", session + ".json").turn, null);
+});
 
 test("a steer goes into the turn in progress and names it", async (t) => {
   const { h, plugin, channel, json } = setup(t);

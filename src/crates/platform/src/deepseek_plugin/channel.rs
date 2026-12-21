@@ -28,6 +28,16 @@ impl DeepSeekChannel {
         }
     }
 
+    pub(crate) fn turn(&self, session: &str, now: SystemTime) -> Option<Value> {
+        self.prompts.fresh_entry(session, now)?.get("turn").cloned()
+    }
+
+    pub(crate) fn turns(&self, now: SystemTime) -> impl Iterator<Item = (String, String)> {
+        self.prompts.checked_in(now).filter_map(|(id, entry)| {
+            Some((format!("deepseek:{id}"), entry["turn"].as_str()?.to_owned()))
+        })
+    }
+
     pub fn directory(&self) -> &Path {
         &self.directory
     }
@@ -79,8 +89,19 @@ impl DeepSeekChannel {
         text: &str,
         now: SystemTime,
     ) -> Result<(), Refusal> {
+        self.leave_pinned(session, id, text, None, now)
+    }
+
+    pub(crate) fn leave_pinned(
+        &self,
+        session: &str,
+        id: &str,
+        text: &str,
+        turn: Option<&str>,
+        now: SystemTime,
+    ) -> Result<(), Refusal> {
         self.prompts
-            .leave_for_turn(session, id, (text, false), "steer", None, now)
+            .leave_for_turn(session, id, (text, false), "steer", turn, now)
     }
 
     /// Leaves a stop for `session`'s turn in progress, under the caller's
