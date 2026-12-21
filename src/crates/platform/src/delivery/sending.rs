@@ -22,6 +22,17 @@ impl LocalClients {
         asked: Asked<'_>,
         now: SystemTime,
     ) -> Result<Receipt> {
+        self.send_linked(request, asked, now, None)
+    }
+
+    /// Carry an existing message id to subscribers without changing request identity.
+    pub fn send_linked(
+        &self,
+        request: SendRequest,
+        asked: Asked<'_>,
+        now: SystemTime,
+        message_id: Option<&str>,
+    ) -> Result<Receipt> {
         if let Some(refused) = self.codex_turn_refused(&request) {
             return Err(refused);
         }
@@ -120,7 +131,9 @@ impl LocalClients {
             settled: false,
         };
         let seized = match self.seizes(&request, &target, asked.by) {
-            Seize::AfterTurn => return self.keep(&request, &target, asked, (&file, attempt)),
+            Seize::AfterTurn => {
+                return self.keep(&request, &target, asked, (&file, attempt), message_id)
+            }
             Seize::Now => self.seize(&request),
             Seize::No => Ok(()),
         };
@@ -129,6 +142,7 @@ impl LocalClients {
         self.check_ready(&request, asked, now)
             .map_err(|not| seized.err().unwrap_or(not))?;
         write_attempt(&file, &attempt, true)?;
+        events::submitted(&file, &request, asked, message_id);
         self.hand(&request, &target, asked, (&file, attempt), now)
     }
     /// Whether the client can be handed `request` now.

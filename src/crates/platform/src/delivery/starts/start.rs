@@ -21,6 +21,17 @@ impl SessionStarts {
         offers: &[StartOffer],
         by: By,
     ) -> Result<StartReceipt> {
+        self.start_linked(request, offers, by, None)
+    }
+
+    /// Carry an existing message id to subscribers without changing request identity.
+    pub fn start_linked(
+        &self,
+        request: StartRequest,
+        offers: &[StartOffer],
+        by: By,
+        message_id: Option<&str>,
+    ) -> Result<StartReceipt> {
         if request.provider.abilities().starts == crate::delivery::Starts::Nobody {
             return Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
@@ -186,6 +197,7 @@ impl SessionStarts {
         }
         // One engine alone chosen for the agent, which cannot start this:
         // refused with the choice named, never started another way.
+        let notify = events::starting(&request, by, message_id);
         let refused = refused_by_choice(request.provider, request.model.is_some());
         let result = match request.provider {
             _ if refused.is_some() => Err(Failure::Unsupported(refused.unwrap())),
@@ -261,6 +273,9 @@ impl SessionStarts {
             }
         }
         atomic_json(&key, &json!({"fingerprint":fingerprint,"receipt":receipt}))?;
+        if let Some(notify) = notify {
+            notify(&receipt);
+        }
         Ok(receipt)
     }
 }

@@ -165,10 +165,12 @@ impl LocalClients {
         target: &SessionTarget,
         asked: Asked<'_>,
         (file, mut attempt): (&Path, Attempt),
+        message_id: Option<&str>,
     ) -> Result<Receipt> {
         attempt.receipt.state = DeliveryState::Waiting;
         attempt.receipt.reason = Some(WAITS.into());
         write_attempt(file, &attempt, true)?;
+        events::submitted(file, request, asked, message_id);
         // The session gate orders arrivals, including several in one millisecond.
         // Keep that order on disk instead of breaking ties by directory order.
         let at_ms = self

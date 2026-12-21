@@ -203,7 +203,7 @@ pub fn install(core: &mut AgentHudCore, home: &Path) {
     if workers.is_empty() {
         return;
     }
-    core.on_standard_event(move |event| {
+    let observer = crate::delivery::events::Observer::install(move |event| {
         let event = Arc::new(event);
         for worker in &workers {
             if worker.try_send(event.clone()).is_err() {
@@ -211,6 +211,7 @@ pub fn install(core: &mut AgentHudCore, home: &Path) {
             }
         }
     });
+    core.on_standard_event(move |event| observer.publish(event));
 }
 
 #[cfg(test)]

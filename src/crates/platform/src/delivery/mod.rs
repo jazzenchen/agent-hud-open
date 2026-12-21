@@ -18,6 +18,7 @@ pub fn codex_pinned() -> Option<agent_hud_agents::brand::Kind> {
 }
 mod deepseek;
 mod driver;
+pub(crate) mod events;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;

@@ -5,6 +5,8 @@ use super::*;
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, sync::PoisonError};
 
+pub(super) const RECEIPT_WINDOW: Duration = Duration::from_secs(7 * 86_400);
+
 /// The receipt files read so far: each path's modified time and length as
 /// read, its receipt, and whether it is settled.
 #[derive(Default)]
@@ -25,7 +27,7 @@ impl LocalClients {
     /// Receipt facts remain the durable source for native turn ↔ client request
     /// identity. This does not read any client transcript or create a new writer.
     pub fn known_receipts(&self) -> Result<Vec<Receipt>> {
-        let cutoff = millis(SystemTime::now()).saturating_sub(7 * 86_400_000);
+        let cutoff = millis(SystemTime::now()).saturating_sub(RECEIPT_WINDOW.as_millis() as u64);
         let mut rows = Vec::new();
         for (_, receipt, _) in self.attempts()? {
             if receipt.at_ms >= cutoff {
@@ -223,7 +225,9 @@ pub(super) fn write_attempt(path: &Path, attempt: &Attempt, create: bool) -> Res
         file.sync_all()?;
         Ok(())
     } else {
-        atomic_json(path, attempt)
+        atomic_json(path, attempt)?;
+        events::recorded(path, &attempt.receipt);
+        Ok(())
     }
 }
 /// A receipt whose message may still go in, or be taken back.
