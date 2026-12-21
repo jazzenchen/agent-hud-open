@@ -76,34 +76,42 @@ pub(in crate::delivery) fn start(
         .map_err(|_| Failure::AcceptanceUncertain)?
         .push(owner);
     std::thread::spawn(move || {
+        let mut finished = None;
         while let Ok(None) = server.completion(&thread, &id, Duration::from_millis(75)) {
             let Ok(command) = commands.try_recv() else {
                 continue;
             };
             let stop = command.operation == Operation::Interrupt;
+            let mut ended = false;
             let result = if stop {
                 server
                     .mutation("turn/interrupt", json!({"threadId":thread,"turnId":id}))
                     .and_then(|_| server.completion(&thread, &id, Duration::from_secs(8)))
-                    .and_then(|status| match status.as_deref() {
-                        Some("interrupted") => Ok(()),
-                        Some(_) => Err(Failure::Rejected("staleTurn".into())),
-                        None => Err(Failure::AcceptanceUncertain),
+                    .and_then(|status| {
+                        ended = status.is_some();
+                        match status.as_deref() {
+                            Some("interrupted") => Ok(()),
+                            Some(_) => Err(Failure::Rejected("staleTurn".into())),
+                            None => Err(Failure::AcceptanceUncertain),
+                        }
                     })
             } else {
                 server.mutation("turn/steer",json!({"threadId":thread,"expectedTurnId":id,"input":[{"type":"text","text":command.text}]}))
                     .and_then(|value| if value["turnId"] == id { Ok(()) } else { Err(Failure::AcceptanceUncertain) })
             };
-            let stopped = stop && result.is_ok();
-            let _ = command.reply.send(result);
-            if stopped {
+            if ended {
+                finished = Some((command.reply, result));
                 break;
             }
+            let _ = command.reply.send(result);
         }
         server.finish();
         LIVE.lock()
             .unwrap_or_else(|e| e.into_inner())
             .retain(|live| live.data != data || live.thread != thread || live.turn != id);
+        if let Some((reply, result)) = finished {
+            let _ = reply.send(result);
+        }
     });
     Ok(turn)
 }

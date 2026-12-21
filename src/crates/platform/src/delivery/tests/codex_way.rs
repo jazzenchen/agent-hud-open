@@ -86,11 +86,8 @@ fn a_thread_nobody_holds_without_the_app_runs_in_codex_exec() {
     assert!(runner.opened().is_empty(), "no app to wake");
 }
 
-/// A thread Agent HUD took over runs in its own `codex exec resume` even
-/// where the desktop app is installed, whose queue would wake the app to
-/// take it back; once another program holds it again, nothing runs.
 #[test]
-fn a_thread_agent_hud_took_over_runs_in_its_own_codex_exec() {
+fn a_thread_reopened_elsewhere_refuses_takeover_and_controls() {
     let temp = tempfile::tempdir().unwrap();
     let data = temp.path().join("data");
     let codex = temp.path().join("bin").join("codex");
@@ -101,26 +98,6 @@ fn a_thread_agent_hud_took_over_runs_in_its_own_codex_exec() {
         environment: Default::default(),
         applications: vec![applications],
     };
-    let runner = FakeClaude::new(temp.path().join("claude"));
-    let receipt = codex::deliver_own(
-        &runner,
-        &data,
-        &target(Provider::Codex),
-        &request(Provider::Codex),
-        Some(&route),
-    )
-    .unwrap();
-    assert_eq!(receipt.state, DeliveryState::Started);
-    let launches = runner.launches();
-    let [(plan, _)] = launches.as_slice() else {
-        panic!("{launches:?}");
-    };
-    assert_eq!(
-        plan.arguments,
-        ["exec", "resume", "--skip-git-repo-check", THREAD, "-"]
-    );
-    assert!(runner.opened().is_empty(), "the app is not woken");
-
     // Another program holds the thread's writer lock again: a lock is the
     // open file's, so this one conflicts with the check's own open.
     let locks = data.join("thread-writer-locks");
@@ -128,7 +105,6 @@ fn a_thread_agent_hud_took_over_runs_in_its_own_codex_exec() {
     let lock = std::fs::File::create(locks.join(format!("{THREAD}.lock"))).unwrap();
     lock.lock().unwrap();
     let refused = codex::deliver_own(
-        &runner,
         &data,
         &target(Provider::Codex),
         &request(Provider::Codex),
@@ -139,62 +115,9 @@ fn a_thread_agent_hud_took_over_runs_in_its_own_codex_exec() {
         "{refused:?}"
     );
     assert_eq!(refused.unwrap_err().code(), undelivered::SESSION_BUSY);
-    assert_eq!(runner.launches().len(), 1, "nothing more ran");
-}
-
-/// A taken-over thread's message names its model, thinking level and
-/// permission level to that run alone: `-m`, and `-c` for the thinking level
-/// and the level's sandbox, before the thread.
-#[test]
-fn a_taken_over_threads_message_runs_with_its_model_thinking_and_sandbox() {
-    let temp = tempfile::tempdir().unwrap();
-    let data = temp.path().join("data");
-    let route = QueueRoute {
-        executable: Some(temp.path().join("bin").join("codex")),
-        environment: Default::default(),
-        applications: vec![temp.path().join("Applications")],
-    };
-    let runner = FakeClaude::new(temp.path().join("claude"));
-    let mut named = request(Provider::Codex);
-    named.model = Some("gpt-6-luna".into());
-    named.reasoning_effort = Some("low".into());
-    named.permission = Some("read-only".into());
-    codex::deliver_own(
-        &runner,
-        &data,
-        &target(Provider::Codex),
-        &named,
-        Some(&route),
-    )
-    .unwrap();
-    let launches = runner.launches();
-    assert_eq!(
-        launches[0].0.arguments,
-        [
-            "exec",
-            "resume",
-            "--skip-git-repo-check",
-            "-m",
-            "gpt-6-luna",
-            "-c",
-            "model_reasoning_effort=\"low\"",
-            "-c",
-            "sandbox_mode=\"read-only\"",
-            THREAD,
-            "-"
-        ]
-    );
-    // Never a steer or a stop.
     let mut steer = request(Provider::Codex);
     steer.operation = Operation::Steer;
-    assert!(codex::deliver_own(
-        &runner,
-        &data,
-        &target(Provider::Codex),
-        &steer,
-        Some(&route)
-    )
-    .is_err());
+    assert!(codex::deliver_own(&data, &target(Provider::Codex), &steer, Some(&route)).is_err());
 }
 
 /// Only a thread Agent HUD took over takes those choices; any other Codex

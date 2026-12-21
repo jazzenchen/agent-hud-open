@@ -113,13 +113,7 @@ impl CodexTransport for NativeCodexTransport {
         request: &SendRequest,
         _timeout: Duration,
     ) -> Result<Receipt> {
-        deliver_own(
-            &process::NativeProcessRunner,
-            data,
-            target,
-            request,
-            self.queue.as_ref(),
-        )
+        deliver_own(data, target, request, self.queue.as_ref())
     }
     fn archives(&self) -> bool {
         self.queue
@@ -284,14 +278,13 @@ pub fn desktop_installed(applications: &[std::path::PathBuf]) -> bool {
 /// Runs `request` in a `codex exec resume` of Agent HUD's own, for a thread
 /// it took over; refused while another program holds the thread again.
 pub(super) fn deliver_own(
-    runner: &dyn process::ProcessRunner,
     data: &Path,
     target: &SessionTarget,
     request: &SendRequest,
     queue: Option<&QueueRoute>,
 ) -> Result<Receipt> {
     // A thread Agent HUD has takes a model, thinking level and permission
-    // level with each message; never a steer or a stop (Open: later).
+    // level with each message; live controls go directly to the owner.
     if matches!(request.operation, Operation::Steer | Operation::Interrupt) {
         return Err(Failure::Unsupported(QUEUE_ONLY.into()));
     }
@@ -305,8 +298,28 @@ pub(super) fn deliver_own(
     if thread_open(data, thread) {
         return Err(Failure::Unavailable(undelivered::REOPENED.into()));
     }
-    let settings = exec::settings(request);
-    exec::run_resumed(runner, route, data, thread, &request.text, &settings)?;
+    let mut server = process::StdioServer::for_turn(
+        &route.program()?,
+        data,
+        &route.environment,
+        Duration::from_secs(20),
+    )?;
+    let mut params = serde_json::json!({"threadId":thread});
+    if let Some(model) = &request.model {
+        params["model"] = model.clone().into();
+    }
+    if let Some(effort) = &request.reasoning_effort {
+        params["config"] = serde_json::json!({"model_reasoning_effort":effort});
+    }
+    if let Some((approval, sandbox)) = model_list::preset(request.permission.as_deref()) {
+        params["approvalPolicy"] = approval.into();
+        params["sandbox"] = sandbox.into();
+    }
+    let resumed = server.request("thread/resume", params)?;
+    if resumed["thread"]["id"] != thread {
+        return Err(Failure::Rejected("staleThread".into()));
+    }
+    let turn = managed::start(server, data, thread, &request.text)?;
     Ok(Receipt {
         channel: Some(agent_hud_agents::brand::Means::Run),
         provider: Provider::Codex,
@@ -314,11 +327,11 @@ pub(super) fn deliver_own(
         thread_id: target.thread_id.clone(),
         request_id: request.request_id.clone(),
         client_request_id: format!("agent-hud:{}", request.request_id),
-        turn_id: None,
+        turn_id: Some(turn),
         owner_client_id: None,
         state: DeliveryState::Started,
         at_ms: millis(SystemTime::now()),
-        reason: Some(exec::RUNNING.into()),
+        reason: None,
     })
 }
 

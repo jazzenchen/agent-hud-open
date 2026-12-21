@@ -69,33 +69,6 @@ pub(super) fn arguments_with(thread: &str, settings: &[String]) -> Vec<String> {
     arguments
 }
 
-/// What `request` names for its turn, as `codex exec resume` takes it: the
-/// model (`-m`), the thinking level and the sandbox of its permission level
-/// (`-c`), for that run alone; `config.toml` is untouched. `codex exec`
-/// asks for no approval whatever it is told (tried 2026-12-12: it ran with
-/// `approval_policy` never), so a level's sandbox is what holds it.
-pub(super) fn settings(request: &SendRequest) -> Vec<String> {
-    let mut settings = Vec::new();
-    if let Some(model) = &request.model {
-        settings.extend(["-m".into(), model.clone()]);
-    }
-    if let Some(effort) = &request.reasoning_effort {
-        settings.extend([
-            "-c".into(),
-            format!("model_reasoning_effort={}", toml_text(effort)),
-        ]);
-    }
-    if let Some((_, sandbox)) = super::model_list::preset(request.permission.as_deref()) {
-        settings.extend(["-c".into(), format!("sandbox_mode={}", toml_text(sandbox))]);
-    }
-    settings
-}
-
-/// `value` as a TOML string, as `-c` reads it.
-fn toml_text(value: &str) -> String {
-    serde_json::to_string(value).unwrap_or_default()
-}
-
 /// The folder `thread` works in, as Codex's state database keeps it, where
 /// it is still there.
 fn thread_folder(data: &Path, thread: &str) -> Option<PathBuf> {

@@ -257,7 +257,7 @@ fn a_message_goes_into_codex_queue_and_the_app_is_woken_where_nobody_holds_it() 
 }
 
 #[test]
-fn owned_exec_serializes_followups_before_and_during_the_writer_lock() {
+fn managed_turn_serializes_followups_and_accepts_only_matching_controls() {
     let fixture = Fixture::new();
     let paths = fixture.paths();
     let data = paths.codex_data.clone();
@@ -273,17 +273,34 @@ fn owned_exec_serializes_followups_before_and_during_the_writer_lock() {
     fs::write(
         &script,
         r#"#!/usr/bin/env python3
-import fcntl, os, sys, time
+import fcntl, json, os, sys, time
 os.chdir(os.environ["CODEX_HOME"])
-text = sys.stdin.read()
 os.makedirs("thread-writer-locks", exist_ok=True)
-with open("thread-writer-locks/" + sys.argv[-2] + ".lock", "w") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    with open("order", "a") as out:
-        print(text, file=out)
-    until = time.monotonic() + 10
-    while not os.path.exists(text) and time.monotonic() < until:
-        time.sleep(0.02)
+for line in sys.stdin:
+    msg = json.loads(line)
+    if "id" not in msg: continue
+    result = {}
+    method = msg["method"]
+    if method == "thread/resume":
+        thread = msg["params"]["threadId"]
+        lock = open("thread-writer-locks/" + thread + ".lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        result = {"thread":{"id":thread}}
+    elif method == "turn/start":
+        text = msg["params"]["input"][0]["text"]
+        with open("order", "a") as out:
+            print(text, file=out)
+        result = {"turn":{"id":text}}
+    elif method == "turn/steer":
+        result = {"turnId":text}
+    print(json.dumps({"id":msg["id"], "result":result}),flush=True)
+    if method == "turn/start" and text != "one":
+        until = time.monotonic() + 10
+        while not os.path.exists(text) and time.monotonic() < until:
+            time.sleep(0.02)
+    elif method != "turn/interrupt": continue
+    status = "interrupted" if method == "turn/interrupt" else "completed"
+    print(json.dumps({"method":"turn/completed","params":{"threadId":thread,"turn":{"id":text,"status":status}}}),flush=True)
 "#,
     )
     .unwrap();
@@ -342,7 +359,24 @@ with open("thread-writer-locks/" + sys.argv[-2] + ".lock", "w") as lock:
         DeliveryState::Cancelled
     );
     clients.send_waiting(SystemTime::now());
-    fs::write(data.join("one"), "").unwrap();
+    let controls = clients.turn_controls(Provider::Codex, SESSION);
+    assert!(controls.steer && controls.stop);
+    let mut control = request(Provider::Codex);
+    control.operation = Operation::Steer;
+    control.expected_turn_id = Some("one".into());
+    control.request_id = "steer".into();
+    assert_eq!(
+        clients.send_at(control.clone(), now).unwrap().state,
+        DeliveryState::Steered
+    );
+    control.request_id = "stop".into();
+    control.operation = Operation::Interrupt;
+    control.text.clear();
+    assert_eq!(
+        clients.send_at(control, now).unwrap().state,
+        DeliveryState::Interrupted
+    );
+    assert!(clients.codex_turn(SESSION).is_none());
     wait_for("one\ntwo\n");
     fs::write(data.join("two"), "").unwrap();
     wait_for("one\ntwo\nthree\n");
