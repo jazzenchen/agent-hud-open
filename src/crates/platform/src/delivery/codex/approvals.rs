@@ -111,7 +111,9 @@ fn card(rpc: &Value, now: i64) -> Option<Value> {
     let (tool, detail) = match rpc["method"].as_str()? {
         COMMAND => {
             if let Some(options) = p["availableDecisions"].as_array() {
-                if !options.contains(&json!("accept")) || !options.contains(&json!("decline")) {
+                if !options.contains(&json!("accept"))
+                    || !(options.contains(&json!("decline")) || options.contains(&json!("cancel")))
+                {
                     return None;
                 }
             }
@@ -187,9 +189,20 @@ fn response(rpc: &Value, decision: &Value) -> Value {
             }
             json!({"answers":answers})
         }
+        Some(COMMAND)
+            if !allow
+                && rpc["params"]["availableDecisions"]
+                    .as_array()
+                    .is_some_and(|options| !options.contains(&json!("decline"))) =>
+        {
+            json!({"decision":"cancel"})
+        }
         _ => json!({"decision": if allow {"accept"} else {"decline"}}),
     }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod live;

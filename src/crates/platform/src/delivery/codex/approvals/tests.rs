@@ -77,3 +77,16 @@ fn questions_use_answer_keys_and_secrets_are_not_forwarded() {
         json!({"answers":{"q":{"answers":["here"]}}})
     );
 }
+
+#[test]
+fn a_command_with_only_cancel_as_the_negative_choice_still_gets_a_card() {
+    let mut rpc = ask(COMMAND, json!(9));
+    rpc["params"]["availableDecisions"] =
+        json!(["accept",{"acceptWithExecpolicyAmendment":{}},"cancel"]);
+    assert!(card(&rpc, 0).is_some());
+    assert_eq!(
+        response(&rpc, &json!({"kind":"deny"})),
+        json!({"decision":"cancel"})
+    );
+    assert_eq!(response(&rpc, &Value::Null), json!({"decision":"cancel"}));
+}
