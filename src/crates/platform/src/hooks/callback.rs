@@ -114,7 +114,7 @@ mod tests {
     #[test]
     fn a_callback_deadline_closes_the_request_as_a_timeout_once() {
         let dir = tempfile::tempdir().unwrap();
-        let mut core = agent_hud_core::AgentHudCore::new(vec![], dir.path().into());
+        let mut core = agent_hud_core::AgentHudCore::new(vec![], dir.path().join("data"));
         let (tx, rx) = std::sync::mpsc::channel();
         core.on_standard_event(move |event| tx.send(event).unwrap());
         let requests = core.requests();

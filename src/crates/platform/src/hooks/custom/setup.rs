@@ -53,10 +53,7 @@ pub(super) fn prepare(
         .executable
         .to_str()
         .ok_or("Invalid hook executable")?;
-    #[cfg(unix)]
-    let command = format!("'{}' hook {id}", hud.replace('\'', "'\\''"));
-    #[cfg(windows)]
-    let command = format!(r#""{hud}" hook {id}"#);
+    let command = command::installed(hud, id);
     Ok(Claude {
         name: name.into(),
         executable,

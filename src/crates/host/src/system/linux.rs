@@ -91,3 +91,7 @@ pub(crate) fn private_output(options: &mut std::fs::OpenOptions) {
     use std::os::unix::fs::OpenOptionsExt;
     options.mode(0o600);
 }
+
+pub(crate) fn pick_agent_path(_: &tauri::AppHandle, _: &str) -> Result<serde_json::Value, String> {
+    Err("Enter the agent path manually on this platform".into())
+}

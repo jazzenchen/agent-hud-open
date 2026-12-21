@@ -262,8 +262,9 @@ mod tests {
     #[test]
     fn a_manifest_cannot_grant_itself_content() {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().canonicalize().unwrap();
-        fs::create_dir(root.join("demo")).unwrap();
+        let root = dir.path().join("plugins");
+        crate::os::private_directory(&root.join("demo")).unwrap();
+        let root = root.canonicalize().unwrap();
         fs::write(
             root.join("demo/plugin.json"),
             json!({"name":"demo","permissions":["content"],"hooks":{}}).to_string(),
@@ -276,114 +277,117 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn script(folder: &Path, code: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
-        let file = folder.join("hook.sh");
-        fs::write(&file, format!("#!/bin/sh\n{code}\n")).unwrap();
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o700)).unwrap();
-        file
-    }
+    mod unix {
+        use super::*;
+        fn script(folder: &Path, code: &str) -> PathBuf {
+            use std::os::unix::fs::PermissionsExt;
+            let file = folder.join("hook.sh");
+            fs::write(&file, format!("#!/bin/sh\n{code}\n")).unwrap();
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o700)).unwrap();
+            file
+        }
 
-    #[cfg(unix)]
-    #[test]
-    fn timeout_includes_a_blocked_stdin_writer() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = script(dir.path(), "exec /bin/sleep 10");
-        let start = std::time::Instant::now();
-        assert!(!crate::delivery::process::notify_plugin(
-            &path,
-            dir.path(),
-            vec![0; 2_000_000],
-            Duration::from_millis(100)
-        )
-        .unwrap());
-        assert!(start.elapsed() < Duration::from_secs(3));
-    }
+        #[test]
+        fn timeout_includes_a_blocked_stdin_writer() {
+            let dir = tempfile::tempdir().unwrap();
+            let folder = dir.path().join("script");
+            crate::os::private_directory(&folder).unwrap();
+            let path = script(&folder, "exec /bin/sleep 10");
+            let start = std::time::Instant::now();
+            assert!(!crate::delivery::process::notify_plugin(
+                &path,
+                &folder,
+                vec![0; 2_000_000],
+                Duration::from_millis(100)
+            )
+            .unwrap());
+            assert!(start.elapsed() < Duration::from_secs(3));
+        }
 
-    #[cfg(unix)]
-    #[test]
-    fn two_turns_in_one_read_reach_commands_in_order_once_with_only_granted_content() {
-        let dir = tempfile::tempdir().unwrap();
-        let home = dir.path();
-        let base = home.join(".agent-hud");
-        for (name, permissions) in [("meta", json!([])), ("full", json!(["content"]))] {
-            let folder = base.join("plugins").join(name);
-            fs::create_dir_all(&folder).unwrap();
-            script(&folder, "/bin/cat >> events.jsonl");
-            fs::write(
-                folder.join("plugin.json"),
-                json!({"name":name,"permissions":permissions,
+        #[test]
+        fn two_turns_in_one_read_reach_commands_in_order_once_with_only_granted_content() {
+            let dir = tempfile::tempdir().unwrap();
+            let home = &dir.path().join("home");
+            let base = home.join(".agent-hud");
+            for (name, permissions) in [("meta", json!([])), ("full", json!(["content"]))] {
+                let folder = base.join("plugins").join(name);
+                crate::os::private_directory(&folder).unwrap();
+                script(&folder, "/bin/cat >> events.jsonl");
+                fs::write(
+                    folder.join("plugin.json"),
+                    json!({"name":name,"permissions":permissions,
                 "hooks":{"session.turn.*":[{"type":"command","command":"./hook.sh"}]}})
-                .to_string(),
+                    .to_string(),
+                )
+                .unwrap();
+            }
+            fs::write(
+                base.join("enabled-plugins.json"),
+                r#"{"meta":[],"full":["content"]}"#,
             )
             .unwrap();
-        }
-        fs::write(
-            base.join("enabled-plugins.json"),
-            r#"{"meta":[],"full":["content"]}"#,
-        )
-        .unwrap();
-        let root = home.join(".claude/projects");
-        fs::create_dir_all(root.join("p")).unwrap();
-        let mut core = AgentHudCore::new(
-            vec![agent_hud_core::SourceRoot {
-                path: root.clone(),
-                provider: "claude",
-            }],
-            home.join("app"),
-        );
-        install(&mut core, home);
-        std::thread::sleep(Duration::from_millis(10));
-        let id = "11111111-2222-3333-4444-cccccccccccc";
-        let mut lines = String::new();
-        let now = chrono::Utc::now().timestamp_millis();
-        for i in 0..2 {
-            let time = |n| {
-                chrono::DateTime::from_timestamp_millis(now - 6 + i * 2 + n)
-                    .unwrap()
-                    .to_rfc3339()
+            let root = home.join(".claude/projects");
+            crate::os::private_directory(&root.join("p")).unwrap();
+            let mut core = AgentHudCore::new(
+                vec![agent_hud_core::SourceRoot {
+                    path: root.clone(),
+                    provider: "claude",
+                }],
+                home.join("app"),
+            );
+            install(&mut core, home);
+            std::thread::sleep(Duration::from_millis(10));
+            let id = "11111111-2222-3333-4444-cccccccccccc";
+            let mut lines = String::new();
+            let now = chrono::Utc::now().timestamp_millis();
+            for i in 0..2 {
+                let time = |n| {
+                    chrono::DateTime::from_timestamp_millis(now - 6 + i * 2 + n)
+                        .unwrap()
+                        .to_rfc3339()
+                };
+                for line in [
+                    json!({"sessionId":id,"timestamp":time(0),"type":"user","uuid":format!("u{i}"),"promptId":format!("p{i}"),"message":{"role":"user","content":format!("secret {i}")}}),
+                    json!({"sessionId":id,"timestamp":time(1),"type":"assistant","uuid":format!("a{i}"),"message":{"role":"assistant","id":format!("m{i}"),"model":"claude-opus-4-5","stop_reason":"end_turn","content":[{"type":"text","text":format!("answer {i}")}],"usage":{"input_tokens":10,"output_tokens":20}}}),
+                ] {
+                    lines.push_str(&format!("{line}\n"));
+                }
+            }
+            fs::write(root.join(format!("p/{id}.jsonl")), lines).unwrap();
+            for _ in 0..2 {
+                core.request("snapshot", json!({})).unwrap();
+            }
+            drop(core);
+            let read = |name: &str| {
+                fs::read_to_string(base.join(format!("plugins/{name}/events.jsonl")))
+                    .unwrap_or_default()
             };
-            for line in [
-                json!({"sessionId":id,"timestamp":time(0),"type":"user","uuid":format!("u{i}"),"promptId":format!("p{i}"),"message":{"role":"user","content":format!("secret {i}")}}),
-                json!({"sessionId":id,"timestamp":time(1),"type":"assistant","uuid":format!("a{i}"),"message":{"role":"assistant","id":format!("m{i}"),"model":"claude-opus-4-5","stop_reason":"end_turn","content":[{"type":"text","text":format!("answer {i}")}],"usage":{"input_tokens":10,"output_tokens":20}}}),
-            ] {
-                lines.push_str(&format!("{line}\n"));
+            for _ in 0..200 {
+                if read("full").lines().count() >= 4 && read("meta").lines().count() >= 4 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
             }
-        }
-        fs::write(root.join(format!("p/{id}.jsonl")), lines).unwrap();
-        for _ in 0..2 {
-            core.request("snapshot", json!({})).unwrap();
-        }
-        drop(core);
-        let read = |name: &str| {
-            fs::read_to_string(base.join(format!("plugins/{name}/events.jsonl")))
-                .unwrap_or_default()
-        };
-        for _ in 0..200 {
-            if read("full").lines().count() >= 4 && read("meta").lines().count() >= 4 {
-                break;
+            let events = |name: &str| {
+                read(name)
+                    .lines()
+                    .map(|s| serde_json::from_str::<Value>(s).unwrap())
+                    .collect::<Vec<_>>()
+            };
+            let full = events("full");
+            let meta = events("meta");
+            assert_eq!(full.len(), 4, "{full:#?}");
+            assert_eq!(meta.len(), 4);
+            for i in 0..2 {
+                assert_eq!(full[i * 2]["prompt"], format!("secret {i}"));
+                assert_eq!(full[i * 2 + 1]["message"], format!("answer {i}"));
+                assert_eq!(full[i * 2 + 1]["usage"]["input_tokens"], 10);
+                assert_eq!(full[i * 2 + 1]["usage"]["output_tokens"], 20);
             }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let events = |name: &str| {
-            read(name)
-                .lines()
-                .map(|s| serde_json::from_str::<Value>(s).unwrap())
-                .collect::<Vec<_>>()
-        };
-        let full = events("full");
-        let meta = events("meta");
-        assert_eq!(full.len(), 4, "{full:#?}");
-        assert_eq!(meta.len(), 4);
-        for i in 0..2 {
-            assert_eq!(full[i * 2]["prompt"], format!("secret {i}"));
-            assert_eq!(full[i * 2 + 1]["message"], format!("answer {i}"));
-            assert_eq!(full[i * 2 + 1]["usage"]["input_tokens"], 10);
-            assert_eq!(full[i * 2 + 1]["usage"]["output_tokens"], 20);
-        }
-        for (a, b) in full.iter().zip(&meta) {
-            assert_eq!(a["event_id"], b["event_id"]);
-            assert!(b.get("message").is_none() && b.get("prompt").is_none());
+            for (a, b) in full.iter().zip(&meta) {
+                assert_eq!(a["event_id"], b["event_id"]);
+                assert!(b.get("message").is_none() && b.get("prompt").is_none());
+            }
         }
     }
 }

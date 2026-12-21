@@ -26,7 +26,7 @@ use windows as target;
 //                                        for a console executable
 //   stop_client(child)
 pub(crate) use target::{
-    client_command_line, configure_client_command, private_output, stop_client,
+    client_command_line, configure_client_command, pick_agent_path, private_output, stop_client,
 };
 
 pub struct System {

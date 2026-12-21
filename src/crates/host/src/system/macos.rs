@@ -86,3 +86,31 @@ pub(crate) fn private_output(options: &mut std::fs::OpenOptions) {
     use std::os::unix::fs::OpenOptionsExt;
     options.mode(0o600);
 }
+
+/// This runs on a blocking worker. Present the panel on the main thread,
+/// without holding the hook owner or backend locks while the user chooses.
+pub(crate) fn pick_agent_path(app: &tauri::AppHandle, pick: &str) -> Result<Value, String> {
+    let directory = match pick {
+        "directory" => true,
+        "executable" => false,
+        _ => return Err("Unknown agent path".into()),
+    };
+    let (send, receive) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        use objc2::MainThreadMarker;
+        use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+        let panel = NSOpenPanel::openPanel(MainThreadMarker::new().expect("main thread"));
+        panel.setCanChooseFiles(!directory);
+        panel.setCanChooseDirectories(directory);
+        panel.setCanCreateDirectories(directory);
+        panel.setShowsHiddenFiles(true);
+        panel.setTreatsFilePackagesAsDirectories(!directory);
+        panel.setAllowsMultipleSelection(false);
+        let path = (panel.runModal() == NSModalResponseOK)
+            .then(|| panel.URL()?.path().map(|s| Value::String(s.to_string())))
+            .flatten();
+        let _ = send.send(path.unwrap_or(Value::Null));
+    })
+    .map_err(|e| e.to_string())?;
+    receive.recv().map_err(|e| e.to_string())
+}

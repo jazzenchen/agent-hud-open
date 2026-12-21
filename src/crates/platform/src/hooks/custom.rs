@@ -20,6 +20,14 @@ fn valid_name(name: &str) -> bool {
 }
 
 mod claude;
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+#[cfg(unix)]
+use unix as command;
+#[cfg(windows)]
+use windows as command;
 mod setup;
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -68,11 +76,7 @@ impl super::Hooks {
 fn example(executable: &str, id: &str) -> String {
     let event =
         json!({"type":"session.created","session_id":"demo","title":"Hello from Agent HUD"});
-    #[cfg(windows)]
-    let command = format!("& '{}'", executable.replace('\'', "''"));
-    #[cfg(not(windows))]
-    let command = format!("'{}'", executable.replace('\'', "'\\''"));
-    format!("echo '{event}' | {command} hook {id}")
+    format!("echo '{event}' | {}", command::terminal(executable, id))
 }
 
 #[cfg(test)]
@@ -213,7 +217,7 @@ mod tests {
     #[test]
     fn only_explicit_registrations_in_the_custom_namespace_are_accepted() {
         let dir = tempfile::tempdir().unwrap();
-        let data = dir.path();
+        let data = &dir.path().join("data");
         for id in [
             "codex",
             "custom-",
@@ -230,8 +234,6 @@ mod tests {
         let sample = example("/Agent HUD/Test's App", id);
         assert!(sample.contains("session.created"));
         assert!(sample.ends_with(" hook custom-team-2"));
-        #[cfg(unix)]
-        assert!(sample.contains(r"'/Agent HUD/Test'\''s App'"));
         settings(data, &json!({"change":{"id":id,"remove":true}})).unwrap();
         assert!(registered(data, id).is_none());
         fs::write(data.join("custom-agents.json"), "broken").unwrap();

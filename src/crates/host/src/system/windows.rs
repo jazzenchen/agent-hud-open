@@ -164,3 +164,7 @@ mod tests {
         );
     }
 }
+
+pub(crate) fn pick_agent_path(_: &tauri::AppHandle, _: &str) -> Result<serde_json::Value, String> {
+    Err("Enter the agent path manually on this platform".into())
+}
