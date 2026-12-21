@@ -88,3 +88,17 @@ Only the opening event can include a `request` object. It requires the content g
 | `cancelled`, `disconnected`, `cleared` | The request was withdrawn, the waiting receiver was gone when answering, or the queue was cleared. |
 
 Only an answered request reports a decision. Closing a request says nothing about whether the underlying tool ran.
+
+## Observe session actions
+
+Subscribe to these exact names to follow actions taken by Agent HUD. Each notification carries the standard envelope, including `agent`, `session_id` and `native_session_id`. Granting content access adds no fields to these events.
+
+| Event | When it fires |
+| --- | --- |
+| `session.taken_over` | A driver confirms a new takeover, whether requested directly or needed to deliver a person's message. |
+| `session.returned` | Agent HUD releases a Codex takeover or stops a Claude Code background job, including a handback during archiving. |
+| `session.archived` | Agent HUD saves a new archive entry. Each session in a batch gets its own event, including HUD-only archives. |
+
+Archiving can happen before a driver releases the session or the client finishes syncing. Client retries and acknowledgements do not produce a second archive event. Restoring and archiving again produces a new event with its own `event_id`.
+
+Failed actions, redundant requests and reading an existing state produce no events. Changes made independently in another client and restoring a session are outside these three subscriptions.
