@@ -2063,7 +2063,7 @@ fn words_sent_as_the_user_never_start_a_session_with_a_slash_command() {
 }
 
 #[test]
-fn a_claude_job_bound_for_the_desktop_app_is_handed_on_to_follow() {
+fn a_default_claude_start_stays_on_the_cli_even_with_desktop_installed() {
     let mut world = World::on();
     world.fixture.install("Claude.app", false, true);
     let started = world.call(
@@ -2072,10 +2072,8 @@ fn a_claude_job_bound_for_the_desktop_app_is_handed_on_to_follow() {
         json!({"client":"claude","text":"Run the whole suite"}),
     );
     assert_eq!(started["state"], "started", "{started}");
-    let followed = world.followed.lock().unwrap().clone();
-    assert_eq!(followed.len(), 1);
-    assert!(followed[0].handoff_pending);
-    assert_eq!(followed[0].session_id.as_deref(), Some(STARTED));
+    assert_eq!(started["sessionId"], STARTED);
+    assert!(world.followed.lock().unwrap().is_empty());
 }
 
 #[test]
