@@ -34,7 +34,35 @@ pub(super) fn registered(data: &Path, id: &str) -> Option<String> {
     registry(data).ok()?.remove(id).filter(|n| valid_name(n))
 }
 
-pub fn settings(data: &Path, params: &Value) -> Result<Value, String> {
+impl super::Hooks {
+    pub fn custom_agents(&self, params: &Value) -> Result<Value, String> {
+        let executable = self
+            .clients
+            .context()
+            .and_then(|c| c.canonical_executable.as_deref())
+            .and_then(Path::to_str)
+            .unwrap_or("agent-hud");
+        registered_agents(self.data_dir(), params, executable)
+    }
+}
+
+// IDs have already passed valid_id. Quote the installed path for sh or PowerShell.
+fn example(executable: &str, id: &str) -> String {
+    let event =
+        json!({"type":"session.created","session_id":"demo","title":"Hello from Agent HUD"});
+    #[cfg(windows)]
+    let command = format!("& '{}'", executable.replace('\'', "''"));
+    #[cfg(not(windows))]
+    let command = format!("'{}'", executable.replace('\'', "'\\''"));
+    format!("echo '{event}' | {command} hook {id}")
+}
+
+#[cfg(test)]
+fn settings(data: &Path, params: &Value) -> Result<Value, String> {
+    registered_agents(data, params, "agent-hud")
+}
+
+fn registered_agents(data: &Path, params: &Value, executable: &str) -> Result<Value, String> {
     let mut agents = registry(data)?;
     if let Some(change) = params.get("change") {
         let id = change["id"]
@@ -57,7 +85,7 @@ pub fn settings(data: &Path, params: &Value) -> Result<Value, String> {
     Ok(json!(agents
         .into_iter()
         .filter(|(id, name)| valid_id(id) && valid_name(name))
-        .map(|(id, name)| json!({"id":id,"name":name}))
+        .map(|(id, name)| json!({"id":id,"name":name,"example":example(executable,&id)}))
         .collect::<Vec<_>>()))
 }
 
@@ -130,6 +158,12 @@ mod tests {
         assert!(registered(data, id).is_none());
         settings(data, &json!({"change":{"id":id,"name":"  Demo  "}})).unwrap();
         assert_eq!(registered(data, id).as_deref(), Some("Demo"));
+        let rows = registered_agents(data, &json!({}), "/Agent HUD/Test's App").unwrap();
+        let sample = rows[0]["example"].as_str().unwrap();
+        assert!(sample.contains("session.created"));
+        assert!(sample.ends_with(" hook custom-team-2"));
+        #[cfg(unix)]
+        assert!(sample.contains(r"'/Agent HUD/Test'\''s App'"));
         settings(data, &json!({"change":{"id":id,"remove":true}})).unwrap();
         assert!(registered(data, id).is_none());
         fs::write(data.join("custom-agents.json"), "broken").unwrap();

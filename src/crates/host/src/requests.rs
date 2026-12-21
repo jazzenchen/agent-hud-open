@@ -76,7 +76,7 @@ pub(crate) async fn native_request(
             }
             crate::demo::leaves_clients_alone(&app)?;
             let hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
-            return agent_hud_runtime::hooks::custom::settings(hooks.data_dir(), &params);
+            return hooks.custom_agents(&params);
         }
         if method == "standard_plugins" {
             if !in_settings {

@@ -12,7 +12,7 @@ import { SmallButton } from "./SettingsControls";
 type Agent = { id: string; name: string };
 export function CustomAgents({ action }: Pick<SettingsPaneProps, "action">) {
   const t = useT();
-  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agents, setAgents] = useState<(Agent & { example: string })[]>([]);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(true);
@@ -47,11 +47,23 @@ export function CustomAgents({ action }: Pick<SettingsPaneProps, "action">) {
     <Section
       title={t("Custom agents")}
       subtitle={t(
-        "Register an agent, then send one JSON event to the command via stdin.",
+        "Manual setup. Register the agent, then configure it to send one JSON event per command via stdin.",
       )}
     >
       {agents.map((a) => (
-        <Row key={a.id} title={a.name} detail={`agent-hud hook ${a.id}`}>
+        <Row
+          key={a.id}
+          title={a.name}
+          subtitle={
+            <code className="configuration-text">{`agent-hud hook ${a.id}`}</code>
+          }
+          detail={
+            <details>
+              <summary>{t("Terminal example")}</summary>
+              <code className="configuration-text">{a.example}</code>
+            </details>
+          }
+        >
           <SmallButton
             disabled={busy}
             onClick={() => void load({ id: a.id, remove: true })}

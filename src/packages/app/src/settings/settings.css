@@ -752,3 +752,10 @@
 .overview-chevron {
   color: var(--muted-foreground);
 }
+
+.configuration-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
