@@ -119,7 +119,7 @@ impl Service {
                     let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
                     backend.runtime.request(
                         "answer_request",
-                        serde_json::json!({"id":id,"decision":decision}),
+                        serde_json::json!({"id":id,"decision":decision,"answeredBy":"phone"}),
                     )
                 }),
                 session_action: Arc::new(move |action, params| {

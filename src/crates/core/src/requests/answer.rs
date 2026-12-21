@@ -22,6 +22,15 @@ impl Requests {
         Ok(view)
     }
     pub fn answer(&self, id: &str, decision: &Value, now_ms: i64) -> Result<(), String> {
+        self.answer_by(id, decision, now_ms, "hud")
+    }
+    pub(crate) fn answer_by(
+        &self,
+        id: &str,
+        decision: &Value,
+        now_ms: i64,
+        by: &'static str,
+    ) -> Result<(), String> {
         self.expire(now_ms);
         let delivered = {
             let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -63,7 +72,7 @@ impl Requests {
             let delivered = item.sender.send(response).is_ok();
             let end = if delivered {
                 super::End::Answered {
-                    by: "hud",
+                    by,
                     decision: decision["kind"].as_str().expect("validated decision"),
                 }
             } else {
