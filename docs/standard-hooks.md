@@ -122,7 +122,17 @@ Failed actions, redundant requests and reading an existing state produce no even
 
 ## Report events from a custom agent
 
-Open **Settings → Experimental → Custom agents**. Register `custom-demo` with a display name. Use a unique ID with up to 56 lowercase ASCII letters, digits and single hyphens after `custom-`. Registration accepts reports from local processes using this ID. It does not authenticate the calling program. Removing the entry stops new reports. Plugin subscriptions and content grants remain separate.
+### Automatic setup for Claude Code compatible agents
+
+In **Settings → Experimental → Custom agents**, enter a display name. Select the agent’s executable and its own configuration directory. On macOS the file chooser shows hidden folders. You can also enter absolute paths. Choose **Install hooks** to register the agent and update `settings.json` in that directory. Restart the agent and review the hooks if prompted. The first session or prompt should appear in the HUD while its listener is running.
+
+Use an agent that supports [Claude Code command hooks](https://code.claude.com/docs/en/hooks) and a separate settings file. The installer adds SessionStart, UserPromptSubmit, Notification (idle_prompt), PostCompact, Stop, StopFailure, SessionEnd and PermissionRequest handlers. Permission decisions return in the Claude format. Use **Remove** to unregister and remove the matching handlers. Other handlers stay in place.
+
+The selected executable must appear in the caller’s process ancestry, either directly or as the interpreter’s script. A launcher that exits before the agent runs may not be detected. Select the actual agent program. This check helps attribution, not authentication. The integration only receives live callbacks and answers requests. It does not start the agent, send chat messages or import past transcripts.
+
+### Advanced manual setup
+
+Open **Settings → Experimental → Custom agents → Advanced · Manual setup**. Register `custom-demo` with a display name. Use a unique ID with up to 56 lowercase ASCII letters, digits and single hyphens after `custom-`. Registration accepts reports from local processes using this ID. It does not authenticate the calling program. Removing the entry stops new reports. Plugin subscriptions and content grants remain separate.
 
 With the desktop hook listener running, invoke the desktop executable once per event. Replace `agent-hud` with its full path if needed. Write one UTF-8 JSON object to stdin and close it. Keep each local IPC frame under 1 MiB including the envelope. Send events in order.
 
