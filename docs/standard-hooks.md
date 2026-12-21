@@ -51,4 +51,14 @@ Fields depend on the source. Ignore unknown fields and types. Deduplicate with `
 
 By default payloads include metadata such as the working directory and session IDs. To receive available titles, prompts, messages and errors, request `"permissions": ["content"]` in the manifest and grant `["content"]` for that plugin in the enabled file. Missing grants and unknown permission requests disable the plugin.
 
-Delivery follows collection, so transcript events can arrive after the underlying action. Only visible top-level sessions are included. There is no historical replay on launch. Each plugin processes its own queue in order. The default handler timeout is five seconds, bounded to 1–60 seconds. Delivery is best effort. A full queue (256 events) drops new events. Failures are never retried.
+Transcript events follow collection and can arrive after the underlying action. They cover visible top-level sessions. There is no historical replay on launch. Each plugin processes its own queue in order. The default handler timeout is five seconds, bounded to 1–60 seconds. Delivery is best effort. A full queue (256 events) drops new events. Failures are never retried.
+
+## Observe message delivery
+
+Subscribe to `session.message.*` to follow attempts made by the running desktop app, including the initial prompt of a new session. Each event includes `from`, `message_id` and `request_id`. Group attempts by message, and match an outcome to its sending event by request. A fallback can fail on one attempt and succeed on another. When the caller has no separate message ID, the request ID serves both purposes.
+
+- `session.message.sending` follows creation of the attempt record, before the client is asked. Only plugins with content access receive `text`. The session ID may still be unknown. Delivery proceeds without waiting for the plugin.
+- `session.message.delivered` reports confirmed start or steering. It can include `turn_id`. The turn itself can still fail later.
+- `session.message.failed` reports a definite failure, including refusal, expiry or confirmed cancellation. Use `code` for the reason.
+
+Outcomes include `channel` only when the execution receipt supplies it. Waiting, queueing, pickup and uncertain acceptance do not confirm an outcome. A sending event can remain unmatched. Preflight errors before journaling, interrupt operations and replays of stored receipts produce no message events. Pending correlations live in memory for the current desktop run, with a seven-day window.
