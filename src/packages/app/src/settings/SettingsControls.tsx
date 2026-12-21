@@ -165,7 +165,9 @@ export function Menu({
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
+      {/* Radix keeps the rest of Settings inert until the exit animation
+          ends. WebKit can leave that invisible menu mounted indefinitely. */}
+      <SelectContent className="data-[state=closed]:animate-none!">
         {shown.map(([key, name]) => (
           <SelectItem key={key} value={key} className="settings-select-item">
             {name}
