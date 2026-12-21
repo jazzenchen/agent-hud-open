@@ -268,13 +268,8 @@ impl ClaudeChannel {
     /// into) with `startedAt`, or `refused`, or `expiredAt`. None when there
     /// is no file.
     pub fn outcome(&self, session: &str, id: &str) -> Result<Option<Value>, Refusal> {
-        match fs::read(self.prompt(session, id)?) {
-            Ok(data) => serde_json::from_slice(&data)
-                .map(Some)
-                .map_err(|e| Refusal::Protocol(e.to_string())),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
-        }
+        let path = self.prompt(session, id)?;
+        read_outcome(|| fs::read(&path))
     }
 
     /// The turn the steer `id` went into, by the prompt id Claude Code's log
@@ -422,5 +417,58 @@ impl ClaudeChannel {
 
     pub(crate) fn cancel_path(&self, session: &str, id: &str) -> Result<PathBuf, Refusal> {
         Ok(self.prompt(session, id)?.with_extension("cancel"))
+    }
+}
+
+// A plugin can truncate the prompt before writing its acknowledgement.
+// Only read again on an incomplete snapshot. Never submit the prompt twice.
+fn read_outcome(
+    mut read: impl FnMut() -> std::io::Result<Vec<u8>>,
+) -> Result<Option<Value>, Refusal> {
+    let mut delays = [5, 15, 30, 50].into_iter();
+    loop {
+        let data = match read() {
+            Ok(data) => data,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        match serde_json::from_slice(&data) {
+            Ok(value) => return Ok(Some(value)),
+            Err(error) => {
+                if error.is_eof() {
+                    if let Some(ms) = delays.next() {
+                        std::thread::sleep(std::time::Duration::from_millis(ms));
+                        continue;
+                    }
+                }
+                return Err(Refusal::Protocol(error.to_string()));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+
+    #[test]
+    fn incomplete_plugin_writes_are_read_again() {
+        let mut snapshots =
+            ["", r#"{"takenAt":"#, r#"{"takenAt":1,"steeredInto":"3"}"#].into_iter();
+        let result = read_outcome(|| Ok(snapshots.next().unwrap().as_bytes().to_vec())).unwrap();
+        assert_eq!(result.unwrap()["steeredInto"], "3");
+    }
+
+    #[test]
+    fn invalid_or_permanently_truncated_receipts_are_protocol_errors() {
+        for (bytes, expected) in [("!", 1), ("", 5)] {
+            let mut reads = 0;
+            let result = read_outcome(|| {
+                reads += 1;
+                Ok(bytes.as_bytes().to_vec())
+            });
+            assert!(matches!(result, Err(Refusal::Protocol(_))));
+            assert_eq!(reads, expected);
+        }
     }
 }
