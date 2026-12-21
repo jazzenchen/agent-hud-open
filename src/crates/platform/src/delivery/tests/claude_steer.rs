@@ -193,3 +193,42 @@ fn a_message_that_changes_the_session_is_no_steer() {
     }
     assert!(!fixture.prompt().exists());
 }
+
+#[test]
+fn claude_stop_requires_a_live_turn_and_returns_the_plugin_receipt() {
+    let fixture = Fixture::new();
+    steerable(&fixture);
+    let service = fixture.service(Provider::Claude);
+    let stop = SendRequest {
+        operation: Operation::Interrupt,
+        text: String::new(),
+        ..steer()
+    };
+    assert!(!service.turn_controls(Provider::Claude, SESSION).stop);
+    assert!(service.send(stop.clone()).is_err());
+    assert!(!fixture.prompt().exists());
+    let file = fixture
+        .paths()
+        .claude_channel
+        .join("sessions")
+        .join(format!("{SESSION}.json"));
+    atomic_json(
+        &file,
+        &json!({"stopTurn":TURN,"steers":true,"at":millis(SystemTime::now())}),
+    )
+    .unwrap();
+    assert!(service.turn_controls(Provider::Claude, SESSION).stop);
+    let answering = plugin(&fixture, json!({"takenAt":1,"stoppedAt":2,"stopped":TURN}));
+    let receipt = service.send(stop.clone()).unwrap();
+    let left = answering.join().unwrap();
+    assert_eq!(left["mode"], "stop");
+    assert_eq!(left["turn"], TURN);
+    assert_eq!(receipt.state, DeliveryState::Interrupted);
+    assert_eq!(receipt.turn_id.as_deref(), Some(TURN));
+    atomic_json(&file, &json!({"ended":true})).unwrap();
+    assert!(!service.turn_controls(Provider::Claude, SESSION).stop);
+    assert_eq!(
+        service.send(stop).unwrap().state,
+        DeliveryState::Interrupted
+    );
+}

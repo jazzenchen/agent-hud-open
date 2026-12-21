@@ -26,6 +26,7 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app, wait
   const channel = fs.mkdtempSync(path.join(os.tmpdir(), "claude-channel-"));
   const hooks = new Map();
   const submitted = [];
+  const aborted = [];
   // Claude Code's commands, run in order; /model and /effort save the
   // person's choice to the settings, as Claude Code 2.1.341 does.
   const ran = [];
@@ -37,6 +38,7 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app, wait
   // The clocks the plugin set and has not cancelled, to run one out.
   const clocks = [];
   const $ = {
+    turn: { abort: async ({ turnId }) => { aborted.push(turnId); } },
     session: {
       version: async () => ({ version }),
       id: async () => "s1",
@@ -114,6 +116,7 @@ async function session({ surfaces = ["terminal"], version = "2.1.346", app, wait
   fs.mkdirSync(prompts, { recursive: true });
   return {
     submitted,
+    aborted,
     ran,
     channel,
     settings: () => JSON.parse(fs.readFileSync(settings, "utf8")),
@@ -556,4 +559,35 @@ test("a plugin loaded again in a Claude app session already in use is not asleep
   claude.send("a", 1);
   await claude.poll();
   assert.equal(claude.submitted.length, 1);
+});
+
+test("stop pins the main Claude turn and leaves the next message for idle", async () => {
+  const c = await session({ version: "2.1.353" });
+  await c.fire("turn.start", { turnId: "native" });
+  await c.fire("turn.start", { agentId: "sub", turnId: "other" });
+  c.send("next", 1);
+  c.send("stale", 2, { mode: "stop", turn: "old" });
+  c.send("stop", 3, { mode: "stop", turn: "p1" });
+  await c.poll();
+  assert.equal(c.checkIn().stopTurn, "native");
+  assert.ok(c.state("stale").refused);
+  assert.deepEqual(c.aborted, ["native"]);
+  assert.equal(c.state("stop").stopped, "native");
+  assert.equal(c.submitted.length, 0);
+  await c.fire("turn.complete", { turnId: "native", isAborted: true });
+  await c.poll();
+  assert.equal(c.checkIn().stopTurn, undefined);
+  assert.equal(c.submitted.length, 1);
+  assert.equal(c.submitted[0].text, "words of next");
+});
+
+test("an old Claude client never submits a stop as a prompt", async () => {
+  const c = await session();
+  await c.fire("turn.start", { turnId: "t1" });
+  c.send("stop", 1, { mode: "stop", turn: "t1" });
+  await c.poll();
+  assert.equal(c.checkIn().stopTurn, undefined);
+  assert.ok(c.state("stop").refused);
+  assert.deepEqual(c.aborted, []);
+  assert.deepEqual(c.submitted, []);
 });

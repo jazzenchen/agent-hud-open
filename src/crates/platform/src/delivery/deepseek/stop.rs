@@ -3,13 +3,10 @@
 //! Harness's stop button does; messages queued after it stay queued), and
 //! waited for, so the send knows the turn it stopped or why it was refused.
 use super::*;
-use crate::deepseek_plugin::STEER_LIFETIME;
 
 /// The plugin's channel version that takes a stop.
 const STOP_VERSION: u64 = 5;
 const OLD_STOP_PLUGIN: &str = "DeepSeek Harness runs an older Agent HUD plugin that cannot stop a turn; restart DeepSeek Harness to load the new one";
-/// Past a stop's lifetime, how long its plugin's last look may take.
-const STOP_SLACK: Duration = Duration::from_secs(2);
 const STOP_NOT_TAKEN: &str =
     "DeepSeek Harness's plugin did not take the stop in time, so the turn was not stopped";
 
@@ -52,28 +49,9 @@ impl DeepSeekChannel {
         self.0
             .leave_stop(session, request, turn, now)
             .map_err(failure)?;
-        let deadline = Instant::now() + STEER_LIFETIME + STOP_SLACK;
-        loop {
-            let outcome = self.0.outcome(session, request).map_err(failure)?;
-            let outcome = outcome.unwrap_or_default();
-            if let Some(reason) = outcome["refused"].as_str() {
-                return Err(Failure::Rejected(reason.into()));
-            }
-            if outcome.get("stoppedAt").is_some() {
-                let turn = outcome["stopped"].as_str().map(str::to_owned);
-                return Ok((DeliveryState::Interrupted, turn));
-            }
-            if outcome.get("expiredAt").is_some() || outcome.get("cancelledAt").is_some() {
-                return Err(Failure::Rejected(STOP_NOT_TAKEN.into()));
-            }
-            if Instant::now() >= deadline {
-                return Err(if outcome.get("takenAt").is_some() {
-                    Failure::AcceptanceUncertain
-                } else {
-                    Failure::Rejected(STOP_NOT_TAKEN.into())
-                });
-            }
-            std::thread::sleep(POLL);
-        }
+        super::super::steer::stopped(
+            || self.0.outcome(session, request).map_err(failure),
+            STOP_NOT_TAKEN,
+        )
     }
 }

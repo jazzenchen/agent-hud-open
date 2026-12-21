@@ -26,21 +26,49 @@ pub(super) enum Steer {
 /// did not go in, or where nobody can tell. One the plugin never took is
 /// dropped once its lifetime ends, so nothing was sent (`not_taken`).
 pub(super) fn answered(read: impl Fn() -> Result<Option<Value>>, not_taken: &str) -> Result<Steer> {
+    wait(read, not_taken, |outcome| {
+        if let Some(turn) = outcome["steeredInto"].as_str() {
+            Some(Steer::Into(turn.into()))
+        } else if outcome.get("startedAt").is_some() {
+            Some(Steer::Began)
+        } else if outcome.get("queuedAt").is_some() {
+            Some(Steer::Handed(
+                outcome["steering"].as_str().map(str::to_owned),
+            ))
+        } else {
+            None
+        }
+    })
+}
+
+/// Claude Code and DeepSeek Harness acknowledge the same short-lived stop.
+pub(super) fn stopped(
+    read: impl Fn() -> Result<Option<Value>>,
+    not_taken: &str,
+) -> Result<(DeliveryState, Option<String>)> {
+    wait(read, not_taken, |outcome| {
+        outcome.get("stoppedAt").map(|_| {
+            (
+                DeliveryState::Interrupted,
+                outcome["stopped"].as_str().map(str::to_owned),
+            )
+        })
+    })
+}
+
+fn wait<T>(
+    read: impl Fn() -> Result<Option<Value>>,
+    not_taken: &str,
+    answer: impl Fn(&Value) -> Option<T>,
+) -> Result<T> {
     let deadline = Instant::now() + STEER_LIFETIME + SLACK;
     loop {
         let outcome = read()?.unwrap_or_default();
         if let Some(reason) = outcome["refused"].as_str() {
             return Err(Failure::Rejected(reason.into()));
         }
-        if let Some(turn) = outcome["steeredInto"].as_str() {
-            return Ok(Steer::Into(turn.into()));
-        }
-        if outcome.get("startedAt").is_some() {
-            return Ok(Steer::Began);
-        }
-        if outcome.get("queuedAt").is_some() {
-            let turn = outcome["steering"].as_str().map(str::to_owned);
-            return Ok(Steer::Handed(turn));
+        if let Some(result) = answer(&outcome) {
+            return Ok(result);
         }
         if outcome.get("expiredAt").is_some() || outcome.get("cancelledAt").is_some() {
             return Err(Failure::Rejected(not_taken.into()));

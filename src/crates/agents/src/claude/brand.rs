@@ -22,7 +22,7 @@ use crate::{Discovery, Location};
 /// `/model` and `/effort` where the message names a model or thinking level,
 /// or puts it into the turn in progress (from Claude Code 2.1.333, which the
 /// plugin in the session says of itself).
-static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle, Steer, Model]);
+static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle, Steer, Stop, Model]);
 /// A background job of the command line: a new session, in the model named
 /// for it, and in the permission mode it is given (`--permission-mode`).
 static RUN: Way = Way::new(Means::Run, &[Start, StartModel]).asks(Asks::Told);

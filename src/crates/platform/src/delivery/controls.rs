@@ -1,6 +1,6 @@
 //! What a person may do to a session's turn in progress from a page or a
 //! phone: put words into it (steer) and stop it, by what its client takes
-//! now. Claude Code takes words into its turn and no stop from outside.
+//! now. Claude's plugin reports the exact main turn it can abort.
 //! Only the live Codex writer can steer or interrupt its turn.
 use super::*;
 
@@ -12,6 +12,15 @@ pub struct TurnControls {
 }
 
 impl LocalClients {
+    /// Refresh a row when the plugin observes a turn change between transcript updates.
+    pub fn claude_turns(&self) -> std::collections::BTreeMap<String, String> {
+        crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
+            .checked_in(SystemTime::now())
+            .filter_map(|(session, check)| {
+                crate::claude_plugin::ClaudeChannel::abortable(&check).map(|turn| (session, turn))
+            })
+            .collect()
+    }
     /// Native turn identities can change independently of transcript revisions.
     pub fn codex_turns(&self) -> std::collections::BTreeMap<String, String> {
         codex::managed::turns(&self.paths.codex_data)
@@ -44,7 +53,9 @@ impl LocalClients {
             },
             Provider::Claude => TurnControls {
                 steer: self.claude_takes_steer(session),
-                stop: false,
+                stop: crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
+                    .stop_turn(session, SystemTime::now())
+                    .is_some(),
             },
             provider if self.to_server(provider, session) => TurnControls {
                 steer: false,

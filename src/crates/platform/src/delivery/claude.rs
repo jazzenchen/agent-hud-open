@@ -52,13 +52,29 @@ impl ClaudeChannel {
     }
     /// Reject input that cannot be handed over before the caller journals a send.
     pub(super) fn check_request(&self, request: &SendRequest, now: SystemTime) -> Result<()> {
+        if request.operation == Operation::Interrupt {
+            if !request.text.is_empty()
+                || request.sets_session()
+                || request.model.is_some()
+                || !request.images.is_empty()
+                || request
+                    .expected_turn_id
+                    .as_deref()
+                    .is_some_and(|s| s.trim().is_empty())
+            {
+                return Err(Failure::InvalidInput(
+                    "A stop accepts only a turn identity".into(),
+                ));
+            }
+            return self.stop_target(request, now).map(|_| ());
+        }
         let steer = request.operation == Operation::Steer;
         if !steer
             && request.operation != Operation::Automatic
             && request.operation != Operation::Enqueue
         {
             return Err(Failure::Unsupported(
-                "Claude's plugin submits a message once the session is idle or steers it into the turn in progress; it stops no turn".into(),
+                "Claude's plugin submits a message once the session is idle or steers it into the turn in progress".into(),
             ));
         }
         let command = slash::parse(&request.text).is_some();
@@ -82,6 +98,13 @@ impl ClaudeChannel {
         }
         Ok(())
     }
+    fn stop_target(&self, request: &SendRequest, now: SystemTime) -> Result<String> {
+        let active = self
+            .0
+            .stop_turn(&request.session_id, now)
+            .ok_or_else(|| Failure::Unavailable("Claude has no interruptible turn".into()))?;
+        Ok(request.expected_turn_id.clone().unwrap_or(active))
+    }
     /// Leaves the words for the plugin, to read back later how they went; a
     /// steer is waited for, and names its turn.
     pub(super) fn leave(
@@ -89,6 +112,16 @@ impl ClaudeChannel {
         request: &SendRequest,
         now: SystemTime,
     ) -> Result<(DeliveryState, Option<String>)> {
+        if request.operation == Operation::Interrupt {
+            let target = self.stop_target(request, now)?;
+            let (session, id) = (&request.session_id, &request.request_id);
+            self.0
+                .leave_for_turn(session, id, ("", false), "stop", Some(&target), now)?;
+            return super::steer::stopped(
+                || Ok(self.0.outcome(session, id)?),
+                "Claude did not take the stop in time",
+            );
+        }
         if request.operation == Operation::Steer {
             return self.steer(request, now);
         }

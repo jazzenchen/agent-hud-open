@@ -34,7 +34,7 @@ impl ClaudeChannel {
     }
 
     /// The last check-in of `session`, however long ago; none once it ended.
-    fn check_in(&self, session: &str) -> Option<Value> {
+    pub(super) fn check_in(&self, session: &str) -> Option<Value> {
         if !valid_name(session) {
             return None;
         }

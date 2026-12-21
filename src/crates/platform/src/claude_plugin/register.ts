@@ -78,12 +78,12 @@ export const register: Register = on => {
   }
   try {
     on('turn.start', async ($, e, next) => {
-      if (e.agentId === undefined) { running = true; turn = e.turnId; moved() }
+      if (e.agentId === undefined) { running = true; turn = e.turnId; moved(); woke = true }
       return next(e)
     })
     // Answered, interrupted, refused or ended by an API error: idle all the same.
     on('turn.complete', async ($, e, next) => {
-      if (e.agentId === undefined) { running = false; turn = undefined; moved() }
+      if (e.agentId === undefined) { running = false; turn = undefined; moved(); woke = true }
       return next(e)
     })
     hearsTurns = true
@@ -102,6 +102,7 @@ export const register: Register = on => {
     const started = await next(e)
     const { version } = await $.session.version()
     const steers = hearsTurns && from(version, STEERS_FROM)
+    const stops = hearsTurns && from(version, [2, 1, 353])
     let checking = false
     // Whether this process waits for the person's first message in the Claude
     // app, which starts one ahead for a session that is only looked at and
@@ -296,7 +297,7 @@ export const register: Register = on => {
             if (!runs && !archives && looks < APP_LOOKS) await findApp()
             // No check-in while a message's turn is stuck: the last one runs
             // out, and Agent HUD keeps what comes next for the person.
-            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(sleeps ? { asleep: true } : {}) }))
+            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(stops && turn ? { stopTurn: turn } : {}), ...(sleeps ? { asleep: true } : {}) }))
           }
           await askApp(id)
           const folder = `${CHANNEL}/prompts/${id}`
@@ -325,7 +326,8 @@ export const register: Register = on => {
             // steer waits only for a turn about to begin.
             if (sleeps) continue
             const steering = prompt.mode === 'steer'
-            if (running && !(steering && turn !== undefined)) continue
+            const stopping = prompt.mode === 'stop'
+            if (running && !stopping && !(steering && turn !== undefined)) continue
             const takenAt = now
             // Claim before submit, so reloads never submit a prompt twice.
             await $.fs.write(path, JSON.stringify({ takenAt }))
@@ -335,6 +337,31 @@ export const register: Register = on => {
             // A cancellation crossing the claim is acknowledged if submit has not
             // begun; after submit the service truthfully refuses to promise withdrawal.
             if (await $.fs.exists(cancel)) { await became({ cancelledAt: await $.clock.now() }); continue }
+            if (stopping) {
+              // Only the native turn id is accepted by abort. The transcript
+              // and the UI can instead name its prompt, which differs.
+              const target = turn
+              if (!stops || !target || !prompt.turn) {
+                await became({ refused: 'The Claude turn has ended' })
+                continue
+              }
+              try {
+                const expected = prompt.turn
+                if (expected && expected !== target && expected !== (await $.session.info()).promptId) {
+                  await became({ refused: 'The Claude prompt has changed' })
+                  continue
+                }
+                if (turn !== target || Number(prompt.expiresAt) <= await $.clock.now()) {
+                  await became({ refused: 'The Claude stop is stale' })
+                  continue
+                }
+                await $.turn.abort({ turnId: target })
+                await became({ stoppedAt: await $.clock.now(), stopped: target })
+              } catch (error) {
+                await became({ refused: String(error) })
+              }
+              continue
+            }
             if (steering) {
               await steer(path, prompt, became)
               continue

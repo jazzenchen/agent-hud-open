@@ -44,6 +44,24 @@ impl ClaudeChannel {
         self.checked_in(now).map(|(session, _)| session).collect()
     }
 
+    /// Only a fresh check-in from a plugin with a running, abortable main turn.
+    pub(crate) fn stop_turn(&self, session: &str, now: SystemTime) -> Option<String> {
+        let at = self.last_check_in(session)?;
+        if now.duration_since(at).unwrap_or_default() >= CHECK_IN_LIFETIME {
+            return None;
+        }
+        Self::abortable(&self.check_in(session)?)
+    }
+    pub(crate) fn abortable(entry: &Value) -> Option<String> {
+        if entry["asleep"] == true {
+            return None;
+        }
+        entry["stopTurn"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+    }
+
     /// Whether the Claude app holds `session` ready and it waits for the
     /// person's first message there.
     pub fn asleep(&self, session: &str, now: SystemTime) -> bool {
@@ -51,7 +69,7 @@ impl ClaudeChannel {
             .any(|(id, check_in)| id == session && check_in["asleep"] == true)
     }
 
-    fn checked_in(&self, now: SystemTime) -> impl Iterator<Item = (String, Value)> {
+    pub(crate) fn checked_in(&self, now: SystemTime) -> impl Iterator<Item = (String, Value)> {
         fs::read_dir(self.directory.join("sessions"))
             .into_iter()
             .flatten()
@@ -218,7 +236,7 @@ impl ClaudeChannel {
     }
 
     /// What a plugin does to `session`'s turn in progress: puts words into it
-    /// (`mode` steer) or ends it (`stop`, DeepSeek Harness's alone), naming
+    /// (`mode` steer) or ends it (`stop`), naming
     /// the turn where the caller does.
     pub(crate) fn leave_for_turn(
         &self,
