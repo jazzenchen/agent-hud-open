@@ -46,30 +46,42 @@ impl InstallPlan {
         let mut out = Vec::new();
         match &self.updated {
             Updated::Json(after) => {
-                fn collect<'a>(v: &'a Value, flag: &str, out: &mut Vec<&'a str>) {
+                fn collect(v: &Value, flag: &str, source: &str, out: &mut Vec<String>) {
                     match v {
                         Value::Array(a) => {
                             for item in a {
-                                collect(item, flag, out)
+                                collect(item, flag, source, out)
                             }
                         }
                         Value::Object(o) => {
+                            // Windows clients can store the executable separately from
+                            // our exact two arguments. Never copy other handler fields.
+                            if v["args"] == json!([flag, source]) {
+                                if let Some(path) = o
+                                    .get("command")
+                                    .or_else(|| o.get("exec"))
+                                    .and_then(Value::as_str)
+                                {
+                                    out.push(format!("\"{path}\" {flag} {source}"));
+                                    return;
+                                }
+                            }
                             for item in o.values() {
-                                collect(item, flag, out)
+                                collect(item, flag, source, out)
                             }
                         }
-                        Value::String(s) if s.contains(flag) => out.push(s),
+                        Value::String(s) if s.contains(flag) => out.push(s.clone()),
                         _ => {}
                     }
                 }
                 if let Ok(before) = serde_json::from_slice::<Value>(bytes) {
                     let mut old = vec![];
                     let mut kept = vec![];
-                    collect(&before, &self.flag, &mut old);
-                    collect(after, &self.flag, &mut kept);
+                    collect(&before, &self.flag, &self.source, &mut old);
+                    collect(after, &self.flag, &self.source, &mut kept);
                     for cmd in old {
-                        if !kept.contains(&cmd) && !out.contains(&cmd.to_string()) {
-                            out.push(cmd.to_owned());
+                        if !kept.contains(&cmd) && !out.contains(&cmd) {
+                            out.push(cmd);
                         }
                     }
                 }
