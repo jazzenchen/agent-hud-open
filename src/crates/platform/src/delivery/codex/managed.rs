@@ -17,6 +17,15 @@ struct Live {
 }
 static LIVE: Mutex<Vec<Live>> = Mutex::new(Vec::new());
 
+pub(in crate::delivery) fn turns(data: &Path) -> std::collections::BTreeMap<String, String> {
+    LIVE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter(|live| live.data == data)
+        .map(|live| (live.thread.clone(), live.turn.clone()))
+        .collect()
+}
+
 pub(in crate::delivery) fn current(data: &Path, thread: &str) -> Option<String> {
     LIVE.lock()
         .ok()?

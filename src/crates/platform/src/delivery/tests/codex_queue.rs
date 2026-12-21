@@ -359,6 +359,7 @@ for line in sys.stdin:
         DeliveryState::Cancelled
     );
     clients.send_waiting(SystemTime::now());
+    assert_eq!(clients.codex_turns()[SESSION], "one");
     let controls = clients.turn_controls(Provider::Codex, SESSION);
     assert!(controls.steer && controls.stop);
     let mut control = request(Provider::Codex);
@@ -377,6 +378,7 @@ for line in sys.stdin:
         DeliveryState::Interrupted
     );
     assert!(clients.codex_turn(SESSION).is_none());
+    assert!(!clients.codex_turns().contains_key(SESSION));
     wait_for("one\ntwo\n");
     fs::write(data.join("two"), "").unwrap();
     wait_for("one\ntwo\nthree\n");

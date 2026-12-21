@@ -12,6 +12,10 @@ pub struct TurnControls {
 }
 
 impl LocalClients {
+    /// Native turn identities can change independently of transcript revisions.
+    pub fn codex_turns(&self) -> std::collections::BTreeMap<String, String> {
+        codex::managed::turns(&self.paths.codex_data)
+    }
     /// Pin controls to this writer's exact native turn, never a session origin.
     pub fn codex_turn(&self, session: &str) -> Option<String> {
         codex::managed::current(&self.paths.codex_data, session)
@@ -72,7 +76,7 @@ pub enum Holding {
     /// Nothing has it open: a message runs at once, in `codex exec resume`
     /// or the desktop app.
     Nobody,
-    /// Agent HUD runs it itself (`codex exec resume`).
+    /// Agent HUD runs it itself.
     AgentHud,
     /// Another program has it open, named where known: it takes messages
     /// from the queue, and its turns are stopped and steered there.
