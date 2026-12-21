@@ -20,6 +20,7 @@ fn valid_name(name: &str) -> bool {
 }
 
 mod claude;
+mod setup;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
@@ -59,13 +60,7 @@ pub(super) fn registered(data: &Path, id: &str) -> Option<String> {
 
 impl super::Hooks {
     pub fn custom_agents(&self, params: &Value) -> Result<Value, String> {
-        let executable = self
-            .clients
-            .context()
-            .and_then(|c| c.canonical_executable.as_deref())
-            .and_then(Path::to_str)
-            .unwrap_or("agent-hud");
-        registered_agents(self.data_dir(), params, executable)
+        registered_agents(self.data_dir(), params, self.clients.context())
     }
 }
 
@@ -82,37 +77,69 @@ fn example(executable: &str, id: &str) -> String {
 
 #[cfg(test)]
 fn settings(data: &Path, params: &Value) -> Result<Value, String> {
-    registered_agents(data, params, "agent-hud")
+    registered_agents(data, params, None)
 }
 
-fn registered_agents(data: &Path, params: &Value, executable: &str) -> Result<Value, String> {
+fn registered_agents(
+    data: &Path,
+    params: &Value,
+    context: Option<&super::InstallContext>,
+) -> Result<Value, String> {
     let mut agents = registry(data)?;
     if let Some(change) = params.get("change") {
-        let id = change["id"]
-            .as_str()
-            .filter(|id| valid_id(id))
-            .ok_or("Expected custom-<slug>")?;
-        if matches!(agents.get(id), Some(Agent::Claude(_))) {
-            return Err("Managed agent".into());
-        }
-        if change["remove"] == true {
-            agents.remove(id);
+        let auto = change["format"] == "claude";
+        let remove = change["remove"] == true;
+        let id = if auto && !remove {
+            format!("custom-{}", uuid::Uuid::new_v4().simple())
+        } else {
+            change["id"]
+                .as_str()
+                .filter(|id| valid_id(id))
+                .ok_or("Expected custom-<slug>")?
+                .to_owned()
+        };
+        let removed = if remove {
+            agents.remove(&id)
         } else {
             let name = change["name"]
                 .as_str()
                 .map(str::trim)
                 .filter(|s| valid_name(s))
                 .ok_or("Invalid agent name")?;
-            agents.insert(id.into(), Agent::Manual(name.into()));
-        }
-        crate::delivery::atomic_json(&data.join("custom-agents.json"), &agents)
-            .map_err(|e| e.to_string())?;
+            if agents.contains_key(&id) {
+                return Err("Agent ID already registered".into());
+            }
+            let agent = if auto {
+                Agent::Claude(setup::prepare(
+                    context.ok_or("No fixed hook owner")?,
+                    change,
+                    &id,
+                    name,
+                    &agents,
+                )?)
+            } else {
+                Agent::Manual(name.into())
+            };
+            agents.insert(id.clone(), agent);
+            None
+        };
+        let managed = match removed.as_ref().or_else(|| agents.get(&id)) {
+            Some(Agent::Claude(c)) => Some(c),
+            _ => None,
+        };
+        setup::save(managed, !remove, || {
+            crate::delivery::atomic_json(&data.join("custom-agents.json"), &agents)
+                .map_err(|e| e.to_string())
+        })?;
     }
-    Ok(json!(agents
-        .into_iter()
-        .filter(|(id, name)| valid_id(id) && valid_name(name.name()))
-        .map(|(id, name)| json!({"id":id,"name":name.name(),"example":example(executable,&id)}))
-        .collect::<Vec<_>>()))
+    let hud = context
+        .and_then(|c| c.canonical_executable.as_deref())
+        .and_then(Path::to_str)
+        .unwrap_or("agent-hud");
+    Ok(json!(agents.into_iter().filter(|(id,a)|valid_id(id)&&valid_name(a.name())).map(|(id,agent)|match agent{
+        Agent::Manual(name)=>json!({"id":id,"name":name,"example":example(hud,&id)}),
+        Agent::Claude(c)=>json!({"id":id,"name":c.name,"format":"claude","executable":c.executable,"directory":c.directory})
+    }).collect::<Vec<_>>()))
 }
 
 mod request;
@@ -200,8 +227,7 @@ mod tests {
         assert!(registered(data, id).is_none());
         settings(data, &json!({"change":{"id":id,"name":"  Demo  "}})).unwrap();
         assert_eq!(registered(data, id).as_deref(), Some("Demo"));
-        let rows = registered_agents(data, &json!({}), "/Agent HUD/Test's App").unwrap();
-        let sample = rows[0]["example"].as_str().unwrap();
+        let sample = example("/Agent HUD/Test's App", id);
         assert!(sample.contains("session.created"));
         assert!(sample.ends_with(" hook custom-team-2"));
         #[cfg(unix)]
