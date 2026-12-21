@@ -1,15 +1,19 @@
 //! The public projection of the same facts that drive island alerts.
 //! Keep content separate until each subscriber's access has been checked.
 use super::*;
+use crate::requests::End;
 use chrono::SecondsFormat;
+use std::sync::Arc;
 
-pub(super) type Sink = Box<dyn Fn(StandardEvent) + Send + Sync>;
+pub(super) type Sink = Arc<dyn Fn(StandardEvent) + Send + Sync>;
 
 impl AgentHudCore {
     /// Register the host dispatcher before collecting sessions. It runs inline
     /// and should enqueue work, never run a plugin while holding the core.
     pub fn on_standard_event(&mut self, dispatch: impl Fn(StandardEvent) + Send + Sync + 'static) {
-        self.island_events.standard = Some(Box::new(dispatch));
+        let sink: Sink = Arc::new(dispatch);
+        self.requests.observe(&sink);
+        self.island_events.standard = Some(sink);
     }
 }
 
@@ -34,6 +38,8 @@ const QUOTA_TYPES: &[(&str, &str)] = &[
     ("quota-exhaustion", "quota.low"),
 ];
 
+const OPENED: &str = "session.request.opened";
+const CLOSED: &str = "session.request.closed";
 const SENDING: &str = "session.message.sending";
 const DELIVERED: &str = "session.message.delivered";
 const FAILED: &str = "session.message.failed";
@@ -60,6 +66,72 @@ fn identify(event: &mut Value, source: &str, id: &str) {
 }
 
 impl StandardEvent {
+    pub(crate) fn request(
+        view: &Value,
+        created: i64,
+        at: i64,
+        end: Option<End<'_>>,
+    ) -> Option<Self> {
+        let source = view["source"].as_str()?;
+        let id = view["id"].as_str()?;
+        let key = json!([source, id, created]).to_string();
+        let mut metadata = envelope(
+            if end.is_some() { CLOSED } else { OPENED },
+            &key,
+            at,
+            source,
+        );
+        metadata["request_id"] = json!(id);
+        metadata["kind"] = json!(view["kind"].as_str().unwrap_or("permission"));
+        if let Some(session) = view["sessionId"].as_str().filter(|s| !s.is_empty()) {
+            identify(&mut metadata, source, session);
+        }
+        for (from, to) in [("toolName", "tool"), ("turnId", "turn_id")] {
+            if let Some(value) = view[from].as_str().filter(|s| !s.is_empty()) {
+                metadata[to] = json!(value);
+            }
+        }
+        let content = if let Some(end) = end {
+            metadata["reason"] = json!(match end {
+                End::Answered { by, decision } => {
+                    metadata["answered_by"] = json!(by);
+                    metadata["decision"] = json!(decision);
+                    "answered"
+                }
+                End::Timeout => {
+                    metadata["answered_by"] = json!("timeout");
+                    "timeout"
+                }
+                End::Settled => "settled",
+                End::Cancelled => "cancelled",
+                End::Disconnected => "disconnected",
+                End::Cleared => "cleared",
+            });
+            None
+        } else {
+            // Expose display content only. Native adapters may attach private routing data.
+            let mut request = json!({});
+            for field in [
+                "title",
+                "summary",
+                "detail",
+                "input",
+                "cwd",
+                "path",
+                "removed",
+                "added",
+                "questions",
+                "plan",
+            ] {
+                if !view[field].is_null() {
+                    request[field] = view[field].clone();
+                }
+            }
+            Some(("request", request))
+        };
+        Some(Self { metadata, content })
+    }
+
     /// A start may have no session id yet. The message and request ids
     /// remain available before a client assigns the session.
     pub fn message(
@@ -101,7 +173,7 @@ impl StandardEvent {
             .iter()
             .chain(QUOTA_TYPES)
             .map(|&(_, name)| name)
-            .chain([SENDING, DELIVERED, FAILED])
+            .chain([OPENED, CLOSED, SENDING, DELIVERED, FAILED])
     }
 
     /// The default plugin view contains no conversation content.

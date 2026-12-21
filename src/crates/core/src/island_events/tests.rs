@@ -191,7 +191,7 @@ fn a_failed_or_limited_turn_and_a_closed_session_alert_but_an_interrupted_one_do
 fn subscribed() -> (Tracker, std::sync::mpsc::Receiver<StandardEvent>) {
     let (tx, rx) = std::sync::mpsc::channel();
     let mut tracker = Tracker::new();
-    tracker.standard = Some(Box::new(move |event| tx.send(event).unwrap()));
+    tracker.standard = Some(std::sync::Arc::new(move |event| tx.send(event).unwrap()));
     (tracker, rx)
 }
 

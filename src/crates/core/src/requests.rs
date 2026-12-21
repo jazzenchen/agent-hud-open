@@ -11,6 +11,8 @@ use std::{
 mod answer;
 mod auto;
 mod deliveries;
+mod events;
+pub(crate) use events::End;
 mod views;
 
 pub use auto::AutoApprove;
@@ -28,6 +30,7 @@ struct Shared {
     wake: Mutex<Option<Wake>>,
 }
 struct State {
+    events: events::Events,
     epoch: u128,
     sequence: u64,
     revision: u64,
@@ -70,6 +73,7 @@ impl Default for Requests {
     fn default() -> Self {
         Self(Arc::new(Shared {
             state: Mutex::new(State {
+                events: events::Events::default(),
                 epoch: SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .unwrap_or_default()
@@ -94,6 +98,7 @@ impl Requests {
         *self.0.wake.lock().unwrap_or_else(PoisonError::into_inner) = Some(wake);
     }
     fn wake(&self) {
+        self.dispatch_events();
         let wake = self
             .0
             .wake
@@ -111,7 +116,7 @@ impl Requests {
             state.sequence = state.sequence.wrapping_add(1);
             let id = format!("hook:{}:{}:{}", request.source, state.epoch, state.sequence);
             let deadline_ms = now_ms.saturating_add(state.hold_ms as i64);
-            state.pending.push_back(Pending {
+            state.open(Pending {
                 id: id.clone(),
                 content: Content::Hook(request),
                 created_ms: now_ms,
@@ -119,7 +124,6 @@ impl Requests {
                 timed: true,
                 sender,
             });
-            state.revision = state.revision.wrapping_add(1);
             Ticket {
                 id,
                 response,
@@ -171,7 +175,7 @@ impl Requests {
                 NEVER
             };
             view["id"] = Value::String(id.clone());
-            state.pending.push_back(Pending {
+            state.open(Pending {
                 id: id.clone(),
                 content: Content::Native(view),
                 created_ms: now_ms,
@@ -179,7 +183,6 @@ impl Requests {
                 timed,
                 sender,
             });
-            state.revision = state.revision.wrapping_add(1);
             Ticket {
                 id,
                 response,
@@ -213,6 +216,9 @@ impl Requests {
         }
     }
     pub fn cancel(&self, id: &str) {
+        self.remove(id, End::Cancelled);
+    }
+    fn remove(&self, id: &str, end: End<'_>) {
         let removed = {
             let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
             let item = state
@@ -220,7 +226,10 @@ impl Requests {
                 .iter()
                 .position(|p| p.id == id)
                 .and_then(|index| state.pending.remove(index));
-            if item.is_some() {
+            if let Some(pending) = &item {
+                state
+                    .events
+                    .record(pending, chrono::Utc::now().timestamp_millis(), Some(end));
                 state.revision = state.revision.wrapping_add(1);
             }
             item
@@ -232,7 +241,7 @@ impl Requests {
     }
     /// Explicit source settlement removes a dismissal as well as its live card.
     pub fn settle_native(&self, id: &str) {
-        self.cancel(id);
+        self.remove(id, End::Settled);
         self.0
             .state
             .lock()
@@ -251,6 +260,7 @@ impl Requests {
                     if matches!(&item.content, Content::Native(_)) {
                         state.dismissed.insert(item.id.clone());
                     }
+                    state.events.record(&item, now_ms, Some(End::Timeout));
                     expired.push(item);
                 } else {
                     index += 1;
@@ -277,7 +287,12 @@ impl Requests {
             }
             state.native_waiting.clear();
             state.dismissed.clear();
-            (std::mem::take(&mut state.pending), changed)
+            let pending = std::mem::take(&mut state.pending);
+            let now = chrono::Utc::now().timestamp_millis();
+            for item in &pending {
+                state.events.record(item, now, Some(End::Cleared));
+            }
+            (pending, changed)
         };
         for item in pending {
             let _ = item.sender.send(None);

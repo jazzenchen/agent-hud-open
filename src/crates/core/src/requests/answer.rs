@@ -23,7 +23,7 @@ impl Requests {
     }
     pub fn answer(&self, id: &str, decision: &Value, now_ms: i64) -> Result<(), String> {
         self.expire(now_ms);
-        let (sender, response) = {
+        let delivered = {
             let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
             let index = state
                 .pending
@@ -51,25 +51,37 @@ impl Requests {
             // A card that shows what comes of the answer (`stays`) is its
             // adapter's to take away (`settle_native`); nothing answers it
             // twice.
-            let shows = match &mut state.pending[index].content {
-                Content::Native(view) if view["stays"] == true && response.is_some() => {
-                    view["answered"] = Value::Bool(true);
-                    true
+            let super::State {
+                pending,
+                events,
+                dismissed,
+                ..
+            } = &mut *state;
+            let item = &mut pending[index];
+            let shows = matches!(&item.content, Content::Native(view) if view["stays"] == true && response.is_some());
+            // This is an unbounded channel. Its send never waits for the client.
+            let delivered = item.sender.send(response).is_ok();
+            let end = if delivered {
+                super::End::Answered {
+                    by: "hud",
+                    decision: decision["kind"].as_str().expect("validated decision"),
                 }
-                _ => false,
+            } else {
+                super::End::Disconnected
             };
-            match shows {
-                true => (state.pending[index].sender.clone(), response),
-                false => {
-                    let item = state.pending.remove(index).expect("pending index exists");
-                    if matches!(&item.content, Content::Native(_)) {
-                        state.dismissed.insert(id.into());
-                    }
-                    (item.sender, response)
+            events.record(item, now_ms, Some(end));
+            if shows {
+                if let Content::Native(view) = &mut item.content {
+                    view["answered"] = Value::Bool(true);
                 }
+            } else {
+                if matches!(&item.content, Content::Native(_)) {
+                    dismissed.insert(id.into());
+                }
+                pending.remove(index);
             }
+            delivered
         };
-        let delivered = sender.send(response).is_ok();
         self.wake();
         if delivered {
             Ok(())
