@@ -37,7 +37,7 @@ pub(super) fn read(host: &dyn Host, executable: &Path) -> Result<Reading, String
         env: &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true".into())],
     })?;
     let body = process
-        .joined(Instant::now() + Duration::from_secs(30))
+        .joined(Instant::now() + Duration::from_secs(60))
         .ok_or_else(failure)?;
     if !process.ended() {
         return Err(failure());

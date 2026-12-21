@@ -598,6 +598,7 @@
   "Last 24 hours": "최근 24시간",
   "Last 7 days": "최근 7일",
   "Last quota reading is stale; refresh this account.": "마지막 사용량 한도 수치가 오래되었습니다. 이 계정을 새로 고치세요.",
+  "Last refreshed": "마지막 새로고침",
   "Last read {{ago}} ago": "{{ago}} 전에 마지막으로 읽음",
   "Last reply": "마지막 답장",
   "Last seen {{time}}": "마지막 연결 {{time}}",

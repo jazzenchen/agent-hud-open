@@ -30,7 +30,8 @@ import {
 } from "../agents/QuotaSources";
 import { usePerform } from "../agents/use-perform";
 import { SmallButton } from "../SettingsControls";
-import { Notice, Row, Section } from "../SettingsPrimitives";
+import { QuotaRefresh } from "./QuotaRefresh";
+import { Card, Row, Section } from "../SettingsPrimitives";
 
 export function BrandQuota({
   t,
@@ -80,27 +81,28 @@ export function BrandQuota({
         noticeHere?: string | null;
       })
     | undefined;
-  const notice = status?.noticeHere ?? item.notice;
-  const sourceSays =
-    !sources?.engineChoices?.length &&
-    sources?.ways.some(
-      (way) =>
-        way.id === sources.choice && way.state === "unread" && way.reason,
-    );
+  const chosen = sources?.ways.find(
+    (way) => way.id === sources.choice && way.state === "unread",
+  );
+  const notice = missing
+    ? t("The engine chosen above is not on this computer.")
+    : chosen?.reason || status?.noticeHere || item.notice;
   const shared = { t, snapshot, item, action, perform, pending };
   const settings = snapshot.settings;
+  const refreshRow = (
+    <QuotaRefresh
+      key={source.id}
+      t={t}
+      snapshot={snapshot}
+      source={source}
+      quotas={item.quotas}
+      hasBalance={item.billing.length > 0}
+      notice={notice}
+      refresh={() => action("refresh", { provider: source.id })}
+    />
+  );
   return (
     <>
-      {missing && (
-        <Notice tone="warning">
-          {t("The engine chosen above is not on this computer.")}
-        </Notice>
-      )}
-      {item.unread && notice && !sourceSays && !missing && (
-        <Notice tone={item.unread === "nothing" ? "info" : "warning"}>
-          {notice}
-        </Notice>
-      )}
       <AgentWebSignIn
         t={t}
         source={source}
@@ -154,10 +156,12 @@ export function BrandQuota({
             ))}
           </Section>
         )}
+        {!item.block && <Card>{refreshRow}</Card>}
         {item.block && (
           <>
             <QuotaAccounts {...shared} flat />
             <PanelBlocks
+              refreshRow={refreshRow}
               t={t}
               snapshot={snapshot}
               source={source}

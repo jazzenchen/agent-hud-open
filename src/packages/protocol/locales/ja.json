@@ -598,6 +598,7 @@
   "Last 24 hours": "過去 24 時間",
   "Last 7 days": "過去 7 日間",
   "Last quota reading is stale; refresh this account.": "前回の使用上限の読み取り値が古くなっています。このアカウントを更新してください。",
+  "Last refreshed": "最終更新",
   "Last read {{ago}} ago": "{{ago}}前に読み取り",
   "Last reply": "最新の返信",
   "Last seen {{time}}": "最終接続 {{time}}",

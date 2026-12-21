@@ -156,12 +156,11 @@ pub(super) fn failed_reading(
         _ => None,
     };
     // Kept even while the failure is not shown: the next try waits by it.
-    entry.failure = Some(unread.kind());
-    if unnoticed {
-        return;
+    if !unnoticed {
+        entry.notice = Some(unread.reason().to_owned());
+        entry.failed = true;
     }
-    entry.notice = Some(unread.reason().to_owned());
-    entry.failed = true;
+    entry.failure = Some(unread);
 }
 
 /// An absent reading is not a reset (agent-hud-native-open

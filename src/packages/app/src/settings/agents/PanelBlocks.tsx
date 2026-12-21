@@ -2,7 +2,7 @@
  * on the Display page: its block and the block's place, its accounts, quota
  * windows and balances. Everything here is written to that screen's panel
  * layout. */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type {
   PanelBlockLayout,
   PanelLayout,
@@ -34,6 +34,7 @@ export function PanelBlocks({
   onLayout,
   perform,
   pending,
+  refreshRow,
   own = true,
 }: {
   /** With its heading, the block's own switch and the controls that
@@ -41,6 +42,7 @@ export function PanelBlocks({
    * handle to move it by, for the Display page, whose row for the agent
    * has the switch. */
   own?: boolean;
+  refreshRow?: ReactNode;
   t: Translate;
   snapshot: Snapshot;
   source: Provider;
@@ -212,6 +214,7 @@ export function PanelBlocks({
         (balanceKey === key && balanceRows.length > 0) ||
         (!windows.length && !billing.length)) && (
         <Card>
+          {refreshRow}
           {own &&
             blockRow(
               key,

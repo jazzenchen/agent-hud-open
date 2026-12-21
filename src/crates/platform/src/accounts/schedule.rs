@@ -87,7 +87,10 @@ pub(super) fn due_after(facts: &Provider, entry: &Entry, state: &Control) -> Dur
     // a refresh the user asked for tries at once, and a turn ending as above
     // (signing in again and working is how many failures end).
     if entry.failures > 0 {
-        let most = if entry.failure == Some("transient") {
+        let most = if matches!(
+            entry.failure,
+            Some(agent_hud_agents::account::Unread::Transient { .. })
+        ) {
             MOST_TRANSIENT_BACKOFF
         } else {
             MOST_BACKOFF

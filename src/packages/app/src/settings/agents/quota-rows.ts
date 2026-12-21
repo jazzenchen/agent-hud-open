@@ -64,7 +64,10 @@ export function quotaItems(snapshot: Snapshot, layout: PanelLayout) {
           : "failed"
         : takesKey && !status?.configured
           ? "noKey"
-          : status?.notice || status?.quotaSources || takesKey
+          : status?.notice ||
+              status?.quotaSources ||
+              takesKey ||
+              (source.enabled && source.detected && source.quotaPace?.length)
             ? "nothing"
             : null;
     if (!read && !unread) continue;

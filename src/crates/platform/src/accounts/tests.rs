@@ -813,7 +813,7 @@ fn a_failure_that_passes_by_itself_waits_no_longer_than_five_minutes() {
         );
     }
     assert_eq!(
-        passing.failure,
+        passing.failure.as_ref().map(Unread::kind),
         Some("transient"),
         "and it is not shown as one that stays"
     );
@@ -846,7 +846,7 @@ fn an_old_reading_or_a_sign_out_shows_the_failure_at_once() {
     let mut stale = entry(AccountReading::empty("claude"), Some(&old), false);
     failed_reading(&mut stale, Unread::transient("offline"), now, now_ms);
     assert!(stale.failed);
-    assert_eq!(stale.failure, Some("transient"));
+    assert_eq!(stale.failure.as_ref().map(Unread::kind), Some("transient"));
     assert_eq!(stale.notice.as_deref(), Some("offline"));
 
     let fresh = chrono::Utc::now().to_rfc3339();
@@ -858,7 +858,10 @@ fn an_old_reading_or_a_sign_out_shows_the_failure_at_once() {
         now_ms,
     );
     assert!(signed_out.failed, "the agent's own state is not hidden");
-    assert_eq!(signed_out.failure, Some("signedOut"));
+    assert_eq!(
+        signed_out.failure.as_ref().map(Unread::kind),
+        Some("signedOut")
+    );
     assert_eq!(signed_out.failing_since, Some(now_ms));
 }
 
@@ -892,7 +895,7 @@ fn a_failed_reading_brings_the_agents_own_record_where_it_is_newer() {
     );
     let kept = &entries["claude"];
     assert!(kept.failed);
-    assert_eq!(kept.failure, Some("signedOut"));
+    assert_eq!(kept.failure.as_ref().map(Unread::kind), Some("signedOut"));
     assert_eq!(kept.notice.as_deref(), Some("sign in again"));
     assert_eq!(kept.checked_at, None, "no good reading yet");
     assert_eq!(kept.reading.quotas.len(), 2);
@@ -1251,7 +1254,9 @@ fn only_a_refresh_the_person_asked_for_is_told_to_the_reader_as_one() {
     // A client's callback forces a reading, and nobody asked for it.
     service.account_changed("claude");
     ran(2);
-    service.refresh();
+    service.refresh(Some("antigravity"));
+    assert!(service.projection().asking.is_empty());
+    service.refresh(Some("claude"));
     ran(3);
     // The refresh is spent, also once a changed setting dropped the entry.
     service.shared.state.lock().unwrap().entries.clear();
@@ -1450,6 +1455,6 @@ fn a_refresh_asks_only_for_what_the_worker_reads() {
         &[],
     )
     .unwrap();
-    service.refresh();
+    service.refresh(None);
     assert!(service.projection().asking.is_empty());
 }

@@ -141,7 +141,8 @@ export function QuotaSource({
               )}
         </Notice>
       )}
-      {chosen?.state === "unread" && chosen.reason && (
+      {/* The agent page shows the reason next to its refresh button. */}
+      {!flat && chosen?.state === "unread" && chosen.reason && (
         <Notice tone="warning">{chosen.reason}</Notice>
       )}
       {other && (

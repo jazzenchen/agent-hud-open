@@ -598,6 +598,7 @@
   "Last 24 hours": "最近 24 小時",
   "Last 7 days": "近 7 天",
   "Last quota reading is stale; refresh this account.": "額度讀數已過期，請重新整理這個帳號。",
+  "Last refreshed": "上次重新整理",
   "Last read {{ago}} ago": "上次讀取 {{ago}} 前",
   "Last reply": "最近回覆",
   "Last seen {{time}}": "最後連線 {{time}}",

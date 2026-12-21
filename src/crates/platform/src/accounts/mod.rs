@@ -102,8 +102,8 @@ struct Entry {
     restored: bool,
     /// Readings that failed in a row, shown or not (within the grace).
     failures: u32,
-    /// What the last failed reading was (`Unread::kind`), while it is shown.
-    failure: Option<&'static str>,
+    /// Keep the reason for Settings even during the panel's grace period.
+    failure: Option<agent_hud_agents::account::Unread>,
     /// Since when the readings fail, in ms.
     failing_since: Option<i64>,
     /// Not before this, as the service asked.
@@ -282,8 +282,8 @@ impl AccountService {
             let _ = child.lock().unwrap_or_else(PoisonError::into_inner).kill();
         }
     }
-    /// The person asked for every reading again.
-    pub fn refresh(&self) {
+    /// Ask for one provider, or every enabled reader for a global refresh.
+    pub fn refresh(&self, provider: Option<&str>) {
         let mut state = self
             .shared
             .state
@@ -296,7 +296,7 @@ impl AccountService {
             .readers
             .iter()
             .map(|facts| facts.id)
-            .filter(|id| state.enabled.contains(*id))
+            .filter(|id| provider.is_none_or(|one| one == *id) && state.enabled.contains(*id))
             .map(str::to_owned)
             .collect();
         state.force.extend(enabled.iter().cloned());

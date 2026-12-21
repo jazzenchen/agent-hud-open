@@ -19,6 +19,8 @@ export interface Provider {
     status: "loading" | "ready" | "error" | "unavailable";
     checkedAt: string | null;
     notice: string | null;
+    /** A missed reading while the panel still treats recent data as fresh. */
+    transientNotice?: string;
     /** Why a shown failure happened: the agent signed out (its own state),
      * the reading missed an answer, or anything else. */
     failure?: "signedOut" | "transient" | "failed" | null;

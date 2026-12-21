@@ -140,7 +140,8 @@ impl AccountService {
             });
             // A failure shows with its kind, so what the agent's own state
             // is (signed out) stays apart from what only missed an answer.
-            let failure = entry.failure.filter(|_| entry.failed);
+            let last = entry.failure.as_ref();
+            let failure = last.filter(|_| entry.failed).map(|error| error.kind());
             let failing_since = entry
                 .failing_since
                 .filter(|_| entry.failed)
@@ -165,7 +166,13 @@ impl AccountService {
             // `unreviewedHooks`: Agent HUD's hooks the agent skips until the
             // user allows them in the agent itself, as its last good reading said.
             let quota_sources = self.quota_sources(facts, &entry.reading.tried);
-            result.providers.insert(entry.reading.provider.into(),json!({"quotaSources":quota_sources,"quotaAccounts":self.accounts_mode(facts),"status":if entry.failed {"error"}else if ready {"ready"}else{"unavailable"},"checkedAt":entry.checked_at,"notice":notice,"failure":failure,"failingSince":failing_since,"service":service,"webSignIn":web_sign_in,"unreviewedHooks":entry.reading.unreviewed_hooks}));
+            let mut status = json!({"quotaSources":quota_sources,"quotaAccounts":self.accounts_mode(facts),"status":if entry.failed {"error"}else if ready {"ready"}else{"unavailable"},"checkedAt":entry.checked_at,"notice":notice,"failure":failure,"failingSince":failing_since,"service":service,"webSignIn":web_sign_in,"unreviewedHooks":entry.reading.unreviewed_hooks});
+            if let Some(error) = last.filter(|_| !entry.failed) {
+                status["transientNotice"] = json!(error.reason());
+            }
+            result
+                .providers
+                .insert(entry.reading.provider.into(), status);
         }
         for metadata in credentials::status(&self.context)["providers"]
             .as_array()

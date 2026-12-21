@@ -603,6 +603,7 @@
   "Last 24 hours": "Letzte 24 Stunden",
   "Last 7 days": "Letzte 7 Tage",
   "Last quota reading is stale; refresh this account.": "Der letzte Kontingent-Messwert ist veraltet; aktualisieren Sie diesen Account.",
+  "Last refreshed": "Zuletzt aktualisiert",
   "Last read {{ago}} ago": "Zuletzt gelesen vor {{ago}}",
   "Last reply": "Letzte Antwort",
   "Last seen {{time}}": "Zuletzt gesehen {{time}}",

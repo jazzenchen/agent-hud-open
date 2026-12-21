@@ -158,7 +158,7 @@ impl Runtime {
         self.apply_log_reminders();
         if let Some(accounts) = &self.accounts {
             if method == "refresh" {
-                accounts.refresh();
+                accounts.refresh(params["provider"].as_str());
             }
             let projection = accounts.projection();
             agent_hud_platform::installs::set_signed_out(crate::routes::signed_out(&projection));

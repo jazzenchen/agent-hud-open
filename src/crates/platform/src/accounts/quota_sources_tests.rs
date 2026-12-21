@@ -226,6 +226,9 @@ fn a_failed_smart_refresh_updates_diagnostics_but_keeps_the_previous_windows() {
     assert_eq!(projection.quotas[0]["usedPercent"], 18);
     let status = &projection.providers[provider.id];
     assert_eq!(status["checkedAt"], now.to_rfc3339());
+    assert_eq!(status["transientNotice"], "No service");
+    assert_eq!(status["status"], "ready");
+    assert!(status["notice"].is_null());
     let server = status["quotaSources"]["ways"]
         .as_array()
         .unwrap()
