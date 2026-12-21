@@ -15,7 +15,7 @@ impl AgentHudCore {
 
 pub struct StandardEvent {
     metadata: Value,
-    content: Option<(&'static str, String)>,
+    content: Option<(&'static str, Value)>,
 }
 
 const SESSION_TYPES: &[(&str, &str)] = &[
@@ -71,7 +71,7 @@ impl StandardEvent {
         phase: MessagePhase<'_>,
     ) -> Self {
         let (kind, channel, content) = match phase {
-            MessagePhase::Sending { text } => (SENDING, None, Some(("text", text.to_owned()))),
+            MessagePhase::Sending { text } => (SENDING, None, Some(("text", json!(text)))),
             MessagePhase::Delivered { channel, .. } => (DELIVERED, channel, None),
             MessagePhase::Failed { channel, .. } => (FAILED, channel, None),
         };
@@ -111,8 +111,8 @@ impl StandardEvent {
 
     pub fn with_content(&self) -> Value {
         let mut event = self.metadata.clone();
-        if let Some((field, text)) = &self.content {
-            event[*field] = json!(text);
+        if let Some((field, value)) = &self.content {
+            event[*field] = value.clone();
         }
         event
     }
@@ -175,7 +175,7 @@ pub(super) fn session(sink: &Sink, key: &str, at: i64, row: &Value, outcome: &st
         "waiting" => Some(("message", &facts["attention"]["message"])),
         _ => None,
     }
-    .and_then(|(field, value)| value.as_str().map(|s| (field, s.to_owned())));
+    .and_then(|(field, value)| value.as_str().map(|s| (field, json!(s))));
     sink(StandardEvent {
         metadata: event,
         content,

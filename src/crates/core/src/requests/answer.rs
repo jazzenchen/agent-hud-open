@@ -17,10 +17,7 @@ impl Requests {
             .iter()
             .find(|p| p.id == id)
             .ok_or_else(|| tr!("This request is no longer waiting"))?;
-        let view = match &item.content {
-            Content::Hook(request) => request.view(id, item.created_ms),
-            Content::Native(view) => view.clone(),
-        };
+        let view = item.view();
         validate_native_decision(&view, decision)?;
         Ok(view)
     }

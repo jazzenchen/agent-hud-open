@@ -7,6 +7,15 @@ use std::{
     sync::PoisonError,
 };
 
+impl super::Pending {
+    pub(super) fn view(&self) -> Value {
+        match &self.content {
+            Content::Hook(request) => request.view(&self.id, self.created_ms),
+            Content::Native(view) => view.clone(),
+        }
+    }
+}
+
 impl Requests {
     /// The first time a waiting request expires or a delivery leaves the
     /// hour it is kept for; `views` and `deliveries` change then.
@@ -148,10 +157,7 @@ impl Requests {
             .unwrap_or_else(PoisonError::into_inner)
             .pending
             .iter()
-            .map(|item| match &item.content {
-                Content::Hook(request) => request.view(&item.id, item.created_ms),
-                Content::Native(view) => view.clone(),
-            })
+            .map(super::Pending::view)
             .collect()
     }
 }
