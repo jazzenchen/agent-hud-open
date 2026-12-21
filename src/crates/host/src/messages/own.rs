@@ -32,6 +32,7 @@ pub(super) fn own_delivery(
         Vec::new(),
         Arc::new(NativeCodexTransport {
             queue: config.codex_queue(),
+            requests: Some(requests.clone()),
         }),
         Duration::from_secs(15),
     )
@@ -40,14 +41,15 @@ pub(super) fn own_delivery(
     .with_deepseek_channel(Some(agent_hud_runtime::deepseek_plugin::channel_directory(
         &data,
     )))
-    .with_acp(AcpDriver::new(requests, config.clone()))
+    .with_acp(AcpDriver::new(requests.clone(), config.clone()))
     // Kimi Code goes through its KAP server, never over ACP, while its route
     // is on and the person has it open.
     .with_kap(Some(KapDriver::new(&home)));
     let clients = Arc::new(clients);
     let start_receipts = receipts.join("starts");
     let starts = SessionStarts::new(config.clone(), start_receipts.clone())
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())?
+        .with_codex_requests(requests);
     let own = Arc::new(Own {
         clients: clients.clone(),
         handoffs: Mutex::new(Handoffs::load(&starts)),

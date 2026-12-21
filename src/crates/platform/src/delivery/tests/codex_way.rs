@@ -109,6 +109,7 @@ fn a_thread_reopened_elsewhere_refuses_takeover_and_controls() {
         &target(Provider::Codex),
         &request(Provider::Codex),
         Some(&route),
+        None,
     );
     assert!(
         matches!(refused, Err(Failure::Unavailable(_))),
@@ -117,7 +118,9 @@ fn a_thread_reopened_elsewhere_refuses_takeover_and_controls() {
     assert_eq!(refused.unwrap_err().code(), undelivered::SESSION_BUSY);
     let mut steer = request(Provider::Codex);
     steer.operation = Operation::Steer;
-    assert!(codex::deliver_own(&data, &target(Provider::Codex), &steer, Some(&route)).is_err());
+    assert!(
+        codex::deliver_own(&data, &target(Provider::Codex), &steer, Some(&route), None).is_err()
+    );
 }
 
 /// Only a thread Agent HUD took over takes those choices; any other Codex

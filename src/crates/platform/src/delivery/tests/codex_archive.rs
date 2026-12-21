@@ -47,7 +47,10 @@ fn drivers(fixture: &Fixture, executable: PathBuf) -> SessionDrivers {
     let clients = LocalClients::with_transport(
         fixture.paths(),
         Vec::new(),
-        Arc::new(NativeCodexTransport { queue }),
+        Arc::new(NativeCodexTransport {
+            queue,
+            requests: None,
+        }),
         Duration::from_secs(10),
     )
     .unwrap();

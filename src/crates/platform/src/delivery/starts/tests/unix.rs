@@ -160,7 +160,7 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
             next.model = Some("model".into());
             next.reasoning_effort = Some("low".into());
             next.permission = Some("read-only".into());
-            let receipt = codex::deliver_own(data, &target, &next, Some(&route)).unwrap();
+            let receipt = codex::deliver_own(data, &target, &next, Some(&route), None).unwrap();
             assert_eq!(receipt.turn_id.as_deref(), Some("live"));
             let params = &requests(&log, "thread/resume")[0]["params"];
             assert_eq!(params["sandbox"], "read-only");

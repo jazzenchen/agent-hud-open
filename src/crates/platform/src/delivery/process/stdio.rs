@@ -1,6 +1,7 @@
 //! A short-lived Codex app-server on stdio: one JSON-RPC request at a time,
 //! each bounded by the server's timeout for both its write and its answer.
 use super::*;
+use crate::delivery::codex::approvals::Approvals;
 use std::{
     io::{Read, Write},
     path::Path,
@@ -19,6 +20,8 @@ pub(in crate::delivery) struct StdioServer {
     written: std::sync::mpsc::Receiver<std::io::Result<()>>,
     lines: std::sync::mpsc::Receiver<std::result::Result<String, String>>,
     completed: Option<serde_json::Value>,
+    approvals: Option<Approvals>,
+    early: Option<Vec<serde_json::Value>>,
     next: u64,
     timeout: Duration,
 }
@@ -121,6 +124,8 @@ impl StdioServer {
             written,
             lines,
             completed: None,
+            approvals: None,
+            early: None,
             next: 1,
             timeout,
         };
@@ -153,6 +158,41 @@ impl StdioServer {
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(unavailable()),
         }
     }
+    // The server may ask before it has replied with the native turn id.
+    pub fn begin_turn(&mut self) {
+        self.early = Some(Vec::new());
+    }
+    pub fn bind_turn(&mut self, approvals: Option<Approvals>) -> Result<()> {
+        self.approvals = approvals;
+        for event in self.early.take().unwrap_or_default() {
+            self.dispatch(&event)?;
+        }
+        Ok(())
+    }
+
+    fn dispatch(&mut self, value: &serde_json::Value) -> Result<()> {
+        if self.approvals.as_mut().is_some_and(|a| a.receive(value)) {
+            return Ok(());
+        }
+        if value.get("id").is_some() {
+            self.post(serde_json::json!({"id":value["id"],"error":{"code":-32601,"message":"Interactive request unavailable"}}), Instant::now()+self.timeout)?;
+        }
+        Ok(())
+    }
+
+    fn flush_answers(&mut self) -> Result<()> {
+        while let Some((id, reply, answered)) = self.approvals.as_mut().and_then(Approvals::ready) {
+            let result = self.post(reply, Instant::now() + self.timeout);
+            if answered {
+                if let Some(cards) = &self.approvals {
+                    cards.delivered(&id, result.is_ok());
+                }
+            }
+            result?;
+        }
+        Ok(())
+    }
+
     fn read(&mut self, wait: Duration) -> Result<Option<serde_json::Value>> {
         use std::sync::mpsc::RecvTimeoutError;
         let line = match self.lines.recv_timeout(wait) {
@@ -164,9 +204,14 @@ impl StdioServer {
             serde_json::from_str(&line).map_err(|_| Failure::Protocol("App-server JSON".into()))?;
         if value["method"] == "turn/completed" {
             self.completed = Some(value["params"].clone());
-        } else if value.get("method").is_some() && value.get("id").is_some() {
-            // No permission or input decision may be made on the user's behalf.
-            self.post(serde_json::json!({"id":value["id"],"error":{"code":-32601,"message":"Interactive request unavailable"}}), Instant::now()+self.timeout)?;
+        } else if value.get("method").is_some()
+            && (value.get("id").is_some() || value["method"] == "serverRequest/resolved")
+        {
+            if let Some(early) = &mut self.early {
+                early.push(value.clone());
+            } else {
+                self.dispatch(&value)?;
+            }
         }
         Ok(Some(value))
     }
@@ -190,6 +235,7 @@ impl StdioServer {
                     ));
                 }
             }
+            self.flush_answers()?;
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() || self.read(left)?.is_none() {
                 return Ok(None);
@@ -253,6 +299,7 @@ impl StdioServer {
         self.finish_within(Duration::from_secs(3));
     }
     fn finish_within(&mut self, wait: Duration) {
+        self.approvals.take();
         self.input.take();
         let deadline = Instant::now() + wait;
         while Instant::now() < deadline {
@@ -390,6 +437,8 @@ mod tests {
                 written,
                 lines,
                 completed: None,
+                approvals: None,
+                early: None,
                 next: 1,
                 timeout: Duration::from_secs(5),
             }

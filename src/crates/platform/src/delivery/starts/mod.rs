@@ -144,6 +144,7 @@ pub struct SessionStarts {
     /// The clients' ACP servers, shared with sends (`LocalClients::acp`);
     /// none, and no session is offered or started over ACP.
     acp: Option<super::acp::AcpDriver>,
+    codex_requests: Option<agent_hud_core::requests::Requests>,
     /// Kimi Code's KAP server, shared with sends (`LocalClients::kap`);
     /// where it is set, Kimi starts through it and never over ACP.
     kap: Option<super::kap::KapDriver>,
@@ -154,6 +155,11 @@ pub struct SessionStarts {
     antigravity_app: bool,
 }
 impl SessionStarts {
+    pub fn with_codex_requests(mut self, requests: agent_hud_core::requests::Requests) -> Self {
+        self.codex_requests = Some(requests);
+        self
+    }
+
     pub fn new(config: StartConfig, receipts: PathBuf) -> Result<Self> {
         Self::with_runner(config, receipts, Arc::new(NativeProcessRunner))
     }
@@ -184,6 +190,7 @@ impl SessionStarts {
             deepseek: None,
             commands: None,
             acp: None,
+            codex_requests: None,
             kap: None,
             access: Access::BUILT_IN,
             antigravity_app: false,

@@ -10,6 +10,7 @@ use super::*;
 use agent_hud_agents::brand::Kind;
 use std::path::Path;
 
+pub(super) mod approvals;
 mod archive;
 mod exec;
 pub(super) mod managed;
@@ -82,8 +83,9 @@ pub trait CodexTransport: Send + Sync {
 }
 /// The installed clients, reached through the Codex `queue` names; none
 /// where no Codex is installed.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct NativeCodexTransport {
+    pub requests: Option<agent_hud_core::requests::Requests>,
     pub queue: Option<QueueRoute>,
 }
 impl CodexTransport for NativeCodexTransport {
@@ -110,7 +112,13 @@ impl CodexTransport for NativeCodexTransport {
         request: &SendRequest,
         _timeout: Duration,
     ) -> Result<Receipt> {
-        deliver_own(data, target, request, self.queue.as_ref())
+        deliver_own(
+            data,
+            target,
+            request,
+            self.queue.as_ref(),
+            self.requests.clone(),
+        )
     }
     fn archives(&self) -> bool {
         self.queue
@@ -279,6 +287,7 @@ pub(super) fn deliver_own(
     target: &SessionTarget,
     request: &SendRequest,
     queue: Option<&QueueRoute>,
+    requests: Option<agent_hud_core::requests::Requests>,
 ) -> Result<Receipt> {
     // A thread Agent HUD has takes a model, thinking level and permission
     // level with each message; live controls go directly to the owner.
@@ -312,7 +321,7 @@ pub(super) fn deliver_own(
     if resumed["thread"]["id"] != thread {
         return Err(Failure::Rejected("staleThread".into()));
     }
-    let turn = managed::start(server, data, thread, &request.text)?;
+    let turn = managed::start(server, data, thread, &request.text, requests)?;
     Ok(Receipt {
         channel: Some(agent_hud_agents::brand::Means::Run),
         provider: Provider::Codex,

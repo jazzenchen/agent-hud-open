@@ -316,7 +316,10 @@ for line in sys.stdin:
         LocalClients::with_transport(
             paths,
             vec![thread],
-            Arc::new(NativeCodexTransport { queue }),
+            Arc::new(NativeCodexTransport {
+                queue,
+                requests: None,
+            }),
             Duration::from_secs(5),
         )
         .unwrap(),

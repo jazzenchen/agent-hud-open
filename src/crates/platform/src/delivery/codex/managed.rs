@@ -63,7 +63,9 @@ pub(in crate::delivery) fn start(
     data: &Path,
     thread: &str,
     text: &str,
+    requests: Option<agent_hud_core::requests::Requests>,
 ) -> Result<String> {
+    server.begin_turn();
     let value = server.mutation(
         "turn/start",
         json!({"threadId":thread,"input":[{"type":"text","text":text}]}),
@@ -73,6 +75,8 @@ pub(in crate::delivery) fn start(
         .filter(|s| !s.is_empty())
         .ok_or(Failure::AcceptanceUncertain)?
         .to_owned();
+    server
+        .bind_turn(requests.map(|requests| approvals::Approvals::new(requests, thread, &turn)))?;
     let (sender, commands) = mpsc::channel();
     let owner = Live {
         data: data.to_owned(),

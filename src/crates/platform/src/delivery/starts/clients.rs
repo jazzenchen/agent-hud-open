@@ -132,9 +132,13 @@ impl SessionStarts {
             })?;
             if managed {
                 driver::record::write(&self.receipts, Provider::Codex, &id)?;
-                if let Err(error) =
-                    codex::managed::start(server, &self.config.codex_data, &id, &request.text)
-                {
+                if let Err(error) = codex::managed::start(
+                    server,
+                    &self.config.codex_data,
+                    &id,
+                    &request.text,
+                    self.codex_requests.clone(),
+                ) {
                     driver::record::remove(&self.receipts, Provider::Codex, &id);
                     return Err(error);
                 }
