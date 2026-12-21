@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import manifest from "../../../../../examples/plugins/turn-log/plugin.json?raw";
-import script from "../../../../../examples/plugins/turn-log/record.py?raw";
+import manifest from "../../examples/turn-log/plugin.json?raw";
+import script from "../../examples/turn-log/record.py?raw";
 import { Puzzle } from "lucide-react";
 import { useT } from "@agent-hud/ui/format-context";
 import {

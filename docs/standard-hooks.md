@@ -4,7 +4,7 @@ This preview supports read-only notifications from the desktop app. A handler ca
 
 ## Try a local command
 
-Copy [turn-log](../examples/plugins/turn-log) to `~/.agent-hud/plugins/turn-log/`. The sample needs Python 3 and an executable `record.py` on macOS or Linux.
+Copy [turn-log](../src/packages/app/examples/turn-log) to `~/.agent-hud/plugins/turn-log/`. The sample needs Python 3 and an executable `record.py` on macOS or Linux.
 
 1. Open **Settings → Experimental → Custom plugins** and click **Refresh**. Copying a plugin alone leaves it disabled.
 2. Review its commands and webhook destinations. Click **Choose events**, select the events to share and click **Enable**. Wildcards expand to supported event names. Only the selected names are saved.
@@ -29,7 +29,7 @@ Settings and the desktop app use `~/.agent-hud/enabled-plugins.json`. This entry
 
 The shorter entry `"turn-log": []` subscribes to every event matched by its manifest, including future matches. Preserve other entries when editing by hand. Restart Agent HUD to load manual file changes.
 
-The folder name must match the manifest's `name` and use ASCII letters, digits, underscores or hyphens. The manifest is [plugin.json](../examples/plugins/turn-log/plugin.json). Use an exact event type or one trailing wildcard. Every matching handler runs, so avoid overlapping patterns for the same destination.
+The folder name must match the manifest's `name` and use ASCII letters, digits, underscores or hyphens. The manifest is [plugin.json](../src/packages/app/examples/turn-log/plugin.json). Use an exact event type or one trailing wildcard. Every matching handler runs, so avoid overlapping patterns for the same destination.
 
 For each notification Agent HUD starts the executable directly in the plugin directory. Use a relative path to an executable inside that directory. No shell expression is evaluated. Read one JSON document from stdin through EOF and exit with code zero for success. Stdout and stderr are ignored. A handler cannot approve a request or change a message.
 
