@@ -310,3 +310,41 @@ fn standard_waiting_excludes_request_cards_and_compaction_requires_a_boundary() 
     assert!(rx.try_recv().is_err());
     assert!(tracker.events.is_empty());
 }
+
+#[test]
+fn standard_message_identity_survives_session_creation_and_protects_content() {
+    use agent_hud_agents::{access::By, brand::Means};
+    let event =
+        |session, phase| StandardEvent::message("codex", session, "m-1", "r-1", By::Agent, phase);
+    let sending = event(None, MessagePhase::Sending { text: "private" });
+    assert!(sending.metadata().get("session_id").is_none());
+    assert!(sending.metadata().get("text").is_none());
+    assert!(sending.metadata().get("channel").is_none());
+    assert_eq!(sending.with_content()["text"], "private");
+    let done = event(
+        Some("codex:s"),
+        MessagePhase::Delivered {
+            turn: Some("turn"),
+            channel: Some(Means::Run),
+        },
+    );
+    assert_eq!(
+        done.metadata()["message_id"],
+        sending.metadata()["message_id"]
+    );
+    assert_eq!(done.metadata()["request_id"], "r-1");
+    assert_eq!(done.metadata()["session_id"], "codex:s");
+    assert_eq!(done.metadata()["channel"], "run");
+    assert_eq!(done.metadata()["turn_id"], "turn");
+    assert_ne!(sending.metadata()["event_id"], done.metadata()["event_id"]);
+    let failed = event(
+        None,
+        MessagePhase::Failed {
+            code: "refused",
+            channel: None,
+        },
+    );
+    assert_eq!(failed.metadata()["code"], "refused");
+    assert_eq!(failed.metadata(), &failed.with_content());
+    assert!(failed.metadata().get("channel").is_none());
+}

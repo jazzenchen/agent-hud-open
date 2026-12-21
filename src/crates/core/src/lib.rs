@@ -75,7 +75,7 @@ pub(crate) use database::{
 };
 pub use discovery::ProviderDiscovery;
 pub(crate) use ingestion::{line, needs_read};
-pub use island_events::StandardEvent;
+pub use island_events::{MessagePhase, StandardEvent};
 pub(crate) use legacy::{carried_usage, legacy_database, legacy_quota};
 pub(crate) use log_files::{FileStamp, LogFiles};
 pub(crate) use usage::UsageProjection;

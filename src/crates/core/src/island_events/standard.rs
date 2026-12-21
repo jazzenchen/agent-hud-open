@@ -34,12 +34,74 @@ const QUOTA_TYPES: &[(&str, &str)] = &[
     ("quota-exhaustion", "quota.low"),
 ];
 
+const SENDING: &str = "session.message.sending";
+const DELIVERED: &str = "session.message.delivered";
+const FAILED: &str = "session.message.failed";
+
+/// A receipt supplies the transport. Only a submission may carry words.
+pub enum MessagePhase<'a> {
+    Sending {
+        text: &'a str,
+    },
+    Delivered {
+        turn: Option<&'a str>,
+        channel: Option<agent_hud_agents::brand::Means>,
+    },
+    Failed {
+        code: &'a str,
+        channel: Option<agent_hud_agents::brand::Means>,
+    },
+}
+
+fn identify(event: &mut Value, source: &str, id: &str) {
+    let native = id.strip_prefix(&format!("{source}:")).unwrap_or(id);
+    event["session_id"] = json!(format!("{source}:{native}"));
+    event["native_session_id"] = json!(native);
+}
+
 impl StandardEvent {
+    /// A start may have no session id yet. The message and request ids
+    /// remain available before a client assigns the session.
+    pub fn message(
+        source: &str,
+        session: Option<&str>,
+        message_id: &str,
+        request_id: &str,
+        by: agent_hud_agents::access::By,
+        phase: MessagePhase<'_>,
+    ) -> Self {
+        let (kind, channel, content) = match phase {
+            MessagePhase::Sending { text } => (SENDING, None, Some(("text", text.to_owned()))),
+            MessagePhase::Delivered { channel, .. } => (DELIVERED, channel, None),
+            MessagePhase::Failed { channel, .. } => (FAILED, channel, None),
+        };
+        let key = json!([source, message_id, request_id]).to_string();
+        let mut metadata = envelope(kind, &key, Utc::now().timestamp_millis(), source);
+        if let Some(id) = session.filter(|v| !v.is_empty()) {
+            identify(&mut metadata, source, id);
+        }
+        metadata["message_id"] = json!(message_id);
+        metadata["request_id"] = json!(request_id);
+        metadata["from"] = json!(by);
+        if let Some(channel) = channel {
+            metadata["channel"] = json!(channel);
+        }
+        match phase {
+            MessagePhase::Delivered {
+                turn: Some(turn), ..
+            } => metadata["turn_id"] = json!(turn),
+            MessagePhase::Failed { code, .. } => metadata["code"] = json!(code),
+            _ => {}
+        }
+        Self { metadata, content }
+    }
+
     pub fn types() -> impl Iterator<Item = &'static str> {
         SESSION_TYPES
             .iter()
             .chain(QUOTA_TYPES)
             .map(|&(_, name)| name)
+            .chain([SENDING, DELIVERED, FAILED])
     }
 
     /// The default plugin view contains no conversation content.
@@ -71,14 +133,12 @@ fn envelope(kind: &str, key: &str, at: i64, source: &str) -> Value {
 pub(super) fn session(sink: &Sink, key: &str, at: i64, row: &Value, outcome: &str) {
     let source = row["source"].as_str().unwrap();
     let id = row["id"].as_str().unwrap();
-    let native = id.strip_prefix(&format!("{source}:")).unwrap_or(id);
     let facts = &row["liveFacts"];
     let Some(&(_, kind)) = SESSION_TYPES.iter().find(|(key, _)| *key == outcome) else {
         return;
     };
     let mut event = envelope(kind, key, at, source);
-    event["session_id"] = json!(format!("{source}:{native}"));
-    event["native_session_id"] = json!(native);
+    identify(&mut event, source, id);
     if let Some(client) = row["client"]
         .as_str()
         .or_else(|| split::name_of(row["clientId"].as_str()?))
