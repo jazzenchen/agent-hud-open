@@ -119,3 +119,33 @@ Subscribe to these exact names to follow actions taken by Agent HUD. Each notifi
 Archiving can happen before a driver releases the session or the client finishes syncing. Client retries and acknowledgements do not produce a second archive event. Restoring and archiving again produces a new event with its own `event_id`.
 
 Failed actions, redundant requests and reading an existing state produce no events. Changes made independently in another client and restoring a session are outside these three subscriptions.
+
+## Report events from a custom agent
+
+Open **Settings → Event plugins → Custom agents**. Register `custom-demo` with a display name. Use a unique ID with up to 56 lowercase ASCII letters, digits and single hyphens after `custom-`. Registration accepts reports from local processes using this ID. It does not authenticate the calling program. Removing the entry stops new reports. Plugin subscriptions and content grants remain separate.
+
+With the desktop hook listener running, invoke the desktop executable once per event. Replace `agent-hud` with its full path if needed. Write one UTF-8 JSON object to stdin and close it. Keep each local IPC frame under 1 MiB including the envelope. Send events in order.
+
+```sh
+echo '{"type":"session.created","session_id":"s1","cwd":"/work","title":"Run checks"}' | agent-hud hook custom-demo
+echo '{"type":"session.turn.started","session_id":"s1","turn_id":"t1","prompt":"Run tests"}' | agent-hud hook custom-demo
+echo '{"type":"session.turn.completed","session_id":"s1","turn_id":"t1","message":"Passed","usage":{"input_tokens":42}}' | agent-hud hook custom-demo
+```
+
+Supply the native `session_id` (nonempty, up to 256 bytes, no control characters). HUD assigns the time, event ID and registered identity. Subscribers see `custom-demo:s1` as the session ID and `s1` as the native ID. Use a distinct `turn_id` per turn. Optional fields include `cwd`, `title`, `prompt`, `message` and `usage` (model and token counts). Usage does not update billing.
+
+Other supported reports are `session.waiting` (message), `session.context.compacted` (trigger `manual` or `auto`), `session.turn.failed` (error), `session.turn.interrupted`, `session.turn.limited` (limited_until) and `session.ended` (reason). Ordinary reports have no stdout. Delivery is live and best effort, with no offline replay. Invalid reports, unknown agents, child sessions and HUD-owned events such as message delivery, request closure and archiving are ignored. A zero exit status does not confirm delivery.
+
+### Wait for a decision
+
+```sh
+echo '{"type":"session.request.opened","session_id":"s1","request_id":"r1","kind":"permission","tool":"shell","request":{"title":"Run tests?","input":"cargo test"}}' | agent-hud hook custom-demo
+```
+
+Supply a unique `request_id` within the session (same constraints as `session_id`) and a nonempty `request.title`. The command waits for the normal HUD request queue. A reply such as `{"request_id":"r1","decision":"deny"}` uses your original ID. Subscribers see the HUD queue ID for both open and close. Plugins cannot answer.
+
+- `permission` returns `allow` or `deny`, optionally with a message.
+- `question` requires `request.questions` such as `[{"answer_key":"target","question":"Where?","options":[{"label":"Local"}],"multi_select":false}]`. An `answer` carries `answers` keyed by answer key, with selected labels and optional custom text.
+- `plan` requires text in `request.plan`. Expect `approve_plan` with optional `accept_edits`, or `keep_planning` with an optional message.
+
+An unavailable listener, timeout, dismissal or invalid request can leave stdout empty. **Never treat silence or exit status as approval.** Check the returned request ID and decision before acting.
