@@ -187,3 +187,126 @@ fn a_failed_or_limited_turn_and_a_closed_session_alert_but_an_interrupted_one_do
         3
     );
 }
+
+fn subscribed() -> (Tracker, std::sync::mpsc::Receiver<StandardEvent>) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut tracker = Tracker::new();
+    tracker.standard = Some(Box::new(move |event| tx.send(event).unwrap()));
+    (tracker, rx)
+}
+
+#[test]
+fn standard_turns_share_the_hud_cutoff_and_dedup_but_keep_content_private() {
+    let (mut tracker, rx) = subscribed();
+    let at = tracker.started + 100;
+    let mut row = json!({
+        "source":"codex","id":"abc","client":"Codex CLI","title":"private title",
+        "cwd":"/work","model":"gpt","logPath":"private path","tokens":500,
+        "liveFacts":{"turnStartedAt":iso(at),"endedAt":iso(at+1),"outcome":"completed",
+            "turnId":"t","message":"private reply"}
+    });
+    let mut old = row.clone();
+    old["liveFacts"]["turnStartedAt"] = iso(at - 200);
+    old["liveFacts"]["endedAt"] = iso(at - 100);
+    tracker.update(&[old], &[], &[], &[], at);
+    tracker.update(&[row.clone()], &[], &[], &[], at);
+    let start = rx.try_recv().unwrap();
+    assert_eq!(start.metadata()["type"], "session.turn.started");
+    assert!(rx.try_recv().is_err());
+    for _ in 0..2 {
+        tracker.update(std::slice::from_ref(&row), &[], &[], &[], at + 1);
+    }
+    let done = rx.try_recv().unwrap();
+    let m = done.metadata();
+    assert_eq!(m["type"], "session.turn.completed");
+    assert_eq!(m["version"], 1);
+    assert_eq!(m["session_id"], "codex:abc");
+    assert_eq!(m["native_session_id"], "abc");
+    assert_eq!(m["agent"]["client"], "Codex CLI");
+    assert_eq!(m["usage"], json!({"model":"gpt"}));
+    assert_eq!(m["time"].as_str().unwrap().len(), 24);
+    assert_ne!(m["event_id"], start.metadata()["event_id"]);
+    assert!(!m.to_string().contains("private"));
+    assert_eq!(done.with_content()["message"], "private reply");
+    assert_eq!(tracker.events.len(), 1);
+    assert!(rx.try_recv().is_err());
+
+    row["liveFacts"]["outcome"] = json!("interrupted");
+    row["liveFacts"]["turnId"] = json!("t2");
+    row["liveFacts"]["turnStartedAt"] = Value::Null;
+    tracker.update(&[row], &[], &[], &[], at + 2);
+    let interrupted = rx.try_recv().unwrap();
+    assert_eq!(interrupted.metadata()["type"], "session.turn.interrupted");
+    assert_eq!(interrupted.metadata(), &interrupted.with_content());
+    assert_eq!(tracker.events.len(), 1);
+}
+
+#[test]
+fn standard_events_are_not_truncated_by_the_alert_history() {
+    let (mut tracker, rx) = subscribed();
+    let at = tracker.started + 1;
+    let rows = (0..36)
+        .map(|i| {
+            json!({
+                "source":"codebuddy","id":format!("codebuddy:{i}"),
+                "liveFacts":{"outcome":(["failed","limited","closed"][i%3]),
+                    "endedAt":iso(at+i as i64),"message":"detail","limitedUntil":iso(at+500)}
+            })
+        })
+        .collect::<Vec<_>>();
+    tracker.update(&rows, &[], &[], &[], at + 40);
+    assert_eq!(tracker.events.len(), 32);
+    let events = rx.try_iter().map(|e| e.with_content()).collect::<Vec<_>>();
+    assert_eq!(events.len(), 36);
+    assert_eq!(events[0]["session_id"], "codebuddy:0");
+    assert_eq!(events[0]["native_session_id"], "0");
+    assert_eq!(events[0]["error"], "detail");
+    assert_eq!(events[1]["limited_until"], iso(at + 500));
+    assert_eq!(events[2]["type"], "session.ended");
+    assert_eq!(events[2]["reason"], "closed");
+    assert!(events[2].get("turn_id").is_none());
+}
+
+#[test]
+fn standard_quota_events_follow_crossings_and_resets() {
+    let (mut tracker, rx) = subscribed();
+    let now = tracker.started;
+    for (offset, used) in [(0, 70), (1, 95), (2, 95), (3, 0)] {
+        let quota = json!({"id":"q","vendor":"codex","usedPercent":used,
+            "observedAt":iso(now+offset),"resetAt":iso(now+10000),"name":"private"});
+        tracker.update(&[], &[quota], &[], &[], now + offset);
+    }
+    let events = rx.try_iter().map(|e| e.with_content()).collect::<Vec<_>>();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["type"], "quota.low");
+    assert_eq!(events[0]["quota"]["used_percent"], 95.0);
+    assert_eq!(events[1]["type"], "quota.reset");
+    assert!(!events[0].to_string().contains("private"));
+}
+
+#[test]
+fn standard_waiting_excludes_request_cards_and_compaction_requires_a_boundary() {
+    let (mut tracker, rx) = subscribed();
+    let t = tracker.started + 10;
+    let mut row = json!({"id":"s","source":"codex","state":"waiting","liveFacts":{
+        "activity":{"compactingSince":iso(t)},"attention":{"at":iso(t),"message":"private"},
+        "requests":[{"kind":"permission"}]}});
+    tracker.update(&[row.clone()], &[], &[], &[], t);
+    assert!(rx.try_recv().is_err());
+    row["liveFacts"]["requests"] = json!([]);
+    row["liveFacts"]["attention"]["at"] = iso(t + 1);
+    row["liveFacts"]["compactedAt"] = iso(t + 2);
+    for _ in 0..2 {
+        tracker.update(std::slice::from_ref(&row), &[], &[], &[], t + 2);
+    }
+    let waiting = rx.try_recv().unwrap();
+    assert_eq!(waiting.metadata()["type"], "session.waiting");
+    assert!(waiting.metadata().get("message").is_none());
+    assert_eq!(waiting.with_content()["message"], "private");
+    assert_eq!(
+        rx.try_recv().unwrap().metadata()["type"],
+        "session.context.compacted"
+    );
+    assert!(rx.try_recv().is_err());
+    assert!(tracker.events.is_empty());
+}

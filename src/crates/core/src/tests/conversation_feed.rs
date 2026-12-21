@@ -668,3 +668,38 @@ fn a_new_session_reaches_the_store_while_another_log_waits() {
     assert_eq!(core.waiting_reads(), 0);
     assert_eq!(store.positions().unwrap().len(), 2);
 }
+
+#[test]
+fn standard_events_reach_the_host_from_a_claude_log_without_a_conversation_store() {
+    let (home, path) = claude_log();
+    let mut core = fixture(home.path());
+    let (tx, rx) = std::sync::mpsc::channel();
+    core.on_standard_event(move |event| tx.send(event).unwrap());
+    // Both lines must postdate the tracker's millisecond launch cutoff.
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    let at = Utc::now().timestamp_millis();
+    write(
+        &path,
+        &[
+            prompt(at, "prompt-1", "Fix the build"),
+            said(
+                at,
+                json!([{"type":"text","text":"Done."}]),
+                Some("end_turn"),
+            ),
+        ],
+        false,
+    );
+    for _ in 0..2 {
+        core.request("snapshot", json!({})).unwrap();
+    }
+    let events = rx.try_iter().map(|e| e.with_content()).collect::<Vec<_>>();
+    assert_eq!(events.len(), 3, "{events:#?}");
+    assert_eq!(events[0]["type"], "session.created");
+    let events = &events[1..];
+    assert_eq!(events[0]["type"], "session.turn.started");
+    assert_eq!(events[1]["type"], "session.turn.completed");
+    assert_eq!(events[1]["native_session_id"], ID);
+    assert_eq!(events[1]["turn_id"], "prompt-1");
+    assert_eq!(events[1]["message"], "Done.");
+}

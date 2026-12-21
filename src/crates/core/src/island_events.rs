@@ -5,6 +5,8 @@ use super::*;
 
 mod hook_reviews;
 mod sign_ins;
+mod standard;
+pub use standard::StandardEvent;
 
 #[derive(Clone)]
 struct Observation {
@@ -27,7 +29,17 @@ struct SignIn {
     out: bool,
     told: Option<i64>,
 }
+struct SessionChange<'a> {
+    at: i64,
+    key: String,
+    session: &'a Value,
+    outcome: &'a str,
+    alert: Option<&'a Value>,
+}
+
 pub(super) struct Tracker {
+    standard: Option<standard::Sink>,
+    pending: Vec<Value>,
     started: i64,
     seen: HashMap<String, i64>,
     quotas: HashMap<String, Observation>,
@@ -44,6 +56,8 @@ fn date(value: &Value) -> Option<i64> {
 impl Tracker {
     pub fn new() -> Self {
         Self {
+            standard: None,
+            pending: Vec::new(),
             started: Utc::now().timestamp_millis(),
             seen: HashMap::new(),
             quotas: HashMap::new(),
@@ -55,6 +69,9 @@ impl Tracker {
         }
     }
     fn push(&mut self, key: &str, mut event: Value) {
+        if let Some(sink) = &self.standard {
+            standard::quota(sink, key, &event);
+        }
         self.revision = self.revision.wrapping_add(1);
         event["id"] = json!(format!(
             "event:{}:{}",
@@ -77,35 +94,116 @@ impl Tracker {
         self.sign_ins(providers, now);
         self.hook_reviews(providers, now);
         self.seen.retain(|_, at| *at >= now - 31 * 86_400_000);
-        let mut completions = sessions
-            .iter()
-            .filter_map(|session| {
-                let facts = &session["liveFacts"];
-                // A turn that finished, failed or hit a limit, and a session
-                // whose process closed (`clients::claude_processes`). An
-                // interrupted turn is the user's own doing.
-                let outcome = facts["outcome"].as_str()?;
-                if session["parentId"].is_string()
-                    || !matches!(outcome, "completed" | "failed" | "limited" | "closed")
-                {
-                    return None;
+        let mut changes = Vec::new();
+        let pending = std::mem::take(&mut self.pending);
+        // Only project turns of visible top-level sessions. An earlier
+        // turn has no alert card. For the last one keep the full HUD row,
+        // including its navigation target and the child-work overlay.
+        let committed = pending.iter().filter_map(|row| {
+            let visible = sessions.iter().find(|s| {
+                s["source"] == row["source"] && s["id"] == row["id"] && !s["parentId"].is_string()
+            })?;
+            let facts = &row["liveFacts"];
+            let current = &visible["liveFacts"];
+            let latest = current["turnId"] == facts["turnId"];
+            if latest && facts["outcome"].is_string() && facts["outcome"] != current["outcome"] {
+                return None;
+            }
+            Some((row, latest.then_some(visible)))
+        });
+        for (session, alert) in committed.chain(sessions.iter().map(|s| (s, Some(s)))) {
+            if session["parentId"].is_string() {
+                continue;
+            }
+            let (Some(source), Some(id)) = (session["source"].as_str(), session["id"].as_str())
+            else {
+                continue;
+            };
+            let facts = &session["liveFacts"];
+            let turn = facts["turnId"].as_str();
+            if self.standard.is_some() {
+                if let Some(at) = date(&facts["createdAt"]) {
+                    changes.push(SessionChange {
+                        at,
+                        key: format!("created:{source}:{id}"),
+                        session,
+                        outcome: "created",
+                        alert: None,
+                    });
                 }
-                let at = date(&facts["endedAt"])?;
-                let turn = facts["turnId"].as_str();
-                let source = session["source"].as_str()?;
-                let id = session["id"].as_str()?;
-                let key = match (outcome, turn) {
-                    ("completed", Some(turn)) => format!("{source}:{id}:{turn}"),
-                    ("completed", None) => return None,
-                    (_, Some(turn)) => format!("{source}:{id}:{turn}:{outcome}"),
-                    (_, None) => format!("{source}:{id}:{at}:{outcome}"),
-                };
-                Some((at, key, session))
-            })
-            .collect::<Vec<_>>();
-        completions.sort_by_key(|(at, key, _)| (*at, key.clone()));
-        for (at, key, session) in completions {
+                if let Some(at) = date(&facts["compactedAt"]) {
+                    changes.push(SessionChange {
+                        at,
+                        key: format!("compact:{source}:{id}:{at}"),
+                        session,
+                        outcome: "compacted",
+                        alert: None,
+                    });
+                }
+                if let Some(at) = date(&facts["attention"]["at"]).filter(|_| {
+                    session["state"] == "waiting"
+                        && facts["requests"].as_array().is_none_or(Vec::is_empty)
+                }) {
+                    changes.push(SessionChange {
+                        at,
+                        key: format!("waiting:{source}:{id}:{at}"),
+                        session,
+                        outcome: "waiting",
+                        alert: None,
+                    });
+                }
+                if let Some(at) = date(&facts["turnStartedAt"]) {
+                    // A client can log several turns in a single millisecond.
+                    changes.push(SessionChange {
+                        at,
+                        key: format!("start:{source}:{id}:{at}:{}", turn.unwrap_or_default()),
+                        session,
+                        outcome: "started",
+                        alert: None,
+                    });
+                }
+            }
+            let (Some(outcome), Some(at)) = (facts["outcome"].as_str(), date(&facts["endedAt"]))
+            else {
+                continue;
+            };
+            if !(matches!(outcome, "completed" | "failed" | "limited" | "closed")
+                || outcome == "interrupted" && self.standard.is_some())
+            {
+                continue;
+            }
+            let key = match (outcome, turn) {
+                ("completed", Some(turn)) => format!("{source}:{id}:{turn}"),
+                ("completed", None) => continue,
+                (_, Some(turn)) => format!("{source}:{id}:{turn}:{outcome}"),
+                (_, None) => format!("{source}:{id}:{at}:{outcome}"),
+            };
+            changes.push(SessionChange {
+                at,
+                key,
+                session,
+                outcome,
+                alert,
+            });
+        }
+        // A short turn may first appear with both timestamps equal.
+        changes.sort_by_key(|change| change.at);
+        for SessionChange {
+            at,
+            key,
+            session,
+            outcome,
+            alert,
+        } in changes
+        {
             if at <= self.started || at > now || self.seen.insert(key.clone(), at).is_some() {
+                continue;
+            }
+            if let Some(sink) = &self.standard {
+                standard::session(sink, &key, at, session, outcome);
+            }
+            let Some(session) = alert else { continue };
+            if outcome == "interrupted" {
                 continue;
             }
             self.push(&key,json!({"kind":"completion","at":iso(at),"startedAt":session["liveFacts"]["turnStartedAt"],"source":session["source"],"sessionId":session["id"],"turnId":session["liveFacts"]["turnId"],"outcome":session["liveFacts"]["outcome"],"limitedUntil":session["liveFacts"]["limitedUntil"],"title":session["title"],"model":session["model"],"message":session["liveFacts"]["message"],"navigationTarget":session["navigationTarget"],"cwd":session["cwd"],"logPath":session["logPath"]}));

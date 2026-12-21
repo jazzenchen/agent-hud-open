@@ -1,0 +1,256 @@
+//! The public projection of the same facts that drive island alerts.
+//! Keep content separate until each subscriber's access has been checked.
+use super::*;
+use chrono::SecondsFormat;
+
+pub(super) type Sink = Box<dyn Fn(StandardEvent) + Send + Sync>;
+
+impl AgentHudCore {
+    /// Register the host dispatcher before collecting sessions. It runs inline
+    /// and should enqueue work, never run a plugin while holding the core.
+    pub fn on_standard_event(&mut self, dispatch: impl Fn(StandardEvent) + Send + Sync + 'static) {
+        self.island_events.standard = Some(Box::new(dispatch));
+    }
+}
+
+pub struct StandardEvent {
+    metadata: Value,
+    content: Option<(&'static str, String)>,
+}
+
+const SESSION_TYPES: &[(&str, &str)] = &[
+    ("created", "session.created"),
+    ("started", "session.turn.started"),
+    ("completed", "session.turn.completed"),
+    ("failed", "session.turn.failed"),
+    ("interrupted", "session.turn.interrupted"),
+    ("limited", "session.turn.limited"),
+    ("waiting", "session.waiting"),
+    ("compacted", "session.context.compacted"),
+    ("closed", "session.ended"),
+];
+const QUOTA_TYPES: &[(&str, &str)] = &[
+    ("quota-reset", "quota.reset"),
+    ("quota-exhaustion", "quota.low"),
+];
+
+impl StandardEvent {
+    pub fn types() -> impl Iterator<Item = &'static str> {
+        SESSION_TYPES
+            .iter()
+            .chain(QUOTA_TYPES)
+            .map(|&(_, name)| name)
+    }
+
+    /// The default plugin view contains no conversation content.
+    pub fn metadata(&self) -> &Value {
+        &self.metadata
+    }
+
+    pub fn with_content(&self) -> Value {
+        let mut event = self.metadata.clone();
+        if let Some((field, text)) = &self.content {
+            event[*field] = json!(text);
+        }
+        event
+    }
+}
+
+fn envelope(kind: &str, key: &str, at: i64, source: &str) -> Value {
+    let time = DateTime::<Utc>::from_timestamp_millis(at)
+        .expect("parsed event date")
+        .to_rfc3339_opts(SecondsFormat::Millis, true);
+    let name = by_id(source).map_or(source, |agent| agent.name);
+    json!({
+        "version": 1, "type": kind, "time": time,
+        "event_id": format!("evt_{}", metering::event_key(&format!("{kind}:{key}"))),
+        "agent": {"id":source, "name":name}
+    })
+}
+
+pub(super) fn session(sink: &Sink, key: &str, at: i64, row: &Value, outcome: &str) {
+    let source = row["source"].as_str().unwrap();
+    let id = row["id"].as_str().unwrap();
+    let native = id.strip_prefix(&format!("{source}:")).unwrap_or(id);
+    let facts = &row["liveFacts"];
+    let Some(&(_, kind)) = SESSION_TYPES.iter().find(|(key, _)| *key == outcome) else {
+        return;
+    };
+    let mut event = envelope(kind, key, at, source);
+    event["session_id"] = json!(format!("{source}:{native}"));
+    event["native_session_id"] = json!(native);
+    if let Some(client) = row["client"]
+        .as_str()
+        .or_else(|| split::name_of(row["clientId"].as_str()?))
+    {
+        event["agent"]["client"] = json!(client);
+    }
+    if let Some(cwd) = row["cwd"].as_str() {
+        event["cwd"] = json!(cwd);
+    }
+    if !matches!(outcome, "created" | "closed") && facts["turnId"].is_string() {
+        event["turn_id"] = facts["turnId"].clone();
+    }
+    if outcome == "closed" {
+        event["reason"] = json!("closed");
+    }
+    if matches!(outcome, "completed" | "failed" | "limited" | "interrupted") {
+        if let Some(usage) = facts.get("usage") {
+            event["usage"] = usage.clone();
+        } else if let Some(model) = row["model"]
+            .as_str()
+            .filter(|s| !s.is_empty() && *s != "Unknown")
+        {
+            event["usage"] = json!({"model":model});
+        }
+    }
+    if outcome == "limited" && facts["limitedUntil"].is_string() {
+        event["limited_until"] = facts["limitedUntil"].clone();
+    }
+    let content = match outcome {
+        "created" => Some(("title", &row["title"])),
+        "started" => Some(("prompt", &facts["prompt"])),
+        "completed" => Some(("message", &facts["message"])),
+        "failed" => Some(("error", &facts["message"])),
+        "waiting" => Some(("message", &facts["attention"]["message"])),
+        _ => None,
+    }
+    .and_then(|(field, value)| value.as_str().map(|s| (field, s.to_owned())));
+    sink(StandardEvent {
+        metadata: event,
+        content,
+    });
+}
+
+pub(super) fn quota(sink: &Sink, key: &str, row: &Value) {
+    let Some(&(_, kind)) = QUOTA_TYPES.iter().find(|(key, _)| row["kind"] == *key) else {
+        return;
+    };
+    let Some(at) = date(&row["at"]) else { return };
+    let Some(source) = row["source"].as_str() else {
+        return;
+    };
+    let mut event = envelope(kind, key, at, source);
+    event["quota"] = json!({"id":row["quotaId"], "used_percent":row["usedPercent"]});
+    if row["resetAt"].is_string() {
+        event["quota"]["reset_at"] = row["resetAt"].clone();
+    }
+    sink(StandardEvent {
+        metadata: event,
+        content: None,
+    });
+}
+
+impl Tracker {
+    pub(crate) fn subscribed(&self) -> bool {
+        self.standard.is_some()
+    }
+
+    /// Only fresh, committed reads enter the tracker. Catch-up for a separate
+    /// conversation store never replays a command. No second transcript read.
+    pub(crate) fn record_turns(
+        &mut self,
+        log: &Log,
+        facts: &[conversation_feed::Fact],
+        db: Option<&Connection>,
+    ) {
+        use conversation_feed::{Fact, Kind, Role};
+        if !self.subscribed()
+            || log.live.parent_id.is_some()
+            || log.live.is_internal
+            || log.live.is_subagent
+        {
+            return;
+        }
+        if let Some(at) = log.live.started_at.filter(|&at| at > self.started) {
+            let mut row = json!({"source":log.source,"id":log.id,"cwd":log.cwd,"title":log.title(),"liveFacts":{"createdAt":iso(at)}});
+            crate::client_switches::name_client(&mut row, &log.source, log.client.as_deref());
+            self.pending.push(row);
+        }
+        // A pre-compaction hook announces intent. Only a transcript
+        // boundary confirms that the compaction actually happened.
+        for mark in &log.meter_marks {
+            if mark.kind == agent_hud_agents::transcript::metering::MarkKind::Compaction
+                && mark.at > self.started
+            {
+                let mut row = json!({"source":log.source,"id":log.id,"cwd":log.cwd,"liveFacts":{"compactedAt":iso(mark.at)}});
+                crate::client_switches::name_client(&mut row, &log.source, log.client.as_deref());
+                self.pending.push(row);
+            }
+        }
+        let mut message = None;
+        for fact in facts {
+            let (turn, at, start) = match fact {
+                Fact::TurnStarted {
+                    turn,
+                    at_ms: Some(at),
+                    ..
+                } => {
+                    message = None;
+                    (turn, *at, true)
+                }
+                Fact::Item(item) if item.role == Role::Assistant && item.kind == Kind::Text => {
+                    message = Some(item);
+                    continue;
+                }
+                Fact::TurnEnded {
+                    turn,
+                    at_ms: Some(at),
+                    ..
+                } => (turn, *at, false),
+                _ => continue,
+            };
+            if at <= self.started {
+                continue;
+            }
+            let live = log
+                .live
+                .turns
+                .iter()
+                .rev()
+                .find(|t| t.id.as_ref() == Some(turn));
+            let mut data = json!({"turnId":turn});
+            if let Fact::TurnStarted { prompt, .. } = fact {
+                data["turnStartedAt"] = iso(at);
+                data["prompt"] = json!(prompt);
+            } else if let Fact::TurnEnded { outcome, .. } = fact {
+                data["endedAt"] = iso(at);
+                data["outcome"] = json!(outcome);
+                data["message"] =
+                    json!(live.and_then(|t| t.message.as_deref()).or_else(|| message
+                        .filter(|item| item.turn.as_ref() == Some(turn))
+                        .map(|item| item.text.as_str())));
+                if let Some(until) = live.and_then(|t| t.limited_until) {
+                    data["limitedUntil"] = iso(until);
+                }
+                if let (Some(db), Some(from)) = (db, live.and_then(|t| t.started)) {
+                    let paths = [log.path.to_string_lossy().into_owned()];
+                    if let Ok(calls) =
+                        metering::query_events_between(db, &paths, from, at.saturating_add(1))
+                    {
+                        if let Some(last) = calls.last() {
+                            let mut usage = Usage::default();
+                            for call in &calls {
+                                usage.add(call.usage);
+                            }
+                            data["usage"] = json!({"model":last.model,"input_tokens":usage.input,
+                                "output_tokens":usage.output,"cached_tokens":usage.read,"reasoning_tokens":usage.reasoning});
+                        }
+                    }
+                }
+            }
+            let mut row = json!({"source":log.source,"id":log.id,"cwd":log.cwd,"liveFacts":data});
+            if !start
+                && log
+                    .live
+                    .turns
+                    .back()
+                    .is_some_and(|t| t.id.as_ref() == Some(turn))
+            {
+                row["model"] = json!(log.model);
+            }
+            crate::client_switches::name_client(&mut row, &log.source, log.client.as_deref());
+            self.pending.push(row);
+        }
+    }
+}
