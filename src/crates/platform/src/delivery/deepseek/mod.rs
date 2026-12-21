@@ -71,7 +71,7 @@ impl DeepSeekChannel {
     }
     /// Whether `session` (either form) runs the plugin now.
     pub fn runs(&self, session: &str, now: SystemTime) -> bool {
-        self.loaded(now).contains(bare(session))
+        self.0.takes_words(bare(session), now)
     }
     /// Whether `session` (either form) has no Agent HUD tools because its
     /// host's entry for them is turned off, failed or never connected: it

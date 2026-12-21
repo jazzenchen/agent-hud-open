@@ -6,7 +6,7 @@ use crate::claude_plugin::STEER_LIFETIME;
 use serde_json::Value;
 use std::time::Instant;
 
-const POLL: Duration = Duration::from_millis(250);
+const POLL: Duration = Duration::from_millis(50);
 /// Past a steer's lifetime, how long its plugin's last look may take.
 const SLACK: Duration = Duration::from_secs(2);
 

@@ -83,7 +83,11 @@ impl ClaudeChannel {
                 "Claude plugins cannot submit slash commands".into(),
             ));
         }
-        if !self.loaded(now).contains(&request.session_id) {
+        if !self
+            .0
+            .fresh_entry(&request.session_id, now)
+            .is_some_and(|entry| entry["asleep"] != true)
+        {
             return Err(Failure::Unavailable(UNAVAILABLE_REASON.into()));
         }
         if steer {

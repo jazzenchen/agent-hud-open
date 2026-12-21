@@ -47,6 +47,12 @@ impl DeepSeekChannel {
         self.prompts.loaded(now)
     }
 
+    pub(crate) fn takes_words(&self, session: &str, now: SystemTime) -> bool {
+        self.prompts
+            .fresh_entry(session, now)
+            .is_some_and(|entry| entry["asleep"] != true)
+    }
+
     /// When `session` last checked in; None when it never did or has ended.
     pub fn last_check_in(&self, session: &str) -> Option<SystemTime> {
         self.prompts.last_check_in(session)

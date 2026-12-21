@@ -49,11 +49,8 @@ impl ClaudeChannel {
         Self::abortable(&self.fresh_entry(session, now)?)
     }
     pub(crate) fn fresh_entry(&self, session: &str, now: SystemTime) -> Option<Value> {
-        let at = self.last_check_in(session)?;
-        if now.duration_since(at).unwrap_or_default() >= CHECK_IN_LIFETIME {
-            return None;
-        }
-        self.check_in(session)
+        let (at, value) = self.timed_entry(session)?;
+        (now.duration_since(at).unwrap_or_default() < CHECK_IN_LIFETIME).then_some(value)
     }
     pub(crate) fn abortable(entry: &Value) -> Option<String> {
         if entry["asleep"] == true {
@@ -68,8 +65,8 @@ impl ClaudeChannel {
     /// Whether the Claude app holds `session` ready and it waits for the
     /// person's first message there.
     pub fn asleep(&self, session: &str, now: SystemTime) -> bool {
-        self.checked_in(now)
-            .any(|(id, check_in)| id == session && check_in["asleep"] == true)
+        self.fresh_entry(session, now)
+            .is_some_and(|entry| entry["asleep"] == true)
     }
 
     pub(crate) fn checked_in(&self, now: SystemTime) -> impl Iterator<Item = (String, Value)> {
@@ -101,6 +98,10 @@ impl ClaudeChannel {
     /// When `session` last checked in, however long ago; None when it never
     /// did or has ended.
     pub fn last_check_in(&self, session: &str) -> Option<SystemTime> {
+        self.timed_entry(session).map(|(at, _)| at)
+    }
+
+    fn timed_entry(&self, session: &str) -> Option<(SystemTime, Value)> {
         if !valid_name(session) {
             return None;
         }
@@ -116,7 +117,7 @@ impl ClaudeChannel {
         value
             .get("ended")
             .is_none()
-            .then(|| metadata.modified().ok())?
+            .then_some((metadata.modified().ok()?, value))
     }
 
     /// Writes the plugin's files into `folder` (an absolute path), pointing
