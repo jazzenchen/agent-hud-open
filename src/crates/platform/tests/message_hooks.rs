@@ -128,7 +128,7 @@ fn only_new_attempts_and_confirmed_outcomes_reach_plugins() {
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     assert_eq!(events.len(), count, "{lines}");
-    for (i, pair) in events.chunks_exact(2).enumerate() {
+    for (i, pair) in events.as_chunks::<2>().0.iter().enumerate() {
         assert_eq!(pair[0]["type"], "session.message.sending");
         assert!(pair[0].get("text").is_none() && pair[0].get("channel").is_none());
         assert_eq!(
