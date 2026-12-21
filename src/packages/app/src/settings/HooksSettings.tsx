@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { AgentLogo } from "./AgentLogo";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useT } from "@agent-hud/ui/format-context";
 import { SmallButton } from "./SettingsControls";
@@ -39,14 +39,59 @@ type Agent = {
   active: boolean;
   paused: boolean;
   items: Item[];
+  pending?: boolean;
 };
 type Change = {
   action: "repair" | "restore";
   agents: Agent[];
   batch?: boolean;
 };
-const inspect = () =>
-  invoke<Agent[]>("native_launch_check", { action: "inspect" });
+type LocalAgent = Pick<Agent, "id" | "name" | "here">;
+
+async function inspect(
+  publish: (rows: Agent[]) => void,
+  current: () => boolean,
+) {
+  const list = await invoke<LocalAgent[]>("native_launch_check", {
+    action: "inventory",
+  });
+  const rows: Agent[] = list.map((a) => ({
+    ...a,
+    active: false,
+    paused: false,
+    items: [],
+    pending: true,
+  }));
+  const show = (a: Agent) => a.here || a.paused || hasChanges(a);
+  const visible = () => rows.filter(show);
+  if (current()) publish(visible());
+  // Check local clients first. Also find integrations left after an uninstall.
+  const queue = [...rows.filter((a) => a.here), ...rows.filter((a) => !a.here)];
+  async function worker() {
+    while (current()) {
+      const agent = queue.shift();
+      if (!agent) return;
+      let detail: Pick<Agent, "active" | "paused" | "items">;
+      try {
+        detail = await invoke("native_launch_check", {
+          action: "inspect",
+          brand: agent.id,
+        });
+      } catch (e) {
+        detail = {
+          active: false,
+          paused: false,
+          items: [{ kind: "hooks", error: String(e) }],
+        };
+      }
+      const result = { ...agent, ...detail, pending: false };
+      rows[rows.indexOf(agent)] = result;
+      if (current() && show(result)) publish(visible());
+    }
+  }
+  await Promise.all(Array.from({ length: 3 }, worker));
+  return rows;
+}
 const needsRepair = (i: Item) =>
   !i.disabled && !i.error && (!i.present || i.stale);
 const needsAttention = (a: Agent) =>
@@ -57,7 +102,9 @@ const hasChanges = (a: Agent) => a.items.some((i) => i.present);
 export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
   const t = useT();
   const [rows, setRows] = useState<Agent[]>([]);
+  const generation = useRef(0);
   const [busy, setBusy] = useState(true);
+  const [writing, setWriting] = useState(false);
   const [confirm, setConfirm] = useState<Change | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -107,25 +154,16 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
   const attention = agents.filter(needsAttention).length;
   const installed = agents.filter(hasChanges);
   useEffect(() => {
-    let active = true;
-    void inspect()
-      .then(
-        (data) => {
-          if (active) setRows(data);
-        },
-        (e) => {
-          if (active) setError(String(e));
-        },
-      )
-      .finally(() => {
-        if (active) setBusy(false);
-      });
+    void run();
     return () => {
-      active = false;
+      generation.current++;
     };
   }, []);
 
   async function run(change?: Change) {
+    const id = ++generation.current;
+    const current = () => generation.current === id;
+    setWriting(!!change);
     setBusy(true);
     setConfirm(null);
     setError("");
@@ -153,8 +191,8 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
       }
     }
     try {
-      const data = await inspect();
-      setRows(data);
+      const data = await inspect(setRows, current);
+      if (!current()) return;
       if (change) {
         for (const a of data.filter((a) =>
           change.agents.some((b) => a.id === b.id),
@@ -173,14 +211,16 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
           steps.add(t("Restart active agent sessions to apply the changes."));
       }
     } catch (e) {
-      errors.push(String(e));
+      if (!current()) return;
       setRows([]);
+      errors.push(String(e));
     }
     setError(errors.join("\n"));
     setNotice([...steps].join("\n"));
     setBusy(false);
+    setWriting(false);
   }
-  const locked = busy || !!confirm;
+  const locked = writing || !!confirm;
   const ask = (change: Change) => {
     setConfirm(change);
     setError("");
@@ -242,7 +282,9 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
         plain={!agents.length}
         title={
           <>
-            {t("{{count}} agents", { count: agents.length })}
+            {busy && !agents.length
+              ? t("Checking…")
+              : t("{{count}} agents", { count: agents.length })}
             {attention > 0 && (
               <> · {t("{{count}} need attention", { count: attention })}</>
             )}
@@ -252,7 +294,7 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
           <>
             {damaged.length > 0 && (
               <SmallButton
-                disabled={locked}
+                disabled={locked || busy}
                 onClick={() =>
                   ask({ action: "repair", agents: damaged, batch: true })
                 }
@@ -260,7 +302,7 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
                 {t("Repair all")}
               </SmallButton>
             )}
-            <SmallButton disabled={locked} onClick={() => void run()}>
+            <SmallButton disabled={locked || busy} onClick={() => void run()}>
               {busy ? t("Working…") : t("Check configuration")}
             </SmallButton>
           </>
@@ -272,17 +314,19 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
           const issues = needsAttention(a);
           const selected =
             confirm && !confirm.batch && confirm.agents[0].id === a.id;
-          const [status, tone]: [string, PillTone] = issues
-            ? [t("Needs attention"), "orange"]
-            : a.paused
-              ? [t("Automatic setup paused"), "gray"]
-              : !a.here
-                ? [t("Not installed"), "gray"]
-                : !a.active
-                  ? [t("Off"), "gray"]
-                  : hasChanges(a)
-                    ? [t("Healthy"), "green"]
-                    : [t("Not installed"), "gray"];
+          const [status, tone]: [string, PillTone] = a.pending
+            ? [t("Checking…"), "gray"]
+            : issues
+              ? [t("Needs attention"), "orange"]
+              : a.paused
+                ? [t("Automatic setup paused"), "gray"]
+                : !a.here
+                  ? [t("Not installed"), "gray"]
+                  : !a.active
+                    ? [t("Off"), "gray"]
+                    : hasChanges(a)
+                      ? [t("Healthy"), "green"]
+                      : [t("Not installed"), "gray"];
           const bodyId = "integration-" + a.id;
           return (
             <div
@@ -292,6 +336,7 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
               <div className="integration-header">
                 <button
                   type="button"
+                  disabled={a.pending}
                   aria-expanded={open}
                   aria-controls={bodyId}
                   onClick={() => {
@@ -371,6 +416,7 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
                     />
                   ))}
                 {open &&
+                  !a.pending &&
                   hasChanges(a) &&
                   (selected && confirm.action === "restore" ? (
                     confirmation
@@ -395,7 +441,7 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
         ) : (
           <div className="integration-footer">
             <SmallButton
-              disabled={locked}
+              disabled={locked || busy}
               onClick={() =>
                 ask({ action: "restore", agents: installed, batch: true })
               }

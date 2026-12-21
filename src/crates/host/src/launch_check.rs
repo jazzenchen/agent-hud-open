@@ -18,12 +18,12 @@
 use agent_hud_runtime::brand::model::{self as brand, Fitting};
 use agent_hud_runtime::l10n::tr;
 use serde_json::{json, Value};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, RwLock};
 use tauri::{Emitter, Manager};
 mod configuration;
 #[path = "launch_check/tools.rs"]
 mod tools;
-static CONFIGURATION: Mutex<()> = Mutex::new(());
+static CONFIGURATION: RwLock<()> = RwLock::new(());
 use tools::{note_tools_added, tools};
 
 /// The last check's result, as Settings shows it.
@@ -126,7 +126,9 @@ pub(crate) fn paused(id: &str) -> bool {
 }
 
 fn check(app: &tauri::AppHandle) -> Value {
-    let _guard = CONFIGURATION.lock().unwrap_or_else(PoisonError::into_inner);
+    let _guard = CONFIGURATION
+        .write()
+        .unwrap_or_else(PoisonError::into_inner);
     let demo = crate::demo::leaves_clients_alone(app).is_err();
     let rows = agent_hud_runtime::brand_rows(&json!({})).unwrap_or(Value::Null);
     let here = |id: &str| {
@@ -307,16 +309,23 @@ pub async fn native_launch_check(
     }
     let mut after_fix = None;
     match action.as_str() {
-        "inspect" | "restore" | "repair" => {
+        "inventory" | "inspect" | "restore" | "repair" => {
             return tauri::async_runtime::spawn_blocking(move || {
-                let _guard = CONFIGURATION.lock().unwrap_or_else(PoisonError::into_inner);
-                let result = configuration::handle(&app, &action, brand.as_deref());
-                if action != "inspect" {
-                    *app.state::<LaunchCheck>()
-                        .0
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner) = None;
+                if action == "inventory" {
+                    return configuration::inventory(&app).map(Value::Array);
                 }
+                if action == "inspect" {
+                    let _guard = CONFIGURATION.read().unwrap_or_else(PoisonError::into_inner);
+                    return configuration::handle(&app, &action, brand.as_deref());
+                }
+                let _guard = CONFIGURATION
+                    .write()
+                    .unwrap_or_else(PoisonError::into_inner);
+                let result = configuration::handle(&app, &action, brand.as_deref());
+                *app.state::<LaunchCheck>()
+                    .0
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = None;
                 result
             })
             .await

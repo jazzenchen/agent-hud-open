@@ -37,8 +37,12 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
  window.calls=[];
  window.__TAURI_INTERNALS__={invoke:async(_,params)=>{
  window.calls.push(params.action);
- if(params.action==="inspect")return structuredClone(rows);
+ if(params.action==="inventory")return rows.map(({name,id,here})=>({name,id,here}));
  const a=rows.find(a=>a.id===params.brand);
+ if(params.action==="inspect"){
+   if(a.id==="claude" && !window.ready)await new Promise(resolve=>window.finish=()=>{window.ready=true;resolve()});
+   return structuredClone(a);
+ }
  a.paused=params.action==="restore";
  a.items[0].present=!a.paused;
  return null;
@@ -57,6 +61,13 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
   });
   const claude = page.getByRole("button", { name: /Claude/i });
   await expect(claude).toHaveAttribute("aria-expanded", "false");
+  await expect(claude).toContainText("Checking…");
+  await expect(page.getByRole("button", { name: /Codex/ })).toContainText(
+    "Needs attention",
+  );
+  await expect(button("Repair")).toBeEnabled();
+  await expect(button("Repair all")).toBeDisabled();
+  await page.evaluate(() => window.finish());
   await expect(claude).toContainText("Healthy");
   await expect(page.getByText("Custom agents")).toHaveCount(0);
   await expect(page.getByText("Custom plugins")).toHaveCount(0);
@@ -71,7 +82,11 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
   ).toBe("hooks-settings");
   await button("Remove integration").first().click();
   await button("Cancel").click();
-  expect(await page.evaluate(() => window.calls)).toEqual(["inspect"]);
+  expect(await page.evaluate(() => window.calls)).toEqual([
+    "inventory",
+    "inspect",
+    "inspect",
+  ]);
   await button("Remove integration").first().click();
   await page
     .getByRole("status")
@@ -99,12 +114,20 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
   await expect(claude).toContainText("Healthy");
   await expect(button("Repair")).toHaveCount(0);
   expect(await page.evaluate(() => window.calls)).toEqual([
+    "inventory",
+    "inspect",
     "inspect",
     "restore",
+    "inventory",
+    "inspect",
     "inspect",
     "repair",
+    "inventory",
+    "inspect",
     "inspect",
     "repair",
+    "inventory",
+    "inspect",
     "inspect",
   ]);
 });

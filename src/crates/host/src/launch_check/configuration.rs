@@ -77,6 +77,22 @@ fn items(
     items
 }
 
+pub(super) fn inventory(app: &tauri::AppHandle) -> Result<Vec<Value>, String> {
+    crate::demo::leaves_clients_alone(app)?;
+    let found = agent_hud_runtime::brand_rows(&json!({}))?;
+    let here = |id: &str| {
+        found
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|r| r["id"] == id && r["here"] == true)
+    };
+    Ok(brand::ALL
+        .iter()
+        .map(|brand| json!({"id":brand.id,"name":brand.name,"here":here(brand.id)}))
+        .collect())
+}
+
 pub(super) fn handle(
     app: &tauri::AppHandle,
     action: &str,
@@ -86,45 +102,31 @@ pub(super) fn handle(
     let service = app
         .try_state::<Service>()
         .ok_or("Agent service unavailable")?;
-    let data = service
-        .hooks
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .data_dir()
-        .to_owned();
-    let found = agent_hud_runtime::brand_rows(&json!({}))?;
-    let here = |id: &str| {
-        found
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|r| r["id"] == id && r["here"] == true)
-    };
-    if action == "inspect" {
-        let mut rows = vec![];
-        for brand in brand::ALL {
-            let id = brand.id;
-            let paused = hooks::paused(&data, id);
-            let here = here(id);
-            let active = service
-                .backend
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .runtime
-                .agent_on(id);
-            let items = items(app, &service, brand, None);
-            if paused || (!items.is_empty() && here) || items.iter().any(|i| i["present"] == true) {
-                rows.push(
-                    json!({"id":id,"name":brand.name,"paused":paused,"active":active,"here":here,"items":items}),
-                );
-            }
-        }
-        return Ok(json!(rows));
-    }
     let brand = target.and_then(brand::by_id).ok_or("Unknown agent")?;
     let id = brand.id;
+    if action == "inspect" {
+        let data = service
+            .hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .data_dir()
+            .to_owned();
+        let paused = hooks::paused(&data, id);
+        let active = service
+            .backend
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .runtime
+            .agent_on(id);
+        let items = items(app, &service, brand, None);
+        return Ok(json!({"paused":paused,"active":active,"items":items}));
+    }
     let enable = action == "repair";
-    if enable && !here(id) {
+    if enable
+        && !inventory(app)?
+            .iter()
+            .any(|row| row["id"] == id && row["here"] == true)
+    {
         return Err("Agent not found".into());
     }
     let _action = service
