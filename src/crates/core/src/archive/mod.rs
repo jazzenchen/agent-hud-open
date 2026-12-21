@@ -168,17 +168,24 @@ impl Archive {
         self.answered.get(&key).copied()
     }
 
-    fn put(&mut self, puts: Vec<Put>) -> Result<(), String> {
+    /// Return only the new entries that survived the size limit and save.
+    fn put(&mut self, puts: Vec<Put>) -> Result<Vec<Key>, String> {
+        let mut added = Vec::new();
         self.change(|rows| {
             for put in puts {
-                rows.entry(put.key()).or_insert(put);
+                if let std::collections::btree_map::Entry::Vacant(entry) = rows.entry(put.key()) {
+                    added.push(entry.key().clone());
+                    entry.insert(put);
+                }
             }
             while rows.len() > KEPT {
                 let earliest = rows.values().min_by_key(|put| put.at_ms).map(Put::key);
                 let Some(key) = earliest else { break };
                 rows.remove(&key);
             }
-        })
+        })?;
+        added.retain(|key| self.rows.contains_key(key));
+        Ok(added)
     }
 
     /// Keeps these no longer.

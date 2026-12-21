@@ -479,3 +479,49 @@ fn the_archive_is_one_list_of_both_kinds() {
     let revision = snapshot["archived"]["revision"].as_u64().unwrap();
     assert!(revision < 1 << 53);
 }
+
+#[test]
+fn archive_hooks_follow_committed_entries_once_per_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    for id in [A, B] {
+        turn(home, id, now() - 60_000, true);
+    }
+    let mut core = core(home);
+    listed(&mut core);
+    let (tx, rx) = std::sync::mpsc::channel();
+    core.on_standard_event(move |event| {
+        if event.metadata()["type"] == "session.archived" {
+            tx.send(event.with_content()).unwrap();
+        }
+    });
+    let batch = json!({"sessions":[{"id":B},{"id":A},{"id":B},{"id":"missing"}]});
+    // A directory in place of the archive makes its atomic rename fail.
+    fs::create_dir_all(&core.archive.file).unwrap();
+    assert!(core.request("archive_sessions", batch.clone()).is_err());
+    assert!(rx.try_recv().is_err());
+    fs::remove_dir(&core.archive.file).unwrap();
+    core.request("archive_sessions", batch.clone()).unwrap();
+    let saved = rx.try_iter().collect::<Vec<_>>();
+    assert_eq!(saved.len(), 2);
+    assert_eq!(saved[0]["session_id"], format!("claude:{B}"));
+    assert_eq!(saved[1]["native_session_id"], A);
+    core.request("archive_sessions", batch).unwrap();
+    tell_of(&mut core, "claude", true, "inUse");
+    tell_of(&mut core, "claude", true, "done");
+    core.request(
+        "restore_sessions",
+        json!({"sessions":[{"id":B,"source":"claude"}]}),
+    )
+    .unwrap();
+    assert!(rx.try_recv().is_err());
+    core.request(
+        "archive_sessions",
+        json!({"hereOnly":true,"sessions":[{"id":B}]}),
+    )
+    .unwrap();
+    let again = rx.try_recv().unwrap();
+    assert_eq!(again["native_session_id"], B);
+    assert_ne!(again["event_id"], saved[0]["event_id"]);
+    assert!(rx.try_recv().is_err());
+}

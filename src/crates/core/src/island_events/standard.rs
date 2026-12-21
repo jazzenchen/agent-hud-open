@@ -320,6 +320,16 @@ pub(super) fn quota(sink: &Sink, key: &str, row: &Value) {
 }
 
 impl Tracker {
+    pub(crate) fn archived(&self, source: &str, session: &str) {
+        if let Some(sink) = &self.standard {
+            sink(StandardEvent::session_action(
+                SessionAction::Archived,
+                source,
+                session,
+            ));
+        }
+    }
+
     pub(crate) fn subscribed(&self) -> bool {
         self.standard.is_some()
     }

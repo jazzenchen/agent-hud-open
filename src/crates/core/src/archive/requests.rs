@@ -274,7 +274,9 @@ impl AgentHudCore {
         if !known {
             return Err(crate::l10n::tr("This session can't be archived"));
         }
-        self.archive.put(puts)?;
+        for (source, id) in self.archive.put(puts)? {
+            self.island_events.archived(&source, &id);
+        }
         self.lists_changed()
     }
 
