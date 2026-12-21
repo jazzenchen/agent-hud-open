@@ -11,9 +11,7 @@ fn text<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
 }
 
 impl StandardEvent {
-    /// Called by the local hook listener after resolving a registration.
-    /// Never accept a caller's envelope, navigation target or transcript path.
-    pub fn custom_report(source: &str, name: &str, input: &Value, at_ms: i64) -> Option<HookEvent> {
+    pub fn custom_session(source: &str, input: &Value) -> Option<String> {
         let native = text(input, "session_id")?;
         if !source.starts_with("custom-")
             || native.len() > 256
@@ -23,6 +21,13 @@ impl StandardEvent {
         {
             return None;
         }
+        Some(format!("{source}:{native}"))
+    }
+
+    /// Called by the local hook listener after resolving a registration.
+    /// Never accept a caller's envelope, navigation target or transcript path.
+    pub fn custom_report(source: &str, name: &str, input: &Value, at_ms: i64) -> Option<HookEvent> {
+        let session_id = Self::custom_session(source, input)?;
         let outcome = Self::upstream_outcome(text(input, "type")?)?;
         let mut data = json!({"agentName":name,"outcome":outcome});
         for field in [
@@ -59,7 +64,7 @@ impl StandardEvent {
         }
         Some(HookEvent {
             source: source.into(),
-            session_id: format!("{source}:{native}"),
+            session_id,
             at_ms,
             kind: "standard".into(),
             data,

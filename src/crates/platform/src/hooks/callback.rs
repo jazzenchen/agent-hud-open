@@ -10,6 +10,7 @@ use agent_hud_core::requests::Requests;
 /// while `keep_waiting` holds and until the request's deadline. None when the
 /// request is not one, its reviewer is not the user, or no answer came.
 pub(super) fn wait_for_answer(
+    data: &std::path::Path,
     requests: &Requests,
     reminders: &reminders::Reminders,
     source: &str,
@@ -17,6 +18,13 @@ pub(super) fn wait_for_answer(
     payload: &serde_json::Value,
     keep_waiting: impl Fn() -> bool,
 ) -> Option<serde_json::Value> {
+    if source.starts_with("custom-") {
+        let ticket = super::custom::ask(data, source, payload, requests)?;
+        let id = ticket.id.clone();
+        let answer = wait(requests, ticket, keep_waiting);
+        requests.settle_native(&id);
+        return answer;
+    }
     let request = agent_hud_agents::parse_request(source, payload).ok()??;
     if request.requires_user_reviewer && !reviewer::is_user(requests, &request.source, payload) {
         return None;
@@ -33,6 +41,13 @@ pub(super) fn wait_for_answer(
     }
     reminders.record(source, flag, payload);
     let ticket = requests.register(request, now_ms());
+    wait(requests, ticket, keep_waiting)
+}
+fn wait(
+    requests: &Requests,
+    ticket: agent_hud_core::requests::Ticket,
+    keep_waiting: impl Fn() -> bool,
+) -> Option<serde_json::Value> {
     let response = loop {
         if !keep_waiting() {
             break None;
@@ -105,6 +120,7 @@ mod tests {
         let requests = core.requests();
         requests.set_hold_ms(1);
         assert!(wait_for_answer(
+            std::path::Path::new("."),
             &requests,
             &reminders::Reminders::default(),
             "claude",
@@ -135,6 +151,7 @@ mod tests {
         })));
         let ask = |client| {
             wait_for_answer(
+                std::path::Path::new("."),
                 &requests,
                 &reminders,
                 "claude",

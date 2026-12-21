@@ -133,6 +133,9 @@ impl StandardEvent {
             at,
             source,
         );
+        if source.starts_with("custom-") && view["vendor"].is_string() {
+            metadata["agent"]["name"] = view["vendor"].clone();
+        }
         metadata["request_id"] = json!(id);
         metadata["kind"] = json!(view["kind"].as_str().unwrap_or("permission"));
         if let Some(session) = view["sessionId"].as_str().filter(|s| !s.is_empty()) {

@@ -61,7 +61,27 @@ pub fn settings(data: &Path, params: &Value) -> Result<Value, String> {
         .collect::<Vec<_>>()))
 }
 
-pub(super) fn send(data: &Path, source: &str, payload: &Value, _output: &mut dyn std::io::Write) {
+mod request;
+pub(super) use request::ask;
+
+pub(super) fn send(data: &Path, source: &str, payload: &Value, output: &mut dyn std::io::Write) {
+    if payload["type"] == "session.request.opened" {
+        if let Ok(Some(answer)) = super::transport::send(data, source, "--permission-hook", payload)
+        {
+            let mut reply = json!({"request_id":payload["request_id"],"decision":answer["kind"]});
+            for (from, to) in [
+                ("message", "message"),
+                ("answers", "answers"),
+                ("acceptEdits", "accept_edits"),
+            ] {
+                if let Some(v) = answer.get(from) {
+                    reply[to] = v.clone();
+                }
+            }
+            let _ = writeln!(output, "{reply}");
+        }
+        return;
+    }
     let _ = super::transport::send(data, source, "hook", payload);
 }
 
@@ -157,5 +177,58 @@ mod ipc {
         let reports = reminders.reports.lock().unwrap();
         assert_eq!(reports.len(), 1);
         assert_eq!(reports[0].session_id, "custom-demo:s");
+    }
+
+    #[test]
+    fn only_an_explicit_decision_is_returned_to_the_caller() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let requests = Requests::default();
+        let _server = Server::start(
+            &data,
+            requests.clone(),
+            Arc::new(|| {}),
+            Reminders::default(),
+        )
+        .unwrap();
+        settings(&data, &json!({"change":{"id":"custom-demo","name":"Demo"}})).unwrap();
+        for decision in ["deny", "leave"] {
+            let root = data.clone();
+            let worker = std::thread::spawn(move || {
+                invoke(
+                    &root,
+                    json!({
+                        "type":"session.request.opened","session_id":"s","request_id":"r","kind":"permission",
+                        "request":{"title":"Run task","allowsAlways":true,"navigationTarget":"hidden"}
+                    }),
+                )
+            });
+            let card = (0..200)
+                .find_map(|_| {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    requests.views(crate::hooks::now_ms()).pop()
+                })
+                .unwrap();
+            assert_eq!(card["sessionId"], "custom-demo:s");
+            assert_eq!(card["vendor"], "Demo");
+            assert_eq!(card["allowsAlways"], false);
+            assert!(card.get("navigationTarget").is_none());
+            requests
+                .answer(
+                    card["id"].as_str().unwrap(),
+                    &json!({"kind":decision}),
+                    crate::hooks::now_ms(),
+                )
+                .unwrap();
+            let bytes = worker.join().unwrap();
+            if decision == "leave" {
+                assert!(bytes.is_empty());
+            } else {
+                assert_eq!(
+                    serde_json::from_slice::<Value>(&bytes).unwrap(),
+                    json!({"request_id":"r","decision":"deny"})
+                );
+            }
+        }
     }
 }
