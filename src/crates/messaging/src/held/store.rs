@@ -98,6 +98,14 @@ impl Held {
     /// Why it waits, as a code for the person's screen.
     pub fn shown_code(&self) -> String {
         use agent_hud_platform::delivery::undelivered;
+        // Earlier ACP receipts predate the shared no-turn reason.
+        if self.stage == Stage::Parked
+            && self.reason.as_deref().is_some_and(|r| {
+                r.contains("No turn Agent HUD sent runs in this ") && r.contains(" session.")
+            })
+        {
+            return shown::NO_TURN.to_owned();
+        }
         self.code
             .clone()
             .or_else(|| match self.stage {

@@ -884,6 +884,25 @@ fn an_antigravity_refusal_kept_by_todays_rules_is_offered_after_a_restart() {
     assert_eq!(world.messaging.journal.find(&id).unwrap().state, "held");
 }
 
+#[test]
+fn an_idle_antigravity_steer_from_an_older_build_offers_queue_without_takeover() {
+    let mut world = World::on_with_antigravity();
+    let id = refused_by_antigravity(&mut world);
+    let path = world
+        .fixture
+        .root
+        .join(format!("data/messaging/held/{id}.json"));
+    let mut row: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    row["reason"] = json!("No turn Agent HUD sent runs in this Antigravity CLI session.");
+    std::fs::write(&path, row.to_string()).unwrap();
+    world.restarts_with_antigravity();
+    let shown = world.shown();
+    assert_eq!(shown[0]["code"], "noTurn");
+    assert!(shown[0]["takeover"].is_null());
+    assert!(world.first_actions().iter().any(|a| a == "queue"));
+    assert_eq!(world.stage(&id), Some(Stage::Parked));
+}
+
 /// A message held because its Claude Code session could not be reached goes
 /// in by itself once that session's plugin checks in again, once, and its
 /// passes still count from its sender's (Open #239).
