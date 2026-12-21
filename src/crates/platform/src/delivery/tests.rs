@@ -18,6 +18,7 @@ mod codex_way;
 mod known;
 mod lifecycle;
 mod live_agy;
+mod live_controls;
 mod take_back;
 mod turn_controls;
 
