@@ -240,11 +240,12 @@ impl crate::AgentHudCore {
                 self.reads.failed.pausing(path, now)
             })
         });
+        let pending = self.historical_reads().count();
         let indexing = json!({
             "complete": self.database.is_some()
                 && self.storage_issue.is_none()
-                && self.reads.pending.is_empty(),
-            "pending": self.reads.pending.len(),
+                && pending == 0,
+            "pending": pending,
             "kind": self.indexing_run.map(data_version::Run::name),
             "dataVersion": crate::DATA_VERSION,
             "bytesDone": bytes_done,

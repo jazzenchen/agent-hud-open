@@ -67,6 +67,21 @@ impl AgentHudCore {
             .count()
     }
 
+    /// The collector still schedules every pending page. A reader that has
+    /// already committed a watermark only follows the live tail, so it need
+    /// not hold the historical run open. Failed reads stay visible.
+    pub(crate) fn historical_reads(&self) -> impl Iterator<Item = &PathBuf> {
+        self.reads.pending.iter().filter(|path| {
+            self.reads.failed.retry_at(path).is_some()
+                || !self.logs.get(*path).is_some_and(|log| {
+                    log.has_watermark
+                        && !log.gone
+                        && log.parser_version == crate::PARSER_VERSION
+                        && log.reader_version == crate::source_db::reader_version(path, &log.source)
+                })
+        })
+    }
+
     /// Paces reading after a pass whose reading took `took`. While logs wait,
     /// the next pass may read twice as much after a quick pass and half as
     /// much after a slow one, so a pass spends a quarter to half a second

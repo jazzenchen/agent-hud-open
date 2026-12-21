@@ -44,6 +44,10 @@ pub(crate) struct LogHead {
     pub prompted: agent_hud_agents::acp::standing::Prompted,
     pub updated: String,
     pub usage: Usage,
+    /// The database reader reached its end at least once in this generation.
+    /// Later pages follow live writes, even when a writer never goes quiet.
+    #[serde(default)]
+    pub has_watermark: bool,
     pub offset: u64,
     pub length: u64,
     pub modified: Option<SystemTime>,
@@ -121,6 +125,7 @@ impl LogHead {
             prompted: log.prompted,
             updated: log.updated.clone(),
             usage: log.usage,
+            has_watermark: !log.source_state["watermark"].is_null(),
             offset: log.offset,
             length: log.length,
             modified: log.modified,

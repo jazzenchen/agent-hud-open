@@ -59,7 +59,12 @@ impl AgentHudCore {
         if self.reads.listing.reconciled {
             self.listed_once = true;
         }
-        if !self.listed_once || self.waiting_reads() > 0 {
+        let now = chrono::Utc::now().timestamp_millis();
+        if !self.listed_once
+            || self
+                .historical_reads()
+                .any(|path| !self.reads.failed.pausing(path, now))
+        {
             return;
         }
         let Some(db) = &self.database else {

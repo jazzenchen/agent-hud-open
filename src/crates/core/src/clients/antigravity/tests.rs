@@ -185,6 +185,16 @@ fn a_conversation_written_during_its_read_goes_on_from_the_tail() {
         }
         snapshot = core.request("snapshot", json!({})).unwrap();
         passes += 1;
+        if passes < 9 {
+            assert_eq!(snapshot["indexing"]["complete"], false);
+        } else {
+            assert_eq!(snapshot["indexing"]["kind"], Value::Null);
+            assert_eq!(snapshot["indexing"]["complete"], true);
+            assert_eq!(snapshot["indexing"]["pending"], 0);
+            if passes == 9 {
+                assert!(core.indexing(), "live tail must still be scheduled");
+            }
+        }
     }
     // The nine pages, then the tail's three, not a second whole read.
     assert_eq!(passes, 12);
