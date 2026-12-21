@@ -89,6 +89,10 @@ pub(crate) fn stop_client(child: &mut std::process::Child) {
 /// The temporary directory is already per-user.
 pub(crate) fn private_output(_options: &mut std::fs::OpenOptions) {}
 
+pub(crate) fn pick_agent_path(_: &tauri::AppHandle, _: &str) -> Result<serde_json::Value, String> {
+    Err("Enter the agent path manually on this platform".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,8 +167,4 @@ mod tests {
             Err("wrong argument".into())
         );
     }
-}
-
-pub(crate) fn pick_agent_path(_: &tauri::AppHandle, _: &str) -> Result<serde_json::Value, String> {
-    Err("Enter the agent path manually on this platform".into())
 }
