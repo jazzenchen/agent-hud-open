@@ -22,6 +22,8 @@ mod hand_over_tests;
 mod held;
 mod inbox;
 mod install;
+mod inventory;
+pub use inventory::paused;
 pub mod mailbox;
 mod statusline_install;
 pub use statusline_install::AntigravityCliChange;

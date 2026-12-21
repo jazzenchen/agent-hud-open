@@ -18,7 +18,7 @@ pub(super) struct Clients {
 }
 /// Every hook the client has, in install order, each with whether it goes
 /// in: one that waits for the user only once they turned it on.
-fn flags(source: &str, opted_in: bool) -> Vec<(&'static str, bool)> {
+pub(super) fn flags(source: &str, opted_in: bool) -> Vec<(&'static str, bool)> {
     agent_hud_agents::hooks::hooks_by_id(source)
         .map(|hooks| hooks.all_flags())
         .unwrap_or_default()
@@ -74,7 +74,7 @@ fn unsupported_notice(source: &str) -> String {
     unsupported_notice_on(source, crate::os::OS)
 }
 /// Whether the client reports its sessions through an observer plugin.
-fn observed(source: &str) -> bool {
+pub(super) fn observed(source: &str) -> bool {
     agent_hud_agents::by_id(source).is_some_and(|agent| agent.observer.is_some())
 }
 /// Whether Agent HUD's `flag` hook is in one of `source`'s settings files
@@ -93,6 +93,12 @@ fn found(context: &InstallContext) -> Vec<String> {
         .collect()
 }
 impl Clients {
+    fn paused(&self, id: &str) -> bool {
+        self.channel
+            .as_deref()
+            .and_then(std::path::Path::parent)
+            .is_some_and(|d| super::paused(d, id))
+    }
     /// The installer for the clients, with the hook channel folder the
     /// observers' mailboxes read.
     pub(super) fn with_channel(channel: std::path::PathBuf) -> Self {
@@ -121,54 +127,63 @@ impl Clients {
         self.on = enabled;
         let mut errors = Vec::new();
         for source in found(context) {
-            if observed(&source) {
-                if let Err(error) =
-                    observers::observer_plan(context, &source, enabled, self.channel.as_deref())
-                        .and_then(|plan| observers::apply_observer_plan(&plan))
-                {
-                    errors.push(format!("{source}: {error}"));
-                }
+            if self.paused(&source) {
+                continue;
             }
-            // Removing ours stays possible everywhere, the hooks that wait
-            // for the user included; adding only where the hooks can launch,
-            // and an opt-in hook only once the user turned it on.
-            let hooked = !enabled || launches(&source, crate::os::OS);
-            let opted_in = self.opted_in.contains(&source);
-            // Ours always name this copy: one another copy put in, or one
-            // older than this copy, is brought up to it, in a client that
-            // asks to review changed hooks again too (Codex). Hooks already
-            // as this copy writes them are left untouched, so a launch that
-            // changes nothing triggers no review (owner, 2026-12-11).
-            // Every settings file, one per profile where the client keeps
-            // them: a file that cannot be changed leaves the others to go in.
-            for (flag, wanted) in flags(&source, opted_in).into_iter().filter(|_| hooked) {
-                for plan in install::install_plans(context, &source, flag, enabled && wanted) {
-                    if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
-                        errors.push(format!("{source}: {error}"));
-                    }
-                }
-            }
+            errors.extend(self.apply_source(context, &source, enabled));
         }
         self.refresh((!errors.is_empty()).then(|| errors.join("; ")));
         Ok(())
     }
+    fn apply_source(&self, context: &InstallContext, source: &str, enabled: bool) -> Vec<String> {
+        let mut errors = vec![];
+        if observed(source) {
+            if let Err(error) =
+                observers::observer_plan(context, source, enabled, self.channel.as_deref())
+                    .and_then(|plan| observers::apply_observer_plan(&plan))
+            {
+                errors.push(format!("{source}: {error}"));
+            }
+        }
+        // Removing ours stays possible everywhere, the hooks that wait
+        // for the user included; adding only where the hooks can launch,
+        // and an opt-in hook only once the user turned it on.
+        let hooked = !enabled || launches(source, crate::os::OS);
+        let opted_in = self.opted_in.iter().any(|s| s == source);
+        // Ours always name this copy: one another copy put in, or one
+        // older than this copy, is brought up to it, in a client that
+        // asks to review changed hooks again too (Codex). Hooks already
+        // as this copy writes them are left untouched, so a launch that
+        // changes nothing triggers no review (owner, 2026-12-11).
+        // Every settings file, one per profile where the client keeps
+        // them: a file that cannot be changed leaves the others to go in.
+        for (flag, wanted) in flags(source, opted_in).into_iter().filter(|_| hooked) {
+            for plan in install::install_plans(context, source, flag, enabled && wanted) {
+                if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
+                    errors.push(format!("{source}: {error}"));
+                }
+            }
+        }
+        errors
+    }
     /// Brings `source`'s hooks up to this copy, the ones a client keeps
     /// until the user reviews them included: only when the user asks.
     pub fn update(&mut self, source: &str) -> Result<(), String> {
+        if self.paused(source) {
+            return Err("Resume this agent in Hooks & Plugins first".into());
+        }
         let context = self.context.as_ref().ok_or_else(|| tr!("This build does not install client hooks: it names no fixed program to run them, so no client settings were changed. The docs' Build from source page says why, and how to name one."))?;
         install::canonical(context)?;
         if !launches(source, crate::os::OS) {
             return Err(unsupported_notice(source));
         }
-        let mut errors = Vec::new();
-        let opted_in = self.opted_in.iter().any(|kept| kept == source);
-        for (flag, wanted) in flags(source, opted_in) {
-            for plan in install::install_plans(context, source, flag, wanted) {
-                if let Err(error) = plan.and_then(|plan| install::apply_plan(&plan)) {
-                    errors.push(error);
-                }
-            }
-        }
+        self.configure_source(source, true)
+    }
+
+    pub(super) fn configure_source(&mut self, source: &str, enabled: bool) -> Result<(), String> {
+        let context = self.context().ok_or("No fixed hook owner")?;
+        install::canonical(context)?;
+        let errors = self.apply_source(context, source, enabled);
         let notice = self.notice.take();
         self.refresh(notice);
         if errors.is_empty() {
@@ -221,7 +236,7 @@ impl Clients {
         let found = found(context);
         let mut errors = Vec::new();
         for source in sources {
-            if !found.contains(source) || !launches(source, crate::os::OS) {
+            if self.paused(source) || !found.contains(source) || !launches(source, crate::os::OS) {
                 continue;
             }
             let opted_in = self.opted_in.contains(source);
@@ -247,6 +262,9 @@ impl Clients {
             return;
         };
         for source in found(context) {
+            if self.paused(&source) {
+                continue;
+            }
             let mut known = false;
             let mut installed = true;
             // Ours is there but not as this copy writes it.

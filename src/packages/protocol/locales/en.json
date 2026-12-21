@@ -61,6 +61,8 @@
   "{{count}} messages_other": "{{count, number}} messages",
   "{{count}} minutes_one": "{{count, number}} minute",
   "{{count}} minutes_other": "{{count, number}} minutes",
+  "{{count}} agents_one": "{{count, number}} agent",
+  "{{count}} agents_other": "{{count, number}} agents",
   "{{count}} models_one": "{{count, number}} model",
   "{{count}} models_other": "{{count, number}} models",
   "{{count}} more agents_one": "{{count, number}} more agent",

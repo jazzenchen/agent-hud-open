@@ -15,6 +15,7 @@ import { GeneralPane } from "./settings/GeneralPane";
 import { OverviewPane } from "./settings/OverviewPane";
 import { LocalNetworkPane } from "./settings/LocalNetworkPane";
 import { PricesPane } from "./settings/PricesPane";
+import { HooksSettings } from "./settings/HooksSettings";
 import { AgentsPage } from "./settings/brands/AgentsPage";
 import { RelaysPane } from "./settings/RelaysPane";
 import { UpdatesPane } from "./settings/UpdatesPane";
@@ -71,6 +72,7 @@ export default function SettingsPane({
   if (page === "general") return <GeneralPane {...settingsProps} />;
   if (page === "prices") return <PricesPane {...settingsProps} />;
   if (page === "relays") return <RelaysPane {...settingsProps} />;
+  if (page === "hooks-settings") return <HooksSettings {...settingsProps} />;
   if (page === "agents")
     return (
       <AgentsPage

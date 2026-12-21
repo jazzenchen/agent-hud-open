@@ -166,7 +166,7 @@ fn cut_note(tools: &HudTools) -> String {
 /// installs a plugin the user has not, and only logs a failure.
 pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
     // The demo leaves the user's Harness alone.
-    if crate::demo::leaves_clients_alone(app).is_err() {
+    if super::launch_check::paused("deepseek") || crate::demo::leaves_clients_alone(app).is_err() {
         return;
     }
     let app = app.clone();
@@ -200,6 +200,24 @@ fn repair(channel: &DeepSeekChannel, folder: &Path, places: &Places) -> Result<b
     changed
 }
 
+pub(crate) fn act(app: &tauri::AppHandle, action: &str) -> Result<Value, String> {
+    if action != "status" {
+        crate::demo::leaves_clients_alone(app)?;
+    }
+    let state = app.state::<DeepSeekPlugin>();
+    let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
+    let places = Places::current(&agent_hud_runtime::home_directory()?);
+    match action {
+        "status" => {}
+        "install" => install(&state.channel, &state.folder, &places)?,
+        "remove" => remove(&state.channel, &state.folder, &places)?,
+        _ => return Err("Unknown plugin action".into()),
+    }
+    let mut answer = status(&state.channel, &places);
+    answer["path"] = json!(state.folder.join(plugin::file_name()));
+    answer["present"] = json!(plugin::installed_somewhere(&places));
+    Ok(answer)
+}
 #[tauri::command]
 pub async fn native_deepseek_plugin(
     window: tauri::WebviewWindow,
@@ -209,23 +227,9 @@ pub async fn native_deepseek_plugin(
     if window.label() != "main" {
         return Err("The DeepSeek Harness plugin is set up in Settings".into());
     }
-    tauri::async_runtime::spawn_blocking(move || {
-        if action != "status" {
-            crate::demo::leaves_clients_alone(&app)?;
-        }
-        let state = app.state::<DeepSeekPlugin>();
-        let _owner = state.owner.lock().unwrap_or_else(PoisonError::into_inner);
-        let places = Places::current(&agent_hud_runtime::home_directory()?);
-        match action.as_str() {
-            "status" => {}
-            "install" => install(&state.channel, &state.folder, &places)?,
-            "remove" => remove(&state.channel, &state.folder, &places)?,
-            _ => return Err("Unknown plugin action".into()),
-        }
-        Ok(status(&state.channel, &places))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || act(&app, &action))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

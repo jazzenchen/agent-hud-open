@@ -192,7 +192,7 @@ fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String>
             format!("HUD tools were added, but their skill could not be written: {error}")
         })?;
     } else {
-        let skill = client.remove_skill(&places);
+        let skill = remove_unshared(client, &places);
         server?;
         skill?;
     }
@@ -242,8 +242,21 @@ pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
             .clone();
         let places = Places::current(&home);
         for client in CLIENTS {
+            let id = match client {
+                Client::ClaudeCode => "claude",
+                Client::TraeCn => "trae-cn",
+                _ => client.id(),
+            };
+            if super::launch_check::paused(id) {
+                continue;
+            }
             // One the person turned off stays off.
             if !installed_somewhere(client, &places) || off(client, &places) {
+                continue;
+            }
+            if !matches!(entry::Entry::inspect(client,&places),Ok(Some(ref e)) if e.managed(client))
+                && client != Client::DeepSeek
+            {
                 continue;
             }
             if let Some(path) = canonical.as_deref() {
@@ -304,4 +317,111 @@ pub async fn native_mcp_clients(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+fn shared(client: Client, places: &Places) -> bool {
+    CLIENTS.into_iter().any(|other| {
+        other != client
+            && client.skills(places) == other.skills(places)
+            && installed_somewhere(other, places)
+    })
+}
+
+fn remove_unshared(client: Client, places: &Places) -> Result<(), String> {
+    if shared(client, places) {
+        Ok(())
+    } else {
+        client.remove_skill(places)
+    }
+}
+
+pub(crate) fn configuration(
+    app: &tauri::AppHandle,
+    id: &str,
+    change: Option<bool>,
+) -> Result<Vec<Value>, String> {
+    let client = of_agent(id)?;
+    let owner = app.state::<Clients>();
+    let _guard = owner.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let places = Places::current(&agent_hud_runtime::home_directory()?);
+    let present = installed_somewhere(client, &places);
+    let path = client
+        .settings(&places)
+        .or_else(|| entry::file(client, &places));
+    let skills = client.skill_files(&places);
+    let owned = skills
+        .iter()
+        .any(|(_, state, _)| matches!(state, SkillState::Current | SkillState::Older));
+    let used = shared(client, &places);
+    let disabled = off(client, &places);
+    let entry = entry::Entry::inspect(client, &places)?;
+    let canonical = app
+        .state::<super::HostOptions>()
+        .canonical_executable
+        .clone();
+    let conflict = entry.as_ref().is_some_and(|e| {
+        canonical
+            .as_ref()
+            .is_none_or(|path| !e.belongs_to(client, path))
+    });
+    let stale = client == Client::Codex
+        && entry
+            .as_ref()
+            .zip(canonical.as_ref())
+            .is_some_and(|(e, path)| !e.current(client, path));
+    if let Some(enable) = change {
+        if conflict {
+            return Err("MCP entry agent-hud has a different command".into());
+        }
+        if enable && !disabled {
+            if !installed(client, &places) {
+                run(app, client.id(), true)?;
+            } else {
+                if let (true, Some(path), Some(entry)) = (stale, canonical.as_ref(), entry.as_ref())
+                {
+                    repair(client, &places, path, entry)?;
+                }
+                if skills
+                    .iter()
+                    .any(|(_, state, _)| *state != SkillState::Current)
+                {
+                    client.add_skill(&places)?;
+                }
+            }
+        } else if !enable && present {
+            run(app, client.id(), false)?;
+        } else if !enable && owned {
+            remove_unshared(client, &places)?;
+        }
+    }
+    let mut rows = vec![
+        json!({"kind":"tools","stale":stale,"path":path,"present":present,"disabled":disabled,"content":entry.filter(|_|!conflict).map(|e|e.preview()),"error":conflict.then_some("MCP entry agent-hud has a different command")}),
+    ];
+    if present || (!used && !matches!(client, Client::Pi | Client::OpenCode)) {
+        for (path, state, content) in skills {
+            let owned = matches!(state, SkillState::Current | SkillState::Older);
+            rows.push(json!({"kind":"skill","path":path,"content":content,"present":owned,"disabled":disabled,"shared":used,"stale":state==SkillState::Older,"error":(state==SkillState::Foreign).then_some("Skill belongs to another installation")}));
+        }
+    }
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod configuration_tests {
+    use super::*;
+    #[test]
+    fn shared_skill_survives_until_the_last_server_is_removed() {
+        let temp = tempfile::tempdir().unwrap();
+        let places = Places::new(temp.path(), &Default::default());
+        let codex = Client::Codex;
+        let pi = Client::Pi;
+        codex.add_skill(&places).unwrap();
+        pi.set_server(&places, Some(&temp.path().join("Agent HUD")))
+            .unwrap();
+        remove_unshared(codex, &places).unwrap();
+        assert_eq!(pi.skill_state(&places), SkillState::Current);
+        pi.set_server(&places, None).unwrap();
+        remove_unshared(codex, &places).unwrap();
+        assert_eq!(codex.skill_state(&places), SkillState::Missing);
+    }
 }

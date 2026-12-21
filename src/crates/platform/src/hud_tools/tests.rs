@@ -488,3 +488,22 @@ fn pi_and_opencode_get_the_server_where_they_read_it() {
         assert!(!client.listed(&places));
     }
 }
+
+#[test]
+fn settings_reads_only_the_managed_command_in_each_json_layout() {
+    for client in [
+        Client::Cursor,
+        Client::Trae,
+        Client::OpenCode,
+        Client::ZCode,
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let places = places(temp.path());
+        client.set_server(&places, Some(Path::new(APP))).unwrap();
+        let (command, args) = client.server_command(&places).unwrap().unwrap();
+        assert_eq!(command.trim_matches('"'), APP);
+        assert_eq!(args, client.server_args());
+        client.set_server(&places, None).unwrap();
+        assert_eq!(client.server_command(&places).unwrap(), None);
+    }
+}

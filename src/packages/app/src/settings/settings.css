@@ -759,3 +759,61 @@
   user-select: text;
   -webkit-user-select: text;
 }
+
+.integration-header,
+.integration-header > button[aria-expanded],
+.integration-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.integration-header {
+  position: relative;
+  padding-inline: var(--settings-inset, 14px);
+  min-height: calc(44px + var(--settings-room, 0px));
+}
+.integration-header > button[aria-expanded] {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+.integration-header > button[aria-expanded]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.integration-header > button[aria-expanded]:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.integration-header:hover,
+.integration .settings-collapsible-body {
+  background: var(--muted);
+}
+.integration-header .settings-button {
+  position: relative;
+}
+.integration-header .settings-pill {
+  margin-inline-start: auto;
+}
+.integration.is-open .settings-chevron {
+  transform: rotate(90deg);
+}
+.integration .settings-collapsible-body {
+  position: relative;
+  padding-inline-start: 28px;
+}
+.integration summary {
+  cursor: pointer;
+}
+.integration-footer {
+  justify-content: flex-end;
+  padding-inline: 4px;
+}
+.integration-remove {
+  display: flex;
+  justify-content: flex-end;
+  padding: 9px var(--settings-inset, 14px);
+}

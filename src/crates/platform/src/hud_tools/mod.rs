@@ -199,6 +199,48 @@ impl Client {
         }
     }
 
+    /// Only the executable and arguments of the named server. Never return
+    /// the client's environment, other servers or the entire settings file.
+    pub fn server_command(self, places: &Places) -> Result<Option<(String, Vec<String>)>, String> {
+        if self == Self::DeepSeek {
+            return Ok(None);
+        }
+        let Some(path) = self.settings(places) else {
+            return Ok(None);
+        };
+        let Some(text) = read(&path)? else {
+            return Ok(None);
+        };
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        let root: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|_| format!("Invalid MCP settings: {}", path.display()))?;
+        let entry = match self {
+            Self::OpenCode => &root["mcp"][SERVER_NAME],
+            Self::ZCode => &root["mcp"]["servers"][SERVER_NAME],
+            _ => &root["mcpServers"][SERVER_NAME],
+        };
+        if entry.is_null() {
+            return Ok(None);
+        }
+        let (command, args) = if self == Self::OpenCode {
+            entry["command"].as_array().and_then(|a| a.split_first())
+        } else {
+            entry["args"]
+                .as_array()
+                .map(|a| (&entry["command"], a.as_slice()))
+        }
+        .ok_or("Unknown agent-hud MCP entry")?;
+        let command = command.as_str().ok_or("Unknown agent-hud command")?;
+        Ok(Some((
+            command.into(),
+            args.iter()
+                .map(|a| a.as_str().unwrap_or_default().to_owned())
+                .collect(),
+        )))
+    }
+
     /// Whether the client's settings file lists Agent HUD's server; for
     /// DeepSeek Harness, whether every home it runs in does.
     pub fn listed(self, places: &Places) -> bool {
@@ -273,6 +315,20 @@ impl Client {
                 .collect(),
             _ => vec![self.skills(places)],
         }
+    }
+
+    pub fn skill_files(self, places: &Places) -> Vec<(PathBuf, SkillState, Option<&'static str>)> {
+        self.skill_folders(places)
+            .into_iter()
+            .map(|folder| {
+                let state = skill::state(&folder);
+                (
+                    folder.join(SKILL_FOLDER).join("SKILL.md"),
+                    state,
+                    (state == SkillState::Current).then_some(skill::TEXT),
+                )
+            })
+            .collect()
     }
 
     /// How the skill stands: a folder that lacks this version's copy speaks

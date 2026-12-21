@@ -85,6 +85,8 @@ fn status(
         "found": executable.is_some(),
         "installed": installed,
         "elsewhere": installed && !ours,
+        "path":claude_config.join("settings.json"),
+        "content":enabled.map(|on|format!("enabledPlugins[\"{}\"] = {}",plugin::PLUGIN_ID,on)),
         "sessions": channel.running(SystemTime::now()).len(),
         "version": version,
         "shipped": plugin::PLUGIN_VERSION,
@@ -163,7 +165,7 @@ fn install_error_in(error: String, executable: &Path, language: Language) -> Str
 /// a plugin the user has not, and only logs a failure.
 pub(crate) fn repair_on_launch(app: &tauri::AppHandle) {
     // The demo leaves the user's Claude Code alone.
-    if crate::demo::leaves_clients_alone(app).is_err() {
+    if super::launch_check::paused("claude") || crate::demo::leaves_clients_alone(app).is_err() {
         return;
     }
     let app = app.clone();

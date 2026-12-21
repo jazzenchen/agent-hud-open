@@ -58,8 +58,8 @@ pub struct ObserverPlan {
     pub path: PathBuf,
     pub changed: bool,
     enabled: bool,
-    original: Option<Vec<u8>>,
-    body: String,
+    pub(super) original: Option<Vec<u8>>,
+    pub(super) body: String,
 }
 /// The plan for `source`'s observer script; `channel` is Agent HUD's hook
 /// channel folder, which the script's mailbox reads (`script`).

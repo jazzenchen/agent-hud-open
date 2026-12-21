@@ -7,7 +7,7 @@ use agent_hud_runtime::hud_tools::{Client, Places};
 use serde_json::Value;
 use std::{fs, path::Path, path::PathBuf};
 
-const SERVER: &str = "agent-hud";
+use agent_hud_runtime::hud_tools::SERVER_NAME as SERVER;
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Entry {
@@ -16,6 +16,51 @@ pub(super) struct Entry {
 }
 
 impl Entry {
+    pub(super) fn inspect(client: Client, places: &Places) -> Result<Option<Self>, String> {
+        if let Some(path) = file(client, places) {
+            if fs::metadata(&path).is_ok_and(|m| m.len() > 4 * 1024 * 1024) {
+                return Err(format!("MCP settings too large: {}", path.display()));
+            }
+            let text = match fs::read_to_string(&path) {
+                Ok(text) => text,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(e) => return Err(e.to_string()),
+            };
+            if text.trim().is_empty() {
+                return Ok(None);
+            }
+            let valid = if client == Client::Codex {
+                toml::from_str::<toml::Value>(&text).is_ok()
+            } else {
+                serde_json::from_str::<Value>(&text).is_ok()
+            };
+            if !valid {
+                return Err(format!("Invalid MCP settings: {}", path.display()));
+            }
+            return Ok(parse(client, &text));
+        }
+        Ok(client.server_command(places)?.map(|(command, args)| Self {
+            command: Some(command),
+            args,
+        }))
+    }
+    pub(super) fn managed(&self, client: Client) -> bool {
+        self.command.as_deref().is_some_and(|cmd| !cmd.is_empty())
+            && (self.args == client.server_args() || self.args == ["--mcp"])
+    }
+    pub(super) fn belongs_to(&self, client: Client, path: &Path) -> bool {
+        self.managed(client)
+            && (self.starts(path)
+                || (matches!(client, Client::Trae | Client::TraeCn)
+                    && self.command.as_ref() == Some(&format!("\"{}\"", path.display()))))
+    }
+    pub(super) fn preview(&self) -> String {
+        format!(
+            "{} {}",
+            self.command.as_deref().unwrap_or_default(),
+            self.args.join(" ")
+        )
+    }
     /// Whether the entry starts `executable`, by this name or another.
     pub(super) fn starts(&self, executable: &Path) -> bool {
         self.command.as_deref().is_some_and(|command| {
@@ -119,6 +164,15 @@ mod tests {
             None
         );
         assert_eq!(parse(Client::ClaudeCode, "not json"), None);
+    }
+
+    #[test]
+    fn settings_rejects_foreign_commands_and_arguments() {
+        let app = Path::new(APP);
+        assert!(named(APP, Client::Codex).belongs_to(Client::Codex, app));
+        assert!(!named("/other", Client::Codex).belongs_to(Client::Codex, app));
+        assert!(!named(APP, Client::Cursor).belongs_to(Client::Codex, app));
+        assert!(named(&format!("\"{APP}\""), Client::Trae).belongs_to(Client::Trae, app));
     }
 
     #[test]

@@ -146,5 +146,9 @@ pub trait ProductExtension: Send + Sync + 'static {
     fn delivery(&self) -> Option<Delivery> {
         None
     }
+    /// Inspect product-owned settings, or reconcile them after an explicit change.
+    fn agent_configuration(&self, _id: &str, _sync: bool) -> Result<Value, String> {
+        Ok(Value::Null)
+    }
     fn stop(&self);
 }

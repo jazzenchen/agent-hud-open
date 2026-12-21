@@ -34,6 +34,56 @@ enum Updated {
     Text(String),
 }
 impl InstallPlan {
+    // Only strings removed by this plan and naming our hook. In particular
+    // never return sibling handlers, env, credentials or whole settings.
+    pub(super) fn commands(&self) -> String {
+        if !self.changed {
+            return String::new();
+        }
+        let Some(bytes) = &self.original else {
+            return String::new();
+        };
+        let mut out = Vec::new();
+        match &self.updated {
+            Updated::Json(after) => {
+                fn collect<'a>(v: &'a Value, flag: &str, out: &mut Vec<&'a str>) {
+                    match v {
+                        Value::Array(a) => {
+                            for item in a {
+                                collect(item, flag, out)
+                            }
+                        }
+                        Value::Object(o) => {
+                            for item in o.values() {
+                                collect(item, flag, out)
+                            }
+                        }
+                        Value::String(s) if s.contains(flag) => out.push(s),
+                        _ => {}
+                    }
+                }
+                if let Ok(before) = serde_json::from_slice::<Value>(bytes) {
+                    let mut old = vec![];
+                    let mut kept = vec![];
+                    collect(&before, &self.flag, &mut old);
+                    collect(after, &self.flag, &mut kept);
+                    for cmd in old {
+                        if !kept.contains(&cmd) && !out.contains(&cmd.to_string()) {
+                            out.push(cmd.to_owned());
+                        }
+                    }
+                }
+            }
+            Updated::Text(after) => {
+                for line in String::from_utf8_lossy(bytes).lines() {
+                    if line.contains(&self.flag) && !after.lines().any(|l| l == line) {
+                        out.push(line.trim().to_owned());
+                    }
+                }
+            }
+        }
+        out.join("\n")
+    }
     /// Never return the full settings object: client configuration may contain credentials.
     pub fn summary(&self) -> Value {
         json!({"source":self.source,"flag":self.flag,"enabled":self.enabled,"changed":self.changed,"configuration":self.configuration})

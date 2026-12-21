@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import {
   Coins,
+  Cable,
   LayoutDashboard,
   Download,
   FlaskConical,
@@ -91,6 +92,14 @@ const builtInPages = (
     description: t(
       "What Agent HUD does with each agent: messages, approvals and quota.",
     ),
+    group: "agents",
+  },
+  {
+    id: "hooks-settings",
+    label: "Hooks & Plugins",
+    icon: Cable,
+    color: "#5856D6",
+    description: t("Manage hooks and plugins for installed agents."),
     group: "agents",
   },
   {
