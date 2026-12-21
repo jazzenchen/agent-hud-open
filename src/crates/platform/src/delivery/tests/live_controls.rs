@@ -17,6 +17,35 @@ fn until<T>(mut read: impl FnMut() -> Option<T>) -> T {
     }
 }
 
+// Wait for actual progress, even when model latency varies. Only read
+// the transcript explicitly supplied for this dedicated test session.
+fn steps(path: &std::path::Path, claude: bool) -> usize {
+    let bytes = if claude {
+        std::fs::read(path).unwrap()
+    } else {
+        std::process::Command::new("zstd")
+            .arg("-dc")
+            .arg(path)
+            .output()
+            .unwrap()
+            .stdout
+    };
+    bytes
+        .split(|b| *b == b'\n')
+        .filter_map(|line| serde_json::from_slice::<serde_json::Value>(line).ok())
+        .filter(|entry| {
+            if claude {
+                entry["type"] == "user"
+                    && entry["message"]["content"]
+                        .as_array()
+                        .is_some_and(|items| items.iter().any(|item| item["type"] == "tool_result"))
+            } else {
+                entry["type"] == "step/start" && entry["data"]["step"] == 2
+            }
+        })
+        .count()
+}
+
 #[test]
 #[ignore = "requires a dedicated trusted Claude session or a live Harness QA session and model quota"]
 fn live_multistep_controls() {
@@ -27,6 +56,8 @@ fn live_multistep_controls() {
     assert!(folder.join("step6.txt").is_file());
     let home = PathBuf::from(std::env::var("HOME").unwrap());
     let claude = !id.starts_with("deepseek:");
+    let log = PathBuf::from(std::env::var("HUD_QA_LOG").unwrap());
+    assert!(log.is_file());
     let provider = if claude {
         Provider::Claude
     } else {
@@ -93,6 +124,7 @@ fn live_multistep_controls() {
     let idle = || until(|| current().is_none().then_some(()));
     assert!(current().is_none());
     for op in [Operation::Steer, Operation::Interrupt] {
+        let before = steps(&log, claude);
         let prompt=format!("HUD QA {op:?}. Only use the file reader. Read {}/step1.txt through step6.txt in six separate sequential tool calls. Print each marker before reading the next file. No other tools, no edits.",folder.display());
         send(Operation::Automatic, None, prompt);
         let turn = until(current);
@@ -100,7 +132,11 @@ fn live_multistep_controls() {
         if claude {
             assert!(drivers.release(provider, &id).is_err());
         }
-        std::thread::sleep(Duration::from_secs(4));
+        until(|| {
+            assert_eq!(current().as_ref(), Some(&turn), "ended before a tool step");
+            std::thread::sleep(Duration::from_millis(180));
+            (steps(&log, claude) > before).then_some(())
+        });
         assert_eq!(current().as_ref(), Some(&turn));
         let receipt = send(
             op,
