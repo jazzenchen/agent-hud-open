@@ -67,6 +67,7 @@ impl SessionStarts {
             let state = read_json(&job_state(&self.config.claude_config, job));
             if let Some(id) = state["sessionId"].as_str().filter(|id| valid_uuid(id)) {
                 return Ok(StartReceipt {
+                    channel: Some(agent_hud_agents::brand::Means::Run),
                     code: None,
                     words: None,
                     provider: Provider::Claude,
@@ -142,6 +143,7 @@ impl SessionStarts {
             )
         })();
         Ok(StartReceipt {
+            channel: result.as_ref().ok().map(codex::Handed::channel),
             code: None,
             words: None,
             provider: Provider::Codex,
@@ -239,6 +241,7 @@ impl SessionStarts {
                             .map(str::to_owned)
                     });
                 Ok(StartReceipt {
+                    channel: Some(agent_hud_agents::brand::Means::Run),
                     code: None,
                     words: None,
                     provider: Provider::Antigravity,

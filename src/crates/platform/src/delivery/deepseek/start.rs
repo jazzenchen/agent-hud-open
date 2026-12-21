@@ -80,6 +80,7 @@ impl DeepSeekChannel {
             }
         }
         let receipt = |session: Option<String>, state: &str, reason: Option<String>| StartReceipt {
+            channel: Some(agent_hud_agents::brand::Means::Plugin),
             code: None,
             words: None,
             provider: Provider::DeepSeek,

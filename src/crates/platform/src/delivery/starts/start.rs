@@ -153,17 +153,9 @@ impl SessionStarts {
             None
         };
         let mut receipt = StartReceipt {
-            code: None,
-            words: None,
-            provider: request.provider,
-            request_id: request.request_id.clone(),
-            session_id: None,
-            thread_id: None,
             state: "uncertain".into(),
             reason: Some("Creation attempt recorded; no client identity confirmed".into()),
-            job_id: None,
-            handoff_pending: false,
-            permission: None,
+            ..StartReceipt::blank(request.provider, request.request_id.clone())
         };
         let intent = json!({"fingerprint":fingerprint,"receipt":receipt});
         {

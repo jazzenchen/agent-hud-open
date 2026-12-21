@@ -40,7 +40,7 @@ pub enum Asks {
 }
 
 /// What a way is made of. Its id names the way in a receipt.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Means {
     /// The client's own hooks, which Agent HUD installs.

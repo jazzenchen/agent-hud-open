@@ -170,6 +170,7 @@ fn start_on(
         ),
     );
     Ok(StartReceipt {
+        channel: Some(agent_hud_agents::brand::Means::LanguageServer),
         session_id: Some(id),
         state: if sent.is_ok() { "started" } else { "uncertain" }.into(),
         reason: sent.err().map(|e| e.to_string()),

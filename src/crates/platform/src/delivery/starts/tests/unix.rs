@@ -79,15 +79,18 @@ fn a_codex_start_hands_its_first_message_to_exec_or_to_the_queue() {
         fixture.install("Codex.app", false, app);
         let mut starts = fixture.starts();
         starts.update_offers(&[]);
-        let receipt = starts
-            .start(StartRequest {
-                provider: Provider::Codex,
-                folder: String::new(),
-                ..fixture.request()
-            })
-            .unwrap();
+        let request = StartRequest {
+            provider: Provider::Codex,
+            folder: String::new(),
+            ..fixture.request()
+        };
+        let receipt = starts.start(request.clone()).unwrap();
         assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
         assert_eq!(receipt.thread_id.as_deref(), Some(THREAD));
+        use agent_hud_agents::brand::Means;
+        let expected = if app { Means::Queue } else { Means::Run };
+        assert_eq!(receipt.channel, Some(expected));
+        assert_eq!(starts.start(request).unwrap().channel, receipt.channel);
         let started = requests(&log, "thread/start");
         assert_eq!(started[0]["params"]["approvalPolicy"], "on-request");
         assert_eq!(started[0]["params"]["sandbox"], "workspace-write");

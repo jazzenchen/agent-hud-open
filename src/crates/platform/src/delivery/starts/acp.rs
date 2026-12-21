@@ -76,6 +76,7 @@ impl SessionStarts {
                     AcpError::Uncertain(_) => Failure::AcceptanceUncertain,
                 })?;
         Ok(StartReceipt {
+            channel: Some(agent_hud_agents::brand::Means::Acp),
             code: None,
             words: None,
             provider,

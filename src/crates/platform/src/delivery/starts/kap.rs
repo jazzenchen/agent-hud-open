@@ -47,6 +47,7 @@ impl SessionStarts {
                 KapError::Uncertain(_) => Failure::AcceptanceUncertain,
             })?;
         Ok(StartReceipt {
+            channel: Some(agent_hud_agents::brand::Means::Kap),
             code: None,
             words: None,
             provider: request.provider,

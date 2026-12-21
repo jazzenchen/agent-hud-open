@@ -126,6 +126,7 @@ impl SessionStarts {
                 }
             };
             return Ok(StartReceipt {
+                channel: Some(agent_hud_agents::brand::Means::Run),
                 code: None,
                 words: None,
                 provider: Provider::Antigravity,

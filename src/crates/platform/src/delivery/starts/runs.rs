@@ -106,6 +106,7 @@ impl SessionStarts {
         let provider = request.provider;
         let listed = |id: &str| format!("{}:{id}", provider.as_str());
         let receipt = |session: Option<String>, state: &str, reason: Option<String>| StartReceipt {
+            channel: Some(agent_hud_agents::brand::Means::Run),
             code: None,
             words: None,
             provider,

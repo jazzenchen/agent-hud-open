@@ -144,6 +144,9 @@ pub struct OfferedLevel {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartReceipt {
+    /// How the first prompt actually went, independent of where the session opens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<agent_hud_agents::brand::Means>,
     pub provider: Provider,
     pub request_id: String,
     pub session_id: Option<String>,
@@ -170,6 +173,7 @@ impl StartReceipt {
     /// reason, in no state.
     pub fn blank(provider: Provider, request_id: String) -> Self {
         Self {
+            channel: None,
             provider,
             request_id,
             session_id: None,

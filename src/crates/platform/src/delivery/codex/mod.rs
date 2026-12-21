@@ -207,6 +207,16 @@ pub(super) enum Handed {
     Running,
 }
 
+impl Handed {
+    pub(super) fn channel(&self) -> agent_hud_agents::brand::Means {
+        use agent_hud_agents::brand::Means;
+        match self {
+            Self::Queued(_) => Means::Queue,
+            Self::Running => Means::Run,
+        }
+    }
+}
+
 /// The way a message takes to a thread.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Way {

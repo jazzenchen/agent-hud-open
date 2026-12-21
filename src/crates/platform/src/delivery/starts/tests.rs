@@ -118,6 +118,7 @@ fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     starts.update_offers(&fixture.sessions());
     let receipt = starts.start(fixture.request()).unwrap();
     assert_eq!(receipt.state, "started");
+    assert_eq!(receipt.channel, Some(agent_hud_agents::brand::Means::Run));
     assert_eq!(receipt.session_id.as_deref(), Some(SESSION));
     assert_eq!(receipt.job_id.as_deref(), Some(JOB));
     assert!(!receipt.handoff_pending);
@@ -1396,4 +1397,27 @@ fn claude_starts_never_take_the_desktop_apps_copy() {
         }])),
         Some(manual)
     );
+}
+
+#[test]
+fn start_receipts_keep_the_actual_channel_and_read_older_rows_without_one() {
+    use agent_hud_agents::brand::Means;
+    let mut receipt = StartReceipt::blank(Provider::Codex, REQUEST.into());
+    let old = serde_json::to_value(&receipt).unwrap();
+    assert!(old.get("channel").is_none());
+    assert_eq!(
+        serde_json::from_value::<StartReceipt>(old).unwrap().channel,
+        None
+    );
+    for (handed, expected) in [
+        (codex::Handed::Queued(None), Means::Queue),
+        (codex::Handed::Running, Means::Run),
+    ] {
+        receipt.channel = Some(handed.channel());
+        let row = serde_json::to_value(&receipt).unwrap();
+        assert_eq!(row["channel"], expected.id());
+        let saved = serde_json::from_value::<StartReceipt>(row).unwrap();
+        assert_eq!(saved.request_id, REQUEST);
+        assert_eq!(saved.channel, Some(expected));
+    }
 }
