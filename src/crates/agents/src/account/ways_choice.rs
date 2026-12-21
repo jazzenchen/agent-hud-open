@@ -137,9 +137,8 @@ pub(super) fn naming_the_choice(kind: crate::brand::Kind, unread: Unread) -> Unr
 }
 
 /// The reading of the ways chosen alone, `group`, tried in order: the first
-/// that reads is shown. Where none does, the reading fails with the first's
-/// reason, and the provider's other ways are asked once each to say what
-/// they read, none of it shown.
+/// that reads is shown. If all fail, keep the first failure. Never probe
+/// sources outside the choice, even for diagnostics.
 pub(super) fn read_chosen(
     facts: &'static Provider,
     host: &dyn Host,
@@ -158,6 +157,7 @@ pub(super) fn read_chosen(
     };
     let in_group = |way: &Way| group.iter().any(|one| one.id == way.id);
     let others = facts.ways.iter().copied().filter(|other| !in_group(other));
+    let not_asked = |way: &Way| told(way, "notAsked", None, None);
     let mut tried = Vec::new();
     let mut failed: Option<Reading> = None;
     for (index, way) in group.iter().copied().enumerate() {
@@ -166,7 +166,7 @@ pub(super) fn read_chosen(
         match result {
             Ok(mut reading) if reading.failure.is_none() => {
                 let rest = group[index + 1..].iter().copied().chain(others);
-                tried.extend(rest.map(|other| told(other, "notAsked", None, None)));
+                tried.extend(rest.map(not_asked));
                 reading.tried = tried;
                 return Ok(reading);
             }
@@ -187,13 +187,7 @@ pub(super) fn read_chosen(
         reading.failure = Some(Unread::Failed("Nothing reads this quota this way.".into()));
         reading
     });
-    // Asked only to say what else reads: none of it is shown.
-    for other in others {
-        if host.cancelled() {
-            break;
-        }
-        tried.push(state(other, &one(other, host, level)));
-    }
+    tried.extend(others.map(not_asked));
     reading.tried = tried;
     Ok(reading)
 }

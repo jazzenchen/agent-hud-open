@@ -29,6 +29,7 @@ use std::{
 /// language servers. A CLI report goes stale when the CLI stops reporting.
 pub static PROVIDER: Provider = Provider {
     reported: Some(REPORTED),
+    fallback_way: Some(&USAGE),
     ways: &[&STATUS_LINE, &LANGUAGE_SERVER, &USAGE],
     ..Provider::new("antigravity", read)
 };

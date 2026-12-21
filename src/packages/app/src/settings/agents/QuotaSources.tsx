@@ -2,9 +2,7 @@
  * Which way reads it, where the agent has several the person can choose
  * between, with what each came to last; which way read each account;
  * whether several accounts show apart or as one row; and the third-party
- * APIs the agent goes through. What the person chose is what is read: a
- * way that reads nothing says why, and another that would is offered, never
- * taken by itself. */
+ * APIs the agent goes through. Unselected sources are never probed. */
 import type {
   NativeMethod,
   QuotaReadingLevel,
@@ -16,7 +14,7 @@ import {
   snapshotLanguage,
   type Translate,
 } from "@agent-hud/ui/format";
-import { LinkButton, Menu, Segments, SmallButton } from "../SettingsControls";
+import { LinkButton, Menu, Segments } from "../SettingsControls";
 import {
   Card,
   Footnote,
@@ -59,8 +57,7 @@ function wayName(t: Translate, way: QuotaWay) {
 }
 
 /** The way an agent's quota is read by: a menu where it has several, else
- * nothing. Under it, why the chosen way reads nothing, and another way that
- * does, to switch to with one click. */
+ * nothing. A failed choice shows why it could not be read. */
 export function QuotaSource({
   t,
   snapshot,
@@ -102,10 +99,6 @@ export function QuotaSource({
       </Card>
     );
   const chosen = sources.ways.find((way) => way.id === sources.choice);
-  const other =
-    chosen && chosen.state !== "read"
-      ? sources.ways.find((way) => way.id !== chosen.id && way.state === "read")
-      : undefined;
   const levels: Record<QuotaReadingLevel, string> = {
     off: t("Off"),
     official: t("Own app only"),
@@ -144,17 +137,6 @@ export function QuotaSource({
       {/* The agent page shows the reason next to its refresh button. */}
       {!flat && chosen?.state === "unread" && chosen.reason && (
         <Notice tone="warning">{chosen.reason}</Notice>
-      )}
-      {other && (
-        <Notice
-          action={
-            <SmallButton disabled={pending} onClick={() => set(other.id)}>
-              {t("Use it")}
-            </SmallButton>
-          }
-        >
-          {t("Another source reads it: {{source}}.", { source: other.name })}
-        </Notice>
       )}
     </Card>
   );

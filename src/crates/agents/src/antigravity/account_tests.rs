@@ -400,14 +400,19 @@ fn a_tokenless_running_cli_is_read_when_no_native_quota_is_available() {
 }
 
 #[test]
-fn native_quota_summary_supplies_exact_windows_with_account_identity() {
+fn native_quota_summary_supplies_exact_windows_without_legacy_configs() {
+    let mut status = status_body();
+    status["userStatus"]
+        .as_object_mut()
+        .unwrap()
+        .remove("cascadeModelConfigData");
     let mut host = FakeHost::new("/u");
     host.natives.insert(
             ("antigravity".into(), "ReadAccounts".into()),
             Ok(json!({
                 "accounts":[{
                     "source":"service-1",
-                    "status":status_body(),
+                    "status":status,
                     "summary":{
                         "response":{
                             "groups":[

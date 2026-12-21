@@ -89,9 +89,7 @@ pub(super) fn run(
             Turn::Reminder | Turn::Look => {}
         }
         drop(changed);
-        let _turn = worker_collection
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _turn = worker_collection.lock();
         let mut backend = worker_backend
             .lock_last()
             .unwrap_or_else(PoisonError::into_inner);

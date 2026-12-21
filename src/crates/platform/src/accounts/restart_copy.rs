@@ -53,13 +53,10 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
         .into_iter()
         .flatten()
         .filter_map(|saved| {
-            let provider = readers
-                .iter()
-                .map(|facts| facts.id)
-                .find(|provider| saved["provider"] == *provider)?;
+            let facts = readers.iter().find(|facts| saved["provider"] == facts.id)?;
             let checked_at = saved["checkedAt"].as_str()?.to_owned();
-            let reading = AccountReading {
-                provider,
+            let mut reading = AccountReading {
+                provider: facts.id,
                 quotas: rows(&saved["quotas"]),
                 billing: rows(&saved["billing"]),
                 account: Some(saved["account"].clone()).filter(Value::is_object),
@@ -71,6 +68,7 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
                 unreviewed_hooks: vec![],
                 tried: rows(&saved["tried"]),
             };
+            super::settle::discard_shadowed_fallback(facts, &mut reading);
             Some((reading, checked_at))
         })
         .collect();

@@ -187,6 +187,9 @@ pub struct Provider {
     /// Rows a connected client reports by itself rather than by being read,
     /// which go stale when the client stops reporting.
     pub reported: Option<Reported>,
+    /// An anonymous fallback whose cached rows stand only in the absence
+    /// of quota windows from the provider's other ways.
+    pub fallback_way: Option<&'static ways::Way>,
     /// The vendor's public status page.
     pub status: Option<&'static StatusPage>,
     /// Where the user may sign in on the vendor's site, inside Agent HUD's own
@@ -204,6 +207,7 @@ impl Provider {
             work_sources: &[],
             keeps_unreported_windows: false,
             reported: None,
+            fallback_way: None,
             status: None,
             web: None,
             ways: &[],

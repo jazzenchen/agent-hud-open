@@ -20,6 +20,7 @@ const MOST_RETRY_AFTER: Duration = Duration::from_secs(3600);
 pub(super) fn settle(
     entries: &mut BTreeMap<&'static str, Entry>,
     facts: &'static Provider,
+    source: Option<&str>,
     result: Result<AccountReading, Unread>,
     (attempted, attempted_ms): (Instant, i64),
     spread: u64,
@@ -72,10 +73,30 @@ pub(super) fn settle(
             });
             if let Some(record) = record {
                 take_record(entry, record);
+                discard_shadowed_fallback(facts, &mut entry.reading);
             }
-            failed_reading(entry, unread, attempted, attempted_ms);
+            failed_reading(entry, source, unread, attempted, attempted_ms);
             entry.spread = spread;
         }
+    }
+}
+
+/// A failed read can bring an anonymous fallback alongside previously
+/// identified windows. It is an alternative reading, never another account.
+/// Older restart copies can already contain both.
+pub(super) fn discard_shadowed_fallback(facts: &Provider, reading: &mut AccountReading) {
+    let Some(way) = facts.fallback_way else {
+        return;
+    };
+    let fallback = |row: &Value| row["readFrom"]["id"] == way.id;
+    if reading.quotas.iter().all(fallback) {
+        return;
+    }
+    reading.quotas.retain(|row| !fallback(row));
+    reading.additional_accounts.retain(|row| !fallback(row));
+    if reading.account.as_ref().is_some_and(fallback) {
+        reading.account = (!reading.additional_accounts.is_empty())
+            .then(|| reading.additional_accounts.remove(0));
     }
 }
 
@@ -122,13 +143,14 @@ fn take_record(entry: &mut Entry, record: AccountReading) {
     }
 }
 
-/// Records a failed reading. A reading that only missed an answer, while the
+/// Records a failed reading. A smart reading that only missed an answer, while the
 /// last good one is under `GRACE_MS` old, changes nothing on screen; any
 /// other failure is shown at once with its reason, and the last reading
 /// stays, marked stale. Either way the next try backs off, and waits as long
 /// as the service asked.
 pub(super) fn failed_reading(
     entry: &mut Entry,
+    source: Option<&str>,
     unread: Unread,
     attempted: Instant,
     attempted_ms: i64,
@@ -141,8 +163,12 @@ pub(super) fn failed_reading(
     let has_reading = !entry.reading.quotas.is_empty()
         || !entry.reading.billing.is_empty()
         || entry.reading.account.is_some();
-    let unnoticed =
-        !entry.failed && has_reading && recent && matches!(unread, Unread::Transient { .. });
+    // A pinned source reports even a transient failure immediately.
+    let unnoticed = source.is_none()
+        && !entry.failed
+        && has_reading
+        && recent
+        && matches!(unread, Unread::Transient { .. });
     entry.attempted = attempted;
     entry.attempted_ms = attempted_ms;
     entry.restored = false;

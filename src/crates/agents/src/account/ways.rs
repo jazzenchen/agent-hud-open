@@ -7,10 +7,7 @@
 //! line alone, which reads through that engine's ways only (`Way::engines`).
 //! A way's own id, which earlier builds saved, still names that way alone.
 //!
-//! A chosen way is the only one whose reading is shown. When it reads
-//! nothing the reading fails with its reason; the other ways are then asked
-//! once each, and what they read is told beside the failure
-//! (`Reading::tried`), never shown in its place.
+//! Unselected ways remain `notAsked` even when every selected way fails.
 //!
 //! Every account and window says which way read it (`readFrom`). An account
 //! two ways read is one account: it keeps the way whose reading is shown and
@@ -218,9 +215,18 @@ fn one(way: &Way, host: &dyn Host, level: QuotaReading) -> Result<Reading, Unrea
 /// A provider's reading as the person chose it: its own order, or the one
 /// way chosen.
 pub fn read(facts: &'static Provider, host: &dyn Host) -> Result<Reading, Unread> {
+    read_from(facts, host, host.quota_source(facts.id).as_deref())
+}
+
+/// Use the same choice throughout an attempt, including when the worker
+/// checks whether the choice changed while the read was in flight.
+pub fn read_from(
+    facts: &'static Provider,
+    host: &dyn Host,
+    source: Option<&str>,
+) -> Result<Reading, Unread> {
     let level = host.quota_reading(facts.id);
-    let saved = host.quota_source(facts.id);
-    let (group, kind): (Vec<&'static Way>, _) = match chosen_of(saved.as_deref(), facts) {
+    let (group, kind): (Vec<&'static Way>, _) = match chosen_of(source, facts) {
         Chosen::Smart => {
             let mut reading = (facts.read)(host)?;
             tell_own_order(facts, level, &mut reading);

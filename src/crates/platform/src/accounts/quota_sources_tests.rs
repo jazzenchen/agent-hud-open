@@ -162,34 +162,39 @@ fn what_each_way_came_to_outlives_a_restart_and_a_failure() {
     let mut entries = BTreeMap::new();
     entries.insert(
         "claude",
-        entry(two_accounts(), Some("2026-12-05T00:00:00Z"), false),
+        entry(
+            two_accounts(),
+            Some(&chrono::Utc::now().to_rfc3339()),
+            false,
+        ),
     );
     let copy = restart_copy::copy(&entries, &HashMap::new());
     assert_eq!(copy["providers"][0]["tried"][0]["id"], "cli");
 
     let mut failed = AccountReading::empty("claude");
     failed.tried = vec![
-        json!({"id": "desktop", "state": "unread", "reason": "No sign-in"}),
-        json!({"id": "cli", "state": "read", "accounts": ["one@example.com"], "windows": 2}),
+        json!({"id": "cli", "state": "unread", "reason": "No answer"}),
+        json!({"id": "desktop", "state": "notAsked"}),
     ];
-    failed.failure = Some(Unread::Failed("No sign-in".into()));
+    failed.failure = Some(Unread::transient("No answer"));
     settle(
         &mut entries,
         facts("claude"),
+        Some("cli"),
         Ok(failed),
         (Instant::now(), chrono::Utc::now().timestamp_millis()),
         0,
     );
     let entry = &entries["claude"];
     assert!(entry.failed);
-    assert_eq!(entry.notice.as_deref(), Some("No sign-in"));
+    assert_eq!(entry.notice.as_deref(), Some("No answer"));
     assert_eq!(
         entry.reading.quotas.len(),
         4,
         "the last windows stay, stale"
     );
-    assert_eq!(entry.reading.tried[0]["id"], "desktop");
-    assert_eq!(entry.reading.tried[1]["state"], "read");
+    assert_eq!(entry.reading.tried[0]["id"], "cli");
+    assert_eq!(entry.reading.tried[1]["state"], "notAsked");
 }
 
 #[test]
@@ -217,6 +222,7 @@ fn a_failed_smart_refresh_updates_diagnostics_but_keeps_the_previous_windows() {
         settle(
             &mut state.entries,
             provider,
+            None,
             Ok(missed),
             (Instant::now(), now.timestamp_millis()),
             0,

@@ -2,7 +2,6 @@
 use agent_hud_runtime::Runtime;
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
-use std::sync::PoisonError;
 
 mod relay;
 
@@ -28,7 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Some(method) => {
                         // A collection pass waits for an account reading in progress.
                         let _turn = matches!(method, "snapshot" | "refresh" | "request_snapshot")
-                            .then(|| collection.lock().unwrap_or_else(PoisonError::into_inner));
+                            .then(|| collection.lock());
                         match runtime
                             .request(method, request.get("params").cloned().unwrap_or(json!({})))
                         {

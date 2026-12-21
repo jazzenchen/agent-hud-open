@@ -90,9 +90,6 @@ pub(super) fn parse(scope: &str, body: &Value, summary: &Value) -> Result<Readin
             .as_str()
             .or_else(|| user["planStatus"]["planInfo"]["planName"].as_str()),
     };
-    let configs = user["cascadeModelConfigData"]["clientModelConfigs"]
-        .as_array()
-        .ok_or_else(|| tr!("Antigravity local service returned an unsupported quota format."))?;
     let email = user["email"]
         .as_str()
         .map(str::trim)
@@ -118,6 +115,12 @@ pub(super) fn parse(scope: &str, body: &Value, summary: &Value) -> Result<Readin
     {
         quotas
     } else {
+        // Only the legacy per-model fallback needs GetUserStatus model configs.
+        let configs = user["cascadeModelConfigData"]["clientModelConfigs"]
+            .as_array()
+            .ok_or_else(|| {
+                tr!("Antigravity local service returned an unsupported quota format.")
+            })?;
         let mut pools = BTreeMap::<String, Value>::new();
         for config in configs {
             let Some(fraction) = config["quotaInfo"]["remainingFraction"]

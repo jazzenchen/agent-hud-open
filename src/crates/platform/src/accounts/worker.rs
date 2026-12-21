@@ -5,7 +5,7 @@ use super::{
     PageReading, Providers, Shared,
 };
 use agent_hud_agents as agents;
-use agents::account::{Occasion, Provider};
+use agents::account::{Host, Occasion, Provider};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -123,7 +123,7 @@ pub(super) fn run(
             Job::Page(page) => {
                 let attempted = Instant::now();
                 let summary = {
-                    let _turn = gate.lock().unwrap_or_else(PoisonError::into_inner);
+                    let _turn = gate.lock();
                     if context.cancelled.load(Ordering::Acquire) {
                         return;
                     }
@@ -163,14 +163,16 @@ pub(super) fn run(
         let attempted = Instant::now();
         let attempted_ms = chrono::Utc::now().timestamp_millis();
         // The gate, not the shared state or the Runtime, is held across the I/O.
+        let source;
         let result = {
-            let _turn = gate.lock().unwrap_or_else(PoisonError::into_inner);
+            let _turn = gate.lock();
             if context.cancelled.load(Ordering::Acquire) {
                 return;
             }
             let mut reading_context = context.clone();
             reading_context.account_homes = selected.2.clone();
-            let level = agents::account::Host::quota_reading(&reading_context, selected.0);
+            source = reading_context.quota_source(selected.0);
+            let level = reading_context.quota_reading(selected.0);
             if level == agents::account::QuotaReading::Off {
                 // The reader is not run; a lower level than full is the
                 // reader's own to keep to.
@@ -184,7 +186,7 @@ pub(super) fn run(
                     Occasion::Schedule
                 };
                 // In the provider's own order, or by the one way chosen.
-                agents::account::ways::read(selected.1, &reading_context)
+                agents::account::ways::read_from(selected.1, &reading_context, source.as_deref())
             }
         };
         let (waker, copy) = {
@@ -197,9 +199,9 @@ pub(super) fn run(
             if state.account_homes.get(selected.0) != selected.2.get(selected.0) {
                 continue;
             }
-            // Nor one made on a route that has been changed since; the change
-            // has another made (`update_routes`).
-            if on != route() {
+            // Changing the route or quota source schedules a new reading.
+            // Discard the old result so it cannot repopulate the cleared entry.
+            if on != route() || source != context.quota_source(selected.0) {
                 continue;
             }
             // The next reading's spread, within the pace of the way it read.
@@ -212,7 +214,7 @@ pub(super) fn run(
                     r.failure.is_none()
                         || !agents::account::names_none(r)
                         || !r.billing.is_empty()
-                        || agents::account::Host::quota_source(&context, r.provider).is_some()
+                        || source.is_some()
                 })
                 .or(state.entries.get(selected.1.id).map(|entry| &entry.reading))
                 .unwrap_or(&empty);
@@ -221,6 +223,7 @@ pub(super) fn run(
             settle(
                 &mut state.entries,
                 selected.1,
+                source.as_deref(),
                 result,
                 (attempted, attempted_ms),
                 spread,

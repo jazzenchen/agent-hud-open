@@ -127,7 +127,7 @@ fn a_pool_of_its_own_stays_another_account() {
 }
 
 #[test]
-fn a_chosen_way_is_read_alone_and_its_failure_tells_what_else_reads() {
+fn a_chosen_way_is_read_alone_even_on_failure() {
     let mut host = FakeHost::new("/u");
     // Its own order: the provider's reading, each way told.
     let own = read(&FIXTURE, &host).unwrap();
@@ -150,13 +150,12 @@ fn a_chosen_way_is_read_alone_and_its_failure_tells_what_else_reads() {
     assert!(second.account.is_none() && second.quotas.is_empty());
     assert_eq!(second.tried[0]["id"], "second");
     assert_eq!(second.tried[0]["failure"], "signedOut");
-    assert_eq!(second.tried[1]["state"], "read");
-    assert_eq!(second.tried[1]["accounts"], json!(["a@example.com"]));
+    assert_eq!(second.tried[1]["state"], "notAsked");
+    assert_eq!(second.tried[1]["accounts"], json!([]));
 }
 
 /// A chosen way that failed and brings what the agent last recorded is
-/// unread all the same: its record is shown as old, the failure stays, and
-/// the other ways are asked for what they read.
+/// still unread. Keep the record and the failure without probing other ways.
 #[test]
 fn a_chosen_ways_old_record_is_no_reading() {
     static RECORD: Way = Way {
@@ -187,7 +186,7 @@ fn a_chosen_ways_old_record_is_no_reading() {
     );
     assert_eq!(reading.tried[0]["state"], "unread");
     assert_eq!(reading.tried[0]["failure"], "transient");
-    assert_eq!(reading.tried[1]["state"], "read");
+    assert_eq!(reading.tried[1]["state"], "notAsked");
 }
 
 #[test]
@@ -260,17 +259,41 @@ fn an_engine_chosen_alone_reads_through_its_ways_and_never_falls_back() {
         failure.reason(),
         "Only the desktop app is chosen for this quota in Settings, and it read nothing: Sign in again"
     );
-    // The command line was asked only to say what it reads.
     let first = reading
         .tried
         .iter()
         .find(|row| row["id"] == "first")
         .unwrap();
-    assert_eq!(first["state"], "read");
+    assert_eq!(first["state"], "notAsked");
     // "smart", "auto" and a choice not offered are the provider's own order.
     for saved in ["smart", "auto", "ide"] {
         assert!(matches!(chosen_of(Some(saved), &FIXTURE), Chosen::Smart));
     }
+}
+
+#[test]
+fn a_chosen_engine_can_try_its_next_way_but_never_a_different_engine() {
+    static MULTIPLE: Provider = Provider {
+        ways: &[&FIRST, &SECOND, &APART],
+        ..Provider::new("fixture", |_| panic!("smart reader must not run"))
+    };
+    let host = FakeHost::new("/u");
+    let reading = read_from(&MULTIPLE, &host, Some("desktop")).unwrap();
+    assert!(reading.failure.is_none());
+    assert_eq!(reading.account.unwrap()["readFrom"]["id"], "apart");
+    let attempts: Vec<_> = reading
+        .tried
+        .iter()
+        .map(|row| (row["id"].as_str().unwrap(), row["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        attempts,
+        [
+            ("second", "unread"),
+            ("apart", "read"),
+            ("first", "notAsked")
+        ]
+    );
 }
 
 /// A way an earlier build saved becomes the engine it reads for; one that

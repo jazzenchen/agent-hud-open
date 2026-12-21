@@ -87,7 +87,9 @@ type Providers = &'static [&'static Provider];
 /// Held for every account reading and every local collection pass, so the two
 /// never read at the same time. A host takes it before any lock that UI
 /// requests also wait on.
-pub type CollectionGate = Arc<Mutex<()>>;
+/// Give a queued account read the next turn even when indexing takes longer
+/// than the pass interval and the collector immediately asks again.
+pub type CollectionGate = Arc<parking_lot::FairMutex<()>>;
 
 struct Entry {
     reading: AccountReading,

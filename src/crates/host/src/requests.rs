@@ -186,7 +186,7 @@ pub(crate) async fn native_request(
             return result;
         }
         let _turn = matches!(method.as_str(), "snapshot" | "refresh" | "request_snapshot")
-            .then(|| collection.lock().unwrap_or_else(PoisonError::into_inner));
+            .then(|| collection.lock());
         let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
         // Success and failure notifications share this serial application owner.
         let edited=if method=="set_setting"{params["key"].as_str().map(str::to_owned)}else{None};

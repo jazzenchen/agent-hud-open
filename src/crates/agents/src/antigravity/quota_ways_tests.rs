@@ -68,8 +68,8 @@ fn a_way_whose_route_is_off_says_so() {
         .reason()
         .contains("language server turned on"));
     assert!(reading.quotas.is_empty());
-    assert_eq!(way(&reading, "statusLine")["state"], "read");
-    assert_eq!(way(&reading, "usage")["state"], "unread");
+    assert_eq!(way(&reading, "statusLine")["state"], "notAsked");
+    assert_eq!(way(&reading, "usage")["state"], "notAsked");
     assert!(host.started.borrow().is_empty(), "agy is never started");
 }
 

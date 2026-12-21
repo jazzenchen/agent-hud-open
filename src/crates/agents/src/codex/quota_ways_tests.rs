@@ -62,7 +62,7 @@ fn a_chosen_way_is_the_only_one_read() {
 }
 
 #[test]
-fn a_chosen_way_that_reads_nothing_fails_and_tells_what_else_reads() {
+fn a_failed_pi_read_does_not_start_codex_or_read_sessions() {
     let mut host = installed(limits(), json!({"email": "a@example.com"}));
     host.quota_sources.insert("codex".into(), "pi".into());
     let reading = ways_read(&host);
@@ -77,10 +77,9 @@ fn a_chosen_way_that_reads_nothing_fails_and_tells_what_else_reads() {
     assert_eq!(pi["failure"], "failed");
     assert_eq!(pi["reason"], "Pi is not signed in to ChatGPT.");
     let cli = tried(&reading, "cli");
-    assert_eq!(cli["state"], "read");
-    assert_eq!(cli["accounts"], json!(["a@example.com"]));
-    assert_eq!(cli["windows"], 2);
-    assert_eq!(tried(&reading, "sessions")["state"], "unread");
+    assert_eq!(cli["state"], "notAsked");
+    assert!(host.started.borrow().is_empty());
+    assert_eq!(tried(&reading, "sessions")["state"], "notAsked");
 }
 
 #[test]

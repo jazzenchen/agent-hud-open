@@ -155,7 +155,7 @@ mod tests {
             dir.join("home"),
             dir.join("data"),
             HashSet::new(),
-            Arc::new(Mutex::new(())),
+            CollectionGate::default(),
             &[],
         )
         .unwrap()

@@ -14,7 +14,7 @@ fn reading(provider: &'static str) -> Result<AccountReading, Unread> {
     MOST.fetch_max(active, Ordering::SeqCst);
     let gate = GATE.lock().unwrap().clone().unwrap();
     assert!(
-        gate.try_lock().is_err(),
+        gate.try_lock().is_none(),
         "a reading holds the collection gate"
     );
     std::thread::sleep(Duration::from_millis(30));
@@ -520,7 +520,7 @@ fn restored_accounts_keep_their_home_scope_and_removed_homes_do_not_return() {
         for (configured, retained) in [(json!(["~/work"]), true), (json!([]), false)] {
             restart_copy::save(directory.path(), &restart_copy::copy(&entries, &homes));
             let gate = CollectionGate::default();
-            let pass = gate.lock().unwrap();
+            let pass = gate.lock();
             let service = AccountService::with_readers(
                 directory.path().into(),
                 directory.path().into(),
@@ -579,7 +579,7 @@ fn readings_run_one_at_a_time_and_never_beside_a_local_pass() {
     let enabled = ["first", "second", "third"].map(String::from).into();
     let directory = tempfile::tempdir().unwrap();
     // A local pass is in progress: no reading may start until it ends.
-    let pass = gate.lock().unwrap();
+    let pass = gate.lock();
     let service = AccountService::with_readers(
         directory.path().into(),
         directory.path().into(),
@@ -778,19 +778,19 @@ fn a_missed_answer_keeps_a_fresh_reading_as_it_was_and_backs_off() {
     let mut entry = entry(reading, Some(&checked), false);
     let now = Instant::now();
     let now_ms = chrono::Utc::now().timestamp_millis();
-    failed_reading(&mut entry, Unread::transient("offline"), now, now_ms);
+    failed_reading(&mut entry, None, Unread::transient("offline"), now, now_ms);
     assert!(!entry.failed, "within the grace nothing changes on screen");
     assert_eq!(entry.notice, None);
     assert_eq!(entry.failures, 1);
     let state = control();
     let first = due_after(facts("claude"), &entry, &state);
     assert!(first > Duration::from_secs(55) && first <= Duration::from_secs(60));
-    failed_reading(&mut entry, Unread::transient("offline"), now, now_ms);
-    failed_reading(&mut entry, Unread::transient("offline"), now, now_ms);
+    failed_reading(&mut entry, None, Unread::transient("offline"), now, now_ms);
+    failed_reading(&mut entry, None, Unread::transient("offline"), now, now_ms);
     let third = due_after(facts("claude"), &entry, &state);
     assert!(third > Duration::from_secs(235) && third <= Duration::from_secs(240));
     for _ in 0..10 {
-        failed_reading(&mut entry, Unread::transient("offline"), now, now_ms);
+        failed_reading(&mut entry, None, Unread::transient("offline"), now, now_ms);
     }
     assert!(due_after(facts("claude"), &entry, &state) <= MOST_BACKOFF);
     // A refresh the user asks for tries again at once, past the spacing.
@@ -807,6 +807,7 @@ fn a_failure_that_passes_by_itself_waits_no_longer_than_five_minutes() {
     for _ in 0..13 {
         failed_reading(
             &mut passing,
+            None,
             Unread::transient("no service yet"),
             now,
             now_ms,
@@ -827,6 +828,7 @@ fn a_failure_that_passes_by_itself_waits_no_longer_than_five_minutes() {
     for _ in 0..13 {
         failed_reading(
             &mut refused,
+            None,
             Unread::Failed("the service refused the token".into()),
             now,
             now_ms,
@@ -844,7 +846,7 @@ fn an_old_reading_or_a_sign_out_shows_the_failure_at_once() {
     let now_ms = chrono::Utc::now().timestamp_millis();
     let old = (chrono::Utc::now() - chrono::Duration::minutes(11)).to_rfc3339();
     let mut stale = entry(AccountReading::empty("claude"), Some(&old), false);
-    failed_reading(&mut stale, Unread::transient("offline"), now, now_ms);
+    failed_reading(&mut stale, None, Unread::transient("offline"), now, now_ms);
     assert!(stale.failed);
     assert_eq!(stale.failure.as_ref().map(Unread::kind), Some("transient"));
     assert_eq!(stale.notice.as_deref(), Some("offline"));
@@ -853,6 +855,7 @@ fn an_old_reading_or_a_sign_out_shows_the_failure_at_once() {
     let mut signed_out = entry(AccountReading::empty("claude"), Some(&fresh), false);
     failed_reading(
         &mut signed_out,
+        None,
         Unread::SignedOut("sign in again".into()),
         now,
         now_ms,
@@ -863,6 +866,68 @@ fn an_old_reading_or_a_sign_out_shows_the_failure_at_once() {
         Some("signedOut")
     );
     assert_eq!(signed_out.failing_since, Some(now_ms));
+}
+
+#[test]
+fn antigravity_usage_is_a_fallback_even_after_failure_and_restart() {
+    let provider = facts("antigravity");
+    let attempted = (Instant::now(), chrono::Utc::now().timestamp_millis());
+    let mut entries = BTreeMap::new();
+    let mut native = AccountReading::empty(provider.id);
+    native.account = Some(json!({"id":"one","readFrom":{"id":"languageServer"}}));
+    native
+        .additional_accounts
+        .push(json!({"id":"two","readFrom":{"id":"languageServer"}}));
+    for id in ["one", "two"] {
+        native
+            .quotas
+            .push(json!({"id":format!("{id}:weekly"),"accountId":id,
+            "readFrom":{"id":"languageServer"},"usedPercent":11}));
+    }
+    let fallback = || {
+        let mut cli = AccountReading::empty(provider.id);
+        cli.account = Some(json!({"id":"cli","identity":"local-home","readFrom":{"id":"usage"}}));
+        cli.quotas.push(
+            json!({"id":"cli:weekly","accountId":"cli","readFrom":{"id":"usage"},"usedPercent":11}),
+        );
+        cli.failure = Some(Unread::Failed("offline".into()));
+        cli.tried.push(json!({"id":"usage","state":"unread"}));
+        cli
+    };
+    let cli = fallback();
+    settle(&mut entries, provider, None, Ok(native), attempted, 0);
+    settle(&mut entries, provider, None, Ok(fallback()), attempted, 0);
+    let kept = &entries[provider.id].reading;
+    assert_eq!(kept.quotas.len(), 2);
+    assert_eq!(kept.additional_accounts.len(), 1);
+    assert_eq!(kept.tried, cli.tried);
+
+    // The restart copy written by older versions already contains both.
+    let mut copy = restart_copy::copy(&entries, &HashMap::new());
+    let saved = &mut copy["providers"][0];
+    saved["additionalAccounts"]
+        .as_array_mut()
+        .unwrap()
+        .push(cli.account.clone().unwrap());
+    saved["quotas"]
+        .as_array_mut()
+        .unwrap()
+        .push(cli.quotas[0].clone());
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("last-account-readings.json"),
+        copy.to_string(),
+    )
+    .unwrap();
+    static READERS: Providers = &[&agents::antigravity::account::PROVIDER];
+    let restored = restart_copy::load(dir.path(), READERS);
+    let kept = &restored.readings[0].0;
+    assert_eq!(kept.quotas.len(), 2);
+    assert_eq!(kept.additional_accounts.len(), 1);
+
+    entries.clear();
+    settle(&mut entries, provider, None, Ok(cli), attempted, 0);
+    assert_eq!(entries[provider.id].reading.quotas.len(), 1);
 }
 
 #[test]
@@ -889,6 +954,7 @@ fn a_failed_reading_brings_the_agents_own_record_where_it_is_newer() {
     settle(
         &mut entries,
         facts,
+        None,
         record(120, 30, signed_out()),
         attempted,
         0,
@@ -912,6 +978,7 @@ fn a_failed_reading_brings_the_agents_own_record_where_it_is_newer() {
     settle(
         &mut entries,
         facts,
+        None,
         record(3, 35, signed_out()),
         attempted,
         0,
@@ -935,6 +1002,7 @@ fn a_failed_reading_brings_the_agents_own_record_where_it_is_newer() {
     settle(
         &mut entries,
         facts,
+        None,
         record(1, 45, Unread::transient("busy")),
         attempted,
         0,
@@ -953,6 +1021,7 @@ fn a_service_that_asks_to_wait_is_not_asked_sooner() {
     let mut limited = entry(AccountReading::empty("codex"), Some(&fresh), false);
     failed_reading(
         &mut limited,
+        None,
         Unread::Transient {
             reason: "busy".into(),
             retry_after: Some(Duration::from_secs(1800)),

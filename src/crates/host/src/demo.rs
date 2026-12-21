@@ -76,7 +76,7 @@ pub(crate) fn play(app: tauri::AppHandle, service: &Service) {
             let Some(next) = next else { return };
             std::thread::sleep(Duration::from_millis((next - now()).max(0) as u64));
             let panels = {
-                let _turn = collection.lock().unwrap_or_else(PoisonError::into_inner);
+                let _turn = collection.lock();
                 let Some(backend) = backend.upgrade() else {
                     return;
                 };

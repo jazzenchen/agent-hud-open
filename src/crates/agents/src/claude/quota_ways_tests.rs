@@ -72,11 +72,8 @@ fn the_desktop_sign_in_alone_starts_no_engine() {
     assert_eq!(tried(&reading, "cli")["state"], "notAsked");
 }
 
-/// Claude Code alone never falls back to the desktop app's sign-in: a
-/// signed-out Claude Code is the failure, and the desktop app's account is
-/// told as what else reads.
 #[test]
-fn claude_code_alone_stays_signed_out_and_tells_the_desktop_reads() {
+fn claude_code_signed_out_does_not_query_the_desktop_account() {
     let mut host = desktop_signed_in(signed_out(), "user-9");
     host.quota_sources.insert("claude".into(), "cli".into());
     let reading = ways_read(&host);
@@ -89,8 +86,8 @@ fn claude_code_alone_stays_signed_out_and_tells_the_desktop_reads() {
     assert_eq!(tried(&reading, "cli")["state"], "unread");
     assert_eq!(tried(&reading, "cli")["failure"], "signedOut");
     let desktop = tried(&reading, "desktop");
-    assert_eq!(desktop["state"], "read");
-    assert_eq!(desktop["accounts"], json!(["desk@example.com"]));
+    assert_eq!(desktop["state"], "notAsked");
+    assert!(host.asked.borrow().is_empty());
 }
 
 #[test]
@@ -103,7 +100,8 @@ fn the_desktop_sign_in_alone_says_when_there_is_none() {
         "Only the desktop app is chosen for this quota in Settings, and it read nothing: \
          The Claude desktop app has no sign-in to read on this computer."
     );
-    assert_eq!(tried(&reading, "cli")["state"], "read");
+    assert_eq!(tried(&reading, "cli")["state"], "notAsked");
+    assert!(host.started.borrow().is_empty());
     // The level that keeps to Claude Code's own client leaves it out.
     let mut host = at(
         desktop_signed_in(installed(limits()), "user-9"),
