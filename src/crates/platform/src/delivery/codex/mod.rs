@@ -36,9 +36,6 @@ pub use route::QueueRoute;
 
 /// Agent HUD sends to Codex on every system.
 pub(crate) const SUPPORTED: bool = true;
-/// A new thread's first message runs in the model of whichever Codex takes
-/// it from the queue: none can be named for it.
-pub(crate) const MODEL_AT_START: bool = false;
 /// What a send may ask for: a message, a new thread, and the queue itself.
 pub(crate) const OPERATIONS: &[Operation] =
     &[Operation::Automatic, Operation::Start, Operation::Enqueue];
@@ -305,16 +302,12 @@ pub(super) fn deliver_own(
         Duration::from_secs(20),
     )?;
     let mut params = serde_json::json!({"threadId":thread});
-    if let Some(model) = &request.model {
-        params["model"] = model.clone().into();
-    }
-    if let Some(effort) = &request.reasoning_effort {
-        params["config"] = serde_json::json!({"model_reasoning_effort":effort});
-    }
-    if let Some((approval, sandbox)) = model_list::preset(request.permission.as_deref()) {
-        params["approvalPolicy"] = approval.into();
-        params["sandbox"] = sandbox.into();
-    }
+    model_list::thread_options(
+        &mut params,
+        request.model.as_deref(),
+        request.reasoning_effort.as_deref(),
+        request.permission.as_deref(),
+    );
     let resumed = server.request("thread/resume", params)?;
     if resumed["thread"]["id"] != thread {
         return Err(Failure::Rejected("staleThread".into()));

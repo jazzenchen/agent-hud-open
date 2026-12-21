@@ -78,12 +78,15 @@ impl SessionStarts {
             Vec::new()
         }
     }
+    pub(super) fn default_desktop(&self, provider: Provider) -> bool {
+        self.desktop(provider)
+            && !(provider == Provider::Codex
+                && codex_pinned() == Some(agent_hud_agents::brand::Kind::Cli))
+    }
     /// Whether a start runs in the client's desktop app: the one it names,
     /// where the client has it, else the client's usual way.
     pub(super) fn runs_in_desktop(&self, request: &StartRequest) -> Result<bool> {
-        let usual = self.desktop(request.provider)
-            && !(request.provider == Provider::Codex
-                && codex_pinned() == Some(agent_hud_agents::brand::Kind::Cli));
+        let usual = self.default_desktop(request.provider);
         match request.app {
             None => Ok(usual),
             Some(app) if (app == StartApp::Desktop) == usual => Ok(usual),
@@ -105,7 +108,7 @@ impl SessionStarts {
     /// model (`model_at_start`, for one way).
     pub fn model_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
         match provider {
-            Provider::Codex => codex::MODEL_AT_START,
+            Provider::Codex => !desktop,
             Provider::Claude => !desktop,
             Provider::Antigravity => true,
             Provider::DeepSeek => !crate::delivery::deepseek::no_session_selector(),

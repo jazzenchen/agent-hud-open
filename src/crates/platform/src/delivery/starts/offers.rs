@@ -135,7 +135,7 @@ impl SessionStarts {
             // Each client also offers a task with no project, in a folder of
             // its own under the task folder. Claude Code starts only in a
             // folder it trusts, so that start trusts the task folder first.
-            let app = if self.desktop(provider)
+            let app = if self.default_desktop(provider)
                 && (provider != Provider::Antigravity || !self.agy_starts())
             {
                 StartApp::Desktop

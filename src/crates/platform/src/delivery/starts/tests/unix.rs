@@ -88,6 +88,7 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
         starts.update_offers(&[]);
         let request = StartRequest {
             provider: Provider::Codex,
+            model: (!app).then(|| "model".to_string()),
             folder: String::new(),
             ..fixture.request()
         };
@@ -101,6 +102,9 @@ fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
         let started = requests(&log, "thread/start");
         assert_eq!(started[0]["params"]["approvalPolicy"], "on-request");
         assert_eq!(started[0]["params"]["sandbox"], "workspace-write");
+        if !app {
+            assert_eq!(started[0]["params"]["model"], "model");
+        }
         let launches = fixture.fake.launches();
         let queued = requests(&log, "thread/queue/add");
         if app {

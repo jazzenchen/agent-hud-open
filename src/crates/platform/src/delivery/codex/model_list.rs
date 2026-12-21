@@ -21,22 +21,36 @@ pub(crate) fn thread_start(
         params["projectId"] = json!(project.id());
         params["runtimeWorkspaceRoots"] = json!(project.roots().collect::<Vec<_>>());
     }
-    if let Some(model) = &request.model {
+    thread_options(
+        &mut params,
+        request.model.as_deref(),
+        request.reasoning_effort.as_deref(),
+        request.permission.as_deref(),
+    );
+    params
+}
+
+pub(super) fn thread_options(
+    params: &mut Value,
+    model: Option<&str>,
+    effort: Option<&str>,
+    permission: Option<&str>,
+) {
+    if let Some(model) = model {
         params["model"] = json!(model);
     }
-    // Codex's own presets (`/permissions`): read-only, or edits in the
-    // folder, each asking before anything more; or full access, which asks
-    // for nothing (`SessionStarts::permission_levels`).
-    if let Some((approval, sandbox)) = preset(request.permission.as_deref()) {
+    if let Some(effort) = effort {
+        params["config"] = json!({"model_reasoning_effort":effort});
+    }
+    if let Some((approval, sandbox)) = preset(permission) {
         params["approvalPolicy"] = json!(approval);
         params["sandbox"] = json!(sandbox);
     }
-    params
 }
 
 /// The approval policy and sandbox of one of Codex's presets, by the id
 /// `SessionStarts::permission_levels` gives it.
-pub(super) fn preset(level: Option<&str>) -> Option<(&'static str, &'static str)> {
+fn preset(level: Option<&str>) -> Option<(&'static str, &'static str)> {
     match level? {
         "read-only" => Some(("on-request", "read-only")),
         "auto" => Some(("on-request", "workspace-write")),

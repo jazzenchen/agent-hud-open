@@ -303,17 +303,17 @@ impl SessionStarts {
 
 impl SessionStarts {
     /// Whether a new session of `provider` can start in a named model here.
-    /// Codex runs a new thread's first message in the model of whichever
+    /// Only desktop starts run in the model of whichever
     /// Codex takes it from the queue, so none is named. Claude
     /// Code's background job runs the first turn in it, but the desktop app
     /// then takes the session in (`handoff`) and runs every later turn in
     /// the model chosen in the app.
     pub fn model_at_start(&self, provider: Provider) -> bool {
-        self.model_at_start_in(provider, self.desktop(provider))
+        self.model_at_start_in(provider, self.default_desktop(provider))
     }
     /// Whether this start route lets a caller choose independent effort.
     pub fn effort_at_start(&self, provider: Provider) -> bool {
-        self.effort_at_start_in(provider, self.desktop(provider))
+        self.effort_at_start_in(provider, self.default_desktop(provider))
     }
     /// The models `provider` offers now, asked of the client itself: Codex's
     /// app-server, Antigravity's language server or, while that is closed,
