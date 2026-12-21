@@ -148,6 +148,44 @@ const reply = (text, extra = {}) => ({
   content: [{ type: "reasoning", text: "Thinking." }, { type: "text", text }], ...extra,
 });
 
+test("OpenCode 2 waits when execution starts while an idle session snapshot is in flight", async (t) => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  t.after(() => mock.timers.reset());
+  const { setup, channel } = await plugin();
+  const world = service(), ctx = world.ctx("/repo"), id = "ses_a";
+  world.session(id, "/repo");
+  leave(channel, id, "m-a", "Review it", 1);
+
+  const get = ctx.session.get;
+  let release;
+  ctx.session.get = async (input) => {
+    const snapshot = await get(input);
+    ctx.session.get = get;
+    return new Promise((resolve) => { release = () => resolve(snapshot); });
+  };
+  t.after(setup(ctx));
+  await look();
+  const time = world.info(id).time;
+  time.busy = world.emit("session.execution.started", id);
+  await flush(); // Let the subscriber consume the start before get returns its idle snapshot.
+  release();
+  await flush();
+  await look();
+  assert.deepEqual({ takenAt: letter(channel, id, "m-a").takenAt, prompts: world.prompts },
+    { takenAt: undefined, prompts: [] });
+
+  time.idle = world.emit("session.execution.succeeded", id);
+  await flush();
+  await look();
+  const takenAt = letter(channel, id, "m-a").takenAt;
+  assert.ok(takenAt > 0);
+  await look();
+  assert.equal(letter(channel, id, "m-a").takenAt, takenAt);
+  assert.deepEqual(world.prompts, [{
+    sessionID: id, text: "Review it", metadata: { agentHud: { message: "m-a" } }, delivery: "queue",
+  }]);
+});
+
 test("OpenCode 2 hands a waiting message to an idle main session of the folder it serves, once", async (t) => {
   mock.timers.enable({ apis: ["setInterval"] });
   t.after(() => mock.timers.reset());

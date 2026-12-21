@@ -289,7 +289,7 @@ function setup(ctx) {
       try {
         const info = await ctx.session.get({ sessionID: id }), time = info?.time || {};
         if (info && !info.parentID && !info.revert && info.location?.directory === here && !(time.busy > (time.idle || 0))
-          && handed.get(id) === looking) message = take();
+          && !started.has(id) && handed.get(id) === looking) message = take();
       } finally {
         if (handed.get(id) === looking) handed.delete(id);
       }
