@@ -27,7 +27,7 @@ fn registry(data: &Path) -> Result<BTreeMap<String, String>, String> {
     }
 }
 
-fn registered(data: &Path, id: &str) -> Option<String> {
+pub(super) fn registered(data: &Path, id: &str) -> Option<String> {
     if !valid_id(id) {
         return None;
     }
@@ -61,6 +61,35 @@ pub fn settings(data: &Path, params: &Value) -> Result<Value, String> {
         .collect::<Vec<_>>()))
 }
 
+pub(super) fn send(data: &Path, source: &str, payload: &Value, _output: &mut dyn std::io::Write) {
+    let _ = super::transport::send(data, source, "hook", payload);
+}
+
+pub(super) fn receive(
+    data: &Path,
+    source: &str,
+    payload: &Value,
+    callbacks: &super::reminders::Reminders,
+) -> bool {
+    let Some(name) = registered(data, source) else {
+        return false;
+    };
+    let Some(event) =
+        agent_hud_core::StandardEvent::custom_report(source, &name, payload, super::now_ms())
+    else {
+        return false;
+    };
+    let mut reports = callbacks
+        .reports
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if reports.len() >= 256 {
+        return false;
+    }
+    reports.push(event);
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +115,47 @@ mod tests {
         fs::write(data.join("custom-agents.json"), "broken").unwrap();
         assert!(settings(data, &json!({"change":{"id":id,"name":"Demo"}})).is_err());
         assert!(registered(data, id).is_none());
+    }
+}
+
+#[cfg(all(test, unix))]
+mod ipc {
+    use super::*;
+    use crate::hooks::{handle_with_io, reminders::Reminders, transport::Server};
+    use agent_hud_core::requests::Requests;
+    use std::sync::Arc;
+
+    fn invoke(data: &Path, payload: Value) -> Vec<u8> {
+        let mut out = Vec::new();
+        let args = ["agent-hud", "hook", "custom-demo"].map(String::from);
+        assert_eq!(
+            handle_with_io(&args, data, &mut payload.to_string().as_bytes(), &mut out),
+            Some(0)
+        );
+        out
+    }
+
+    #[test]
+    fn only_live_registered_reports_reach_the_listener() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let reminders = Reminders::default();
+        let _server = Server::start(
+            &data,
+            Requests::default(),
+            Arc::new(|| {}),
+            reminders.clone(),
+        )
+        .unwrap();
+        let event = json!({"type":"session.created","session_id":"s"});
+        assert!(invoke(&data, event.clone()).is_empty());
+        settings(&data, &json!({"change":{"id":"custom-demo","name":"Demo"}})).unwrap();
+        assert!(invoke(&data, event.clone()).is_empty());
+        invoke(&data, json!({"type":"session.archived","session_id":"s"}));
+        settings(&data, &json!({"change":{"id":"custom-demo","remove":true}})).unwrap();
+        assert!(!receive(&data, "custom-demo", &event, &reminders));
+        let reports = reminders.reports.lock().unwrap();
+        assert_eq!(reports.len(), 1);
+        assert_eq!(reports[0].session_id, "custom-demo:s");
     }
 }

@@ -199,6 +199,12 @@ fn serve(
     if !running.load(Ordering::Acquire) {
         return;
     }
+    if flag == "hook" {
+        if super::custom::receive(data, source, payload, &reminders) {
+            wake();
+        }
+        return;
+    }
     if flag != "--permission-hook" {
         // Reporting facts were atomically committed by the callback, even if
         // the application was absent. This connection merely accelerates wake,

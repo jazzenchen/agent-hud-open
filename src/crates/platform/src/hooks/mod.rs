@@ -256,6 +256,13 @@ impl Hooks {
     }
     pub fn drain_events(&mut self) -> Vec<HookEvent> {
         let mut events = self.inbox.drain();
+        events.append(
+            &mut self
+                .reminders
+                .reports
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
         if let Some(observers) = &mut self.observers {
             events.extend(observers.drain());
         }

@@ -30,16 +30,21 @@ pub fn entry(arguments: &[String]) -> Option<i32> {
         return Some(1);
     }
     let flag = arguments.get(1)?;
-    if !hook_flag(flag) {
+    if flag != "hook" && !hook_flag(flag) {
         return None;
     }
-    if arguments.len() != 3 || agent_hud_agents::configuration(&arguments[2], flag).is_err() {
+    if arguments.len() != 3
+        || (flag != "hook" && agent_hud_agents::configuration(&arguments[2], flag).is_err())
+    {
         return Some(0);
     }
     let platform = match crate::NativePlatform::new() {
         Ok(p) => p,
         Err(_) => return Some(0),
     };
+    if flag == "hook" && super::custom::registered(&platform.data_dir(), &arguments[2]).is_none() {
+        return Some(0);
+    }
     let mut input = Vec::new();
     if crate::os::read_stdin(&mut input, PAYLOAD_LIMIT).is_err() {
         return Some(0);
@@ -82,10 +87,15 @@ pub fn handle_with_io(
         return Some(1);
     }
     let flag = arguments.get(1)?;
-    if !hook_flag(flag) {
+    if flag != "hook" && !hook_flag(flag) {
         return None;
     }
-    if arguments.len() != 3 || agent_hud_agents::configuration(&arguments[2], flag).is_err() {
+    if arguments.len() != 3
+        || (flag != "hook" && agent_hud_agents::configuration(&arguments[2], flag).is_err())
+    {
+        return Some(0);
+    }
+    if flag == "hook" && super::custom::registered(data, &arguments[2]).is_none() {
         return Some(0);
     }
     let mut bytes = Vec::new();
@@ -129,6 +139,10 @@ pub(super) fn handle_around(
         return 0;
     };
     if !payload.is_object() {
+        return 0;
+    }
+    if flag == "hook" {
+        super::custom::send(data, source, &payload, output);
         return 0;
     }
     let Around { env, home, parents } = around;

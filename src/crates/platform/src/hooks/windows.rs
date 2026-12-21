@@ -27,6 +27,12 @@ impl Server {
                 if !active.load(Ordering::Acquire) {
                     return None;
                 }
+                if flag == "hook" {
+                    if super::custom::receive(&folder, source, payload, &reminders) {
+                        wake();
+                    }
+                    return Some(json!({}));
+                }
                 if flag != "--permission-hook" {
                     // The event of a callback that could not write it (`entry`).
                     let mut response = json!({});

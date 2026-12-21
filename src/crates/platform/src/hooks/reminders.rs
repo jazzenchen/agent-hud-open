@@ -8,7 +8,12 @@ use std::{
 };
 
 #[derive(Clone, Default)]
-pub(super) struct Reminders(Arc<Mutex<HashSet<PathBuf>>>);
+pub(super) struct Reminders {
+    paths: Arc<Mutex<HashSet<PathBuf>>>,
+    // Unlike a transcript reminder, each live report matters. Never coalesce
+    // a short turn or persist its content in the on-disk callback inbox.
+    pub(super) reports: Arc<Mutex<Vec<agent_hud_agents::HookEvent>>>,
+}
 impl Reminders {
     pub fn record(&self, source: &str, flag: &str, payload: &Value) {
         if agent_hud_agents::configuration(source, flag).is_err() {
@@ -24,13 +29,13 @@ impl Reminders {
         if !path.is_absolute() {
             return;
         }
-        self.0
+        self.paths
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(path);
     }
     pub fn drain(&self) -> Vec<PathBuf> {
-        self.0
+        self.paths
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .drain()
