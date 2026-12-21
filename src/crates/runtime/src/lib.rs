@@ -1,4 +1,5 @@
 //! The application service shared by desktop, CLI and MCP transports.
+pub use agent_hud_core::StandardEvent;
 use agent_hud_core::{AccountProjection, AgentHudCore, SourceRoot};
 pub use agent_hud_platform::WebSignInDesk;
 use agent_hud_platform::{AccountService, FileChanges, NativePlatform};
@@ -222,6 +223,14 @@ impl Runtime {
     /// questions to be answered in its window.
     pub fn set_session_replies(&mut self, replies: Option<Arc<dyn replies::SessionReplies>>) {
         self.core.set_session_replies(replies);
+    }
+    /// Only the desktop instance delivers events. CLI readers stay passive.
+    pub fn install_standard_plugins(&mut self) {
+        agent_hud_platform::standard_plugins::install(&mut self.core, self.platform.home_dir());
+    }
+    /// Subscribe before collection. Dispatch must enqueue without blocking.
+    pub fn on_standard_event(&mut self, dispatch: impl Fn(StandardEvent) + Send + Sync + 'static) {
+        self.core.on_standard_event(dispatch);
     }
     /// The store that keeps conversations (`conversation_feed`).
     pub fn set_conversation_sink(&mut self, sink: Option<conversation_feed::Sink>) {

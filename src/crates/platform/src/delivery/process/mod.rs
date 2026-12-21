@@ -238,6 +238,53 @@ impl ProcessRunner for NativeProcessRunner {
     }
 }
 
+/// A notification consumes one JSON document and EOF. Its output is ignored.
+/// Keep the deadline active even if the child never reads its input.
+pub(crate) fn notify_plugin(
+    path: &Path,
+    folder: &Path,
+    input: Vec<u8>,
+    timeout: Duration,
+) -> Result<bool> {
+    use std::io::Write;
+    let mut command = std::process::Command::new(path);
+    command
+        .current_dir(folder)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    crate::os::configure_command(&mut command);
+    children::detach(&mut command);
+    let job = children::Job::new()?;
+    let mut child = crate::os::spawn(&mut command)?;
+    let mut pipe = child.stdin.take().expect("piped stdin");
+    let result = (|| -> Result<bool> {
+        job.assign(&child)?;
+        let (written, result) = std::sync::mpsc::channel();
+        std::thread::Builder::new().spawn(move || {
+            let _ = written.send(pipe.write_all(&input).is_ok());
+        })?;
+        let began = Instant::now();
+        loop {
+            if let Some(status) = child.try_wait()? {
+                return Ok(status.success()
+                    && result
+                        .recv_timeout(timeout.saturating_sub(began.elapsed()))
+                        .unwrap_or(false));
+            }
+            if began.elapsed() >= timeout {
+                return Ok(false);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    })();
+    if !matches!(child.try_wait(), Ok(Some(_))) {
+        children::cut(&mut child);
+        let _ = child.wait();
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
