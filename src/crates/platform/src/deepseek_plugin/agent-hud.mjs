@@ -172,15 +172,16 @@ export function start(ctx, channel, options = {}) {
     try {
       has = tools.session(agent);
     } catch {}
+    quietly(() => turn === undefined ? unwatch(agent.id) : watch(agent.id));
     write(folder("sessions", `${agent.id}.json`), {
       at: now(),
       host,
       channelVersion: CHANNEL_VERSION,
+      ...(watchers.has(agent.id) ? { liveInbox: true } : {}),
       ...(turn !== undefined ? { turn: String(turn) } : agent.status === "idle" ? { turn: null } : {}),
       ...(typeof has === "boolean" ? { hudTools: has } : {}),
     });
     turns.set(agent.id, turn);
-    quietly(() => turn === undefined ? unwatch(agent.id) : watch(agent.id));
     checkedIn.add(agent.id);
   };
   const end = (id) => {
