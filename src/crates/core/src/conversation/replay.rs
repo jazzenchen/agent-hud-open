@@ -92,37 +92,13 @@ impl Reading {
         from: u64,
         to: u64,
     ) -> Result<u64, String> {
-        use std::io::{BufRead, BufReader, Read};
-        let begin = start.unwrap_or(from);
-        let text =
-            agent_hud_agents::transcript::native::open(path, begin).map_err(|e| e.to_string())?;
-        let mut reader = BufReader::new(text.take(to.saturating_sub(begin)));
-        let mut offset = begin;
-        if start.is_none() && from > 0 {
-            let mut partial = Vec::new();
-            offset += reader
-                .read_until(b'\n', &mut partial)
-                .map_err(|e| e.to_string())? as u64;
-        }
-
-        let mut line = Vec::new();
-        loop {
-            line.clear();
-            let read = reader
-                .read_until(b'\n', &mut line)
-                .map_err(|e| e.to_string())? as u64;
-            if read == 0 || line.last() != Some(&b'\n') {
-                break;
-            }
-            let here = offset;
-            offset += read;
-            if line.len() > crate::MAX_LINE {
-                continue;
-            }
-            if let Ok(value) = serde_json::from_slice::<Value>(&line) {
-                self.line(source, &value, here);
-            }
-        }
-        Ok(offset)
+        items::of(source).native.visit_lines(
+            path,
+            start,
+            from,
+            to,
+            crate::MAX_LINE,
+            |value, here| self.line(source, value, here),
+        )
     }
 }

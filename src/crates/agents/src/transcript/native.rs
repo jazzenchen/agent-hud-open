@@ -70,3 +70,87 @@ pub fn open(path: &Path, begin: u64) -> io::Result<Box<dyn Read>> {
         Ok(Box::new(file))
     }
 }
+
+pub type Stamp = (u64, Option<std::time::SystemTime>);
+
+impl Provider {
+    pub fn stamp(&self, path: &Path) -> Option<Stamp> {
+        let Ok(meta) = path.metadata() else {
+            return None;
+        };
+        let mut stamp = (meta.len(), meta.modified().ok());
+        if matches!(self.source, Source::Database(_)) {
+            // SQLite writes can be in WAL while the main file stays unchanged.
+            let mut wal = path.as_os_str().to_os_string();
+            wal.push("-wal");
+            if let Ok(w) = std::fs::metadata(wal) {
+                stamp.0 += w.len();
+                stamp.1 = stamp.1.max(w.modified().ok());
+            }
+        }
+        Some(stamp)
+    }
+
+    /// Visit complete native records only. The returned position can be
+    /// retried after an append without consuming half a JSON value.
+    pub fn visit_lines(
+        &self,
+        path: &Path,
+        start: Option<u64>,
+        from: u64,
+        to: u64,
+        max_line: usize,
+        mut visit: impl FnMut(&Value, u64),
+    ) -> Result<u64, String> {
+        use std::io::{BufRead, BufReader, Read};
+        let begin = start.unwrap_or(from);
+        let text = open(path, begin).map_err(|e| e.to_string())?;
+        let mut reader = BufReader::new(text.take(to.saturating_sub(begin)));
+        let mut offset = begin;
+        if start.is_none() && from > 0 {
+            let mut partial = Vec::new();
+            let skipped = reader
+                .read_until(b'\n', &mut partial)
+                .map_err(|e| e.to_string())? as u64;
+            if partial.last() != Some(&b'\n') {
+                return Ok(begin);
+            }
+            offset += skipped;
+        }
+
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            let read = reader
+                .read_until(b'\n', &mut line)
+                .map_err(|e| e.to_string())? as u64;
+            if read == 0 || line.last() != Some(&b'\n') {
+                break;
+            }
+            let here = offset;
+            offset += read;
+            if line.len() > max_line {
+                continue;
+            }
+            if let Ok(value) = serde_json::from_slice::<Value>(&line) {
+                visit(&value, here);
+            }
+        }
+        Ok(offset)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_tail_inside_an_unfinished_record_does_not_advance() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("native.jsonl");
+        std::fs::write(&path, b"{\"key\":").unwrap();
+        let next = LINES
+            .visit_lines(&path, None, 2, 7, 1024, |_, _| panic!())
+            .unwrap();
+        assert_eq!(next, 2);
+    }
+}

@@ -10,7 +10,6 @@ use agent_hud_agents::transcript::{items, native::Source};
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
-    time::SystemTime,
 };
 
 const TAIL: u64 = 2 * 1024 * 1024;
@@ -70,7 +69,7 @@ impl AgentHudCore {
 #[derive(Clone, Default)]
 struct Cursor {
     position: u64,
-    stamp: Option<(u64, Option<SystemTime>)>,
+    stamp: Option<agent_hud_agents::transcript::native::Stamp>,
     reading: Reading,
     ended: Option<(String, Option<String>)>,
 }
@@ -122,20 +121,10 @@ impl Feed {
 impl Location {
     fn next(&self, prior: Option<&Cursor>) -> Result<Option<(Cursor, Vec<Fact>, u64)>, String> {
         let path = &self.path;
-        let Ok(meta) = path.metadata() else {
+        let provider = &items::of(&self.source).native;
+        let Some(stamp) = provider.stamp(path) else {
             return Ok(None);
         };
-        let mut stamp = (meta.len(), meta.modified().ok());
-        let provider = &items::of(&self.source).native;
-        if matches!(provider.source, Source::Database(_)) {
-            // SQLite writes can be in WAL while the main file stays unchanged.
-            let mut wal = path.as_os_str().to_os_string();
-            wal.push("-wal");
-            if let Ok(w) = std::fs::metadata(wal) {
-                stamp.0 += w.len();
-                stamp.1 = stamp.1.max(w.modified().ok());
-            }
-        }
         if prior.is_some_and(|c| c.stamp == Some(stamp) && c.ended == self.end) {
             return Ok(None);
         }
@@ -155,16 +144,16 @@ impl Location {
                 let length = if archive {
                     compressed::text_length(path).unwrap_or(u64::MAX)
                 } else {
-                    meta.len()
+                    stamp.0
                 };
                 if archive
                     && length > 16 * 1024 * 1024
-                    && (length != u64::MAX || meta.len() > 16 * 1024 * 1024)
+                    && (length != u64::MAX || stamp.0 > 16 * 1024 * 1024)
                 {
                     return Ok(None);
                 }
                 let append =
-                    prior.is_some_and(|c| c.stamp.is_some_and(|s| s.0 < meta.len())) && !archive;
+                    prior.is_some_and(|c| c.stamp.is_some_and(|s| s.0 < stamp.0)) && !archive;
                 let changed = next.stamp != Some(stamp);
                 if changed && !append {
                     next = Cursor::default();
