@@ -126,6 +126,8 @@ impl LocalClients {
         // Persist before any mutation. A crash can leave an uncertain attempt, never a
         // fresh send with the same identity. The journal intentionally stores no text.
         let attempt = Attempt {
+            trace: (request.operation != Operation::Interrupt)
+                .then(|| lifecycle::Trace::new(&request.text, message_id, receipt.at_ms)),
             fingerprint,
             receipt,
             settled: false,

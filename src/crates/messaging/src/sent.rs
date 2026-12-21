@@ -62,8 +62,32 @@ impl Messaging {
         let rows = messages
             .into_iter()
             .map(|message| {
-                let reason = held_by_codex(message, host.snapshot, language)
-                    .or_else(|| message.reason.clone());
+                let progress =
+                    Provider::parse(&message.to.client).and_then(|provider| match message.kind {
+                        Kind::Start => self.starts.start_progress(provider, &message.request_id),
+                        Kind::Send => self.clients.send_progress(
+                            provider,
+                            &message.to.session_id,
+                            &message.request_id,
+                        ),
+                    });
+                let confirmed = progress
+                    .as_ref()
+                    .is_some_and(|p| p["turnId"].is_string() || p["endedAtMs"].is_number());
+                let reason = if confirmed
+                    || progress
+                        .as_ref()
+                        .is_some_and(|p| p["wakeRequested"] == true)
+                {
+                    None
+                } else {
+                    held_by_codex(message, host.snapshot, language)
+                        .or_else(|| message.reason.clone())
+                };
+                let state = match message.state.as_str() {
+                    "queued" | "taken" | "uncertain" if confirmed => "started",
+                    state => state,
+                };
                 json!({
                     "id": message.id.as_str(),
                     "kind": message.kind,
@@ -72,7 +96,8 @@ impl Messaging {
                         "sessionId": message.to.session_id.as_str(),
                         "title": message.to.title.as_deref(),
                     },
-                    "state": message.state.as_str(),
+                    "state": state,
+                    "execution": progress,
                     "sentAtMs": message.sent_at_ms,
                     "replyTo": message.reply_to.as_deref(),
                     // Agent HUD's follow-up on the sender's behalf, and the

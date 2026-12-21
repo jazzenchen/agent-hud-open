@@ -31,6 +31,7 @@ fn a_receipt_file_is_read_again_once_it_changed_and_forgotten_once_gone() {
         let mut receipt = receipt(state, now);
         receipt.reason = reason.map(str::to_owned);
         let attempt = Attempt {
+            trace: None,
             fingerprint: "f".into(),
             receipt,
             settled: false,

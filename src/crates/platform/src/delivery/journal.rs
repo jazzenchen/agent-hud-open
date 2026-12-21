@@ -14,6 +14,8 @@ pub(super) struct Known(HashMap<std::path::PathBuf, ((Option<SystemTime>, u64), 
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Attempt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) trace: Option<lifecycle::Trace>,
     pub(super) fingerprint: String,
     pub(super) receipt: Receipt,
     /// The receipt is the last word: the channel's file knows less. Nobody
@@ -223,9 +225,11 @@ pub(super) fn write_attempt(path: &Path, attempt: &Attempt, create: bool) -> Res
             &serde_json::to_vec(attempt).map_err(|e| Failure::Protocol(e.to_string()))?,
         )?;
         file.sync_all()?;
+        lifecycle::changed(path, attempt.receipt.provider, &attempt.receipt.session_id);
         Ok(())
     } else {
         atomic_json(path, attempt)?;
+        lifecycle::changed(path, attempt.receipt.provider, &attempt.receipt.session_id);
         events::recorded(path, &attempt.receipt);
         Ok(())
     }

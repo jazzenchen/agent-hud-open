@@ -16,6 +16,8 @@ mod codex_archive;
 mod codex_queue;
 mod codex_way;
 mod known;
+mod lifecycle;
+mod live_agy;
 mod take_back;
 mod turn_controls;
 
@@ -591,6 +593,7 @@ fn claude_unavailable_receipt_recovers_without_retrying_other_failures() {
         write_attempt(
             &file,
             &Attempt {
+                trace: None,
                 fingerprint: digest(&serde_json::to_vec(&request).unwrap()),
                 receipt: Receipt {
                     provider: Provider::Claude,

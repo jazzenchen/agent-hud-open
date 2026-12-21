@@ -31,7 +31,7 @@ mod kap;
 mod offers;
 mod request;
 mod runs;
-mod start;
+pub(super) mod start;
 mod trust;
 #[cfg(any(test, feature = "fixtures"))]
 pub(in crate::delivery) use trust::claude_key;
@@ -127,9 +127,9 @@ pub(super) type Finds = fn(&StartConfig, &str) -> Option<PathBuf>;
 
 pub struct SessionStarts {
     config: StartConfig,
-    receipts: PathBuf,
+    pub(super) receipts: PathBuf,
     offers: Vec<StartOffer>,
-    runner: Arc<dyn ProcessRunner>,
+    pub(super) runner: Arc<dyn ProcessRunner>,
     /// Test override for desktop app entries (`set_application_folders`); none
     /// asks the host adapter (`host::desktop_installed`) with a 60s TTL cache.
     applications: Option<Vec<PathBuf>>,
@@ -270,7 +270,7 @@ impl SessionStarts {
     /// Whether the client's desktop app is installed (cached for 60s when
     /// probing the host live): Claude (macOS), Codex/ChatGPT,
     /// Antigravity/Antigravity IDE, DeepSeek Harness.
-    fn desktop(&self, provider: Provider) -> bool {
+    pub(super) fn desktop(&self, provider: Provider) -> bool {
         if let Some(entries) = &self.applications {
             return desktop_in(entries, provider);
         }

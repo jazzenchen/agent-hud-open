@@ -168,7 +168,8 @@ impl SessionStarts {
             reason: Some("Creation attempt recorded; no client identity confirmed".into()),
             ..StartReceipt::blank(request.provider, request.request_id.clone())
         };
-        let intent = json!({"fingerprint":fingerprint,"receipt":receipt});
+        let trace = lifecycle::Trace::new(&request.text, message_id, millis(SystemTime::now()));
+        let intent = json!({"fingerprint":fingerprint,"receipt":receipt,"trace":trace});
         {
             use std::io::Write;
             match host::new_file_options().open(&key) {
@@ -197,7 +198,8 @@ impl SessionStarts {
         }
         // One engine alone chosen for the agent, which cannot start this:
         // refused with the choice named, never started another way.
-        let notify = events::starting(&request, by, message_id);
+        let _starting = lifecycle::starting(&key, request.provider);
+        let notify = events::starting(&key, &request, by, message_id);
         let refused = refused_by_choice(request.provider, request.model.is_some());
         let result = match request.provider {
             _ if refused.is_some() => Err(Failure::Unsupported(refused.unwrap())),
@@ -272,7 +274,15 @@ impl SessionStarts {
                 }
             }
         }
-        atomic_json(&key, &json!({"fingerprint":fingerprint,"receipt":receipt}))?;
+        atomic_json(
+            &key,
+            &json!({"fingerprint":fingerprint,"receipt":receipt,"trace":trace}),
+        )?;
+        lifecycle::changed(
+            &key,
+            receipt.provider,
+            receipt.session_id.as_deref().unwrap_or_default(),
+        );
         if let Some(notify) = notify {
             notify(&receipt);
         }
@@ -280,19 +290,30 @@ impl SessionStarts {
     }
 }
 
-fn receipt_path(receipts: &Path, provider: Provider, request_id: &str) -> PathBuf {
+pub(in crate::delivery) fn receipt_path(
+    receipts: &Path,
+    provider: Provider,
+    request_id: &str,
+) -> PathBuf {
     receipts.join(format!("start-{provider:?}-{request_id}.json"))
 }
 /// Replaces a start's receipt and keeps the request fingerprint beside it.
 pub(super) fn save_receipt(receipts: &Path, receipt: &StartReceipt) -> Result<()> {
     let key = receipt_path(receipts, receipt.provider, &receipt.request_id);
+    let _guard = lifecycle::start_guard();
     let mut value = read_json(&key);
     if !value.is_object() || value["fingerprint"].as_str().is_none() {
         return Err(Failure::Protocol("Start receipt".into()));
     }
     value["receipt"] =
         serde_json::to_value(receipt).map_err(|e| Failure::Protocol(e.to_string()))?;
-    atomic_json(&key, &value)
+    atomic_json(&key, &value)?;
+    lifecycle::changed(
+        &key,
+        receipt.provider,
+        receipt.session_id.as_deref().unwrap_or_default(),
+    );
+    Ok(())
 }
 
 /// Why a new session of `provider` is not started, where the person chose

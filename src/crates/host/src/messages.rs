@@ -49,6 +49,8 @@ struct Own {
 }
 
 pub(crate) struct AgentMessages {
+    lifecycle: Arc<agent_hud_runtime::delivery::Lifecycle>,
+    starts: Arc<SessionStarts>,
     messaging: Mutex<Messaging>,
     /// Told each time a delivery made with the lock let go is recorded, for
     /// calls that wait on it (Open #192).
@@ -88,6 +90,17 @@ impl AgentMessages {
             applications: delivery.starts.codex_applications(),
             codex_command: delivery.starts.codex().is_some(),
         };
+        let lifecycle = agent_hud_runtime::delivery::Lifecycle::install(
+            &delivery.clients,
+            &delivery.start_receipts,
+        );
+        if let Some(app_backend) = backend.upgrade() {
+            app_backend
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .runtime
+                .observe_turns(lifecycle.clone());
+        }
         let starts = SessionStarts::new(delivery.starts, delivery.start_receipts)
             .map_err(|error| error.to_string())?
             .with_deepseek_channel(delivery.clients.deepseek_channel())
@@ -105,6 +118,8 @@ impl AgentMessages {
         )
         .keeping(delivery.exchanges);
         let owner = Arc::new(Self {
+            lifecycle,
+            starts: messaging.starts(),
             messaging: Mutex::new(messaging),
             delivered: Condvar::new(),
             conversations: delivery.conversations,
@@ -277,6 +292,10 @@ impl AgentMessages {
         let Ok(snapshot) = self.snapshot() else {
             return;
         };
+        self.lifecycle
+            .maintain(&self.clients, &self.starts, |provider, session| {
+                agent_hud_messaging::find_in(&snapshot, provider.as_str(), session)
+            });
         let on = Preferences::read(&snapshot["settings"]).enabled;
         let mut messaging = match self.messaging.try_lock() {
             Ok(messaging) => messaging,

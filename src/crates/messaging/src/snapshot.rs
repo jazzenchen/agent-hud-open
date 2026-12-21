@@ -95,7 +95,7 @@ pub(crate) fn is_sub_agent(snapshot: &Value, caller: &Caller) -> bool {
         .is_some_and(|session| !session["parentId"].is_null())
 }
 /// `client`'s session `id`.
-pub(crate) fn find_in<'a>(snapshot: &'a Value, client: &str, id: &str) -> Option<&'a Value> {
+pub fn find_in<'a>(snapshot: &'a Value, client: &str, id: &str) -> Option<&'a Value> {
     snapshot["sessions"].as_array()?.iter().find(|session| {
         session["source"] == client && session["id"].as_str().is_some_and(|s| same_session(s, id))
     })

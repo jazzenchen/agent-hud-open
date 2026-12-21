@@ -19,6 +19,14 @@ If the HUD says “This request is no longer waiting” after you answer elsewhe
 
 To check your setup, send a message between two sessions connected to Agent HUD's MCP server. Have the recipient reply with `send_message` and the original message ID in `reply_to`. The reply should arrive as a new turn in the sender's session. With Codex CLI 0.170.0 on macOS, this worked with client hooks uninstalled, and a file write in a read-only session still waited for **Yes, proceed** in Codex.
 
+## Following a message
+
+Every journaled send and initial prompt carries a private correlation record alongside its receipt. The record contains a prompt digest and the original message ID when the caller supplied one. Each fallback has its own request ID. The existing collector supplies committed turn facts, and ACP supplies the end of turns the app drives. The five-second maintenance pass saves changes for pending requests. It restores watches from recent receipts on launch, within the seven-day receipt window.
+
+In `list_sent_messages`, `state` describes delivery. The optional `execution` field shows the latest receipt or matched turn, its `turnId`, `endedAtMs` and whether a deferred desktop wake was requested. A completed delivery can still lead to a failed or interrupted turn. Without matching evidence the outcome remains unconfirmed. Replaying a request reads its original receipt.
+
+When another program held a Codex thread at submission and later releases it, Agent HUD can ask Codex Desktop once to open the thread. This requires an active thread, a completed last turn and the original HUD request still in Codex’s queue. Messages waiting after an interruption remain under the user’s control. A wake sends no prompt. An explicit Antigravity steer with no running turn stays available for the user to queue or cancel.
+
 ## Where the code lives
 
 - `src/crates/platform/src/delivery/` (`agent_hud_platform::delivery`): sending into sessions (`LocalClients`, `Receipt`, `DeliveryState`), starting sessions (`SessionStarts`, `StartConfig`) and moving started Claude jobs into the desktop app (`Handoffs`). The `fixtures` cargo feature exposes `delivery::fixtures` to other crates' tests.

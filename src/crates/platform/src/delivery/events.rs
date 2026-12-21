@@ -71,22 +71,7 @@ pub(super) fn submitted(
         .filter(|s| Provider::parse(s) == Some(request.provider))
         .unwrap_or(request.provider.as_str());
     let id = message_id.unwrap_or(&request.request_id);
-    let mut pending = observer
-        .pending
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    // Match the receipt journal's retention window for unresolved attempts.
-    pending.retain(|_, p| p.submitted.elapsed() < journal::RECEIPT_WINDOW);
-    pending.insert(
-        path.to_owned(),
-        Correlation {
-            source: source.to_owned(),
-            by: asked.by,
-            message_id: id.to_owned(),
-            submitted: Instant::now(),
-        },
-    );
-
+    remember(&observer, path, source, asked.by, id);
     observer.publish(StandardEvent::message(
         source,
         Some(&request.session_id),
@@ -99,6 +84,23 @@ pub(super) fn submitted(
     ));
 }
 
+fn remember(observer: &Observer, path: &Path, source: &str, by: By, id: &str) {
+    let mut pending = observer
+        .pending
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    // Match the receipt journal's retention window for unresolved attempts.
+    pending.retain(|_, p| p.submitted.elapsed() < journal::RECEIPT_WINDOW);
+    pending.insert(
+        path.to_owned(),
+        Correlation {
+            source: source.to_owned(),
+            by,
+            message_id: id.to_owned(),
+            submitted: Instant::now(),
+        },
+    );
+}
 /// Called only after the updated receipt has been saved. A later turn failure
 /// cannot undo a confirmed delivery. Taking the correlation also deduplicates
 /// concurrent refreshes and ignores records from a prior run.
@@ -122,6 +124,22 @@ pub(super) fn recorded(path: &Path, receipt: &Receipt) {
         }
         Waiting | Queued | Taken | Uncertain | CancelRequested | Interrupted => return,
     };
+    finish(
+        &observer,
+        path,
+        Some(&receipt.session_id),
+        &receipt.request_id,
+        phase,
+    );
+}
+
+fn finish(
+    observer: &Observer,
+    path: &Path,
+    session: Option<&str>,
+    request: &str,
+    phase: MessagePhase<'_>,
+) {
     let Some(link) = observer
         .pending
         .lock()
@@ -132,15 +150,31 @@ pub(super) fn recorded(path: &Path, receipt: &Receipt) {
     };
     observer.publish(StandardEvent::message(
         &link.source,
-        Some(&receipt.session_id),
+        session,
         &link.message_id,
-        &receipt.request_id,
+        request,
         link.by,
         phase,
     ));
 }
 
+pub(super) fn start_confirmed(path: &Path, receipt: &StartReceipt, turn: &str) {
+    if let Some(observer) = desktop() {
+        finish(
+            &observer,
+            path,
+            receipt.session_id.as_deref(),
+            &receipt.request_id,
+            MessagePhase::Delivered {
+                turn: Some(turn),
+                channel: receipt.channel,
+            },
+        );
+    }
+}
+
 pub(super) fn starting(
+    path: &Path,
     request: &StartRequest,
     by: By,
     message_id: Option<&str>,
@@ -148,6 +182,8 @@ pub(super) fn starting(
     let observer = desktop()?;
     let source = request.provider.as_str();
     let id = message_id.unwrap_or(&request.request_id).to_owned();
+    let path = path.to_owned();
+    remember(&observer, &path, source, by, &id);
     observer.publish(StandardEvent::message(
         source,
         None,
@@ -174,13 +210,12 @@ pub(super) fn starting(
             },
             _ => return,
         };
-        observer.publish(StandardEvent::message(
-            source,
+        finish(
+            &observer,
+            &path,
             receipt.session_id.as_deref(),
-            &id,
             &receipt.request_id,
-            by,
             phase,
-        ));
+        );
     })
 }

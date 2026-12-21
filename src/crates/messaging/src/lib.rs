@@ -38,6 +38,7 @@ mod send_checks;
 mod sender_commit;
 mod sent;
 mod snapshot;
+pub use snapshot::find_in;
 mod start;
 mod starters;
 mod steer_itself;
@@ -183,6 +184,9 @@ pub struct Messaging {
 }
 
 impl Messaging {
+    pub fn starts(&self) -> Arc<SessionStarts> {
+        self.starts.clone()
+    }
     pub fn new(
         directory: &Path,
         places: Places,

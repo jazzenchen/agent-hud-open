@@ -133,13 +133,31 @@ impl AcpDriver {
         session: &str,
         since: u64,
     ) -> Option<String> {
+        self.ended_since(provider, session, since)?.2
+    }
+
+    pub(crate) fn ended_since(
+        &self,
+        provider: Provider,
+        session: &str,
+        since: u64,
+    ) -> Option<(u64, &'static str, Option<String>)> {
         let (agent, acp) = self.driven(provider)?;
         let ends = self.acp.ends(agent.id, (acp.server_session)(session));
-        let (_, end) = ends.into_iter().find(|(at, _)| *at >= since)?;
+        let (at, end) = ends.into_iter().find(|(at, _)| *at >= since)?;
         let said = end.words.as_deref().and_then(acp.failure);
         let refused = (end.stop.as_deref() == Some("refusal")).then_some("the model refused");
-        let why = end.error.as_deref().or(said).or(refused)?;
-        Some(format!("{}: {why}", acp.name))
+        let why = end.error.as_deref().or(said).or(refused);
+        let outcome = if why.is_some() {
+            "failed"
+        } else {
+            match end.stop.as_deref() {
+                Some("cancelled") => "interrupted",
+                Some("end_turn") => "completed",
+                _ => "ended",
+            }
+        };
+        Some((at, outcome, why.map(|why| format!("{}: {why}", acp.name))))
     }
 
     /// Asks the client to stop the turn Agent HUD sent that runs in the

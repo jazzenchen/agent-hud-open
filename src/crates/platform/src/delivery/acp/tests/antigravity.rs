@@ -300,6 +300,8 @@ fn a_turn_that_failed_fails_its_message_with_the_servers_reason() {
     let fixture = StartFixture::new();
     let fake = Fake::new(Offers::default());
     let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let starts = fixture.starts();
+    let tracker = Lifecycle::install(&clients, &fixture.receipts());
     let ends = |words: &str| TurnEnd {
         stop: Some("end_turn".into()),
         error: None,
@@ -316,6 +318,15 @@ fn a_turn_that_failed_fails_its_message_with_the_servers_reason() {
     waited(&fake, &format!("prompt {CONVERSATION} And the other test"));
     thread::sleep(Duration::from_millis(100));
     assert_eq!(read("m-1").state, DeliveryState::Started);
+    tracker.maintain(&clients, &starts, |_, _| None);
+    let progress = clients
+        .send_progress(
+            Provider::Antigravity,
+            &format!("antigravity:{CONVERSATION}"),
+            "m-1",
+        )
+        .unwrap();
+    assert_eq!(progress["state"], "completed");
     // The next turn fails, which says nothing of the one before.
     thread::sleep(Duration::from_millis(20));
     fake.end(
@@ -409,6 +420,7 @@ fn a_steer_goes_into_the_running_turn_as_a_second_prompt() {
     let clients = started(&fixture, &fake, Access::with_route(Some(&AGY)));
     let idle = clients.send(message("m-0", Operation::Steer)).unwrap();
     assert_eq!(idle.state, DeliveryState::Failed);
+    assert!(idle.reason.as_deref().unwrap().contains(NO_TURN_TO_STEER));
     let first = clients.send(message("m-1", Operation::Automatic)).unwrap();
     assert_eq!(first.state, DeliveryState::Started);
     let steered = clients.send(message("m-2", Operation::Steer)).unwrap();

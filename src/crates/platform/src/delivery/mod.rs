@@ -24,6 +24,8 @@ mod files;
 pub mod fixtures;
 mod handoffs;
 mod journal;
+mod lifecycle;
+pub use lifecycle::Lifecycle;
 pub mod kap;
 pub mod models;
 pub mod process;

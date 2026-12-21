@@ -133,6 +133,12 @@ pub fn thread_active(data: &Path, thread: &str) -> bool {
 /// moment ago: a message queued there would have begun the next one by then.
 /// False where the log does not say.
 pub(in crate::delivery) fn between_turns(data: &Path, thread: &str) -> bool {
+    last_ended(data, thread, false)
+}
+pub(in crate::delivery) fn completed(data: &Path, thread: &str) -> bool {
+    last_ended(data, thread, true)
+}
+fn last_ended(data: &Path, thread: &str, success_only: bool) -> bool {
     use rusqlite::{Connection, OpenFlags};
     let rollout = || {
         let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
@@ -149,7 +155,8 @@ pub(in crate::delivery) fn between_turns(data: &Path, thread: &str) -> bool {
         let line = serde_json::from_str::<serde_json::Value>(line).ok()?;
         let event = line["payload"]["type"].as_str()?;
         let ended = match event {
-            "task_complete" | "turn_aborted" => true,
+            "task_complete" => true,
+            "turn_aborted" => !success_only,
             "task_started" | "user_message" => false,
             _ => return None,
         };
