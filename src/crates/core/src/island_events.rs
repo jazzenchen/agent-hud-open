@@ -6,7 +6,7 @@ use super::*;
 mod hook_reviews;
 mod sign_ins;
 mod standard;
-pub use standard::{MessagePhase, StandardEvent};
+pub use standard::{MessagePhase, SessionAction, StandardEvent};
 
 #[derive(Clone)]
 struct Observation {

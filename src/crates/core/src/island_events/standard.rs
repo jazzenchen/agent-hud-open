@@ -38,6 +38,24 @@ const QUOTA_TYPES: &[(&str, &str)] = &[
     ("quota-exhaustion", "quota.low"),
 ];
 
+/// Confirmed actions by Agent HUD. These have no transcript turn or request id.
+#[derive(Clone, Copy)]
+pub enum SessionAction {
+    TakenOver,
+    Returned,
+    Archived,
+}
+
+impl SessionAction {
+    fn name(self) -> &'static str {
+        match self {
+            Self::TakenOver => "session.taken_over",
+            Self::Returned => "session.returned",
+            Self::Archived => "session.archived",
+        }
+    }
+}
+
 const OPENED: &str = "session.request.opened";
 const CLOSED: &str = "session.request.closed";
 const SENDING: &str = "session.message.sending";
@@ -66,6 +84,26 @@ fn identify(event: &mut Value, source: &str, id: &str) {
 }
 
 impl StandardEvent {
+    pub fn session_action(action: SessionAction, source: &str, session: &str) -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        // A session can be released and taken again within one clock tick.
+        static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+        let now = Utc::now();
+        let key = json!([
+            source,
+            session,
+            now,
+            SEQUENCE.fetch_add(1, Ordering::Relaxed)
+        ])
+        .to_string();
+        let mut metadata = envelope(action.name(), &key, now.timestamp_millis(), source);
+        identify(&mut metadata, source, session);
+        Self {
+            metadata,
+            content: None,
+        }
+    }
+
     pub(crate) fn request(
         view: &Value,
         created: i64,
@@ -174,6 +212,14 @@ impl StandardEvent {
             .chain(QUOTA_TYPES)
             .map(|&(_, name)| name)
             .chain([OPENED, CLOSED, SENDING, DELIVERED, FAILED])
+            .chain(
+                [
+                    SessionAction::TakenOver,
+                    SessionAction::Returned,
+                    SessionAction::Archived,
+                ]
+                .map(SessionAction::name),
+            )
     }
 
     /// The default plugin view contains no conversation content.

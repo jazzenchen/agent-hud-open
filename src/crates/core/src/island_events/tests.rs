@@ -348,3 +348,26 @@ fn standard_message_identity_survives_session_creation_and_protects_content() {
     assert_eq!(failed.metadata(), &failed.with_content());
     assert!(failed.metadata().get("channel").is_none());
 }
+
+#[test]
+fn repeated_session_actions_are_distinct_and_have_no_conversation_content() {
+    let mut ids = std::collections::HashSet::new();
+    for (action, kind) in [
+        (SessionAction::TakenOver, "session.taken_over"),
+        (SessionAction::Returned, "session.returned"),
+        (SessionAction::TakenOver, "session.taken_over"),
+        (SessionAction::Archived, "session.archived"),
+    ] {
+        let event = StandardEvent::session_action(action, "codex", "codex:abc");
+        let data = event.metadata();
+        assert_eq!(data["type"], kind);
+        assert_eq!(
+            StandardEvent::types().filter(|name| *name == kind).count(),
+            1
+        );
+        assert_eq!(data["session_id"], "codex:abc");
+        assert_eq!(data["native_session_id"], "abc");
+        assert_eq!(&event.with_content(), data);
+        assert!(ids.insert(data["event_id"].as_str().unwrap().to_string()));
+    }
+}
