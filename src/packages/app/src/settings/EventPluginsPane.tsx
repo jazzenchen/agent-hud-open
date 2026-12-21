@@ -1,4 +1,3 @@
-import { CustomAgents } from "./CustomAgents";
 import { useEffect, useState } from "react";
 import { Puzzle } from "lucide-react";
 import { useT } from "@agent-hud/ui/format-context";
@@ -63,7 +62,7 @@ export function EventPluginsPane({
     <Page>
       <Section
         plain
-        title={t("Event plugins")}
+        title={t("Custom plugins")}
         subtitle={t("Choose which events each plugin receives.")}
         action={
           <SmallButton disabled={busy} onClick={() => void load()}>
@@ -223,7 +222,6 @@ export function EventPluginsPane({
           </Section>
         );
       })}
-      <CustomAgents action={action} />
     </Page>
   );
 }

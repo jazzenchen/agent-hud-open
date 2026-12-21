@@ -6,7 +6,7 @@ This preview supports read-only notifications from the desktop app. A handler ca
 
 Copy [turn-log](../examples/plugins/turn-log) to `~/.agent-hud/plugins/turn-log/`. The sample needs Python 3 and an executable `record.py` on macOS or Linux.
 
-1. Open **Settings → Event plugins** and click **Refresh**. Copying a plugin alone leaves it disabled.
+1. Open **Settings → Experimental → Custom plugins** and click **Refresh**. Copying a plugin alone leaves it disabled.
 2. Review its commands and webhook destinations. Click **Choose events**, select the events to share and click **Enable**. Wildcards expand to supported event names. Only the selected names are saved.
 3. Run a turn in a connected agent and check `turns.log` in the plugin folder. To edit the selection, choose events again and click **Save**.
 
@@ -122,7 +122,7 @@ Failed actions, redundant requests and reading an existing state produce no even
 
 ## Report events from a custom agent
 
-Open **Settings → Event plugins → Custom agents**. Register `custom-demo` with a display name. Use a unique ID with up to 56 lowercase ASCII letters, digits and single hyphens after `custom-`. Registration accepts reports from local processes using this ID. It does not authenticate the calling program. Removing the entry stops new reports. Plugin subscriptions and content grants remain separate.
+Open **Settings → Experimental → Custom agents**. Register `custom-demo` with a display name. Use a unique ID with up to 56 lowercase ASCII letters, digits and single hyphens after `custom-`. Registration accepts reports from local processes using this ID. It does not authenticate the calling program. Removing the entry stops new reports. Plugin subscriptions and content grants remain separate.
 
 With the desktop hook listener running, invoke the desktop executable once per event. Replace `agent-hud` with its full path if needed. Write one UTF-8 JSON object to stdin and close it. Keep each local IPC frame under 1 MiB including the envelope. Send events in order.
 

@@ -5,6 +5,8 @@
  * lab, for trying the system's glass behind a window. */
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
+import { CustomAgents } from "./CustomAgents";
+import { EventPluginsPane } from "./EventPluginsPane";
 import { ToggleRow } from "./SettingsControls";
 import { Page, Section, type SettingsPaneProps } from "./SettingsPrimitives";
 import { displayControls } from "./display/controls";
@@ -14,6 +16,7 @@ import { useGlassAvailable } from "../lib/use-glass-available";
 import { ShortcutRow } from "./experimental/ShortcutRow";
 
 export function ExperimentalPane({
+  action,
   config: supplied,
   update,
   active = true,
@@ -59,6 +62,8 @@ export function ExperimentalPane({
           <GlassLabRow t={t} />
         </Section>
       )}
+      <CustomAgents action={action} />
+      <EventPluginsPane action={action} />
     </Page>
   );
 }

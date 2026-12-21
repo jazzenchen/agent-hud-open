@@ -31,7 +31,8 @@ test("event subscriptions need explicit content access and can be narrowed and r
             ? `
 import React from "react";
 import {createRoot} from "react-dom/client";
-import {EventPluginsPane} from "../src/settings/EventPluginsPane";
+import {ExperimentalPane} from "../src/settings/ExperimentalPane";
+
 import {sidebarPages} from "../src/settings/pages";
 window.pages=sidebarPages([],x=>x,"en").map(p=>p.id);
 window.changes=[];
@@ -39,7 +40,7 @@ const row={name:"review",valid:true,revision:"v1",requiresContent:true,enabled:f
 let agents=[];
 async function action(method,{change}){
  if(method==="custom_agents"){
-   if(change) agents=change.remove?agents.filter(a=>a.id!==change.id):[...agents,change];
+   if(change) agents=change.remove?agents.filter(a=>a.id!==change.id):[...agents,{...change,example:"echo session.created"}];
    return agents;
  }
  if(method!=="standard_plugins")throw Error(method);
@@ -52,7 +53,7 @@ async function action(method,{change}){
  }
  return window.empty?[]:[structuredClone(row)];
 }
-createRoot(document.body).render(<EventPluginsPane action={action}/>);
+createRoot(document.body).render(<ExperimentalPane action={action} active={false} config={{}} update={()=>{}}/>);
 `
             : null,
       },
@@ -62,7 +63,12 @@ createRoot(document.body).render(<EventPluginsPane action={action}/>);
   await page.addScriptTag({ content: bundle.output[0].code });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const toggle = (name) => page.getByRole("switch", { name, exact: true });
-  expect(await page.evaluate(() => window.pages)).toContain("event-plugins");
+  expect(await page.evaluate(() => window.pages)).not.toContain(
+    "event-plugins",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Custom agents" }),
+  ).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill("Demo");
   await page.getByLabel("Agent ID").fill("codex");
   await expect(button("Add")).toBeDisabled();
@@ -70,8 +76,13 @@ createRoot(document.body).render(<EventPluginsPane action={action}/>);
   await button("Add").click();
   const command = page.getByText("agent-hud hook custom-demo");
   await expect(command).toBeVisible();
+  await page.getByText("Terminal example").click();
+  await expect(page.getByText("echo session.created")).toBeVisible();
   await button("Remove").click();
   await expect(command).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Custom plugins" }),
+  ).toBeVisible();
   await button("Choose events").click();
   await expect(button("Enable")).toBeDisabled();
   await toggle("Allow content access").click();
