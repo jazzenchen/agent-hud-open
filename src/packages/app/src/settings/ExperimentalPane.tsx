@@ -17,6 +17,7 @@ import { ShortcutRow } from "./experimental/ShortcutRow";
 
 export function ExperimentalPane({
   action,
+  snapshot,
   config: supplied,
   update,
   active = true,
@@ -62,7 +63,10 @@ export function ExperimentalPane({
           <GlassLabRow t={t} />
         </Section>
       )}
-      <CustomAgents action={action} />
+      <CustomAgents
+        action={action}
+        nativePicker={snapshot.connection.platform === "macos"}
+      />
       <EventPluginsPane action={action} />
     </Page>
   );

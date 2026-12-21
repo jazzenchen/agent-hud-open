@@ -38,9 +38,11 @@ window.pages=sidebarPages([],x=>x,"en").map(p=>p.id);
 window.changes=[];
 const row={name:"review",valid:true,revision:"v1",requiresContent:true,enabled:false,configured:false,events:["session.request.opened","session.request.closed"],selected:[],targets:["https://example.org"]};
 let agents=[];
-async function action(method,{change}){
+async function action(method,{change,pick}){
  if(method==="custom_agents"){
-   if(change) agents=change.remove?agents.filter(a=>a.id!==change.id):[...agents,{...change,example:"echo session.created"}];
+   if(pick)return pick==="executable"?"/bin/myagent":"/tmp/.agent";
+   if(change?.format==="claude")window.registration=change;
+   if(change) agents=change.remove?agents.filter(a=>a.id!==change.id):[...agents,{id:"custom-auto",...change,example:"echo session.created"}];
    return agents;
  }
  if(method!=="standard_plugins")throw Error(method);
@@ -53,7 +55,7 @@ async function action(method,{change}){
  }
  return window.empty?[]:[structuredClone(row)];
 }
-createRoot(document.body).render(<ExperimentalPane action={action} active={false} config={{}} update={()=>{}}/>);
+createRoot(document.body).render(<ExperimentalPane snapshot={{connection:{platform:"macos"}}} action={action} active={false} config={{}} update={()=>{}}/>);
 `
             : null,
       },
@@ -69,7 +71,28 @@ createRoot(document.body).render(<ExperimentalPane action={action} active={false
   await expect(
     page.getByRole("heading", { name: "Custom agents" }),
   ).toBeVisible();
-  await page.getByLabel("Name", { exact: true }).fill("Demo");
+  const name = page.getByLabel("Name", { exact: true });
+  await expect(page.getByLabel("Agent ID")).toHaveCount(0);
+  await name.fill("My Agent");
+  await button("Choose file").click();
+  await expect(button("Install hooks")).toBeDisabled();
+  await button("Choose folder").click();
+  await expect(page.getByText("/tmp/.agent/settings.json")).toBeVisible();
+  await button("Install hooks").click();
+  await expect(page.getByText("My Agent", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.registration)).toEqual({
+    format: "claude",
+    name: "My Agent",
+    directory: "/tmp/.agent",
+    executable: "/bin/myagent",
+  });
+  await button("Remove").click();
+  await button("Cancel").click();
+  await button("Remove").click();
+  await button("Remove").click();
+  await expect(page.getByText("My Agent", { exact: true })).toHaveCount(0);
+  await button("Advanced · Manual setup").click();
+  await name.fill("Demo");
   await page.getByLabel("Agent ID").fill("codex");
   await expect(button("Add")).toBeDisabled();
   await page.getByLabel("Agent ID").fill("custom-demo");
