@@ -19,6 +19,7 @@ pub(in crate::delivery) struct Approvals {
     thread: String,
     turn: String,
     pending: Vec<Pending>,
+    files: std::collections::HashMap<String, String>,
 }
 
 impl Approvals {
@@ -28,6 +29,7 @@ impl Approvals {
             thread: thread.into(),
             turn: turn.into(),
             pending: Vec::new(),
+            files: Default::default(),
         }
     }
 
@@ -46,16 +48,54 @@ impl Approvals {
             });
             return true;
         }
-        if p["turnId"] != self.turn || !(rpc["id"].is_string() || rpc["id"].is_number()) {
+        if p["turnId"] != self.turn {
+            return false;
+        }
+        // Codex names the affected files on the item, not the approval.
+        // Keep paths only; the diff itself need not travel to a phone.
+        if rpc.get("id").is_none() {
+            let (id, changes) = match rpc["method"].as_str() {
+                Some("item/started") => (&p["item"]["id"], &p["item"]["changes"]),
+                Some("item/fileChange/patchUpdated") => (&p["itemId"], &p["changes"]),
+                _ => return false,
+            };
+            if let (Some(id), Some(changes)) = (id.as_str(), changes.as_array()) {
+                let paths = changes
+                    .iter()
+                    .filter_map(|c| c["path"].as_str())
+                    .collect::<Vec<_>>()
+                    .join(
+                        "
+",
+                    );
+                self.files.insert(id.into(), paths);
+            }
+            return true;
+        }
+        if !(rpc["id"].is_string() || rpc["id"].is_number()) {
             return false;
         }
         if self.pending.iter().any(|item| item.rpc["id"] == rpc["id"]) {
             return true;
         }
         let now = crate::hooks::now_ms();
-        let Some(view) = card(rpc, now) else {
+        let Some(mut view) = card(rpc, now) else {
             return false;
         };
+        if rpc["method"] == FILE {
+            if let Some(paths) = p["itemId"]
+                .as_str()
+                .and_then(|id| self.files.remove(id))
+                .filter(|s| !s.is_empty())
+            {
+                let detail = match p["grantRoot"].as_str() {
+                    Some(root) => format!("{root}\n{paths}"),
+                    None => paths,
+                };
+                view["input"] = json!(detail);
+                view["detail"] = json!(detail);
+            }
+        }
         let id = format!("codex:{}:{}", self.thread, uuid::Uuid::new_v4().simple());
         let Some(ticket) = self.requests.register_native_held(id, view, now) else {
             return false;

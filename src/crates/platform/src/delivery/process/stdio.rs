@@ -1,4 +1,4 @@
-//! A short-lived Codex app-server on stdio: one JSON-RPC request at a time,
+//! A Codex app-server on stdio: one JSON-RPC request at a time,
 //! each bounded by the server's timeout for both its write and its answer.
 use super::*;
 use crate::delivery::codex::approvals::Approvals;
@@ -8,8 +8,7 @@ use std::{
     process::Child,
 };
 
-/// One short-lived stdio app-server, to create a thread or queue a message;
-/// never a session's own client or a background collector.
+/// Short-lived for queries and queue writes, retained for managed turns.
 pub(in crate::delivery) struct StdioServer {
     child: Child,
     /// Ends the server's descendants with it, where the host can.
@@ -205,7 +204,11 @@ impl StdioServer {
         if value["method"] == "turn/completed" {
             self.completed = Some(value["params"].clone());
         } else if value.get("method").is_some()
-            && (value.get("id").is_some() || value["method"] == "serverRequest/resolved")
+            && (value.get("id").is_some()
+                || value["method"] == "serverRequest/resolved"
+                || value["method"] == "item/fileChange/patchUpdated"
+                || (value["method"] == "item/started"
+                    && value["params"]["item"]["type"] == "fileChange"))
         {
             if let Some(early) = &mut self.early {
                 early.push(value.clone());

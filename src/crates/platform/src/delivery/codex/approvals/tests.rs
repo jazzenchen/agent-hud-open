@@ -90,3 +90,16 @@ fn a_command_with_only_cancel_as_the_negative_choice_still_gets_a_card() {
     );
     assert_eq!(response(&rpc, &Value::Null), json!({"decision":"cancel"}));
 }
+
+#[test]
+fn a_patch_card_shows_only_paths_from_the_matching_turn() {
+    let requests = Requests::default();
+    let mut cards = Approvals::new(requests.clone(), "thread", "turn");
+    let mut event = json!({"method":"item/fileChange/patchUpdated","params":{"threadId":"thread","turnId":"turn","itemId":"item","changes":[{"path":"a.rs","diff":"private"}]}});
+    assert!(cards.receive(&event));
+    event["params"]["turnId"] = json!("old");
+    event["params"]["changes"][0]["path"] = json!("other");
+    assert!(!cards.receive(&event));
+    assert!(cards.receive(&ask(FILE, json!(5))));
+    assert_eq!(requests.views(0)[0]["detail"], "a.rs");
+}
