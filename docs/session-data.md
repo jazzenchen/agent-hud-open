@@ -149,7 +149,7 @@ HUD, once per usage projection.
 | `listed` | Its agent lists it, and it is not put away here | Every list |
 | `archived` | Archived by its agent, or in Agent HUD alone | The Archived view |
 | `deleted` | Its agent has it no more; its tokens still count | Nowhere |
-| `unlisted` | Its agent's own list leaves it out while its log is there: one its agent never lists, such as a `codex exec` run, or one that may have been deleted | A search; also the lists of the last days, as before there was a directory |
+| `unlisted` | Its agent's own list leaves it out while its log is there: one its agent never lists, such as a `codex exec` run, or one that may have been deleted | Recent sessions, history and search |
 
 The lists of the last days (the HUD, the Mac's Sessions page, what phones read)
 keep their scopes; the directory has no time limit. A sub-agent is no entry of
@@ -162,7 +162,7 @@ its own: it is listed where its parent is, whatever its own age.
   `client`, `surface`, `startedBy` and `startedBySource` or `sideChatOf`, how
   many `children`, `text: "gone"` where the agent cleared its log. `before`
   leaves out those active since, which the reader has from the lists of the last
-  days. `unlisted` names the sessions in those lists that this one leaves out:
+  days. `unlisted` names the sessions in those lists omitted by the agent:
   the ones active since `held`, how far back the reader's go (`before`, unless
   given). `search` finds them too, of any age (`state: "unlisted"`).
 - `session_entry {source, id}` gives one session of any age and any state: its

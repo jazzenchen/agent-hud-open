@@ -57,14 +57,14 @@ impl AgentHudCore {
             let state = projection.directory.state(&head.path);
             let at = presentation.activity_at(head, None).unwrap_or(0);
             let later = before.is_some_and(|before| at >= before);
-            match state {
-                State::Listed => {}
-                State::Unlisted if !search.is_empty() => {}
-                State::Unlisted if held.is_some_and(|held| at >= held) => {
-                    unlisted.push(json!({"source":head.source,"id":head.id}));
-                    continue;
-                }
-                _ => continue,
+            if !state.visible() {
+                continue;
+            }
+            // The overlap with recent records is intentional. Keep the marker
+            // for readers that label sessions omitted by the client.
+            if state == State::Unlisted && search.is_empty() && held.is_some_and(|held| at >= held)
+            {
+                unlisted.push(json!({"source":head.source,"id":head.id}));
             }
             if later || !self.session_matches(&search, head) {
                 continue;

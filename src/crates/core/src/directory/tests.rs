@@ -134,14 +134,14 @@ fn every_listed_session_is_there_whatever_its_age() {
     home.tab(3, true, None);
     let mut core = home.core();
     let (all, page) = read(&mut core, json!({}));
-    assert_eq!(all, [id(1), id(4), id(2)], "the latest first");
-    assert_eq!(page["total"], 3);
+    assert_eq!(all, [id(1), id(6), id(4), id(5), id(2)], "the latest first");
+    assert_eq!(page["total"], 5);
 
     // A reader with the last days from elsewhere takes the rest, and hears
-    // which of those days' sessions the directory leaves out.
+    // which sessions the client omits.
     let week = json!({"before":home.now - 7 * DAY});
     let (older, page) = read(&mut core, week);
-    assert_eq!(older, [id(4), id(2)]);
+    assert_eq!(older, [id(4), id(5), id(2)]);
     assert_eq!(page["unlisted"], json!([{"source":"claude","id":id(6)}]));
 
     // A search finds those the app's list leaves out, and says so; never an
@@ -277,7 +277,7 @@ fn a_run_from_the_apps_shell_is_listed_under_the_session_that_ran_it() {
     fs::write(file(2), format!("{from}\n{run}")).unwrap();
     let mut core = home.core();
     let (all, page) = read(&mut core, json!({}));
-    assert_eq!(all, [id(1), id(2)], "the third says nothing of itself");
+    assert_eq!(all, [id(1), id(2), id(3)]);
     assert_eq!(page["sessions"][1]["startedBy"], id(1));
     let later = json!({"before":home.now - 5 * DAY});
     let (_, page) = read(&mut core, later);
@@ -285,13 +285,13 @@ fn a_run_from_the_apps_shell_is_listed_under_the_session_that_ran_it() {
     // Its agent took the log away: the run went with it.
     fs::remove_file(file(2)).unwrap();
     core.file_changes(None);
-    assert_eq!(read(&mut core, json!({})).0, [id(1)]);
+    assert_eq!(read(&mut core, json!({})).0, [id(1), id(3)]);
 }
 
 /// Codex lists what a person talks to: its rollouts say on their first line
 /// what started them, and one it archived is archived whatever that was.
 #[test]
-fn codex_exec_runs_are_found_by_a_search_and_not_listed() {
+fn codex_exec_runs_keep_their_unlisted_label_in_history() {
     let home = Home::new();
     let rollout = |n: u32, days: i64, source: Value, archived: bool, compressed: bool| {
         let at = home.now - days * DAY;
@@ -349,7 +349,10 @@ fn codex_exec_runs_are_found_by_a_search_and_not_listed() {
     rollout(5, 50, json!("vscode"), false, true);
     rollout(6, 60, json!("exec"), true, false);
     let mut core = home.core();
-    assert_eq!(read(&mut core, json!({})).0, [id(1), id(5)]);
+    assert_eq!(
+        read(&mut core, json!({})).0,
+        [id(1), id(2), id(3), id(4), id(5)]
+    );
     let (found, page) = read(&mut core, json!({"search":"task"}));
     assert_eq!(found, [id(1), id(2), id(3), id(4), id(5)]);
     let states = page["sessions"].as_array().unwrap().iter();
@@ -367,7 +370,7 @@ fn codex_exec_runs_are_found_by_a_search_and_not_listed() {
     // here, hears of each such run among its own.
     let older = json!({"before":home.now - 5 * DAY,"held":home.now - 8 * DAY});
     let (older, page) = read(&mut core, older);
-    assert_eq!(older, [id(5)]);
+    assert_eq!(older, [id(3), id(4), id(5)]);
     let named = [2, 3].map(|n| json!({"source":"codex","id":id(n)}));
     assert_eq!(page["unlisted"], json!(named));
 

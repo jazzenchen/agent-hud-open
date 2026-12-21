@@ -6,12 +6,10 @@
 //! pages and the actions read it here; none of them works it out again.
 //!
 //! The rules are the same for every agent:
-//! - what is listed is what its agent lists, less what is put away here;
+//! - sessions remain visible when their agent omits them from its list;
 //! - a child is listed where its parent is, whatever its own age;
 //! - an archived session is in the Archived view alone, a deleted one
-//!   nowhere;
-//! - one its agent's list leaves out is found by a search and not listed on
-//!   the page, which shows every age. The lists of the last days show it.
+//!   nowhere.
 use crate::{archive::Archive, compressed, demo::is_demo, starters, AgentHudCore, LogHead};
 use agent_hud_agents::sessions::{Above, Link, OwnLists, There};
 use std::{
@@ -47,6 +45,10 @@ pub(crate) enum State {
 impl State {
     pub fn archived(self) -> bool {
         matches!(self, Self::Archived(_) | Self::PutAway)
+    }
+
+    fn visible(self) -> bool {
+        matches!(self, Self::Listed | Self::Unlisted)
     }
 
     /// As the pages read it.
@@ -149,7 +151,7 @@ impl Directory {
     /// Whether the lists of the last days show `head`'s session: its agent
     /// lists it or leaves it out, and its log is there.
     pub fn lists(&self, head: &LogHead) -> bool {
-        !head.gone && matches!(self.state(&head.path), State::Listed | State::Unlisted)
+        !head.gone && self.state(&head.path).visible()
     }
 }
 
