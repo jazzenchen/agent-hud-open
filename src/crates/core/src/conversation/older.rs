@@ -3,7 +3,7 @@
 //! days alone. A stretch at a time, the latest first, each from where a turn
 //! starts to where the next stretch begins.
 use super::{
-    replay::{replay, Reading, Stretch},
+    replay::{Reading, Stretch},
     turn_start_before,
 };
 use crate::{
@@ -109,7 +109,9 @@ fn file(path: &Path, to: u64, log: &LogHead) -> Result<Stretch, String> {
             _ if compressed::is_archive(path) => None,
             _ => turn_start_before(&log.source, path, from),
         };
-        let mut stretch = replay(&log.source, path, start, from, to, log)?;
+        let mut reading = Reading::default();
+        reading.read(&log.source, path, start, from, to)?;
+        let mut stretch = reading.end(log);
         if start == Some(0) {
             stretch.first = None;
             return Ok(stretch);
@@ -136,9 +138,9 @@ fn database(
         (to != u64::MAX).then_some(from),
         ROWS as usize,
     )?;
-    let mut reading = Reading::new(&log.source);
+    let mut reading = Reading::default();
     for (place, value) in read.lines.iter().filter(|(place, _)| *place < to) {
-        reading.line(value, *place);
+        reading.line(&log.source, value, *place);
     }
     let mut stretch = reading.end(log);
     stretch.first = read

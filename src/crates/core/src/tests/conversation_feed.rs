@@ -1,6 +1,4 @@
-//! A collection pass hands the conversation store each log's turns and items
-//! from the same read that counts its tokens, and fills in what the store
-//! lacks.
+//! Independent native reads and lifecycle notifications.
 use super::*;
 use crate::conversation_feed::{Batch, ConversationSink, Fact, Kind, Role};
 use std::sync::{Arc, Mutex};
@@ -110,8 +108,12 @@ fn a_read_hands_the_store_its_turn_items_and_end_once() {
     );
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = store.take();
     assert!(
         matches!(&facts[0], Fact::TurnStarted { turn, prompt: Some(words), .. } if turn == "prompt-1" && words == "Fix the build"),
@@ -145,6 +147,10 @@ fn a_read_hands_the_store_its_turn_items_and_end_once() {
         true,
     );
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = store.take();
     assert_eq!(
         texts(&facts),
@@ -194,8 +200,12 @@ fn a_message_steered_into_a_claude_turn_is_the_users_words_in_it_once() {
     );
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = store.take();
     let turn = Some("prompt-1".to_owned());
     assert_eq!(
@@ -230,8 +240,12 @@ fn the_pictures_pasted_with_a_claude_prompt_are_kept_in_its_turn() {
     );
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = store.take();
     let turn = Some("prompt-1".to_owned());
     assert_eq!(
@@ -276,8 +290,12 @@ fn a_store_that_never_saw_a_log_gets_its_last_turns() {
     drop(core);
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = store.take();
     assert_eq!(
         texts(&facts),
@@ -305,6 +323,10 @@ fn a_store_that_never_saw_a_log_gets_its_last_turns() {
         .any(|f| matches!(f, Fact::TurnEnded { turn, .. } if turn == "prompt-2")));
     // Filled once: the next pass reads nothing again.
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     assert!(texts(&store.take()).is_empty());
 }
 
@@ -338,8 +360,12 @@ fn a_store_left_behind_gets_only_the_span_it_lacks() {
     let store = Arc::new(Store::default());
     store.positions.lock().unwrap().insert(path.clone(), first);
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = store.take();
     let items = texts(&facts);
     assert!(
@@ -387,8 +413,12 @@ fn a_store_first_meeting_a_log_through_new_lines_still_gets_its_earlier_turns() 
     );
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let items = texts(&store.take());
     assert!(
         items.contains(&(
@@ -432,8 +462,12 @@ fn a_codex_turn_takes_the_prompt_that_follows_its_start() {
     );
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let first = store.take();
     write(
         &path,
@@ -446,6 +480,10 @@ fn a_codex_turn_takes_the_prompt_that_follows_its_start() {
         true,
     );
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = [first, store.take()].concat();
     let prompts = facts
         .iter()
@@ -492,8 +530,12 @@ fn a_command_and_an_edit_carry_their_actions_and_a_later_read_their_results() {
     );
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let details = |facts: &[Fact]| {
         facts
             .iter()
@@ -524,6 +566,10 @@ fn a_command_and_an_edit_carry_their_actions_and_a_later_read_their_results() {
     let failed = json!({"type":"user","sessionId":ID,"timestamp":iso(t + 4_000),"uuid":"r1","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","is_error":true,"content":"error[E0425]: cannot find value"}]}});
     write(&path, &[failed], true);
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     assert_eq!(
         details(&store.take()),
         vec![(
@@ -586,10 +632,18 @@ fn an_antigravity_turn_starts_when_its_prompt_was_written() {
         let store = Arc::new(Store::default());
         let mut core = fixture(home.path());
         core.provider_roots = brain.clone();
-        core.set_conversation_sink(Some(store.clone()));
+        let mut reader = ConversationFeed::default();
         // The store meets the log on this pass and is given it on the next.
         core.request("snapshot", json!({})).unwrap();
+        reader.poll(
+            core.conversation_sources(),
+            &(store.clone() as crate::conversation_feed::Sink),
+        );
         core.request("snapshot", json!({})).unwrap();
+        reader.poll(
+            core.conversation_sources(),
+            &(store.clone() as crate::conversation_feed::Sink),
+        );
         let facts = store.take();
         assert_eq!(starts(&facts), Some(Some(t)), "{facts:#?}");
     }
@@ -618,8 +672,12 @@ fn a_store_that_never_saw_a_compressed_harness_log_gets_its_turns() {
     let mut core = fixture(home.path());
     core.provider_roots
         .push((home.path().join(".dsh/sessions"), "deepseek"));
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let facts = store.take();
     let said = texts(&facts)
         .into_iter()
@@ -638,6 +696,10 @@ fn a_store_that_never_saw_a_compressed_harness_log_gets_its_turns() {
     );
     // Filled once: the next pass reads nothing again.
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     assert!(texts(&store.take()).is_empty());
 }
 
@@ -650,8 +712,12 @@ fn a_new_session_reaches_the_store_while_another_log_waits() {
     std::fs::create_dir_all(&root).unwrap();
     let store = Arc::new(Store::default());
     let mut core = fixture(home.path());
-    core.set_conversation_sink(Some(store.clone()));
+    let mut reader = ConversationFeed::default();
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     let at = Utc::now().timestamp_millis() - 60_000;
     for n in [1, 2] {
         let id = format!("{n}1111111-2222-3333-4444-555555555555");
@@ -662,9 +728,17 @@ fn a_new_session_reaches_the_store_while_another_log_waits() {
     core.reads.budget = Some(1);
     core.file_changes(None);
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     assert_eq!(core.waiting_reads(), 1);
     assert_eq!(store.positions().unwrap().len(), 1, "the one that was read");
     core.request("snapshot", json!({})).unwrap();
+    reader.poll(
+        core.conversation_sources(),
+        &(store.clone() as crate::conversation_feed::Sink),
+    );
     assert_eq!(core.waiting_reads(), 0);
     assert_eq!(store.positions().unwrap().len(), 2);
 }
@@ -702,4 +776,39 @@ fn standard_events_reach_the_host_from_a_claude_log_without_a_conversation_store
     assert_eq!(events[1]["native_session_id"], ID);
     assert_eq!(events[1]["turn_id"], "prompt-1");
     assert_eq!(events[1]["message"], "Done.");
+}
+
+#[test]
+fn indexing_never_moves_the_native_cursor_and_a_partial_append_waits() {
+    let (home, path) = claude_log();
+    let at = Utc::now().timestamp_millis() - 10000;
+    write(&path, &[prompt(at, "p", "hello")], false);
+    let mut core = fixture(home.path());
+    core.request("snapshot", json!({})).unwrap();
+    let store = Arc::new(Store::default());
+    let sink: crate::conversation_feed::Sink = store.clone();
+    let mut feed = ConversationFeed::default();
+    feed.poll(core.conversation_sources(), &sink);
+    assert!(!store.take().is_empty());
+    let log = core.logs.get_mut(&path).unwrap();
+    log.offset = 0;
+    log.parser_version -= 1;
+    feed.poll(core.conversation_sources(), &sink);
+    assert!(store.take().is_empty());
+    let line = said(at + 1, json!([{"type":"text","text":"new"}]), None).to_string();
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap();
+    file.write_all(line.as_bytes()).unwrap();
+    feed.poll(core.conversation_sources(), &sink);
+    assert!(store.take().is_empty());
+    writeln!(file).unwrap();
+    feed.poll(core.conversation_sources(), &sink);
+    assert_eq!(texts(&store.take()).len(), 1);
+    core.file_changes(None);
+    core.request("snapshot", json!({})).unwrap();
+    feed.poll(core.conversation_sources(), &sink);
+    assert!(texts(&store.take()).is_empty());
 }

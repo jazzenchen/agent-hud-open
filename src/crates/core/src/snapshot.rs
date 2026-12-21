@@ -67,14 +67,6 @@ impl crate::AgentHudCore {
         }
         self.finish_indexing_run();
         let remaining = self.waiting_reads();
-        // The conversation store's missing spans wait until the logs are
-        // indexed, so they never slow the first reads. After that they wait
-        // for no log: a new session reaches the store only this way, and one
-        // log that keeps waiting must not keep every new session out.
-        self.reads.settled |= remaining == 0;
-        if self.reads.settled {
-            self.catch_up_conversations();
-        }
         // The lists agents keep of their own sessions are read every pass, so
         // archiving a session there needs no log change to show.
         if self.own_lists.refresh(&self.provider_roots) {

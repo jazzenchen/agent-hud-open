@@ -178,19 +178,33 @@ impl Service {
             .unwrap_or_else(PoisonError::into_inner)
             .runtime
             .set_session_replies(Some(replies));
-        // Before the first collection pass too, so the first reads already
-        // reach the product's conversation store.
+        let stopped = Arc::new(AtomicBool::new(false));
         if let Some(sink) = extension
             .as_ref()
             .and_then(|product| product.conversation_sink())
         {
-            backend
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .runtime
-                .set_conversation_sink(Some(sink));
+            let directory = Arc::downgrade(&backend);
+            let stop = Arc::clone(&stopped);
+            std::thread::Builder::new()
+                .name("agenthud-conversations".into())
+                .spawn(move || {
+                    let mut feed = agent_hud_runtime::ConversationFeed::default();
+                    while !stop.load(Ordering::Acquire) {
+                        let Some(owner) = directory.upgrade() else {
+                            break;
+                        };
+                        let sources = owner
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .runtime
+                            .conversation_sources();
+                        drop(owner);
+                        feed.poll(sources, &sink);
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                    }
+                })
+                .map_err(|e| e.to_string())?;
         }
-        let stopped = Arc::new(AtomicBool::new(false));
         let worker_backend = Arc::clone(&backend);
         let worker_stopped = Arc::clone(&stopped);
         let worker_wake = Arc::clone(&wake);

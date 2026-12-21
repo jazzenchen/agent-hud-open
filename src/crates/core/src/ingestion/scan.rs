@@ -233,12 +233,10 @@ impl AgentHudCore {
             if log.offset == 0 {
                 log.read_kept_name();
             }
-            // One read feeds both the conversation store and lifecycle subscribers.
-            let mut conversation = ((self.conversation_sink.is_some()
-                || self.island_events.subscribed())
-                && source != "codex-index")
+            // Only lifecycle observers consume the parser's transitions. Native
+            // conversations have a separate reader and cursor.
+            let mut conversation = (self.island_events.subscribed() && source != "codex-index")
                 .then(|| self.conversation_gathering(&path));
-            let line_start = log.offset;
             let result = (|| -> std::io::Result<()> {
                 if archive {
                     if !self
@@ -458,13 +456,6 @@ impl AgentHudCore {
                 let facts = self.conversation_gathered(&path, gathered);
                 self.island_events
                     .record_turns(&log, &facts, self.database.as_ref());
-                if let Some(sink) = self.conversation_sink.clone() {
-                    if let Err(error) =
-                        self.deliver_conversation(sink, &path, &log, line_start, facts)
-                    {
-                        errors.push(error);
-                    }
-                }
             }
             if let Some(old_vpath) = adopted_vpath {
                 self.logs.remove(&old_vpath);

@@ -4,6 +4,7 @@ use super::*;
 use agent_hud_agents::transcript::items::{self, LineItem};
 use agent_hud_agents::transcript::turns::{self, TurnStart, Turns};
 
+pub(crate) mod native;
 mod older;
 mod page;
 pub(crate) mod replay;

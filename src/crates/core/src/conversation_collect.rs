@@ -31,7 +31,7 @@ pub(crate) fn before(log: &Log) -> Before {
 /// without the user's words, whose first prompt line then holds them (Codex
 /// starts a turn on `task_started`, a line before its prompt). That turn is
 /// kept between reads of the log.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Gathered {
     pub facts: Vec<Fact>,
     pub awaiting: Option<String>,

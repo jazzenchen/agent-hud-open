@@ -82,14 +82,6 @@ impl AgentHudCore {
         self.session_replies = replies;
     }
 
-    /// The store that keeps conversations; from the next collection pass,
-    /// each log read hands it what it holds of them.
-    pub fn set_conversation_sink(&mut self, sink: Option<conversation_feed::Sink>) {
-        self.conversation_sink = sink;
-        self.conversation_positions = None;
-        self.conversation_gaps.clear();
-    }
-
     pub fn ingest_hook_events(&mut self, events: Vec<agent_hud_agents::HookEvent>) {
         // Where each session's calls go, kept for the reads of its log.
         if let Some(db) = &self.database {

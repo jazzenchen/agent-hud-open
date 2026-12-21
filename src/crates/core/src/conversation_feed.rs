@@ -1,8 +1,4 @@
-//! What a collection pass learns about conversations, handed to a store that
-//! keeps it (docs: root `docs/proposals/conversation-model.md`). Core keeps no
-//! conversation text itself: it reads each log once, for its tokens and its
-//! items together, and passes the items on after the log's ledger
-//! transaction commits.
+//! Native conversation facts shared by readers, lifecycle observers and Remote.
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 /// Who wrote an item.
@@ -85,8 +81,7 @@ pub struct Batch {
     pub facts: Vec<Fact>,
 }
 
-/// A store that keeps conversations. Core calls it from its collection
-/// thread, so `deliver` must not block on anything but its own storage.
+/// A consumer of native changes. Called outside the collector and backend lock.
 pub trait ConversationSink: Send + Sync {
     /// Keeps a batch. An error leaves the store's position where it was, and
     /// core replays from there on a later pass.

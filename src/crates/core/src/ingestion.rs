@@ -37,8 +37,6 @@ pub(crate) struct Reads {
     /// which file: the client says nothing when a turn ends, so quiet is only
     /// seen by looking again.
     pub(crate) bot_poll: Option<(i64, PathBuf)>,
-    /// No log waited once since the launch: the logs it found are read.
-    pub(crate) settled: bool,
     /// How many bytes the next pass may read (`pace_reads`); None for 16 MB.
     pub(crate) budget: Option<u64>,
     /// How long a pass may read; None for `PASS_TIME`.

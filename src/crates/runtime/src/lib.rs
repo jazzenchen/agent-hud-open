@@ -17,7 +17,6 @@ mod routes;
 mod startup;
 #[cfg(test)]
 mod tests;
-pub use agent_hud_core::conversation_feed;
 pub use agent_hud_core::demo::DemoScript;
 pub use agent_hud_core::l10n;
 pub use agent_hud_core::projects;
@@ -25,6 +24,7 @@ pub use agent_hud_core::replies;
 /// What waits on the person (approvals and questions), for host parts that
 /// put their own requests to the person (the clients driven over ACP).
 pub use agent_hud_core::requests::Requests;
+pub use agent_hud_core::{conversation_feed, ConversationFeed};
 pub use agent_hud_platform::app_ancestors;
 pub use agent_hud_platform::brand;
 pub use agent_hud_platform::claude_plugin;
@@ -248,9 +248,8 @@ impl Runtime {
     pub fn on_standard_event(&mut self, dispatch: impl Fn(StandardEvent) + Send + Sync + 'static) {
         self.core.on_standard_event(dispatch);
     }
-    /// The store that keeps conversations (`conversation_feed`).
-    pub fn set_conversation_sink(&mut self, sink: Option<conversation_feed::Sink>) {
-        self.core.set_conversation_sink(sink);
+    pub fn conversation_sources(&self) -> Vec<agent_hud_core::ConversationLocation> {
+        self.core.conversation_sources()
     }
     /// Configure/stop this independent owner outside the desktop Backend lock.
     /// It uses the core's existing Requests; it never creates another Runtime.
