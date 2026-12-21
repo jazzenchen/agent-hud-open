@@ -4,13 +4,30 @@ This preview supports read-only notifications from the desktop app. A handler ca
 
 ## Try a local command
 
-Copy [turn-log](../examples/plugins/turn-log) to `~/.agent-hud/plugins/turn-log/`. The sample needs Python 3 and an executable `record.py` on macOS or Linux. In `~/.agent-hud/enabled-plugins.json`, add the following entry, preserving any other entries.
+Copy [turn-log](../examples/plugins/turn-log) to `~/.agent-hud/plugins/turn-log/`. The sample needs Python 3 and an executable `record.py` on macOS or Linux.
+
+1. Open **Settings → Event plugins** and click **Refresh**. Copying a plugin alone leaves it disabled.
+2. Review its commands and webhook destinations. Click **Choose events**, select the events to share and click **Enable**. Wildcards expand to supported event names. Only the selected names are saved.
+3. Run a turn in a connected agent and check `turns.log` in the plugin folder. To edit the selection, choose events again and click **Save**.
+
+Only enable code you trust. Commands run with your account privileges. The content switch controls which fields Agent HUD sends. It does not sandbox a command. Webhooks can send data off the computer. Settings displays the origin of each webhook and omits credentials, paths and query strings.
+
+A plugin requesting `content` needs explicit consent before it can run. Use **Disable and revoke** to remove its entire grant. Changes made in Settings take effect immediately. Queued deliveries for the previous selection are discarded. A command or HTTP request already in progress may finish.
+
+### Manual configuration
+
+Settings and the desktop app use `~/.agent-hud/enabled-plugins.json`. This entry subscribes to one event declared by the sample plugin.
 
 ```json
-{ "turn-log": [] }
+{
+  "turn-log": {
+    "permissions": [],
+    "events": ["session.turn.completed"]
+  }
+}
 ```
 
-Restart Agent HUD, run a turn in a connected agent, then check `turns.log` in the plugin folder. Remove the entry and restart to turn it off. Copying a plugin alone leaves it disabled. Only enable code you trust. A command runs with your user account's privileges. The content setting only controls which fields Agent HUD sends.
+The shorter entry `"turn-log": []` subscribes to every event matched by its manifest, including future matches. Preserve other entries when editing by hand. Restart Agent HUD to load manual file changes.
 
 The folder name must match the manifest's `name` and use ASCII letters, digits, underscores or hyphens. The manifest is [plugin.json](../examples/plugins/turn-log/plugin.json). Use an exact event type or one trailing wildcard. Every matching handler runs, so avoid overlapping patterns for the same destination.
 
@@ -49,7 +66,7 @@ Fields depend on the source. Ignore unknown fields and types. Deduplicate with `
 - `session.waiting` reports a client notification with no request card. `session.context.compacted` reports a confirmed transcript boundary.
 - `quota.low` and `quota.reset` follow quota alerts.
 
-By default payloads include metadata such as the working directory and session IDs. To receive available titles, prompts, messages and errors, request `"permissions": ["content"]` in the manifest and grant `["content"]` for that plugin in the enabled file. Missing grants and unknown permission requests disable the plugin.
+By default payloads include metadata such as the working directory and session IDs. To receive available titles, prompts, messages and errors, request `"permissions": ["content"]` in the manifest and approve **Allow content access** in Settings. Missing grants and unknown permission requests disable the plugin.
 
 Transcript events follow collection and can arrive after the underlying action. They cover visible top-level sessions. There is no historical replay on launch. Each plugin processes its own queue in order. The default handler timeout is five seconds, bounded to 1–60 seconds. Delivery is best effort. A full queue (256 events) drops new events. Failures are never retried.
 
