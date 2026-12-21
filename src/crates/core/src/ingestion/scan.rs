@@ -208,7 +208,12 @@ impl AgentHudCore {
             }
             // Only lifecycle observers consume the parser's transitions. Native
             // conversations have a separate reader and cursor.
-            let mut conversation = (self.island_events.subscribed() && source != "codex-index")
+            let mut conversation = ((self.island_events.subscribed()
+                || self
+                    .turn_observer
+                    .as_ref()
+                    .is_some_and(|observer| observer.interested(&log.source, &log.id)))
+                && source != "codex-index")
                 .then(|| self.conversation_gathering(&path));
             let result = (|| -> std::io::Result<()> {
                 if archive {
@@ -427,6 +432,16 @@ impl AgentHudCore {
             };
             if let Some(gathered) = conversation {
                 let facts = self.conversation_gathered(&path, gathered);
+                if let Some(observer) = &self.turn_observer {
+                    observer.observe(&log.source, &log.id, &facts, &|turn| {
+                        log.live
+                            .turns
+                            .iter()
+                            .rev()
+                            .find(|t| t.id.as_deref() == Some(turn))
+                            .and_then(|t| t.started)
+                    });
+                }
                 self.island_events
                     .record_turns(&log, &facts, self.database.as_ref());
             }

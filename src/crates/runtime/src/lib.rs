@@ -248,6 +248,10 @@ impl Runtime {
     pub fn on_standard_event(&mut self, dispatch: impl Fn(StandardEvent) + Send + Sync + 'static) {
         self.core.on_standard_event(dispatch);
     }
+    pub fn observe_turns(&mut self, observer: Arc<dyn conversation_feed::TurnObserver>) {
+        self.core.observe_turns(observer);
+    }
+
     pub fn conversation_sources(&self) -> Vec<agent_hud_core::ConversationLocation> {
         self.core.conversation_sources()
     }

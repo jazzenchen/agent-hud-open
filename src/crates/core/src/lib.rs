@@ -168,6 +168,7 @@ pub struct AgentHudCore {
     claude_projects_supported: bool,
     /// The host's way into a session (`replies`); None in the public build.
     session_replies: Option<std::sync::Arc<dyn replies::SessionReplies>>,
+    turn_observer: Option<std::sync::Arc<dyn conversation_feed::TurnObserver>>,
     /// Each log's turn that started without the user's words, until its
     /// first prompt line names them (`conversation_collect::Gathered`).
     conversation_awaiting: HashMap<PathBuf, String>,
@@ -319,6 +320,7 @@ impl AgentHudCore {
             claude_desktop: Default::default(),
             claude_projects_supported: false,
             session_replies: None,
+            turn_observer: None,
             conversation_awaiting: HashMap::new(),
             conversation_calls: HashMap::new(),
             workbuddy_metering: Default::default(),

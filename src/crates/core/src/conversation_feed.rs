@@ -81,6 +81,26 @@ pub struct Batch {
     pub facts: Vec<Fact>,
 }
 
+/// Lightweight subscriber to facts already committed by the collector.
+pub trait TurnObserver: Send + Sync {
+    fn interested(&self, source: &str, session: &str) -> bool;
+    /// The prompt can arrive one read after its turn started. Look up
+    /// the original start in live facts only in that case.
+    fn observe(
+        &self,
+        source: &str,
+        session: &str,
+        facts: &[Fact],
+        started: &dyn Fn(&str) -> Option<i64>,
+    );
+}
+
+impl crate::AgentHudCore {
+    pub fn observe_turns(&mut self, observer: Arc<dyn TurnObserver>) {
+        self.turn_observer = Some(observer);
+    }
+}
+
 /// A consumer of native changes. Called outside the collector and backend lock.
 pub trait ConversationSink: Send + Sync {
     /// Keeps a batch. An error leaves the store's position where it was, and
