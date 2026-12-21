@@ -70,6 +70,14 @@ pub(crate) async fn native_request(
                     params.get("params").cloned().unwrap_or(Value::Null),
                 );
         }
+        if method == "custom_agents" {
+            if !in_settings {
+                return Err("Custom agents are managed in Settings".into());
+            }
+            crate::demo::leaves_clients_alone(&app)?;
+            let hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
+            return agent_hud_runtime::hooks::custom::settings(hooks.data_dir(), &params);
+        }
         if method == "standard_plugins" {
             if !in_settings {
                 return Err("Plugins are managed in Settings".into());
