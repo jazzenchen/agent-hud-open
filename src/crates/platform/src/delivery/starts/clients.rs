@@ -191,7 +191,7 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<StartReceipt> {
-        if self.agy_starts() && !self.antigravity_in_app(request) {
+        if self.agy_starts() {
             // Its command line's route: `agy acp`, which keeps the session
             // apart from those the person's own `agy` runs, asks the person
             // before a tool and takes a later message. The headless run

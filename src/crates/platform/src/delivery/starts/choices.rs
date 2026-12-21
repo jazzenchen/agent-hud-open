@@ -65,8 +65,12 @@ impl SessionStarts {
     /// command line) or until its first turn ends and then in the desktop
     /// app. Codex can also keep its own writer for CLI turns.
     pub fn start_apps(&self, provider: Provider) -> Vec<StartApp> {
-        if provider == Provider::Codex && self.desktop(provider) && codex_pinned().is_none() {
-            return vec![StartApp::Desktop, StartApp::Cli];
+        if provider == Provider::Codex
+            && self.desktop(provider)
+            && codex_pinned().is_none()
+            && self.config.codex().is_some()
+        {
+            return vec![StartApp::Cli, StartApp::Desktop];
         }
         let both = match provider {
             Provider::Claude => self.desktop(provider) && self.config.claude().is_some(),
@@ -79,9 +83,18 @@ impl SessionStarts {
         }
     }
     pub(super) fn default_desktop(&self, provider: Provider) -> bool {
-        self.desktop(provider)
-            && !(provider == Provider::Codex
-                && codex_pinned() == Some(agent_hud_agents::brand::Kind::Cli))
+        match provider {
+            Provider::Claude => self.config.claude().is_none() && self.desktop(provider),
+            Provider::Codex => {
+                self.desktop(provider)
+                    && match codex_pinned() {
+                        Some(kind) => kind != agent_hud_agents::brand::Kind::Cli,
+                        None => self.config.codex().is_none(),
+                    }
+            }
+            Provider::Antigravity if self.agy_starts() => false,
+            _ => self.desktop(provider),
+        }
     }
     /// Whether a start runs in the client's desktop app: the one it names,
     /// where the client has it, else the client's usual way.

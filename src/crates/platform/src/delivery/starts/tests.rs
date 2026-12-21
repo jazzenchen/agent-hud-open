@@ -77,18 +77,18 @@ fn desktop_apps_are_looked_for_at_every_start() {
     fixture.install("ChatGPT.app", true, true);
     assert_eq!(
         app(&mut starts, &fixture, Provider::Claude).as_deref(),
-        Some("desktop")
+        Some("cli")
     );
     assert_eq!(
         app(&mut starts, &fixture, Provider::Codex).as_deref(),
-        Some("desktop")
+        Some("cli")
     );
 
     fixture.install("ChatGPT.app", true, false);
     fixture.install("Codex.app", false, true);
     assert_eq!(
         app(&mut starts, &fixture, Provider::Codex).as_deref(),
-        Some("desktop")
+        Some("cli")
     );
 
     fixture.install("Claude.app", false, false);
@@ -102,12 +102,17 @@ fn desktop_apps_are_looked_for_at_every_start() {
         CODEX_WITHOUT_DESKTOP
     );
 
+    assert_eq!(starts.start_apps(Provider::Claude), Vec::<StartApp>::new());
     // An app in ~/Applications counts as well.
     fixture.install("Claude.app", true, true);
     let mut later = fixture.starts();
     assert_eq!(
+        later.start_apps(Provider::Claude),
+        vec![StartApp::Cli, StartApp::Desktop]
+    );
+    assert_eq!(
         app(&mut later, &fixture, Provider::Claude).as_deref(),
-        Some("desktop")
+        Some("cli")
     );
 }
 
@@ -128,7 +133,12 @@ fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     fixture.install("Claude.app", true, true);
     let mut starts = fixture.starts();
     starts.update_offers(&fixture.sessions());
-    let receipt = starts.start(fixture.request()).unwrap();
+    let receipt = starts
+        .start(StartRequest {
+            app: Some(StartApp::Desktop),
+            ..fixture.request()
+        })
+        .unwrap();
     assert!(receipt.handoff_pending);
     assert_eq!(
         fixture.fake.calls.lock().unwrap()[0],
@@ -155,7 +165,12 @@ fn a_turn_that_ended_with_a_question_moves_and_the_receipt_is_saved() {
     fixture.install("Claude.app", false, true);
     let mut starts = fixture.starts();
     starts.update_offers(&fixture.sessions());
-    let mut receipt = starts.start(fixture.request()).unwrap();
+    let mut receipt = starts
+        .start(StartRequest {
+            app: Some(StartApp::Desktop),
+            ..fixture.request()
+        })
+        .unwrap();
     assert_eq!(starts.handoff_check(&receipt), HandoffCheck::Wait);
     assert!(!starts.handoff_if_stopped(&mut receipt).unwrap());
     assert_eq!(fixture.fake.ran("stop"), 0);
@@ -173,7 +188,15 @@ fn a_turn_that_ended_with_a_question_moves_and_the_receipt_is_saved() {
     assert!(!fixture.saved_receipt().handoff_pending);
     assert!(starts.pending_handoffs().is_empty());
     // A retried phone request gets the saved receipt and starts nothing.
-    assert!(!starts.start(fixture.request()).unwrap().handoff_pending);
+    assert!(
+        !starts
+            .start(StartRequest {
+                app: Some(StartApp::Desktop),
+                ..fixture.request()
+            })
+            .unwrap()
+            .handoff_pending
+    );
     assert_eq!(fixture.fake.ran("--bg"), 1);
 }
 
@@ -183,7 +206,12 @@ fn a_running_turn_waits_and_a_session_held_elsewhere_is_left_alone() {
     fixture.install("Claude.app", false, true);
     let mut starts = fixture.starts();
     starts.update_offers(&fixture.sessions());
-    let receipt = starts.start(fixture.request()).unwrap();
+    let receipt = starts
+        .start(StartRequest {
+            app: Some(StartApp::Desktop),
+            ..fixture.request()
+        })
+        .unwrap();
 
     // Background work the turn left running keeps the job.
     fixture.fake.set_turn("working", Some("idle"));
@@ -253,11 +281,12 @@ fn codex_refuses_either_start_selection_before_creating_a_receipt() {
     fixture.install("Codex.app", false, true);
     let mut starts = fixture.starts();
     starts.update_offers(&fixture.sessions());
-    assert!(!starts.model_at_start(Provider::Codex));
-    assert!(!starts.effort_at_start(Provider::Codex));
+    assert!(starts.model_at_start(Provider::Codex));
+    assert!(starts.effort_at_start(Provider::Codex));
     for (model, effort) in [(Some("gpt-6-luna"), None), (None, Some("high"))] {
         let request = StartRequest {
             provider: Provider::Codex,
+            app: Some(StartApp::Desktop),
             model: model.map(str::to_owned),
             reasoning_effort: effort.map(str::to_owned),
             ..without_project(REQUEST)
@@ -279,8 +308,9 @@ fn claude_desktop_refuses_a_named_model_before_creating_a_receipt() {
     starts.update_offers(&fixture.sessions());
     // The desktop app takes the session in after its first turn and runs
     // the rest in the model chosen in the app.
-    assert!(!starts.model_at_start(Provider::Claude));
+    assert!(starts.model_at_start(Provider::Claude));
     let request = StartRequest {
+        app: Some(StartApp::Desktop),
         model: Some("haiku".into()),
         ..without_project(REQUEST)
     };
