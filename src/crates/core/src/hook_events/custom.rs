@@ -93,7 +93,7 @@ impl AgentHudCore {
         }
         let at = iso(event.at_ms);
         let data = &event.data;
-        let mut row=slot.as_ref().map(|old|old.data.clone()).unwrap_or_else(||json!({
+        let mut row = slot.as_ref().map(|old| old.data.clone()).unwrap_or_else(|| json!({
             "id":event.session_id,"source":event.source,"title":data["agentName"],"state":"idle","model":"Unknown",
             "tokens":0,"cost":null,"contextPercent":null,"logPath":null,"parentId":null,
             "usageStatus":"unavailable","evidence":"completion-hook","liveFacts":{"requests":[]}
@@ -110,6 +110,14 @@ impl AgentHudCore {
             row["model"] = data["usage"]["model"].clone();
         }
         let mut facts = row["liveFacts"].take();
+        // An agent can report an outcome without first reporting a start.
+        // Never carry a finished turn or a different turn's start into it.
+        if outcome != "compacted"
+            && (facts["endedAt"].is_string()
+                || (data["turn_id"].is_string() && data["turn_id"] != facts["turnId"]))
+        {
+            facts = json!({"requests":[]});
+        }
         facts["lastEventAt"] = at.clone();
         facts["observedAt"] = at.clone();
         match outcome {
@@ -137,8 +145,13 @@ impl AgentHudCore {
                     .cloned()
                     .unwrap_or_default();
                 let start = facts["turnStartedAt"].clone();
+                let message = if outcome == "failed" {
+                    &data["error"]
+                } else {
+                    &data["message"]
+                };
                 facts = json!({"turnId":turn,"turnStartedAt":start,"outcome":outcome,"endedAt":at,
-                    "observedAt":at,"lastEventAt":at,"message":data["message"],"error":data["error"],
+                    "observedAt":at,"lastEventAt":at,"message":message,
                     "limitedUntil":data["limited_until"],"reason":data["reason"],"requests":[]});
                 if let Some(usage) = data.get("usage") {
                     facts["usage"] = usage.clone();
@@ -183,6 +196,9 @@ mod tests {
             json!({"type":"session.waiting","session_id":"s","message":"hello"}),
             json!({"type":"session.context.compacted","session_id":"s","trigger":"manual"}),
             json!({"type":"session.turn.completed","session_id":"s","message":"answer","agent":{"id":"codex"},"usage":{"input_tokens":3,"private":"hidden"}}),
+            json!({"type":"session.turn.failed","session_id":"s","turn_id":"t2","error":"private error"}),
+            json!({"type":"session.turn.limited","session_id":"s","limited_until":"2027-01-02T03:04:05Z"}),
+            json!({"type":"session.turn.interrupted","session_id":"s","turn_id":"t4"}),
             json!({"type":"session.ended","session_id":"s","reason":"agent"}),
         ];
         core.ingest_hook_events(reports.iter().map(|p| report(p.clone()).unwrap()).collect());
@@ -206,11 +222,16 @@ mod tests {
                 row.get("prompt").is_none()
                     && row.get("message").is_none()
                     && row.get("title").is_none()
+                    && row.get("error").is_none()
             );
         }
         assert_eq!(data[3]["trigger"], "manual");
         assert_eq!(data[4]["usage"], json!({"input_tokens":3}));
         assert_eq!(data[4]["message"], "answer");
-        assert_eq!(data[5]["reason"], "agent");
+        assert_eq!(data[5]["error"], "private error");
+        assert_eq!(data[5]["turn_id"], "t2");
+        assert!(data[6].get("turn_id").is_none());
+        assert_eq!(data[6]["limited_until"], "2027-01-02T03:04:05Z");
+        assert_eq!(data[8]["reason"], "agent");
     }
 }
