@@ -54,13 +54,13 @@ fn claude_goes_by_its_plugin_its_command_line_and_its_hooks() {
         (nothing.means(), nothing.reason),
         (None, Reason::NothingReady)
     );
-    // Its plugin steers too; nothing stops its turn.
+    // The same plugin can steer or stop when the session reports support.
     let into_a_turn = |can| {
         let ask = message_ask(std::slice::from_ref(can), Some("claude"), false);
         for_message(claude, &here, ask, &|_, _| true)
     };
     assert_eq!(into_a_turn(&Can::Steer).means(), Some(Means::Plugin));
-    assert_eq!(into_a_turn(&Can::Stop).reason, Reason::CannotDo);
+    assert_eq!(into_a_turn(&Can::Stop).means(), Some(Means::Plugin));
 }
 
 #[test]
