@@ -12,8 +12,15 @@ impl AgentHudCore {
     /// and should enqueue work, never run a plugin while holding the core.
     pub fn on_standard_event(&mut self, dispatch: impl Fn(StandardEvent) + Send + Sync + 'static) {
         let sink: Sink = Arc::new(dispatch);
-        self.requests.observe(&sink);
+        self.requests.observe(Some(&sink));
         self.island_events.standard = Some(sink);
+    }
+
+    /// Stop projecting committed turns when the last desktop plugin leaves.
+    pub fn clear_standard_event_sink(&mut self) {
+        self.requests.observe(None);
+        self.island_events.standard = None;
+        self.island_events.pending.clear();
     }
 }
 

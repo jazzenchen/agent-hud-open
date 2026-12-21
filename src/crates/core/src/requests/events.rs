@@ -23,9 +23,10 @@ pub(crate) enum End<'a> {
 }
 
 impl Requests {
-    pub(crate) fn observe(&self, sink: &Arc<Sink>) {
+    pub(crate) fn observe(&self, sink: Option<&Arc<Sink>>) {
         let mut state = self.0.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.events.sink = Some(Arc::downgrade(sink));
+        state.events.queue.clear();
+        state.events.sink = sink.map(Arc::downgrade);
     }
 
     pub(super) fn dispatch_events(&self) {
@@ -82,7 +83,7 @@ mod tests {
             let _ = reader.revision();
             tx.send(event).unwrap();
         });
-        requests.observe(&sink);
+        requests.observe(Some(&sink));
         (sink, rx)
     }
 

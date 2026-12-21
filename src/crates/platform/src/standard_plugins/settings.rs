@@ -48,17 +48,21 @@ impl Subscriptions {
                 }
             }
         }
-        this.attach(core);
+        this.update_dispatcher(core);
         this
     }
-    fn attach(&mut self, core: &mut AgentHudCore) {
-        if self.attached
-            || self
-                .workers
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .is_empty()
-        {
+    fn update_dispatcher(&mut self, core: &mut AgentHudCore) {
+        let needed = !self
+            .workers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty();
+        if self.attached == needed {
+            return;
+        }
+        if !needed {
+            core.clear_standard_event_sink();
+            self.attached = false;
             return;
         }
         let workers = self.workers.clone();
@@ -132,7 +136,7 @@ impl Subscriptions {
                     workers.insert(name, worker);
                 }
             }
-            self.attach(core);
+            self.update_dispatcher(core);
         }
         let mut names: BTreeSet<String> = file.keys().cloned().collect();
         match fs::read_dir(&root) {

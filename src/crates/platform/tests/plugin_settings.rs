@@ -63,6 +63,12 @@ fn settings_require_explicit_grants_filter_live_events_and_revoke_without_restar
     assert_eq!(lines.lines().count(), 2, "{lines}");
     assert!(lines.contains("private"));
     assert!(!lines.contains("closed"));
+    // Changing a valid manifest between review and save requires a new review.
+    let original = fs::read_to_string(&manifest).unwrap();
+    fs::write(&manifest, original.replace("./record", "record")).unwrap();
+    assert!(plugins
+        .settings(&mut core, home, &json!({"change":change}))
+        .is_err());
     fs::write(&manifest, "{}").unwrap();
     assert!(plugins
         .settings(&mut core, home, &json!({"change":change}))
@@ -88,6 +94,23 @@ fn settings_require_explicit_grants_filter_live_events_and_revoke_without_restar
         json!({"other":[]})
     );
     assert_eq!(read(), lines);
+    fs::write(&manifest, original).unwrap();
+    plugins
+        .settings(&mut core, home, &json!({"change":change}))
+        .unwrap();
+    ask("d");
+    for _ in 0..200 {
+        if read().contains("\"request_id\":\"d\"") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(read().lines().count(), 3);
+    assert!(!read().contains("\"request_id\":\"c\""));
+    let mut restarted = AgentHudCore::new(vec![], home.join("next"));
+    let mut loaded = standard_plugins::install(&mut restarted, home);
+    let rows = loaded.settings(&mut restarted, home, &json!({})).unwrap();
+    assert_eq!(rows[0]["selected"], change["events"]);
     fs::write(&config, "broken").unwrap();
     assert!(plugins
         .settings(
