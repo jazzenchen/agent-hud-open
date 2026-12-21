@@ -2,6 +2,8 @@
 //! A manifest requests permissions. Only the separate user file grants them.
 use agent_hud_core::{AgentHudCore, StandardEvent};
 use serde::Deserialize;
+mod catalog;
+use catalog::{command_path, Grant, Plugin};
 use std::{
     collections::BTreeMap,
     fs,
@@ -55,15 +57,9 @@ impl Hook {
         let timeout = Duration::from_secs(self.timeout.unwrap_or(5).clamp(1, 60));
         match &self.target {
             Target::Command { command } => {
-                if command.is_absolute() {
-                    return false;
-                }
-                let Ok(path) = folder.join(command).canonicalize() else {
+                let Some(path) = command_path(folder, command) else {
                     return false;
                 };
-                if !path.starts_with(folder) || !path.is_file() {
-                    return false;
-                }
                 crate::delivery::process::notify_plugin(&path, folder, body.to_vec(), timeout)
                     .unwrap_or(false)
             }
@@ -89,33 +85,15 @@ impl Hook {
     }
 }
 
-fn subscribe(
-    root: &Path,
-    name: &str,
-    granted: &[String],
-) -> Option<mpsc::SyncSender<Arc<StandardEvent>>> {
-    if name.is_empty()
-        || !name
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-    {
+fn subscribe(plugin: Plugin, grant: Grant) -> Option<mpsc::SyncSender<Arc<StandardEvent>>> {
+    if !plugin.authorized(&grant) {
         return None;
     }
-    let folder = root.join(name).canonicalize().ok()?;
-    if folder.parent() != Some(root) {
-        return None;
-    }
-    let manifest: Manifest =
-        serde_json::from_slice(&fs::read(folder.join("plugin.json")).ok()?).ok()?;
-    if manifest.name != name
-        || manifest
-            .permissions
-            .iter()
-            .any(|p| p != "content" || !granted.contains(p))
-    {
-        return None;
-    }
-    let content = manifest.permissions.iter().any(|p| p == "content");
+    let content = plugin.content();
+    let Plugin {
+        manifest, folder, ..
+    } = plugin;
+    let name = &manifest.name;
     let (tx, rx) = mpsc::sync_channel::<Arc<StandardEvent>>(256);
     std::thread::Builder::new()
         .name(format!("hook-{name}"))
@@ -124,6 +102,9 @@ fn subscribe(
                 let Some(kind) = event.metadata()["type"].as_str() else {
                     continue;
                 };
+                if !grant.includes(kind) {
+                    continue;
+                }
                 let mut body = Vec::new();
                 for (pattern, hooks) in &manifest.hooks {
                     if !matches_event(pattern, kind) {
@@ -187,10 +168,7 @@ pub fn install(core: &mut AgentHudCore, home: &Path) {
     {
         eprintln!("Agent HUD could not write plugin capabilities");
     }
-    let Ok(bytes) = fs::read(base.join("enabled-plugins.json")) else {
-        return;
-    };
-    let Ok(grants) = serde_json::from_slice::<BTreeMap<String, Vec<String>>>(&bytes) else {
+    let Ok(grants) = catalog::grants(&base) else {
         return;
     };
     let Ok(root) = base.join("plugins").canonicalize() else {
@@ -198,7 +176,7 @@ pub fn install(core: &mut AgentHudCore, home: &Path) {
     };
     let workers = grants
         .into_iter()
-        .filter_map(|(name, permissions)| subscribe(&root, &name, &permissions))
+        .filter_map(|(name, grant)| subscribe(Plugin::load(&root, &name)?, grant))
         .collect::<Vec<_>>();
     if workers.is_empty() {
         return;
@@ -296,9 +274,10 @@ mod tests {
             json!({"name":"demo","permissions":["content"],"hooks":{}}).to_string(),
         )
         .unwrap();
-        assert!(subscribe(&root, "demo", &[]).is_none());
-        assert!(subscribe(&root, "demo", &["content".into()]).is_some());
-        assert!(subscribe(&root, "../demo", &[]).is_none());
+        let plugin = Plugin::load(&root, "demo").unwrap();
+        assert!(!plugin.authorized(&Grant::All(vec![])));
+        assert!(plugin.authorized(&Grant::All(vec!["content".into()])));
+        assert!(Plugin::load(&root, "../demo").is_none());
     }
 
     #[cfg(unix)]
