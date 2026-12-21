@@ -307,6 +307,7 @@ mod wake {
     fn leave(clients: &LocalClients, id: &str) {
         let left = clients.send(request(id, "Look at the tests")).unwrap();
         assert_eq!(left.state, DeliveryState::Waiting);
+        assert_eq!(left.channel, None);
     }
 
     /// What the session's own stop hook would take now.
@@ -314,6 +315,21 @@ mod wake {
         ClaudeChannel::new(fixture.receipts().join("hook-channel"))
             .take_next("kimi--session_1", SystemTime::now())
             .unwrap()
+    }
+
+    #[test]
+    fn the_hook_can_take_a_message_even_when_acp_was_available() {
+        let fixture = StartFixture::new();
+        let clients = clients(&fixture, &Fake::new(Offers::default()));
+        leave(&clients, "m-1");
+        assert_eq!(hook_takes(&fixture).unwrap().0, "m-1");
+        let receipt = clients
+            .receipt(Provider::Kimi, SESSION, "m-1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(receipt.state, DeliveryState::Started);
+        assert_eq!(receipt.channel, Some(agent_hud_agents::brand::Means::Hooks));
+        assert_eq!(receipt.request_id, "m-1");
     }
 
     #[test]
@@ -483,7 +499,9 @@ mod wake {
         leave(&clients, "m-1");
         let folder = fixture.home().join("project");
         let woken = clients.wake(Provider::Kimi, SESSION, "m-1", &folder, &PROMPTED);
-        assert_eq!(woken.unwrap().state, DeliveryState::Started);
+        let woken = woken.unwrap();
+        assert_eq!(woken.state, DeliveryState::Started);
+        assert_eq!(woken.channel, Some(agent_hud_agents::brand::Means::Acp));
         let latest = Prompted {
             at: Some(crate::hooks::now_ms()),
             desktop_at: None,

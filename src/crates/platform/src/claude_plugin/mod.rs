@@ -274,6 +274,7 @@ impl ClaudeChannel {
                 }
                 value["takenAt"] = serde_json::json!(at);
                 value["startedAt"] = serde_json::json!(at);
+                value["channel"] = serde_json::json!(agent_hud_agents::brand::Means::Hooks);
                 write_json(&path, &value)?;
                 return Ok(Some((id, text)));
             }

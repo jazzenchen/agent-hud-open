@@ -106,6 +106,7 @@ impl LocalClients {
             request_id: request.request_id.clone(),
             client_request_id: format!("agent-hud:{}", request.request_id),
             turn_id: None,
+            channel: None,
             owner_client_id: None,
             state: DeliveryState::Uncertain,
             at_ms: millis(now),
@@ -184,6 +185,7 @@ impl LocalClients {
                     .leave(request, now)
                     .map(|(state, turn)| {
                         receipt.state = state;
+                        receipt.channel = Some(Means::Plugin);
                         receipt.turn_id = turn;
                         receipt.reason = None;
                         receipt.clone()
@@ -213,6 +215,7 @@ impl LocalClients {
             .and_then(|channel| channel.leave(request, now))
             .map(|(state, turn)| {
                 receipt.state = state;
+                receipt.channel = Some(Means::Plugin);
                 receipt.turn_id = turn;
                 receipt.reason = None;
                 receipt.clone()

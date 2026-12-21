@@ -91,6 +91,7 @@ fn an_idle_session_takes_its_message_over_kap_once_and_its_hook_never_does() {
     let folder = fixture.home().join("project");
     let woken = clients.wake(Provider::Kimi, SESSION, "m-1", &folder, &PROMPTED);
     let woken = woken.unwrap();
+    assert_eq!(woken.channel, Some(agent_hud_agents::brand::Means::Kap));
     assert_eq!((woken.state, woken.reason), (DeliveryState::Started, None));
     assert_eq!(server.prompts().len(), 1);
     let sent = &server.requests()[0];
@@ -102,7 +103,10 @@ fn an_idle_session_takes_its_message_over_kap_once_and_its_hook_never_does() {
         .contains("Look at the tests"));
     assert_eq!(hook_takes(&fixture), None);
     let again = clients.wake(Provider::Kimi, SESSION, "m-1", &folder, &PROMPTED);
-    assert_eq!(again.unwrap().state, DeliveryState::Started);
+    let again = again.unwrap();
+    assert_eq!(again.state, DeliveryState::Started);
+    assert_eq!(again.channel, woken.channel);
+    assert_eq!(again.request_id, woken.request_id);
     assert_eq!(server.prompts().len(), 1);
 }
 
@@ -119,6 +123,7 @@ fn a_session_kimi_holds_elsewhere_keeps_its_message_for_its_stop_hook() {
     let woken = clients.wake(Provider::Kimi, SESSION, "m-1", &folder, &PROMPTED);
     let woken = woken.unwrap();
     assert_eq!(woken.state, DeliveryState::Waiting);
+    assert_eq!(woken.channel, None);
     assert_eq!(woken.reason.as_deref(), Some(crate::delivery::acp::IN_USE));
     assert_eq!(hook_takes(&fixture).as_deref(), Some("m-1"));
 }
@@ -133,6 +138,7 @@ fn a_refusal_gives_it_back_and_an_unclear_answer_never_sends_it_again() {
     let woken = clients.wake(Provider::Kimi, SESSION, "m-1", &folder, &PROMPTED);
     let woken = woken.unwrap();
     assert_eq!(woken.state, DeliveryState::Waiting);
+    assert_eq!(woken.channel, None);
     let reason = woken.reason.unwrap_or_default();
     assert!(reason.contains("session not found"), "{reason}");
     assert_eq!(hook_takes(&fixture).as_deref(), Some("m-1"));

@@ -19,6 +19,7 @@ pub(super) fn second_prompt(
         Ok(()) => Ok(Receipt {
             state: DeliveryState::Steered,
             reason: None,
+            channel: Some(agent_hud_agents::brand::Means::Acp),
             ..receipt.clone()
         }),
         Err(AcpError::Uncertain(_)) => Err(Failure::AcceptanceUncertain),

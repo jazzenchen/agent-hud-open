@@ -180,11 +180,13 @@ pub(super) fn deliver(
         &message_id,
         timeout,
     )?;
+    let channel = Some(handed.channel());
     let (state, reason) = match handed {
         Handed::Queued(reason) => (DeliveryState::Queued, reason),
         Handed::Running => (DeliveryState::Started, Some(exec::RUNNING.into())),
     };
     Ok(Receipt {
+        channel,
         provider: Provider::Codex,
         session_id: target.session_id.clone(),
         thread_id: target.thread_id.clone(),
@@ -306,6 +308,7 @@ pub(super) fn deliver_own(
     let settings = exec::settings(request);
     exec::run_resumed(runner, route, data, thread, &request.text, &settings)?;
     Ok(Receipt {
+        channel: Some(agent_hud_agents::brand::Means::Run),
         provider: Provider::Codex,
         session_id: target.session_id.clone(),
         thread_id: target.thread_id.clone(),

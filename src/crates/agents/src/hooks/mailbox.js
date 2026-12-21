@@ -86,7 +86,7 @@ function agentHudMailbox(source) {
           try {
             agentHudFs.closeSync(agentHudFs.openSync(base + ".claim", "wx", 0o600));
           } catch { continue; /* Another process took it a moment ago. */ }
-          write(path, { ...value, takenAt: at, startedAt: at });
+          write(path, { ...value, takenAt: at, startedAt: at, channel: "observer" });
           return { id: message, text: value.text };
         } catch { /* The next look tries again. */ }
       }

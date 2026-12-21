@@ -233,6 +233,10 @@ impl SendRequest {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Receipt {
+    /// The transport used for this request. A shared mailbox can be claimed
+    /// by several transports, so it has no channel until one takes the words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<agent_hud_agents::brand::Means>,
     pub provider: Provider,
     pub session_id: String,
     pub thread_id: Option<String>,

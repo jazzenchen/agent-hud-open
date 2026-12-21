@@ -307,6 +307,24 @@ impl ClaudeChannel {
         id: &str,
         now: SystemTime,
     ) -> Result<Option<(PromptState, Option<String>)>, Refusal> {
+        Ok(self
+            .state_with_channel(session, id, now)?
+            .map(|(state, reason, _)| (state, reason)))
+    }
+
+    pub(crate) fn state_with_channel(
+        &self,
+        session: &str,
+        id: &str,
+        now: SystemTime,
+    ) -> Result<
+        Option<(
+            PromptState,
+            Option<String>,
+            Option<agent_hud_agents::brand::Means>,
+        )>,
+        Refusal,
+    > {
         let Some(value) = self.outcome(session, id)? else {
             return Ok(None);
         };
@@ -338,7 +356,10 @@ impl ClaudeChannel {
         } else {
             PromptState::Waiting
         };
-        Ok(Some((state, reason)))
+        let channel = value
+            .get("channel")
+            .and_then(|v| serde_json::from_value(v.clone()).ok());
+        Ok(Some((state, reason, channel)))
     }
 
     /// Asks the plugin not to submit `id`. Only the plugin can confirm a

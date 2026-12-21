@@ -111,7 +111,9 @@ impl LocalClients {
         {
             let (session, request) = (&attempt.receipt.session_id, &attempt.receipt.request_id);
             let read = match (attempt.receipt.provider, &self.deepseek) {
-                (Provider::DeepSeek, Some(channel)) => channel.state(session, request, now)?,
+                (Provider::DeepSeek, Some(channel)) => channel
+                    .state(session, request, now)?
+                    .map(|(state, reason)| (state, reason, None)),
                 (Provider::DeepSeek, None) => None,
                 (provider, _) if provider.uses_hook_channel() => {
                     match hook_session_key(provider, session) {
@@ -122,8 +124,13 @@ impl LocalClients {
                 _ => ClaudeChannel::new(self.paths.claude_channel.clone())
                     .state(session, request, now)?,
             };
-            if let Some((state, reason)) = read {
+            if let Some((state, reason, channel)) = read {
                 if attempt.receipt.state != state || attempt.receipt.reason != reason {
+                    // The shared mailbox has several consumers. Only the
+                    // one which acknowledged it can name the transport.
+                    if state == DeliveryState::Started {
+                        attempt.receipt.channel = channel.or(attempt.receipt.channel);
+                    }
                     attempt.receipt.state = state;
                     attempt.receipt.reason = reason;
                     // The turn a steer went into; one that began a turn of

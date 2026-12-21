@@ -168,11 +168,17 @@ impl ClaudeChannel {
         session: &str,
         request: &str,
         now: SystemTime,
-    ) -> Result<Option<(DeliveryState, Option<String>)>> {
+    ) -> Result<
+        Option<(
+            DeliveryState,
+            Option<String>,
+            Option<agent_hud_agents::brand::Means>,
+        )>,
+    > {
         Ok(self
             .0
-            .state(session, request, now)?
-            .map(|(state, reason)| (delivery(state), reason)))
+            .state_with_channel(session, request, now)?
+            .map(|(state, reason, channel)| (delivery(state), reason, channel)))
     }
     pub(super) fn cancel(&self, session: &str, request: &str) -> Result<DeliveryState> {
         match self.0.cancel(session, request) {

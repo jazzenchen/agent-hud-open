@@ -163,6 +163,7 @@ mod tests {
             request_id: "r".into(),
             client_request_id: "agent-hud:r".into(),
             turn_id: None,
+            channel: None,
             owner_client_id: None,
             state,
             at_ms: 0,

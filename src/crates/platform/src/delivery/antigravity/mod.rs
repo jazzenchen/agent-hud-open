@@ -60,6 +60,7 @@ impl AntigravityTransport for NativeAntigravityTransport {
             Operation::Interrupt => {
                 interrupt(cascade_id)?;
                 Ok(Receipt {
+                    channel: Some(agent_hud_agents::brand::Means::LanguageServer),
                     provider: Provider::Antigravity,
                     session_id: target.session_id.clone(),
                     thread_id: target.thread_id.clone(),
@@ -95,6 +96,7 @@ impl AntigravityTransport for NativeAntigravityTransport {
                     request.model.as_deref(),
                 )?;
                 Ok(Receipt {
+                    channel: Some(agent_hud_agents::brand::Means::LanguageServer),
                     provider: Provider::Antigravity,
                     session_id: target.session_id.clone(),
                     thread_id: target.thread_id.clone(),

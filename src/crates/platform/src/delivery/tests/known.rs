@@ -10,6 +10,7 @@ fn receipt(state: DeliveryState, at_ms: u64) -> Receipt {
         request_id: REQUEST.into(),
         client_request_id: format!("agent-hud:{REQUEST}"),
         turn_id: None,
+        channel: None,
         owner_client_id: None,
         state,
         at_ms,

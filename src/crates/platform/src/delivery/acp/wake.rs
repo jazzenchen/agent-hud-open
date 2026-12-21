@@ -8,6 +8,7 @@ use crate::acp::AcpError;
 use crate::delivery::journal::{read_attempt, write_attempt};
 use crate::delivery::*;
 use agent_hud_agents::acp::standing::{Event, Prompted};
+use agent_hud_agents::brand::Means;
 use std::{path::Path, sync::PoisonError};
 
 impl LocalClients {
@@ -142,25 +143,25 @@ impl LocalClients {
                 let sent = kap.send(session, request_id, text);
                 sent.map(|_| ()).map_err(crate::delivery::kap::as_acp)
             };
-            return self.hand_over(provider, (session, request_id), prompted, false, send);
+            return self.hand_over(provider, (session, request_id), prompted, Means::Kap, send);
         }
         let acp = self
             .drives(provider)
             .ok_or_else(|| Failure::Unsupported("No ACP server drives this client".into()))?
             .clone();
         let send = |text: &str| acp.send(provider, session, folder, text);
-        self.hand_over(provider, (session, request_id), prompted, true, send)
+        self.hand_over(provider, (session, request_id), prompted, Means::Acp, send)
     }
 
     /// Claims the waiting message `request_id`, sends it with `send`, and
-    /// says what became of it. `over_acp` notes the turn as Agent HUD's own
+    /// says what became of it. ACP notes the turn as Agent HUD's own
     /// over ACP (`Event::Sent`), which only ACP's proof of a session reads.
     fn hand_over(
         &self,
         provider: Provider,
         (session, request_id): (&str, &str),
         prompted: &Prompted,
-        over_acp: bool,
+        transport: Means,
         send: impl FnOnce(&str) -> std::result::Result<(), AcpError>,
     ) -> Result<Receipt> {
         let key = hook_session_key(provider, session)
@@ -200,12 +201,14 @@ impl LocalClients {
             Ok(()) => {
                 // Only the file's own note of it: the receipt says it too.
                 let _ = channel.started(&key, request_id, SystemTime::now());
-                if over_acp {
+                attempt.receipt.channel = Some(transport);
+                if transport == Means::Acp {
                     self.note_acp(provider, session, Event::Sent);
                 }
                 (DeliveryState::Started, None)
             }
             Err(AcpError::Uncertain(_)) => {
+                attempt.receipt.channel = Some(transport);
                 attempt.settled = true;
                 let reason = Failure::AcceptanceUncertain.to_string();
                 (DeliveryState::Uncertain, Some(reason))
@@ -269,6 +272,7 @@ impl LocalClients {
                 true => Ok(Receipt {
                     state: DeliveryState::Interrupted,
                     reason: None,
+                    channel: Some(Means::Acp),
                     ..receipt.clone()
                 }),
                 false => Err(Failure::Unavailable(format!(
@@ -300,6 +304,7 @@ impl LocalClients {
             return Ok(Receipt {
                 state: DeliveryState::Queued,
                 reason: None,
+                channel: Some(Means::Acp),
                 ..receipt.clone()
             });
         }
@@ -307,6 +312,7 @@ impl LocalClients {
             Ok(()) => Ok(Receipt {
                 state: DeliveryState::Started,
                 reason: None,
+                channel: Some(Means::Acp),
                 ..receipt.clone()
             }),
             Err(AcpError::Uncertain(_)) => Err(Failure::AcceptanceUncertain),

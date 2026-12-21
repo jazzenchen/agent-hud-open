@@ -176,6 +176,7 @@ test("OpenCode 2 hands a waiting message to an idle main session of the folder i
   }]);
   assert.equal(into("ses_far").length, 1);
   assert.equal(letter(channel, "ses_a", "m-a1").takenAt > 0, true);
+  assert.equal(letter(channel, "ses_a", "m-a1").channel, "observer");
   assert.equal(letter(channel, "ses_a", "m-a2").takenAt, undefined);
   // A busy session, a child, and one with an undo pending wait.
   for (const id of ["ses_busy", "ses_child", "ses_undo"]) assert.equal(into(id).length, 0, id);
