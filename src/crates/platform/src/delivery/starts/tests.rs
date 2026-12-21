@@ -1015,7 +1015,8 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
             .map(|offer| offer.app.as_str())
     };
     assert_eq!(find_app(Provider::Antigravity), Some("desktop"));
-    assert_eq!(find_app(Provider::Codex), Some("desktop"));
+    assert_eq!(find_app(Provider::Codex), Some("cli"));
+    assert!(starts.desktop(Provider::Codex));
     assert_eq!(find_app(Provider::Claude), Some("cli"));
 
     // Closed, it is not offered however it is installed.
@@ -1206,10 +1207,7 @@ fn a_claude_start_on_the_command_line_keeps_its_model_and_permission_level() {
     let mut starts = fixture.starts();
     starts.update_offers(&fixture.sessions());
     let offer = starts.update_offers_ref()[0].clone();
-    assert_eq!(
-        offer.app, "desktop",
-        "unchanged for a start that names none"
-    );
+    assert_eq!(offer.app, "cli");
     assert_eq!(offer.apps, ["cli", "desktop"]);
     let choices = starts
         .choices(Some(&offer), Provider::Claude, false)

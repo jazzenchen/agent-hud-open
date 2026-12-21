@@ -76,18 +76,19 @@ fn requests(log: &Path, method: &str) -> Vec<Value> {
 
 /// A new Codex thread starts with the permission level's approval policy
 /// and sandbox, and its first message goes the way any message does: with
-/// no desktop app, on the app-server of the new thread; with the
-/// app, into Codex's queue, and the app is asked to open the thread.
+/// the CLI by default even when Desktop is present, or through the
+/// desktop queue when explicitly requested.
 #[test]
 fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
     for app in [false, true] {
         let fixture = StartFixture::new();
         let log = codex_app_server(&fixture);
-        fixture.install("Codex.app", false, app);
+        fixture.install("Codex.app", false, true);
         let mut starts = fixture.starts();
         starts.update_offers(&[]);
         let request = StartRequest {
             provider: Provider::Codex,
+            app: app.then_some(StartApp::Desktop),
             model: (!app).then(|| "model".to_string()),
             folder: String::new(),
             ..fixture.request()
