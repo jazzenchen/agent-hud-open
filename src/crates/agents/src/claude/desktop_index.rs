@@ -99,7 +99,10 @@ impl ClaudeDesktopIndex {
         }
         let mut bases: Vec<PathBuf> = homes
             .iter()
-            .map(|home| home.join("Library/Application Support/Claude"))
+            .flat_map(|home| {
+                let support = home.join("Library/Application Support");
+                ["Claude", "Claude-3p"].map(|name| support.join(name))
+            })
             .collect();
         for base in &self.bases {
             if !bases.contains(base) {

@@ -102,6 +102,24 @@ fn read(core: &mut AgentHudCore, params: Value) -> (Vec<String>, Value) {
 }
 
 #[test]
+fn claude_3p_tabs_supply_both_listed_and_archived_states() {
+    let home = Home::new();
+    for n in 1..=2 {
+        home.claude(n, 1, "claude-desktop-3p", None);
+        home.tab(n, n == 2, None);
+    }
+    let support = home.temp.path().join("Library/Application Support");
+    fs::create_dir_all(&support).unwrap();
+    fs::rename(home.temp.path().join("Claude"), support.join("Claude-3p")).unwrap();
+    let mut core = home.core();
+    let (rows, page) = read(&mut core, json!({}));
+    assert_eq!(rows, [id(1)]);
+    assert!(page["sessions"][0].get("state").is_none());
+    let entry = core.request("session_entry", json!({"id":id(2)})).unwrap();
+    assert_eq!(entry["state"], "archived");
+}
+
+#[test]
 fn every_listed_session_is_there_whatever_its_age() {
     let home = Home::new();
     home.claude(1, 0, "claude-desktop", None);
