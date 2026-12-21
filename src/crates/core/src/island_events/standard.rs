@@ -91,6 +91,13 @@ fn identify(event: &mut Value, source: &str, id: &str) {
 }
 
 impl StandardEvent {
+    pub(crate) fn upstream_outcome(kind: &str) -> Option<&'static str> {
+        SESSION_TYPES
+            .iter()
+            .find(|(_, name)| *name == kind)
+            .map(|(outcome, _)| *outcome)
+    }
+
     pub fn session_action(action: SessionAction, source: &str, session: &str) -> Self {
         use std::sync::atomic::{AtomicU64, Ordering};
         // A session can be released and taken again within one clock tick.
@@ -264,6 +271,12 @@ pub(super) fn session(sink: &Sink, key: &str, at: i64, row: &Value, outcome: &st
     };
     let mut event = envelope(kind, key, at, source);
     identify(&mut event, source, id);
+    if let Some(name) = row["agentName"].as_str() {
+        event["agent"]["name"] = json!(name);
+    }
+    if outcome == "compacted" && matches!(facts["trigger"].as_str(), Some("manual" | "auto")) {
+        event["trigger"] = facts["trigger"].clone();
+    }
     if let Some(client) = row["client"]
         .as_str()
         .or_else(|| split::name_of(row["clientId"].as_str()?))
@@ -277,7 +290,10 @@ pub(super) fn session(sink: &Sink, key: &str, at: i64, row: &Value, outcome: &st
         event["turn_id"] = facts["turnId"].clone();
     }
     if outcome == "closed" {
-        event["reason"] = json!("closed");
+        event["reason"] = match facts["reason"].as_str() {
+            Some("agent" | "deleted") => facts["reason"].clone(),
+            _ => json!("closed"),
+        };
     }
     if matches!(outcome, "completed" | "failed" | "limited" | "interrupted") {
         if let Some(usage) = facts.get("usage") {
@@ -327,6 +343,12 @@ pub(super) fn quota(sink: &Sink, key: &str, row: &Value) {
 }
 
 impl Tracker {
+    pub(crate) fn record_custom(&mut self, row: Value) {
+        if self.subscribed() {
+            self.pending.push(row);
+        }
+    }
+
     pub(crate) fn archived(&self, source: &str, session: &str) {
         if let Some(sink) = &self.standard {
             sink(StandardEvent::session_action(

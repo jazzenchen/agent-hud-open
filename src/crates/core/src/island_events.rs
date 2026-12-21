@@ -106,7 +106,13 @@ impl Tracker {
             let facts = &row["liveFacts"];
             let current = &visible["liveFacts"];
             let latest = current["turnId"] == facts["turnId"];
-            if latest && facts["outcome"].is_string() && facts["outcome"] != current["outcome"] {
+            if latest
+                && !row["source"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("custom-"))
+                && facts["outcome"].is_string()
+                && facts["outcome"] != current["outcome"]
+            {
                 return None;
             }
             Some((row, latest.then_some(visible)))
@@ -174,7 +180,7 @@ impl Tracker {
             }
             let key = match (outcome, turn) {
                 ("completed", Some(turn)) => format!("{source}:{id}:{turn}"),
-                ("completed", None) => continue,
+                ("completed", None) if !source.starts_with("custom-") => continue,
                 (_, Some(turn)) => format!("{source}:{id}:{turn}:{outcome}"),
                 (_, None) => format!("{source}:{id}:{at}:{outcome}"),
             };

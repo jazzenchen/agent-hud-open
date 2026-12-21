@@ -106,7 +106,10 @@ impl AgentHudCore {
                 );
             }
         }
-        self.hook_events
-            .ingest(&events, Utc::now().timestamp_millis());
+        let now = Utc::now().timestamp_millis();
+        for event in events.iter().filter(|event| event.kind == "standard") {
+            self.observe_custom(event, now);
+        }
+        self.hook_events.ingest(&events, now);
     }
 }

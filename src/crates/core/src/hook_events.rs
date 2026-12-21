@@ -9,6 +9,7 @@ use chrono::DateTime;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
+mod custom;
 mod ingest;
 mod overlay;
 
@@ -192,6 +193,10 @@ impl HookEvidence {
                 else {
                     continue;
                 };
+                if event.kind == "standard" {
+                    result.push(event.data.clone());
+                    continue;
+                }
                 let cwd = event.data["workspace"].as_str();
                 let mut naming = TitleEvidence::default();
                 naming.name(0, event.data["title"].as_str());
