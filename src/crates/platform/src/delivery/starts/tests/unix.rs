@@ -42,6 +42,13 @@ for line in sys.stdin:
     log.flush()
     if message["method"] == "thread/start":
         reply = {{"result": {{"thread": {{"id": "{THREAD}"}}}}}}
+    elif message["method"] == "turn/start":
+        reply = {{"result": {{"turn": {{"id":"live"}}}}}}
+    elif message["method"] == "turn/steer":
+        reply = {{"result": {{"turnId":"live"}}}}
+    elif message["method"] == "turn/interrupt":
+        print(json.dumps({{"method":"turn/completed","params":{{"threadId":"{THREAD}","turn":{{"id":"live","status":"interrupted"}}}}}}),flush=True)
+        reply = {{"result": {{}}}}
     elif message["method"] == "thread/queue/add":
         reply = {{"result": {{"queuedSubmission": {{"id": "q1"}}}}}}
     else:
@@ -72,7 +79,7 @@ fn requests(log: &Path, method: &str) -> Vec<Value> {
 /// no desktop app, into a `codex exec resume` of the new thread; with the
 /// app, into Codex's queue, and the app is asked to open the thread.
 #[test]
-fn a_codex_start_hands_its_first_message_to_exec_or_to_the_queue() {
+fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
     for app in [false, true] {
         let fixture = StartFixture::new();
         let log = codex_app_server(&fixture);
@@ -106,12 +113,35 @@ fn a_codex_start_hands_its_first_message_to_exec_or_to_the_queue() {
             );
         } else {
             assert!(queued.is_empty());
-            let [(plan, input)] = launches.as_slice() else {
-                panic!("{launches:?}");
+            assert!(launches.is_empty());
+            assert_eq!(
+                requests(&log, "turn/start")[0]["params"]["input"][0]["text"],
+                fixture.request().text
+            );
+            let data = &starts.config.codex_data;
+            let mut request = SendRequest {
+                provider: Provider::Codex,
+                session_id: THREAD.into(),
+                request_id: "control".into(),
+                text: "change".into(),
+                operation: Operation::Steer,
+                form: PromptForm::Own,
+                expected_turn_id: Some("old".into()),
+                model: None,
+                reasoning_effort: None,
+                permission: None,
+                images: vec![],
             };
-            assert_eq!(plan.arguments[..2], ["exec", "resume"]);
-            assert!(plan.arguments.contains(&THREAD.to_owned()));
-            assert_eq!(input, &fixture.request().text);
+            assert!(codex::managed::control(data, &request).is_err());
+            request.expected_turn_id = Some("live".into());
+            codex::managed::control(data, &request).unwrap();
+            assert_eq!(requests(&log, "turn/steer").len(), 1);
+            request.operation = Operation::Interrupt;
+            codex::managed::control(data, &request).unwrap();
+            assert_eq!(
+                requests(&log, "turn/interrupt")[0]["params"]["turnId"],
+                "live"
+            );
         }
     }
 }

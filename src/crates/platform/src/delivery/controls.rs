@@ -1,9 +1,7 @@
 //! What a person may do to a session's turn in progress from a page or a
 //! phone: put words into it (steer) and stop it, by what its client takes
 //! now. Claude Code takes words into its turn and no stop from outside.
-//! Codex takes neither: it takes messages only through its queue, and its
-//! turns are stopped and steered in the program that has it open
-//! (`codex_holding`).
+//! Only the live Codex writer can steer or interrupt its turn.
 use super::*;
 
 /// Whether a turn in progress takes a steer, and a stop, now.
@@ -14,10 +12,18 @@ pub struct TurnControls {
 }
 
 impl LocalClients {
+    /// Pin controls to this writer's exact native turn, never a session origin.
+    pub fn codex_turn(&self, session: &str) -> Option<String> {
+        codex::managed::current(&self.paths.codex_data, session)
+    }
     /// What session `session`'s turn in progress takes now. Asked only of a
     /// running session; a stop or steer is checked again when it comes.
     pub fn turn_controls(&self, provider: Provider, session: &str) -> TurnControls {
         match provider {
+            Provider::Codex if self.codex_turn(session).is_some() => TurnControls {
+                steer: true,
+                stop: true,
+            },
             Provider::Antigravity => {
                 let takes = self.antigravity_takes_steer(session);
                 TurnControls {
@@ -76,6 +82,9 @@ pub enum Holding {
 impl LocalClients {
     /// Who has Codex session `session` open now.
     pub fn codex_holding(&self, session: &str) -> Holding {
+        if self.codex_turn(session).is_some() {
+            return Holding::AgentHud;
+        }
         let data = &self.paths.codex_data;
         if !valid_uuid(session) || !codex::thread_open(data, session) {
             return Holding::Nobody;
@@ -93,8 +102,10 @@ impl LocalClients {
     /// has it open: Codex's turns are stopped and steered only there.
     pub(super) fn codex_turn_refused(&self, request: &SendRequest) -> Option<Failure> {
         let turn = matches!(request.operation, Operation::Steer | Operation::Interrupt);
-        (request.provider == Provider::Codex && turn)
-            .then(|| Failure::Rejected(self.codex_holding(&request.session_id).turn_refused()))
+        (request.provider == Provider::Codex
+            && turn
+            && self.codex_turn(&request.session_id).is_none())
+        .then(|| Failure::Rejected(self.codex_holding(&request.session_id).turn_refused()))
     }
 }
 

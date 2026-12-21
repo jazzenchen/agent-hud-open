@@ -18,6 +18,7 @@ pub(in crate::delivery) struct StdioServer {
     input: Option<std::sync::mpsc::Sender<Vec<u8>>>,
     written: std::sync::mpsc::Receiver<std::io::Result<()>>,
     lines: std::sync::mpsc::Receiver<std::result::Result<String, String>>,
+    completed: Option<serde_json::Value>,
     next: u64,
     timeout: Duration,
 }
@@ -28,12 +29,32 @@ impl StdioServer {
         environment: &BTreeMap<String, String>,
         timeout: Duration,
     ) -> Result<Self> {
+        Self::launch(executable, data, environment, timeout, false)
+    }
+    /// A real turn uses the user's configured tools, unlike metadata probes.
+    pub fn for_turn(
+        executable: &Path,
+        data: &Path,
+        environment: &BTreeMap<String, String>,
+        timeout: Duration,
+    ) -> Result<Self> {
+        Self::launch(executable, data, environment, timeout, true)
+    }
+    fn launch(
+        executable: &Path,
+        data: &Path,
+        environment: &BTreeMap<String, String>,
+        timeout: Duration,
+        live: bool,
+    ) -> Result<Self> {
         let mut arguments = vec![
             "app-server".to_owned(),
             "--listen".into(),
             "stdio://".into(),
         ];
-        arguments.extend(mcp_servers_off(data));
+        if !live {
+            arguments.extend(mcp_servers_off(data));
+        }
         let mut command =
             crate::os::engine_command(executable, &arguments).map_err(Failure::Unsupported)?;
         command
@@ -99,6 +120,7 @@ impl StdioServer {
             input,
             written,
             lines,
+            completed: None,
             next: 1,
             timeout,
         };
@@ -131,6 +153,50 @@ impl StdioServer {
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(unavailable()),
         }
     }
+    fn read(&mut self, wait: Duration) -> Result<Option<serde_json::Value>> {
+        use std::sync::mpsc::RecvTimeoutError;
+        let line = match self.lines.recv_timeout(wait) {
+            Ok(line) => line.map_err(Failure::Protocol)?,
+            Err(RecvTimeoutError::Timeout) => return Ok(None),
+            Err(_) => return Err(Failure::Unavailable("App-server closed".into())),
+        };
+        let value: serde_json::Value =
+            serde_json::from_str(&line).map_err(|_| Failure::Protocol("App-server JSON".into()))?;
+        if value["method"] == "turn/completed" {
+            self.completed = Some(value["params"].clone());
+        } else if value.get("method").is_some() && value.get("id").is_some() {
+            // No permission or input decision may be made on the user's behalf.
+            self.post(serde_json::json!({"id":value["id"],"error":{"code":-32601,"message":"Interactive request unavailable"}}), Instant::now()+self.timeout)?;
+        }
+        Ok(Some(value))
+    }
+
+    /// Completion may arrive before the response to an interrupt or steer.
+    pub fn completion(
+        &mut self,
+        thread: &str,
+        turn: &str,
+        wait: Duration,
+    ) -> Result<Option<String>> {
+        let until = Instant::now() + wait;
+        loop {
+            if let Some(event) = self.completed.take() {
+                if event["threadId"] == thread && event["turn"]["id"] == turn {
+                    return Ok(Some(
+                        event["turn"]["status"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ));
+                }
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() || self.read(left)?.is_none() {
+                return Ok(None);
+            }
+        }
+    }
+
     pub fn request(
         &mut self,
         method: &str,
@@ -149,13 +215,7 @@ impl StdioServer {
             if remaining.is_zero() {
                 return Err(Failure::TimedOut);
             }
-            let line = self
-                .lines
-                .recv_timeout(remaining)
-                .map_err(|_| Failure::TimedOut)?
-                .map_err(Failure::Protocol)?;
-            let value: serde_json::Value = serde_json::from_str(&line)
-                .map_err(|_| Failure::Protocol("App-server JSON".into()))?;
+            let value = self.read(remaining)?.ok_or(Failure::TimedOut)?;
             if value.get("method").is_some() || value["id"].as_u64() != Some(id) {
                 continue;
             }
@@ -329,6 +389,7 @@ mod tests {
                 input: Some(input),
                 written,
                 lines,
+                completed: None,
                 next: 1,
                 timeout: Duration::from_secs(5),
             }

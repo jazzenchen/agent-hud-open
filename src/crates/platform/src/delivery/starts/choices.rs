@@ -63,9 +63,11 @@ impl SessionStarts {
     /// The ways a new session of `provider` may start when the client has
     /// both here. Claude Code's background job runs either as it is (the
     /// command line) or until its first turn ends and then in the desktop
-    /// app. Codex starts one way: its first message goes into Codex's queue
-    /// (`codex::hand`). Empty where there is only one way.
+    /// app. Codex can also keep its own writer for CLI turns.
     pub fn start_apps(&self, provider: Provider) -> Vec<StartApp> {
+        if provider == Provider::Codex && self.desktop(provider) && codex_pinned().is_none() {
+            return vec![StartApp::Desktop, StartApp::Cli];
+        }
         let both = match provider {
             Provider::Claude => self.desktop(provider) && self.config.claude().is_some(),
             _ => false,
@@ -79,7 +81,9 @@ impl SessionStarts {
     /// Whether a start runs in the client's desktop app: the one it names,
     /// where the client has it, else the client's usual way.
     pub(super) fn runs_in_desktop(&self, request: &StartRequest) -> Result<bool> {
-        let usual = self.desktop(request.provider);
+        let usual = self.desktop(request.provider)
+            && !(request.provider == Provider::Codex
+                && codex_pinned() == Some(agent_hud_agents::brand::Kind::Cli));
         match request.app {
             None => Ok(usual),
             Some(app) if (app == StartApp::Desktop) == usual => Ok(usual),

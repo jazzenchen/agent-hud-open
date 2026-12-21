@@ -5,14 +5,14 @@
 //! desktop app, a terminal's Codex, another app's. A thread nobody holds is
 //! woken in the desktop app. On a computer without the desktop app nothing
 //! would ever run it, so a thread nobody holds runs the message in
-//! `codex exec resume` instead (`exec.rs`). A turn is never steered or
-//! stopped, and a message names no model or settings.
+//! `codex exec resume` instead (`exec.rs`). Only a live owner in managed.rs controls a turn.
 use super::*;
 use agent_hud_agents::brand::Kind;
 use std::path::Path;
 
 mod archive;
 mod exec;
+pub(super) mod managed;
 pub(super) use exec::running;
 mod session;
 pub(in crate::delivery) use session::SessionDriver;

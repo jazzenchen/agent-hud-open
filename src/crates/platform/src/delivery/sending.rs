@@ -208,6 +208,21 @@ impl LocalClients {
                 _ => Err(Failure::Unsupported("Claude has no such way".into())),
             },
             // Codex's transport is asked only where the brand has a way.
+            Provider::Codex
+                if matches!(request.operation, Operation::Steer | Operation::Interrupt) =>
+            {
+                codex::managed::control(&self.paths.codex_data, request).map(|turn| {
+                    receipt.turn_id = Some(turn);
+                    receipt.channel = Some(Means::Run);
+                    receipt.reason = None;
+                    receipt.state = if request.operation == Operation::Interrupt {
+                        DeliveryState::Interrupted
+                    } else {
+                        DeliveryState::Steered
+                    };
+                    receipt.clone()
+                })
+            }
             Provider::Codex => match way {
                 Some(Err(why)) if !taken => Err(Failure::Unsupported(why)),
                 _ => self.send_to_codex(target, request),
@@ -368,9 +383,11 @@ fn validate(request: &SendRequest, taken: bool) -> Result<()> {
         return Err(Failure::InvalidInput("session/request/text".into()));
     }
     // Codex says itself what it never takes, before anything is recorded.
-    if let Some(why) = (request.provider == Provider::Codex && !taken)
-        .then(|| codex::refusal(request))
-        .flatten()
+    if let Some(why) = (request.provider == Provider::Codex
+        && !taken
+        && !matches!(request.operation, Operation::Steer | Operation::Interrupt))
+    .then(|| codex::refusal(request))
+    .flatten()
     {
         return Err(why);
     }

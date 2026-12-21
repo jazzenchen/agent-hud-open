@@ -18,9 +18,10 @@ fn active_runs() -> std::sync::MutexGuard<'static, Vec<(PathBuf, String, process
 }
 
 pub(in crate::delivery) fn running(data: &Path, thread: &str) -> bool {
-    active_runs()
-        .iter()
-        .any(|(home, id, _)| home == data && id == thread)
+    super::managed::current(data, thread).is_some()
+        || active_runs()
+            .iter()
+            .any(|(home, id, _)| home == data && id == thread)
 }
 
 /// What a receipt says of a message handed to `codex exec`.

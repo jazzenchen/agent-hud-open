@@ -96,7 +96,13 @@ impl SessionStarts {
             .config
             .codex()
             .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
-        let mut server = StdioServer::open(
+        let managed = request.app == Some(StartApp::Cli);
+        let open = if managed {
+            StdioServer::for_turn
+        } else {
+            StdioServer::open
+        };
+        let mut server = open(
             &executable,
             &self.config.codex_data,
             &environment(&self.config),
@@ -124,6 +130,16 @@ impl SessionStarts {
             codex::persist_started_thread(&id, &title, &value, |method, params| {
                 server.mutation(method, params)
             })?;
+            if managed {
+                driver::record::write(&self.receipts, Provider::Codex, &id)?;
+                if let Err(error) =
+                    codex::managed::start(server, &self.config.codex_data, &id, &request.text)
+                {
+                    driver::record::remove(&self.receipts, Provider::Codex, &id);
+                    return Err(error);
+                }
+                return Ok(codex::Handed::Running);
+            }
             server.finish();
             let mut route = self
                 .config
