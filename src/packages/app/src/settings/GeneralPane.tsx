@@ -25,7 +25,7 @@ import { usePending } from "./use-pending";
 import { usesMacWords } from "../lib/host-os";
 
 const appearanceKeys = ["appearance", "language"];
-const usageKeys = ["quotaDisplay"];
+const usageKeys = ["quotaDisplay", "reindex"];
 const startupKeys = ["launchAtLogin", "showMenuBarIcon"];
 
 export function GeneralPane({
@@ -136,6 +136,22 @@ export function GeneralPane({
                 ]}
                 change={setting("quotaDisplay")}
               />
+            </Row>
+            <Row
+              title={t("Usage history")}
+              subtitle={t(
+                "Reread all local logs to rebuild token and cost totals. This may take a while.",
+              )}
+            >
+              <SmallButton
+                disabled={pending || Boolean(snapshot.indexing?.kind)}
+                onClick={() => {
+                  setSavedKey("reindex");
+                  void run(() => action("reindex"));
+                }}
+              >
+                {snapshot.indexing?.kind ? t("Indexing…") : t("Reindex")}
+              </SmallButton>
             </Row>
             {problem(usageKeys)}
           </Section>

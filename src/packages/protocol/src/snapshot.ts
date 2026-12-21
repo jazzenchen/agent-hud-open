@@ -163,6 +163,7 @@ export type NativeMethod =
   | "plan_value"
   | "sessions"
   | "refresh"
+  | "reindex"
   | "set_setting"
   | "antigravity_cli_status"
   | "agent_route_notice"
