@@ -19,6 +19,36 @@ fn child(head: &LogHead) -> bool {
 }
 
 impl AgentHudCore {
+    // A short managed turn can finish before the watcher reports its new
+    // rollout. Hint the regular collector rather than waiting for a full walk.
+    fn remind_new_codex(&mut self, id: &str) {
+        if id.len() != 36 || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+            return;
+        }
+        let now = chrono::Local::now();
+        let today = now.date_naive();
+        let previous = (now - chrono::Duration::minutes(10)).date_naive();
+        let suffix = format!("-{id}.jsonl");
+        for (root, source) in &self.provider_roots {
+            if *source != "codex" || !root.ends_with("sessions") {
+                continue;
+            }
+            for date in std::iter::once(today).chain((previous != today).then_some(previous)) {
+                let folder = root.join(date.format("%Y/%m/%d").to_string());
+                if let Ok(files) = std::fs::read_dir(folder) {
+                    if let Some(file) = files.flatten().find(|f| {
+                        let name = f.file_name();
+                        let name = name.to_string_lossy();
+                        name.starts_with("rollout-") && name.ends_with(&suffix)
+                    }) {
+                        self.remind_paths(vec![file.path()]);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
     /// The sessions the directory lists, the latest first. `before`, in
     /// milliseconds, leaves out those active since, which the reader has
     /// from the lists of the last days. Those lists hold what its agent's
@@ -202,6 +232,9 @@ impl AgentHudCore {
                 && projection.counts_as_session(head)
         };
         let Some(head) = logs.iter().find(own).copied() else {
+            if source == Some("codex") && !self.logs.values().any(|head| head.id == id) {
+                self.remind_new_codex(id);
+            }
             return Ok(Value::Null);
         };
         let state = projection.directory.state(&head.path);

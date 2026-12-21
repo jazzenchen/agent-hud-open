@@ -544,3 +544,30 @@ fn what_the_app_archives_along_is_known_before() {
         assert_eq!(here["takes"], Value::Null);
     }
 }
+
+#[test]
+fn missing_codex_entry_reminds_the_collector_before_reconciliation() {
+    let home = Home::new();
+    let mut core = home.core();
+    core.request("snapshot", json!({})).unwrap();
+    let day = chrono::Local::now().format("%Y/%m/%d").to_string();
+    let folder = home.temp.path().join(".codex/sessions").join(day);
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join(format!("rollout-2026-01-01T00-00-00-{}.jsonl", id(1)));
+    let at = crate::iso(home.now);
+    let meta = json!({"type":"session_meta","timestamp":at,"payload":{"id":id(1),"timestamp":at,"cwd":"/w/app","originator":"codex_cli_rs","source":"cli"}});
+    let user = json!({"type":"event_msg","timestamp":at,"payload":{"type":"user_message","message":"hello"}});
+    fs::write(&path, format!("{meta}\n{user}\n")).unwrap();
+    let lookup = json!({"source":"codex","id":id(1)});
+    core.request("session_entry", json!({"source":"codex","id":id(2)}))
+        .unwrap();
+    assert!(!core.has_reminded_reads());
+    assert!(core
+        .request("session_entry", lookup.clone())
+        .unwrap()
+        .is_null());
+    assert!(core.has_reminded_reads());
+    core.request("reminder_snapshot", json!({})).unwrap();
+    let entry = core.request("session_entry", lookup).unwrap();
+    assert_eq!(entry["session"]["id"], id(1));
+}
