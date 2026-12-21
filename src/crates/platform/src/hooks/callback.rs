@@ -44,10 +44,12 @@ pub(super) fn wait_for_answer(
             Ok(response) => break response,
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break None,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                if requests
-                    .deadline(&ticket.id)
-                    .is_none_or(|at| now_ms() >= at)
-                {
+                let Some(deadline) = requests.deadline(&ticket.id) else {
+                    break None;
+                };
+                let now = now_ms();
+                if now >= deadline {
+                    requests.expire(now);
                     break None;
                 }
             }
@@ -92,6 +94,33 @@ mod tests {
             payload[super::super::CLIENT_KEY] = json!(client);
         }
         payload
+    }
+
+    #[test]
+    fn a_callback_deadline_closes_the_request_as_a_timeout_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut core = agent_hud_core::AgentHudCore::new(vec![], dir.path().into());
+        let (tx, rx) = std::sync::mpsc::channel();
+        core.on_standard_event(move |event| tx.send(event).unwrap());
+        let requests = core.requests();
+        requests.set_hold_ms(1);
+        assert!(wait_for_answer(
+            &requests,
+            &reminders::Reminders::default(),
+            "claude",
+            "--permission-hook",
+            &claude_asks(None),
+            || true
+        )
+        .is_none());
+        let open = rx.try_recv().unwrap();
+        let close = rx.try_recv().unwrap();
+        assert_eq!(
+            open.metadata()["request_id"],
+            close.metadata()["request_id"]
+        );
+        assert_eq!(close.metadata()["answered_by"], "timeout");
+        assert!(rx.try_recv().is_err());
     }
 
     /// Approved automatically: Claude Code hears Allow at once, with no
