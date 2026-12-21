@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import manifest from "../../../../../examples/plugins/turn-log/plugin.json?raw";
+import script from "../../../../../examples/plugins/turn-log/record.py?raw";
 import { Puzzle } from "lucide-react";
 import { useT } from "@agent-hud/ui/format-context";
 import {
   Page,
   Section,
   Row,
+  MoreRows,
   Notice,
   Pill,
   type SettingsPaneProps,
@@ -63,7 +66,9 @@ export function EventPluginsPane({
       <Section
         plain
         title={t("Custom plugins")}
-        subtitle={t("Choose which events each plugin receives.")}
+        subtitle={t(
+          "Run a script or send a webhook when an agent finishes a turn. Plugins can observe events but cannot approve requests.",
+        )}
         action={
           <SmallButton disabled={busy} onClick={() => void load()}>
             {t("Refresh")}
@@ -77,15 +82,66 @@ export function EventPluginsPane({
         </Notice>
       </Section>
       {error && <Notice tone="error">{error}</Notice>}
-      {!rows.length && !error && (
-        <Section>
+      <Section>
+        <Row
+          title={
+            rows.length || busy || error
+              ? t("Choose which events each plugin receives.")
+              : t("No event plugins found")
+          }
+          subtitle={t("Add a plugin folder here, then refresh.")}
+          detail={
+            <code className="configuration-text">~/.agent-hud/plugins/</code>
+          }
+          below={
+            <span className="settings-row-subtitle">
+              {t("Refresh")} → {t("Choose events")} → {t("Enable")}
+            </span>
+          }
+        />
+        <MoreRows label={t("Example · Log completed turns with Python 3")}>
           <Row
-            title={busy ? "…" : t("No event plugins found")}
-            subtitle={t("Add a plugin folder here, then refresh.")}
-            detail="~/.agent-hud/plugins/"
+            title="1 · ~/.agent-hud/plugins/turn-log/"
+            subtitle={t(
+              "Create this folder and save the two files below. On macOS or Linux, make record.py executable.",
+            )}
+            detail={
+              <code className="configuration-text">
+                chmod +x ~/.agent-hud/plugins/turn-log/record.py
+              </code>
+            }
           />
-        </Section>
-      )}
+          <Row
+            title="plugin.json"
+            detail={
+              <code className="configuration-text">{manifest.trimEnd()}</code>
+            }
+          />
+          <Row
+            title="record.py"
+            detail={
+              <code className="configuration-text">{script.trimEnd()}</code>
+            }
+          />
+          <Row
+            title="2 · session.turn.completed"
+            subtitle={t(
+              "Refresh, select only this event for turn-log and enable it. This example needs no access to prompts or replies.",
+            )}
+          />
+          <Row
+            title="3 · turns.log"
+            subtitle={t(
+              "Finish a turn in a connected agent, then check the log in the plugin folder.",
+            )}
+            detail={
+              <code className="configuration-text">
+                tail ~/.agent-hud/plugins/turn-log/turns.log
+              </code>
+            }
+          />
+        </MoreRows>
+      </Section>
       {rows.map((plugin) => {
         const { name, enabled, configured } = plugin;
         const draft = edit?.name === name ? edit : null;

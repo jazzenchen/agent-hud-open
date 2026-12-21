@@ -106,6 +106,14 @@ createRoot(document.body).render(<ExperimentalPane snapshot={{connection:{platfo
   await expect(
     page.getByRole("heading", { name: "Custom plugins" }),
   ).toBeVisible();
+  const example = button("Example · Log completed turns with Python 3");
+  await expect(example).toHaveAttribute("aria-expanded", "false");
+  await example.click();
+  await expect(page.getByText(/"command": "\.\/record\.py"/)).toBeVisible();
+  await expect(page.getByText(/event = json.load/)).toBeVisible();
+  await expect(page.getByText("2 · session.turn.completed")).toBeVisible();
+  await example.click();
+  expect(await page.evaluate(() => window.changes)).toEqual([]);
   await button("Choose events").click();
   await expect(button("Enable")).toBeDisabled();
   await toggle("Allow content access").click();
@@ -136,5 +144,12 @@ createRoot(document.body).render(<ExperimentalPane snapshot={{connection:{platfo
   ]);
   await page.evaluate(() => (window.empty = true));
   await button("Refresh").click();
-  await expect(page.getByText("~/.agent-hud/plugins/")).toBeVisible();
+  await expect(page.getByText("No event plugins found")).toBeVisible();
+  await expect(
+    page.getByText("~/.agent-hud/plugins/", { exact: true }),
+  ).toBeVisible();
+  await example.click();
+  await expect(
+    page.getByText("tail ~/.agent-hud/plugins/turn-log/turns.log"),
+  ).toBeVisible();
 });
