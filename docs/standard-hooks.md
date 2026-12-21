@@ -62,3 +62,29 @@ Subscribe to `session.message.*` to follow attempts made by the running desktop 
 - `session.message.failed` reports a definite failure, including refusal, expiry or confirmed cancellation. Use `code` for the reason.
 
 Outcomes include `channel` only when the execution receipt supplies it. Waiting, queueing, pickup and uncertain acceptance do not confirm an outcome. A sending event can remain unmatched. Preflight errors before journaling, interrupt operations and replays of stored receipts produce no message events. Pending correlations live in memory for the current desktop run, with a seven-day window.
+
+## Observe approval requests
+
+Add a subscription like this to a plugin manifest. The executable receives one event on stdin. Its output has no effect on the request.
+
+```json
+{
+  "name": "approval-log",
+  "hooks": {
+    "session.request.*": [{ "type": "command", "command": "./record" }]
+  }
+}
+```
+
+Match `session.request.opened` and `session.request.closed` by `request_id`. Each reports the request `kind` (permission, question or plan), plus the session, turn and `tool` when available. The events follow the desktop request queue directly, so a quick answer between snapshots still produces both events. Refreshing a card or removing an already answered card produces no extra events. Automatic approvals bypass the queue and produce neither event.
+
+Only the opening event can include a `request` object. It requires the content grant and may contain command input, file changes, questions or a plan. Closing events never include reply text or selected answers.
+
+| Closing `reason` | Meaning |
+| --- | --- |
+| `answered` | The waiting adapter received a validated decision. `answered_by` identifies the HUD or phone path (`hud` or `phone`). `decision` gives the action, such as `allow`, `deny`, `leave`, `answer` or `approve_plan`. |
+| `timeout` | The wait expired. `answered_by` is `timeout`. |
+| `settled` | The source adapter stopped asking. The desktop may have no record of the user's choice. |
+| `cancelled`, `disconnected`, `cleared` | The request was withdrawn, the waiting receiver was gone when answering, or the queue was cleared. |
+
+Only an answered request reports a decision. Closing a request says nothing about whether the underlying tool ran.
