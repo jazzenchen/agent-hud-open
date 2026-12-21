@@ -171,6 +171,7 @@ export type NativeMethod =
   | "set_program_path"
   | "client_installs"
   | "agent_rows"
+  | "standard_plugins"
   | "brand_rows"
   | "set_agent_switch"
   | "set_agent_engine"

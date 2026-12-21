@@ -72,6 +72,7 @@ impl Runtime {
         }
         Ok(Self {
             core,
+            subscriptions: None,
             platform,
             discover_host: false,
             path_reads: 0,

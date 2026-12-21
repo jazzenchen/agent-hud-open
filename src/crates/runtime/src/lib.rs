@@ -78,6 +78,7 @@ pub use startup::{
 
 pub struct Runtime {
     core: AgentHudCore,
+    subscriptions: Option<agent_hud_platform::standard_plugins::Subscriptions>,
     platform: NativePlatform,
     discover_host: bool,
     /// The count of shell `PATH` reads the client list was last made with
@@ -160,6 +161,7 @@ impl Runtime {
         };
         Ok(Self {
             core,
+            subscriptions: None,
             platform,
             discover_host: true,
             path_reads: installs::shell_path_reads(),
@@ -185,6 +187,7 @@ impl Runtime {
         core.set_claude_pids(platform.claude_pids());
         Ok(Self {
             core,
+            subscriptions: None,
             platform,
             discover_host: false,
             path_reads: 0,
@@ -226,7 +229,20 @@ impl Runtime {
     }
     /// Only the desktop instance delivers events. CLI readers stay passive.
     pub fn install_standard_plugins(&mut self) {
-        agent_hud_platform::standard_plugins::install(&mut self.core, self.platform.home_dir());
+        self.subscriptions = Some(agent_hud_platform::standard_plugins::install(
+            &mut self.core,
+            self.platform.home_dir(),
+        ));
+    }
+
+    pub fn standard_plugin_settings(
+        &mut self,
+        params: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        self.subscriptions
+            .as_mut()
+            .ok_or("Plugin settings are unavailable")?
+            .settings(&mut self.core, self.platform.home_dir(), params)
     }
     /// Subscribe before collection. Dispatch must enqueue without blocking.
     pub fn on_standard_event(&mut self, dispatch: impl Fn(StandardEvent) + Send + Sync + 'static) {

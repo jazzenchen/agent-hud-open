@@ -70,6 +70,14 @@ pub(crate) async fn native_request(
                     params.get("params").cloned().unwrap_or(Value::Null),
                 );
         }
+        if method == "standard_plugins" {
+            if !in_settings {
+                return Err("Plugins are managed in Settings".into());
+            }
+            crate::demo::leaves_clients_alone(&app)?;
+            let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+            return backend.runtime.standard_plugin_settings(&params);
+        }
         if method == "set_agent_switch" {
             if !in_settings {
                 return Err("An agent's switch is turned in Settings".into());
