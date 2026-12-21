@@ -39,6 +39,9 @@ impl LocalClients {
         // (`slash`). Its permission mode has no such command: Shift+Tab in
         // Claude itself.
         if provider == Provider::Claude {
+            if self.claude_sessions.owns(session) {
+                return MessageChoices::default();
+            }
             let channel =
                 crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone());
             let runs = channel.channel_version(session) >= Some(slash::SWITCHES_VERSION);

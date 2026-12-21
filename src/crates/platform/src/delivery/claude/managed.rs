@@ -1,0 +1,356 @@
+//! One stream-json child for a Claude session taken over by this app.
+//! Only its actor touches stdin. A submitted UUID echoed before the original
+//! result joins that turn; a replay after the result begins a different turn.
+use super::*;
+use crate::delivery::process::{CommandPlan, StdioServer};
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    process::Stdio,
+    sync::{mpsc, Mutex, MutexGuard},
+    time::Instant,
+};
+
+const ACK: Duration = Duration::from_secs(12);
+type Answer = (DeliveryState, Option<String>);
+type Reply = mpsc::Sender<Result<Answer>>;
+
+#[derive(Default)]
+pub(in crate::delivery) struct Pool(Mutex<HashMap<String, Arc<Session>>>);
+
+struct Session {
+    input: mpsc::Sender<Action>,
+    state: Arc<Mutex<State>>,
+}
+
+enum Action {
+    Send(SendRequest, Instant, Reply),
+    Release(mpsc::Sender<bool>),
+}
+
+#[derive(Clone, Default)]
+struct State {
+    active: Option<String>,
+    stopped: Option<String>,
+    closed: bool,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Pool {
+    fn get(&self, id: &str) -> Option<Arc<Session>> {
+        let mut sessions = lock(&self.0);
+        if sessions.get(id).is_some_and(|s| lock(&s.state).closed) {
+            sessions.remove(id);
+        }
+        sessions.get(id).cloned()
+    }
+
+    pub(in crate::delivery) fn owns(&self, id: &str) -> bool {
+        self.get(id).is_some()
+    }
+
+    pub(in crate::delivery) fn turn(&self, id: &str) -> Option<String> {
+        lock(&self.get(id)?.state).active.clone()
+    }
+
+    pub(in crate::delivery) fn stopped(&self, id: &str, prompt: &str) -> bool {
+        self.get(id)
+            .is_some_and(|s| lock(&s.state).stopped.as_deref() == Some(prompt))
+    }
+
+    pub(in crate::delivery) fn project(
+        &self,
+        turns: &mut std::collections::BTreeMap<String, String>,
+    ) {
+        for (id, session) in lock(&self.0).iter() {
+            let state = lock(&session.state);
+            if state.closed {
+                continue;
+            }
+            turns.remove(id);
+            if let Some(value) = state
+                .active
+                .clone()
+                .or_else(|| state.stopped.as_ref().map(|s| format!("stopped:{s}")))
+            {
+                turns.insert(id.clone(), value);
+            }
+        }
+    }
+
+    pub(super) fn start(&self, id: &str, plan: &CommandPlan) -> Result<()> {
+        let mut command = crate::os::engine_command(&plan.executable, &plan.arguments)
+            .map_err(Failure::Unsupported)?;
+        command
+            .envs(&plan.environment)
+            .env_remove("CLAUDECODE")
+            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        if let Some(dir) = &plan.directory {
+            command.current_dir(dir);
+        }
+        let mut io = StdioServer::piped(command, ACK)?;
+        let deadline = Instant::now() + plan.timeout;
+        io.post(json!({"type":"control_request","request_id":"init","request":{"subtype":"initialize"}}),deadline)?;
+        loop {
+            let frame = io
+                .frame(deadline.saturating_duration_since(Instant::now()))?
+                .ok_or(Failure::TimedOut)?;
+            verify(id, &frame)?;
+            if frame["type"] == "control_response" && frame["response"]["request_id"] == "init" {
+                if frame["response"]["subtype"] != "success" {
+                    return Err(Failure::Rejected("Claude refused initialization".into()));
+                }
+                break;
+            }
+        }
+        let (input, rx) = mpsc::channel();
+        let state = Arc::new(Mutex::new(State::default()));
+        let mut sessions = lock(&self.0);
+        if sessions.get(id).is_some_and(|s| !lock(&s.state).closed) {
+            return Err(Failure::Rejected("Claude session already managed".into()));
+        }
+        let name = id.to_owned();
+        let shared = state.clone();
+        std::thread::Builder::new()
+            .name("claude-session".into())
+            .spawn(move || {
+                let _ = run(&mut io, &name, rx, &shared);
+                lock(&shared).closed = true;
+            })?;
+        sessions.insert(id.into(), Arc::new(Session { input, state }));
+        Ok(())
+    }
+
+    pub(in crate::delivery) fn send(&self, request: &SendRequest) -> Result<Answer> {
+        let session = self.get(&request.session_id).ok_or_else(closed)?;
+        let (tx, rx) = mpsc::channel();
+        session
+            .input
+            .send(Action::Send(request.clone(), Instant::now() + ACK, tx))
+            .map_err(|_| closed())?;
+        rx.recv_timeout(ACK + Duration::from_secs(1))
+            .map_err(|_| Failure::AcceptanceUncertain)?
+    }
+
+    pub(super) fn release(&self, id: &str) -> Result<bool> {
+        let Some(session) = self.get(id) else {
+            return Ok(false);
+        };
+        let (tx, rx) = mpsc::channel();
+        session
+            .input
+            .send(Action::Release(tx))
+            .map_err(|_| closed())?;
+        if !rx.recv_timeout(ACK).map_err(|_| Failure::TimedOut)? {
+            return Err(Failure::Rejected("The session's turn has not ended".into()));
+        }
+        Ok(true)
+    }
+}
+
+fn closed() -> Failure {
+    Failure::Unavailable("Claude stream closed".into())
+}
+
+fn verify(id: &str, frame: &Value) -> Result<()> {
+    if frame["session_id"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty() && s != id)
+    {
+        return Err(Failure::IdentityConflict);
+    }
+    Ok(())
+}
+
+pub(in crate::delivery) fn check(r: &SendRequest) -> Result<()> {
+    if !r.images.is_empty()
+        || r.model.is_some()
+        || r.sets_session()
+        || r.text.starts_with('/')
+        || r.operation == Operation::Start
+    {
+        return Err(Failure::Unsupported(
+            "Managed Claude takes plain messages only".into(),
+        ));
+    }
+    if r.operation == Operation::Interrupt && (!r.text.is_empty() || !r.images.is_empty()) {
+        return Err(Failure::InvalidInput(
+            "A stop accepts only a turn identity".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn run(
+    io: &mut StdioServer,
+    id: &str,
+    rx: mpsc::Receiver<Action>,
+    shared: &Mutex<State>,
+) -> Result<()> {
+    let mut state = State::default();
+    loop {
+        let wait = if state.active.is_some() {
+            Duration::from_millis(20)
+        } else {
+            Duration::from_millis(400)
+        };
+        let action = rx.recv_timeout(wait);
+        while let Some(event) = io.frame(Duration::ZERO)? {
+            verify(id, &event)?;
+            state.observe(&event);
+        }
+        *lock(shared) = state.clone();
+        match action {
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Ok(Action::Release(reply)) => {
+                if state.active.is_some() {
+                    let _ = reply.send(false);
+                    continue;
+                }
+                io.finish_within(Duration::from_secs(3));
+                lock(shared).closed = true;
+                let _ = reply.send(true);
+                return Ok(());
+            }
+            Ok(Action::Send(request, until, reply)) => {
+                let result = dispatch(io, id, &mut state, &request, until);
+                *lock(shared) = state.clone();
+                let fatal = matches!(result, Err(Failure::IdentityConflict));
+                let _ = reply.send(result);
+                if fatal {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+impl State {
+    fn observe(&mut self, event: &Value) {
+        if event["type"] == "result" {
+            self.active = None;
+        } else if event["type"] == "user" && event["isReplay"] == true && self.active.is_none() {
+            self.active = event["uuid"].as_str().map(str::to_owned);
+            self.stopped = None;
+        }
+    }
+}
+
+fn validate_turn(active: Option<&str>, expected: Option<&str>, steer: bool) -> Result<()> {
+    if active.is_none() && steer {
+        return Err(Failure::Rejected(NO_TURN_TO_STEER.into()));
+    }
+    if active.is_none() || expected.is_some_and(|id| Some(id) != active) {
+        return Err(Failure::Rejected("The Claude turn has changed".into()));
+    }
+    Ok(())
+}
+
+fn dispatch(
+    io: &mut StdioServer,
+    id: &str,
+    state: &mut State,
+    r: &SendRequest,
+    deadline: Instant,
+) -> Result<Answer> {
+    check(r)?;
+    let stop = r.operation == Operation::Interrupt;
+    let steer = r.operation == Operation::Steer;
+    let target = state.active.clone();
+    if stop || steer {
+        validate_turn(target.as_deref(), r.expected_turn_id.as_deref(), steer)?;
+    } else if target.is_some() {
+        return Err(Failure::Rejected("Claude turn still running".into()));
+    }
+    if Instant::now() >= deadline {
+        return Err(Failure::TimedOut);
+    }
+    let key = uuid::Uuid::new_v4().to_string();
+    let mut message = json!({"type":"user","uuid":key,"session_id":id,"parent_tool_use_id":null,
+        "message":{"role":"user","content":r.text}});
+    if stop {
+        message =
+            json!({"type":"control_request","request_id":key,"request":{"subtype":"interrupt"}});
+    } else if steer {
+        // 2.1.353 cancels the original command for "now". "next" joins
+        // the next model step without losing the current tool result.
+        message["priority"] = json!("next");
+    }
+    io.post(message, deadline)
+        .map_err(|_| Failure::AcceptanceUncertain)?;
+    let mut accepted = false;
+    let mut cancelled = false;
+    loop {
+        let event = io
+            .frame(deadline.saturating_duration_since(Instant::now()))
+            .map_err(|_| Failure::AcceptanceUncertain)?
+            .ok_or(Failure::AcceptanceUncertain)?;
+        verify(id, &event)?;
+        let joined = state.active.is_some() && state.active == target;
+        state.observe(&event);
+        if stop {
+            if event["type"] == "control_response" && event["response"]["request_id"] == key {
+                if event["response"]["subtype"] != "success" {
+                    return Err(Failure::Rejected("Claude refused interrupt".into()));
+                }
+                accepted = true;
+            }
+            if event["type"] == "command_lifecycle"
+                && event["command_uuid"].as_str() == target.as_deref()
+            {
+                if event["state"] == "completed" {
+                    return Err(Failure::Rejected("Claude turn already completed".into()));
+                }
+                cancelled |= event["state"] == "cancelled";
+            }
+            if accepted && cancelled {
+                state.active = None;
+                state.stopped = target.clone();
+                return Ok((DeliveryState::Interrupted, target));
+            }
+        } else if event["type"] == "user" && event["isReplay"] == true && event["uuid"] == key {
+            if joined && steer {
+                return Ok((DeliveryState::Steered, target));
+            }
+            return Ok((DeliveryState::Started, Some(key)));
+        }
+        if Instant::now() >= deadline {
+            return Err(Failure::AcceptanceUncertain);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replay_joins_only_before_result() {
+        let mut state = State::default();
+        let replay = |id| json!({"type":"user","isReplay":true,"uuid":id});
+        state.observe(&replay("original"));
+        state.observe(&replay("correction"));
+        assert_eq!(state.active.as_deref(), Some("original"));
+        state.observe(&json!({"type":"result"}));
+        state.observe(&replay("late"));
+        assert_eq!(state.active.as_deref(), Some("late"));
+    }
+
+    #[test]
+    fn stale_controls_cannot_target_a_replacement_or_be_requeued() {
+        for steer in [true, false] {
+            assert!(matches!(validate_turn(Some("new"), Some("old"), steer),
+                Err(Failure::Rejected(message)) if message != NO_TURN_TO_STEER));
+        }
+        assert!(validate_turn(None, None, false).is_err());
+        assert!(verify("one", &json!({"session_id":"two"})).is_err());
+    }
+}

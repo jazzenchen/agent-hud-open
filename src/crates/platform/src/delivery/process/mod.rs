@@ -39,6 +39,10 @@ pub struct ProcessOutput {
     pub timed_out: bool,
 }
 pub trait ProcessRunner: Send + Sync {
+    /// A remote or simulated runner cannot hand local child pipes to this process.
+    fn local_stdio(&self) -> bool {
+        false
+    }
     fn run(&self, plan: &CommandPlan) -> Result<ProcessOutput>;
     fn open(&self, uri: &str) -> Result<()>;
     /// Starts `plan` and leaves it running on its own, past the app's exit,
@@ -111,6 +115,9 @@ fn opens(uri: &str) -> bool {
 }
 
 impl ProcessRunner for NativeProcessRunner {
+    fn local_stdio(&self) -> bool {
+        true
+    }
     fn run(&self, plan: &CommandPlan) -> Result<ProcessOutput> {
         if !plan.executable.is_absolute() || plan.timeout.is_zero() {
             return Err(Failure::InvalidInput(

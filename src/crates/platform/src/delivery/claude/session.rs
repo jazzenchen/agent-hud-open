@@ -1,8 +1,6 @@
-//! Claude Code's driver: who holds a session, by its process registry, and
-//! opening it as a background job of Claude Code's own, which `claude attach`
-//! opens in a terminal. The job is Claude Code's, not Agent HUD's, and who
-//! has the session is only ever read from the registry; that Agent HUD
-//! started the job is noted, so archiving the session ends it (`ours`).
+//! Takeover uses a managed stream in trusted projects on supported Claude
+//! Code versions. Other clients retain Claude's own background jobs. Only
+//! the owner of the stream may use it or release it.
 //! Archiving is the Claude app's (`archive`).
 //!
 //! Tried on 2026-12-13 (2.1.337, 2.1.341, 2.1.346): `claude --bg --resume
@@ -114,6 +112,7 @@ pub(in crate::delivery) struct SessionDriver {
     runner: Arc<dyn ProcessRunner>,
     /// The folder the plugin in the app's sessions shares with Agent HUD.
     pub(super) channel: crate::claude_plugin::ClaudeChannel,
+    managed: Arc<managed::Pool>,
 }
 
 impl SessionDriver {
@@ -155,12 +154,14 @@ impl SessionDriver {
         receipts: PathBuf,
         runner: Arc<dyn ProcessRunner>,
         channel: crate::claude_plugin::ClaudeChannel,
+        managed: Arc<managed::Pool>,
     ) -> Self {
         Self {
             config,
             receipts,
             runner,
             channel,
+            managed,
         }
     }
     pub(super) fn claude_config(&self) -> &Path {
@@ -175,9 +176,19 @@ impl SessionDriver {
 
 impl crate::delivery::driver::SessionDriver for SessionDriver {
     fn holder(&self, session: &str) -> Option<Hold> {
+        if self.managed.owns(session) {
+            return Some(Hold::Ours);
+        }
         hold(&self.config.claude_config, session)
     }
     fn ours(&self, session: &str) -> Ours {
+        if self.managed.owns(session) {
+            return if self.managed.turn(session).is_some() {
+                Ours::Busy
+            } else {
+                Ours::Idle
+            };
+        }
         let job = live(&self.config.claude_config, session)
             .into_iter()
             .find(|process| process.background);
@@ -219,6 +230,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     /// ended only where Claude Code starts the job in the session's folder:
     /// else the message goes into that process, as it does with no takeover.
     fn may_seize(&self, session: &str) -> Seize {
+        if self.managed.owns(session) {
+            return Seize::No;
+        }
         self.eligibility(session, &live(&self.config.claude_config, session))
     }
     /// Tried on 2026-12-14 (2.1.346): Claude Code ends on a SIGTERM within a
@@ -251,7 +265,7 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         Ok(hold)
     }
     fn release(&self, session: &str) -> Result<bool> {
-        let stopped = self.stop_job(session)?;
+        let stopped = self.managed.release(session)? || self.stop_job(session)?;
         record::remove(&self.receipts, Provider::Claude, session);
         Ok(stopped)
     }
@@ -304,6 +318,53 @@ impl SessionDriver {
     fn take_in(&self, session: &str, named: Option<&Path>) -> Result<Hold> {
         let executable = self.executable()?;
         let folder = job_folder(&self.config.claude_config, session, named)?;
+        // Print mode does not ask for directory trust. Never start it in a
+        // directory Claude has not already trusted. Older installations keep
+        // using Claude's background job, with its own trust check.
+        if self.runner.local_stdio() && trusted(&self.config, &folder) {
+            let version = self.runner.run(&plan(
+                &self.config,
+                &executable,
+                vec!["--version".into()],
+                Some(&folder),
+                5,
+            ))?;
+            let supported = String::from_utf8_lossy(&version.stdout)
+                .split_whitespace()
+                .next()
+                .and_then(|v| {
+                    v.split('.')
+                        .map(str::parse::<u32>)
+                        .collect::<std::result::Result<Vec<_>, _>>()
+                        .ok()
+                })
+                .is_some_and(|v| v.as_slice() >= &[2, 1, 353]);
+            if supported && version.code == Some(0) {
+                if !live(&self.config.claude_config, session).is_empty() {
+                    return Err(Failure::Rejected(format!("{HELD}: another process")));
+                }
+                let args = [
+                    "-p",
+                    "--resume",
+                    session,
+                    "--verbose",
+                    "--input-format",
+                    "stream-json",
+                    "--output-format",
+                    "stream-json",
+                    "--replay-user-messages",
+                ];
+                let command = plan(
+                    &self.config,
+                    &executable,
+                    args.into_iter().map(str::to_owned).collect(),
+                    Some(&folder),
+                    30,
+                );
+                self.managed.start(session, &command)?;
+                return Ok(Hold::Ours);
+            }
+        }
         let run = |arguments: Vec<String>, directory: Option<&Path>| {
             self.runner
                 .run(&plan(&self.config, &executable, arguments, directory, 30))

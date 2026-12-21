@@ -135,6 +135,7 @@ impl SessionDrivers {
                     receipts.to_path_buf(),
                     Arc::clone(runner),
                     crate::claude_plugin::ClaudeChannel::new(clients.paths.claude_channel.clone()),
+                    clients.claude_sessions.clone(),
                 )),
             ),
             (

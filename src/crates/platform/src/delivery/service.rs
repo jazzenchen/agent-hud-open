@@ -45,6 +45,7 @@ impl LocalClients {
             access: Access::BUILT_IN,
             modes: Mutex::new(HashMap::new()),
             known: Mutex::default(),
+            claude_sessions: Default::default(),
             seizing: Default::default(),
         })
     }

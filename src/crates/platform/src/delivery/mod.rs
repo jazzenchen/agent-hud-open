@@ -289,6 +289,7 @@ pub struct LocalClients {
     /// again only once it changed (`journal::Known`).
     known: Mutex<journal::Known>,
     /// Taking sessions over for the person's messages (`seize`).
+    claude_sessions: Arc<claude::managed::Pool>,
     seizing: seize::Seizing,
 }
 

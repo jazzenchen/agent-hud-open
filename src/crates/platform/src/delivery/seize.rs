@@ -102,7 +102,7 @@ impl LocalClients {
     /// wait for the same session waits behind them.
     pub(super) fn seizes(&self, request: &SendRequest, target: &SessionTarget, by: By) -> Seize {
         if !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
-            || (by == By::Agent && !self.own_codex(target))
+            || (by == By::Agent && !self.own_codex(target) && !self.managed_claude(target))
         {
             return Seize::No;
         }
@@ -115,6 +115,10 @@ impl LocalClients {
         }
     }
 
+    fn managed_claude(&self, target: &SessionTarget) -> bool {
+        target.provider == Provider::Claude && self.claude_sessions.owns(&target.session_id)
+    }
+
     fn own_codex(&self, target: &SessionTarget) -> bool {
         target.provider == Provider::Codex && self.taken_over(target.provider, &target.session_id)
     }
@@ -122,6 +126,13 @@ impl LocalClients {
     // Manual takeovers also queue, even with automatic takeover switched off.
     // Never seize again or wake the desktop app for a thread we already run.
     fn before_send(&self, target: &SessionTarget, by: By) -> Seize {
+        if self.managed_claude(target) {
+            return if self.claude_sessions.turn(&target.session_id).is_some() {
+                Seize::AfterTurn
+            } else {
+                Seize::No
+            };
+        }
         if self.own_codex(target) {
             return match target.thread_id.as_deref() {
                 Some(id) if codex::running(&self.paths.codex_data, id) => Seize::AfterTurn,
@@ -146,7 +157,7 @@ impl LocalClients {
             eprintln!("{} {session} was not taken over: {why}", provider.as_str());
             return Err(not_taken_over(why));
         }
-        if provider != Provider::Claude {
+        if provider != Provider::Claude || self.claude_sessions.owns(session) {
             return Ok(());
         }
         let channel = ClaudeChannel::new(self.paths.claude_channel.clone());

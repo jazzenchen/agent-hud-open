@@ -155,6 +155,9 @@ impl LocalClients {
         now: SystemTime,
     ) -> Result<()> {
         if request.provider == Provider::Claude {
+            if self.claude_sessions.owns(&request.session_id) {
+                return claude::managed::check(request);
+            }
             self.check_slash(request, asked.by)?;
             ClaudeChannel::new(self.paths.claude_channel.clone()).check_request(request, now)?;
         }
@@ -196,6 +199,15 @@ impl LocalClients {
         };
         let way = way_of(request, ours, &on);
         let sent = match request.provider {
+            Provider::Claude if self.claude_sessions.owns(&request.session_id) => {
+                self.claude_sessions.send(request).map(|(state, turn)| {
+                    receipt.state = state;
+                    receipt.turn_id = turn;
+                    receipt.channel = Some(Means::Run);
+                    receipt.reason = None;
+                    receipt.clone()
+                })
+            }
             Provider::Claude => match way {
                 Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
                     .leave(request, now)

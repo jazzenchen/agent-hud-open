@@ -10,6 +10,7 @@ use std::{collections::HashSet, path::PathBuf, time::SystemTime};
 
 mod archive;
 mod folder;
+pub(super) mod managed;
 mod session;
 mod steer;
 pub(in crate::delivery) use session::SessionDriver;

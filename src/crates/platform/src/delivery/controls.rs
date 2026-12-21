@@ -14,7 +14,7 @@ pub struct TurnControls {
 impl LocalClients {
     /// Refresh a row when the plugin observes a turn change between transcript updates.
     pub fn claude_turns(&self) -> std::collections::BTreeMap<String, String> {
-        crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
+        let mut turns = crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
             .checked_in(SystemTime::now())
             .filter_map(|(session, check)| {
                 crate::claude_plugin::ClaudeChannel::abortable(&check)
@@ -25,10 +25,18 @@ impl LocalClients {
                     })
                     .map(|turn| (session, turn))
             })
-            .collect()
+            .collect();
+        self.claude_sessions.project(&mut turns);
+        turns
+    }
+    pub fn managed_claude_turn(&self, session: &str) -> Option<String> {
+        self.claude_sessions.turn(session)
     }
     /// Absence of a running turn alone is not evidence of interruption.
     pub fn claude_stopped(&self, session: &str, prompt: &str) -> bool {
+        if self.claude_sessions.owns(session) {
+            return self.claude_sessions.stopped(session, prompt);
+        }
         !prompt.is_empty()
             && crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
                 .fresh_entry(session, SystemTime::now())
@@ -90,6 +98,13 @@ impl LocalClients {
                     .is_some_and(|channel| channel.takes_stop(session)),
             },
             Provider::Claude => {
+                if self.claude_sessions.owns(session) {
+                    let running = self.managed_claude_turn(session).is_some();
+                    return TurnControls {
+                        steer: running,
+                        stop: running,
+                    };
+                }
                 use crate::claude_plugin::ClaudeChannel;
                 let channel = ClaudeChannel::new(self.paths.claude_channel.clone());
                 let Some(entry) = channel.fresh_entry(session, SystemTime::now()) else {

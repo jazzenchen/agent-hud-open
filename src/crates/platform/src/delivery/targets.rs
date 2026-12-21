@@ -118,7 +118,8 @@ impl LocalClients {
     /// Whether Claude Code session `session_id` runs a plugin that puts words
     /// into its turn in progress, in a Claude Code that takes them there.
     pub fn claude_takes_steer(&self, session_id: &str) -> bool {
-        ClaudeChannel::new(self.paths.claude_channel.clone()).takes_steer(session_id)
+        self.claude_sessions.owns(session_id)
+            || ClaudeChannel::new(self.paths.claude_channel.clone()).takes_steer(session_id)
     }
     /// Whether DeepSeek Harness session `session_id` runs a plugin that takes
     /// a steer; an older one refuses it until Harness restarts.
@@ -141,9 +142,10 @@ impl LocalClients {
         let now = SystemTime::now();
         match provider {
             Provider::Claude => {
-                ClaudeChannel::new(self.paths.claude_channel.clone())
-                    .loaded(now)
-                    .contains(session)
+                self.claude_sessions.owns(session)
+                    || ClaudeChannel::new(self.paths.claude_channel.clone())
+                        .loaded(now)
+                        .contains(session)
                     || self.would_take_over(provider, session)
             }
             Provider::DeepSeek => self
@@ -157,6 +159,7 @@ impl LocalClients {
     /// once the person has written in it there.
     pub fn asleep(&self, provider: Provider, session: &str) -> bool {
         provider == Provider::Claude
+            && !self.claude_sessions.owns(session)
             && ClaudeChannel::new(self.paths.claude_channel.clone())
                 .asleep(session, SystemTime::now())
     }
@@ -182,7 +185,7 @@ impl LocalClients {
                 );
                 let reachable = match target.provider {
                     _ if closed.is_some() => Some(false),
-                    Provider::Claude => Some(loaded.contains(&target.session_id)),
+                    Provider::Claude => Some(self.claude_sessions.owns(&target.session_id) || loaded.contains(&target.session_id)),
                     Provider::DeepSeek => {
                         Some(harness.contains(deepseek::bare(&target.session_id)))
                     }
@@ -211,6 +214,7 @@ impl LocalClients {
                             .map(|rule| closed_notice(self.access, rule))
                             .unwrap_or_default(),
                     ),
+                    Provider::Claude if self.claude_sessions.owns(&target.session_id) => Cow::Borrowed("Agent HUD manages this Claude Code session"),
                     Provider::Claude if reachable == Some(true) => {
                         Cow::Borrowed("Plugin checked in; submission will wait for idle")
                     }
