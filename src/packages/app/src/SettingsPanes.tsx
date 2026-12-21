@@ -10,6 +10,7 @@ import { LoadingState } from "./LoadingState";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
 import { DisplayPane } from "./settings/DisplayPane";
 import { PanelPane } from "./settings/PanelPane";
+import { EventPluginsPane } from "./settings/EventPluginsPane";
 import { ExperimentalPane } from "./settings/ExperimentalPane";
 import { GeneralPane } from "./settings/GeneralPane";
 import { OverviewPane } from "./settings/OverviewPane";
@@ -69,6 +70,7 @@ export default function SettingsPane({
       />
     );
   if (page === "general") return <GeneralPane {...settingsProps} />;
+  if (page === "event-plugins") return <EventPluginsPane {...settingsProps} />;
   if (page === "prices") return <PricesPane {...settingsProps} />;
   if (page === "relays") return <RelaysPane {...settingsProps} />;
   if (page === "agents")

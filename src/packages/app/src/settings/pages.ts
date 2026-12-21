@@ -105,6 +105,14 @@ const builtInPages = (
     group: "agents",
   },
   {
+    id: "event-plugins",
+    label: t("Event plugins"),
+    icon: Puzzle,
+    color: "#007f86",
+    description: t("Choose which events each plugin receives."),
+    group: "agents",
+  },
+  {
     // A sub-menu of Agents (owner, 2026-12-05).
     id: "prices",
     label: t("Prices"),

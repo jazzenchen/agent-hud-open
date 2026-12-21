@@ -1,0 +1,92 @@
+import { test, expect } from "@playwright/test";
+import { build } from "vite";
+import { dirname, join } from "node:path";
+
+test.use({
+  launchOptions: {
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+  },
+});
+
+test("event subscriptions need explicit content access and can be narrowed and revoked", async ({
+  page,
+}) => {
+  const entry = join(import.meta.dirname, "event-plugins-fixture.jsx");
+  const [bundle] = await build({
+    configFile: false,
+    root: dirname(import.meta.dirname),
+    resolve: { dedupe: ["react", "react-dom"] },
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    logLevel: "error",
+    build: {
+      write: false,
+      lib: { entry, name: "PluginsFixture", formats: ["iife"] },
+    },
+    plugins: [
+      {
+        name: "plugins-fixture",
+        resolveId: (id) => (id === entry ? id : null),
+        load: (id) =>
+          id === entry
+            ? `
+import React from "react";
+import {createRoot} from "react-dom/client";
+import {EventPluginsPane} from "../src/settings/EventPluginsPane";
+import {sidebarPages} from "../src/settings/pages";
+window.pages=sidebarPages([],x=>x,"en").map(p=>p.id);
+window.changes=[];
+const row={name:"review",valid:true,revision:"v1",requiresContent:true,enabled:false,configured:false,events:["session.request.opened","session.request.closed"],selected:[],targets:["https://example.org"]};
+async function action(method,{change}){
+ if(method!=="standard_plugins")throw Error(method);
+ if(change){
+   if(window.fail)throw Error("write failed");
+   window.changes.push(change);
+   row.enabled=change.enabled;
+   row.configured=change.enabled;
+   row.selected=change.events??[];
+ }
+ return window.empty?[]:[structuredClone(row)];
+}
+createRoot(document.body).render(<EventPluginsPane action={action}/>);
+`
+            : null,
+      },
+    ],
+  });
+  await page.setContent("<!doctype html><body></body>");
+  await page.addScriptTag({ content: bundle.output[0].code });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const toggle = (name) => page.getByRole("switch", { name, exact: true });
+  expect(await page.evaluate(() => window.pages)).toContain("event-plugins");
+  await button("Choose events").click();
+  await expect(button("Enable")).toBeDisabled();
+  await toggle("Allow content access").click();
+  await button("None").click();
+  await expect(button("Enable")).toBeDisabled();
+  await toggle("session.request.closed").click();
+  await button("Enable").click();
+  await expect(button("Disable and revoke")).toBeVisible();
+  await button("Choose events").click();
+  await expect(toggle("session.request.opened")).not.toBeChecked();
+  await button("All").click();
+  await button("Cancel").click();
+  await page.evaluate(() => (window.fail = true));
+  await button("Disable and revoke").click();
+  await expect(page.getByRole("alert")).toHaveText("write failed");
+  await page.evaluate(() => (window.fail = false));
+  await button("Disable and revoke").click();
+  await expect(button("Disable and revoke")).toHaveCount(0);
+  expect(await page.evaluate(() => window.changes)).toEqual([
+    {
+      name: "review",
+      enabled: true,
+      revision: "v1",
+      content: true,
+      events: ["session.request.closed"],
+    },
+    { name: "review", enabled: false },
+  ]);
+  await page.evaluate(() => (window.empty = true));
+  await button("Refresh").click();
+  await expect(page.getByText("~/.agent-hud/plugins/")).toBeVisible();
+});
