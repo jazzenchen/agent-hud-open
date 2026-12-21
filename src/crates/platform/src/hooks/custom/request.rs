@@ -74,7 +74,7 @@ pub(crate) fn ask(data: &Path, source: &str, input: &Value, requests: &Requests)
 #[test]
 fn question_and_plan_follow_native_decision_validation() {
     let dir = tempfile::tempdir().unwrap();
-    let data = dir.path();
+    let data = &dir.path().join("data");
     super::settings(data, &json!({"change":{"id":"custom-demo","name":"Demo"}})).unwrap();
     let requests = Requests::default();
     for (kind, body, decision) in [
