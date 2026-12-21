@@ -95,6 +95,7 @@ fn open_once(directory: &Path) -> Result<Opened, Failure> {
     windows_paths::migrate(&database).map_err(Failure::sql)?;
 
     let transaction = database.unchecked_transaction().map_err(Failure::sql)?;
+    let cutoff = crate::data_version::manual_cutoff(&transaction);
     let mut logs = HashMap::new();
     let mut max_updated_at = 0i64;
     {
@@ -116,7 +117,7 @@ fn open_once(directory: &Path) -> Result<Opened, Failure> {
         for row in rows {
             let (path, payload, upgrade, updated_at_ms) = row.map_err(Failure::sql)?;
             max_updated_at = max_updated_at.max(updated_at_ms);
-            let head = checkpoints::LogHead::decode(&payload)
+            let mut head = checkpoints::LogHead::decode(&payload)
                 .map_err(|e| Failure::other(format!("Unreadable checkpoint head: {e}")))?;
             if upgrade {
                 let encoded =
@@ -127,6 +128,9 @@ fn open_once(directory: &Path) -> Result<Opened, Failure> {
                         params![path, encoded],
                     )
                     .map_err(Failure::sql)?;
+            }
+            if cutoff.is_some_and(|at| updated_at_ms <= at) {
+                crate::data_version::invalidate(&mut head);
             }
             logs.insert(PathBuf::from(path), head);
         }

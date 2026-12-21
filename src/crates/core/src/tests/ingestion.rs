@@ -976,3 +976,31 @@ fn antigravity_reindexes_an_unchanged_transcript_with_an_unknown_model_once() {
     assert_eq!(scan(), "gemini-4-hydrogen-medium");
     assert_eq!(scan(), "gemini-4-hydrogen-medium");
 }
+
+#[test]
+fn manual_reindex_resumes_after_restart_without_doubling_usage() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join(".claude/projects/test");
+    fs::create_dir_all(&root).unwrap();
+    let path = root.join("session.jsonl");
+    fs::write(&path, format!("{}\n", json!({"sessionId":"s1","type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":3}}}))).unwrap();
+    let mut backend = fixture(temp.path());
+    let before = backend.request("snapshot", json!({})).unwrap();
+    assert_eq!(before["totals"]["total"], 13);
+    backend.reads.time = Some(std::time::Duration::ZERO);
+    let starting = backend.request("reindex", json!({})).unwrap();
+    assert_eq!(starting["indexing"]["kind"], "reindex");
+    assert_eq!(starting["indexing"]["bytesDone"], 0);
+    drop(backend);
+    let mut backend = fixture(temp.path());
+    assert_eq!(backend.logs[&path].parser_version, 0);
+    let done = backend.request("snapshot", json!({})).unwrap();
+    assert_eq!(done["indexing"]["complete"], true);
+    assert_eq!(done["indexing"]["kind"], Value::Null);
+    assert_eq!(done["totals"]["total"], 13);
+    drop(backend);
+    assert_eq!(
+        fixture(temp.path()).logs[&path].parser_version,
+        crate::PARSER_VERSION
+    );
+}

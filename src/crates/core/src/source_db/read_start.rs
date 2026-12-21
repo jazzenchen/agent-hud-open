@@ -44,6 +44,9 @@ impl AgentHudCore {
         let new_file = file.is_some() && recorded.is_some() && file != recorded;
         let same_file = file.is_some() && file == recorded;
         let continuing = !new_file
+            && previous
+                .as_ref()
+                .is_some_and(|head| head.parser_version == PARSER_VERSION)
             && stored.as_ref().is_some_and(|log| {
                 log.reader_version == reader_version
                     && log.offset < log.length

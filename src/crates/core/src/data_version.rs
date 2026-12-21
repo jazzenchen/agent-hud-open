@@ -51,13 +51,63 @@ pub(crate) fn record(db: &Connection, version: &str) -> rusqlite::Result<()> {
     .map(|_| ())
 }
 
+/// An interrupted manual run invalidates only heads that predate the
+/// request. Each successful checkpoint advances its own update time.
+pub(crate) fn manual_cutoff(db: &Connection) -> Option<i64> {
+    recorded(db)?.strip_prefix("manual:")?.parse().ok()
+}
+
+pub(crate) fn invalidate(head: &mut LogHead) {
+    // Only physical inputs. Sessions derived from a container are
+    // refreshed by its reader, and removed logs retain their usage.
+    if !head.gone
+        && head.origin_path.is_none()
+        && !crate::demo::is_demo(&head.path)
+        && head.path != Path::new("/account/cursor")
+    {
+        head.parser_version = 0;
+    }
+}
+
 impl AgentHudCore {
+    pub(crate) fn reindex(&mut self) -> Result<Value, String> {
+        if self.indexing_run.is_some() {
+            return self.render_snapshot();
+        }
+        let db = self.database.as_ref().ok_or("Usage ledger unavailable")?;
+        let cutoff: i64 = db
+            .query_row(
+                "SELECT coalesce(max(updated_at_ms),0) FROM ingestion_logs",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        let marker = format!("manual:{cutoff}");
+        record(db, &marker).map_err(|e| e.to_string())?;
+        self.data_version = Some(marker);
+        self.indexing_run = Some(Run::Again);
+        self.listed_once = false;
+        self.parser_cache = Default::default();
+        self.archives = Default::default();
+        for head in self.logs.values_mut() {
+            invalidate(head);
+        }
+        self.reads
+            .pending
+            .extend(self.reads.listing.files.keys().cloned());
+        self.reads.listing.note_changes(None);
+        self.snapshot()
+    }
+
     /// After a collection pass: once a pass has listed every log since launch
     /// and none waits to be read (a log pausing after a failed read does not
     /// hold the run open), the ledger holds this build's data version.
     pub(crate) fn finish_indexing_run(&mut self) {
         if self.reads.listing.reconciled {
             self.listed_once = true;
+        }
+        if self.indexing_run.is_none() && self.data_version.as_deref() == Some(DATA_VERSION) {
+            return;
         }
         let now = chrono::Utc::now().timestamp_millis();
         if !self.listed_once

@@ -66,7 +66,7 @@ impl crate::AgentHudCore {
             self.usage_projection = None;
         }
         self.finish_indexing_run();
-        let remaining = self.waiting_reads();
+        let remaining = self.historical_reads().count();
         // The lists agents keep of their own sessions are read every pass, so
         // archiving a session there needs no log change to show.
         if self.own_lists.refresh(&self.provider_roots) {

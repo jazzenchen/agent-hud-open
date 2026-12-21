@@ -38,6 +38,7 @@ impl AgentHudCore {
                 self.requests.answer_by(id, &decision, now, by)?;
                 Ok(json!({"kind":"ack"}))
             }
+            "reindex" => self.reindex(),
             "refresh" => {
                 self.reads.listing.note_changes(None);
                 self.snapshot()

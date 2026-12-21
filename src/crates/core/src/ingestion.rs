@@ -292,7 +292,7 @@ impl AgentHudCore {
 
     pub(crate) fn pending_meter_bounds(&self) -> HashMap<&str, Option<i64>> {
         let mut bounds = HashMap::<&str, Option<i64>>::new();
-        for path in &self.reads.pending {
+        for path in self.historical_reads() {
             let Some(file) = self.reads.listing.files.get(path) else {
                 continue;
             };
