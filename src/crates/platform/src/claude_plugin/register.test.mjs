@@ -374,6 +374,18 @@ test("a steer goes into the turn in progress, and what waits for that turn goes 
   assert.equal(claude.submitted.at(-1).wait, undefined);
 });
 
+test("a steer pinned to an older Claude prompt cannot enter a new main turn", async () => {
+  const c = await session({ version: "2.1.353" });
+  await c.fire("turn.start", { turnId: "new" });
+  await c.fire("turn.complete", { turnId: "old" });
+  c.steer("old", 1, { turn: "old" });
+  c.steer("current", 2, { turn: "p1" });
+  await c.poll();
+  assert.equal(c.checkIn().stopTurn, "new");
+  assert.match(c.state("old").refused, /changed/);
+  assert.deepEqual(c.submitted.map(s => s.text), ["words of current"]);
+});
+
 test("a steer with no turn in progress is refused and never queued instead", async () => {
   const claude = await session();
   claude.steer("s1", 1);

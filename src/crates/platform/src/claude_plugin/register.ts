@@ -4,6 +4,7 @@ import type { Register } from 'claude-code'
 // This is a hooks module: no Node imports, no new Claude process, no CLI -p.
 const CHANNEL = __AGENT_HUD_CHANNEL_JSON__
 const POLL_MS = 1000
+const ACTIVE_MS = 200
 const CHECK_IN_EVERY = 5
 // What the channel's files carry: 3 adds a model, a thinking level and a
 // slash command to a message, and the session's commands (`commands/<id>.json`).
@@ -73,6 +74,7 @@ export const register: Register = on => {
   let overdue: { cancel: () => void } | undefined
   let stalled = false
   let woke = false
+  let signal: (() => void) | undefined
   // A turn began, or none will: nothing is waited for any more.
   const moved = () => {
     overdue?.cancel()
@@ -81,12 +83,12 @@ export const register: Register = on => {
   }
   try {
     on('turn.start', async ($, e, next) => {
-      if (e.agentId === undefined) { running = true; stoppedPrompt = undefined; turn = e.turnId; moved(); woke = true }
+      if (e.agentId === undefined) { running = true; stoppedPrompt = undefined; turn = e.turnId; moved(); woke = true; signal?.() }
       return next(e)
     })
     // Answered, interrupted, refused or ended by an API error: idle all the same.
     on('turn.complete', async ($, e, next) => {
-      if (e.agentId === undefined) { running = false; turn = undefined; moved(); woke = true }
+      if (e.agentId === undefined && (!turn || !e.turnId || e.turnId === turn)) { running = false; turn = undefined; moved(); woke = true; signal?.() }
       return next(e)
     })
     hearsTurns = true
@@ -252,7 +254,11 @@ export const register: Register = on => {
       let id = into
       try { id = (await $.session.info()).promptId ?? into } catch {}
       // With no turn to go into they would begin one: refused, never queued instead.
-      if (into === undefined || turn !== into) return became({ refused: NO_TURN })
+      if (turn === undefined) return became({ refused: NO_TURN })
+      if (turn !== into || (prompt.turn && prompt.turn !== into && prompt.turn !== id))
+        return became({ refused: 'The Claude prompt has changed' })
+      if (Number(prompt.expiresAt) <= await $.clock.now() || turn !== into)
+        return became({ refused: 'The Claude steer is stale' })
       entering.set(path, refused => became({ refused }))
       const taken = (async () => prompt.asUser === true
         ? $.prompt.submit({ text, asUser: true, wait: false })
@@ -282,7 +288,7 @@ export const register: Register = on => {
         await $.fs.write(`${CHANNEL}/commands/${id}.json`, JSON.stringify({ at: await $.clock.now(), commands: list }))
       } catch {}
     }
-    $.clock.every(POLL_MS, () => {
+    const poll = (urgent: boolean) => {
       if (checking) return
       checking = true
       void (async () => {
@@ -292,7 +298,7 @@ export const register: Register = on => {
           const sleeps = await asleep()
           if (slept && !sleeps) woke = true
           slept = sleeps
-          if (ticks++ % CHECK_IN_EVERY === 0 || id !== last || woke) {
+          if ((!urgent && ticks++ % CHECK_IN_EVERY === 0) || id !== last || woke) {
             const runs = await inTerminal()
             if (id !== last && runs) await listCommands(id)
             last = id
@@ -302,7 +308,7 @@ export const register: Register = on => {
             // out, and Agent HUD keeps what comes next for the person.
             if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(stops ? { stopTurn: turn ?? null } : {}), ...(!running && stoppedPrompt ? { stoppedPrompt } : {}), ...(sleeps ? { asleep: true } : {}) }))
           }
-          await askApp(id)
+          if (!urgent) await askApp(id)
           const folder = `${CHANNEL}/prompts/${id}`
           if (!(await $.fs.exists(folder))) return
           const entries = (await $.fs.list(folder)).filter(entry => entry.kind === 'file' && entry.name.endsWith('.json'))
@@ -421,10 +427,16 @@ export const register: Register = on => {
           // One failed pass retries on the next clock; expired check-in hides reachability.
         } finally { checking = false }
       })()
-    })
+    }
+    // Only active turns need a low-latency inbox. The regular clock
+    // still owns idle work, archive requests and periodic check-ins.
+    signal = () => poll(true)
+    $.clock.every(ACTIVE_MS, () => { if (turn || woke) poll(true) })
+    $.clock.every(POLL_MS, () => poll(false))
     return started
   })
   on('session.end', async ($, e, next) => {
+    signal = undefined
     // The process ends: what Claude Code had not taken in by now it never
     // does, not even when the session is resumed.
     if (!['clear', 'resume', 'unload'].includes(e.reason)) {

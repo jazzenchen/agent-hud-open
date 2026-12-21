@@ -16,16 +16,8 @@ impl ClaudeChannel {
     pub(crate) fn takes_steer(&self, session: &str) -> bool {
         self.0.takes_steer(session)
     }
-    /// A steer names no turn ahead (the plugin finds the one in progress),
-    /// and nothing that runs before a turn: no model, no thinking level and
-    /// no slash command.
+    /// A pinned steer is checked again by the plugin just before submission.
     pub(super) fn check_steer(&self, request: &SendRequest) -> Result<()> {
-        if request.expected_turn_id.is_some() {
-            return Err(Failure::Unsupported(
-                "Claude's plugin steers into the turn in progress and takes no turn named ahead"
-                    .into(),
-            ));
-        }
         if request.sets_session()
             || request.model.is_some()
             || slash::parse(&request.text).is_some()
@@ -49,7 +41,14 @@ impl ClaudeChannel {
     ) -> Result<(DeliveryState, Option<String>)> {
         let (session, id) = (&request.session_id, &request.request_id);
         let own = request.form == PromptForm::Own;
-        self.0.leave_steer(session, id, &request.text, own, now)?;
+        self.0.leave_for_turn(
+            session,
+            id,
+            (&request.text, own),
+            "steer",
+            request.expected_turn_id.as_deref(),
+            now,
+        )?;
         let read = || Ok(self.0.outcome(session, id)?);
         Ok(match answered(read, NOT_TAKEN)? {
             Steer::Into(turn) => (DeliveryState::Steered, Some(turn)),

@@ -59,8 +59,14 @@ fn a_steer_reads_taken_until_claude_code_takes_it_into_the_turn() {
     let service = fixture.service(Provider::Claude);
     let handed = json!({"takenAt":1,"queuedAt":2,"steering":TURN});
     let answering = plugin(&fixture, handed.clone());
-    let sent = service.send(steer()).unwrap();
+    let sent = service
+        .send(SendRequest {
+            expected_turn_id: Some(TURN.into()),
+            ..steer()
+        })
+        .unwrap();
     let left = answering.join().unwrap();
+    assert_eq!(left["turn"], TURN);
     assert_eq!(left["mode"], "steer");
     assert_eq!(left["asUser"], true, "the person's own words stay theirs");
     assert_eq!(left["text"], "fixture prompt only");
