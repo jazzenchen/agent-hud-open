@@ -142,7 +142,7 @@ pub(super) fn handle_around(
         return 0;
     }
     if flag == "hook" {
-        super::custom::send(data, source, &payload, output);
+        super::custom::send(data, source, &payload, output, around.parents);
         return 0;
     }
     let Around { env, home, parents } = around;

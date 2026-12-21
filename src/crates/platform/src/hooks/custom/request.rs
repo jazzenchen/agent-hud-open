@@ -30,10 +30,16 @@ fn questions(input: &Value) -> Option<Vec<Value>> {
 }
 
 pub(crate) fn ask(data: &Path, source: &str, input: &Value, requests: &Requests) -> Option<Ticket> {
+    let name = match super::registration(data, source)? {
+        super::Agent::Claude(agent) => {
+            return super::claude::ask(source, &agent.name, input, requests)
+        }
+        super::Agent::Manual(name) => name,
+    };
     if input["type"] != "session.request.opened" {
         return None;
     }
-    let name = super::registered(data, source)?;
+
     let session = StandardEvent::custom_session(source, input)?;
     let native = required(input, "request_id")?;
     if native.len() > 256 || native.chars().any(char::is_control) {

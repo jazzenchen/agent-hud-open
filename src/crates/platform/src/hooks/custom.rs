@@ -19,7 +19,23 @@ fn valid_name(name: &str) -> bool {
     !name.trim().is_empty() && name.chars().count() <= 80 && !name.chars().any(char::is_control)
 }
 
-fn registry(data: &Path) -> Result<BTreeMap<String, String>, String> {
+mod claude;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+enum Agent {
+    Manual(String),
+    Claude(claude::Claude),
+}
+impl Agent {
+    fn name(&self) -> &str {
+        match self {
+            Self::Manual(n) => n,
+            Self::Claude(c) => &c.name,
+        }
+    }
+}
+fn registry(data: &Path) -> Result<BTreeMap<String, Agent>, String> {
     match fs::read(data.join("custom-agents.json")) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("custom-agents.json: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
@@ -27,11 +43,18 @@ fn registry(data: &Path) -> Result<BTreeMap<String, String>, String> {
     }
 }
 
-pub(super) fn registered(data: &Path, id: &str) -> Option<String> {
+fn registration(data: &Path, id: &str) -> Option<Agent> {
     if !valid_id(id) {
         return None;
     }
-    registry(data).ok()?.remove(id).filter(|n| valid_name(n))
+    registry(data)
+        .ok()?
+        .remove(id)
+        .filter(|a| valid_name(a.name()))
+}
+
+pub(super) fn registered(data: &Path, id: &str) -> Option<String> {
+    registration(data, id).map(|a| a.name().to_owned())
 }
 
 impl super::Hooks {
@@ -69,6 +92,9 @@ fn registered_agents(data: &Path, params: &Value, executable: &str) -> Result<Va
             .as_str()
             .filter(|id| valid_id(id))
             .ok_or("Expected custom-<slug>")?;
+        if matches!(agents.get(id), Some(Agent::Claude(_))) {
+            return Err("Managed agent".into());
+        }
         if change["remove"] == true {
             agents.remove(id);
         } else {
@@ -77,22 +103,38 @@ fn registered_agents(data: &Path, params: &Value, executable: &str) -> Result<Va
                 .map(str::trim)
                 .filter(|s| valid_name(s))
                 .ok_or("Invalid agent name")?;
-            agents.insert(id.into(), name.into());
+            agents.insert(id.into(), Agent::Manual(name.into()));
         }
         crate::delivery::atomic_json(&data.join("custom-agents.json"), &agents)
             .map_err(|e| e.to_string())?;
     }
     Ok(json!(agents
         .into_iter()
-        .filter(|(id, name)| valid_id(id) && valid_name(name))
-        .map(|(id, name)| json!({"id":id,"name":name,"example":example(executable,&id)}))
+        .filter(|(id, name)| valid_id(id) && valid_name(name.name()))
+        .map(|(id, name)| json!({"id":id,"name":name.name(),"example":example(executable,&id)}))
         .collect::<Vec<_>>()))
 }
 
 mod request;
 pub(super) use request::ask;
 
-pub(super) fn send(data: &Path, source: &str, payload: &Value, output: &mut dyn std::io::Write) {
+pub(super) fn send(
+    data: &Path,
+    source: &str,
+    payload: &Value,
+    output: &mut dyn std::io::Write,
+    parents: &dyn Fn() -> Vec<crate::os::ProcessAncestor>,
+) {
+    match registration(data, source) {
+        Some(Agent::Claude(agent)) => {
+            if agent.matches(&parents()) {
+                claude::send(data, source, payload, output);
+            }
+            return;
+        }
+        Some(Agent::Manual(_)) => {}
+        None => return,
+    }
     if payload["type"] == "session.request.opened" {
         if let Ok(Some(answer)) = super::transport::send(data, source, "--permission-hook", payload)
         {
