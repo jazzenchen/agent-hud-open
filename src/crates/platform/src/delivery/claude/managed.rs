@@ -24,7 +24,7 @@ struct Session {
 }
 
 enum Action {
-    Send(SendRequest, Instant, Reply),
+    Send(Box<SendRequest>, Instant, Reply),
     Release(mpsc::Sender<bool>),
 }
 
@@ -185,7 +185,11 @@ impl Pool {
         let (tx, rx) = mpsc::channel();
         session
             .input
-            .send(Action::Send(request.clone(), Instant::now() + ACK, tx))
+            .send(Action::Send(
+                Box::new(request.clone()),
+                Instant::now() + ACK,
+                tx,
+            ))
             .map_err(|_| closed())?;
         rx.recv_timeout(ACK + Duration::from_secs(1))
             .map_err(|_| Failure::AcceptanceUncertain)?

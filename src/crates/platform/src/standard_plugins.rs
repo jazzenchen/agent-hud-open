@@ -190,7 +190,7 @@ pub fn install(core: &mut AgentHudCore, home: &Path) -> Subscriptions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
+    use serde_json::json;
 
     #[test]
     fn capability_table_comes_from_the_current_agent_descriptors() {
@@ -279,6 +279,7 @@ mod tests {
     #[cfg(unix)]
     mod unix {
         use super::*;
+        use serde_json::Value;
         fn script(folder: &Path, code: &str) -> PathBuf {
             use std::os::unix::fs::PermissionsExt;
             let file = folder.join("hook.sh");
