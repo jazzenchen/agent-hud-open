@@ -11,7 +11,8 @@ import {
 } from "./SettingsControls";
 import { GlassRow } from "./display/GlassRow";
 import { languages } from "@agent-hud/ui/format";
-import { useT } from "@agent-hud/ui/format-context";
+import { indexingText, runTime } from "@agent-hud/ui/text/indexing";
+import { useFormat, useT } from "@agent-hud/ui/format-context";
 import {
   Notice,
   Column,
@@ -41,6 +42,9 @@ export function GeneralPane({
       );
   }, []);
   const t = useT();
+  const { language } = useFormat();
+  const progress = indexingText(snapshot.indexing, language);
+  const previous = snapshot.indexing?.lastDurationMs;
   const mac = usesMacWords(snapshot);
   const { pending, error, run } = usePending();
   const [savedKey, setSavedKey] = useState("");
@@ -139,9 +143,29 @@ export function GeneralPane({
             </Row>
             <Row
               title={t("Usage history")}
-              subtitle={t(
-                "Reread all local logs to rebuild token and cost totals. This may take a while.",
-              )}
+              subtitle={
+                progress ? (
+                  <>
+                    {progress.status ?? progress.title}
+                    {progress.recent && (
+                      <div style={{ overflowWrap: "anywhere" }}>
+                        {progress.recent}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {t(
+                      "Reread all local logs to rebuild token and cost totals. This may take a while.",
+                    )}
+                    {previous != null && (
+                      <div>
+                        {t("Last run: {{time}}", { time: runTime(previous) })}
+                      </div>
+                    )}
+                  </>
+                )
+              }
             >
               <SmallButton
                 disabled={pending || Boolean(snapshot.indexing?.kind)}

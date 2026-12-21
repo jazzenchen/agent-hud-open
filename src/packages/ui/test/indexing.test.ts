@@ -84,3 +84,39 @@ test("without days it falls back on bytes", () => {
     "正在读取历史记录",
   );
 });
+
+test("byte progress moves within a day and identifies the last read", () => {
+  const text = indexingText(
+    {
+      kind: "reindex",
+      bytesDone: 2_500_000_000,
+      bytesTotal: 10_000_000_000,
+      oldestLogAt: at(2025, 9, 7),
+      readBackTo: now.toISOString(),
+      pending: 42,
+      startedAtMs: now.getTime() - 3_725_000,
+      recentRead: { agent: "Codex", title: "工作台" },
+    },
+    "zh-Hans",
+    now,
+  );
+  assert.equal(text?.fraction, 0.25);
+  assert.equal(text?.status, "2.5 / 10 GB · 剩余 42 项 · 已用 01:02:05");
+  assert.equal(text?.recent, "最近读取：Codex · 工作台");
+});
+
+test("database-only work never invents a missing day or session", () => {
+  const text = indexingText(
+    {
+      kind: "reindex",
+      oldestLogAt: at(2026, 10, 5),
+      readBackTo: null,
+      pending: 1,
+      recentRead: { agent: "Antigravity" },
+    },
+    "en",
+    now,
+  );
+  assert.equal(text?.days, "2 of 2 days");
+  assert.equal(text?.recent, "Last read: Antigravity");
+});

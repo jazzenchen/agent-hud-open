@@ -33,6 +33,9 @@ export type Page =
  * compressed logs.
  */
 export interface IndexingStatus {
+  startedAtMs?: number | null;
+  lastDurationMs?: number | null;
+  recentRead?: { agent: string; title?: string | null } | null;
   complete: boolean;
   pending: number;
   kind?: "first" | "reindex" | null;

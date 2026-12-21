@@ -53,7 +53,7 @@ export function SourceIndexing({
       <span
         role="progressbar"
         aria-label={text.title}
-        aria-valuetext={text.days || undefined}
+        aria-valuetext={text.status || text.days || undefined}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.floor(text.fraction * 100)}
@@ -78,6 +78,31 @@ export function SourceIndexing({
           }}
         />
       </span>
+      {text.status && (
+        <span
+          style={{
+            fontSize: SOURCE_PANEL.detailSize,
+            color: colors.secondary,
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {text.status}
+        </span>
+      )}
+      {text.recent && (
+        <span
+          title={text.recent}
+          style={{
+            fontSize: SOURCE_PANEL.detailSize,
+            color: colors.secondary,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {text.recent}
+        </span>
+      )}
       <span
         style={{ fontSize: SOURCE_PANEL.detailSize, color: colors.secondary }}
       >

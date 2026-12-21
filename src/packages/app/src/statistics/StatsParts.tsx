@@ -122,7 +122,7 @@ export function IndexingProgress({
       <span
         role="progressbar"
         aria-label={text.title}
-        aria-valuetext={text.days || undefined}
+        aria-valuetext={text.status || text.days || undefined}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.floor(text.fraction * 100)}
@@ -146,6 +146,31 @@ export function IndexingProgress({
           }}
         />
       </span>
+      {text.status && (
+        <span
+          style={{
+            fontSize: 11,
+            color: theme.secondary,
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {text.status}
+        </span>
+      )}
+      {text.recent && (
+        <span
+          title={text.recent}
+          style={{
+            fontSize: 11,
+            color: theme.secondary,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {text.recent}
+        </span>
+      )}
       <span style={{ color: theme.secondary, fontSize: 11 }}>
         {text.detail}
       </span>

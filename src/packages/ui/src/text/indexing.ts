@@ -2,7 +2,7 @@
 // first time ("first"), or again after a data-version change ("reindex").
 // Logs are read newest first, so the reading moves back day by day from
 // today toward the day the oldest log was last written; the share counts
-// those days. Nothing shows once the run ends.
+// those days when a byte count is unavailable. Nothing shows once the run ends.
 import { dateFormat } from "../format/intl.ts";
 import {
   isChinese,
@@ -14,6 +14,9 @@ import {
 /** The snapshot's `indexing`, as far as this text needs it. */
 export interface IndexingFacts {
   kind?: string | null;
+  startedAtMs?: number | null;
+  recentRead?: { agent: string; title?: string | null } | null;
+  pending?: number;
   bytesDone?: number;
   bytesTotal?: number;
   oldestLogAt?: string | null;
@@ -23,6 +26,8 @@ export interface IndexingFacts {
 export interface IndexingText {
   /** 0…1, short of 1 until the run ends. */
   fraction: number;
+  status?: string;
+  recent?: string;
   /** The run and how far back it has read, e.g. "Reading your history · back to Sep 12". */
   title: string;
   /** Days read of all, e.g. "54 of 184 days"; empty when not known. */
@@ -56,6 +61,17 @@ function dayText(at: Date, now: Date, language: Language): string {
   }).format(at);
 }
 
+export function runTime(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+
 export function indexingText(
   indexing: IndexingFacts | null | undefined,
   language: Language,
@@ -64,6 +80,40 @@ export function indexingText(
   const kind = indexing?.kind;
   if (kind !== "first" && kind !== "reindex") return null;
   const t = translator(language);
+  const total = Math.max(0, indexing?.bytesTotal ?? 0);
+  const read = Math.min(indexing?.bytesDone ?? 0, total);
+  const parts: string[] = [];
+  if (total >= 1_000_000) {
+    const gb = total >= 1_000_000_000;
+    const size = (n: number) =>
+      (n / (gb ? 1e9 : 1e6)).toLocaleString(locale(language), {
+        maximumFractionDigits: 2,
+      });
+    parts.push(`${size(read)} / ${size(total)} ${gb ? "GB" : "MB"}`);
+  }
+  if (indexing?.pending != null)
+    parts.push(
+      t("Pending: {{number}}", {
+        number: indexing.pending.toLocaleString(locale(language)),
+      }),
+    );
+  if (indexing?.startedAtMs != null)
+    parts.push(
+      t("Elapsed: {{time}}", {
+        time: runTime(now.getTime() - indexing.startedAtMs),
+      }),
+    );
+  const recent = indexing?.recentRead;
+  const activity = {
+    ...(parts.length ? { status: parts.join(" · ") } : {}),
+    ...(recent
+      ? {
+          recent: t("Last read: {{source}}", {
+            source: [recent.agent, recent.title].filter(Boolean).join(" · "),
+          }),
+        }
+      : {}),
+  };
   const oldest = parsed(indexing?.oldestLogAt);
   // With none left the reading has reached the oldest log.
   const reached = parsed(indexing?.readBackTo) ?? oldest;
@@ -71,9 +121,9 @@ export function indexingText(
   const share = (done: number, all: number) =>
     all > 0 ? Math.min(Math.max(done, 0) / all, 0.99) : 0;
   if (!oldest || !reached) {
-    const total = Math.max(0, indexing?.bytesTotal ?? 0);
     return {
-      fraction: share(Math.min(indexing?.bytesDone ?? 0, total), total),
+      ...activity,
+      fraction: share(read, total),
       title:
         kind === "first"
           ? t("Reading your history")
@@ -85,10 +135,14 @@ export function indexingText(
   const today = dayNumber(now);
   const all = Math.max(1, today - dayNumber(oldest) + 1);
   // The days after the one being read hold only logs already read.
-  const done = Math.min(Math.max(0, today - dayNumber(reached)), all);
+  const done =
+    indexing?.readBackTo == null
+      ? all
+      : Math.min(Math.max(0, today - dayNumber(reached)), all);
   const day = dayText(reached, now, language);
   return {
-    fraction: share(done, all),
+    ...activity,
+    fraction: total ? share(read, total) : share(done, all),
     title:
       kind === "first"
         ? t("Reading your history · back to {{day}}", { day })
