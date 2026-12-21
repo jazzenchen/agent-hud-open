@@ -66,12 +66,22 @@ impl LocalClients {
                     .as_ref()
                     .is_some_and(|channel| channel.takes_stop(session)),
             },
-            Provider::Claude => TurnControls {
-                steer: self.claude_takes_steer(session),
-                stop: crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone())
-                    .stop_turn(session, SystemTime::now())
-                    .is_some(),
-            },
+            Provider::Claude => {
+                use crate::claude_plugin::ClaudeChannel;
+                let channel = ClaudeChannel::new(self.paths.claude_channel.clone());
+                let Some(entry) = channel.fresh_entry(session, SystemTime::now()) else {
+                    return TurnControls::default();
+                };
+                // A null stopTurn explicitly reports idle even if the transcript
+                // still shows a running turn. Older plugins omit the field.
+                let stop = ClaudeChannel::abortable(&entry).is_some();
+                TurnControls {
+                    steer: entry["steers"] == true
+                        && entry["asleep"] != true
+                        && (stop || entry.get("stopTurn").is_none()),
+                    stop,
+                }
+            }
             provider if self.to_server(provider, session) => TurnControls {
                 steer: false,
                 stop: self.acp_running(provider, session),

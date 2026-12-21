@@ -577,7 +577,7 @@ test("stop pins the main Claude turn and leaves the next message for idle", asyn
   assert.equal(c.submitted.length, 0);
   await c.fire("turn.complete", { turnId: "native", isAborted: true });
   await c.poll();
-  assert.equal(c.checkIn().stopTurn, undefined);
+  assert.equal(c.checkIn().stopTurn, null);
   assert.equal(c.submitted.length, 1);
   assert.equal(c.submitted[0].text, "words of next");
   assert.equal(c.checkIn().stoppedPrompt, "p1");

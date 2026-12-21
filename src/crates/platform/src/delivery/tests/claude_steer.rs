@@ -162,6 +162,13 @@ fn only_a_session_whose_plugin_takes_a_steer_is_offered_one() {
     };
     assert_eq!(steers(), takes);
     let sessions = fixture.paths().claude_channel.join("sessions");
+    for entry in [
+        json!({"steers":true,"stopTurn":null}),
+        json!({"steers":true,"asleep":true}),
+    ] {
+        atomic_json(&sessions.join(format!("{SESSION}.json")), &entry).unwrap();
+        assert_eq!(steers(), TurnControls::default());
+    }
     atomic_json(
         &sessions.join(format!("{SESSION}.json")),
         &json!({"ended":1}),
@@ -217,7 +224,13 @@ fn claude_stop_requires_a_live_turn_and_returns_the_plugin_receipt() {
         &json!({"stopTurn":TURN,"steers":true,"at":millis(SystemTime::now())}),
     )
     .unwrap();
-    assert!(service.turn_controls(Provider::Claude, SESSION).stop);
+    assert_eq!(
+        service.turn_controls(Provider::Claude, SESSION),
+        TurnControls {
+            steer: true,
+            stop: true
+        }
+    );
     let answering = plugin(&fixture, json!({"takenAt":1,"stoppedAt":2,"stopped":TURN}));
     let receipt = service.send(stop.clone()).unwrap();
     let left = answering.join().unwrap();

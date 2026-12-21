@@ -300,7 +300,7 @@ export const register: Register = on => {
             if (!runs && !archives && looks < APP_LOOKS) await findApp()
             // No check-in while a message's turn is stuck: the last one runs
             // out, and Agent HUD keeps what comes next for the person.
-            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(stops && turn ? { stopTurn: turn } : {}), ...(!running && stoppedPrompt ? { stoppedPrompt } : {}), ...(sleeps ? { asleep: true } : {}) }))
+            if (!stalled) await $.fs.write(`${CHANNEL}/sessions/${id}.json`, JSON.stringify({ at: await $.clock.now(), version, channelVersion: runs ? CHANNEL_VERSION : WORDS_ONLY, steers, archives, ...(stops ? { stopTurn: turn ?? null } : {}), ...(!running && stoppedPrompt ? { stoppedPrompt } : {}), ...(sleeps ? { asleep: true } : {}) }))
           }
           await askApp(id)
           const folder = `${CHANNEL}/prompts/${id}`
