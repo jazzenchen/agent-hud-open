@@ -36,7 +36,12 @@ import {sidebarPages} from "../src/settings/pages";
 window.pages=sidebarPages([],x=>x,"en").map(p=>p.id);
 window.changes=[];
 const row={name:"review",valid:true,revision:"v1",requiresContent:true,enabled:false,configured:false,events:["session.request.opened","session.request.closed"],selected:[],targets:["https://example.org"]};
+let agents=[];
 async function action(method,{change}){
+ if(method==="custom_agents"){
+   if(change) agents=change.remove?agents.filter(a=>a.id!==change.id):[...agents,change];
+   return agents;
+ }
  if(method!=="standard_plugins")throw Error(method);
  if(change){
    if(window.fail)throw Error("write failed");
@@ -58,6 +63,15 @@ createRoot(document.body).render(<EventPluginsPane action={action}/>);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const toggle = (name) => page.getByRole("switch", { name, exact: true });
   expect(await page.evaluate(() => window.pages)).toContain("event-plugins");
+  await page.getByLabel("Name", { exact: true }).fill("Demo");
+  await page.getByLabel("Agent ID").fill("codex");
+  await expect(button("Add")).toBeDisabled();
+  await page.getByLabel("Agent ID").fill("custom-demo");
+  await button("Add").click();
+  const command = page.getByText("agent-hud hook custom-demo");
+  await expect(command).toBeVisible();
+  await button("Remove").click();
+  await expect(command).toHaveCount(0);
   await button("Choose events").click();
   await expect(button("Enable")).toBeDisabled();
   await toggle("Allow content access").click();

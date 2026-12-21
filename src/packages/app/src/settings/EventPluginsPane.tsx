@@ -1,3 +1,4 @@
+import { CustomAgents } from "./CustomAgents";
 import { useEffect, useState } from "react";
 import { Puzzle } from "lucide-react";
 import { useT } from "@agent-hud/ui/format-context";
@@ -222,6 +223,7 @@ export function EventPluginsPane({
           </Section>
         );
       })}
+      <CustomAgents action={action} />
     </Page>
   );
 }
