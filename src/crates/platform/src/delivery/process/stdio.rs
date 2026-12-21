@@ -65,6 +65,18 @@ impl StdioServer {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
+        let mut server = Self::piped(command, timeout)?;
+        server.request("initialize",serde_json::json!({"clientInfo":{"name":"agent_hud","title":"Agent HUD","version":"0.1.0"},"capabilities":{"experimentalApi":true}}))?;
+        let deadline = Instant::now() + server.timeout;
+        server.post(serde_json::json!({"method":"initialized"}), deadline)?;
+        Ok(server)
+    }
+
+    /// Bounded line transport shared by Codex JSON-RPC and Claude stream-json.
+    pub(in crate::delivery) fn piped(
+        mut command: std::process::Command,
+        timeout: Duration,
+    ) -> Result<Self> {
         crate::os::configure_command(&mut command);
         let job = children::Job::new()?;
         let mut child = crate::os::spawn(&mut command)?;
@@ -116,7 +128,7 @@ impl StdioServer {
                 }
             }
         });
-        let mut server = Self {
+        Ok(Self {
             child,
             job: Some(job),
             input,
@@ -127,16 +139,16 @@ impl StdioServer {
             early: None,
             next: 1,
             timeout,
-        };
-        server.request("initialize",serde_json::json!({"clientInfo":{"name":"agent_hud","title":"Agent HUD","version":"0.1.0"},"capabilities":{"experimentalApi":true}}))?;
-        let deadline = Instant::now() + server.timeout;
-        server.post(serde_json::json!({"method":"initialized"}), deadline)?;
-        Ok(server)
+        })
     }
     /// Writes one line by `deadline`. A write still running then ends the
     /// server, which is what lets the write go; part of the line may have
     /// reached it, so callers treat that as uncertain.
-    fn post(&mut self, value: serde_json::Value, deadline: Instant) -> Result<()> {
+    pub(in crate::delivery) fn post(
+        &mut self,
+        value: serde_json::Value,
+        deadline: Instant,
+    ) -> Result<()> {
         let mut bytes = serde_json::to_vec(&value).map_err(|e| Failure::Protocol(e.to_string()))?;
         bytes.push(b'\n');
         let unavailable = || Failure::Unavailable("App-server stdin".into());
@@ -192,7 +204,10 @@ impl StdioServer {
         Ok(())
     }
 
-    fn read(&mut self, wait: Duration) -> Result<Option<serde_json::Value>> {
+    pub(in crate::delivery) fn frame(
+        &mut self,
+        wait: Duration,
+    ) -> Result<Option<serde_json::Value>> {
         use std::sync::mpsc::RecvTimeoutError;
         let line = match self.lines.recv_timeout(wait) {
             Ok(line) => line.map_err(Failure::Protocol)?,
@@ -201,6 +216,13 @@ impl StdioServer {
         };
         let value: serde_json::Value =
             serde_json::from_str(&line).map_err(|_| Failure::Protocol("App-server JSON".into()))?;
+        Ok(Some(value))
+    }
+
+    fn read(&mut self, wait: Duration) -> Result<Option<serde_json::Value>> {
+        let Some(value) = self.frame(wait)? else {
+            return Ok(None);
+        };
         if value["method"] == "turn/completed" {
             self.completed = Some(value["params"].clone());
         } else if value.get("method").is_some()
@@ -301,7 +323,7 @@ impl StdioServer {
     pub fn finish(&mut self) {
         self.finish_within(Duration::from_secs(3));
     }
-    fn finish_within(&mut self, wait: Duration) {
+    pub(in crate::delivery) fn finish_within(&mut self, wait: Duration) {
         self.approvals.take();
         self.input.take();
         let deadline = Instant::now() + wait;
