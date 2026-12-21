@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.13</title>
-      <pubDate>Sun, 20 Dec 2026 05:35:25 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.13</link>
-      <sparkle:version>530</sparkle:version>
-      <sparkle:shortVersionString>0.7.13</sparkle:shortVersionString>
+      <title>0.7.14</title>
+      <pubDate>Tue, 22 Dec 2026 04:48:35 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.14</link>
+      <sparkle:version>531</sparkle:version>
+      <sparkle:shortVersionString>0.7.14</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.13
+      <description sparkle:format="markdown"># Agent HUD 0.7.14
 
 ## Compatibility
 
@@ -64,21 +64,43 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### API cost estimates
+### Start a conversation and keep control
 
-- Added prices for GPT-6.3 Astra, GPT-6.2 Astra and Sol, Claude Fable and Mythos 5.2, Gemini Hydrogen, Neon and Carbon, and more models from GLM, Kimi, MiniMax and Qwen. More model aliases now resolve to the same price.
-- Session lists refresh saved estimates in the background using the current price list. This can change totals for earlier sessions. Calls without an identifiable model or applicable price remain unpriced.
-- Antigravity picks up the model recorded in planner responses, including in older transcripts still on disk. [#308](https://github.com/jazzenchen/agent-hud-open/issues/308)
-- Antigravity distinguishes Google AI Ultra 5x and 20x when the plan reports its tier ID.
+- New Claude Code and Codex sessions prefer the command line when available, even when the desktop app is open. You can still choose Desktop where offered. Antigravity also prefers an available agy command line. Some desktop routes still require the agent’s CLI.
+- Agent HUD can manage a supported Codex or Claude Code session from the first prompt. When it owns the turn, you can steer it or stop it without switching windows. Managed Claude sessions require a compatible Claude Code version and a trusted project.
+- For an existing session, choose **Take over** when it is free, or turn on **Take over when I send a message** in Settings → Agents. Sending can resume an idle session. If a supported client is still working, the message can wait until that turn ends. A shared desktop process is left running.
+- **Hand back** releases an idle session so you can reopen it in its original client. Sending again can take it over again if automatic takeover is on. Steer and Stop target the current turn and never start a takeover.
 
-### Sessions and quotas
+### Web Remote and message delivery
 
-- Hide the HUD temporarily from the tray menu without changing your saved visibility setting.
-- Follow-up messages queue in order while Agent HUD runs a Codex thread. Web Remote shows the queue and the client handling the session.
-- Improved hook matching for agents sharing a process. Late completions no longer clear an active call.
-- Improved ZCode plan readings on Windows and kept the last known quotas when a response is incomplete. Qoder can also read shared organization credits.
+- Choose an agent, search recent project folders, or select **No project** from the new session page. The computer validates the same folders the picker offers. Drafts and attachments survive option changes and failed starts.
+- Open the receipt under a message to see how it was sent and what happened. A desktop session can receive a message through a CLI or a plugin. The receipt shows the actual delivery channel when the computer reports it.
+- Edit or withdraw a waiting message, or steer it into a running turn where supported. A message delivered on the next turn is distinguished from a successful steer. **Stop &amp; Send** waits for the matching stop confirmation and a ready session before sending.
+- New sessions open using the ID returned by the computer. A missing new Codex log can be picked up before the next full scan. Replies no longer cause an unarchived session to disappear as it moves between recent sessions and history.
+- Switching conversations and reconnecting now preserve the right subscriptions and delivery IDs. Live controls refresh after a send, a change of ownership or a return to the browser tab. Large history reads yield to live conversations.
+- Paired phones can request model and reasoning choices, take over and hand back sessions through the same host controls. Availability depends on the phone app and the active connection.
+
+### Claude, Codex and DeepSeek
+
+- Claude Code supports turn-specific steering and interruption on compatible connections. Agent HUD recognizes Claude Desktop 3P tabs and their archive state, and can resume eligible sleeping sessions.
+- Managed Codex turns can ask for permission or input on the HUD. Approval cards show relevant file paths without sending patch contents. Remote users can decline with feedback where supported.
+- The DeepSeek Harness plugin watches for new messages during a turn and falls back to polling. A late steer cannot silently target a different turn. Partial acknowledgements are read again without sending the message twice.
+- Managed Claude and Codex sessions clear their working state when the live turn ends. DeepSeek can also report that it is idle before the transcript catches up. Outstanding approvals remain visible.
+
+### Hooks &amp; Plugins
+
+- **Settings → Hooks &amp; Plugins** lists installed agents first, then shows each integration check as it finishes. Inspect, repair or pause setup for an agent. A paused integration stays paused during automatic checks.
+- **Settings → Experimental → Custom plugins** lets you send read-only events to a local command or webhook. Choose events for turns, HUD changes, message delivery, approval requests, takeover, handback and archiving. Subscribers can observe requests but cannot answer them.
+- Plugins start disabled. Review the destination and grant access to content separately. Changing or revoking a subscription drops queued deliveries from the previous selection. An operation already in progress may finish. Only enable trusted commands, which run with your account privileges.
+- **Settings → Experimental → Custom agents** can install scoped hooks for Claude Code compatible tools. Choose the executable and its dedicated configuration directory. Advanced setup lets other agents report events and ask for decisions through the existing request queue.
+- See the [plugin and custom agent guide](https://github.com/jazzenchen/agent-hud-open/blob/v0.7.14/docs/standard-hooks.md) for a working turn log, webhook examples and the event format.
+
+### Usage history and quotas
+
+- Start a resumable **Reindex** from General settings. Follow bytes processed, elapsed time and the most recently read session in Settings, Statistics and the HUD. Live activity can continue after historical indexing finishes.
+- Quota refreshes run per provider and retain the last sample time and error details. Improved Antigravity quota parsing, removed duplicate entries and respected the selected sources.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.13/Agent-HUD-0.7.13-arm64.dmg" length="63535427" type="application/octet-stream" sparkle:edSignature="vrUNw454mcHpxb3jkhMZcPwpYvXd1NbTHVLyQo7LHanl+12MjZe2Cpxpmfzngvjr10yEuaphUKzKkMW93ERhAQ==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.14/Agent-HUD-0.7.14-arm64.dmg" length="64177132" type="application/octet-stream" sparkle:edSignature="Fu07RqhMrl+QCKBsY4Rz46EULQv5xhQhCboVDGAcSvuNajw6w5k+RfQB2OpGOTXQDd9f2HTUyzpLA+ulMdOaAg==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
