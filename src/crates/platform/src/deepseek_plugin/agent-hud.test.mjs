@@ -1119,3 +1119,27 @@ test("a broken loader or tools service never throws out of a check-in", (t) => {
   assert.equal(typeof json("hosts", "4242.json").at, "number");
   assert.equal(typeof json("sessions", `${session}.json`).at, "number");
 });
+
+test("a live Harness turn receives a steer before either poll, exactly once", async (t) => {
+  let notify;
+  let closed = false;
+  const watch = (_, options, onChange) => {
+    notify = onChange;
+    return { on() {}, close() { closed = true; } };
+  };
+  const { h, plugin, channel, json } = setup(t, { transitionMs: 60_000, watch });
+  const agent = { id: session, status: "running", phase: { turn: 11 } };
+  h.agents.set(session, agent);
+  const calls = [];
+  h.ctx.controller = { prompt: async (item) => { calls.push(item.mode); return { accepted: true }; } };
+  plugin.tick();
+  leaveSteer(channel, "wake", "correction", "11");
+  notify("rename", "wake.json");
+  notify("change", "wake.json");
+  await until(() => json("prompts", session, "wake.json").steeredInto === "11");
+  plugin.tick();
+  assert.deepEqual(calls, ["steer"]);
+  agent.status = "idle";
+  plugin.tick();
+  assert.equal(closed, true);
+});

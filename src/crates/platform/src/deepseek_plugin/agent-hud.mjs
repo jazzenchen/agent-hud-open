@@ -144,6 +144,28 @@ export function start(ctx, channel, options = {}) {
     agent && typeof agent.id === "string" && NAME.test(agent.id) && !agent.parent;
   const roots = () => agents().filter(root);
   const turns = new Map();
+  // Wake only the live session. A notification is never a delivery: the
+  // regular inbox still claims, expires and checks each request exactly once.
+  const watchers = new Map();
+  const unwatch = (id) => {
+    const watcher = watchers.get(id);
+    watchers.delete(id);
+    watcher?.close();
+  };
+  const watch = (id) => {
+    if (watchers.has(id)) return;
+    const dir = folder("prompts", id);
+    directory(dir);
+    const watcher = (options.watch ?? fs.watch)(dir, { persistent: false }, (_, name) => quietly(() => {
+      if (stopped || watchers.get(id) !== watcher || (name && !name.endsWith(".json"))) return;
+      const agent = roots().find((candidate) => candidate.id === id);
+      if (agent && runningTurn(agent) !== undefined) left.prompts([agent]);
+    }));
+    watchers.set(id, watcher);
+    watcher.on("error", () => {
+      if (watchers.get(id) === watcher) unwatch(id);
+    });
+  };
   const checkIn = (agent) => {
     const turn = runningTurn(agent);
     let has;
@@ -158,9 +180,11 @@ export function start(ctx, channel, options = {}) {
       ...(typeof has === "boolean" ? { hudTools: has } : {}),
     });
     turns.set(agent.id, turn);
+    quietly(() => turn === undefined ? unwatch(agent.id) : watch(agent.id));
     checkedIn.add(agent.id);
   };
   const end = (id) => {
+    unwatch(id);
     turns.delete(id);
     tools.forget(id);
     if (!checkedIn.delete(id)) return;
@@ -388,12 +412,12 @@ export function start(ctx, channel, options = {}) {
   every(timing.checkIn, checkIns);
   // Observe transitions without scanning idle inboxes or rewriting all
   // check-ins at the active rate. Keep the original timer for idle work.
-  every(Math.min(200, timing.prompts), () => {
+  every(options.transitionMs ?? Math.min(200, timing.prompts), () => {
     const active = [];
     for (const agent of roots()) {
       const turn = runningTurn(agent);
       if (turn !== turns.get(agent.id)) quietly(() => checkIn(agent));
-      if (turn !== undefined) active.push(agent);
+      if (turn !== undefined && !watchers.has(agent.id)) active.push(agent);
     }
     if (active.length) left.prompts(active);
   });
