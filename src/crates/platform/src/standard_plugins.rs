@@ -3,7 +3,11 @@
 use agent_hud_core::{AgentHudCore, StandardEvent};
 use serde::Deserialize;
 mod catalog;
+mod settings;
 use catalog::{command_path, Grant, Plugin};
+pub use settings::Subscriptions;
+use settings::Worker;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
     collections::BTreeMap,
     fs,
@@ -85,16 +89,25 @@ impl Hook {
     }
 }
 
-fn subscribe(plugin: Plugin, grant: Grant) -> Option<mpsc::SyncSender<Arc<StandardEvent>>> {
+fn subscribe(plugin: Plugin, grant: Grant) -> Option<Worker> {
     if !plugin.authorized(&grant) {
         return None;
     }
     let content = plugin.content();
     let Plugin {
-        manifest, folder, ..
+        manifest,
+        folder,
+        revision,
     } = plugin;
     let name = &manifest.name;
     let (tx, rx) = mpsc::sync_channel::<Arc<StandardEvent>>(256);
+    let worker = Worker {
+        tx,
+        grant: grant.clone(),
+        revision,
+        revoked: Arc::new(AtomicBool::new(false)),
+    };
+    let revoked = worker.revoked.clone();
     std::thread::Builder::new()
         .name(format!("hook-{name}"))
         .spawn(move || {
@@ -120,6 +133,9 @@ fn subscribe(plugin: Plugin, grant: Grant) -> Option<mpsc::SyncSender<Arc<Standa
                         body.push(b'\n');
                     }
                     for hook in hooks {
+                        if revoked.load(Ordering::Acquire) {
+                            return;
+                        }
                         if !hook.send(&folder, &body) {
                             eprintln!("Agent HUD plugin {} failed for {kind}", manifest.name);
                         }
@@ -128,7 +144,7 @@ fn subscribe(plugin: Plugin, grant: Grant) -> Option<mpsc::SyncSender<Arc<Standa
             }
         })
         .ok()?;
-    Some(tx)
+    Some(worker)
 }
 
 /// Static integration capabilities. Whether a particular client is
@@ -155,7 +171,7 @@ fn capabilities() -> serde_json::Value {
     json!({"version":1,"events":StandardEvent::types().collect::<Vec<_>>(),"agents":agents})
 }
 
-pub fn install(core: &mut AgentHudCore, home: &Path) {
+pub fn install(core: &mut AgentHudCore, home: &Path) -> Subscriptions {
     let base = home.join(".agent-hud");
     let table = capabilities();
     let path = base.join("capabilities.json");
@@ -168,28 +184,7 @@ pub fn install(core: &mut AgentHudCore, home: &Path) {
     {
         eprintln!("Agent HUD could not write plugin capabilities");
     }
-    let Ok(grants) = catalog::grants(&base) else {
-        return;
-    };
-    let Ok(root) = base.join("plugins").canonicalize() else {
-        return;
-    };
-    let workers = grants
-        .into_iter()
-        .filter_map(|(name, grant)| subscribe(Plugin::load(&root, &name)?, grant))
-        .collect::<Vec<_>>();
-    if workers.is_empty() {
-        return;
-    }
-    let observer = crate::delivery::events::Observer::install(move |event| {
-        let event = Arc::new(event);
-        for worker in &workers {
-            if worker.try_send(event.clone()).is_err() {
-                eprintln!("Agent HUD plugin queue unavailable");
-            }
-        }
-    });
-    core.on_standard_event(move |event| observer.publish(event));
+    Subscriptions::start(core, &base)
 }
 
 #[cfg(test)]
