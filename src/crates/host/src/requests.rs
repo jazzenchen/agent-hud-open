@@ -75,6 +75,10 @@ pub(crate) async fn native_request(
                 return Err("Custom agents are managed in Settings".into());
             }
             crate::demo::leaves_clients_alone(&app)?;
+            #[cfg(target_os = "macos")]
+            if let Some(pick) = params["pick"].as_str() {
+                return pick_agent_path(&app, pick);
+            }
             let hooks = hooks.lock().unwrap_or_else(PoisonError::into_inner);
             return hooks.custom_agents(&params);
         }
@@ -226,4 +230,33 @@ pub(crate) async fn presentation_request(
         };
         coordinator::presentation_changed(&app,&value);Ok(value)
     }).await.map_err(|e|e.to_string())?
+}
+
+/// This runs on a blocking worker. Present the panel on the main thread,
+/// without holding the hook owner or backend locks while the user chooses.
+#[cfg(target_os = "macos")]
+fn pick_agent_path(app: &tauri::AppHandle, pick: &str) -> Result<Value, String> {
+    let directory = match pick {
+        "directory" => true,
+        "executable" => false,
+        _ => return Err("Unknown agent path".into()),
+    };
+    let (send, receive) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        use objc2::MainThreadMarker;
+        use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+        let panel = NSOpenPanel::openPanel(MainThreadMarker::new().expect("main thread"));
+        panel.setCanChooseFiles(!directory);
+        panel.setCanChooseDirectories(directory);
+        panel.setCanCreateDirectories(directory);
+        panel.setShowsHiddenFiles(true);
+        panel.setTreatsFilePackagesAsDirectories(!directory);
+        panel.setAllowsMultipleSelection(false);
+        let path = (panel.runModal() == NSModalResponseOK)
+            .then(|| panel.URL()?.path().map(|s| Value::String(s.to_string())))
+            .flatten();
+        let _ = send.send(path.unwrap_or(Value::Null));
+    })
+    .map_err(|e| e.to_string())?;
+    receive.recv().map_err(|e| e.to_string())
 }
