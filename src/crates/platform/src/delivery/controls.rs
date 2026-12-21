@@ -50,6 +50,13 @@ impl LocalClients {
             .iter()
             .flat_map(|channel| channel.live_turns())
     }
+    /// Only an explicit idle check-in can supersede a running transcript.
+    pub fn deepseek_idle(&self, session: &str) -> bool {
+        self.deepseek
+            .as_ref()
+            .and_then(|channel| channel.live_turn(session))
+            .is_some_and(|turn| turn.is_null())
+    }
     pub fn deepseek_turn(&self, session: &str) -> Option<String> {
         Some(
             self.deepseek
