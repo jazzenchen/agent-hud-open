@@ -71,6 +71,10 @@ Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to y
 
 ## Let your agents talk to each other.
 
+**Continue a conversation.** When Agent HUD manages a compatible Claude Code or Codex session, you can choose the model and reasoning effort for the next turn. **Hand back** tries to reopen the original client. If Claude Desktop is waiting for your first message, queued agent messages follow that first turn.
+
+**Messages waiting for you.** Queue a message for the original session, view the conversation, or send it to a new session without its history. **Cancel sending** stops further delivery attempts by Agent HUD. A message already accepted by the client may still run.
+
 **Your agents use Agent HUD too.** Through its built-in MCP server, Claude Code can ask a Codex session to review a change and get the answer back, or start a new session and hand the task over.
 
 - **A message, not the conversation**: only what the agent writes goes across. The project itself is the shared context.
@@ -98,7 +102,7 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 
 **Known issue: Antigravity.** The Opt-in features above are off by default. Agent HUD can work with Antigravity in two ways. You turn one on by hand in Settings → Agents → Antigravity → Route, after reading what it risks, and the choice is yours.
 
-- **`agy`, Antigravity's command line (recommended).** [Google's terms](https://antigravity.google/terms) allow it. Today it starts new sessions, lists the models, and reads your quota when you refresh. It doesn't yet bring approvals, questions, replies or agent messages to existing sessions. `agy` has a known bug: since 1.5.17, a newly started `agy` can take over a conversation another `agy` is running ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), which can disturb your work and use quota, sometimes a lot. We reproduced it on 1.5.18 and 1.5.21 and found no way to prevent it from outside, so we advise using this route only when no other Antigravity CLI session is at work.
+- **`agy`, Antigravity's command line (recommended).** [Google's terms](https://antigravity.google/terms) allow it. You can start a session, list models, refresh your quota and send follow-ups to CLI sessions managed by Agent HUD. Interacting with Antigravity Desktop or IDE requires Language Server, even when the conversation is idle. `agy` has a known bug: since 1.5.17, a newly started `agy` can take over a conversation another `agy` is running ([antigravity-cli#1884](https://github.com/google-antigravity/antigravity-cli/issues/1884)), which can disturb your work and use quota, sometimes a lot. We reproduced it on 1.5.18 and 1.5.21 and found no way to prevent it from outside, so we advise using this route only when no other Antigravity CLI session is at work.
 - **Antigravity's local language server.** It brings every Opt-in feature above, in the desktop app too. Google's support has said third-party apps [should never call this internal interface](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602), and Google's terms allow only supported interfaces and say it may suspend your Antigravity access for breaking them, with a way to appeal. We recommend `agy` instead.
 
 With either route or none, One click back opens Antigravity or the session's folder, not the exact conversation, and Agent HUD never reads Antigravity's saved sign-in. With no route on, sessions, tokens, live status and the quota from the CLI's status line still work; on Windows, where the status line cannot be installed, the quota needs one of the routes. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
