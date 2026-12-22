@@ -74,7 +74,8 @@ pub(crate) fn ask(data: &Path, source: &str, input: &Value, requests: &Requests)
 #[test]
 fn question_and_plan_follow_native_decision_validation() {
     let dir = tempfile::tempdir().unwrap();
-    let data = &dir.path().join("data");
+    let data = &dir.path().join("private/data");
+    crate::os::private_directory(data.parent().unwrap()).unwrap();
     super::settings(data, &json!({"change":{"id":"custom-demo","name":"Demo"}})).unwrap();
     let requests = Requests::default();
     for (kind, body, decision) in [
