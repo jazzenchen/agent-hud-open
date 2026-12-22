@@ -84,10 +84,14 @@ impl ClaudeChannel {
                 "Claude plugins cannot submit slash commands".into(),
             ));
         }
-        if !self
+        let entry = self
             .0
             .fresh_entry(&request.session_id, now)
-            .is_some_and(|entry| entry["asleep"] != true)
+            .ok_or_else(|| Failure::Unavailable(UNAVAILABLE_REASON.into()))?;
+        // A warm Desktop worker polls the durable inbox but won't claim
+        // ordinary prompts until its first turn. Never defer a control.
+        if entry["asleep"] == true
+            && (steer || command || request.model.is_some() || request.reasoning_effort.is_some())
         {
             return Err(Failure::Unavailable(UNAVAILABLE_REASON.into()));
         }

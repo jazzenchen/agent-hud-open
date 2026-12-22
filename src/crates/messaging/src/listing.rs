@@ -181,6 +181,10 @@ impl Messaging {
             "claude" if by != By::Agent && self.clients.would_take_over(Provider::Claude, id) => {
                 (json!(true), words::claude_ready(language))
             }
+            "claude" if self.clients.asleep(Provider::Claude, id) => (
+                Value::Null,
+                agent_hud_core::l10n::tr_in(language, "Claude Desktop is waiting for your first message in this session. Queued messages will follow it."),
+            ),
             "claude" => (json!(false), words::claude_not_loaded(language)),
             "deepseek" if !self.preferences.deepseek => {
                 (json!(false), DEEPSEEK_MESSAGES_OFF.into())

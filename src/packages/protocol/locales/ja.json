@@ -300,6 +300,7 @@
   "Claude Code engine (claude command) not found": "Claude Code エンジン（claude コマンド）が見つかりません",
   "Claude Code engine query failed: {{reason}}": "Claude Code エンジンの照会に失敗しました: {{reason}}",
   "Claude Code is signed out. Run claude to sign in again to update the quota": "Claude Code はサインアウトしています。claude を実行して再度サインインすると使用上限を更新します",
+  "Claude Desktop is waiting for your first message in this session. Queued messages will follow it.": "Claude デスクトップは、このセッションであなたが最初のメッセージを送るのを待っています。その後、待機中のメッセージが送信されます。",
   "Clear all": "すべて消去",
   "Clear filter": "フィルタをクリア",
   "Clear search": "検索をクリア",

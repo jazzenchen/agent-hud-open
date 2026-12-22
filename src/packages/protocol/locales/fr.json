@@ -301,6 +301,7 @@
   "Claude Code engine (claude command) not found": "Moteur Claude Code (commande claude) introuvable",
   "Claude Code engine query failed: {{reason}}": "Échec de la requête au moteur Claude Code : {{reason}}",
   "Claude Code is signed out. Run claude to sign in again to update the quota": "Claude Code est déconnecté. Exécutez claude pour vous reconnecter et mettre à jour le quota",
+  "Claude Desktop is waiting for your first message in this session. Queued messages will follow it.": "Claude Desktop attend votre premier message dans cette session. Les messages en attente suivront.",
   "Clear all": "Tout effacer",
   "Clear filter": "Effacer le filtre",
   "Clear search": "Effacer la recherche",

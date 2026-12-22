@@ -300,6 +300,7 @@
   "Claude Code engine (claude command) not found": "Claude Code 엔진(claude 명령어)을 찾을 수 없습니다",
   "Claude Code engine query failed: {{reason}}": "Claude Code 엔진 조회 실패: {{reason}}",
   "Claude Code is signed out. Run claude to sign in again to update the quota": "Claude Code가 로그아웃되었습니다. 사용량 한도를 업데이트하려면 claude를 실행해 다시 로그인하세요",
+  "Claude Desktop is waiting for your first message in this session. Queued messages will follow it.": "Claude 데스크톱에서 이 세션에 첫 메시지를 보내면 대기 중인 메시지가 이어서 전송됩니다.",
   "Clear all": "모두 지우기",
   "Clear filter": "필터 지우기",
   "Clear search": "검색 지우기",

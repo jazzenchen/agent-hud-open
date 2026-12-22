@@ -301,6 +301,7 @@
   "Claude Code engine (claude command) not found": "No se encontró el motor de Claude Code (comando claude)",
   "Claude Code engine query failed: {{reason}}": "Falló la consulta al motor de Claude Code: {{reason}}",
   "Claude Code is signed out. Run claude to sign in again to update the quota": "Claude Code cerró la sesión. Ejecuta claude para volver a iniciar sesión y actualizar la cuota",
+  "Claude Desktop is waiting for your first message in this session. Queued messages will follow it.": "Claude Desktop espera tu primer mensaje en esta sesión. Después se enviarán los mensajes en cola.",
   "Clear all": "Borrar todo",
   "Clear filter": "Borrar filtro",
   "Clear search": "Borrar búsqueda",

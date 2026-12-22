@@ -300,6 +300,7 @@
   "Claude Code engine (claude command) not found": "未找到 Claude Code 引擎（claude 指令）",
   "Claude Code engine query failed: {{reason}}": "Claude Code 引擎查詢失敗：{{reason}}",
   "Claude Code is signed out. Run claude to sign in again to update the quota": "Claude Code 已登出，執行 claude 重新登入後更新額度",
+  "Claude Desktop is waiting for your first message in this session. Queued messages will follow it.": "Claude 桌面版正在等你在此對話傳送第一則訊息。排隊中的訊息會在之後送出。",
   "Clear all": "全部清空",
   "Clear filter": "清除篩選",
   "Clear search": "清空搜尋",

@@ -301,6 +301,7 @@
   "Claude Code engine (claude command) not found": "Claude Code motoru (claude komutu) bulunamadı",
   "Claude Code engine query failed: {{reason}}": "Claude Code motoru sorgusu başarısız oldu: {{reason}}",
   "Claude Code is signed out. Run claude to sign in again to update the quota": "Claude Code oturumu kapalı. Kotayı güncellemek için claude komutunu çalıştırıp yeniden oturum açın",
+  "Claude Desktop is waiting for your first message in this session. Queued messages will follow it.": "Claude Desktop bu oturumdaki ilk mesajınızı bekliyor. Ardından sıradaki mesajlar gönderilecek.",
   "Clear all": "Tümünü temizle",
   "Clear filter": "Filtreyi temizle",
   "Clear search": "Aramayı temizle",

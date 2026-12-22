@@ -1926,6 +1926,23 @@ fn with_no_limit_the_passes_go_on() {
 }
 
 #[test]
+fn a_sleeping_claude_desktop_keeps_the_agent_message_until_the_plugin_wakes() {
+    let mut world = World::on();
+    world.check_in(CLAUDE);
+    std::fs::write(
+        world.channel.join(format!("sessions/{CLAUDE}.json")),
+        br#"{"at":1,"asleep":true,"channelVersion":2}"#,
+    )
+    .unwrap();
+    let sent = world.send(("codex", CODEX), CLAUDE, "Wait for the desktop");
+    assert_eq!(sent["state"], "queued", "{sent}");
+    let id = sent["id"].as_str().unwrap();
+    world.check_in(CLAUDE);
+    world.plugin_began(CLAUDE, id);
+    assert_eq!(world.read(&sent["id"])["state"], "started");
+}
+
+#[test]
 fn as_the_user_a_message_still_counts_because_agent_hud_knows_its_own_words() {
     let mut world = World::new(Preferences {
         enabled: true,

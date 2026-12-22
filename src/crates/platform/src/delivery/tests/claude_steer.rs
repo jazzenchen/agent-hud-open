@@ -251,3 +251,28 @@ fn claude_stop_requires_a_live_turn_and_returns_the_plugin_receipt() {
         DeliveryState::Interrupted
     );
 }
+
+#[test]
+fn sleeping_desktop_queues_words_but_never_a_turn_control() {
+    let fixture = Fixture::new();
+    fixture.checkin();
+    let service = fixture.service(Provider::Claude);
+    let file = fixture
+        .paths()
+        .claude_channel
+        .join("sessions")
+        .join(format!("{SESSION}.json"));
+    atomic_json(
+        &file,
+        &json!({"at":millis(SystemTime::now()),"asleep":true,"steers":true,"channelVersion":2}),
+    )
+    .unwrap();
+    assert!(service.send(steer()).is_err());
+    assert!(!fixture.prompt().exists());
+    let send = || service.send(request(Provider::Claude)).unwrap();
+    assert_eq!(send().state, DeliveryState::Waiting);
+    assert!(fixture.prompt().is_file());
+    fixture.checkin();
+    atomic_json(&fixture.prompt(), &json!({"takenAt":1,"startedAt":2})).unwrap();
+    assert_eq!(send().state, DeliveryState::Started);
+}
