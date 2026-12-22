@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.15</title>
-      <pubDate>Tue, 22 Dec 2026 18:46:30 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.15</link>
-      <sparkle:version>532</sparkle:version>
-      <sparkle:shortVersionString>0.7.15</sparkle:shortVersionString>
+      <title>0.7.16</title>
+      <pubDate>Wed, 23 Dec 2026 01:27:53 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.16</link>
+      <sparkle:version>533</sparkle:version>
+      <sparkle:shortVersionString>0.7.16</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.15
+      <description sparkle:format="markdown"># Agent HUD 0.7.16
 
 ## Compatibility
 
@@ -64,19 +64,12 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-### Keep the right conversation
-
-- When you hand a session back, Agent HUD tries to reopen the client that held it before takeover. If the client cannot resume it, Agent HUD tells you what happened.
-- In supported Claude Code and Codex sessions managed by Agent HUD, choose the model and reasoning effort for the next turn. Claude Code now confirms a message when the matching command starts, even if the first reply takes longer.
-- Send follow-ups to managed Antigravity CLI sessions after a restart. Interacting with Antigravity Desktop or IDE still requires Language Server.
-
-### Manage messages that are waiting
-
-- Queue a message for its original session, view the conversation, or send it to a new session without the old history. Cancel sending stops further delivery attempts by Agent HUD. A message the client already accepted may still run.
-- If Claude Desktop is waiting for your first message, ordinary messages from other agents can wait for that first turn to finish. You can cancel them while they wait.
-- DeepSeek Harness reports when the session can accept another message, so waiting messages can resume.
+- Attach photos and files when starting a conversation or replying from a paired iPhone or iPad. This requires the upcoming Agent HUD 1.7.25 for iOS.
+- If a transfer stops, select the same file on the same device and computer to resume. Partial uploads expire after 24 hours of inactivity. Completed files stay on the computer for seven days, even if you leave the message unsent.
+- On Mac, send image and video dimensions with the conversation so the phone can reserve space while media loads.
+- Web Remote now uses a consistent text size across messages, the file browser and the composer on wide screens.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.15/Agent-HUD-0.7.15-arm64.dmg" length="64196945" type="application/octet-stream" sparkle:edSignature="Qr/wVj5jZlRkdBhIdEdmbmWIp8V4N/iANs7RkUTcBNqx2qorwfzfzJk79pJkkCx+kkENkrD9HaVt66/BpxG4Dw==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.16/Agent-HUD-0.7.16-arm64.dmg" length="64844804" type="application/octet-stream" sparkle:edSignature="pVe5JZgoItknriY61wBKzQ9FiMUKNlCxq4tXioZpkETt77atNDUOnDXEBL7oL9MDgVunOXSv98cZ7KmQSw3IAg==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
