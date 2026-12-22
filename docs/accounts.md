@@ -86,6 +86,8 @@ The default native launch reads real accounts. Explicit `--demo` skips the real
 runtime and all account jobs. Closing Settings or opening a second HUD does not
 start another account reader.
 
+MiniMax Code can still read credits if its user profile request returns HTTP 400. In that case the reader omits the profile and uses the workspace and membership responses for the balance.
+
 ## Grok Bot weekly quota
 
 Without a matching Cursor sign-in, the Bot's local reading can expire after a

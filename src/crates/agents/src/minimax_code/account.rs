@@ -18,6 +18,7 @@ use local::{discover_auth, str_field};
 
 const ORIGIN_CN: &str = "https://agent.minimax.cn";
 const ORIGIN_EN: &str = "https://agent.minimax.io";
+const USER_INFO: &str = "/v1/api/user/info";
 
 pub static PROVIDER: Provider = Provider {
     work_sources: &["minimax-code"],
@@ -76,20 +77,15 @@ impl Details {
     }
 }
 
-/// The account's name, personal workspace and membership. When `required`,
-/// the first failure ends the reading; otherwise what fails is left out.
+/// The account's name, personal workspace and membership. The profile may
+/// return HTTP 400 even when membership works. Other failures end a required
+/// reading; when usable windows are already available, details are optional.
 fn details(host: &dyn Host, origin: &str, bearer: &str, required: bool) -> Result<Details, Unread> {
-    let ask = |path: &str, body: Option<&Value>| match request(
-        host,
-        &format!("{origin}{path}"),
-        bearer,
-        body,
-    ) {
-        Ok(value) => Ok(Some(value)),
-        Err(why) if required => Err(why),
-        Err(_) => Ok(None),
+    let ask = |path: &str, body: Option<&Value>| match request(host, origin, path, bearer, body) {
+        Err(_) if !required => Ok(None),
+        result => result,
     };
-    let info = ask("/v1/api/user/info", None)?;
+    let info = ask(USER_INFO, None)?;
     let (uid, nickname, email) = info.as_ref().map(parse_user_info).unwrap_or_default();
     let extra = ask("/matrix/api/v1/user/get_user_extra_info", Some(&json!({})))?;
     let workspace = extra.as_ref().and_then(|extra| {
@@ -120,24 +116,25 @@ fn details(host: &dyn Host, origin: &str, bearer: &str, required: bool) -> Resul
 
 fn request(
     host: &dyn Host,
-    url: &str,
+    origin: &str,
+    path: &str,
     bearer: &str,
     body: Option<&Value>,
-) -> Result<Value, Unread> {
-    let root = host
-        .http_json(&HttpRequest {
-            url,
-            secrets: &[("Authorization", bearer)],
-            headers: &[("Accept", "application/json")],
-            body,
-            timeout: Duration::from_secs(15),
-        })
-        .map_err(|failure| match failure {
-            HttpFailure::Status(401 | 403) => signed_out(),
-            other => other.unread(),
-        })?;
+) -> Result<Option<Value>, Unread> {
+    let root = match host.http_json(&HttpRequest {
+        url: &format!("{origin}{path}"),
+        secrets: &[("Authorization", bearer)],
+        headers: &[("Accept", "application/json")],
+        body,
+        timeout: Duration::from_secs(15),
+    }) {
+        Ok(value) => value,
+        Err(HttpFailure::Status(400)) if path == USER_INFO => return Ok(None),
+        Err(HttpFailure::Status(401 | 403)) => return Err(signed_out()),
+        Err(other) => return Err(other.unread()),
+    };
     check_envelope(&root)?;
-    Ok(root)
+    Ok(Some(root))
 }
 
 fn check_envelope(body: &Value) -> Result<(), Unread> {
