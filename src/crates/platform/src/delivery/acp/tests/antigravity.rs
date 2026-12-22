@@ -829,7 +829,7 @@ fn a_missing_note_can_only_be_recovered_from_a_managed_root_conversation() {
             .join(".gemini")
             .join(name)
             .join("conversations");
-        std::fs::create_dir_all(&dir).unwrap();
+        crate::os::private_directory(&dir).unwrap();
         let db = rusqlite::Connection::open(dir.join(format!("{CONVERSATION}.db"))).unwrap();
         db.execute_batch("CREATE TABLE IF NOT EXISTS trajectory_metadata_blob(data BLOB); DELETE FROM trajectory_metadata_blob;").unwrap();
         db.execute("INSERT INTO trajectory_metadata_blob VALUES (?)", [bytes])

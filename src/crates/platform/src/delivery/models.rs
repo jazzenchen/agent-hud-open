@@ -280,7 +280,9 @@ mod tests {
     #[test]
     fn claude_effort_preserves_the_current_model_and_accepts_full_ids() {
         let dir = tempfile::tempdir().unwrap();
-        let list = claude::models(dir.path());
+        let config = dir.path().join(".claude");
+        crate::os::private_directory(&config).unwrap();
+        let list = claude::models(&config);
         assert_eq!(list.select(None, Some("low")).unwrap().model, None);
         let selected = list.select(Some("provider-1"), Some("HIGH")).unwrap();
         assert_eq!(selected.model.as_deref(), Some("provider-1"));
