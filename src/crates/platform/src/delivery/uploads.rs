@@ -371,8 +371,13 @@ mod tests {
         let file = store.upload(ID, "a").unwrap();
         let now = SystemTime::now();
         // The process stopped after the last write and before the rename.
-        fs::create_dir_all(&file.folder).unwrap();
-        fs::write(&file.part, b"ab").unwrap();
+        store.receive(ID, "a", 2, 0, b"a", false).unwrap();
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&file.part)
+            .unwrap()
+            .write_all(b"b")
+            .unwrap();
         stamp(&file.part, now - Duration::from_secs(3_600));
         assert_eq!(
             store.receive(ID, "a", 2, 1, b"b", true),
