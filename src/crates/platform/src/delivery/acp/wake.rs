@@ -259,7 +259,9 @@ impl LocalClients {
         let absent = || Failure::Unavailable(format!("Agent HUD does not drive {name} here"));
         let acp = self.acp.as_ref().ok_or_else(absent)?;
         let here = self.started_here(request.provider, &request.session_id);
-        if !self.sends_to_started(request.provider) && !here {
+        if !self.sends_to_started(request.provider)
+            && !(here && self.server_ready(request.provider))
+        {
             // Why not, where there is a reason the person can act on: the
             // server is too old, or Agent HUD's helper is not there.
             let why = acp.why_not(request.provider).map(Failure::Unavailable);

@@ -72,6 +72,17 @@ pub struct Models {
     pub aliases: bool,
 }
 
+pub(super) fn valid_model_id(asked: &str) -> bool {
+    asked
+        .bytes()
+        .next()
+        .is_some_and(|b| b.is_ascii_alphanumeric())
+        && asked.len() <= 128
+        && asked
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.[]".contains(&b))
+}
+
 impl Models {
     /// The id `asked` names: an id, else a name, either in any case. With
     /// aliases, anything that looks like a model name passes as it is.
@@ -89,16 +100,7 @@ impl Models {
             .map(|model| model.id.clone());
         found.or_else(|| {
             // Never a word a command line reads as an option.
-            (self.aliases
-                && asked
-                    .bytes()
-                    .next()
-                    .is_some_and(|b| b.is_ascii_alphanumeric())
-                && asked.len() <= 128
-                && asked
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"-_.[]".contains(&b)))
-            .then(|| asked.to_owned())
+            (self.aliases && valid_model_id(asked)).then(|| asked.to_owned())
         })
     }
 
@@ -111,6 +113,32 @@ impl Models {
         asked_model: Option<&str>,
         asked_effort: Option<&str>,
     ) -> std::result::Result<Selection, String> {
+        // Claude accepts full provider model IDs and effort-only changes.
+        // Never replace a running session's model with the account default.
+        if self.provider == Provider::Claude && self.aliases {
+            let model = asked_model
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|name| {
+                    self.resolve(name)
+                        .ok_or_else(|| format!("Invalid Claude model {name}"))
+                })
+                .transpose()?;
+            let reasoning_effort = asked_effort
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_ascii_lowercase);
+            if reasoning_effort
+                .as_deref()
+                .is_some_and(|level| !claude::EFFORTS.contains(&level))
+            {
+                return Err("Invalid Claude effort".into());
+            }
+            return Ok(Selection {
+                model,
+                reasoning_effort,
+            });
+        }
         let model = match asked_model.map(str::trim).filter(|m| !m.is_empty()) {
             Some(asked) => Some(
                 self.resolve(asked)
@@ -247,6 +275,17 @@ mod tests {
         assert_eq!(list.resolve("--dangerous"), None);
         assert_eq!(list.resolve("two words"), None);
         assert_eq!(list.resolve(""), None);
+    }
+
+    #[test]
+    fn claude_effort_preserves_the_current_model_and_accepts_full_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        let list = claude::models(dir.path());
+        assert_eq!(list.select(None, Some("low")).unwrap().model, None);
+        let selected = list.select(Some("provider-1"), Some("HIGH")).unwrap();
+        assert_eq!(selected.model.as_deref(), Some("provider-1"));
+        assert_eq!(selected.reasoning_effort.as_deref(), Some("high"));
+        assert!(list.select(None, Some("invalid")).is_err());
     }
 
     #[test]

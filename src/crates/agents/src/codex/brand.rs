@@ -7,8 +7,8 @@
 //! Codex or another app's, runs it as a new turn once the thread is idle.
 //! On a computer without the desktop app, a thread nothing holds runs it
 //! in `codex exec resume` instead (platform's `delivery::codex`). Nothing
-//! steers or stops a Codex turn from Agent HUD, and a message names no
-//! model or settings. It is not driven over ACP (owner, 2026-12-05).
+//! in this queue controls a running turn. The managed writer below can
+//! control only its own turns. It is not driven over ACP (owner, 2026-12-05).
 //!
 //! OpenAI's app-server document says local and open-source apps may keep
 //! using the app-server with the person's sign-in, and that commercial or
@@ -18,7 +18,9 @@
 //! messages other agents send is not settled (read 2026-11-30,
 //! docs/proposals/agent-message-policies.md): those have a switch of
 //! Codex's own.
-use crate::brand::{Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way};
+use crate::brand::{
+    Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, OptionKind, Sessions, Switch, Way,
+};
 use crate::l10n::tr;
 use crate::Discovery;
 
@@ -32,9 +34,14 @@ pub const QUEUE_FROM: &str = "0.149.0";
 /// the approval policy and sandbox its permission level names.
 static APP_QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start]).asks(Asks::Told);
 /// Codex's queue, written by the person's own Codex.
-static QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start])
+static QUEUE: Way = Way::new(Means::Queue, &[TurnEnd, Idle, Start, StartModel])
+    .managed_start(&MANAGED)
+    .options(&[OptionKind::StartEffort])
     .from_version(QUEUE_FROM)
     .asks(Asks::Told);
+/// Only the app-server running this exact turn accepts its controls.
+pub static MANAGED: Way = Way::new(Means::Run, &[TurnEnd, Idle, Steer, Stop, Model, Answer])
+    .options(&[OptionKind::Effort, OptionKind::Permission]);
 /// Its hooks: permission requests, and what a session is doing.
 static HOOKS: Way = Way::new(Means::Hooks, &[Answer, Status]);
 /// The rollouts both engines write.

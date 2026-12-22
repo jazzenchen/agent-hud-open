@@ -58,5 +58,9 @@ pub(super) fn offered(
             crate::brand::switched_on(switch)
         }
     };
-    Some(way_for(provider, operation, false, true, &on)?.is_ok())
+    // Generic capabilities do not grant the controls of a live writer to
+    // every external thread. ACP-only clients have no external alternative.
+    let brand = agent_hud_agents::brand::by_id(provider.as_str())?;
+    let own_only = brand.engines.iter().any(|e| e.ways.iter().any(|w| w.own));
+    Some(way_for(provider, operation, false, own_only, &on)?.is_ok())
 }

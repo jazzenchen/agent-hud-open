@@ -31,6 +31,9 @@ enum Action {
 #[derive(Clone, Default)]
 struct State {
     active: Option<String>,
+    // --resume also replays *historical* user messages. Only an echo of
+    // a prompt submitted by this stream may start a running turn.
+    pending: Option<String>,
     stopped: Option<String>,
     closed: bool,
 }
@@ -51,13 +54,11 @@ pub(in crate::delivery) fn supported(
         && String::from_utf8_lossy(&version.stdout)
             .split_whitespace()
             .next()
-            .and_then(|v| {
-                v.split('.')
-                    .map(str::parse::<u32>)
-                    .collect::<std::result::Result<Vec<_>, _>>()
-                    .ok()
-            })
-            .is_some_and(|v| v.as_slice() >= &[2, 1, 353]))
+            .is_some_and(|v| {
+                use agent_hud_agents::brand::install::version_numbers;
+                let minimum = agent_hud_agents::claude::brand::MANAGED.oldest.unwrap();
+                version_numbers(v) >= version_numbers(minimum)
+            }))
 }
 
 pub(in crate::delivery) fn arguments(id: &str, resume: bool) -> Vec<String> {
@@ -227,13 +228,25 @@ fn verify(id: &str, frame: &Value) -> Result<()> {
 
 pub(in crate::delivery) fn check(r: &SendRequest) -> Result<()> {
     if !r.images.is_empty()
-        || r.model.is_some()
-        || r.sets_session()
-        || r.text.starts_with('/')
+        || r.permission.is_some()
+        || r.text.trim_start().starts_with('/')
+        || (matches!(r.operation, Operation::Steer | Operation::Interrupt)
+            && (r.model.is_some() || r.reasoning_effort.is_some()))
         || r.operation == Operation::Start
     {
         return Err(Failure::Unsupported(
-            "Managed Claude takes plain messages only".into(),
+            "Managed Claude takes text and optional model and effort at turn start".into(),
+        ));
+    }
+    if r.reasoning_effort
+        .as_deref()
+        .is_some_and(|level| !super::EFFORTS.contains(&level))
+        || r.model
+            .as_deref()
+            .is_some_and(|model| !models::valid_model_id(model))
+    {
+        return Err(Failure::InvalidInput(
+            "Invalid Claude model or effort".into(),
         ));
     }
     if r.operation == Operation::Interrupt && (!r.text.is_empty() || !r.images.is_empty()) {
@@ -291,13 +304,33 @@ fn run(
 }
 
 impl State {
-    fn observe(&mut self, event: &Value) {
+    /// Only the submitted command can acknowledge a send. The replay may
+    /// arrive with the first model output, long after execution started.
+    /// A steer still needs its replay to tell which turn accepted it.
+    fn observe(&mut self, event: &Value) -> bool {
         if event["type"] == "result" {
             self.active = None;
-        } else if event["type"] == "user" && event["isReplay"] == true && self.active.is_none() {
-            self.active = event["uuid"].as_str().map(str::to_owned);
+            return false;
+        }
+        let Some(pending) = self.pending.as_deref() else {
+            return false;
+        };
+        let started = self.active.is_none()
+            && event["type"] == "command_lifecycle"
+            && event["state"] == "started"
+            && event["command_uuid"].as_str() == Some(pending);
+        let replay = event["type"] == "user"
+            && event["isReplay"] == true
+            && event["uuid"].as_str() == Some(pending);
+        if !started && !replay {
+            return false;
+        }
+        let submitted = self.pending.take();
+        if self.active.is_none() {
+            self.active = submitted;
             self.stopped = None;
         }
+        true
     }
 }
 
@@ -307,6 +340,79 @@ fn validate_turn(active: Option<&str>, expected: Option<&str>, steer: bool) -> R
     }
     if active.is_none() || expected.is_some_and(|id| Some(id) != active) {
         return Err(Failure::Rejected("The Claude turn has changed".into()));
+    }
+    Ok(())
+}
+
+fn model_applied(asked: &str, actual: &Value) -> bool {
+    // Claude resolves its aliases through account and provider settings.
+    actual.as_str().is_some_and(|model| {
+        !model.is_empty()
+            && (matches!(asked, "opus" | "sonnet" | "haiku" | "default" | "fable")
+                || asked.eq_ignore_ascii_case(model))
+    })
+}
+
+// Keep settings on the same stream as the user message. A control response
+// acknowledges settings only, never acceptance of the following prompt.
+fn configure(
+    io: &mut StdioServer,
+    id: &str,
+    state: &mut State,
+    r: &SendRequest,
+    deadline: Instant,
+) -> Result<()> {
+    if r.model.is_none() && r.reasoning_effort.is_none() {
+        return Ok(());
+    }
+    let mut settings = json!({});
+    if let Some(model) = &r.model {
+        settings["model"] = json!(model);
+    }
+    if let Some(level) = &r.reasoning_effort {
+        settings["effortLevel"] = json!(level);
+        // A user-configured environment default otherwise wins over effortLevel.
+        // This overlay is scoped to this stream, never the user's settings file.
+        settings["env"] = json!({"CLAUDE_CODE_EFFORT_LEVEL":level});
+    }
+    let mut control = |request: Value| -> Result<Value> {
+        let key = uuid::Uuid::new_v4().to_string();
+        io.post(
+            json!({"type":"control_request","request_id":key,"request":request}),
+            deadline,
+        )?;
+        loop {
+            let event = io
+                .frame(deadline.saturating_duration_since(Instant::now()))?
+                .ok_or(Failure::TimedOut)?;
+            verify(id, &event)?;
+            state.observe(&event);
+            if state.active.is_some() {
+                return Err(Failure::Rejected("Claude turn still running".into()));
+            }
+            if event["type"] == "control_response" && event["response"]["request_id"] == key {
+                if event["response"]["subtype"] != "success" {
+                    return Err(Failure::Rejected("Claude refused session settings".into()));
+                }
+                return Ok(event["response"]["response"]["applied"].clone());
+            }
+            if Instant::now() >= deadline {
+                return Err(Failure::TimedOut);
+            }
+        }
+    };
+    control(json!({"subtype":"apply_flag_settings","settings":settings}))?;
+    let applied = control(json!({"subtype":"get_settings"}))?;
+    if r.reasoning_effort
+        .as_deref()
+        .is_some_and(|e| applied["effort"].as_str() != Some(e))
+        || r.model
+            .as_deref()
+            .is_some_and(|asked| !model_applied(asked, &applied["model"]))
+    {
+        return Err(Failure::Rejected(
+            "Claude did not apply the requested model or effort".into(),
+        ));
     }
     Ok(())
 }
@@ -330,6 +436,7 @@ fn dispatch(
     if Instant::now() >= deadline {
         return Err(Failure::TimedOut);
     }
+    configure(io, id, state, r, deadline)?;
     let key = uuid::Uuid::new_v4().to_string();
     let mut message = json!({"type":"user","uuid":key,"session_id":id,"parent_tool_use_id":null,
         "message":{"role":"user","content":r.text}});
@@ -341,18 +448,36 @@ fn dispatch(
         // the next model step without losing the current tool result.
         message["priority"] = json!("next");
     }
+    if !stop {
+        state.pending = Some(key.clone());
+    }
     io.post(message, deadline)
         .map_err(|_| Failure::AcceptanceUncertain)?;
     let mut accepted = false;
     let mut cancelled = false;
+    let mut queued = false;
+    // A slow tool can keep an accepted steer in Claude's own queue beyond
+    // the acknowledgement deadline. It is taken, not yet joined to a turn.
+    let timeout = |queued| {
+        if queued {
+            Ok((DeliveryState::Taken, None))
+        } else {
+            Err(Failure::AcceptanceUncertain)
+        }
+    };
     loop {
-        let event = io
+        let Some(event) = io
             .frame(deadline.saturating_duration_since(Instant::now()))
             .map_err(|_| Failure::AcceptanceUncertain)?
-            .ok_or(Failure::AcceptanceUncertain)?;
+        else {
+            return timeout(queued);
+        };
         verify(id, &event)?;
+        if steer && event["type"] == "command_lifecycle" && event["command_uuid"] == key {
+            queued = event["state"] == "queued";
+        }
         let joined = state.active.is_some() && state.active == target;
-        state.observe(&event);
+        let acknowledged = state.observe(&event);
         if stop {
             if event["type"] == "control_response" && event["response"]["request_id"] == key {
                 if event["response"]["subtype"] != "success" {
@@ -373,14 +498,14 @@ fn dispatch(
                 state.stopped = target.clone();
                 return Ok((DeliveryState::Interrupted, target));
             }
-        } else if event["type"] == "user" && event["isReplay"] == true && event["uuid"] == key {
+        } else if acknowledged {
             if joined && steer {
                 return Ok((DeliveryState::Steered, target));
             }
             return Ok((DeliveryState::Started, Some(key)));
         }
         if Instant::now() >= deadline {
-            return Err(Failure::AcceptanceUncertain);
+            return timeout(queued);
         }
     }
 }
@@ -388,6 +513,30 @@ fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_turn_starts_can_configure_managed_claude() {
+        let mut request: SendRequest = serde_json::from_value(json!({
+            "provider":"claude","sessionId":"test","requestId":"request","text":"hello",
+            "model":"my-model","reasoningEffort":"high"
+        }))
+        .unwrap();
+        assert!(check(&request).is_ok());
+        assert!(model_applied("sonnet", &json!("provider-sonnet")));
+        assert!(!model_applied("my-model", &json!("other")));
+        assert!(!model_applied("sonnet", &Value::Null));
+        request.operation = Operation::Steer;
+        assert!(check(&request).is_err());
+        request.operation = Operation::Automatic;
+        request.permission = Some("auto".into());
+        assert!(check(&request).is_err());
+        request.permission = None;
+        request.reasoning_effort = Some("bogus".into());
+        assert!(check(&request).is_err());
+        request.reasoning_effort = None;
+        request.text = "/model sonnet".into();
+        assert!(check(&request).is_err());
+    }
 
     #[test]
     fn native_actions_and_remote_share_one_owner_per_profile() {
@@ -416,13 +565,42 @@ mod tests {
     }
 
     #[test]
+    fn starting_the_submitted_command_confirms_before_model_output() {
+        let mut state = State {
+            pending: Some("sent".into()),
+            ..Default::default()
+        };
+        let command =
+            |id, status| json!({"type":"command_lifecycle","command_uuid":id,"state":status});
+        assert!(!state.observe(&command("other", "started")));
+        assert!(!state.observe(&command("sent", "queued")));
+        assert!(state.observe(&command("sent", "started")));
+        assert_eq!(state.active.as_deref(), Some("sent"));
+        state.pending = Some("steer".into());
+        assert!(!state.observe(&command("steer", "started")));
+        assert!(!state.observe(&json!({"type":"user","isReplay":true,"uuid":"sent"})));
+        assert!(state.observe(&json!({"type":"user","isReplay":true,"uuid":"steer"})));
+        assert_eq!(state.active.as_deref(), Some("sent"));
+        state.observe(&json!({"type":"result"}));
+        assert!(!state.observe(&command("sent", "started")));
+        assert!(state.active.is_none());
+    }
+
+    #[test]
     fn replay_joins_only_before_result() {
         let mut state = State::default();
         let replay = |id| json!({"type":"user","isReplay":true,"uuid":id});
+        state.observe(&replay("historic"));
+        assert!(state.active.is_none());
+        state.pending = Some("original".into());
         state.observe(&replay("original"));
+        state.pending = Some("correction".into());
         state.observe(&replay("correction"));
         assert_eq!(state.active.as_deref(), Some("original"));
         state.observe(&json!({"type":"result"}));
+        state.observe(&replay("original"));
+        assert!(state.active.is_none());
+        state.pending = Some("late".into());
         state.observe(&replay("late"));
         assert_eq!(state.active.as_deref(), Some("late"));
     }

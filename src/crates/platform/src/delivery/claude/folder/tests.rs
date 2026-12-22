@@ -90,3 +90,17 @@ fn claude_codes_own_folder_elsewhere_keeps_its_configuration_inside() {
     );
     assert!(trusted(&home.config, &project));
 }
+
+#[test]
+fn a_hud_task_keeps_its_trusted_start_directory_on_resume() {
+    let mut home = Home::new();
+    home.config.task_root = home.folder("tasks");
+    let root = home.folder("tasks/claude");
+    let job = home.folder("tasks/claude/11111111-2222-4333-8444-555555555555");
+    assert!(!trusted(&home.config, &job));
+    home.says(&home.global(), &[(&root, true)]);
+    assert!(trusted(&home.config, &job));
+    assert!(!trusted(&home.config, &home.folder("tasks/claude/other")));
+    fs::create_dir(job.join(".git")).unwrap();
+    assert!(!trusted(&home.config, &job));
+}

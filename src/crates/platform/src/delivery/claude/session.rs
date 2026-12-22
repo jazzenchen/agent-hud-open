@@ -258,7 +258,10 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     fn take(&self, session: &SessionRef) -> Result<Hold> {
         let hold = self.take_in(&session.id, session.folder.as_deref())?;
         // Without it the job would only outlive an archive.
-        let _ = record::write(&self.receipts, Provider::Claude, &session.id);
+        if let Err(error) = record::taken(&self.receipts, Provider::Claude, session) {
+            self.release(&session.id)?;
+            return Err(error);
+        }
         Ok(hold)
     }
     fn release(&self, session: &str) -> Result<bool> {
@@ -405,21 +408,45 @@ impl SessionDriver {
             return Err(Failure::Rejected("The session's turn has not ended".into()));
         }
         let executable = self.executable()?;
-        for job in jobs.into_iter().filter_map(|process| process.job) {
-            // A job that stopped already answers with an error; the wait decides.
-            let stopped = self.runner.run(&plan(
-                &self.config,
-                &executable,
-                vec!["stop".into(), job],
-                None,
-                30,
+        for original in jobs {
+            let job = original.job.ok_or_else(|| Failure::Unavailable(
+                "Claude Code has not reported its background job ID. The session was not released.".into()
             ))?;
-            if stopped.timed_out {
-                return Err(Failure::TimedOut);
+            // The CLI may time out even after the daemon accepted stop.
+            // Retry only the same idle job, never a replacement writer.
+            for attempt in 0..2 {
+                let active = || {
+                    live(config, session)
+                        .into_iter()
+                        .find(|p| p.pid == original.pid)
+                };
+                let Some(current) = active() else { break };
+                if current.busy || !current.background || current.job.as_ref() != Some(&job) {
+                    return Err(Failure::Rejected("Claude Code changed owner or started a turn. The session was not released.".into()));
+                }
+                let result = self.runner.run(&plan(
+                    &self.config,
+                    &executable,
+                    vec!["stop".into(), job.clone()],
+                    None,
+                    15,
+                ));
+                match result {
+                    Ok(_) | Err(Failure::TimedOut) => (),
+                    Err(error) => return Err(error),
+                }
+                if wait(Duration::from_secs(5), || active().is_none()) {
+                    break;
+                }
+                if attempt == 1 {
+                    return Err(Failure::Unavailable(format!("Claude Code background job {job} is still running. The session was not released.")));
+                }
             }
         }
-        if !wait(Duration::from_secs(10), || live(config, session).is_empty()) {
-            return Err(Failure::TimedOut);
+        if !live(config, session).is_empty() {
+            return Err(Failure::Rejected(
+                "Another Claude Code process has the session open.".into(),
+            ));
         }
         Ok(true)
     }

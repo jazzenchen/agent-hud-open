@@ -941,8 +941,7 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
     let claude_store = apps_dir.join("Packages/Claude_pzs8sxrjxfjjc");
     fs::create_dir_all(&claude_store).unwrap(); // plain directory
 
-    // Each executable matches only its own provider; Windows Claude Desktop
-    // stays excluded until its hand-off is verified on Windows.
+    // Each executable matches only its own provider.
     assert!(desktop_in(
         std::slice::from_ref(&antigravity_exe),
         Provider::Antigravity
@@ -985,11 +984,11 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
         std::slice::from_ref(&codex_exe),
         Provider::Codex
     ));
-    assert!(!desktop_in(
+    assert!(desktop_in(
         std::slice::from_ref(&claude_exe),
         Provider::Claude
     ));
-    assert!(!desktop_in(
+    assert!(desktop_in(
         std::slice::from_ref(&claude_store),
         Provider::Claude
     ));
@@ -999,7 +998,7 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
     ));
 
     // Antigravity without a CLI executable is offered as a desktop app once
-    // Antigravity.exe is present, while Claude remains CLI-only on Windows.
+    // Antigravity.exe is present. Claude still defaults to the CLI.
     let mut starts = fixture.starts().with_access(Access::OPEN);
     assert!(!starts
         .offers_for(&fixture.sessions())
@@ -1017,6 +1016,7 @@ fn windows_desktop_executables_and_packages_are_matched_per_provider() {
     assert_eq!(find_app(Provider::Antigravity), Some("desktop"));
     assert_eq!(find_app(Provider::Codex), Some("cli"));
     assert!(starts.desktop(Provider::Codex));
+    assert!(starts.desktop(Provider::Claude));
     assert_eq!(find_app(Provider::Claude), Some("cli"));
 
     // Closed, it is not offered however it is installed.

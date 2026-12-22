@@ -299,11 +299,9 @@ impl SessionStarts {
 
 /// Whether `entries` (macOS application folders, Windows desktop executable
 /// paths, or folders containing them) includes `provider`'s desktop app.
-/// Windows Claude Desktop is intentionally omitted until `claude://resume`
-/// hand-off is verified on Windows.
 pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
     let (bundles, executables): (&[&str], &[&str]) = match provider {
-        Provider::Claude => (&["Claude.app"], &[]),
+        Provider::Claude => (&["Claude.app"], &["Claude.exe"]),
         Provider::Codex => (&["Codex.app", "ChatGPT.app"], &["Codex.exe", "ChatGPT.exe"]),
         Provider::Antigravity => (
             &["Antigravity.app", "Antigravity IDE.app"],
@@ -332,7 +330,11 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
         if !entry.is_dir() {
             return false;
         }
-        bundles.iter().any(|bundle| entry.join(bundle).is_dir())
+        (provider == Provider::Claude
+            && entry
+                .file_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case("Claude_pzs8sxrjxfjjc")))
+            || bundles.iter().any(|bundle| entry.join(bundle).is_dir())
             || executables.iter().any(|exe| entry.join(exe).is_file())
     })
 }

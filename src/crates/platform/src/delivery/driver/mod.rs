@@ -25,6 +25,7 @@ use std::path::Path;
 mod answers;
 pub(in crate::delivery) mod failures;
 pub(in crate::delivery) mod record;
+mod return_to;
 pub use answers::{Along, Came, Cannot, Hold, Holder, SessionRef, Takeover, WayIn, Why};
 
 /// Whether Agent HUD itself runs a session.
@@ -116,6 +117,7 @@ pub(in crate::delivery) trait SessionDriver: Send + Sync {
 
 /// Every agent's driver, over the senders and the starts of this app.
 pub struct SessionDrivers {
+    config: StartConfig,
     claude_sessions: Arc<claude::managed::Pool>,
     /// Where the starts keep their receipts, and the drivers their notes.
     receipts: PathBuf,
@@ -167,6 +169,7 @@ impl SessionDrivers {
             drivers.push((agents::kimi::AGENT.id, Box::new(driver)));
         }
         Self {
+            config: config.clone(),
             claude_sessions: clients.claude_sessions.clone(),
             receipts: receipts.to_path_buf(),
             drivers,
@@ -341,10 +344,16 @@ impl SessionDrivers {
     /// Takes `session` over for the person's message, the process that has
     /// it ended first. Why it failed is kept (`failures`).
     pub(in crate::delivery) fn seize(&self, provider: Provider, session: &str) -> Result<()> {
+        // Capture the actual owner before it releases its lock.
+        let mut target = SessionRef::new(session);
+        target.client = self
+            .held_by(provider.as_str(), session)
+            .and_then(|holder| holder.client(provider))
+            .map(str::to_owned);
         let taken = self
             .of(provider.as_str())
             .map_or(Ok(()), |driver| driver.end_holder(session))
-            .and_then(|()| self.take_free(provider, &SessionRef::new(session)));
+            .and_then(|()| self.take_free(provider, &target));
         if let Err(why) = &taken {
             failures::keep(&self.receipts, "takeOver", provider, session, why);
         }
@@ -393,8 +402,15 @@ impl SessionDrivers {
     /// `release`, answered as every action is, with where the session stands
     /// then.
     pub fn let_go(&self, provider: Provider, session: &str) -> (Came, Option<Takeover>) {
-        let back = self.release(provider, session);
-        (Came::of(&back), self.takeover(provider, session))
+        self.hand_back(provider, &SessionRef::new(session))
+    }
+
+    pub fn hand_back(&self, provider: Provider, target: &SessionRef) -> (Came, Option<Takeover>) {
+        let back = self.return_to_origin(provider, target);
+        if let Err(why) = &back {
+            failures::keep(&self.receipts, "handBack", provider, &target.id, why);
+        }
+        (Came::of(&back), self.takeover(provider, &target.id))
     }
 
     /// Whether Agent HUD took session `session` over and still runs its

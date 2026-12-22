@@ -279,6 +279,8 @@ pub(super) fn delivery(state: PromptState) -> DeliveryState {
     }
 }
 
+pub(super) const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+
 /// Claude Code's models: it has no list to ask, so the short names it
 /// resolves itself (any full model name is taken too). Its own choice is
 /// the `model` in its user settings; none leaves it to the account.
@@ -288,7 +290,7 @@ pub(super) fn models(claude_config: &std::path::Path) -> models::Models {
         .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
         .unwrap_or_default();
     // `/effort`'s levels; a model that takes fewer is lowered by Claude Code.
-    let efforts = ["low", "medium", "high", "xhigh", "max"]
+    let efforts = EFFORTS
         .map(|id| models::ReasoningEffort {
             id: id.into(),
             name: id.into(),

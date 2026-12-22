@@ -414,3 +414,26 @@ fn a_way_the_installed_version_does_not_offer_is_passed_over_as_such() {
     let receipt = ability(&rows::rows(&cli, &|_, _| true));
     assert_eq!(receipt.means, Some(Means::Queue));
 }
+
+#[test]
+fn a_shared_session_prefers_desktop_and_a_new_one_prefers_managed() {
+    let brand = brand::by_id("codex").unwrap();
+    let record = [
+        found("codex", Kind::Cli),
+        found("codex-desktop", Kind::Desktop),
+    ];
+    let here = chosen_here(&record, &|_| Choice::Smart);
+    let ask = message_ask(&[Can::Idle], Some("codex"), false);
+    assert_eq!(
+        took(&for_message(brand, &here, ask, &|_, _| true)).0,
+        Some("codex-desktop")
+    );
+    assert_eq!(
+        took(&for_start(brand, &here, false, &|_, _| true)).0,
+        Some("codex")
+    );
+    assert_eq!(
+        took(&for_start(brand, &here, false, &|engine, _| engine.kind != Kind::Cli)).0,
+        Some("codex-desktop")
+    );
+}

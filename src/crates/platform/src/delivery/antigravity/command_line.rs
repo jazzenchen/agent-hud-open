@@ -11,6 +11,13 @@ pub(super) fn only_its(id: &str) -> bool {
     let Some(home) = super::gemini_home() else {
         return false;
     };
-    let kept = |folder: &str| home.join(folder).join("brain").join(id).is_dir();
+    if !crate::delivery::valid_uuid(id) {
+        return false;
+    }
+    let kept = |folder: &str| {
+        let app = home.join(folder);
+        app.join("brain").join(id).is_dir()
+            || app.join("conversations").join(format!("{id}.db")).is_file()
+    };
     kept("antigravity-cli") && !kept("antigravity") && !kept("antigravity-ide")
 }

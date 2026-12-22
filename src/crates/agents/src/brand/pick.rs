@@ -2,7 +2,7 @@
 //! at the computer: whoever asks says what is ready now (`State`), and the
 //! answer follows from the brand's own order.
 //!
-//! - A new session tries the brand's engines in the order it lists them,
+//! - Smart starts prefer a managed writer, then desktop and command line,
 //!   and each engine's ways in its order.
 //! - A session there already is follows the engine it belongs to. Another
 //!   engine stands in only where the brand's engines share their sessions,
@@ -203,13 +203,32 @@ pub fn pick_chosen(
     let does = |way: &Way| ask.what.iter().all(|can| way.can(*can));
     let new = ask.what.contains(&Can::Start);
     let own = ask.engine.filter(|_| !new).and_then(|id| brand.engine(id));
+    // A managed turn is owned by the CLI writer even when the conversation
+    // came from Desktop. Never fall through to an external writer.
+    let managed = ask.ours
+        && !new
+        && ask.what.iter().any(|c| {
+            matches!(
+                c,
+                Can::TurnEnd | Can::Idle | Can::Steer | Can::Stop | Can::Model
+            )
+        })
+        && brand
+            .start_way(Kind::Cli)
+            .is_some_and(|way| way.managed.is_some());
+    let ways = |engine: &Engine| {
+        engine
+            .ways
+            .iter()
+            .filter_map(move |way| if managed { way.managed } else { Some(*way) })
+    };
     let mut engines = order(brand, new, own);
     // The ways of the session's own engine, where one engine alone is
     // chosen and the session is another's: none of them is used.
     let mut unshared: &[&Way] = &[];
     // A session nobody can place, of a brand whose engines keep theirs
     // apart: it goes only where every engine it may belong to does this.
-    let able = |engine: &&Engine| engine.ways.iter().any(|way| does(way));
+    let able = |engine: &&Engine| ways(engine).any(does);
     let unplaced = !new && own.is_none() && brand.sessions == Sessions::Apart;
     if unplaced && engines.iter().any(able) && !engines.iter().all(able) {
         return Pick {
@@ -240,53 +259,77 @@ pub fn pick_chosen(
         // have runs in the session's own engine (Claude's plugin).
         if let Some(own) = elsewhere {
             unshared = own.ways;
-            let reaches = |engine: &&Engine| {
-                engine
-                    .ways
-                    .iter()
-                    .any(|way| does(way) && !shares(unshared, way))
-            };
+            let reaches =
+                |engine: &&Engine| ways(engine).any(|way| does(way) && !shares(unshared, way));
             if !engines.iter().any(reaches) {
                 return refused(Reason::NotChosen);
             }
         }
     }
     let mut passed: Vec<Passed> = Vec::new();
-    for engine in &engines {
-        let usable = |way: &&&Way| does(way) && !shares(unshared, way);
-        for way in engine.ways.iter().copied().filter(|way| usable(&way)) {
-            let state = if way.own && !new && !ask.ours {
-                State::NotOurs
-            } else {
-                now(engine, way)
-            };
-            if state != State::Ready {
-                // A way two engines share is named once for each reason.
-                let said = |one: &Passed| one.means == way.means && one.why == state;
-                if !passed.iter().any(said) {
-                    passed.push(Passed {
-                        engine: engine.id,
-                        means: way.means,
-                        why: state,
-                    });
-                }
-                continue;
+    // Rank only eligible ways. A shared plugin still runs in its owning
+    // engine. A managed conversation stays there until explicitly returned.
+    let mut candidates = engines
+        .iter()
+        .flat_map(|engine| {
+            ways(engine)
+                .filter(|way| does(way) && !shares(unshared, way))
+                .map(move |way| (engine, way))
+        })
+        .collect::<Vec<_>>();
+    if chosen.is_none()
+        && super::choice::governs(ask.what)
+        && (new || brand.sessions == Sessions::Shared)
+    {
+        candidates.sort_by_key(|(engine, way)| {
+            if new && way.starts_managed() {
+                return 0;
             }
-            let stood_in = own.is_some_and(|own| {
-                !std::ptr::eq(own, *engine) && !own.ways.iter().any(|one| std::ptr::eq(*one, way))
-            });
-            let reason = match (stood_in, passed.is_empty()) {
-                (true, _) => Reason::StoodIn,
-                (false, false) => Reason::FellBack,
-                (false, true) => Reason::First,
-            };
-            return Pick {
-                took: Some((engine, way)),
-                reason,
-                passed,
-                chosen,
-            };
+            if !new && ask.ours && way.own {
+                return 0;
+            }
+            if !new && own.is_some_and(|owner| owner.id != engine.id && shares(owner.ways, way)) {
+                return 4;
+            }
+            match engine.kind {
+                Kind::Desktop => 1,
+                Kind::Ide => 2,
+                Kind::Cli => 3,
+            }
+        });
+    }
+    for (engine, way) in candidates {
+        let state = if way.own && !new && !ask.ours {
+            State::NotOurs
+        } else {
+            now(engine, way)
+        };
+        if state != State::Ready {
+            // A way two engines share is named once for each reason.
+            let said = |one: &Passed| one.means == way.means && one.why == state;
+            if !passed.iter().any(said) {
+                passed.push(Passed {
+                    engine: engine.id,
+                    means: way.means,
+                    why: state,
+                });
+            }
+            continue;
         }
+        let stood_in = own.is_some_and(|own| {
+            !std::ptr::eq(own, *engine) && !own.ways.iter().any(|one| std::ptr::eq(*one, way))
+        });
+        let reason = match (stood_in, passed.is_empty()) {
+            (true, _) => Reason::StoodIn,
+            (false, false) => Reason::FellBack,
+            (false, true) => Reason::First,
+        };
+        return Pick {
+            took: Some((engine, way)),
+            reason,
+            passed,
+            chosen,
+        };
     }
     let why = |state| passed.iter().any(|one: &Passed| one.why == state);
     let reason = if why(State::Off) {

@@ -80,6 +80,7 @@ fn stale_project_offers_and_explicit_models_are_refused_before_recording_a_start
     let offers = starts.offers_for(&[]);
     let request = StartRequest {
         provider: Provider::Codex,
+        app: Some(StartApp::Desktop),
         model: Some("gpt-6".into()),
         ..fixture.request()
     };

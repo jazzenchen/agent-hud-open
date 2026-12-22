@@ -77,6 +77,12 @@ impl LocalClients {
     pub fn claude_commands(&self, session: &str, by: By) -> Vec<SlashCommand> {
         let channel = Channel::new(self.paths.claude_channel.clone());
         if by == By::Agent
+            || !self
+                .conversation_way(Provider::Claude, session)
+                .is_some_and(|way| {
+                    way.options
+                        .contains(&agent_hud_agents::brand::OptionKind::Slash)
+                })
             || !self.message_choices(Provider::Claude, session, by).model
             || channel.channel_version(session) < Some(SWITCHES_VERSION)
         {

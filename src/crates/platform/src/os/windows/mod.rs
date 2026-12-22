@@ -193,7 +193,9 @@ pub(crate) fn legacy_quota_database(_home: &Path) -> Option<PathBuf> {
 pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     antigravity::processes()
 }
-/// This user's processes whose image file is one of `names` (lowercase).
+pub(crate) fn codex_processes() -> Result<Vec<ProcessInfo>, String> {
+    processes_named(&["codex.exe"])
+}
 /// This user's processes a DeepSeek Harness may run as
 /// (`deepseek_plugin::harness_runs`): the apps, and Node for its command line.
 pub(crate) fn harness_processes() -> Result<Vec<ProcessInfo>, String> {

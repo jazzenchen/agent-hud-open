@@ -187,7 +187,10 @@ impl LocalClients {
         // A session Agent HUD started with the client's own server is
         // that server's; a way behind a switch is on as the rules in use
         // say (the saved switches, outside tests).
-        let ours = self.to_server(request.provider, &request.session_id);
+        let ours = taken
+            || (request.provider == Provider::Claude
+                && self.claude_sessions.owns(&request.session_id))
+            || self.to_server(request.provider, &request.session_id);
         let service_on =
             closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none();
         let on = |switch: &agent_hud_agents::brand::Switch| {
@@ -199,16 +202,14 @@ impl LocalClients {
         };
         let way = way_of(request, ours, &on);
         let sent = match request.provider {
-            Provider::Claude if self.claude_sessions.owns(&request.session_id) => {
-                self.claude_sessions.send(request).map(|(state, turn)| {
+            Provider::Claude => match way {
+                Some(Ok(Means::Run)) => self.claude_sessions.send(request).map(|(state, turn)| {
                     receipt.state = state;
                     receipt.turn_id = turn;
                     receipt.channel = Some(Means::Run);
                     receipt.reason = None;
                     receipt.clone()
-                })
-            }
-            Provider::Claude => match way {
+                }),
                 Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
                     .leave(request, now)
                     .map(|(state, turn)| {
@@ -222,23 +223,23 @@ impl LocalClients {
                 _ => Err(Failure::Unsupported("Claude has no such way".into())),
             },
             // Codex's transport is asked only where the brand has a way.
-            Provider::Codex
-                if matches!(request.operation, Operation::Steer | Operation::Interrupt) =>
-            {
-                codex::managed::control(&self.paths.codex_data, request).map(|turn| {
-                    receipt.turn_id = Some(turn);
-                    receipt.channel = Some(Means::Run);
-                    receipt.reason = None;
-                    receipt.state = if request.operation == Operation::Interrupt {
-                        DeliveryState::Interrupted
-                    } else {
-                        DeliveryState::Steered
-                    };
-                    receipt.clone()
-                })
-            }
             Provider::Codex => match way {
-                Some(Err(why)) if !taken => Err(Failure::Unsupported(why)),
+                Some(Err(why)) => Err(Failure::Unsupported(why)),
+                Some(Ok(Means::Run))
+                    if matches!(request.operation, Operation::Steer | Operation::Interrupt) =>
+                {
+                    codex::managed::control(&self.paths.codex_data, request).map(|turn| {
+                        receipt.turn_id = Some(turn);
+                        receipt.channel = Some(Means::Run);
+                        receipt.reason = None;
+                        receipt.state = if request.operation == Operation::Interrupt {
+                            DeliveryState::Interrupted
+                        } else {
+                            DeliveryState::Steered
+                        };
+                        receipt.clone()
+                    })
+                }
                 _ => self.send_to_codex(target, request),
             },
             // Its ACP server for the sessions Agent HUD started with it;
@@ -296,6 +297,11 @@ impl LocalClients {
                 };
                 receipt.reason = Some(error.to_string());
             }
+        }
+        // Managed Claude owns the queue. Its accepted steer has no plugin
+        // file and must not expire as a missing plugin acknowledgement.
+        if receipt.provider == Provider::Claude && receipt.channel == Some(Means::Run) {
+            attempt.settled = true;
         }
         attempt.receipt = receipt.clone();
         // The transport has already been called. If recording its result fails,

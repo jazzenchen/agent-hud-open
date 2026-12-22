@@ -13,7 +13,9 @@
 //! describe a plugin submitting a prompt to an idle session; whether those
 //! count as the permission is not settled (read 2026-11-30,
 //! docs/proposals/agent-message-policies.md).
-use crate::brand::{Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, Sessions, Switch, Way};
+use crate::brand::{
+    Asks, Brand, Can::*, Engine, Fit, Fitting, Kind, Means, OptionKind, Sessions, Switch, Way,
+};
 use crate::l10n::tr;
 use crate::{Discovery, Location};
 
@@ -22,10 +24,18 @@ use crate::{Discovery, Location};
 /// `/model` and `/effort` where the message names a model or thinking level,
 /// or puts it into the turn in progress (from Claude Code 2.1.333, which the
 /// plugin in the session says of itself).
-static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle, Steer, Stop, Model]);
+pub static PLUGIN: Way = Way::new(Means::Plugin, &[TurnEnd, Idle, Steer, Stop, Model])
+    .options(&[OptionKind::Effort, OptionKind::Slash]);
+/// A live stream-json session. Background jobs still use PLUGIN.
+pub static MANAGED: Way = Way::new(Means::Run, &[TurnEnd, Idle, Steer, Stop, Model])
+    .options(&[OptionKind::Effort])
+    .from_version("2.1.353");
 /// A background job of the command line: a new session, in the model named
 /// for it, and in the permission mode it is given (`--permission-mode`).
-static RUN: Way = Way::new(Means::Run, &[Start, StartModel]).asks(Asks::Told);
+static RUN: Way = Way::new(Means::Run, &[Start, StartModel])
+    .managed_start(&MANAGED)
+    .options(&[OptionKind::StartEffort])
+    .asks(Asks::Told);
 /// Its hooks: permission requests, and a session that waits for the person.
 static HOOKS: Way = Way::new(Means::Hooks, &[Answer, Status]);
 /// The session logs both engines write.

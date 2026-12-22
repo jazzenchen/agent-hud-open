@@ -142,6 +142,23 @@ impl LocalClients {
         if by == By::Agent {
             return Seize::No;
         }
+        // A live channel can carry the words without ending its owner.
+        if target.provider == Provider::Claude
+            && ClaudeChannel::new(self.paths.claude_channel.clone())
+                .loaded(SystemTime::now())
+                .contains(&target.session_id)
+        {
+            return Seize::No;
+        }
+        if target.provider == Provider::Codex
+            && (codex_pinned() == Some(agent_hud_agents::brand::Kind::Desktop)
+                || target
+                    .thread_id
+                    .as_deref()
+                    .is_some_and(|id| codex::thread_open(&self.paths.codex_data, id)))
+        {
+            return Seize::No;
+        }
         self.may_seize(target.provider, &target.session_id)
     }
 

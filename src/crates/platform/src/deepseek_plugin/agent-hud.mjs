@@ -155,9 +155,16 @@ export function start(ctx, channel, options = {}) {
   const watch = (id) => {
     if (watchers.has(id)) return;
     const dir = folder("prompts", id);
-    directory(dir);
-    const watcher = (options.watch ?? fs.watch)(dir, { persistent: false }, (_, name) => quietly(() => {
+    // Only HUD creates the private session inbox on Windows: an elevated
+    // Harness would give it to Administrators. Watch the prepared parent
+    // recursively so the first steer still wakes a running turn immediately.
+    const parent = process.platform === "win32";
+    if (!parent) directory(dir);
+    const watcher = (options.watch ?? fs.watch)(parent ? folder("prompts") : dir, {
+      persistent: false, recursive: parent,
+    }, (_, name) => quietly(() => {
       if (stopped || watchers.get(id) !== watcher || (name && !name.endsWith(".json"))) return;
+      if (parent && name && path.dirname(name) !== id) return;
       const agent = roots().find((candidate) => candidate.id === id);
       if (agent && runningTurn(agent) !== undefined) left.prompts([agent]);
     }));

@@ -3,6 +3,16 @@
 //! now. Claude's plugin reports the exact main turn it can abort.
 //! Only the live Codex writer can steer or interrupt its turn.
 use super::*;
+use agent_hud_agents::brand::{Can, Way};
+
+impl TurnControls {
+    fn enabled(way: &Way, steer: bool, stop: bool) -> Self {
+        Self {
+            steer: steer && way.can(Can::Steer),
+            stop: stop && way.can(Can::Stop),
+        }
+    }
+}
 
 /// Whether a turn in progress takes a steer, and a stop, now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -77,10 +87,9 @@ impl LocalClients {
     /// running session; a stop or steer is checked again when it comes.
     pub fn turn_controls(&self, provider: Provider, session: &str) -> TurnControls {
         match provider {
-            Provider::Codex if self.codex_turn(session).is_some() => TurnControls {
-                steer: true,
-                stop: true,
-            },
+            Provider::Codex if self.codex_turn(session).is_some() => {
+                TurnControls::enabled(&agent_hud_agents::codex::brand::MANAGED, true, true)
+            }
             Provider::Antigravity => {
                 let takes = self.antigravity_takes_steer(session);
                 TurnControls {
@@ -107,10 +116,11 @@ impl LocalClients {
             Provider::Claude => {
                 if self.claude_sessions.owns(session) {
                     let running = self.managed_claude_turn(session).is_some();
-                    return TurnControls {
-                        steer: running,
-                        stop: running,
-                    };
+                    return TurnControls::enabled(
+                        &agent_hud_agents::claude::brand::MANAGED,
+                        running,
+                        running,
+                    );
                 }
                 use crate::claude_plugin::ClaudeChannel;
                 let channel = ClaudeChannel::new(self.paths.claude_channel.clone());
@@ -120,12 +130,13 @@ impl LocalClients {
                 // A null stopTurn explicitly reports idle even if the transcript
                 // still shows a running turn. Older plugins omit the field.
                 let stop = ClaudeChannel::abortable(&entry).is_some();
-                TurnControls {
-                    steer: entry["steers"] == true
+                TurnControls::enabled(
+                    &agent_hud_agents::claude::brand::PLUGIN,
+                    entry["steers"] == true
                         && entry["asleep"] != true
                         && (stop || entry.get("stopTurn").is_none()),
                     stop,
-                }
+                )
             }
             provider if self.to_server(provider, session) => TurnControls {
                 steer: false,

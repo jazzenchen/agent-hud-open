@@ -19,6 +19,10 @@ pub struct Way {
     pub switch: Option<&'static Switch>,
     /// It serves only the sessions Agent HUD started through it.
     pub own: bool,
+    /// Starting here keeps a controller for later turns.
+    pub managed: Option<&'static Way>,
+    /// Session-level options in addition to Can::Model.
+    pub options: &'static [OptionKind],
     /// Whether a session started this way asks before it acts.
     pub asks: Asks,
     /// It takes the person's own request alone: another agent's does not go
@@ -77,6 +81,16 @@ impl Means {
             Self::Files => "files",
         }
     }
+}
+
+/// Settings accepted by this conversation transport. Start options only
+/// describe creating the session, never a later message to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OptionKind {
+    StartEffort,
+    Effort,
+    Permission,
+    Slash,
 }
 
 /// One thing a way does.
@@ -149,9 +163,22 @@ impl Way {
             oldest: None,
             switch: None,
             own: false,
+            managed: None,
+            options: &[],
             asks: Asks::Own,
             person: false,
         }
+    }
+    pub const fn managed_start(mut self, owner: &'static Way) -> Self {
+        self.managed = Some(owner);
+        self
+    }
+    pub fn starts_managed(&self) -> bool {
+        self.own || self.managed.is_some()
+    }
+    pub const fn options(mut self, options: &'static [OptionKind]) -> Self {
+        self.options = options;
+        self
     }
     pub const fn for_the_person(mut self) -> Self {
         self.person = true;

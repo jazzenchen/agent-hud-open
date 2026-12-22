@@ -811,3 +811,51 @@ fn a_question_of_its_is_never_approved_automatically() {
     assert_eq!(card["kind"], "question");
     assert_eq!(chosen.as_deref(), Some("reject_once"));
 }
+
+#[test]
+fn a_missing_note_can_only_be_recovered_from_a_managed_root_conversation() {
+    use agent_hud_agents::antigravity::acp::OWN_FOLDER;
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers::default());
+    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let session = format!("antigravity:{CONVERSATION}");
+    let path = fixture.home().to_string_lossy().replace('\\', "/");
+    let cwd = format!("file:///{}", path.trim_start_matches('/'));
+    let mut blob = vec![58, u8::try_from(cwd.len()).unwrap()];
+    blob.extend_from_slice(cwd.as_bytes());
+    let store = |name: &str, bytes: &[u8]| {
+        let dir = fixture
+            .home()
+            .join(".gemini")
+            .join(name)
+            .join("conversations");
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = rusqlite::Connection::open(dir.join(format!("{CONVERSATION}.db"))).unwrap();
+        db.execute_batch("CREATE TABLE IF NOT EXISTS trajectory_metadata_blob(data BLOB); DELETE FROM trajectory_metadata_blob;").unwrap();
+        db.execute("INSERT INTO trajectory_metadata_blob VALUES (?)", [bytes])
+            .unwrap();
+    };
+    let own = || {
+        clients
+            .acp()
+            .unwrap()
+            .is_own(Provider::Antigravity, &session)
+    };
+    store("antigravity", &blob);
+    assert!(!own());
+    let mut child = blob.clone();
+    child.extend_from_slice(&[42, 1, b'p']);
+    store(OWN_FOLDER, &child);
+    assert!(!own());
+    store(OWN_FOLDER, &blob);
+    assert!(own());
+    let sent = clients
+        .send(message("recovered", Operation::Automatic))
+        .unwrap();
+    assert_eq!(sent.state, DeliveryState::Started);
+    assert!(fixture
+        .receipts()
+        .join(format!("acp-sessions/antigravity-{CONVERSATION}.json"))
+        .is_file());
+    clients.stop();
+}

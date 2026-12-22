@@ -5,6 +5,11 @@
 //! is one the client itself offers, never one that skips every request.
 use super::*;
 use crate::delivery::models;
+use agent_hud_agents::brand::{by_id, Can, Kind, OptionKind, Way};
+
+fn start_way(provider: Provider, desktop: bool) -> Option<&'static Way> {
+    by_id(provider.as_str())?.start_way(if desktop { Kind::Desktop } else { Kind::Cli })
+}
 
 /// One permission level a client offers a new session, by the client's own
 /// name for it.
@@ -121,8 +126,9 @@ impl SessionStarts {
     /// model (`model_at_start`, for one way).
     pub fn model_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
         match provider {
-            Provider::Codex => !desktop,
-            Provider::Claude => !desktop,
+            Provider::Codex | Provider::Claude => {
+                start_way(provider, desktop).is_some_and(|w| w.can(Can::StartModel))
+            }
             Provider::Antigravity => true,
             Provider::DeepSeek => !crate::delivery::deepseek::no_session_selector(),
             // Its ACP server takes a model before the first prompt; over KAP
@@ -135,9 +141,9 @@ impl SessionStarts {
     /// independent thinking level.
     pub fn effort_at_start_in(&self, provider: Provider, desktop: bool) -> bool {
         match provider {
-            Provider::Codex | Provider::Kimi | Provider::DeepSeek => {
-                self.model_at_start_in(provider, desktop)
-            }
+            Provider::Codex | Provider::Claude => start_way(provider, desktop)
+                .is_some_and(|w| w.options.contains(&OptionKind::StartEffort)),
+            Provider::Kimi | Provider::DeepSeek => self.model_at_start_in(provider, desktop),
             _ => false,
         }
     }

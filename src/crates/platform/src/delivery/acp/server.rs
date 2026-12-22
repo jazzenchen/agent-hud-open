@@ -16,7 +16,7 @@ impl LocalClients {
     pub fn started_here(&self, provider: Provider, session: &str) -> bool {
         !provider.over_acp()
             && !self.to_started_alone(provider)
-            && self.server_ready(provider)
+            && closed_entirely(self.access, provider, Use::CommandLine).is_none()
             && self
                 .acp
                 .as_ref()

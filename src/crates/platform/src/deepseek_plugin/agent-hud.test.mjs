@@ -1133,9 +1133,15 @@ test("a live Harness turn receives a steer before either poll, exactly once", as
   const calls = [];
   h.ctx.controller = { prompt: async (item) => { calls.push(item.mode); return { accepted: true }; } };
   plugin.tick();
+  if (process.platform === "win32") assert.equal(fs.existsSync(path.join(channel,"prompts",session)), false);
   leaveSteer(channel, "wake", "correction", "11");
-  notify("rename", "wake.json");
-  notify("change", "wake.json");
+  const name = process.platform === "win32" ? path.join(session, "wake.json") : "wake.json";
+  if (process.platform === "win32") {
+    notify("rename", path.join("other", "wake.json"));
+    assert.equal(calls.length, 0);
+  }
+  notify("rename", name);
+  notify("change", name);
   await until(() => json("prompts", session, "wake.json").steeredInto === "11");
   plugin.tick();
   assert.deepEqual(calls, ["steer"]);

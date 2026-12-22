@@ -227,6 +227,7 @@ pub(crate) fn processes() -> Result<Vec<ProcessInfo>, String> {
     processes.retain(|process| !process.executable.is_empty());
     Ok(processes)
 }
+pub(crate) use processes as codex_processes;
 /// This user's processes a DeepSeek Harness may run as
 /// (`deepseek_plugin::harness_runs`).
 pub(crate) fn harness_processes() -> Result<Vec<ProcessInfo>, String> {

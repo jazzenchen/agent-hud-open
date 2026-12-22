@@ -1,5 +1,6 @@
 //! What a message into one session may name besides its words.
 use super::*;
+use agent_hud_agents::brand::{by_id, Can, Kind, OptionKind, Way};
 
 /// What a message into one session may name besides its words.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,7 +11,32 @@ pub struct MessageChoices {
     pub permission: bool,
 }
 
+impl MessageChoices {
+    fn for_way(way: &Way) -> Self {
+        Self {
+            model: way.can(Can::Model),
+            reasoning_effort: way.options.contains(&OptionKind::Effort),
+            permission: way.options.contains(&OptionKind::Permission),
+        }
+    }
+}
+
 impl LocalClients {
+    pub(super) fn conversation_way(
+        &self,
+        provider: Provider,
+        session: &str,
+    ) -> Option<&'static Way> {
+        let owned = match provider {
+            Provider::Claude => self.claude_sessions.owns(session),
+            Provider::Codex => self.taken_over(provider, session),
+            _ => return None,
+        };
+        // Both external engines share the plugin (Claude) or queue (Codex).
+        // Managed writers always belong to the CLI.
+        by_id(provider.as_str())?.conversation(Kind::Cli, owned)
+    }
+
     /// What a message into `session` may name now: a model where its client
     /// takes one with each message (`models::per_message`), and a thinking
     /// level too where Claude Code's plugin sets them first; a permission
@@ -34,31 +60,15 @@ impl LocalClients {
                 ..MessageChoices::default()
             };
         }
-        // Claude Code's model and thinking level, set first by the
-        // session's own `/model` and `/effort`, where its plugin runs them
-        // (`slash`). Its permission mode has no such command: Shift+Tab in
-        // Claude itself.
-        if provider == Provider::Claude {
-            if self.claude_sessions.owns(session) {
-                return MessageChoices::default();
+        if let Some(way) = self.conversation_way(provider, session) {
+            if provider == Provider::Claude && way.means == agent_hud_agents::brand::Means::Plugin {
+                let channel =
+                    crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone());
+                if channel.channel_version(session) < Some(slash::SWITCHES_VERSION) {
+                    return MessageChoices::default();
+                }
             }
-            let channel =
-                crate::claude_plugin::ClaudeChannel::new(self.paths.claude_channel.clone());
-            let runs = channel.channel_version(session) >= Some(slash::SWITCHES_VERSION);
-            return MessageChoices {
-                model: runs,
-                reasoning_effort: runs,
-                ..MessageChoices::default()
-            };
-        }
-        // A Codex thread Agent HUD took over runs each message in its own
-        // `codex exec`, which takes all three (`codex::deliver_own`).
-        if provider == Provider::Codex && self.taken_over(provider, session) {
-            return MessageChoices {
-                model: true,
-                reasoning_effort: true,
-                permission: true,
-            };
+            return MessageChoices::for_way(way);
         }
         MessageChoices {
             model: models::per_message(provider),

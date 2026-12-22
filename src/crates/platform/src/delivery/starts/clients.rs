@@ -52,7 +52,7 @@ impl SessionStarts {
                     operation: Operation::Automatic,
                     expected_turn_id: None,
                     model: None,
-                    reasoning_effort: None,
+                    reasoning_effort: request.reasoning_effort.clone(),
                     permission: None,
                     images: Vec::new(),
                 };
@@ -77,6 +77,9 @@ impl SessionStarts {
                     permission: None,
                 });
             }
+        }
+        if let Some(effort) = &request.reasoning_effort {
+            arguments.extend(["--effort".into(), effort.clone()]);
         }
         arguments.extend(["--bg".into(), "--".into(), request.text.clone()]);
         let output = self

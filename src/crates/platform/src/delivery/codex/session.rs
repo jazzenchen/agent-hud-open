@@ -23,6 +23,32 @@ fn holder(name: Option<&str>) -> Holder {
     }
 }
 
+// A terminal may connect to the same app-server daemon as the desktop.
+// The command has to resume this exact thread, not just mention its id.
+fn resumes(command: &str, thread: &str) -> bool {
+    let mut args = command.split_whitespace().rev();
+    let mut arg = || args.next().map(|word| word.trim_matches('"'));
+    arg() == Some(thread)
+        && arg() == Some("resume")
+        && match arg() {
+            Some(super::RESUME_CONFIG) if arg() == Some("-c") => arg(),
+            exe => exe,
+        }
+        .is_some_and(|exe| {
+            let name = exe.rsplit(['/', '\\']).next().unwrap_or_default();
+            name.eq_ignore_ascii_case("codex") || name.eq_ignore_ascii_case("codex.exe")
+        })
+}
+
+fn cli_resumes(thread: &str) -> bool {
+    let processes = crate::os::codex_processes();
+    processes.into_iter().flatten().any(|p| {
+        let name = p.executable.rsplit(['/', '\\']).next().unwrap_or_default();
+        (name.eq_ignore_ascii_case("codex") || name.eq_ignore_ascii_case("codex.exe"))
+            && resumes(&p.command, thread)
+    })
+}
+
 /// Codex's threads.
 pub(in crate::delivery) struct SessionDriver {
     data: PathBuf,
@@ -99,6 +125,9 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
         // The person opened it again in another program: it is theirs now.
         if noted {
             record::remove(&self.receipts, Provider::Codex, thread);
+        }
+        if holder(name.as_deref()) == Holder::CodexApp && cli_resumes(thread) {
+            return Some(Hold::held(Holder::CodexCli, None));
         }
         Some(Hold::held(holder(name.as_deref()), name))
     }
@@ -187,7 +216,7 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
     /// note says Agent HUD has it, until another program opens it or the
     /// person hands it back.
     fn take(&self, session: &SessionRef) -> Result<Hold> {
-        record::write(&self.receipts, Provider::Codex, &session.id)?;
+        record::taken(&self.receipts, Provider::Codex, session)?;
         Ok(Hold::Ours)
     }
     fn release(&self, thread: &str) -> Result<bool> {
@@ -197,6 +226,26 @@ impl crate::delivery::driver::SessionDriver for SessionDriver {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn resume_identifies_the_exact_cli_session_only() {
+        assert!(super::resumes("/usr/bin/codex resume abc", "abc"));
+        assert!(super::resumes(
+            r#""C:\Program Files\codex.exe" resume "abc""#,
+            "abc"
+        ));
+        assert!(super::resumes(
+            "codex -c check_for_update_on_startup=false resume abc",
+            "abc"
+        ));
+        for other in [
+            "codex resume abcd",
+            "codex exec resume abc",
+            "codex app-server abc",
+            "echo resume abc",
+        ] {
+            assert!(!super::resumes(other, "abc"));
+        }
+    }
     use super::*;
 
     #[test]

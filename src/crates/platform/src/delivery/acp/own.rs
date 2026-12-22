@@ -105,11 +105,53 @@ impl AcpDriver {
         server.is_some_and(|server| matches!(self.started_in(provider, server), Noted::In(_)))
     }
 
+    /// The folder note is a cache. Only an exact, root conversation in
+    /// our isolated store can supply a missing note. Never probe another
+    /// client's store or ask a running ACP server to enumerate sessions.
+    fn managed_folder(&self, provider: Provider, session: &str) -> Option<PathBuf> {
+        use agent_hud_agents::antigravity::{acp::OWN_FOLDER, proto};
+        use rusqlite::{Connection, OpenFlags};
+        if provider != Provider::Antigravity || !crate::delivery::valid_uuid(session) {
+            return None;
+        }
+        let home = self
+            .config
+            .environment
+            .get("GEMINI_CLI_HOME")
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| self.config.home.join(".gemini"));
+        let path = home
+            .join(OWN_FOLDER)
+            .join("conversations")
+            .join(format!("{session}.db"));
+        if !path.is_file() || path.is_symlink() {
+            return None;
+        }
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        db.busy_timeout(std::time::Duration::ZERO).ok()?;
+        let meta = proto::trajectory_metadata(&db);
+        if meta.parent_id.is_some() {
+            return None;
+        }
+        let cwd = PathBuf::from(meta.cwd?);
+        (cwd.is_absolute() && cwd.is_dir()).then_some(cwd)
+    }
+
     /// The folder Agent HUD started the server session `session` in.
     fn started_in(&self, provider: Provider, session: &str) -> Noted {
         let Some(file) = self.kept_at(provider, session) else {
             return Noted::Nowhere;
         };
+        let stored = self.folder_note(file);
+        if matches!(stored, Noted::In(_)) {
+            return stored;
+        }
+        self.managed_folder(provider, session)
+            .map_or(stored, Noted::In)
+    }
+
+    fn folder_note(&self, file: PathBuf) -> Noted {
         let bytes = match std::fs::read(file) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Noted::Nowhere,

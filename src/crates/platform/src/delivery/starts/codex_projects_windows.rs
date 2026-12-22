@@ -110,11 +110,8 @@ impl SessionStarts {
         folder: &Path,
         request: &StartRequest,
     ) -> Result<Option<codex::Project>> {
-        if request.model.is_some() {
-            return Err(Failure::Unsupported(
-                "Codex Desktop runs the first queued message in its own model".into(),
-            ));
-        }
+        // start_linked already validates model and effort against the
+        // selected route. Only the desktop queue lacks these options.
         if !self.can_start_codex() {
             return Err(Failure::Unavailable(
                 "Starting Codex on Windows requires Codex Desktop and its executable".into(),

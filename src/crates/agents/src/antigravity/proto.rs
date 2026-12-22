@@ -285,3 +285,25 @@ pub fn step(bytes: &[u8]) -> Option<Step> {
     s.at = valid_time.then(|| time.ms()).flatten();
     Some(s)
 }
+
+/// Shared by ingestion and recovery of a managed session whose folder note expired.
+pub fn trajectory_metadata(client: &rusqlite::Connection) -> TrajectoryMetadata {
+    let Ok(tables) = crate::transcript::sql_tables(client) else {
+        return Default::default();
+    };
+    if !tables.contains("trajectory_metadata_blob") {
+        return Default::default();
+    }
+    client
+        .query_row(
+            "SELECT data FROM trajectory_metadata_blob LIMIT 1",
+            [],
+            |row| match row.get_ref(0)? {
+                rusqlite::types::ValueRef::Blob(b) if b.len() <= 1024 * 1024 => {
+                    Ok(metadata(b).unwrap_or_default())
+                }
+                _ => Ok(Default::default()),
+            },
+        )
+        .unwrap_or_default()
+}

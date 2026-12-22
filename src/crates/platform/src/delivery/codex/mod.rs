@@ -16,6 +16,9 @@ mod exec;
 pub(super) mod managed;
 pub(super) use exec::running;
 mod session;
+
+// An update prompt blocks resume before Codex opens the thread.
+pub(super) const RESUME_CONFIG: &str = "check_for_update_on_startup=false";
 pub(in crate::delivery) use session::SessionDriver;
 mod threads;
 #[cfg(all(test, unix))]

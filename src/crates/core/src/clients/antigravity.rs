@@ -96,7 +96,7 @@ fn read_page(
     let session = format!("antigravity:{raw}");
     let (mut caption, archived) = annotation(path);
     let meta = if stage == 2 {
-        trajectory_metadata(client)
+        antigravity_proto::trajectory_metadata(client)
     } else {
         Default::default()
     };
@@ -293,27 +293,6 @@ fn read_page(
 #[cfg(test)]
 fn title(path: &Path) -> Option<String> {
     annotation(path).0
-}
-
-fn trajectory_metadata(client: &Connection) -> antigravity_proto::TrajectoryMetadata {
-    let Ok(tables) = sql_tables(client) else {
-        return Default::default();
-    };
-    if !tables.contains("trajectory_metadata_blob") {
-        return Default::default();
-    }
-    client
-        .query_row(
-            "SELECT data FROM trajectory_metadata_blob LIMIT 1",
-            [],
-            |row| match row.get_ref(0)? {
-                rusqlite::types::ValueRef::Blob(b) if b.len() <= 1024 * 1024 => {
-                    Ok(antigravity_proto::metadata(b).unwrap_or_default())
-                }
-                _ => Ok(Default::default()),
-            },
-        )
-        .unwrap_or_default()
 }
 
 /// Rows read again before where the last read of a table ended. Antigravity

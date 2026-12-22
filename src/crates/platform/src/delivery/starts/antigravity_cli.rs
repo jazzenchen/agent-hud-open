@@ -46,12 +46,28 @@ impl SessionStarts {
         if !self.antigravity_service() {
             return true;
         }
-        // Its brand lists its command line first.
-        let first = by_id(Provider::Antigravity.as_str())
-            .and_then(|brand| brand.engines.first())
-            .is_some_and(|engine| engine.kind == Kind::Cli);
+        // In smart mode only a managed start outranks an available app.
+        let brand = by_id(Provider::Antigravity.as_str()).expect("Antigravity brand");
         let open = closed_entirely(self.access, Provider::Antigravity, Use::CommandLine).is_none();
-        first && open && self.agy().is_ok()
+        let ready = open && self.starts_over_acp(Provider::Antigravity) && self.agy().is_ok();
+        let here = crate::brand::Here {
+            os: crate::brand::OS,
+            record: &[],
+            known: &|_| true,
+            on: &|_| true,
+            chosen: &crate::brand::chosen,
+        };
+        crate::brand::for_start(brand, &here, false, &|engine, way| {
+            if engine.kind == Kind::Cli {
+                way.starts_managed() && ready
+            } else {
+                self.desktop(Provider::Antigravity)
+            }
+        })
+        .took
+        .map_or(open && self.agy().is_ok(), |(engine, _)| {
+            engine.kind == Kind::Cli
+        })
     }
     pub(super) fn start_antigravity_headless(
         &self,

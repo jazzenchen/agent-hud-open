@@ -55,11 +55,7 @@ fn invalid_reasoning_effort_never_creates_a_session() {
     for (client, field, reason) in [
         ("deepseek", Value::Null, "non-empty string"),
         ("deepseek", json!("   "), "non-empty string"),
-        (
-            "claude",
-            json!("high"),
-            "cannot choose an independent reasoning effort",
-        ),
+        ("claude", json!("unknown-effort"), "Invalid Claude effort"),
     ] {
         let result = world.call(
             Some(("claude", CLAUDE)),

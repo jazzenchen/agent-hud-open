@@ -125,6 +125,28 @@ pub(super) fn trusted(config: &StartConfig, folder: &Path) -> bool {
     let Some(global) = read.and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok()) else {
         return false;
     };
+    // Independent tasks are direct UUID children of the exact Claude
+    // directory trusted at start. Do not inherit trust for arbitrary
+    // projects, nested repositories or links out of the task directory.
+    let tasks = config.task_root.join("claude");
+    let project = if project == folder
+        && folder.parent() == Some(tasks.as_path())
+        && folder
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(valid_uuid)
+        && matches!(folder.join(".git").try_exists(), Ok(false))
+        && folder
+            .canonicalize()
+            .ok()
+            .zip(tasks.canonicalize().ok())
+            .is_some_and(|(child, parent)| {
+                child.parent() == Some(parent.as_path()) && child.file_name() == folder.file_name()
+            }) {
+        tasks.as_path()
+    } else {
+        project
+    };
     // Claude Code writes Windows paths with forward slashes.
     let key = |path: &Path| path.to_string_lossy().replace('\\', "/");
     global["projects"].as_object().is_some_and(|projects| {

@@ -19,6 +19,7 @@ pub(super) struct Claude {
     folders: Mutex<Vec<Option<PathBuf>>>,
     prints: String,
     registry: PathBuf,
+    channel: PathBuf,
     registers_after: Duration,
 }
 impl Claude {
@@ -34,12 +35,22 @@ impl ProcessRunner for Claude {
         let stdout = match plan.arguments.first().map(String::as_str) {
             Some("--bg") if refused => self.prints.clone(),
             Some("--bg") => {
+                atomic_json(
+                    &self.channel,
+                    &json!({"at": millis(SystemTime::now()), "channelVersion": 3}),
+                )
+                .unwrap();
                 let (path, after) = (self.registry.clone(), self.registers_after);
                 std::thread::spawn(move || {
                     std::thread::sleep(after);
                     registry(&path, "bg", "cli");
                 });
                 self.prints.clone()
+            }
+            Some("stop")
+                if self.prints == "timeout-once" && self.calls.lock().unwrap().len() == 1 =>
+            {
+                return Err(Failure::TimedOut);
             }
             Some("stop") => {
                 let _ = fs::remove_file(&self.registry);
@@ -98,6 +109,9 @@ pub(super) fn drivers(
         folders: Mutex::new(Vec::new()),
         prints: prints.into(),
         registry: path.clone(),
+        channel: fixture
+            .root
+            .join(format!("claude-channel/sessions/{SESSION}.json")),
         registers_after: Duration::from_millis(300),
     });
     let starts =
@@ -436,4 +450,32 @@ fn a_job_agent_hud_did_not_start_is_left_running() {
     atomic_json(&fixture.receipts().join("start-Claude-r.json"), &kept).unwrap();
     drivers.archive("claude", &asked);
     assert_eq!(claude.commands(), [["stop", JOB]]);
+}
+
+#[test]
+fn a_timed_out_stop_is_retried_only_while_the_same_job_is_idle() {
+    let fixture = StartFixture::new();
+    let (drivers, claude, path) = drivers(&fixture, "timeout-once");
+    job_runs(&path, "idle");
+    drivers.release(Provider::Claude, SESSION).unwrap();
+    assert_eq!(claude.commands(), [["stop", JOB], ["stop", JOB]]);
+    assert!(!path.exists());
+}
+
+#[test]
+fn takeover_preserves_the_first_origin_and_checks_the_folder_before_release() {
+    let fixture = StartFixture::new();
+    let (drivers, _, _) = drivers(&fixture, "");
+    let mut s = session(&fixture.home().join("gone"));
+    s.client = Some("codex".into());
+    assert_eq!(drivers.take(Provider::Codex, &s).0, Came::Done);
+    s.client = Some("codex-desktop".into());
+    assert_eq!(drivers.take(Provider::Codex, &s).0, Came::Done);
+    let note = record::read(&drivers.receipts, Provider::Codex, SESSION).unwrap();
+    assert_eq!(note.origin.as_deref(), Some("codex"));
+    assert!(matches!(
+        drivers.hand_back(Provider::Codex, &s).0,
+        Came::Refused { .. }
+    ));
+    assert!(drivers.taken_over(Provider::Codex, SESSION));
 }

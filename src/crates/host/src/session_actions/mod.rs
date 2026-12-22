@@ -238,7 +238,7 @@ impl SessionActions {
             // An archived one is restored first.
             true if row["archived"] == true => Came::Unsupported,
             true => self.drivers.take(provider, &asked).0,
-            false => self.drivers.let_go(provider, &asked.id).0,
+            false => self.drivers.hand_back(provider, &asked).0,
         }))
     }
 
