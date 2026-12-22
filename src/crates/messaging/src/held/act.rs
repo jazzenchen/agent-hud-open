@@ -4,7 +4,7 @@
 use super::super::*;
 use super::*;
 use agent_hud_platform::delivery::Takeover;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 /// The most of a message's words the person is shown.
 const SHOWN_TEXT: usize = 20_000;
@@ -26,12 +26,42 @@ pub enum HeldStep {
 
 /// How a message nothing has could be sent now.
 pub(super) struct Ways {
+    pub ready: bool,
     pub steer: bool,
     /// Why its session would take nothing while it is queued, if so.
     pub stuck: Option<String>,
 }
 
 impl Messaging {
+    /// Resolve exact targets outside the recent list with the same rules as
+    /// a named send. The panel shares one lookup budget for all rows.
+    pub(super) fn held_targets<'a>(
+        &self,
+        host: &Host<'_>,
+        rows: impl Iterator<Item = &'a Held>,
+    ) -> Vec<Value> {
+        let mut extras = self.live_extras(host);
+        let now = Instant::now();
+        let deadline = now + ARCHIVED_WAIT;
+        for row in rows {
+            let to = &row.message.to;
+            let (client, id) = (to.client.as_str(), to.session_id.as_str());
+            if find_in_any(host.snapshot, &extras, client, id).is_some() {
+                continue;
+            }
+            if let Some(head) =
+                self.extra_cache
+                    .session_detail(host, client, id, now, Some(deadline))
+            {
+                if self.addressable(host, Some(client), id, &head) && head["archived"] != true {
+                    extras.push(head);
+                }
+            }
+        }
+        self.sync_targets(host, &extras);
+        extras
+    }
+
     /// The messages that wait for the person, newest first, each with what
     /// they can do with it now.
     pub fn held_view(&mut self, host: &Host<'_>) -> Value {
@@ -40,8 +70,7 @@ impl Messaging {
         if !self.held.rows().iter().any(|row| shown(&row)) {
             return json!({"messages": []});
         }
-        let extras = self.live_extras(host);
-        self.sync_targets(host, &extras);
+        let extras = self.held_targets(host, self.held.rows().iter().filter(shown));
         let loaded = self.loaded();
         let rows = self.held.rows().iter().rev().filter(shown).map(|row| {
             let Message { id, from, to, .. } = &row.message;
@@ -53,7 +82,12 @@ impl Messaging {
                 true => None,
                 false => self.held_takeover(row, ways.is_some()),
             };
-            let actions = self.actions(row, host, ways.as_ref(), takeover.as_ref());
+            let actions = self.actions(
+                row,
+                ways.as_ref(),
+                takeover.as_ref(),
+                !archived && self.can_wait(row),
+            );
             // Why it waits, for the person's screen to word; the reason is
             // its sender's, never shown.
             let code = match archived {
@@ -78,9 +112,9 @@ impl Messaging {
     fn actions(
         &self,
         row: &Held,
-        host: &Host<'_>,
         ways: Option<&Ways>,
         takeover: Option<&Takeover>,
+        wait: bool,
     ) -> Vec<&'static str> {
         let mut actions = Vec::new();
         // A session another program let go of is taken over first, where
@@ -92,19 +126,18 @@ impl Messaging {
             if ways.steer {
                 actions.push("steer");
             }
+        }
+        if (ways.is_some() || wait) && row.code.as_deref() != Some(shown::WAITING) {
             actions.push("queue");
         }
-        let to = &row.message.to;
-        let known = find_in(host.snapshot, &to.client, &to.session_id).is_some();
-        let last = match row.stage {
-            Stage::Queued | Stage::Parked => "cancel",
-            Stage::Unsure | Stage::TooLate => "dismiss",
-            Stage::Taken | Stage::Withdrawing | Stage::Sending => return Vec::new(),
-        };
-        if known {
-            actions.push("open");
+        if self.can_redirect(row) {
+            actions.push("newSession");
         }
-        actions.push(last);
+        if matches!(row.stage, Stage::Taken | Stage::Sending | Stage::Starting) {
+            return Vec::new();
+        }
+        actions.push("open");
+        actions.push("cancel");
         actions
     }
 
@@ -125,12 +158,16 @@ impl Messaging {
         let session = find_in_any(host.snapshot, extras, client, &row.message.to.session_id)?;
         let id = session["id"].as_str()?;
         let language = language(host.snapshot);
+        if provider == Provider::Antigravity && self.clients.antigravity_refusal(id).is_some() {
+            return None;
+        }
         let rows = (session, host.snapshot);
         let (reachable, reason) = self.reachable((client, id), By::Agent, loaded, rows, language);
-        if reachable == false {
+        if reachable == false || session["archived"] == true {
             return None;
         }
         Some(Ways {
+            ready: reachable == true,
             // The person's click is the person asking for the steer, into a
             // Codex turn as any other (Open #86).
             steer: self.steerable(client, id, session, loaded, language).0,
@@ -141,7 +178,7 @@ impl Messaging {
     /// Whether `row`'s session was archived since it was written to: one the
     /// lists leave out is looked up in the app's index, no longer than
     /// `ARCHIVED_WAIT`, which then says nothing of it.
-    fn archived_to(&self, row: &Held, host: &Host<'_>, extras: &[Value]) -> bool {
+    pub(super) fn archived_to(&self, row: &Held, host: &Host<'_>, extras: &[Value]) -> bool {
         if !matches!(row.stage, Stage::Parked | Stage::Queued) || self.doubtful(row) {
             return false;
         }
@@ -161,8 +198,7 @@ impl Messaging {
         head.is_some_and(|session| session["archived"] == true)
     }
 
-    /// The person's click on the message `id`: `queue`, `steer`, `cancel`,
-    /// or `dismiss` for one nobody can tell the fate of.
+    /// Validate each action again because another window may have handled it.
     pub fn held_act(
         &mut self,
         id: &str,
@@ -177,74 +213,32 @@ impl Messaging {
             return Err(words::held_gone(language));
         };
         match (action, row.stage) {
-            ("cancel", Stage::Queued) => {
-                let to = &row.message.to;
-                if self.delivering_to(&to.client, &to.session_id) {
-                    return Ok(HeldStep::Wait);
-                }
-                self.withdraw(row, host, now)?;
-                Ok(HeldStep::Done)
-            }
-            ("cancel", Stage::Parked) => {
+            ("cancel", Stage::Parked) if !self.doubtful(&row) => {
                 self.decided(&row, Outcome::Cancelled, language, now);
                 Ok(HeldStep::Done)
             }
-            ("dismiss", Stage::Unsure) => {
+            ("cancel", Stage::Queued | Stage::Unsure | Stage::Parked) => {
+                // A recipient may still consume its copy. Never ask it to withdraw.
+                self.journal.mark(
+                    id,
+                    "uncertain",
+                    Some(words::held_unsure(language)),
+                    Some(undelivered::MAY_HAVE_RUN),
+                );
                 self.decided(&row, Outcome::Unsure, language, now);
                 Ok(HeldStep::Done)
             }
-            ("dismiss", Stage::TooLate) => {
+            ("cancel", Stage::TooLate) => {
                 self.held.remove(id);
                 Ok(HeldStep::Done)
             }
+            ("newSession", _) if self.can_redirect(&row) => self.redirect(row, host, now),
             ("queue" | "steer", Stage::Parked) => self.send_held(row, action == "steer", host, now),
             // Never into a session archived since the row was shown.
             ("takeOver", Stage::Parked | Stage::Queued) if !self.archived_to(&row, host, &[]) => {
                 self.held_session(&row, language)
             }
             _ => Err(words::held_changed(language)),
-        }
-    }
-
-    /// Withdraws a message its recipient's channel has. Kept as being
-    /// withdrawn before that is tried, so a look goes on with it. One that
-    /// went in first stays to say so.
-    pub(crate) fn withdraw(&mut self, mut row: Held, host: &Host<'_>, now: i64) -> Result<()> {
-        let language = language(host.snapshot);
-        let provider = provider(&row.message.to.client);
-        if row.stage != Stage::Withdrawing {
-            (row.stage, row.at_ms) = (Stage::Withdrawing, now);
-            self.held.put(row.clone())?;
-        }
-        let (session, request) = (&row.message.to.session_id, &row.request.request_id);
-        let taken = self
-            .clients
-            .take_back(provider, session, request, SystemTime::now());
-        match taken {
-            Ok(delivery::TakenBack::Yes | delivery::TakenBack::Refused(_)) => {
-                self.decided(&row, Outcome::Cancelled, language, now);
-                Ok(())
-            }
-            Ok(delivery::TakenBack::No) => {
-                // Taken, but not yet in: it may still be given back or turned
-                // down, and is then withdrawn after all.
-                let receipt = self.clients.receipt(provider, session, request);
-                let taking = matches!(receipt, Ok(Some(r)) if r.state == DeliveryState::Taken);
-                if !taking || now - row.at_ms > look::TAKEN_MS {
-                    let why = (words::held_taken(language), None);
-                    self.keep_as(row, Stage::TooLate, why, host, now);
-                }
-                Ok(())
-            }
-            Ok(delivery::TakenBack::NotYet) => Ok(()),
-            Ok(delivery::TakenBack::Unknown) | Err(_) => {
-                let why = (
-                    words::held_unsure(language),
-                    Some(undelivered::MAY_HAVE_RUN),
-                );
-                self.keep_as(row, Stage::Unsure, why, host, now);
-                Ok(())
-            }
         }
     }
 

@@ -1,11 +1,9 @@
 // The messages between agents that wait for the person, as the host sends
 // them with each change (`hud:held`).
 
-/** What the person can do with one: put it into its session's turn in
- * progress, queue it, go to its session, withdraw it, or let go of one
- * nobody can tell the fate of. Only what can be done now is offered. */
+/** The host authorizes each action against the current delivery state. */
 export type HeldAction =
-  "takeOver" | "steer" | "queue" | "open" | "cancel" | "dismiss";
+  "takeOver" | "steer" | "queue" | "newSession" | "open" | "cancel";
 
 /** The program that has a session open, so the person knows where to close
  * it before Agent HUD may take it over. */
@@ -41,7 +39,7 @@ export interface HeldMessage {
   /** Queued: it still goes in by itself, should its session take it. Parked:
    * nothing has it. Unsure: it may have gone in, and is never sent again.
    * Too late: it went in before it could be withdrawn. */
-  stage: "queued" | "withdrawing" | "parked" | "sending" | "unsure" | "tooLate";
+  stage: "queued" | "starting" | "parked" | "sending" | "unsure" | "tooLate";
   actions: HeldAction[];
   /** Its session's takeover, where another program has or had it and
    * nothing else would send the message; null otherwise. */

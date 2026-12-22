@@ -298,7 +298,7 @@ impl Messaging {
                 let answer = if name == "send_message" {
                     self.send(&caller, commit.as_ref(), arguments, host, &extras, now)
                 } else {
-                    self.start(&caller, commit.as_ref(), arguments, host, now)
+                    self.start(&caller, commit.as_ref(), arguments, host, now, None)
                 };
                 self.calling = None;
                 if let Ok(Prepared::Answer(refusal)) = &answer {

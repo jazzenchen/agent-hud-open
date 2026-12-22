@@ -50,8 +50,12 @@ impl AgentMessages {
                         drop(messaging);
                         let delivered = deliver(&pending, now);
                         messaging = self.lock();
-                        let _ = messaging.finish(*pending, delivered);
+                        let result = messaging.finish(*pending, delivered);
                         self.delivered.notify_all();
+                        if let Err(reason) = result {
+                            self.tell_held(&mut messaging, &host);
+                            return Err(reason);
+                        }
                         break;
                     }
                     Err(reason) => {

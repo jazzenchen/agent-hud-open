@@ -75,7 +75,11 @@ impl ClaudeChannel {
                         }
                     }
                 }
-                let _ = fs::remove_dir(folder.path());
+                // A sender creates the folder before checking its owner and
+                // publishing the first prompt. Do not race that first write.
+                if file_age(&folder.path(), now) > PROMPT_LIFETIME {
+                    let _ = fs::remove_dir(folder.path());
+                }
             }
         }
     }

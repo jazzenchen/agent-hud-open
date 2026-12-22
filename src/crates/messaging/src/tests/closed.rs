@@ -156,7 +156,7 @@ fn a_waiting_message_follows_the_route_the_person_turns_on() {
         (&world.followed, &world.flights),
     );
     let actions = world.shown()[0]["actions"].clone();
-    assert_eq!(actions, json!(["queue", "open", "cancel"]));
+    assert_eq!(actions, json!(["queue", "newSession", "open", "cancel"]));
 }
 
 /// The language server's own gate refuses every call in a test, so nothing

@@ -8,27 +8,32 @@ import { cardColumn } from "../card-column";
 import { useGround } from "../ground";
 import { alertInk, alertText } from "../tokens";
 import { heldReason } from "./held-reason";
-import { takeoverHint } from "./takeover-words";
+
 import type { HeldEnd } from "./useHeldEnd";
 
 /** Longer words show their start, until the person asks for the rest. */
 const SHORT_TEXT = 320;
 const SHORT_LINES = 6;
 
-const actionLabel = (action: HeldAction, t: ReturnType<typeof useT>) => {
+const buttons = [
+  "queue",
+  "newSession",
+  "open",
+  "cancel",
+] as const satisfies readonly HeldAction[];
+const actionLabel = (
+  action: (typeof buttons)[number],
+  t: ReturnType<typeof useT>,
+) => {
   switch (action) {
-    case "takeOver":
-      return t("Take over");
-    case "steer":
-      return t("Put into this turn");
     case "queue":
-      return t("Queue");
+      return t("Queue for delivery");
+    case "newSession":
+      return t("Start new session");
     case "open":
-      return t("Return to session");
+      return t("View session");
     case "cancel":
-      return t("Cancel");
-    case "dismiss":
-      return t("Remove");
+      return t("Cancel sending");
   }
 };
 
@@ -146,10 +151,15 @@ export function HeldRow({
   const ground = useGround(light);
   const { id, from, to, text, code, stage, actions } = message;
   const reason = heldReason(code, clientDisplayName(to.client), t);
-  const hint = takeoverHint(message.takeover, t);
+  const hint =
+    stage === "queued" || stage === "unsure"
+      ? t(
+          "Cancel sending stops Agent HUD only. The recipient may still get this message.",
+        )
+      : null;
   const short = shortened(text);
   const whole = held.whole.includes(id);
-  const busy = held.busy === id || stage === "sending";
+  const busy = held.busy === id || stage === "sending" || stage === "starting";
   const asked = held.asked?.id === id;
   const quiet = { fontSize: 11, lineHeight: 1.4, overflowWrap: "anywhere" };
   return (
@@ -257,9 +267,14 @@ export function HeldRow({
             color: alertText("warning", ground),
           }}
         >
-          {t("This was sent {{time}}, so it may be out of date.", {
-            time: sentAt(message.sentAtMs),
-          })}
+          {held.asked?.action === "newSession"
+            ? t(
+                "Send this message to a new {{client}} session without the original conversation history?",
+                { client: clientDisplayName(to.client) },
+              )
+            : t("This was sent {{time}}, so it may be out of date.", {
+                time: sentAt(message.sentAtMs),
+              })}
         </div>
       )}
       {held.failed?.id === id && (
@@ -275,15 +290,19 @@ export function HeldRow({
         </div>
       )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {busy || stage === "withdrawing" ? (
+        {busy ? (
           <span style={{ fontSize: 11, color: alertInk(0.55, ground) }}>
-            {stage === "withdrawing" ? t("Cancelling…") : t("Working…")}
+            {t("Working…")}
           </span>
         ) : asked ? (
           <>
             <Action
               strong
-              label={t("Send anyway")}
+              label={
+                held.asked?.action === "newSession"
+                  ? t("Start new session")
+                  : t("Send anyway")
+              }
               off={Boolean(held.busy)}
               light={light}
               onClick={held.confirm}
@@ -291,18 +310,16 @@ export function HeldRow({
             <Action label={t("Back")} light={light} onClick={held.back} />
           </>
         ) : (
-          actions.map((action, index) => (
+          buttons.map((action) => (
             <Action
               key={action}
               label={actionLabel(action, t)}
-              // What sends it stands out; nothing else is offered first.
               strong={
-                index === 0 &&
-                (action === "takeOver" ||
-                  action === "steer" ||
-                  action === "queue")
+                actions.includes(action) &&
+                (action === "queue" ||
+                  (action === "newSession" && !actions.includes("queue")))
               }
-              off={Boolean(held.busy)}
+              off={Boolean(held.busy) || !actions.includes(action)}
               light={light}
               onClick={() => held.choose(id, action, handoff)}
             />

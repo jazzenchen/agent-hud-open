@@ -10,7 +10,7 @@ const EMPTY: HeldView = { messages: [] };
  * changes as its session runs, idles or closes. */
 const REFRESH_MS = 5000;
 /** Past this age a message goes only once its age was said: what it says may
- * no longer hold. It is also when one stops going in by itself. */
+ * no longer hold. */
 export const OLD_MS = 3_600_000;
 
 /** The bubble of messages that wait for the person, and its panel's own
@@ -97,7 +97,15 @@ export function useHeldEnd(
         // The person reads that it didn't work; the host's words are for
         // the log.
         console.error("A held message's action failed", action, reason);
-        setFailed({ id, reason: t("Couldn't do that. Try again.") });
+        setFailed({
+          id,
+          reason:
+            action === "newSession"
+              ? t(
+                  "A new session could not be started. The original message is still here.",
+                )
+              : t("Couldn't do that. Try again."),
+        });
         // What it offered is out of date: show what it offers now.
         held.state().then(setView, () => {});
       } finally {
@@ -113,19 +121,20 @@ export function useHeldEnd(
       (row) => row.id === to?.sessionId && row.source === to.client,
     );
     setFailed(null);
-    const opened = session && (await services?.openSession?.(session));
-    if (!session || opened === false)
+    const opened =
+      to && (await services?.openSession?.(session ?? { id: to.sessionId }));
+    if (!to || !services?.openSession || opened === false)
       setFailed({ id, reason: t("This session couldn't be opened.") });
     else done();
   };
   /** A click on an action: an old message's age is said before it goes. */
   const choose = (id: string, action: HeldAction, done: () => void) => {
     const message = view.messages.find((row) => row.id === id);
-    if (!message || busy) return;
+    if (!message || busy || !message.actions.includes(action)) return;
     if (action === "open") void openSession(id, done);
     else if (
-      (action === "queue" || action === "steer") &&
-      Date.now() - message.sentAtMs > OLD_MS
+      action === "newSession" ||
+      (action === "queue" && Date.now() - message.sentAtMs > OLD_MS)
     )
       setAsked({ id, action });
     else void act(id, action);
@@ -146,12 +155,11 @@ export function useHeldEnd(
       ),
     /** Changes with everything that changes the panel's height. */
     shape: JSON.stringify([
-      messages.map(({ id, code, actions, takeover }) => [
+      messages.map(({ id, code, stage, actions }) => [
         id,
         code,
+        stage,
         actions,
-        takeover?.state,
-        takeover?.state === "held" ? takeover.holder : null,
       ]),
       asked,
       failed,

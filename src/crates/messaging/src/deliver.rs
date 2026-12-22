@@ -288,6 +288,9 @@ impl Messaging {
             .or_else(|| self.waits_for_its_hook(&message, language));
         message.code = outcome_code(&delivered, state);
         // Its record and the person's are kept together, then the journal's.
+        if again && start {
+            return self.finish_redirect(message, language);
+        }
         if let (true, Some(draft)) = (again, &draft) {
             if let Some((bubble, to, left)) = plane.filter(|_| state != "refused") {
                 (self.fly)(flight(&bubble, &to, left, false, false));

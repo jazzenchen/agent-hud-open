@@ -12,6 +12,7 @@ impl Messaging {
         arguments: &Value,
         host: &Host<'_>,
         now: i64,
+        redirected: Option<&Message>,
     ) -> Result<Prepared> {
         let language = language(host.snapshot);
         let client = arguments["client"].as_str().ok_or("client is required")?;
@@ -104,7 +105,18 @@ impl Messaging {
         // separator. Start in the offered spelling, which is the one the client
         // being started knows.
         let known = self.starts.offered_named(&asked, &offer.folders);
-        let folder = known.clone().unwrap_or_else(|| asked.clone());
+        // A held message can come from an unrelated project. Only an implicit
+        // folder may fall back to the new client's own task directory.
+        let folder = match &known {
+            Some(folder) => folder.clone(),
+            None if redirected.is_some()
+                && arguments.get("folder").is_none()
+                && offer.without_folder =>
+            {
+                String::new()
+            }
+            None => asked.clone(),
+        };
         let offered = if folder.is_empty() {
             offer.without_folder
         } else {
@@ -118,7 +130,11 @@ impl Messaging {
             };
             return Ok(refused_as(reason::CANNOT_START, &why).into());
         }
-        let (chain, count) = self.next_pass(caller, host, None);
+        let (chain, count) = if redirected.is_some() {
+            (None, 1)
+        } else {
+            self.next_pass(caller, host, None)
+        };
         let sender = party(host.snapshot, &caller.client, &caller.session_id);
         let newcomer = Party {
             client: client.into(),
@@ -133,8 +149,10 @@ impl Messaging {
             (self.fly)(flight(&sender, &newcomer, from_left, true, true));
             return Ok(refused_as(reason::PASS_LIMIT, &words::limit(language, limit)).into());
         }
-        let id = message_id();
-        let (form, ask) = self.shape(arguments, false);
+        let id = redirected.map(|m| m.id.clone()).unwrap_or_else(message_id);
+        let (form, ask) = redirected
+            .map(|m| (m.form, m.asked))
+            .unwrap_or_else(|| self.shape(arguments, false));
         let from = party(host.snapshot, &caller.client, &caller.session_id);
         let delivered = words::compose(language, form, ask, &from, client, &id, None, commit, text);
         let request_id = uuid::Uuid::new_v4().to_string();
@@ -169,7 +187,7 @@ impl Messaging {
             answered: false,
             replied_by: None,
             steered_into: None,
-            call: self.calling.clone(),
+            call: redirected.map_or_else(|| self.calling.clone(), |m| m.call.clone()),
             asked: ask,
             ended_at_ms: None,
             checked: false,
@@ -192,7 +210,7 @@ impl Messaging {
             settles: None,
             plane: Some((sender, newcomer, from_left)),
             draft: None,
-            again: false,
+            again: redirected.is_some(),
             stopped: false,
         })))
     }

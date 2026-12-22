@@ -100,7 +100,7 @@ export interface PanelServices {
   selectSession?(session: Session): void;
   selectProvider?(provider: string): void;
   /** Resolves false when the session could not be reached (the reply card then offers a retry). */
-  openSession?(session: Session): void | Promise<boolean | void>;
+  openSession?(session: Pick<Session, "id">): void | Promise<boolean | void>;
   /** Reads every agent again now, as Settings' "Read all agents again" does
    * (the panel footer's refresh button). */
   refresh?(): Promise<unknown>;

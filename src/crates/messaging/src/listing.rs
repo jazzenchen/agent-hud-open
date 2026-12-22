@@ -207,7 +207,15 @@ impl Messaging {
             // One Agent HUD started goes to its agy server, whatever the
             // language server's switch says.
             "antigravity" if self.clients.to_server(Provider::Antigravity, id) => {
-                (Value::Null, words::antigravity_started(language))
+                let ready = self.clients.managed_antigravity_ready(id);
+                let reason = match ready {
+                    Some(false) => agent_hud_core::l10n::tr_in(
+                        language,
+                        "Agent HUD does not drive Antigravity CLI here",
+                    ),
+                    _ => words::antigravity_started(language),
+                };
+                (json!(ready), reason)
             }
             // On its command line's route only its ACP server can say
             // whether it started the session.

@@ -1,6 +1,6 @@
 //! Messages that wait for the person: what an agent sent and its recipient
 //! did not take. The HUD shows them in a bubble beside the requests, and the
-//! person sends or withdraws each one; until then they stay.
+//! person sends or dismisses each one; until then they stay.
 //!
 //! Two kinds wait here:
 //! - one that went nowhere: its recipient cannot take it now, the pass limit
@@ -10,15 +10,16 @@
 //!   goes in by itself if the session takes it in time, and then leaves.
 //!
 //! No message may go in twice. `Stage` says what may have the words, and
-//! only a `Parked` one, which nothing has, is ever sent. A queued one is
-//! first taken back (`LocalClients::take_back`), and each try the person
+//! only a `Parked` one, which nothing has, is ever sent. A queued copy stays
+//! in the recipient channel. Each try the person
 //! asks for keeps its request id before it is made (`act`). Where nobody can
 //! tell, the message says so and is never sent again.
 //!
 //! The words are kept in a file of its own for each message, deleted once it
-//! is delivered or withdrawn.
+//! is delivered or dismissed.
 mod act;
 mod look;
+mod redirect;
 mod rejoin;
 mod send;
 mod store;
@@ -222,7 +223,7 @@ impl Messaging {
     }
 
     /// Whether a message still waits for a look: it is in a channel, being
-    /// withdrawn or sent, or its sender is still to be told.
+    /// sent, or its sender is still to be told.
     pub fn holding(&self) -> bool {
         !self.told.is_empty() || self.held.rows().iter().any(|row| !row.stage.rests())
     }

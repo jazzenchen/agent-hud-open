@@ -172,5 +172,14 @@
   "Archive {{count}} sessions_one": "Archive {{count, number}} session",
   "Archive {{count}} sessions_other": "Archive {{count, number}} sessions",
   "{{count}} worktrees without uncommitted changes are deleted_one": "{{count, number}} worktree without uncommitted changes is deleted",
-  "{{count}} worktrees without uncommitted changes are deleted_other": "{{count, number}} worktrees without uncommitted changes are deleted"
+  "{{count}} worktrees without uncommitted changes are deleted_other": "{{count, number}} worktrees without uncommitted changes are deleted",
+  "Queue for delivery": "Queue for delivery",
+  "Start new session": "Start new session",
+  "View session": "View session",
+  "Cancel sending": "Cancel sending",
+  "Cancel sending stops Agent HUD only. The recipient may still get this message.": "Cancel sending stops Agent HUD only. The recipient may still get this message.",
+  "Send this message to a new {{client}} session without the original conversation history?": "Send this message to a new {{client}} session without the original conversation history?",
+  "Waiting for this session. Agent HUD will send the message once it is available.": "Waiting for this session. Agent HUD will send the message once it is available.",
+  "A new session could not be started. The original message is still here.": "A new session could not be started. The original message is still here.",
+  "Agent HUD does not drive Antigravity CLI here": "Agent HUD does not drive Antigravity CLI here"
 }

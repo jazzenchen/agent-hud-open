@@ -102,8 +102,21 @@ impl Messaging {
     ) -> Option<Value> {
         let detail = (host.query)("session_detail", json!({"id": id})).ok()?;
         let session = &detail["session"];
-        let source = session["source"].as_str()?;
-        let known = Provider::parse(source).is_some()
+        self.addressable(host, client, id, session)
+            .then(|| session.clone())
+    }
+
+    pub(super) fn addressable(
+        &self,
+        host: &Host<'_>,
+        client: Option<&str>,
+        id: &str,
+        session: &Value,
+    ) -> bool {
+        let Some(source) = session["source"].as_str() else {
+            return false;
+        };
+        Provider::parse(source).is_some()
             && client.is_none_or(|client| client == source)
             && session["id"]
                 .as_str()
@@ -112,8 +125,7 @@ impl Messaging {
             && is_addressable(session)
             && (session["archived"] == true
                 || !(source == "codex"
-                    && delivery::codex_thread_archived(&self.places.codex_data, id)));
-        known.then(|| session.clone())
+                    && delivery::codex_thread_archived(&self.places.codex_data, id)))
     }
 
     /// Updates `LocalClients` targets with both snapshot sessions and `extras`.

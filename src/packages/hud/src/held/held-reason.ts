@@ -6,6 +6,8 @@ import type { Translate } from "@agent-hud/ui/format";
 /** Every code the host may send for a held message. One it adds later reads
  * as "It wasn't delivered." until this list words it. */
 export const HELD_CODES = [
+  "waiting",
+  "cannotStart",
   "notTaken",
   "messagesOff",
   "clientClosed",
@@ -32,6 +34,14 @@ export const HELD_CODES = [
 export function heldReason(code: string, client: string, t: Translate): string {
   const named = { client };
   switch (code) {
+    case "waiting":
+      return t(
+        "Waiting for this session. Agent HUD will send the message once it is available.",
+      );
+    case "cannotStart":
+      return t(
+        "A new session could not be started. The original message is still here.",
+      );
     case "notTaken":
       return t(
         "{{client}} did not take it within an hour. It won't be sent automatically.",
@@ -54,7 +64,7 @@ export function heldReason(code: string, client: string, t: Translate): string {
       );
     case "languageServerOff":
       return t(
-        "Antigravity's local language server is off. Turn it on in Settings → Agents → Antigravity to send to this conversation.",
+        "Interacting with Antigravity Desktop or IDE requires Language Server. Enable it in Settings → Agents → Antigravity.",
       );
     case "refused":
       return t("{{client}} turned it down.", named);

@@ -2,6 +2,7 @@
 //! that cannot be read leaves the others, and deleting the file is all it
 //! takes for its words to be gone.
 use super::super::*;
+use agent_hud_platform::delivery::undelivered;
 use serde::Serialize;
 
 /// The most that are kept: past it, a message is refused as before.
@@ -22,14 +23,15 @@ pub(crate) enum Stage {
     Queued,
     /// Taken from the channel, and not said to have gone in yet.
     Taken,
-    /// The channel, until the person's withdrawal is known to stand.
-    Withdrawing,
+    /// Dispatching to a fresh session. A restart must not replay the start.
+    Starting,
     /// Nothing: only this one is ever sent.
     Parked,
     /// A client, perhaps: the person's send is being made. Its request id
     /// was kept first, so one cut short is settled by its receipt.
     Sending,
     /// Nobody can tell: it is never sent again.
+    #[serde(alias = "withdrawing")]
     Unsure,
     /// Its session: the person's withdrawal came too late. It stays to say
     /// so, or it would look withdrawn.
@@ -38,7 +40,10 @@ pub(crate) enum Stage {
 impl Stage {
     /// Nothing more happens to it until the person does something.
     pub fn rests(self) -> bool {
-        matches!(self, Self::Parked | Self::Unsure | Self::TooLate)
+        matches!(
+            self,
+            Self::Starting | Self::Parked | Self::Unsure | Self::TooLate
+        )
     }
 }
 
@@ -80,6 +85,7 @@ pub(crate) struct Held {
 /// Why a held message waits, as the bubble says it: a delivery code
 /// (`undelivered`, `reason`) or one of these, which only the bubble has.
 pub mod shown {
+    pub const WAITING: &str = "waiting";
     /// It was meant for a turn in progress, and none was running.
     pub const NO_TURN: &str = "noTurn";
     /// It is in its session's queue, which takes nothing now.
@@ -99,6 +105,9 @@ impl Held {
     pub fn shown_code(&self) -> String {
         use agent_hud_platform::delivery::undelivered;
         // Earlier ACP receipts predate the shared no-turn reason.
+        if self.stage == Stage::Parked && self.code.as_deref() == Some(shown::WAITING) {
+            return shown::WAITING.into();
+        }
         if self.stage == Stage::Parked
             && self.reason.as_deref().is_some_and(|r| {
                 r.contains("No turn Agent HUD sent runs in this ") && r.contains(" session.")
@@ -147,6 +156,14 @@ impl HeldStore {
             .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
             .filter_map(|path| serde_json::from_slice::<Held>(&std::fs::read(path).ok()?).ok())
             .collect::<Vec<_>>();
+        for row in &mut rows {
+            if row.stage == Stage::Starting {
+                row.stage = Stage::Unsure;
+            }
+            if row.stage == Stage::Unsure {
+                row.code = Some(undelivered::MAY_HAVE_RUN.into());
+            }
+        }
         rows.sort_by_key(|row| row.sent_at_ms);
         Self {
             folder,
@@ -210,6 +227,7 @@ mod tests {
     fn every_code_the_bubble_is_sent_is_worded_by_the_hud() {
         let hud = include_str!("../../../../packages/hud/src/held/held-reason.ts");
         let codes = [
+            super::shown::WAITING,
             super::shown::NO_TURN,
             super::shown::NOT_CHOSEN,
             super::shown::QUEUED,

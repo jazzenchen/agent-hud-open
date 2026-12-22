@@ -30,7 +30,7 @@ impl Messaging {
             ref hold if hold.taken() => None,
             // Free, and sent as it is: nothing to take.
             Hold::Free if sendable => None,
-            _ if sendable && !takeover.takes => None,
+            _ if !takeover.takes => None,
             _ => Some(takeover),
         }
     }

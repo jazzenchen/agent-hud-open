@@ -4,6 +4,22 @@ use super::super::*;
 use super::*;
 
 impl Messaging {
+    pub(super) fn can_wait(&self, row: &Held) -> bool {
+        row.stage == Stage::Parked
+            && self.preferences.enabled
+            && !self.doubtful(row)
+            && (row.message.to.client != "deepseek" || self.preferences.deepseek)
+            && row.code.as_deref() != Some(shown::WAITING)
+            && self
+                .closed(
+                    &row.message.to.client,
+                    Use::Messages,
+                    By::Agent,
+                    Language::En,
+                )
+                .is_none()
+    }
+
     /// Plans the person's send of a message nothing has. Its request id is
     /// saved before it is used: a send the app stops in the middle of is
     /// settled by that id's receipt (`settle_try`), never made twice.
@@ -15,12 +31,21 @@ impl Messaging {
         now: i64,
     ) -> Result<HeldStep> {
         let language = language(host.snapshot);
-        let extras = self.live_extras(host);
-        self.sync_targets(host, &extras);
+        if row.code.as_deref() == Some(shown::WAITING) {
+            return Err(words::held_changed(language));
+        }
+        let extras = self.held_targets(host, std::iter::once(&row));
         let Some(ways) = self
             .ways(&row, host, &extras, &self.loaded())
             .filter(|ways| ways.steer || !steer)
         else {
+            if !steer && self.can_wait(&row) && !self.archived_to(&row, host, &extras) {
+                let mut row = row;
+                row.code = Some(shown::WAITING.into());
+                row.at_ms = now;
+                self.held.put(row)?;
+                return Ok(HeldStep::Done);
+            }
             return Err(words::held_changed(language));
         };
         let to = row.message.to.clone();
@@ -227,9 +252,10 @@ impl Messaging {
                 let mut message = row.message.clone();
                 message.state = "queued".into();
                 (message.reason, message.code) = (None, None);
-                self.held.remove(&message.id);
+                let id = message.id.clone();
                 self.tell(&message, Outcome::Sent, now);
                 self.journal.again(message, &row.text);
+                self.held.remove(&id);
                 true
             }
             Some(_) => {

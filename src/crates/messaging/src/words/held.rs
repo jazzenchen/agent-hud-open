@@ -78,13 +78,6 @@ pub fn held_cancelled(language: Language) -> String {
         "The user cancelled it in Agent HUD, so it was not delivered.",
     )
 }
-/// A withdrawal that came too late.
-pub fn held_taken(language: Language) -> String {
-    tr_in(
-        language,
-        "The session had already taken this message, so it can't be cancelled.",
-    )
-}
 
 /// Why a message turned down with `reason` waits. A steer's reason tells its
 /// sender to queue the words instead, which is the person's choice now.

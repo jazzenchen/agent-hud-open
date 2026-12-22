@@ -33,7 +33,7 @@ impl World {
 }
 
 #[test]
-fn a_message_to_a_session_archived_since_says_so_and_offers_only_cancel() {
+fn a_message_to_a_session_archived_since_allows_a_new_session_but_no_send_to_the_archive() {
     let mut world = World::on();
     let sent = world.send(("codex", CODEX), CLAUDE, "Run the tests");
     let id = sent["id"].as_str().unwrap().to_owned();
@@ -50,7 +50,7 @@ fn a_message_to_a_session_archived_since_says_so_and_offers_only_cancel() {
     world.claude_archived();
     let shown = &world.shown()[0];
     assert_eq!(shown["code"], "archived");
-    assert_eq!(shown["actions"], json!(["cancel"]));
+    assert_eq!(shown["actions"], json!(["newSession", "open", "cancel"]));
     assert!(shown["takeover"].is_null());
     // A row shown before it was archived offers neither any more.
     assert!(world.click(&id, "takeOver", SENT + 3 * HOUR).is_err());
@@ -83,5 +83,8 @@ fn a_session_only_older_than_the_lists_keeps_its_takeover() {
         .insert(CLAUDE.into(), head);
     let shown = &world.shown()[0];
     assert_eq!(shown["code"], "notTaken");
-    assert_eq!(shown["actions"], json!(["takeOver", "cancel"]));
+    assert_eq!(
+        shown["actions"],
+        json!(["takeOver", "queue", "newSession", "open", "cancel"])
+    );
 }

@@ -142,7 +142,10 @@ fn a_message_past_the_limit_waits_and_the_person_sends_it_once() {
     // The screen gets a code to word, never its sender's reason.
     assert_eq!(shown[0]["code"], "passLimit");
     assert!(shown[0].get("reason").is_none(), "{}", shown[0]);
-    assert_eq!(shown[0]["actions"], json!(["queue", "open", "cancel"]));
+    assert_eq!(
+        shown[0]["actions"],
+        json!(["queue", "newSession", "open", "cancel"])
+    );
     assert_eq!(world.last_flight().held.as_deref(), Some(&*id));
 
     let now = SENT + 60 * SECOND;
@@ -331,12 +334,12 @@ fn a_message_that_may_have_been_taken_is_never_sent_again() {
     world.maintain(SENT + 2 * 3_600_000);
     let shown = world.shown();
     assert_eq!(shown[0]["stage"], "unsure");
-    assert_eq!(shown[0]["actions"], json!(["open", "dismiss"]));
-    for action in ["queue", "steer", "cancel"] {
+    assert_eq!(shown[0]["actions"], json!(["open", "cancel"]));
+    for action in ["queue", "steer", "newSession"] {
         assert!(world.act(&id, action, SENT).is_err(), "{action}");
     }
     assert_eq!(world.cursor_takes(), None);
-    world.act(&id, "dismiss", SENT).unwrap();
+    world.act(&id, "cancel", SENT).unwrap();
     assert_eq!(world.files(), 0);
 }
 
@@ -362,7 +365,7 @@ fn a_message_whose_turn_was_found_is_let_go() {
 }
 
 #[test]
-fn a_cancelled_message_is_not_taken_and_its_words_are_gone() {
+fn cancelling_does_not_remove_the_recipients_copy() {
     let mut world = World::on();
     world.cursor();
     let sent = world.send(("codex", CODEX), CURSOR, "accountId, not userId");
@@ -371,12 +374,10 @@ fn a_cancelled_message_is_not_taken_and_its_words_are_gone() {
     }
     let id = sent["id"].as_str().unwrap().to_owned();
     world.act(&id, "cancel", SENT).unwrap();
-    assert_eq!(world.cursor_takes(), None);
-    assert_eq!(world.record(&id).state, "cancelled");
+    assert!(world.cursor_takes().is_some());
+    assert_eq!(world.record(&id).state, "uncertain");
     assert!(world.shown().is_empty());
     assert_eq!(world.files(), 0);
-    let left = std::fs::read_to_string(world.cursor_file(&id)).unwrap();
-    assert!(!left.contains("accountId"), "{left}");
 }
 
 /// Its sender and the person hear the same: it may have gone in.
@@ -393,7 +394,7 @@ fn a_send_that_timed_out_may_have_gone_in_and_is_never_sent_again() {
     assert_eq!(world.record(&id).state, "uncertain");
     let shown = world.shown();
     assert_eq!(shown[0]["code"], "mayHaveRun");
-    assert_eq!(shown[0]["actions"], json!(["open", "dismiss"]));
+    assert_eq!(shown[0]["actions"], json!(["open", "cancel"]));
     assert!(world.act(&id, "queue", SENT).is_err());
     assert_eq!(world.codex.0.lock().unwrap().len(), 1);
 }
@@ -411,7 +412,7 @@ fn a_click_that_timed_out_may_have_gone_in_and_is_never_made_again() {
     let id = sent["id"].as_str().unwrap().to_owned();
     world.act(&id, "queue", SENT).unwrap();
     assert_eq!(world.stage(&id), Some(Stage::Unsure));
-    assert_eq!(world.shown()[0]["actions"], json!(["open", "dismiss"]));
+    assert_eq!(world.shown()[0]["actions"], json!(["open", "cancel"]));
     assert!(world.act(&id, "queue", SENT).is_err());
     assert_eq!(world.codex.0.lock().unwrap().len(), 1);
 }
@@ -428,22 +429,12 @@ fn a_cancel_that_comes_too_late_says_so() {
     assert!(world.cursor_takes().is_some());
     world.act(&id, "cancel", SENT).unwrap();
     let shown = world.shown();
-    assert_eq!(shown[0]["stage"], "tooLate", "or it would look cancelled");
-    assert_eq!(shown[0]["code"], "taken");
-    assert_eq!(shown[0]["actions"], json!(["open", "dismiss"]));
+    assert!(shown.is_empty());
     assert_ne!(world.record(&id).state, "cancelled");
-    world.act(&id, "dismiss", SENT).unwrap();
-    assert_eq!(world.files(), 0);
-    // It went in, as its sender was told: there is no more to tell it.
-    world.maintain(SENT + 60 * SECOND);
-    assert!(world.notices(CODEX).is_empty());
 }
 
-/// Claude Code's session closes with a message still waiting in it. It is
-/// shown once that has lasted, flies to the bubble from there, and is
-/// withdrawn only once the withdrawal has stood.
 #[test]
-fn a_message_whose_session_closed_is_shown_later_and_withdrawn_in_two_steps() {
+fn cancelling_a_stuck_message_leaves_the_channel_alone() {
     let mut world = World::on();
     let sent = world.send(("codex", CODEX), CLAUDE, "Run the tests");
     let id = sent["id"].as_str().unwrap().to_owned();
@@ -468,17 +459,13 @@ fn a_message_whose_session_closed_is_shown_later_and_withdrawn_in_two_steps() {
     assert_eq!(world.shown().len(), 1);
 
     world.act(&id, "cancel", SENT + 50 * SECOND).unwrap();
-    assert_eq!(world.stage(&id), Some(Stage::Withdrawing));
-    assert_eq!(world.shown()[0]["actions"], json!([]));
-    world.maintain(SENT + 55 * SECOND);
-    assert_eq!(world.stage(&id), Some(Stage::Withdrawing), "not yet");
-    // The withdrawal stood for its five seconds.
-    let cancel = world.channel.join(format!("prompts/{CLAUDE}/{id}.cancel"));
-    let before = SystemTime::now() - Duration::from_secs(6);
-    let file = std::fs::File::options().write(true).open(cancel).unwrap();
-    file.set_modified(before).unwrap();
+    assert!(world.shown().is_empty());
     world.maintain(SENT + 60 * SECOND);
-    assert_eq!(world.record(&id).state, "cancelled");
+    assert!(!world
+        .channel
+        .join(format!("prompts/{CLAUDE}/{id}.cancel"))
+        .exists());
+    assert!(world.claude_words(CLAUDE, &id).contains("Run the tests"));
     assert_eq!(world.files(), 0);
 }
 
@@ -501,36 +488,15 @@ fn a_message_shown_as_stuck_keeps_its_code() {
     assert_eq!(record.code.as_deref(), Some(reason::HOOK_FAILED));
 }
 
-/// A plugin takes the message as the person cancels it. The cancel ends
-/// when that does, seconds later, and never as if it had worked.
 #[test]
-fn a_cancel_that_crosses_the_plugins_take_says_how_it_ended() {
-    for (wrote, stage, state) in [
-        (
-            json!({"takenAt":1,"startedAt":2}),
-            Some(Stage::TooLate),
-            "started",
-        ),
-        (json!({"takenAt":1,"cancelledAt":2}), None, "cancelled"),
-        (json!({"takenAt":1,"refused":"busy"}), None, "cancelled"),
-    ] {
-        let mut world = World::on();
-        let sent = world.send(("codex", CODEX), CLAUDE, "Run the tests");
-        let id = sent["id"].as_str().unwrap().to_owned();
-        std::fs::remove_file(world.channel.join(format!("sessions/{CLAUDE}.json"))).unwrap();
-        world.maintain(SENT + 5 * SECOND);
-        world.maintain(SENT + 40 * SECOND);
-        world.act(&id, "cancel", SENT + 41 * SECOND).unwrap();
-        // Taken just before the withdrawal was there to be seen.
-        let file = world.channel.join(format!("prompts/{CLAUDE}/{id}.json"));
-        std::fs::write(&file, r#"{"takenAt":1}"#).unwrap();
-        world.maintain(SENT + 45 * SECOND);
-        assert_eq!(world.stage(&id), Some(Stage::Withdrawing), "{wrote}");
-        std::fs::write(&file, wrote.to_string()).unwrap();
-        world.maintain(SENT + 50 * SECOND);
-        assert_eq!(world.stage(&id), stage, "{wrote}");
-        assert_eq!(world.record(&id).state, state, "{wrote}");
-    }
+fn cancelling_a_stuck_message_does_not_requeue_it_on_restart() {
+    let mut world = World::at_the_limit();
+    let id = world.past_the_limit("Stay stopped");
+    world.act(&id, "cancel", SENT).unwrap();
+    world.restarts();
+    world.maintain(SENT + 60 * SECOND);
+    assert!(world.shown().is_empty());
+    assert_eq!(world.record(&id).state, "cancelled");
 }
 
 /// The app opens again and no call has named the sessions yet.
@@ -628,7 +594,7 @@ fn only_harness_is_offered_a_steer_and_it_goes_in_labelled_once() {
     world.snapshot["settings"]["deepseekMessages"] = json!(true);
     assert_eq!(
         world.shown()[0]["actions"],
-        json!(["steer", "queue", "open", "cancel"])
+        json!(["steer", "queue", "newSession", "open", "cancel"])
     );
     let plugin = plugin_answers(&world, json!({"startedAt":2,"steeredInto":"7"}));
     world.act(&id, "steer", SENT).unwrap();
@@ -862,7 +828,7 @@ fn an_antigravity_refusal_an_older_agent_hud_kept_is_never_sent_again() {
     world.maintain(SENT + 5 * SECOND);
     assert_eq!(
         world.first_actions().last().map(String::as_str),
-        Some("dismiss")
+        Some("cancel")
     );
     let message = world.messaging.journal.find(&id).unwrap();
     assert_eq!(message.state, "uncertain");
@@ -938,6 +904,28 @@ fn a_message_to_a_session_that_comes_back_goes_in_by_itself() {
 }
 
 #[test]
+fn rejoin_uses_the_index_when_a_target_leaves_recent_before_check_in() {
+    let mut world = World::on();
+    let sent = world.send(("claude", CLAUDE), QUIET, "Resume once");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    let sessions = world.snapshot["sessions"].as_array_mut().unwrap();
+    let at = sessions.iter().position(|row| row["id"] == QUIET).unwrap();
+    let row = sessions.remove(at);
+    world
+        .transcripts
+        .sessions
+        .lock()
+        .unwrap()
+        .insert(QUIET.into(), row);
+    world.check_in(QUIET);
+    world.maintain(SENT + SECOND);
+    world.maintain(SENT + 2 * SECOND);
+    assert!(world.claude_words(QUIET, &id).contains("Resume once"));
+    let folder = world.channel.join(format!("prompts/{QUIET}"));
+    assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1);
+}
+
+#[test]
 fn a_message_a_day_old_waits_for_the_person_when_its_session_comes_back() {
     let mut world = World::on();
     let sent = world.send(("claude", CLAUDE), QUIET, "Take the next task");
@@ -951,7 +939,7 @@ fn a_message_a_day_old_waits_for_the_person_when_its_session_comes_back() {
         .exists());
     assert_eq!(
         world.shown()[0]["actions"],
-        json!(["queue", "open", "cancel"])
+        json!(["queue", "newSession", "open", "cancel"])
     );
 }
 
@@ -1009,4 +997,111 @@ fn a_message_to_a_session_nothing_runs_offers_a_takeover_until_a_terminal_has_it
         .as_array()
         .unwrap()
         .contains(&json!("takeOver")));
+}
+
+#[test]
+fn parked_steer_can_be_queued_after_the_session_leaves_recent() {
+    let mut world = World::on_with_antigravity();
+    let id = refused_by_antigravity(&mut world);
+    let sessions = world.snapshot["sessions"].as_array_mut().unwrap();
+    let at = sessions
+        .iter()
+        .position(|row| row["id"] == ANTIGRAVITY)
+        .unwrap();
+    let row = sessions.remove(at);
+    world
+        .transcripts
+        .sessions
+        .lock()
+        .unwrap()
+        .insert(ANTIGRAVITY.into(), row);
+    let shown = world.shown();
+    assert!(shown[0]["takeover"].is_null());
+    assert!(world.first_actions().contains(&"queue".to_owned()));
+    world.act(&id, "queue", SENT + SECOND).unwrap();
+    assert_eq!(world.messaging.held.get(&id).unwrap().tries, 2);
+}
+
+#[test]
+fn new_session_redirect_keeps_one_message_and_starts_only_once() {
+    let mut world = World::at_the_limit();
+    let id = world.past_the_limit("Original request");
+    world.act(&id, "newSession", SENT + SECOND).unwrap();
+    assert!(world.shown().is_empty());
+    assert_eq!(world.record(&id).to.session_id, STARTED);
+    assert_eq!(world.record(&id).count, 1);
+    assert!(world.click(&id, "newSession", SENT + 2 * SECOND).is_err());
+    let calls = world.fixture.fake.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert!(calls[0].iter().any(|a| a.contains("Original request")));
+}
+
+#[test]
+fn interrupted_start_never_replays_and_cancel_does_not_claim_non_delivery() {
+    let mut world = World::at_the_limit();
+    let id = world.past_the_limit("Original request");
+    let HeldStep::Deliver(_) = world.click(&id, "newSession", SENT).unwrap() else {
+        panic!()
+    };
+    assert!(world.click(&id, "queue", SENT).is_err());
+    world.restarts();
+    assert_eq!(world.shown()[0]["actions"], json!(["open", "cancel"]));
+    world.act(&id, "cancel", SENT + SECOND).unwrap();
+    assert_eq!(world.record(&id).state, "uncertain");
+}
+
+#[test]
+fn explicit_wait_for_an_old_session_survives_restart_and_sends_once() {
+    let mut world = World::on();
+    let sent = world.send(("claude", CLAUDE), QUIET, "Waiting for the original");
+    let id = sent["id"].as_str().unwrap().to_owned();
+    let now = SENT + 26 * 3600 * SECOND;
+    world.act(&id, "queue", now).unwrap();
+    assert_eq!(world.shown()[0]["code"], "waiting");
+    world.restarts();
+    assert!(world.messaging.rejoining(now));
+    world.check_in(QUIET);
+    assert!(world.click(&id, "queue", now).is_err());
+    world.maintain(now + SECOND);
+    world.maintain(now + 2 * SECOND);
+    assert!(world
+        .claude_words(QUIET, &id)
+        .contains("Waiting for the original"));
+    assert_eq!(
+        std::fs::read_dir(world.channel.join(format!("prompts/{QUIET}")))
+            .unwrap()
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn cancelling_an_explicit_wait_stops_rejoin() {
+    let mut world = World::on();
+    let sent = world.send(("claude", CLAUDE), QUIET, "Do not deliver");
+    let id = sent["id"].as_str().unwrap();
+    world.act(id, "queue", SENT).unwrap();
+    world.act(id, "cancel", SENT + SECOND).unwrap();
+    world.check_in(QUIET);
+    world.maintain(SENT + 2 * SECOND);
+    assert_eq!(world.record(id).state, "cancelled");
+    assert!(!world.messaging.rejoining(SENT + 2 * SECOND));
+}
+
+#[test]
+fn redirect_from_an_unoffered_sender_folder_uses_the_clients_task_directory() {
+    let mut world = World::at_the_limit();
+    let id = world.past_the_limit("Original request");
+    let other = world.fixture.home().join("sender-only");
+    std::fs::create_dir_all(&other).unwrap();
+    let sender = world.snapshot["sessions"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|s| s["id"] == CODEX)
+        .unwrap();
+    sender["cwd"] = json!(other);
+    world.act(&id, "newSession", SENT + SECOND).unwrap();
+    assert_eq!(world.record(&id).to.session_id, STARTED);
+    assert_eq!(world.fixture.fake.calls.lock().unwrap().len(), 1);
 }

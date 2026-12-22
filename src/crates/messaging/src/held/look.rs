@@ -31,10 +31,7 @@ impl Messaging {
             }
             changed |= match row.stage {
                 Stage::Queued | Stage::Taken => self.look_in_channel(row, host, &loaded, now),
-                Stage::Withdrawing => {
-                    let _ = self.withdraw(row, host, now);
-                    true
-                }
+                Stage::Starting => false,
                 // A send the app stopped in the middle of.
                 Stage::Sending => self.settle_try(row, host, now),
                 Stage::Parked | Stage::Unsure | Stage::TooLate => false,
