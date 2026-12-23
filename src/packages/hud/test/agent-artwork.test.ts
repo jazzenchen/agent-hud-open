@@ -5,6 +5,7 @@ import {
   agentArtworkKey,
   agentVendorName,
 } from "../src/agent-artwork.ts";
+import { botSpecs } from "../src/bots/bot-spec.ts";
 
 test("an agent without its own artwork keeps its vendor's name", () => {
   assert.equal(agentVendorName("droid"), "Factory Droid");
@@ -15,6 +16,22 @@ test("an agent without its own artwork keeps its vendor's name", () => {
   assert.equal(agentVendorName("codebuddy-cn"), "CodeBuddy CN");
   assert.equal(agentVendorName("minimax-code"), "MiniMax Code");
   assert.equal(agentVendorName("someone-new"), "someone-new");
+});
+
+test("the Ark display name resolves to its color mark and native bot spec on both themes", () => {
+  const name = agentVendorName("ark");
+  assert.equal(name, "Volcengine Ark");
+  assert.equal(agentArtworkKey(name), "ark");
+  for (const light of [false, true]) {
+    const artwork = agentArtwork(name, light);
+    assert.equal(artwork?.file, "ark");
+    assert.equal(artwork?.tint, null);
+    assert.equal(artwork?.template, false);
+    const bot = botSpecs(light).ark;
+    assert.ok(bot);
+    assert.equal(bot.shape.kind, "outline");
+    assert.equal(bot.paint, undefined);
+  }
 });
 
 test("separate domestic providers keep distinct keys while sharing brand artwork", () => {
