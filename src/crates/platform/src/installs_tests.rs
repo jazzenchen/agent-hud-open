@@ -369,6 +369,19 @@ fn the_record_has_a_line_for_each_end_of_each_client() {
     assert!(json["looked"].is_array() && json.get("problemKind").is_some());
 }
 
+#[test]
+fn workbuddys_desktop_launcher_is_not_a_cli_to_probe() {
+    let (temp, home, env) = fixture();
+    program(&on_path(&temp), "workbuddy");
+    let record = record(&home, &env, false);
+    let surfaces: Vec<_> = record
+        .iter()
+        .filter(|install| install.client == "workbuddy")
+        .map(|install| install.surface)
+        .collect();
+    assert_eq!(surfaces, [Surface::Desktop]);
+}
+
 /// A probe, not a check: this computer's own record and its shell's `PATH`,
 /// printed. It starts the person's shell once and runs no client.
 /// `cargo test -p agent-hud-platform --lib this_computers_record -- --ignored --nocapture`
