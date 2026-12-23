@@ -15,8 +15,9 @@ use std::{
 
 /// Claude Code's endpoint for the origin event: `host` (None for Anthropic's
 /// default), `platform` (bedrock, vertex or foundry when one is switched on)
-/// and, for a local host probed at `starting`, `server` and `contextWindow`.
-pub(super) fn claude(env: &HashMap<String, String>, starting: bool) -> Value {
+/// and, for a local host probed at `starting`, `server` and `contextWindow`
+/// (the window of `model`, or of `ANTHROPIC_MODEL`, when the server says).
+pub(super) fn claude(env: &HashMap<String, String>, model: Option<&str>, starting: bool) -> Value {
     let on = |name: &str| {
         env.get(name)
             .is_some_and(|value| matches!(value.trim(), "1" | "true" | "TRUE" | "True"))
@@ -34,7 +35,11 @@ pub(super) fn claude(env: &HashMap<String, String>, starting: bool) -> Value {
     let mut endpoint = json!({"host": host, "platform": platform});
     if let (true, Some(host), Some(base)) = (starting, host.as_deref(), base) {
         if host_kind(host) == HostKind::Local && base.trim_start().starts_with("http://") {
-            if let Some((server, window)) = probe(host, Duration::from_millis(1_500)) {
+            let model = model
+                .or_else(|| env.get("ANTHROPIC_MODEL").map(String::as_str))
+                .map(str::trim)
+                .filter(|model| !model.is_empty());
+            if let Some((server, window)) = probe(host, model, Duration::from_millis(1_500)) {
                 endpoint["server"] = json!(server);
                 endpoint["contextWindow"] = json!(window);
             }
@@ -45,9 +50,13 @@ pub(super) fn claude(env: &HashMap<String, String>, starting: bool) -> Value {
 
 /// What model server answers at `host` (a local host and port), and the
 /// context window it runs with when it says: Ollama, LM Studio, llama.cpp,
-/// vLLM or Rapid-MLX. None for anything else (a gateway, nothing listening)
+/// vLLM or Rapid-MLX (for the session's `model` when known). None for anything else (a gateway, nothing listening)
 /// or when `budget` runs out.
-pub(super) fn probe(host: &str, budget: Duration) -> Option<(&'static str, Option<u64>)> {
+pub(super) fn probe(
+    host: &str,
+    model: Option<&str>,
+    budget: Duration,
+) -> Option<(&'static str, Option<u64>)> {
     let until = Instant::now() + budget;
     let get = |path: &str| get_json(host, path, until);
     if get("/api/version").is_some_and(|v| v["version"].is_string()) {
@@ -79,9 +88,8 @@ pub(super) fn probe(host: &str, budget: Duration) -> Option<(&'static str, Optio
     if versioned && models["data"][0]["owned_by"] == "vllm" {
         return Some(("vllm", models["data"][0]["max_model_len"].as_u64()));
     }
-    // Rapid-MLX lists its models as its own. `max_model_len` is the window it
-    // serves (`context_window` is the model's own maximum); a reranker or an
-    // unloaded model has none, so the window is the first one listed.
+    // Rapid-MLX lists its models as its own, each with the window it serves
+    // (`max_model_len`; `context_window` is the model's own maximum).
     let rapid_mlx: Vec<&Value> = models["data"]
         .as_array()
         .into_iter()
@@ -91,12 +99,33 @@ pub(super) fn probe(host: &str, budget: Duration) -> Option<(&'static str, Optio
     if rapid_mlx.is_empty() {
         return None;
     }
-    let window = rapid_mlx.iter().find_map(|model| {
-        model["max_model_len"]
+    Some(("rapid-mlx", rapid_mlx_window(&rapid_mlx, model)))
+}
+
+/// The window Rapid-MLX serves the session's `model` with, whatever order
+/// it lists its models in. A model it does not list, or none named, takes the
+/// window every chat model shares; when they differ the window stays unknown.
+fn rapid_mlx_window(models: &[&Value], model: Option<&str>) -> Option<u64> {
+    let window = |entry: &Value| {
+        entry["max_model_len"]
             .as_u64()
-            .or_else(|| model["context_window"].as_u64())
-    });
-    Some(("rapid-mlx", window))
+            .or_else(|| entry["context_window"].as_u64())
+    };
+    if let Some(entry) = model.and_then(|id| models.iter().find(|entry| entry["id"] == id)) {
+        return window(entry);
+    }
+    // A reranker or an embedding model serves no chat; an unloaded one has no window.
+    let mut windows = models
+        .iter()
+        .filter(|entry| {
+            !entry["capabilities"].as_array().is_some_and(|caps| {
+                caps.iter()
+                    .any(|cap| cap == "rerank" || cap == "embedding" || cap == "embeddings")
+            })
+        })
+        .filter_map(|entry| window(entry));
+    let first = windows.next()?;
+    windows.all(|other| other == first).then_some(first)
 }
 
 /// A local GET of `path` answered with 200 and a JSON body, read before `until`.
@@ -190,7 +219,7 @@ mod tests {
             ),
         ]);
         assert_eq!(
-            probe(&ollama, Duration::from_secs(3)),
+            probe(&ollama, None, Duration::from_secs(3)),
             Some(("ollama", Some(32_768)))
         );
         let lmstudio = serve(vec![(
@@ -198,7 +227,7 @@ mod tests {
             r#"{"object":"list","data":[{"id":"a","state":"not-loaded","max_context_length":4096},{"id":"b","state":"loaded","loaded_context_length":16384,"max_context_length":131072}]}"#,
         )]);
         assert_eq!(
-            probe(&lmstudio, Duration::from_secs(3)),
+            probe(&lmstudio, None, Duration::from_secs(3)),
             Some(("lmstudio", Some(16_384)))
         );
         let llamacpp = serve(vec![(
@@ -206,7 +235,7 @@ mod tests {
             r#"{"default_generation_settings":{"n_ctx":8192}}"#,
         )]);
         assert_eq!(
-            probe(&llamacpp, Duration::from_secs(3)),
+            probe(&llamacpp, None, Duration::from_secs(3)),
             Some(("llamacpp", Some(8_192)))
         );
         let vllm = serve(vec![
@@ -217,7 +246,7 @@ mod tests {
             ),
         ]);
         assert_eq!(
-            probe(&vllm, Duration::from_secs(3)),
+            probe(&vllm, None, Duration::from_secs(3)),
             Some(("vllm", Some(65_536)))
         );
         let rapid_mlx = serve(vec![(
@@ -225,33 +254,77 @@ mod tests {
             r#"{"object":"list","data":[{"id":"q","owned_by":"rapid-mlx","capabilities":["text","tools"],"context_window":262144,"max_model_len":65536},{"id":"r","owned_by":"rapid-mlx","capabilities":["rerank"],"context_window":null,"max_model_len":null}]}"#,
         )]);
         assert_eq!(
-            probe(&rapid_mlx, Duration::from_secs(3)),
+            probe(&rapid_mlx, None, Duration::from_secs(3)),
             Some(("rapid-mlx", Some(65_536)))
         );
     }
 
     #[test]
+    fn rapid_mlx_serves_the_session_model_window_whatever_the_listing_order() {
+        let a =
+            r#"{"id":"a","owned_by":"rapid-mlx","capabilities":["text"],"context_window":32768}"#;
+        let b = r#"{"id":"b","owned_by":"rapid-mlx","capabilities":["text","tools"],"context_window":262144,"max_model_len":131072}"#;
+        let reranker = r#"{"id":"r","owned_by":"rapid-mlx","capabilities":["rerank"],"context_window":null,"max_model_len":null}"#;
+        for listing in [format!("{a},{b},{reranker}"), format!("{reranker},{b},{a}")] {
+            let body: &'static str =
+                Box::leak(format!(r#"{{"object":"list","data":[{listing}]}}"#).into_boxed_str());
+            let host = serve(vec![("/v1/models", body)]);
+            let probe = |model| probe(&host, model, Duration::from_secs(3));
+            assert_eq!(probe(Some("b")), Some(("rapid-mlx", Some(131_072))));
+            assert_eq!(probe(Some("a")), Some(("rapid-mlx", Some(32_768))));
+            // No model named, or one not listed: the chat models disagree, so
+            // the server is named and its window left unknown.
+            assert_eq!(probe(None), Some(("rapid-mlx", None)));
+            assert_eq!(probe(Some("c")), Some(("rapid-mlx", None)));
+        }
+        // An alias listed beside its model shares its window; the reranker has none.
+        let aliased = serve(vec![(
+            "/v1/models",
+            r#"{"data":[{"id":"r","owned_by":"rapid-mlx","capabilities":["rerank"]},{"id":"org/q","owned_by":"rapid-mlx","capabilities":["text"],"context_window":262144,"max_model_len":262144},{"id":"q","owned_by":"rapid-mlx","capabilities":["text"],"context_window":262144,"max_model_len":262144}]}"#,
+        )]);
+        assert_eq!(
+            probe(&aliased, None, Duration::from_secs(3)),
+            Some(("rapid-mlx", Some(262_144)))
+        );
+        // The session's model comes from ANTHROPIC_MODEL when the hook names none.
+        let env = HashMap::from([
+            ("ANTHROPIC_BASE_URL".to_owned(), format!("http://{aliased}")),
+            ("ANTHROPIC_MODEL".to_owned(), "q".to_owned()),
+        ]);
+        let endpoint = claude(&env, None, true);
+        assert_eq!(endpoint["server"], "rapid-mlx");
+        assert_eq!(endpoint["contextWindow"], 262_144);
+    }
+
+    #[test]
     fn a_gateway_or_nothing_listening_is_no_model_server() {
         let gateway = serve(vec![("/health", r#"{"status":"ok"}"#)]);
-        assert_eq!(probe(&gateway, Duration::from_secs(3)), None);
+        assert_eq!(probe(&gateway, None, Duration::from_secs(3)), None);
         let listing = serve(vec![(
             "/v1/models",
             r#"{"object":"list","data":[{"id":"m","owned_by":"openai"}]}"#,
         )]);
-        assert_eq!(probe(&listing, Duration::from_secs(3)), None);
+        assert_eq!(probe(&listing, None, Duration::from_secs(3)), None);
+        // A compatible server that does not list its models as Rapid-MLX's is
+        // not named Rapid-MLX, windows or not.
+        let compatible = serve(vec![(
+            "/v1/models",
+            r#"{"data":[{"id":"m","owned_by":"organization-owner","context_window":131072,"max_model_len":131072}]}"#,
+        )]);
+        assert_eq!(probe(&compatible, Some("m"), Duration::from_secs(3)), None);
         // vLLM is named only when its /version answers too.
         let unversioned = serve(vec![(
             "/v1/models",
             r#"{"data":[{"id":"m","owned_by":"vllm","max_model_len":65536}]}"#,
         )]);
-        assert_eq!(probe(&unversioned, Duration::from_secs(3)), None);
+        assert_eq!(probe(&unversioned, None, Duration::from_secs(3)), None);
         // A port nobody listens on: bind one, then let it go.
         let free = TcpListener::bind("127.0.0.1:0")
             .unwrap()
             .local_addr()
             .unwrap()
             .to_string();
-        assert_eq!(probe(&free, Duration::from_secs(3)), None);
+        assert_eq!(probe(&free, None, Duration::from_secs(3)), None);
     }
 
     #[test]
@@ -264,24 +337,24 @@ mod tests {
                 .collect::<HashMap<_, _>>()
         };
         let local = env(&[("ANTHROPIC_BASE_URL", format!("http://{server}/anthropic"))]);
-        let started = claude(&local, true);
+        let started = claude(&local, None, true);
         assert_eq!(started["host"], server.as_str());
         assert_eq!(started["server"], "ollama");
         assert!(
-            claude(&local, false)["server"].is_null(),
+            claude(&local, None, false)["server"].is_null(),
             "a prompt does not probe"
         );
         let relay = env(&[(
             "ANTHROPIC_BASE_URL",
             "https://relay.example.com/v1?token=secret".into(),
         )]);
-        let relayed = claude(&relay, true);
+        let relayed = claude(&relay, None, true);
         assert_eq!(relayed["host"], "relay.example.com");
         assert!(!relayed.to_string().contains("secret"));
         let bedrock = env(&[("CLAUDE_CODE_USE_BEDROCK", "1".into())]);
-        assert_eq!(claude(&bedrock, true)["platform"], "bedrock");
+        assert_eq!(claude(&bedrock, None, true)["platform"], "bedrock");
         assert_eq!(
-            claude(&HashMap::new(), true),
+            claude(&HashMap::new(), None, true),
             json!({"host": null, "platform": null})
         );
     }
