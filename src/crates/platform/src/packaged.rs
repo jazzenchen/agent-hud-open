@@ -23,7 +23,13 @@ fn packaged_beside(executable: &Path, name: &str) -> Option<PathBuf> {
         directory.join(&file),
     ];
     if let Some(app) = executable.file_name() {
-        places.push(directory.join("../lib").join(app).join(&file));
+        let lib = directory.join("../lib");
+        places.push(lib.join(app).join(&file));
+        // The AppImage renames the executable to agent-hud but keeps the
+        // product name for the directory containing the helpers.
+        if app == "agent-hud" {
+            places.push(lib.join("Agent HUD").join(&file));
+        }
     }
     places.into_iter().find(|path| path.is_file())
 }
@@ -32,14 +38,15 @@ fn packaged_beside(executable: &Path, name: &str) -> Option<PathBuf> {
 mod tests {
     use super::packaged_beside;
 
-    /// A Linux package keeps the executable in `bin` and its helpers in
-    /// `lib/<the executable's name>`; the other layouts keep them nearer.
+    /// The deb and AppImage keep the same helper directory but name the
+    /// executable differently. The other layouts keep the helpers nearer.
     #[test]
     fn a_packaged_helper_is_found_where_each_system_puts_it() {
         let root = tempfile::tempdir().unwrap();
         let helper = format!("agent-hud-mcp{}", std::env::consts::EXE_SUFFIX);
         for (executable, place) in [
             ("usr/bin/Agent HUD", "usr/lib/Agent HUD"),
+            ("appimage/usr/bin/agent-hud", "appimage/usr/lib/Agent HUD"),
             ("mac/Contents/MacOS/Agent HUD", "mac/Contents/Resources"),
             ("win/Agent HUD.exe", "win/resources"),
             ("build/agent-hud", "build"),
