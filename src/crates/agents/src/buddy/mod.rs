@@ -81,7 +81,7 @@ static WORKBUDDY_DISCOVERY: Discovery = Discovery {
         Location::home(&[], &[".workbuddy-ai"], "projects"),
         Location::home(&[], &[".workbuddy-ai"], "workbuddy.db"),
     ],
-    commands: &["workbuddy"],
+    // The Linux desktop launcher opens WorkBuddy even for `workbuddy --version`.
     apps: &["WorkBuddy"],
     ..Discovery::NONE
 };
