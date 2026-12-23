@@ -339,14 +339,32 @@ fn profile_http_400_does_not_hide_a_credit_balance() {
 
     let reading = read(&host).unwrap();
     assert_eq!(reading.billing[0]["amount"], 40.0);
+    assert!(reading.quotas.is_empty());
     assert_eq!(reading.account.unwrap()["label"], "MiniMax Code");
+    assert_eq!(
+        host.sent.borrow().last().unwrap().1,
+        Some(json!({"workspace_id": "personal"}))
+    );
 
-    let host = host.answer_for(membership, bearer, Err(HttpFailure::Status(400)));
+    let host = host.answer_for(profile, bearer, Err(HttpFailure::Status(403)));
+    assert_eq!(read(&host).err().unwrap().kind(), "signedOut");
+
+    let host = host.answer_for(profile, bearer, Err(HttpFailure::Status(401)));
+    assert_eq!(read(&host).err().unwrap().kind(), "signedOut");
+
+    // An application-level error in a successful profile response is not HTTP 400.
+    let host = host.answer_for(
+        profile,
+        bearer,
+        Ok(json!({"base_resp": {"status_code": 400}})),
+    );
+    assert_eq!(read(&host).err().unwrap().reason(), format_err().reason());
+
+    let host = host
+        .answer_for(profile, bearer, Err(HttpFailure::Status(400)))
+        .answer_for(membership, bearer, Err(HttpFailure::Status(400)));
     assert_eq!(
         read(&host).err().unwrap().reason(),
         HttpFailure::Status(400).message()
     );
-
-    let host = host.answer_for(profile, bearer, Err(HttpFailure::Status(401)));
-    assert_eq!(read(&host).err().unwrap().kind(), "signedOut");
 }
