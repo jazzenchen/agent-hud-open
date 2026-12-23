@@ -9,12 +9,11 @@ import type { Translate } from "@agent-hud/ui/format";
 import { AgentLogo } from "../AgentLogo";
 import { quotaItems } from "../agents/quota-rows";
 import { dropAmong, Grip, moveAmong } from "../agents/Reorder";
+import { grabReorder } from "../agents/pointer-reorder";
 import { usePerform } from "../agents/use-perform";
 import { LinkButton } from "../SettingsControls";
 import { useOpenSettingsPage } from "../SettingsNavigation";
 import { Notice, Row, Section } from "../SettingsPrimitives";
-
-const dragType = "text/agent-hud-block";
 
 export function QuotaBlocks({
   t,
@@ -74,20 +73,18 @@ export function QuotaBlocks({
         <div key={item.id} className="display-block">
           <div
             className={`settings-card${target === block ? " is-target" : ""}`}
-            draggable={blocks.length > 1 && !pending}
-            onDragStart={(event) => event.dataTransfer.setData(dragType, block)}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setTarget(block);
-            }}
-            onDragLeave={() => setTarget(null)}
-            onDragEnd={() => setTarget(null)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setTarget(null);
-              const from = event.dataTransfer.getData(dragType);
-              if (from) reorder(dropAmong(blocks, blocks, from, block));
-            }}
+            data-reorder-item={blocks.length > 1 ? block : undefined}
+            style={blocks.length > 1 ? { userSelect: "none" } : undefined}
+            onPointerDown={(event) =>
+              grabReorder(event, {
+                items: blocks,
+                source: block,
+                disabled: pending,
+                container: event.currentTarget.closest(".settings-section"),
+                onTarget: setTarget,
+                onDrop: (to) => reorder(dropAmong(blocks, blocks, block, to)),
+              })
+            }
           >
             <Row
               icon={

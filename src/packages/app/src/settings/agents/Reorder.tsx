@@ -101,6 +101,7 @@ export function Grip({
     <button
       type="button"
       className="agents-grip-button"
+      style={{ touchAction: "none" }}
       aria-label={t("Move {{name}}: drag it, or press the up or down arrow", {
         name,
       })}
