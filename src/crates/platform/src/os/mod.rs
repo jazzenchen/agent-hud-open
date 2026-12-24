@@ -34,6 +34,19 @@ pub use target::registered_applications;
 pub(crate) use target::*;
 #[cfg(not(target_os = "macos"))]
 pub(crate) mod gemini {
+    pub fn gemini_accessibility(_: bool) -> bool {
+        false
+    }
+
+    #[derive(Default)]
+    pub struct GeminiTasks;
+
+    impl GeminiTasks {
+        pub fn look(&mut self, _: bool) -> Option<bool> {
+            None
+        }
+    }
+
     pub(crate) fn usage(_: bool) -> Result<serde_json::Value, String> {
         Err("Gemini Desktop usage is available only on macOS".into())
     }

@@ -22,7 +22,6 @@ struct Schedule {
 }
 
 impl Schedule {
-    #[cfg(any(windows, test))]
     fn request(&mut self, now: Instant, browser_lost: bool) -> bool {
         // Graphics resets can be ignored during cooldown. A closed WebView2
         // cannot be reloaded, so always retire it on the next planner pass.
@@ -52,7 +51,8 @@ static SCHEDULE: Mutex<Schedule> = Mutex::new(Schedule {
     pending: false,
 });
 
-#[cfg(windows)]
+// Only Windows reports a graphics reset or browser loss.
+#[allow(dead_code)]
 pub(crate) fn ask(browser_lost: bool) -> bool {
     SCHEDULE
         .lock()

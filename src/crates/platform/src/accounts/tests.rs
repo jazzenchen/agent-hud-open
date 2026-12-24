@@ -1545,8 +1545,8 @@ fn manual_gemini_waits_for_refresh_even_without_a_restart_copy() {
 fn gemini_before_manual_refresh_is_not_perpetually_loading() {
     let dir = tempfile::tempdir().unwrap();
     let service = AccountService::with_readers(
-        dir.path().into(),
-        dir.path().into(),
+        dir.path().join("home"),
+        dir.path().join("data"),
         HashSet::new(),
         CollectionGate::default(),
         &[],
@@ -1574,8 +1574,8 @@ fn gemini_before_manual_refresh_is_not_perpetually_loading() {
 fn gemini_window_access_gates_scheduled_and_global_refresh() {
     let dir = tempfile::tempdir().unwrap();
     let service = AccountService::with_readers(
-        dir.path().into(),
-        dir.path().into(),
+        dir.path().join("home"),
+        dir.path().join("data"),
         HashSet::new(),
         CollectionGate::default(),
         &[],

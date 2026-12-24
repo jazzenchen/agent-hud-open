@@ -32,6 +32,7 @@ pub use agent_hud_platform::client_executable;
 pub use agent_hud_platform::client_program;
 pub use agent_hud_platform::deepseek_plugin;
 pub use agent_hud_platform::delivery;
+pub use agent_hud_platform::gemini_accessibility;
 pub use agent_hud_platform::hooks;
 pub use agent_hud_platform::hud_tools;
 pub use agent_hud_platform::installs;
@@ -40,11 +41,11 @@ pub use agent_hud_platform::instance;
 pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
 pub use agent_hud_platform::packaged;
+#[cfg(target_os = "macos")]
+pub use agent_hud_platform::registered_applications;
 #[cfg(target_os = "windows")]
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
-#[cfg(target_os = "macos")]
-pub use agent_hud_platform::{gemini_accessibility, registered_applications};
 pub use open::{open_cached_session, CachedOpen};
 /// An agent's name as the windows show it, by its id.
 pub fn agent_name(id: &str) -> Option<&'static str> {
@@ -88,7 +89,6 @@ pub struct Runtime {
     accounts: Option<AccountService>,
     legacy_database: Option<PathBuf>,
     hooks: Arc<Mutex<hooks::Hooks>>,
-    #[cfg(target_os = "macos")]
     gemini_tasks: agent_hud_platform::GeminiTasks,
     log_reminders: log_reminders::LogReminders,
     gate: CollectionGate,
@@ -171,7 +171,6 @@ impl Runtime {
             accounts,
             legacy_database,
             hooks,
-            #[cfg(target_os = "macos")]
             gemini_tasks: Default::default(),
             log_reminders: log_reminders::LogReminders::default(),
             gate,
@@ -199,7 +198,6 @@ impl Runtime {
             accounts: None,
             legacy_database: None,
             hooks,
-            #[cfg(target_os = "macos")]
             gemini_tasks: Default::default(),
             log_reminders: log_reminders::LogReminders::default(),
             gate: CollectionGate::default(),
@@ -307,7 +305,6 @@ impl Runtime {
     }
     /// Called on the same clock even when other clients keep the collector busy.
     pub fn look_task_permissions(&mut self) -> bool {
-        #[cfg(target_os = "macos")]
         if self.discover_host && !self.is_demo() {
             if let Some(waiting) = self.gemini_tasks.look(self.core.gemini_window_enabled()) {
                 return self.core.gemini_task_permission(waiting);

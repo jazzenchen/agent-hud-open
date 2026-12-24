@@ -36,11 +36,9 @@ pub mod standard_plugins;
 pub mod windows_session;
 pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
+pub use os::gemini::{gemini_accessibility, GeminiTasks};
 #[cfg(target_os = "macos")]
-pub use os::{
-    gemini::{gemini_accessibility, GeminiTasks},
-    registered_applications,
-};
+pub use os::registered_applications;
 
 /// The processes above `pid` in the same application bundle, nearest first
 /// (none outside a bundle, or on a host without bundles).
