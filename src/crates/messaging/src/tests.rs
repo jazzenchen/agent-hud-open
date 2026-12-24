@@ -437,7 +437,7 @@ impl World {
             {"id":CODEX,"source":"codex","title":"Review","cwd":project,"state":"idle","parentId":null,"updatedAt":"2026-10-22T01:00:02Z","liveFacts":{}},
             {"id":QUIET,"source":"claude","title":"Old work","cwd":project,"state":"idle","parentId":null,"updatedAt":"2026-10-22T01:00:01Z","liveFacts":{}},
             {"id":CHILD,"source":"claude","title":"A helper","cwd":project,"state":"running","parentId":CLAUDE,"updatedAt":"2026-10-22T01:00:00Z"},
-            {"id":OTHER,"source":"gemini","title":"Elsewhere","cwd":project,"state":"idle","parentId":null,"updatedAt":"2026-10-22T01:00:00Z"}
+            {"id":OTHER,"source":"unsupported","title":"Elsewhere","cwd":project,"state":"idle","parentId":null,"updatedAt":"2026-10-22T01:00:00Z"}
         ]});
         let world = Self {
             fixture,
@@ -2375,7 +2375,7 @@ fn the_persons_words_fly_from_the_bubble_once_they_go() {
     assert_ne!(sent["state"], "refused", "{sent}");
     // Not a client the window sends to: nothing goes, nothing flies.
     let refused = world.user_send(
-        json!({"kind":"session","client":"gemini","sessionId":OTHER}),
+        json!({"kind":"session","client":"unsupported","sessionId":OTHER}),
         "Hi",
     );
     assert_eq!(refused["state"], "refused");
@@ -3999,4 +3999,68 @@ fn start_session_takes_a_permission_level_list_sessions_names() {
     assert_eq!(started["state"], "started", "{started}");
     let call = world.fixture.fake.calls.lock().unwrap()[0].clone();
     assert_eq!(call[..3], ["--permission-mode", "plan", "--bg"]);
+}
+
+#[test]
+fn a_gemini_answer_goes_to_its_sender_once_even_when_words_repeat() {
+    stored(|| {
+        let mut world = World::on();
+        world.check_in(CLAUDE);
+        let sent = world.send(("codex", CODEX), CLAUDE, "same");
+        let id = sent["id"].as_str().unwrap();
+        let chat = "gemini:c_0123456789abcdef";
+        // Stand in for the desktop's acceptance receipt, not the answer.
+        let m = world
+            .messaging
+            .journal
+            .messages_mut()
+            .find(|m| m.id == id)
+            .unwrap();
+        m.to.client = "gemini".into();
+        m.to.session_id = chat.into();
+        m.state = "started".into();
+        m.turn = Some(journal::Turn {
+            id: Some("second".into()),
+            cursor: 0,
+        });
+        let stamp = m.sent_at_ms;
+        assert!(m.asked);
+        world.snapshot["sessions"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"source":"gemini","id":chat,"state":"idle","title":"Chat"}));
+        let store = world.transcripts.store.clone().unwrap();
+        let turn = |key: &str, words: &str| StoredTurn {
+            id: key.into(),
+            prompt: Some(format!("[Agent HUD · {id}]\n\nsame")),
+            started_at_ms: Some(stamp),
+            ended_at_ms: Some(stamp + 1),
+            replies: vec![words.to_owned()],
+        };
+        store
+            .0
+            .lock()
+            .unwrap()
+            .insert(chat.into(), vec![turn("first", "WRONG")]);
+        world.maintain(stamp + 2000);
+        assert!(world.codex.0.lock().unwrap().is_empty());
+        store
+            .0
+            .lock()
+            .unwrap()
+            .get_mut(chat)
+            .unwrap()
+            .push(turn("second", "RIGHT"));
+        world.maintain(stamp + 3000);
+        world.maintain(stamp + 4000);
+        let outbox = world.call(Some(("codex", CODEX)), "list_sent_messages", json!({}));
+        let row = &outbox["messages"][0];
+        assert_eq!(row["answer"], "RIGHT");
+        assert_eq!(row["execution"]["state"], "completed");
+        assert_eq!(row["execution"]["endedAtMs"], stamp + 1);
+        let calls = world.codex.0.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].session_id, CODEX);
+        assert!(calls[0].text.contains("RIGHT") && !calls[0].text.contains("WRONG"));
+    });
 }

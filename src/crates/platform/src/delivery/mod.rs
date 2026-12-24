@@ -22,6 +22,7 @@ pub(crate) mod events;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
+mod gemini;
 mod handoffs;
 mod journal;
 mod lifecycle;

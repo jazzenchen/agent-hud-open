@@ -43,3 +43,19 @@ The relay registers itself with no client on its own. A client's page in Setting
   - Cursor and DeepSeek Harness also read some of the other folders. They count a skill with the same folder or name once.
   - The copy carries `managed-by: agent-hud` in its frontmatter. A folder of that name without it is never changed or removed.
   - At launch the app brings the skill up to date in every client that lists the server.
+
+## Gemini Desktop on macOS
+
+Use Customize → Connectors → Custom → Local MCP. Name the connector Agent HUD.
+Use the absolute path of the current Agent HUD executable in quotes followed by
+`--mcp --gemini-desktop`. Keep the app running with agent messaging enabled.
+The connector only exposes `list_sessions`, `start_session` and `send_message`.
+Gemini may restrict execution to connected folders. Full file access broadens the server's filesystem permissions.
+
+Select `@Agent HUD` in a Gemini Task. Ask for a reply and include a distinctive phrase in your message.
+The connector supplies that phrase as `task_hint` for local verification only. When Gemini caches an older schema without this field, the first 96 characters of the outgoing text must occur verbatim in the request.
+Keep the originating task visible during the tool call. The Mac checks the live
+Task against local conversation records. A verified reply is submitted as a new
+turn in that Task, with no polling. Ambiguous calls, changed tasks and drafts
+stop delivery. The binding expires after one hour or on restart.
+Check the recipient before retrying a tool error. The message may already have arrived.

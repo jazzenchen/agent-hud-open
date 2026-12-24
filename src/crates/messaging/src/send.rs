@@ -159,8 +159,27 @@ impl Messaging {
         // One whose recipient cannot take it now waits for the person, and
         // nothing is queued.
         let rows = (target, host.snapshot);
-        let (reachable, why) =
-            self.reachable((client, to), By::Agent, &self.loaded(), rows, language);
+        let origin = replied
+            .as_ref()
+            .and_then(|p| p.call.as_deref())
+            .filter(|call| self.clients.bound_reply(client, to, call));
+        // A Task reply must never become an ordinary send after expiry.
+        if client == "gemini" && replied.is_some() && origin.is_none() {
+            return Ok(refused_as(
+                reason::UNREACHABLE,
+                "Gemini Task binding unavailable. Nothing sent.",
+            )
+            .into());
+        }
+        let (reachable, why) = if origin.is_some()
+            && self
+                .closed(client, Use::Messages, By::Agent, language)
+                .is_none()
+        {
+            (json!(true), String::new())
+        } else {
+            self.reachable((client, to), By::Agent, &self.loaded(), rows, language)
+        };
         // An older session found only in the index that cannot take it now
         // is told so: nothing is held for the person (Open #232).
         if from_index && reachable == false {
@@ -239,7 +258,7 @@ impl Messaging {
             } else {
                 Operation::Enqueue
             },
-            expected_turn_id: None,
+            expected_turn_id: origin.map(str::to_owned),
             model,
             images: Vec::new(),
             permission: None,

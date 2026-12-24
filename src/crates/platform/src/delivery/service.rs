@@ -202,6 +202,9 @@ pub fn hook_session_key(provider: Provider, value: &str) -> Option<String> {
 
 pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
     match provider {
+        Provider::Gemini => value
+            .strip_prefix("gemini:")
+            .is_some_and(agent_hud_agents::gemini::valid_id),
         Provider::Antigravity => valid_uuid(antigravity_cascade_id(value)),
         Provider::DeepSeek => deepseek::valid_session(value),
         Provider::Claude | Provider::Codex => valid_uuid(value),

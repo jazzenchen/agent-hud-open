@@ -42,6 +42,8 @@ pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
 pub use agent_hud_platform::packaged;
 #[cfg(target_os = "macos")]
+pub use agent_hud_platform::{gemini_chat, gemini_task_origin, install_gemini};
+#[cfg(target_os = "macos")]
 pub use agent_hud_platform::registered_applications;
 #[cfg(target_os = "windows")]
 pub use agent_hud_platform::windows_session;

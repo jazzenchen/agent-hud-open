@@ -183,6 +183,10 @@ impl Service {
             .as_ref()
             .and_then(|product| product.conversation_sink())
         {
+            #[cfg(target_os = "macos")]
+            if !app.state::<crate::AppState>().demo {
+                agent_hud_runtime::install_gemini(Arc::downgrade(&latest_snapshot), sink.clone());
+            }
             let directory = Arc::downgrade(&backend);
             let stop = Arc::clone(&stopped);
             std::thread::Builder::new()

@@ -88,7 +88,7 @@ impl Messaging {
                     "queued" | "taken" | "uncertain" if confirmed => "started",
                     state => state,
                 };
-                json!({
+                let mut row = json!({
                     "id": message.id.as_str(),
                     "kind": message.kind,
                     "to": {
@@ -106,7 +106,20 @@ impl Messaging {
                     "pass": message.count,
                     "reason": reason,
                     "waitsForUser": self.waits(message),
-                })
+                });
+                if message.to.client == "gemini" && !message.stands_still() {
+                    if let Some(found) = transcript::answer(host, message).filter(|f| f.done) {
+                        let ended = found.ended_at.as_ref().and_then(Value::as_str).map(transcript::at);
+                        row["execution"] = json!({
+                            "state": if found.answer.is_some() { "completed" } else { "interrupted" },
+                            "turnId": found.turn.id, "endedAtMs": ended, "wakeRequested": false
+                        });
+                        if let Some(answer) = found.answer {
+                            row["answer"] = Value::String(answer);
+                        }
+                    }
+                }
+                row
             })
             .collect::<Vec<_>>();
         json!({"messages": rows, "count": rows.len(), "kept": "messages are kept for a week"})

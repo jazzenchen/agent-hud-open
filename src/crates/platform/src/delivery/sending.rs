@@ -202,6 +202,32 @@ impl LocalClients {
         };
         let way = way_of(request, ours, &on);
         let sent = match request.provider {
+            Provider::Gemini => match way {
+                Some(Ok(Means::Accessibility))
+                    if request.model.is_none()
+                        && request.images.is_empty()
+                        && matches!(
+                            request.operation,
+                            Operation::Automatic | Operation::Enqueue
+                        ) =>
+                {
+                    gemini::submit(
+                        Some(&request.session_id),
+                        &request.text,
+                        request.expected_turn_id.as_deref(),
+                    )
+                    .map(|(_, turn)| {
+                        receipt.channel = Some(Means::Accessibility);
+                        receipt.state = DeliveryState::Started;
+                        receipt.turn_id = Some(turn);
+                        receipt.reason = None;
+                        receipt.clone()
+                    })
+                }
+                _ => Err(Failure::Unsupported(
+                    "Gemini Desktop supports ordinary text only".into(),
+                )),
+            },
             Provider::Claude => match way {
                 Some(Ok(Means::Run)) => self.claude_sessions.send(request).map(|(state, turn)| {
                     receipt.state = state;
@@ -244,6 +270,26 @@ impl LocalClients {
             },
             // Its ACP server for the sessions Agent HUD started with it;
             // its language server, while that switch is on, for the rest.
+            #[cfg(target_os = "macos")]
+            Provider::Antigravity if self.gemini_antigravity(&request.session_id) => {
+                if request.model.is_some()
+                    || !request.images.is_empty()
+                    || !matches!(request.operation, Operation::Automatic | Operation::Enqueue)
+                {
+                    Err(Failure::Unsupported(
+                        "Gemini Antigravity supports ordinary text only".into(),
+                    ))
+                } else {
+                    crate::os::gemini::embedded::send(&request.session_id, &request.text).map(
+                        |()| {
+                            receipt.channel = Some(Means::Accessibility);
+                            receipt.state = DeliveryState::Started;
+                            receipt.reason = None;
+                            receipt.clone()
+                        },
+                    )
+                }
+            }
             Provider::Antigravity => match way {
                 Some(Ok(Means::Acp)) => self.send_to_started(request, &receipt),
                 Some(Ok(Means::LanguageServer)) => {
@@ -368,7 +414,7 @@ impl LocalClients {
                     .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
                 self.hook_channel().cancel(&key, request_id)?
             }
-            Provider::Codex | Provider::Antigravity => {
+            Provider::Gemini | Provider::Codex | Provider::Antigravity => {
                 return Err(Failure::Unsupported("Accepted Codex input cannot be withdrawn; interrupt its exact current turn with a new request identity".into()));
             }
         };

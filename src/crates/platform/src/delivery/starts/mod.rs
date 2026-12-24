@@ -254,7 +254,8 @@ impl SessionStarts {
             Provider::Claude => self.config.claude(),
             Provider::Codex => self.config.codex(),
             Provider::Antigravity => self.config.antigravity_executable.clone(),
-            Provider::DeepSeek
+            Provider::Gemini
+            | Provider::DeepSeek
             | Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy
@@ -301,6 +302,7 @@ impl SessionStarts {
 /// paths, or folders containing them) includes `provider`'s desktop app.
 pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
     let (bundles, executables): (&[&str], &[&str]) = match provider {
+        Provider::Gemini => (&["Gemini.app"], &[]),
         Provider::Claude => (&["Claude.app"], &["Claude.exe"]),
         Provider::Codex => (&["Codex.app", "ChatGPT.app"], &["Codex.exe", "ChatGPT.exe"]),
         Provider::Antigravity => (

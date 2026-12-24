@@ -1,6 +1,6 @@
 //! Gemini for Mac 1.159 exposes the folder permission card as sibling
-//! Cancel/Allow buttons. Inspect only roles and identifiers, never values,
-//! titles or chat content. Only Gemini can resolve the request.
+//! Cancel/Allow buttons. Inspect roles, identifiers and the code-mode document
+//! URL, never chat content. Only Gemini can resolve the request.
 use super::*;
 use std::thread::JoinHandle;
 
@@ -18,6 +18,7 @@ impl GeminiTasks {
             || !crate::os::app_running(agent_hud_agents::gemini::BUNDLE)
         {
             self.pending = None;
+            super::embedded::observe(None);
             return Some(false);
         }
         if self.pending.as_ref().is_some_and(|job| !job.is_finished()) {
@@ -43,6 +44,7 @@ fn probe() -> Option<bool> {
     let root = application().ok()?;
     let deadline = Instant::now() + Duration::from_millis(1200);
     let mut stack = children(&root, "AXWindows");
+    let mut page = None;
     while let Some(node) = stack.pop() {
         if Instant::now() >= deadline {
             return None;
@@ -53,6 +55,12 @@ fn probe() -> Option<bool> {
         let mut ids = Vec::new();
         for child in children(&node, "AXChildren") {
             match text(&child, "AXRole").as_deref() {
+                Some("AXWebArea") => {
+                    if page.replace(child).is_some() {
+                        super::embedded::observe(None);
+                        return None;
+                    }
+                }
                 Some("AXButton") => {
                     if let Some(id) = text(&child, "AXIdentifier") {
                         ids.push(id);
@@ -66,9 +74,11 @@ fn probe() -> Option<bool> {
             }
         }
         if permission_pair(&ids) {
+            super::embedded::observe(None);
             return Some(true);
         }
     }
+    super::embedded::observe(page.as_ref());
     Some(false)
 }
 

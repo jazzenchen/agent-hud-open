@@ -1,3 +1,4 @@
+import { geminiTools, geminiCall } from "./gemini.ts";
 import { randomUUID } from "node:crypto";
 import { McpServer, type RegisteredTool } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
@@ -37,8 +38,7 @@ const hostInterval =
     ? Number(process.env.AGENTHUD_HOST_TOOLS_MS)
     : 15_000;
 
-serveStdio(() => {
-  const server = new McpServer({ name: "agent-hud", version: "0.1.0" });
+function registerHud(server: McpServer) {
   server.registerTool(
     "get_hud",
     {
@@ -229,12 +229,19 @@ serveStdio(() => {
     },
     ({ key, value }) => guarded("set_setting", { key, value }),
   );
+}
+
+serveStdio(() => {
+  const server = new McpServer({ name: "agent-hud", version: "0.1.0" });
+  const gemini = process.env.AGENTHUD_MCP_CLIENT === "geminiDesktop";
+  if (!gemini) registerHud(server);
   const hosted = new Map<
     string,
     { tool: HostTool; registered: RegisteredTool }
   >();
   /** Lists exactly `tools` of the host's, adding, replacing and removing as they changed. */
   const host = (tools: HostTool[]) => {
+    if (gemini) tools = geminiTools(tools);
     const wanted = new Map(tools.map((tool) => [tool.name, tool]));
     for (const [name, entry] of hosted)
       if (JSON.stringify(wanted.get(name)) !== JSON.stringify(entry.tool)) {
@@ -254,6 +261,7 @@ serveStdio(() => {
               : { ...localWrite, idempotentHint: false },
           },
           (params, context) => {
+            if (gemini) return geminiCall(tool, params, SEND_WAIT_MS);
             const named = caller(
               context.mcpReq._meta as Record<string, unknown> | undefined,
             );

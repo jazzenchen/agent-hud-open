@@ -27,6 +27,7 @@ pub use steer::*;
 fn client(client: &str) -> &'static str {
     match client {
         "claude" => "Claude Code",
+        "gemini" => "Gemini Desktop",
         "antigravity" => "Antigravity",
         "deepseek" => "DeepSeek Harness",
         "cursor" => "Cursor",
@@ -118,15 +119,16 @@ pub fn compose(
             ("title", &title),
         ],
     );
-    let label = if from.session_id.is_empty() {
-        label
-    } else {
-        let sender = fill(
-            &tr_in(language, "sender {{session}}"),
-            &[("session", &from.session_id.as_str())],
-        );
-        label.replacen(&format!(" · {id}"), &format!(" · {id} · {sender}"), 1)
-    };
+    let label =
+        if from.session_id.is_empty() || super::gemini_pickup(&from.client, &from.session_id) {
+            label
+        } else {
+            let sender = fill(
+                &tr_in(language, "sender {{session}}"),
+                &[("session", &from.session_id.as_str())],
+            );
+            label.replacen(&format!(" · {id}"), &format!(" · {id} · {sender}"), 1)
+        };
     // The commit the sender's folder was at, last: the recipient may compare
     // it with its own before acting on a conclusion about code (#105).
     let label = match commit {
@@ -141,7 +143,7 @@ pub fn compose(
         }
         None => label,
     };
-    if !ask {
+    if !ask || to_client == "gemini" {
         return format!("{label}\n\n{text}");
     }
     let footer = fill(
@@ -190,7 +192,7 @@ pub fn unknown(language: Language) -> String {
     )
 }
 pub fn other_client(language: Language) -> String {
-    tr_in(language, "Messages go to Claude Code, Codex, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.")
+    tr_in(language, "Messages go to Claude Code, Codex, Antigravity, Gemini Desktop, DeepSeek Harness, Cursor, TRAE, WorkBuddy, ZCode, Qoder, Kimi Code, Pi and OpenCode sessions only.")
 }
 pub fn child(language: Language) -> String {
     tr_in(

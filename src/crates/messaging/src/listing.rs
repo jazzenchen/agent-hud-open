@@ -175,6 +175,7 @@ impl Messaging {
             return (json!(false), agent_hud_core::l10n::tr_in(language, why));
         }
         match client {
+            "gemini" => (json!(self.clients.takes_words(Provider::Gemini,id)), "Gemini Desktop Chat · macOS Accessibility".into()),
             "claude" if !self.preferences.claude => (json!(false), CLAUDE_MESSAGES_OFF.into()),
             "claude" if loaded.contains(id) => (json!(true), words::claude_ready(language)),
             // The person's own message takes it over first.
@@ -201,6 +202,9 @@ impl Messaging {
             }
             "deepseek" if loaded.contains(id) => (json!(true), words::deepseek_ready(language)),
             "deepseek" => (json!(false), words::deepseek_not_loaded(language)),
+            "antigravity" if self.clients.gemini_antigravity(id) => {
+                (json!(true), "Gemini Desktop · Antigravity · macOS Accessibility".into())
+            }
             "antigravity" if self.clients.antigravity_out_of_reach(id) => {
                 (json!(false), words::antigravity_command_line(language))
             }

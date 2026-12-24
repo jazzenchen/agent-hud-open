@@ -92,6 +92,6 @@ impl Messaging {
     pub(crate) fn takes_replies(&self, client: &str, session: &str) -> bool {
         self.closed(client, Use::Messages, By::Agent, Language::En)
             .is_none()
-            && (client != "antigravity" || self.clients.antigravity_takes_replies(session))
+            && self.clients.accepts_replies(client, session)
     }
 }

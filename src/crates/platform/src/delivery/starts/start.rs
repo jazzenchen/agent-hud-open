@@ -269,6 +269,28 @@ impl SessionStarts {
                     "Agent HUD has no way to start a DeepSeek Harness session here".into(),
                 )),
             },
+            Provider::Gemini => {
+                if request.model.is_some()
+                    || !request.folder.is_empty()
+                    || request.permission.is_some()
+                    || request.reasoning_effort.is_some()
+                {
+                    Err(Failure::Unsupported(
+                        "Gemini Desktop supports independent text sessions only".into(),
+                    ))
+                } else {
+                    crate::delivery::gemini::submit(None, &request.text, None).map(
+                        |(session, _)| {
+                            let mut result =
+                                StartReceipt::blank(Provider::Gemini, request.request_id.clone());
+                            result.channel = Some(agent_hud_agents::brand::Means::Accessibility);
+                            result.state = "started".into();
+                            result.session_id = Some(session);
+                            result
+                        },
+                    )
+                }
+            }
             Provider::Pi => self.start_pi(&folder, &request),
             Provider::OpenCode => self.start_opencode(&folder, &request),
             provider if self.kap_drives(provider).is_some() => {

@@ -1,7 +1,11 @@
 //! Read quota labels in Usage limits and identify native Task controls.
 //! Never open a window or request macOS access in the background.
+mod chat;
+pub(crate) mod embedded;
+mod route;
 mod tasks;
 use agent_hud_core::l10n::tr;
+pub use chat::{gemini_chat,gemini_task_origin};
 use core_foundation::{
     array::CFArray,
     base::{CFType, CFTypeRef, TCFType},
@@ -9,6 +13,8 @@ use core_foundation::{
 };
 use objc2_app_kit::NSRunningApplication;
 use objc2_foundation::NSString;
+pub use route::install_gemini;
+pub(crate) use route::{available, submit, bound};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 pub use tasks::GeminiTasks;

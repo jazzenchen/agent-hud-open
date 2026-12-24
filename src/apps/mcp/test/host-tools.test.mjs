@@ -438,3 +438,52 @@ test("draft_hud offers every Simple usage style, logos alone included", async ()
     await client.close();
   }
 });
+
+test("Gemini Local MCP verifies origin on the host and never forwards the task hint", async () => {
+  const fake = engine("gemini", [
+    tool,
+    { ...reader, name: "list_sessions" },
+    { ...reader, name: "get_replies" },
+    { ...tool, name: "send_message" },
+    { ...tool, name: "start_session" },
+  ]);
+  const client = await connect(fake.file, {
+    AGENTHUD_MCP_CLIENT: "geminiDesktop",
+    CLAUDE_CODE_SESSION_ID: "wrong",
+  });
+  try {
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map((t) => t.name).sort(), [
+      "list_sessions",
+      "send_message",
+      "start_session",
+    ]);
+    for (const task_hint of ["alpha-42", "bravo-76", undefined]) {
+      await client.callTool({
+        name: "send_message",
+        arguments: { to: "antigravity:dest", text: "same", task_hint },
+        _meta: { threadId: "wrong" },
+      });
+    }
+    const bad = await client.callTool({
+      name: "send_message",
+      arguments: { to: "antigravity:dest", text: "same", sessionId: "wrong" },
+    });
+    assert.equal(bad.isError, true);
+    const calls = fake
+      .requests()
+      .filter((r) => r.method === "host_tool")
+      .map((r) => r.params);
+    assert.deepEqual(
+      calls.map((r) => r.geminiTaskHint),
+      ["alpha-42", "bravo-76", "same"],
+    );
+    assert.notEqual(calls[0].call, calls[1].call);
+    for (const r of calls) {
+      assert.equal(r.caller, undefined);
+      assert.deepEqual(r.arguments, { to: "antigravity:dest", text: "same" });
+    }
+  } finally {
+    await client.close();
+  }
+});

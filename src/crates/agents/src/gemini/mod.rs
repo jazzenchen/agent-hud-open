@@ -15,7 +15,7 @@ pub fn window_access(settings: &Value) -> bool {
 }
 
 pub const BUNDLE: &str = "com.google.GeminiMacOS";
-const CACHE_PATH: &str = "Library/Caches/com.google.GeminiMacOS/Gemini";
+pub const CACHE_PATH: &str = "Library/Caches/com.google.GeminiMacOS/Gemini";
 const CACHE: Location = Location::home(&[], &[CACHE_PATH], "");
 const NAME: &str = "Gemini Desktop";
 const ID: &str = "gemini";
@@ -26,6 +26,8 @@ static DISCOVERY: Discovery = Discovery {
     ..Discovery::NONE
 };
 static FILES: Way = Way::new(Means::Files, &[Can::Status]).on(&[Os::MacOs]);
+static CHAT: Way =
+    Way::new(Means::Accessibility, &[Can::TurnEnd, Can::Idle, Can::Start]).on(&[Os::MacOs]);
 pub static BRAND: Brand = Brand {
     id: ID,
     name: NAME,
@@ -34,7 +36,7 @@ pub static BRAND: Brand = Brand {
         id: ID,
         name: NAME,
         found: &DISCOVERY,
-        ways: &[&FILES],
+        ways: &[&FILES, &CHAT],
         fittings: &[],
     }],
     sessions: Sharing::Apart,

@@ -132,6 +132,9 @@ impl SessionStarts {
                     folders.push(written);
                 }
             }
+            if provider == Provider::Gemini {
+                folders.clear();
+            }
             // Each client also offers a task with no project, in a folder of
             // its own under the task folder. Claude Code starts only in a
             // folder it trusts, so that start trusts the task folder first.
@@ -175,6 +178,9 @@ impl SessionStarts {
             .flat_map(|offer| offer.folders.iter().cloned())
             .collect::<std::collections::BTreeSet<_>>();
         for offer in offers {
+            if offer.provider == Provider::Gemini {
+                continue;
+            }
             let trust = (offer.provider == Provider::Claude).then(|| self.claude_trust());
             let own = offer.folders.iter().cloned().collect();
             for folder in folders.difference(&own) {
@@ -193,6 +199,7 @@ impl SessionStarts {
     /// OpenCode's are.
     pub(super) fn can_start(&self, provider: Provider) -> bool {
         match provider {
+            Provider::Gemini => crate::delivery::gemini::available(None),
             Provider::DeepSeek => self.starts_deepseek(),
             Provider::Antigravity if !self.antigravity_service() => self.agy().is_ok(),
             Provider::Antigravity => self.agy_program().is_some() || self.desktop(provider),

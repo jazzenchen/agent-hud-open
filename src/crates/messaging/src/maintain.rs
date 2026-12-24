@@ -31,6 +31,42 @@ impl Messaging {
             return planned;
         }
         let mut changed = self.journal.prune(now);
+        // A regular Chat can answer without a connector. Only a requested answer
+        // goes back, through the same checked reply_to route as a tool reply.
+        let mut replies = Vec::new();
+        for m in self.journal.messages_mut().filter(|m| {
+            m.to.client == "gemini"
+                && !m.answered
+                && !m.stands_still()
+                && m.replied_by.is_none()
+                && !m.to.session_id.is_empty()
+        }) {
+            let Some(found) = transcript::answer(host, m).filter(|f| f.done) else {
+                continue;
+            };
+            m.turn = Some(found.turn);
+            m.answered = true;
+            m.followed = true;
+            changed = true;
+            if m.asked && now - m.sent_at_ms < 120_000 {
+                if let Some(text) = found.answer {
+                    replies.push((
+                        Caller {
+                            client: m.to.client.clone(),
+                            session_id: m.to.session_id.clone(),
+                            turn_id: None,
+                        },
+                        json!({"reply_to":m.id,"text":text}),
+                    ));
+                }
+            }
+        }
+        for (caller, args) in replies {
+            if let Ok(Prepared::Deliver(pending)) = self.send(&caller, None, &args, host, &[], now)
+            {
+                planned.push(*pending);
+            }
+        }
         changed |= self.fly_answers(host, now);
         changed |= self.follow_ups(host, now, &mut planned);
         for message in self.journal.messages_mut() {

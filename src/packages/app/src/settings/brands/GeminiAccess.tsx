@@ -88,7 +88,7 @@ export function GeminiAccess({
         <ToggleRow
           title={title}
           subtitle={t(
-            "Read quota and notify you when a visible Gemini Task asks for folder access. Session history and shortcuts work with this off.",
+            "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.",
           )}
           checked={enabled}
           disabled={pending || (!active && !enabled)}
@@ -117,7 +117,7 @@ export function GeminiAccess({
               {step === "waiting"
                 ? instructions
                 : t(
-                    "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. It does not read chat text or approve requests. Turning it off stops these checks. You can revoke access in System Settings.",
+                    "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.",
                   )}
             </DialogDescription>
           </DialogHeader>

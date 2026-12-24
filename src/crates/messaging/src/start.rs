@@ -94,6 +94,7 @@ impl Messaging {
             return Ok(refused_as(reason::CANNOT_START, &why).into());
         };
         let asked = match arguments["folder"].as_str() {
+            None if client == "gemini" => String::new(),
             Some(folder) => folder.to_owned(),
             None => find_in(host.snapshot, &caller.client, &caller.session_id)
                 .and_then(|session| session["cwd"].as_str())

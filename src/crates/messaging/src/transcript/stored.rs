@@ -95,6 +95,10 @@ pub(super) fn answer(store: &dyn Turns, snapshot: &Value, message: &Message) -> 
     let since = steered.is_none().then_some(message.sent_at_ms - SLACK_MS);
     let turns = turns_for(store, &message.to.client, id, since, TURNS, true)?;
     let known = steered.or(message.turn.as_ref().and_then(|turn| turn.id.as_deref()));
+    // A repeated Gemini prompt must not take the previous request's answer.
+    if message.to.client == "gemini" && known.is_some_and(|id| !turns.iter().any(|t| t.id == id)) {
+        return None;
+    }
     let index = known
         .and_then(|known| turns.iter().position(|turn| turn.id == known))
         .or_else(|| {

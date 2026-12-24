@@ -2068,8 +2068,17 @@
   "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "如需读取额度和接收 Task 授权提醒，请在「系统设置 → 隐私与安全性 → 辅助功能」中允许 Agent HUD，然后刷新。",
   "Open Settings → Usage limits in Gemini Desktop and refresh again.": "请在英文版 Gemini Desktop 中打开 Settings → Usage limits，然后再次刷新。",
   "Quota and Task approval alerts": "额度读取与 Task 授权提醒",
-  "Read quota and notify you when a visible Gemini Task asks for folder access. Session history and shortcuts work with this off.": "读取 Gemini 额度，并在窗口中出现 Task 文件夹授权请求时提醒你。关闭后仍可查看和跳转会话。",
+  "Read quota and notify you when a visible Gemini Task asks for folder access. Agent HUD, connected MCP agents and paired Web and mobile clients can exchange messages through this Mac with Chat, Task and the Antigravity conversation currently open in Gemini.": "读取 Gemini 额度，并在窗口中出现 Task 文件夹授权请求时提醒你。Agent HUD、已连接的 MCP 智能体和已配对的网页与手机端可通过这台 Mac 与 Chat、Task 及 Gemini 窗口中当前打开的 Antigravity 会话收发消息。",
   "Allow Agent HUD in System Settings → Privacy & Security → Accessibility. Agent HUD checks automatically when you return.": "请在「系统设置 → 隐私与安全性 → 辅助功能」中允许 Agent HUD。返回这里时，Agent HUD 会自动检查权限。",
   "For quota, open Settings → Usage limits in Gemini in English, then refresh here. Review Task requests in Gemini.": "请在英文版 Gemini 中打开 Settings → Usage limits，然后在这里刷新额度。Task 授权请求请在 Gemini 中处理。",
-  "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. It does not read chat text or approve requests. Turning it off stops these checks. You can revoke access in System Settings.": "此功能需要 macOS 辅助功能权限。系统会允许 Agent HUD 读取和操作其他应用的界面，授权范围无法限定为 Gemini。此功能只读取 Gemini 的额度、在你刷新时点按 Reload，并检查文件夹授权按钮。它不会读取聊天正文或代你批准请求。关闭开关会停止这些操作，系统权限可在「系统设置」中撤销。"
+  "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. Agent HUD can switch Gemini chats, send messages for connected MCP agents and paired Web and mobile clients, and save and sync these exchanges. Agent HUD never approves requests. Turning it off stops these checks. You can revoke access in System Settings.": "此功能需要 macOS 辅助功能权限。系统会允许 Agent HUD 读取和操作其他应用的界面，授权范围无法限定为 Gemini。此功能读取 Gemini 的额度、在你刷新时点按 Reload，并检查文件夹授权按钮。Agent HUD 可以切换 Gemini 会话，代已连接的 MCP 智能体和已配对的网页与手机端发送消息，并保存和同步这些对话。Agent HUD 不会代你批准请求。关闭开关会停止这些操作，系统权限可在「系统设置」中撤销。",
+  "Current Gemini chat": "当前 Gemini 聊天窗口",
+  "Enable Gemini Desktop window access first.": "请先在「智能体 → Gemini Desktop」开启窗口访问。",
+  "Send in Gemini Desktop and read the reply here. Keep the chat open until it finishes. Task is excluded.": "通过 Gemini Desktop 发送并在这里读取回复。请保持聊天窗口打开，仅支持 Chat。",
+  "Waiting for Gemini…": "正在等待 Gemini 回复…",
+  "Gemini chat changed. Check the window before sending.": "Gemini 会话已切换，请核对窗口后再发送。",
+  "Finish the current Gemini response and clear any draft or attachment first.": "请等待 Gemini 回复完毕，并先处理草稿和附件。",
+  "Check Gemini before retrying. The message may already have been sent.": "消息可能已发出，请先到 Gemini 核对再重试。",
+  "Open a regular Chat in Gemini Desktop (English).": "请在英文版 Gemini Desktop 中打开普通 Chat。",
+  "Open Gemini Desktop and allow Accessibility for Agent HUD.": "请打开 Gemini Desktop 并为 Agent HUD 允许辅助功能权限。"
 }

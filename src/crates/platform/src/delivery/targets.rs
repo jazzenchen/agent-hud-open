@@ -90,6 +90,14 @@ impl LocalClients {
                 notice: "Messages go into Codex's queue, which the Codex holding the thread runs after its current turn; without the desktop app, a thread nothing holds runs it in codex exec. Steering and stopping a turn are unsupported; uncertain submissions are never resent.".into(),
             },
             Capability {
+                provider: Provider::Gemini,
+                supported: gemini::available(None),
+                operations: vec![Operation::Automatic],
+                plugin_preparation: false,
+                automatic_installation: false,
+                notice: "Gemini Desktop Chat and Task via macOS Accessibility. Keep the window open.".into(),
+            },
+            Capability {
                 provider: Provider::Antigravity,
                 supported: true,
                 operations: antigravity::OPERATIONS.to_vec(),
@@ -141,6 +149,7 @@ impl LocalClients {
     pub fn takes_words(&self, provider: Provider, session: &str) -> bool {
         let now = SystemTime::now();
         match provider {
+            Provider::Gemini => gemini::available(Some(session)),
             Provider::Claude => {
                 self.claude_sessions.owns(session)
                     || ClaudeChannel::new(self.paths.claude_channel.clone())
@@ -196,6 +205,8 @@ impl LocalClients {
                         None
                     }
                     Provider::Codex => Some(false),
+                    Provider::Gemini => Some(gemini::available(Some(&target.session_id))),
+                    Provider::Antigravity if self.gemini_antigravity(&target.session_id) => Some(true),
                     Provider::Antigravity
                         if valid_session_id(Provider::Antigravity, &target.session_id) =>
                     {
@@ -227,9 +238,13 @@ impl LocalClients {
                     Provider::DeepSeek => Cow::Borrowed(
                         "DeepSeek Harness plugin is not loaded or its check-in expired",
                     ),
+                    Provider::Gemini => Cow::Borrowed("Gemini Desktop requires window access"),
                     Provider::Codex => Cow::Borrowed(
                         "Known thread; the message goes into Codex's queue",
                     ),
+                    Provider::Antigravity if self.gemini_antigravity(&target.session_id) => {
+                        Cow::Borrowed("Gemini Desktop · Antigravity · macOS Accessibility")
+                    }
                     Provider::Antigravity
                         if self.to_server(target.provider, &target.session_id) =>
                     {
@@ -314,6 +329,9 @@ pub fn takes_messages_on(client: &str, os: agent_hud_agents::Os) -> bool {
     let Some(provider) = Provider::parse(client) else {
         return false;
     };
+    if provider == Provider::Gemini {
+        return os == agent_hud_agents::Os::MacOs;
+    }
     !provider.uses_hook_channel() || client_hook_supported_on(client, provider, os)
 }
 

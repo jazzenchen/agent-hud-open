@@ -256,6 +256,17 @@ impl Messaging {
         let start = message.kind == Kind::Start;
         let (state, reason) = match &delivered {
             Delivered::Sent(receipt) => {
+                if message.to.client == "gemini" {
+                    message.turn =
+                        receipt
+                            .as_ref()
+                            .ok()
+                            .and_then(|r| r.turn_id.clone())
+                            .map(|id| journal::Turn {
+                                id: Some(id),
+                                cursor: 0,
+                            });
+                }
                 message.steered_into = receipt
                     .as_ref()
                     .ok()

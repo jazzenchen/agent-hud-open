@@ -4,6 +4,30 @@
 use super::*;
 
 impl LocalClients {
+    pub fn embedded_cascade(&self) -> Option<String> {
+        #[cfg(target_os = "macos")]
+        {
+            let id = crate::os::gemini::embedded::current()?;
+            return gemini::available(None).then_some(id);
+        }
+        #[cfg(not(target_os = "macos"))]
+        None
+    }
+    pub fn gemini_antigravity(&self, session: &str) -> bool {
+        self.embedded_cascade().as_deref() == Some(antigravity_cascade_id(session))
+            && self.managed_antigravity_ready(session).is_none()
+    }
+    pub fn bound_reply(&self, client: &str, id: &str, call: &str) -> bool {
+        client == "gemini" && gemini::bound(id, call)
+    }
+    pub fn accepts_replies(&self, client: &str, id: &str) -> bool {
+        match client {
+            "antigravity" => self.antigravity_takes_replies(id),
+            "gemini" => !id.starts_with("gemini:mcp:"),
+            _ => true,
+        }
+    }
+
     /// Whether Agent HUD took session `session` over: its note is kept
     /// beside the start receipts, in `<receipts>/starts` as both apps keep
     /// them (`SessionDrivers::take`).
@@ -63,8 +87,9 @@ impl LocalClients {
     }
 
     /// Whether a reply can come back into Antigravity session `session_id`:
-    /// one Agent HUD started with its agy server takes it there; any other
-    /// only through the language server, while its switch is on, and never
+    /// one Agent HUD started with its agy server takes it there. Gemini's
+    /// visible code-mode conversation takes it through Accessibility. Other
+    /// app sessions use the language server while its switch is on, never
     /// a conversation of its command line's. The agy route opens messages
     /// for Antigravity as a whole, so a session of its apps asking for a
     /// reply keeps it to pick up while the language server is off
@@ -73,8 +98,9 @@ impl LocalClients {
         let provider = Provider::Antigravity;
         self.managed_antigravity_ready(session_id)
             .unwrap_or_else(|| {
-                closed_entirely(self.access, provider, Use::LocalService).is_none()
-                    && !antigravity::of_command_line(session_id)
+                self.gemini_antigravity(session_id)
+                    || (closed_entirely(self.access, provider, Use::LocalService).is_none()
+                        && !antigravity::of_command_line(session_id))
             })
     }
     /// Why Antigravity session `session_id` takes no message from the person
@@ -91,7 +117,7 @@ impl LocalClients {
             .acp
             .as_ref()
             .is_some_and(|acp| acp.is_own(provider, session_id));
-        if own {
+        if own || self.gemini_antigravity(session_id) {
             return None;
         }
         if antigravity::of_command_line(session_id) {

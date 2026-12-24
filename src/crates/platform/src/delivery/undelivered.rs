@@ -10,6 +10,7 @@ pub const NOT_TAKEN: &str = "notTaken";
 pub const MESSAGES_OFF: &str = "messagesOff";
 /// Also match the reason persisted by earlier versions.
 pub(super) const REOPENED: &str = "Another program opened the thread again";
+pub(crate) const GEMINI_BUSY: &str = "Another Gemini message is in progress. Wait for its reply.";
 pub const SESSION_BUSY: &str = "sessionBusy";
 /// The client is not running, or does not have the session open.
 pub const CLIENT_CLOSED: &str = "clientClosed";
@@ -102,7 +103,7 @@ impl Failure {
             Failure::Unavailable(why) if why.starts_with(LANGUAGE_SERVER_OFF) => {
                 LANGUAGE_SERVER_OFF
             }
-            Failure::Unavailable(why) if why == REOPENED => SESSION_BUSY,
+            Failure::Unavailable(why) if why == REOPENED || why == GEMINI_BUSY => SESSION_BUSY,
             Failure::Unavailable(_) => CLIENT_CLOSED,
             Failure::Rejected(why) if why.starts_with(TURN_ELSEWHERE) => TURN_ELSEWHERE,
             Failure::Rejected(why) if why.starts_with(TAKE_OVER_FAILED) => TAKE_OVER_FAILED,
@@ -136,7 +137,9 @@ pub fn code(receipt: &Receipt) -> Option<&'static str> {
                 "Rejected" if reason.contains(TAKE_OVER_FAILED) => TAKE_OVER_FAILED,
                 "Unavailable" if reason.contains(NOT_STARTED_HERE) => NOT_STARTED_HERE,
                 "Unavailable" if reason.contains(LANGUAGE_SERVER_OFF) => LANGUAGE_SERVER_OFF,
-                "Unavailable" if reason.contains(REOPENED) => SESSION_BUSY,
+                "Unavailable" if reason.contains(REOPENED) || reason.contains(GEMINI_BUSY) => {
+                    SESSION_BUSY
+                }
                 "Unavailable" => CLIENT_CLOSED,
                 "Rejected" => REFUSED,
                 "TimedOut" => TIMED_OUT,

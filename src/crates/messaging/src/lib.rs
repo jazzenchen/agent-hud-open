@@ -131,6 +131,10 @@ pub struct Caller {
     #[serde(default)]
     pub turn_id: Option<String>,
 }
+fn gemini_pickup(client: &str, id: &str) -> bool {
+    client == "gemini" && id.starts_with("gemini:mcp:")
+}
+
 impl Caller {
     /// Where a message it sends was typed: another agent, through these
     /// tools (`mcp:codex`).

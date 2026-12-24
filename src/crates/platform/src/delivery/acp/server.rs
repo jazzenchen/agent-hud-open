@@ -26,6 +26,7 @@ impl LocalClients {
     /// Whether a message to `session` goes to `provider`'s ACP server: on
     /// its route alone, or as one that server started.
     pub fn to_server(&self, provider: Provider, session: &str) -> bool {
-        self.to_started_alone(provider) || self.started_here(provider, session)
+        !(provider == Provider::Antigravity && self.gemini_antigravity(session))
+            && (self.to_started_alone(provider) || self.started_here(provider, session))
     }
 }

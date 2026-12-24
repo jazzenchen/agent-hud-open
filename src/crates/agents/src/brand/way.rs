@@ -65,6 +65,7 @@ pub enum Means {
     Run,
     /// The logs and databases it keeps, which Agent HUD only reads.
     Files,
+    Accessibility,
 }
 
 impl Means {
@@ -79,6 +80,7 @@ impl Means {
             Self::LanguageServer => "languageServer",
             Self::Run => "run",
             Self::Files => "files",
+            Self::Accessibility => "accessibility",
         }
     }
 }

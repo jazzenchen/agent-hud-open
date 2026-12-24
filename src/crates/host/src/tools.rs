@@ -179,6 +179,28 @@ fn handle(
             params,
             std::time::SystemTime::now(),
         );
+        #[cfg(target_os = "macos")]
+        let params = if let Some(hint) = params["geminiTaskHint"].as_str() {
+            if !matches!(
+                params["name"].as_str(),
+                Some("send_message" | "start_session")
+            ) || !published
+                .as_ref()
+                .is_some_and(|s| s["settings"]["agentMessages"] == true)
+            {
+                return Err("Agent messaging is disabled".into());
+            }
+            let id = agent_hud_runtime::gemini_task_origin(
+                hint,
+                params["call"].as_str().ok_or("Missing call id")?,
+            )?;
+            let mut bound = params;
+            bound.as_object_mut().unwrap().remove("geminiTaskHint");
+            bound["caller"] = json!({"client":"gemini","sessionId":id});
+            bound
+        } else {
+            params
+        };
         if SessionActions::answers(&params) {
             // It waits for the person, and takes none of the messages' lock.
             let on = published

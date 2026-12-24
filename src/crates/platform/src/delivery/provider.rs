@@ -7,6 +7,7 @@ pub enum Provider {
     Claude,
     Codex,
     Antigravity,
+    Gemini,
     DeepSeek,
     Cursor,
     Trae,
@@ -25,6 +26,7 @@ impl Provider {
             Self::Claude => "claude",
             Self::Codex => "codex",
             Self::Antigravity => "antigravity",
+            Self::Gemini => "gemini",
             Self::DeepSeek => "deepseek",
             Self::Cursor => "cursor",
             Self::Trae => "trae",
@@ -46,6 +48,7 @@ impl Provider {
             "claude" => Some(Self::Claude),
             "codex" => Some(Self::Codex),
             "antigravity" => Some(Self::Antigravity),
+            "gemini" => Some(Self::Gemini),
             "deepseek" => Some(Self::DeepSeek),
             "cursor" => Some(Self::Cursor),
             "trae" | "trae-cn" => Some(Self::Trae),
@@ -59,7 +62,7 @@ impl Provider {
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 12] = [
+    pub const ALL: [Provider; 13] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -72,6 +75,7 @@ impl Provider {
         Self::Kimi,
         Self::Pi,
         Self::OpenCode,
+        Self::Gemini,
     ];
     /// What the client can do with Agent HUD's messages. Where its clients
     /// differ it is the command line's row, and whoever asks for a session
@@ -339,6 +343,7 @@ mod tests {
             Kimi => 9,
             Pi => 10,
             OpenCode => 11,
+            Gemini => 12,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -384,11 +389,29 @@ mod tests {
         assert_eq!(with(Provider::over_acp), [Kimi]);
         assert_eq!(
             with(|p| p.abilities().starts == Starts::Agents),
-            [Claude, Codex, Antigravity, DeepSeek, Kimi]
+            [
+                Claude,
+                Codex,
+                Antigravity,
+                DeepSeek,
+                Kimi,
+                #[cfg(target_os = "macos")]
+                Gemini
+            ]
         );
         assert_eq!(
             super::super::starts::started().collect::<Vec<_>>(),
-            [Claude, Codex, Antigravity, DeepSeek, Kimi, Pi, OpenCode]
+            [
+                Claude,
+                Codex,
+                Antigravity,
+                DeepSeek,
+                Kimi,
+                Pi,
+                OpenCode,
+                #[cfg(target_os = "macos")]
+                Gemini
+            ]
         );
     }
 
@@ -401,6 +424,16 @@ mod tests {
             // Its plugin runs `/model` before the words (`slash`), and puts
             // a steer's into the turn in progress.
             Claude => (Takes::Plugin, true, true, Starts::Agents),
+            Gemini => (
+                Takes::App,
+                false,
+                false,
+                if cfg!(target_os = "macos") {
+                    Starts::Agents
+                } else {
+                    Starts::Nobody
+                },
+            ),
             Codex => (Takes::App, false, false, Starts::Agents),
             // Its language server takes a message into a turn in progress.
             Antigravity => (Takes::App, true, true, Starts::Agents),

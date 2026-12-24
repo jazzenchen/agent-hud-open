@@ -30,6 +30,15 @@ pub(crate) async fn native_request(
     let collection = Arc::clone(&service.collection);
     let wake = Arc::clone(&service.wake);
     tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "macos")]
+        if method == "gemini_chat" {
+            if !in_settings || app.state::<AppState>().demo {
+                return Err("Gemini Chat requires local Settings".into());
+            }
+            let snapshot = latest_snapshot.read().unwrap_or_else(PoisonError::into_inner)
+                .clone().ok_or("No snapshot")?;
+            return agent_hud_runtime::gemini_chat(&snapshot, &params);
+        }
         // A session the HUD shows opens from the published snapshot, never
         // behind a collection pass. When its client could not open it, only
         // its log takes the lock: the client is not asked a second time.

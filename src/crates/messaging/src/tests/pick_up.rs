@@ -210,3 +210,26 @@ fn what_get_replies_says_follows_the_app_language() {
     let reason = unknown["reason"].as_str().unwrap();
     assert!(in_language(reason), "{reason}");
 }
+
+#[test]
+fn gemini_connector_replies_belong_to_one_send_not_the_focused_chat() {
+    let mut world = World::on();
+    let a = Some(("gemini", "gemini:mcp:source-a"));
+    let b = Some(("gemini", "gemini:mcp:source-b"));
+    let sent = world.raw(a, "send_message", json!({"to":CODEX,"text":"Ping"}));
+    let prompt = world.codex.0.lock().unwrap()[0].text.clone();
+    assert!(prompt.contains("Gemini Desktop") && !prompt.contains("gemini:mcp:"));
+    assert_eq!(sent["replies"], "pickUp", "{sent}");
+    let reply = world.raw(
+        Some(("codex", CODEX)),
+        "send_message",
+        json!({"reply_to":sent["id"],"text":"Pong"}),
+    );
+    assert_eq!(reply["delivered"], true, "{reply}");
+    assert_eq!(world.raw(b, "get_replies", json!({}))["count"], 0);
+    let answers = world.raw(a, "get_replies", json!({}));
+    assert_eq!(answers["messages"][0]["replies"][0]["text"], "Pong");
+    assert!(world
+        .messaging
+        .takes_replies("gemini", "gemini:c_0123456789abcdef"));
+}

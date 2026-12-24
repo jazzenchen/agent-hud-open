@@ -38,6 +38,8 @@ pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
 pub use os::gemini::{gemini_accessibility, GeminiTasks};
 #[cfg(target_os = "macos")]
+pub use os::gemini::{gemini_chat, gemini_task_origin, install_gemini};
+#[cfg(target_os = "macos")]
 pub use os::registered_applications;
 
 /// The processes above `pid` in the same application bundle, nearest first
