@@ -33,7 +33,9 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   const tools = ${state ? `JSON.parse(readFileSync(${JSON.stringify(state)}, 'utf8'))` : JSON.stringify(tools)};
   const reply = request.method === 'host_tools'
     ? (tools ? { result: { tools } } : { error: { message: 'The app is not running' } })
-    : request.method === 'host_tool' ? { result: { echoed: request.params.name } } : { error: { message: 'not here' } };
+    : request.method === 'host_tool' ? { result: { echoed: request.params.name } }
+    : request.method === 'session_detail' ? { result: { messages: [] } }
+    : { error: { message: 'not here' } };
   process.stdout.write(JSON.stringify({ id: request.id, ...reply }) + '\\n');
 });
 `,
@@ -94,6 +96,41 @@ const unnamed = ({ call, ...params }) => {
   assert.match(call, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
   return params;
 };
+
+test("hud_session reads the latest page separately from forward pagination", async () => {
+  const fake = engine("session-pages", []);
+  const client = await connect(fake.file);
+  try {
+    const { tools } = await client.listTools();
+    const session = tools.find(({ name }) => name === "hud_session");
+    assert.equal(session.annotations.readOnlyHint, true);
+    assert.equal(session.inputSchema.properties.messageTail.type, "boolean");
+    assert.deepEqual(session.inputSchema.required, ["id"]);
+    const read = (args) =>
+      client.callTool({ name: "hud_session", arguments: args });
+    const id = "example";
+    const pages = [
+      { id },
+      { id, messageCursor: 42, messageLimit: 10 },
+      { id, messageTail: true, messageLimit: 4 },
+    ];
+    for (const page of pages) {
+      assert.deepEqual((await read(page)).structuredContent, { messages: [] });
+    }
+    const mixed = await read({ id, messageTail: true, messageCursor: 0 });
+    assert.equal(mixed.isError, true);
+    assert.match(mixed.content[0].text, /messageCursor/);
+    assert.deepEqual(
+      fake
+        .requests()
+        .filter(({ method }) => method === "session_detail")
+        .map(({ params }) => params),
+      pages,
+    );
+  } finally {
+    await client.close();
+  }
+});
 
 test("host tools are listed with their schema and hand the Codex caller from the call", async () => {
   const fake = engine("codex", [tool, reader]);

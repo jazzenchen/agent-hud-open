@@ -119,12 +119,26 @@ function registerHud(server: McpServer) {
     "hud_session",
     {
       description:
-        "Read a known session’s recorded usage entries, parent and children by exact ID. Discover recent or historical sessions with hud_sessions; this query does not start ingestion.",
-      inputSchema: z.object({
-        id: z.string().min(1),
-        messageCursor: z.number().int().nonnegative().optional(),
-        messageLimit: z.number().int().min(1).max(200).optional(),
-      }),
+        "Read a known session’s recorded messages, usage, parent and children by exact ID from hud_sessions. By default messages start at the beginning. Pass nextMessageCursor as messageCursor to page forward. This query does not start ingestion.",
+      inputSchema: z
+        .object({
+          id: z.string().min(1),
+          messageCursor: z.number().int().nonnegative().optional(),
+          messageLimit: z.number().int().min(1).max(200).optional(),
+          messageTail: z
+            .boolean()
+            .optional()
+            .describe(
+              "Set true without messageCursor to read the most recent page of messages. Reaching the end of the log does not mean the task is complete.",
+            ),
+        })
+        .refine(
+          ({ messageTail, messageCursor }) =>
+            !messageTail || messageCursor === undefined,
+          {
+            message: "Omit messageCursor when messageTail is true.",
+          },
+        ),
       annotations: readOnly,
     },
     (params) => guarded("session_detail", params),

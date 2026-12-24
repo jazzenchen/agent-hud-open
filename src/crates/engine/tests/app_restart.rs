@@ -97,7 +97,8 @@ fn a_relay_started_while_the_app_restarts_still_lists_agent_messages() {
 
     let running = app(&data, &messaging);
     let mut open = Relay::start(&data);
-    assert_eq!(open.tools()["result"], messaging);
+    let tools = open.tools();
+    assert_eq!(tools["result"], messaging, "{tools}");
 
     // The app quits for an update.
     drop(running);
