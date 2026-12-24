@@ -55,7 +55,8 @@ async function action(method,{change,pick}){
  }
  return window.empty?[]:[structuredClone(row)];
 }
-createRoot(document.body).render(<ExperimentalPane snapshot={{connection:{platform:"macos"}}} action={action} active={false} config={{}} update={()=>{}}/>);
+function Settings(){const [config,update]=React.useState({});return <ExperimentalPane snapshot={{connection:{platform:"macos"}}} action={action} active={false} config={config} update={patch=>update(old=>({...old,...patch}))}/>;}
+createRoot(document.body).render(<Settings/>);
 `
             : null,
       },
@@ -71,6 +72,13 @@ createRoot(document.body).render(<ExperimentalPane snapshot={{connection:{platfo
   await expect(
     page.getByRole("heading", { name: "Custom agents" }),
   ).toBeVisible();
+  const browser = toggle("Browser extension");
+  await expect(browser).not.toBeChecked();
+  await browser.click();
+  await expect(browser).toBeChecked();
+  await expect(toggle("Show after each copy")).not.toBeChecked();
+  await browser.click();
+  await expect(browser).not.toBeChecked();
   const name = page.getByLabel("Name", { exact: true });
   await expect(page.getByLabel("Agent ID")).toHaveCount(0);
   await name.fill("My Agent");

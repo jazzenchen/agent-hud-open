@@ -30,6 +30,8 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
             ? `
  import React from "react";
  import {createRoot} from "react-dom/client";
+ import {openSettingsSteps} from "../src/guide/steps";
+ window.guideStep=openSettingsSteps.find(step=>step.page==="hooks-settings");
  import {HooksSettings} from "../src/settings/HooksSettings";
  import {sidebarPages} from "../src/settings/pages";
  window.pages=sidebarPages([],x=>x,"en").map(p=>p.id);
@@ -68,6 +70,9 @@ test("Hooks & Plugins inspects on open, confirms removal and leaves paused agent
   await expect(button("Repair")).toBeEnabled();
   await expect(button("Repair all")).toBeDisabled();
   await page.evaluate(() => window.finish());
+  const step = await page.evaluate(() => window.guideStep);
+  await expect(page.locator(`[data-guide="${step.anchor}"]`)).toBeVisible();
+  expect(step.body).toContain("Remove all integrations");
   await expect(claude).toContainText("Healthy");
   await expect(page.getByText("Custom agents")).toHaveCount(0);
   await expect(page.getByText("Custom plugins")).toHaveCount(0);

@@ -58,6 +58,7 @@
   "Refresh, select only this event for turn-log and enable it. This example needs no access to prompts or replies.": "Yenileyin, turn-log için yalnızca bu olayı seçip eklentiyi etkinleştirin. Bu örnek istemlere veya yanıtlara erişmez.",
   "Remote hooks": "Uzak kancalar",
   "Remove Agent HUD integrations and pause automatic setup. Approvals, messages and remote controls may stop working. Shared skills still in use will stay.": "Agent HUD entegrasyonları kaldırılır ve otomatik kurulum duraklatılır. Onaylar, mesajlar ve uzaktan denetim çalışmayabilir. Kullanılan ortak beceriler korunur.",
+  "At launch, Agent HUD can add hooks, plugins and MCP tools for live status, approvals and messages. Review them here. Before uninstalling, choose Remove all integrations to clean up and pause setup.": "Agent HUD açılışta canlı durum, onaylar ve mesajlar için kancalar, eklentiler ve MCP araçları ekleyebilir. Bunları buradan inceleyin. Uygulamayı kaldırmadan önce “Tüm entegrasyonları kaldır” ile entegrasyonları silip kurulumu duraklatın.",
   "Remove all integrations": "Tüm entegrasyonları kaldır",
   "Remove integration": "Entegrasyonu kaldır",
   "Remove this registration and its hooks from settings.json?": "Bu kayıt ve settings.json içindeki kancaları kaldırılsın mı?",

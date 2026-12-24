@@ -282,9 +282,11 @@ export function HooksSettings({ snapshot, action }: SettingsPaneProps) {
         plain={!agents.length}
         title={
           <>
-            {busy && !agents.length
-              ? t("Checking…")
-              : t("{{count}} agents", { count: agents.length })}
+            <span data-guide="agent-integrations">
+              {busy && !agents.length
+                ? t("Checking…")
+                : t("{{count}} agents", { count: agents.length })}
+            </span>
             {attention > 0 && (
               <> · {t("{{count}} need attention", { count: attention })}</>
             )}

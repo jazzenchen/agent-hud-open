@@ -57,6 +57,7 @@
   "Refresh, select only this event for turn-log and enable it. This example needs no access to prompts or replies.": "按「重新整理」，在 turn-log 中只選取這個事件並啟用。此範例無需讀取提示詞或回覆。",
   "Remote hooks": "遠端控制 Hooks",
   "Remove Agent HUD integrations and pause automatic setup. Approvals, messages and remote controls may stop working. Shared skills still in use will stay.": "移除 Agent HUD 整合並暫停自動設定。審批、訊息和遠端控制可能無法使用。仍在使用的共用技能會保留。",
+  "At launch, Agent HUD can add hooks, plugins and MCP tools for live status, approvals and messages. Review them here. Before uninstalling, choose Remove all integrations to clean up and pause setup.": "啟動時，Agent HUD 可自動加入 Hooks、外掛和 MCP 工具，提供即時狀態、核准和訊息收發。你可以在這裡檢視各項整合。解除安裝前，請選「移除所有整合」清理並暫停自動設定。",
   "Remove all integrations": "移除所有整合",
   "Remove integration": "移除整合",
   "Remove this registration and its hooks from settings.json?": "移除登記並從 settings.json 刪除此智慧體的 Agent HUD Hooks？",

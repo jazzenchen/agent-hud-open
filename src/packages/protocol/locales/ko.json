@@ -57,6 +57,7 @@
   "Refresh, select only this event for turn-log and enable it. This example needs no access to prompts or replies.": "새로 고침 후 turn-log에서 이 이벤트만 선택하고 활성화하세요. 프롬프트나 답변에 접근할 필요가 없습니다.",
   "Remote hooks": "원격 훅",
   "Remove Agent HUD integrations and pause automatic setup. Approvals, messages and remote controls may stop working. Shared skills still in use will stay.": "Agent HUD 연동을 해제하고 자동 설정을 일시 중지합니다. 승인, 메시지, 원격 제어가 작동하지 않을 수 있습니다. 사용 중인 공유 스킬은 유지됩니다.",
+  "At launch, Agent HUD can add hooks, plugins and MCP tools for live status, approvals and messages. Review them here. Before uninstalling, choose Remove all integrations to clean up and pause setup.": "Agent HUD는 시작할 때 실시간 상태, 승인 및 메시지를 위한 후크, 플러그인과 MCP 도구를 자동으로 추가할 수 있습니다. 여기서 연동 내역을 확인하세요. 앱을 삭제하기 전에 ‘모든 연동 해제’를 선택하면 연동이 제거되고 자동 설정이 일시 중지됩니다.",
   "Remove all integrations": "모든 연동 해제",
   "Remove integration": "연동 해제",
   "Remove this registration and its hooks from settings.json?": "등록을 해제하고 settings.json에서 해당 훅을 삭제할까요?",
