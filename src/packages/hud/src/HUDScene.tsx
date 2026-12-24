@@ -470,6 +470,7 @@ export function HUDScene({
             domExited={domExited}
           />
           <HUDExpandedSurface
+            screen={screen}
             config={config}
             edge={edge}
             cardVisible={cardVisible}

@@ -25,6 +25,7 @@ export function outsideSimplePanel(
   strip: HUDRect,
   edge: HUDEdge,
   radius: number,
+  screen: { width: number; height: number },
 ): string {
   const { x, y, width: w, height: h } = simplePanelRect(strip, edge);
   const r = Math.max(0, Math.min(radius, w / 2, h / 2));
@@ -32,7 +33,7 @@ export function outsideSimplePanel(
   const panel =
     `M${x + r} ${y}H${x + w - r}${arc(x + w, y + r)}V${y + h - r}${arc(x + w - r, y + h)}` +
     `H${x + r}${arc(x, y + h - r)}V${y + r}${arc(x + r, y)}Z`;
-  return `path(evenodd, "M-100000 -100000H100000V100000H-100000Z${panel}")`;
+  return `path(evenodd, "M0 0H${screen.width}V${screen.height}H0Z${panel}")`;
 }
 
 /** The outline a detached card or a Simple panel draws round its body, in

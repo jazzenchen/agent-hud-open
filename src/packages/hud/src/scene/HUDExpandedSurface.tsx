@@ -8,8 +8,7 @@ import {
   surfaceExitTarget,
 } from "./expanded-origin";
 import type { useNotchGeometry } from "./NotchSurface";
-import { outsideSimplePanel } from "./simple-panel";
-import { surfaceBorder } from "./simple-panel";
+import { outsideSimplePanel, surfaceBorder } from "./simple-panel";
 import { SurfaceContent, type SurfaceContentProps } from "./SurfaceContent";
 import { PanelBackdrop, customSurfaceFill } from "../panel/PanelBackdrop";
 import { usePanelServices } from "../PanelContext";
@@ -29,6 +28,7 @@ import {
 } from "./glass-shape";
 
 export function HUDExpandedSurface({
+  screen,
   config,
   edge,
   cardVisible,
@@ -55,6 +55,7 @@ export function HUDExpandedSurface({
   domExited,
   ...content
 }: Omit<SurfaceContentProps, "rowLight" | "bodyWidth" | "active"> & {
+  screen: { width: number; height: number };
   cardVisible: boolean;
   hoverPhase?: string;
   detached: boolean;
@@ -135,7 +136,7 @@ export function HUDExpandedSurface({
   const enclosed = config.mode === "simple" && open && !detached;
   const cut =
     config.mode === "simple" && !enclosed
-      ? outsideSimplePanel(strip, edge, metricsRadius)
+      ? outsideSimplePanel(strip, edge, metricsRadius, screen)
       : undefined;
 
   // Over Clear glass where the look lets the desktop through, the glass follows the panel (useHUDGlass)
@@ -218,6 +219,7 @@ export function HUDExpandedSurface({
   return (
     <div
       ref={holder}
+      className="hud-surface-holder"
       style={{
         position: "absolute",
         inset: 0,

@@ -17,3 +17,9 @@
 .hud-card:empty {
   display: none;
 }
+
+/* AnimatePresence keeps the card mounted through its exit. Drop the inline
+   dock cutout only once the last card has actually left the canvas. */
+.hud-surface-holder:empty {
+  clip-path: none !important;
+}
