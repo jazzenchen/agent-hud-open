@@ -171,3 +171,115 @@ fn a_stopped_turn_of_agent_huds_own_server_ends_at_the_canceled_tool() {
         (false, Some("interrupted"))
     );
 }
+
+/// Antigravity Desktop 2.43 (#322). A planner can report DONE between
+/// background messages, even when another task is still running.
+struct BackgroundLog {
+    log: Log,
+    step: u64,
+}
+
+impl BackgroundLog {
+    fn new() -> Self {
+        let path = "/home/.gemini/antigravity/brain/chat/.system_generated/logs/transcript.jsonl";
+        Self {
+            log: Log::new(path.into(), "antigravity"),
+            step: 0,
+        }
+    }
+
+    fn event(&mut self, mut value: Value) {
+        self.step += 1;
+        value["step_index"] = json!(self.step);
+        value["timestamp"] = json!(1_800_000_000_000_u64 + self.step);
+        self.log.parse(&value);
+    }
+
+    fn start(&mut self, id: u64, description: &str) {
+        self.event(json!({"type":"GENERIC","source":"MODEL","status":"RUNNING",
+            "content":format!("Tool is running as a background task with task id: chat/task-{id}\nTask Description: {description}")}));
+    }
+
+    fn system(&mut self, content: &str) {
+        self.event(
+            json!({"type":"SYSTEM_MESSAGE","source":"SYSTEM","status":"DONE","content":content}),
+        );
+    }
+
+    fn message(&mut self, id: u64, body: &str) {
+        self.system(&format!("[Message] timestamp=now sender=chat/task-{id} priority=MESSAGE_PRIORITY_HIGH content={body}"));
+    }
+
+    fn done(&mut self) {
+        self.event(
+            json!({"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","tool_calls":[]}),
+        );
+    }
+
+    fn running(&self) -> bool {
+        self.log.live.turns.back().unwrap().running
+    }
+}
+
+#[test]
+fn background_commands_keep_one_turn_open_through_the_final_wakeup() {
+    let mut log = BackgroundLog::new();
+    log.event(json!({"type":"USER_INPUT","source":"USER_EXPLICIT","content":"Build"}));
+    log.event(
+        json!({"type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"run_command"}]}),
+    );
+    log.start(1, "build");
+    log.start(2, "check");
+    log.done();
+    assert!(log.running());
+    assert!(log.log.live.activity.as_ref().unwrap().calls.is_empty());
+    log.message(1, "Background command is still running after 300s: build");
+    log.message(
+        2,
+        r#"Task id "chat/task-2" was canceled with result: stopped"#,
+    );
+    log.done();
+    assert!(log.running());
+    log.message(1, r#"Task id "chat/task-1" finished with result: ok"#);
+    assert!(log.running());
+    log.done();
+    assert!(!log.running());
+    assert_eq!(log.log.live.turns.len(), 1);
+    assert_eq!(
+        log.log.live.turns.back().unwrap().outcome.as_deref(),
+        Some("completed")
+    );
+}
+
+#[test]
+fn only_the_tracked_timer_sender_can_finish_it_with_a_plain_prompt() {
+    let mut log = BackgroundLog::new();
+    log.start(3, "Timer: 30s, Prompt: check again");
+    log.done();
+    log.message(4, "check again");
+    log.done();
+    assert!(log.running());
+    log.message(3, "check again");
+    assert!(log.running());
+    log.done();
+    assert!(!log.running());
+    log.message(3, "check again");
+    assert!(!log.running());
+}
+
+#[test]
+fn server_restart_clears_background_work_even_without_a_planner_response() {
+    for subject in ["background tasks", "subagents and background tasks"] {
+        let mut log = BackgroundLog::new();
+        log.start(1, "build");
+        log.start(2, "check");
+        log.done();
+        assert!(log.running());
+        log.system(&format!(
+            "[Notice] All your {subject} have been stopped due to server restart."
+        ));
+        assert!(!log.running());
+        log.done();
+        assert!(!log.running());
+    }
+}

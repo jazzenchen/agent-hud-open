@@ -11,6 +11,61 @@ use crate::transcript::{
 use crate::{Log, Usage};
 use serde_json::{json, Value};
 
+// A tool result can hand work off to a task. Its foreground call ends then,
+// but the task survives planner responses and incremental transcript reads.
+const TASKS: &str = "backgroundTasks";
+
+fn background_start<'a>(content: &'a str, session: &str) -> Option<(&'a str, bool)> {
+    let mut lines = content.trim().lines();
+    let id = lines
+        .next()?
+        .strip_prefix("Tool is running as a background task with task id: ")?
+        .trim();
+    let number = id.strip_prefix(session)?.strip_prefix("/task-")?;
+    if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let timer = lines.any(|line| line.starts_with("Task Description: Timer:"));
+    Some((id, timer))
+}
+
+/// Only the envelope identifies the sender. A command's output can itself
+/// contain other tasks' completion messages.
+fn background_wakeup(tasks: &mut Value, content: &str) -> bool {
+    let Some((header, body)) = content
+        .trim_start()
+        .strip_prefix("[Message] ")
+        .and_then(|message| message.split_once(" content="))
+    else {
+        return false;
+    };
+    let Some(id) = header
+        .split_whitespace()
+        .find_map(|field| field.strip_prefix("sender="))
+    else {
+        return false;
+    };
+    let Some(tasks) = tasks.as_object_mut() else {
+        return false;
+    };
+    let Some(timer) = tasks.get(id).and_then(Value::as_bool) else {
+        return false;
+    };
+    // A one-shot timer sends just its prompt. Ordinary progress (including
+    // "still running") wakes the planner without closing the task.
+    if timer
+        || body
+            .strip_prefix(&format!("Task id \"{id}\" "))
+            .is_some_and(|result| {
+                result.starts_with("finished with result:")
+                    || result.starts_with("was canceled with result:")
+            })
+    {
+        tasks.remove(id);
+    }
+    true
+}
+
 fn tool_work(name: &str) -> Work {
     match name {
         "run_command" | "send_command_input" | "command_status" => Work::Shell,
@@ -28,6 +83,15 @@ fn tool_work(name: &str) -> Work {
 }
 
 impl Log {
+    fn antigravity_turn(&mut self, step: u64) -> String {
+        let turn = self.source_state["turn"]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("step-{step}"));
+        self.source_state["turn"] = json!(turn);
+        turn
+    }
+
     pub fn antigravity(&mut self, v: &Value) {
         if !self
             .path
@@ -76,9 +140,46 @@ impl Log {
             return;
         }
 
+        if kind == "SYSTEM_MESSAGE" && v["source"] == "SYSTEM" {
+            let Some(content) = text(&v["content"]) else {
+                return;
+            };
+            let Some(turn) = self.source_state["turn"].as_str().map(str::to_owned) else {
+                return;
+            };
+            let Some(tasks) = self.source_state.get_mut(TASKS).filter(|v| v.is_object()) else {
+                return;
+            };
+            if matches!(
+                content.trim(),
+                "[Notice] All your background tasks have been stopped due to server restart."
+                    | "[Notice] All your subagents and background tasks have been stopped due to server restart."
+            ) {
+                *tasks = Value::Null;
+                if self.live.activity.as_ref().is_none_or(|a| a.calls.is_empty())
+                {
+                    self.live.observe_source(&turn, false, None, at, Some("interrupted"));
+                }
+            } else if background_wakeup(tasks, content) {
+                // Even the final completion wakes the planner. Only its next
+                // response can say whether the turn has finished.
+                self.live.observe_source(&turn, true, None, at, None);
+            }
+            return;
+        }
+
         if matches!(kind, "GENERIC" | "TOOL_RESPONSE") {
             self.call_timing.request_at[0] = Some(at);
-            if let Some(turn) = self.source_state["turn"].as_str().map(str::to_owned) {
+            let started = if kind == "GENERIC" && v["status"] == "RUNNING" {
+                text(&v["content"]).and_then(|content| background_start(content, &raw))
+            } else {
+                None
+            };
+            if let Some((id, timer)) = started {
+                self.source_state[TASKS][id] = json!(timer);
+                let turn = self.antigravity_turn(step);
+                self.live.observe_source(&turn, true, None, at, None);
+            } else if let Some(turn) = self.source_state["turn"].as_str().map(str::to_owned) {
                 self.live.touch_source(&turn, at);
             }
             let failed = v["status"] == "ERROR";
@@ -98,6 +199,7 @@ impl Log {
             let own = self.path.iter().any(|part| part == super::acp::OWN_FOLDER);
             let turn = self.source_state["turn"].as_str().map(str::to_owned);
             if let (true, true, Some(turn)) = (refused || stopped, own, turn) {
+                self.source_state[TASKS] = Value::Null;
                 self.live
                     .observe_source(&turn, false, None, at, Some("interrupted"));
             }
@@ -112,11 +214,7 @@ impl Log {
             self.model = model.to_owned();
         }
 
-        let turn = self.source_state["turn"]
-            .as_str()
-            .map(str::to_owned)
-            .unwrap_or_else(|| format!("step-{step}"));
-        self.source_state["turn"] = json!(turn);
+        let turn = self.antigravity_turn(step);
         if let Some(activity) = &mut self.live.activity {
             activity.calls.clear();
         }
@@ -141,6 +239,14 @@ impl Log {
         }
 
         let status = text(&v["status"]).unwrap_or("");
+        let pending = self.source_state[TASKS]
+            .as_object()
+            .is_some_and(|tasks| !tasks.is_empty());
+        if self.source_state[TASKS].is_object()
+            && (!pending || matches!(status, "ERROR" | "CANCELED"))
+        {
+            self.source_state[TASKS] = Value::Null;
+        }
         if !calls.is_empty() && !matches!(status, "ERROR" | "CANCELED") {
             self.live.observe_source(&turn, true, None, at, None);
             let activity = self.live.activity.get_or_insert_with(Default::default);
@@ -149,7 +255,7 @@ impl Log {
             }
         } else {
             let outcome = match status {
-                "DONE" => Some("completed"),
+                "DONE" if !pending => Some("completed"),
                 "CANCELED" => Some("interrupted"),
                 "ERROR" => Some("failed"),
                 _ => None,
