@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@agent-hud/ui/format-context";
 import {
   Section,
@@ -22,7 +22,15 @@ type Change = Claude | Manual | { id: string; remove: true };
 export function CustomAgents({
   action,
   nativePicker,
-}: Pick<SettingsPaneProps, "action"> & { nativePicker: boolean }) {
+  reveal,
+}: Pick<SettingsPaneProps, "action"> & {
+  nativePicker: boolean;
+  reveal?: boolean;
+}) {
+  const heading = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (reveal) heading.current?.scrollIntoView({ block: "start" });
+  }, [reveal]);
   const t = useT();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [manual, setManual] = useState(false);
@@ -101,7 +109,7 @@ export function CustomAgents({
   };
   return (
     <Section
-      title={t("Custom agents")}
+      title={<span ref={heading}>{t("Custom agents")}</span>}
       subtitle={
         manual
           ? t(

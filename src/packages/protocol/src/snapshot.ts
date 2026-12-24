@@ -141,6 +141,8 @@ export interface Snapshot {
   totals: TokenTotals;
   quotas: Quota[];
   sessions: Session[];
+  /** Latest retained report time (Unix ms) by registered custom agent ID. */
+  customAgentReports?: Record<string, number>;
   timeline: TimelinePoint[];
   providers: Provider[];
   /** From Core: every client, in the agents' order (`ClientRow`). */

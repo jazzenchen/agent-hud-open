@@ -32,13 +32,15 @@ test("event subscriptions need explicit content access and can be narrowed and r
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {ExperimentalPane} from "../src/settings/ExperimentalPane";
+import {CustomAgentReports} from "../src/settings/brands/CustomAgentReports";
+import {SettingsNavigation} from "../src/settings/SettingsNavigation";
 
 import {sidebarPages} from "../src/settings/pages";
 window.pages=sidebarPages([],x=>x,"en").map(p=>p.id);
 window.changes=[];
 const row={name:"review",valid:true,revision:"v1",requiresContent:true,enabled:false,configured:false,events:["session.request.opened","session.request.closed"],selected:[],targets:["https://example.org"]};
 let agents=[];
-async function action(method,{change,pick}){
+async function action(method,{change,pick}={}){
  if(method==="custom_agents"){
    if(pick)return pick==="executable"?"/bin/myagent":"/tmp/.agent";
    if(change?.format==="claude")window.registration=change;
@@ -55,7 +57,17 @@ async function action(method,{change,pick}){
  }
  return window.empty?[]:[structuredClone(row)];
 }
-function Settings(){const [config,update]=React.useState({});return <ExperimentalPane snapshot={{connection:{platform:"macos"}}} action={action} active={false} config={config} update={patch=>update(old=>({...old,...patch}))}/>;}
+function Settings(){
+  const [config,update]=React.useState({});
+  const [page,go]=React.useState("experimental");
+  const [reports,report]=React.useState({});
+  window.showAgents=()=>go("agents");
+  window.report=report;
+  if(page==="agents")return <SettingsNavigation.Provider value={go}>
+    <CustomAgentReports action={action} reports={reports}/>
+  </SettingsNavigation.Provider>;
+  return <ExperimentalPane section={page.split("/")[1]} snapshot={{connection:{platform:"macos"}}} action={action} active={false} config={config} update={patch=>update(old=>({...old,...patch}))}/>;
+}
 createRoot(document.body).render(<Settings/>);
 `
             : null,
@@ -109,6 +121,15 @@ createRoot(document.body).render(<Settings/>);
   await expect(command).toBeVisible();
   await page.getByText("Terminal example").click();
   await expect(page.getByText("echo session.created")).toBeVisible();
+  await page.evaluate(() => window.showAgents());
+  const registered = page.locator(".brand-row").filter({ hasText: "Demo" });
+  await expect(registered).toContainText("No recent reports");
+  await expect(registered.getByRole("switch")).toHaveCount(0);
+  await page.evaluate(() => window.report({ "custom-demo": Date.now() }));
+  await expect(registered).toContainText("Last report");
+  await expect(registered.locator(".brand-dot")).toHaveClass(/is-green/);
+  await button("Manage").click();
+  await expect(command).toBeVisible();
   await button("Remove").click();
   await expect(command).toHaveCount(0);
   await expect(
@@ -160,4 +181,8 @@ createRoot(document.body).render(<Settings/>);
   await expect(
     page.getByText("tail ~/.agent-hud/plugins/turn-log/turns.log"),
   ).toBeVisible();
+  await page.evaluate(() => window.showAgents());
+  await expect(
+    page.getByRole("heading", { name: "Custom agents" }),
+  ).toHaveCount(0);
 });

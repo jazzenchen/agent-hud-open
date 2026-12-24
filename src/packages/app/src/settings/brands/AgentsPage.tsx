@@ -14,6 +14,7 @@ import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
+import { CustomAgentReports } from "./CustomAgentReports";
 import { GeminiAccess } from "./GeminiAccess";
 import { agentItems, brandOn, brandProblem, brandQuota } from "./agent-items";
 import { BrandMessages } from "./BrandMessages";
@@ -188,6 +189,14 @@ export function AgentsPage({
         loading={found.loading}
         first={open}
         above={above}
+        below={
+          snapshot.mode !== "demo" && (
+            <CustomAgentReports
+              action={action}
+              reports={snapshot.customAgentReports}
+            />
+          )
+        }
         pending={pending}
         toggle={toggle}
         switchLabel={(item) => t("Enable {{agent}}", { agent: item.name })}

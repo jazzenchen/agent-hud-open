@@ -311,6 +311,10 @@ impl crate::AgentHudCore {
             // What the person asked to read again that is not read yet.
             snapshot["accountsAsking"] = json!(self.accounts.asking);
             snapshot["archived"] = self.archive_facts();
+            let reports = self.hook_events.custom_report_times();
+            if !reports.is_empty() {
+                snapshot["customAgentReports"] = json!(reports);
+            }
             snapshot
         })
     }

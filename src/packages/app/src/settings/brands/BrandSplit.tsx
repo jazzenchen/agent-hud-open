@@ -49,6 +49,7 @@ export function BrandSplit({
   items,
   first,
   above,
+  below,
   pending,
   toggle,
   switchLabel,
@@ -62,6 +63,7 @@ export function BrandSplit({
   first?: string | null;
   /** What stands above the list: the settings for every agent. */
   above?: ReactNode;
+  below?: ReactNode;
   pending?: boolean;
   /** What a row's switch does; none on a list whose rows have none. */
   toggle?: (item: BrandListItem, on: boolean) => void;
@@ -155,6 +157,7 @@ export function BrandSplit({
           <div className="brand-rows is-absent">{absent.map(row)}</div>
         </Collapsible>
       )}
+      {below}
     </div>
   );
   if (wide)

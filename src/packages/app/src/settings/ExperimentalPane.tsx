@@ -21,7 +21,8 @@ export function ExperimentalPane({
   config: supplied,
   update,
   active = true,
-}: SettingsPaneProps) {
+  section,
+}: SettingsPaneProps & { section?: string | null }) {
   const config = { ...defaultHUDConfig, ...supplied },
     t = useT();
   const { fadeSlide } = displayControls({ config, update, t });
@@ -78,6 +79,7 @@ export function ExperimentalPane({
         </Section>
       )}
       <CustomAgents
+        reveal={section === "custom-agents"}
         action={action}
         nativePicker={snapshot.connection.platform === "macos"}
       />

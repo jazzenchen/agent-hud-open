@@ -3,6 +3,7 @@
 //! to the island tracker before a later report can replace it.
 use super::*;
 use crate::{AgentHudCore, StandardEvent};
+use std::collections::BTreeMap;
 
 fn text<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
     value[field]
@@ -69,6 +70,25 @@ impl StandardEvent {
             kind: "standard".into(),
             data,
         })
+    }
+}
+
+impl HookEvidence {
+    /// Use all retained observations, even when their sessions are outside
+    /// the panel's current scope. Only accepted reports carry a timestamp.
+    pub(crate) fn custom_report_times(&self) -> BTreeMap<&str, i64> {
+        self.sessions
+            .iter()
+            .filter(|(source, _)| source.starts_with("custom-"))
+            .filter_map(|(source, sessions)| {
+                sessions
+                    .values()
+                    .filter_map(|session| session.observation.as_ref())
+                    .map(|report| report.at_ms)
+                    .max()
+                    .map(|at| (source.as_str(), at))
+            })
+            .collect()
     }
 }
 
@@ -172,6 +192,27 @@ impl AgentHudCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn latest_custom_report_spans_sessions_and_expires_with_the_observation() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], dir.path().into());
+        let now = chrono::Utc::now().timestamp_millis();
+        for (session, at) in [("a", now), ("b", now - 100), ("a", now - 200)] {
+            let report = StandardEvent::custom_report(
+                "custom-demo",
+                "Demo",
+                &json!({"type":"session.created","session_id":session}),
+                at,
+            )
+            .unwrap();
+            core.observe_custom(&report, now);
+        }
+        let snapshot = core.request("snapshot", json!({})).unwrap();
+        assert_eq!(snapshot["customAgentReports"], json!({"custom-demo": now}));
+        core.hook_events.ingest(&[], now + 30 * DAY);
+        assert!(core.hook_events.custom_report_times().is_empty());
+    }
+
     #[test]
     fn live_reports_keep_short_turns_and_use_the_registered_identity() {
         let dir = tempfile::tempdir().unwrap();

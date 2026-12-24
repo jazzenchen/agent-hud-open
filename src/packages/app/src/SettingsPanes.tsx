@@ -86,7 +86,8 @@ export default function SettingsPane({
     );
   if (page === "local-network") return <LocalNetworkPane {...settingsProps} />;
   if (page === "updates") return <UpdatesPane {...settingsProps} />;
-  if (page === "experimental") return <ExperimentalPane {...settingsProps} />;
+  if (page === "experimental")
+    return <ExperimentalPane {...settingsProps} section={agent} />;
   if (page === "display" || page === "panel") {
     if (!ready || !selectedId)
       return <LoadingState label={t("Reading displays…")} />;
