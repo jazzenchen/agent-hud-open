@@ -197,6 +197,9 @@ impl StartFixture {
             &uuid::Uuid::new_v4().simple().to_string()[..12]
         ));
         let home = root.join("home");
+        // The fake home holds a private trust file. On elevated Windows a
+        // plain directory can belong to Administrators instead of the user.
+        crate::os::private_directory(&home).unwrap();
         fs::create_dir_all(home.join("project")).unwrap();
         fs::create_dir_all(home.join(".claude")).unwrap();
         fs::create_dir_all(root.join("Applications")).unwrap();

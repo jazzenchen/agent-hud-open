@@ -368,9 +368,13 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let compact = root.path().join(antigravity::transcript::COMPACT);
         let full = root.path().join(antigravity::transcript::FULL);
-        let response = |text: &str| {
-            json!({"type":"PLANNER_RESPONSE","status":"DONE","step_index":111,"content":text})
-                .to_string()
+        // The preview requires user-owned files even when the default
+        // owner on Windows is the Administrators group.
+        let write_response = |path: &Path, text: &str| {
+            let file = crate::os::private_file(path, true).unwrap();
+            let response =
+                json!({"type":"PLANNER_RESPONSE","status":"DONE","step_index":111,"content":text});
+            serde_json::to_writer(file, &response).unwrap();
         };
         let stop = |data: &str, path: &Path| {
             let records = run(
@@ -383,8 +387,8 @@ mod tests {
             assert_eq!(event["data"]["turnId"], "step-111");
             event["data"].clone()
         };
-        std::fs::write(&compact, response("<truncated 123 bytes>")).unwrap();
-        std::fs::write(&full, response(&"文".repeat(5000))).unwrap();
+        write_response(&compact, "<truncated 123 bytes>");
+        write_response(&full, &"文".repeat(5000));
         let preview = stop("both", &compact);
         assert_eq!(preview["transcriptPath"], json!(full));
         assert_eq!(preview["message"], "文".repeat(4096));
