@@ -9,6 +9,7 @@
 //! after a reading the person asked for, and once more when the service
 //! stops, so the next launch starts from the readings the app last showed.
 use super::{AccountReading, Entry, Providers};
+use agent_hud_agents::account::Unread;
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -34,7 +35,7 @@ pub(super) struct RestoredReading {
     pub reading: AccountReading,
     pub checked_at: String,
     pub failed: bool,
-    pub failure: Option<&'static str>,
+    pub failure: Option<Unread>,
     pub notice: Option<String>,
     pub failing_since: Option<i64>,
 }
@@ -79,12 +80,6 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
             };
             super::settle::discard_shadowed_fallback(facts, &mut reading);
             let failed = saved["failed"].as_bool().unwrap_or(false);
-            let failure = match saved["failure"].as_str() {
-                Some("signedOut") => Some("signedOut"),
-                Some("transient") => Some("transient"),
-                Some("failed") => Some("failed"),
-                _ => None,
-            };
             let notice = if failed {
                 saved["failureNotice"]
                     .as_str()
@@ -93,6 +88,15 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
                 saved["notice"].as_str()
             }
             .map(str::to_owned);
+            // Version 1 stores the failure kind and notice separately.
+            // Restored readings are due immediately, without a retry delay.
+            let reason = || notice.clone().unwrap_or_default();
+            let failure = match saved["failure"].as_str() {
+                Some("signedOut") => Some(Unread::SignedOut(reason())),
+                Some("transient") => Some(Unread::transient(reason())),
+                Some("failed") => Some(Unread::Failed(reason())),
+                _ => None,
+            };
             Some(RestoredReading {
                 reading,
                 checked_at,
@@ -129,7 +133,7 @@ pub(super) fn copy(
                 "additionalAccounts": reading.additional_accounts,
                 "notice": reading.notice,
                 "failed": entry.failed,
-                "failure": entry.failure,
+                "failure": entry.failure.as_ref().map(Unread::kind),
                 "failureNotice": entry.notice,
                 "failingSince": entry.failing_since,
                 "sessionRecords": reading.session_records,

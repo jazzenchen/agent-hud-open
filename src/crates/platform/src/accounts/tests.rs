@@ -502,13 +502,12 @@ fn the_restart_copy_keeps_a_failed_reading_failed_on_restore() {
     reading.quotas = vec![json!({"id":"second:5h","usedPercent":100,"status":"normal"})];
     let mut failed = entry(reading, Some("2026-10-20T10:00:00+00:00"), false);
     failed.failed = true;
-    failed.failure = Some("signedOut");
+    failed.failure = Some(Unread::SignedOut("Sign in again".into()));
     failed.notice = Some("Sign in again".into());
     failed.failing_since = Some(1234);
-    restart_copy::save(
-        &data,
-        &restart_copy::copy(&BTreeMap::from([("second", failed)]), &HashMap::new()),
-    );
+    let copy = restart_copy::copy(&BTreeMap::from([("second", failed)]), &HashMap::new());
+    assert_eq!(copy["providers"][0]["failure"], "signedOut");
+    restart_copy::save(&data, &copy);
 
     let service = AccountService::with_readers(
         directory.path().join("home"),
@@ -521,7 +520,10 @@ fn the_restart_copy_keeps_a_failed_reading_failed_on_restore() {
     let state = service.shared.state.lock().unwrap();
     let restored = &state.entries["second"];
     assert!(restored.failed);
-    assert_eq!(restored.failure, Some("signedOut"));
+    assert_eq!(
+        restored.failure,
+        Some(Unread::SignedOut("Sign in again".into()))
+    );
     assert_eq!(restored.notice.as_deref(), Some("Sign in again"));
     assert_eq!(restored.failing_since, Some(1234));
     drop(state);
