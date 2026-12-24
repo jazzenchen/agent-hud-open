@@ -14,6 +14,8 @@ export interface Ground {
   light: boolean;
   /** A solid look with transparency. */
   seeThrough?: boolean;
+  /** Colours that tell levels apart without relying on hue. */
+  colorblind?: boolean;
 }
 
 /** The ground a screen's look gives the HUD drawn on it (Open's
@@ -98,14 +100,41 @@ const LEVEL_SEE_THROUGH = {
   dark: { ok: "#9df0c0", warning: "#ffe08a", critical: "#ffa39b" },
   light: { ok: "#135e25", warning: "#6e4900", critical: "#a1000f" },
 };
+// The same levels for a person who cannot tell red from green: fine is a
+// blue and a problem an orange, so no two levels share a hue, and each keeps
+// the depth its ground needs (a light HUD's fills about 3:1, its text about
+// 4.5:1, the see-through shades paler on dark and deeper on light).
+const LEVEL_FILL_COLORBLIND = {
+  dark: { ok: "#4da3ff", warning: "#ffd23f", critical: "#ff8a3d" },
+  light: { ok: "#0b63c5", warning: "#c08000", critical: "#c2410c" },
+};
+const LEVEL_TEXT_LIGHT_COLORBLIND = {
+  ok: "#0a4f9e",
+  warning: "#946300",
+  critical: "#9a3412",
+};
+const LEVEL_SEE_THROUGH_COLORBLIND = {
+  dark: { ok: "#a9d4ff", warning: "#ffe08a", critical: "#ffc09b" },
+  light: { ok: "#0a3d7a", warning: "#6e4900", critical: "#7c2d12" },
+};
 
 /** A level as a fill: a ring, a bar, a dot. */
 export function levelFill(level: Level, ground: Ground): string {
-  return LEVEL_FILL[ground.light ? "light" : "dark"][level];
+  const shades = ground.colorblind ? LEVEL_FILL_COLORBLIND : LEVEL_FILL;
+  return shades[ground.light ? "light" : "dark"][level];
 }
 
 /** A level as text or a thin glyph. */
 export function levelText(level: Level, ground: Ground): string {
+  if (ground.colorblind) {
+    if (ground.seeThrough)
+      return LEVEL_SEE_THROUGH_COLORBLIND[ground.light ? "light" : "dark"][
+        level
+      ];
+    return ground.light
+      ? LEVEL_TEXT_LIGHT_COLORBLIND[level]
+      : LEVEL_FILL_COLORBLIND.dark[level];
+  }
   if (ground.seeThrough)
     return LEVEL_SEE_THROUGH[ground.light ? "light" : "dark"][level];
   return ground.light ? LEVEL_TEXT_LIGHT[level] : LEVEL_FILL.dark[level];
@@ -163,11 +192,13 @@ export function alertInk(opacity: number, ground: Ground): string {
 
 /** A permission card's controls (Open's PermissionColor): Allow is filled
  * green with black ink in every theme; Deny takes the critical level at
- * .14/.3; Always allow is drawn in the ok level. */
+ * .14/.3; Always allow is drawn in the ok level. Where red and green cannot
+ * be told apart, Allow takes the ok level's blue instead, so it still reads
+ * as the opposite of Deny. */
 export function permissionColors(ground: Ground) {
   const critical = levelFill("critical", ground);
   return {
-    allowFill: "#3ddc84",
+    allowFill: ground.colorblind ? levelFill("ok", ground) : "#3ddc84",
     onAllow: "#000000",
     denyFill: hexAlpha(critical, 0.14),
     denyEdge: hexAlpha(critical, 0.3),

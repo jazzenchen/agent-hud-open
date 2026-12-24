@@ -129,6 +129,8 @@ impl crate::AgentHudCore {
             "appearance" if ["dark", "light", "system"].contains(&value.as_str().unwrap_or("")) => {
             }
             "quotaDisplay" if matches!(value.as_str(), Some("consumed" | "remaining")) => {}
+            // Colours that do not tell levels apart by hue alone.
+            "colorblindMode" if matches!(value.as_str(), Some("off" | "on")) => {}
             "codexHomes" | "claudeHomes" | "antigravityCliSettings"
                 if value.as_array().is_some_and(|homes| {
                     homes.iter().all(|home| {
@@ -500,6 +502,27 @@ mod tests {
             core.apply_setting(key, &json!([])).unwrap();
             assert_eq!(core.settings[key], json!([]));
         }
+    }
+
+    /// The colours that do not tell levels apart by hue are off until the
+    /// person turns them on, and nothing but off and on is taken.
+    #[test]
+    fn colour_blind_colours_default_to_off_and_take_only_off_and_on() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(core.settings["colorblindMode"], "off");
+        core.apply_setting("colorblindMode", &json!("on")).unwrap();
+        let reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(reopened.settings["colorblindMode"], "on");
+        for invalid in [json!("yes"), json!(""), json!(true), json!(null), json!(1)] {
+            assert!(
+                core.apply_setting("colorblindMode", &invalid).is_err(),
+                "{invalid}"
+            );
+            assert_eq!(core.settings["colorblindMode"], "on");
+        }
+        core.apply_setting("colorblindMode", &json!("off")).unwrap();
+        assert_eq!(core.settings["colorblindMode"], "off");
     }
 
     #[test]

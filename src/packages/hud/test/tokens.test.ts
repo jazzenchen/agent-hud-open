@@ -6,6 +6,8 @@ import {
   alertText,
   hudPalette,
   idleText,
+  levelFill,
+  levelText,
   lookGround,
   markLevelText,
   onAlertFill,
@@ -71,4 +73,33 @@ test("a mark's figure takes its level's text shade, or the idle grey's", () => {
   assert.equal(markLevelText("stale", light), "#6e6e73");
   assert.equal(markLevelText("normal", thinDark), "#9df0c0");
   assert.equal(idleText(thinDark), "rgba(255,255,255,0.6)");
+});
+
+test("where red and green cannot be told apart, no two levels share a hue", () => {
+  const darkBlind = { light: false, colorblind: true };
+  const lightBlind = { light: true, colorblind: true };
+  // Fine is a blue and a problem an orange, on either theme.
+  assert.equal(levelFill("ok", darkBlind), "#4da3ff");
+  assert.equal(levelFill("critical", darkBlind), "#ff8a3d");
+  assert.equal(levelFill("ok", lightBlind), "#0b63c5");
+  assert.equal(levelFill("critical", lightBlind), "#c2410c");
+  // The warning stays its own amber, which neither of the others takes.
+  assert.equal(levelFill("warning", darkBlind), "#ffd23f");
+  assert.equal(levelFill("warning", lightBlind), "#c08000");
+  // Text keeps the depth its ground needs.
+  assert.equal(levelText("ok", lightBlind), "#0a4f9e");
+  assert.equal(levelText("critical", lightBlind), "#9a3412");
+  assert.equal(levelText("ok", { ...darkBlind, seeThrough: true }), "#a9d4ff");
+  assert.equal(
+    levelText("critical", { ...lightBlind, seeThrough: true }),
+    "#7c2d12",
+  );
+  // A permission card's Allow no longer sits on the green Deny is the
+  // opposite of.
+  const permissions = permissionColors(darkBlind);
+  assert.equal(permissions.allowFill, "#4da3ff");
+  assert.equal(permissions.denyText, "#ff8a3d");
+  // And the ordinary colours are untouched.
+  assert.equal(levelFill("ok", dark), "#3ddc84");
+  assert.equal(permissionColors(dark).allowFill, "#3ddc84");
 });

@@ -159,6 +159,9 @@ export interface AppSettings {
   takeOverOff?: string[];
   /** Display quota percentages as used or available; readings remain usedPercent. */
   quotaDisplay?: "consumed" | "remaining";
+  /** Colours that tell levels apart without relying on hue; off unless the
+   * person turns it on. */
+  colorblindMode?: "off" | "on";
   /** Additional Codex CLI homes whose signed-in accounts should be read. */
   codexHomes?: string[];
   /** Additional Claude Code CLAUDE_CONFIG_DIR folders whose signed-in accounts should be read. */

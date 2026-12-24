@@ -817,3 +817,28 @@
   justify-content: flex-end;
   padding: 9px var(--settings-inset, 14px);
 }
+
+/* Where red and green cannot be told apart, the pill that says a thing is
+ * fine takes a blue and the one that says it is a problem an orange, so the
+ * two never read as the same colour. */
+html[data-colorblind="on"] .settings-pill.is-green {
+  --pill: #4da3ff;
+  --pill-fill: #0a84ff24;
+}
+html[data-colorblind="on"] .settings-pill.is-red {
+  --pill: #ff8a3d;
+  --pill-fill: #ff8a3d24;
+}
+html[data-colorblind="on"][data-theme="light"] .settings-pill.is-green,
+html[data-colorblind="on"] [data-theme="light"] .settings-pill.is-green {
+  --pill: #0b63c5;
+  --pill-fill: #007aff1a;
+}
+html[data-colorblind="on"][data-theme="light"] .settings-pill.is-red,
+html[data-colorblind="on"] [data-theme="light"] .settings-pill.is-red {
+  --pill: #c2410c;
+  --pill-fill: #ff8a3d26;
+}
+html[data-colorblind="on"] .settings-notice.is-error {
+  background: #ff8a3d1f;
+}

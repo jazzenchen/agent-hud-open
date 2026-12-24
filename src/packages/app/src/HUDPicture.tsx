@@ -12,7 +12,10 @@ import {
 import { panelTransparency } from "@agent-hud/hud/hud-ground";
 import { SourceHoverPanel } from "@agent-hud/hud/HoverPanel";
 import { HUDScene, HUDLogo } from "@agent-hud/hud/HUDScene";
-import { HUDGroundProvider } from "@agent-hud/hud/ground";
+import {
+  HUDColourBlindProvider,
+  HUDGroundProvider,
+} from "@agent-hud/hud/ground";
 import { stripMetrics } from "@agent-hud/hud/geometry";
 import {
   vendorKey,
@@ -296,20 +299,24 @@ export default function HUDPicture() {
                     config.panelLayout.style?.separators !== false ? 10 : 20,
                 }}
               >
-                <HUDGroundProvider look={{ solidTransparency: panelSee }}>
-                  <SourceHoverPanel
-                    config={config}
-                    snapshot={filtered}
-                    focusVendor={
-                      job.params.agent
-                        ? vendorKey(job.params.agent.replace(/^api:/, ""))
-                        : undefined
-                    }
-                    light={light}
-                    Logo={HUDLogo}
-                    active={true}
-                  />
-                </HUDGroundProvider>
+                <HUDColourBlindProvider
+                  colorblind={filtered.settings.colorblindMode === "on"}
+                >
+                  <HUDGroundProvider look={{ solidTransparency: panelSee }}>
+                    <SourceHoverPanel
+                      config={config}
+                      snapshot={filtered}
+                      focusVendor={
+                        job.params.agent
+                          ? vendorKey(job.params.agent.replace(/^api:/, ""))
+                          : undefined
+                      }
+                      light={light}
+                      Logo={HUDLogo}
+                      active={true}
+                    />
+                  </HUDGroundProvider>
+                </HUDColourBlindProvider>
               </div>
             </>
           )}

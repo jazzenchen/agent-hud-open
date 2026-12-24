@@ -1083,3 +1083,29 @@ html:is(
     animation: none;
   }
 }
+/* Colours that do not tell levels apart by hue: the red that means a problem
+ * becomes an orange, and the green that means "on" a blue, so red and green
+ * never carry the same meaning. */
+html[data-colorblind="on"] {
+  --destructive: #b45309;
+  --ring: #1d4ed8;
+}
+html[data-colorblind="on"] [data-theme="dark"] {
+  --destructive: #fb923c;
+  --ring: #60a5fa;
+}
+html[data-colorblind="on"] [data-theme="light"] {
+  --destructive: #b45309;
+  --ring: #1d4ed8;
+}
+html[data-colorblind="on"] [data-slot="switch"][data-state="checked"] {
+  background: #1d4ed8;
+}
+/* A share of a quota past 90%, which the statistics draw from this name: the
+ * orange a problem takes here, on either theme. */
+html[data-colorblind="on"] [data-theme="dark"] {
+  --level-critical: #ff8a3d;
+}
+html[data-colorblind="on"] [data-theme="light"] {
+  --level-critical: #c2410c;
+}
