@@ -1,5 +1,5 @@
 {
-  "src/crates/core/src/ingestion/scan.rs": 520,
-  "src/packages/hud/src/HUDScene.tsx": 601,
+  "src/crates/core/src/ingestion/scan.rs": 510,
+  "src/packages/hud/src/HUDScene.tsx": 576,
   "src/packages/hud/src/bots/clawd-player.ts": 526
 }
