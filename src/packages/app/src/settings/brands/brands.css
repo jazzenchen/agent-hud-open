@@ -314,3 +314,15 @@
   font-size: 15px;
   font-weight: 600;
 }
+
+/* Where red and green cannot be told apart, the dot that says a thing is
+ * fine takes a blue and the badge that says it failed an orange. */
+html[data-colorblind="on"] .brand-dot.is-green {
+  background: #4da3ff;
+}
+html[data-colorblind="on"] .brand-badge.is-ok {
+  background: color-mix(in srgb, #4da3ff 16%, transparent);
+}
+html[data-colorblind="on"] .brand-badge.is-failed {
+  background: color-mix(in srgb, #ff8a3d 18%, transparent);
+}

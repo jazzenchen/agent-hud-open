@@ -5,10 +5,16 @@ import { useTweens } from "../motion";
 
 const PLOT = 22;
 
-/** A share's colour: quiet while it is fine, amber from 70%, red from 90%. */
+/** A share's colour: quiet while it is fine, amber from 70%, red from 90%.
+ * Where red and green cannot be told apart, a problem takes the orange the
+ * app's colour-blind mode gives it, so it never reads as the same colour as
+ * anything fine. */
 export function levelFill(used: number, theme: StatsTheme): string {
   const level = cycleLevel(used);
-  if (level === "critical") return theme.light ? "#e0352b" : "#ff453a";
+  if (level === "critical")
+    return theme.light
+      ? "var(--level-critical, #e0352b)"
+      : "var(--level-critical, #ff453a)";
   if (level === "warning") return theme.light ? "#c27c00" : "#ff9f0a";
   return theme.secondary;
 }

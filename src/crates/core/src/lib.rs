@@ -196,6 +196,9 @@ impl AgentHudCore {
         settings["takeOverOff"] = json!([]);
         settings[agent_hud_agents::gemini::WINDOW_ACCESS] = json!(false);
         settings[agent_hud_agents::grok::account::CONSENT] = json!(false);
+        // Colours that tell levels apart by hue as they always have, until
+        // the person turns on the colour-blind palette.
+        settings["colorblindMode"] = json!("off");
         // The way each provider's quota is read through, and whether its
         // accounts show apart or as one (agents `ways`, `together`).
         settings["quotaSource"] = json!({});

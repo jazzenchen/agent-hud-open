@@ -20,6 +20,8 @@ import { useHUDGeometry } from "./lib/use-hud-geometry";
 import { useSelectedScreen } from "./lib/use-selected-screen";
 import { useRequestDeliveryToasts } from "./lib/use-request-delivery-toasts";
 import { useWindowTheme } from "./lib/use-window-theme";
+import { useAppearance } from "./lib/use-appearance";
+import { HUDColourBlindProvider } from "@agent-hud/hud/ground";
 import { storageKeys } from "./lib/storage-keys";
 import { withAppDraft } from "./lib/app-draft";
 import { useWebLinks } from "./lib/use-web-links";
@@ -138,6 +140,7 @@ function AppContent({
     [collectedSnapshot, store.appDraft, store.sources],
   );
   useRequestDeliveryToasts(snapshot, settings && windowActive);
+  useAppearance(snapshot);
   useWebLinks((url) => act("open_link", { url }));
   const botDirections = useBotDirections(surface && windowActive);
   const measured = geometries[selectedId] ?? null;
@@ -260,7 +263,11 @@ function AppContent({
       setting={snapshotLanguage(snapshot)}
       quotaDisplay={snapshot?.settings.quotaDisplay}
     >
-      {node}
+      <HUDColourBlindProvider
+        colorblind={snapshot?.settings.colorblindMode === "on"}
+      >
+        {node}
+      </HUDColourBlindProvider>
     </FormatProvider>
   );
   if (surface)
