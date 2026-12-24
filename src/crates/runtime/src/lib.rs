@@ -38,6 +38,7 @@ pub use agent_hud_platform::hud_tools;
 pub use agent_hud_platform::installs;
 pub use agent_hud_platform::installs::refresh as refresh_installs;
 pub use agent_hud_platform::instance;
+pub use agent_hud_platform::launched_executable;
 pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
 pub use agent_hud_platform::packaged;

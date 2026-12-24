@@ -6,6 +6,7 @@
 use crate::client_cli::{executable, run_client};
 use agent_hud_runtime::hud_tools::{self, Client, Places, SkillState, CLIENTS};
 use agent_hud_runtime::l10n::tr;
+use agent_hud_runtime::launched_executable;
 use serde_json::{json, Value};
 use std::{
     sync::{Mutex, PoisonError},
@@ -105,7 +106,7 @@ fn status(app: &tauri::AppHandle) -> Result<Value, String> {
     let places = Places::current(&home);
     let options = app.state::<super::HostOptions>();
     let path = options.canonical_executable.as_ref();
-    let running = std::env::current_exe().ok();
+    let running = launched_executable().ok();
     let installed_copy = path.is_some_and(|path| running.as_ref() == Some(path));
     let complete = super::cli::resource("agent-hud-mcp").is_some()
         && super::cli::resource("agent-hud-engine").is_some();
@@ -149,19 +150,23 @@ fn status(app: &tauri::AppHandle) -> Result<Value, String> {
         "clients": clients,
     }))
 }
+fn setup_path(options: &super::HostOptions) -> Result<&std::path::Path, String> {
+    let path = options
+        .canonical_executable
+        .as_deref()
+        .ok_or("No fixed application executable is delegated")?;
+    if launched_executable().map_err(|e| e.to_string())? != path {
+        return Err("MCP setup is only available in the fixed installed app".into());
+    }
+    Ok(path)
+}
 fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String> {
     crate::demo::leaves_clients_alone(app)?;
     let home = agent_hud_runtime::home_directory()?;
     let places = Places::current(&home);
     let client = client(id)?;
     let options = app.state::<super::HostOptions>();
-    let path = options
-        .canonical_executable
-        .as_ref()
-        .ok_or("No fixed application executable is delegated")?;
-    if std::env::current_exe().map_err(|e| e.to_string())? != *path {
-        return Err("MCP setup is only available in the fixed installed app".into());
-    }
+    let path = setup_path(&options)?;
     if install && super::cli::resource("agent-hud-mcp").is_none() {
         return Err("The packaged MCP relay is missing".into());
     }
@@ -180,7 +185,7 @@ fn run(app: &tauri::AppHandle, id: &str, install: bool) -> Result<Value, String>
             Err(format!("{} is not installed", client.name()))
         }
         None => client
-            .set_server(&places, install.then_some(path.as_path()))
+            .set_server(&places, install.then_some(path))
             .map(drop),
     };
     // The skill goes with the server: added once the server is in, and
@@ -405,6 +410,9 @@ pub(crate) fn configuration(
     }
     Ok(rows)
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests_linux;
 
 #[cfg(test)]
 mod configuration_tests {
