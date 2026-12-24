@@ -21,6 +21,7 @@ type Reply = mpsc::Sender<Result<Answer>>;
 pub(in crate::delivery) struct Pool(Mutex<HashMap<String, Arc<Session>>>);
 
 struct Session {
+    directory: Option<PathBuf>,
     input: mpsc::Sender<Action>,
     state: Arc<Mutex<State>>,
 }
@@ -179,12 +180,35 @@ impl Pool {
                 let _ = run(&mut io, &name, rx, &shared);
                 lock(&shared).closed = true;
             })?;
-        sessions.insert(id.into(), Arc::new(Session { input, state }));
+        sessions.insert(
+            id.into(),
+            Arc::new(Session {
+                directory: plan.directory.clone(),
+                input,
+                state,
+            }),
+        );
         Ok(())
     }
 
     pub(in crate::delivery) fn send(&self, request: &SendRequest) -> Result<Answer> {
+        self.send_in(request, None)
+    }
+
+    pub(in crate::delivery) fn send_in(
+        &self,
+        request: &SendRequest,
+        folders: Option<&crate::delivery::manager_folders::ManagerFolders>,
+    ) -> Result<Answer> {
         let session = self.get(&request.session_id).ok_or_else(closed)?;
+        if let Some(folders) = folders.filter(|_| request.operation != Operation::Interrupt) {
+            let folder = folders.get(Provider::Claude, &request.session_id)?;
+            if folder.is_some() && folder != session.directory {
+                return Err(Failure::Unavailable(
+                    "Resume this Claude manager in its assigned directory before sending.".into(),
+                ));
+            }
+        }
         let (tx, rx) = mpsc::channel();
         session
             .input
@@ -476,6 +500,7 @@ mod tests {
         lock(&a.0).insert(
             "qa".into(),
             Arc::new(Session {
+                directory: None,
                 input,
                 state: state.clone(),
             }),

@@ -41,6 +41,7 @@ fn app() -> App {
         fixture.fake.clone(),
         plugin::ClaudeChannel::new(channel.clone()),
         Default::default(),
+        Default::default(),
     );
     App {
         channel,

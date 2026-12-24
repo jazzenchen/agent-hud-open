@@ -7,6 +7,8 @@ use super::*;
 use agent_hud_agents::brand::Means;
 use std::{fs, path::Path, sync::PoisonError};
 
+mod receipts;
+
 impl LocalClients {
     pub fn send(&self, request: SendRequest) -> Result<Receipt> {
         self.send_at(request, SystemTime::now())
@@ -33,6 +35,28 @@ impl LocalClients {
         now: SystemTime,
         message_id: Option<&str>,
     ) -> Result<Receipt> {
+        self.send_checked(request, asked, now, message_id, false)
+    }
+
+    /// Send only to an existing Agent HUD writer. Never take over a session,
+    /// queue a takeover or fall back to an external client.
+    pub fn send_managed(
+        &self,
+        request: SendRequest,
+        asked: Asked<'_>,
+        now: SystemTime,
+    ) -> Result<Receipt> {
+        self.send_checked(request, asked, now, None, true)
+    }
+
+    fn send_checked(
+        &self,
+        request: SendRequest,
+        asked: Asked<'_>,
+        now: SystemTime,
+        message_id: Option<&str>,
+        managed: bool,
+    ) -> Result<Receipt> {
         if let Some(refused) = self.codex_turn_refused(&request) {
             return Err(refused);
         }
@@ -43,8 +67,14 @@ impl LocalClients {
         let _guard = gate
             .lock()
             .map_err(|_| Failure::Unavailable("session gate".into()))?;
-        let fingerprint =
-            digest(&serde_json::to_vec(&request).map_err(|e| Failure::Protocol(e.to_string()))?);
+        // An ordinary send might have gone to another client. Its receipt
+        // must not stand in for a managed one, even with identical words.
+        let identity = if managed {
+            serde_json::to_vec(&("managed", &request))
+        } else {
+            serde_json::to_vec(&request)
+        };
+        let fingerprint = digest(&identity.map_err(|e| Failure::Protocol(e.to_string()))?);
         let file = self.attempt_path(request.provider, &request.session_id, &request.request_id);
         if let Some(attempt) = read_attempt(&file)? {
             if attempt.fingerprint != fingerprint {
@@ -132,7 +162,11 @@ impl LocalClients {
             receipt,
             settled: false,
         };
+        let required = managed.then(|| self.managed_way(&request)).transpose()?;
         let seized = match self.seizes(&request, &target, asked.by) {
+            Seize::AfterTurn | Seize::Now if managed => {
+                return Err(Failure::Unavailable(undelivered::MANAGED_BUSY.into()))
+            }
             Seize::AfterTurn => {
                 return self.keep(&request, &target, asked, (&file, attempt), message_id)
             }
@@ -145,7 +179,21 @@ impl LocalClients {
             .map_err(|not| seized.err().unwrap_or(not))?;
         write_attempt(&file, &attempt, true)?;
         events::submitted(&file, &request, asked, message_id);
-        self.hand(&request, &target, asked, (&file, attempt), now)
+        self.hand(&request, &target, asked, (&file, attempt), now, required)
+    }
+
+    fn managed_way(&self, request: &SendRequest) -> Result<Means> {
+        let session = &request.session_id;
+        match request.provider {
+            Provider::Claude if self.claude_sessions.owns(session) => Ok(Means::Run),
+            Provider::Codex if self.taken_over(Provider::Codex, session) => Ok(Means::Run),
+            Provider::Antigravity if self.managed_antigravity_ready(session) == Some(true) => {
+                Ok(Means::Acp)
+            }
+            _ => Err(Failure::Unavailable(
+                "Agent HUD does not manage this session".into(),
+            )),
+        }
     }
     /// Whether the client can be handed `request` now.
     pub(super) fn check_ready(
@@ -178,19 +226,24 @@ impl LocalClients {
         asked: Asked<'_>,
         (file, mut attempt): (&Path, Attempt),
         now: SystemTime,
+        required: Option<Means>,
     ) -> Result<Receipt> {
         let mut receipt = attempt.receipt.clone();
-        let taken = request.provider == Provider::Codex
-            && self.taken_over(Provider::Codex, &request.session_id);
         // An agent with a brand goes the way its brand says, by what the
         // message asks for; the others by their own arm below.
         // A session Agent HUD started with the client's own server is
         // that server's; a way behind a switch is on as the rules in use
         // say (the saved switches, outside tests).
-        let ours = taken
-            || (request.provider == Provider::Claude
-                && self.claude_sessions.owns(&request.session_id))
-            || self.to_server(request.provider, &request.session_id);
+        let ours = if let Some(route) = required {
+            // Ownership can have changed since the attempt was recorded.
+            self.managed_way(request) == Ok(route)
+        } else {
+            (request.provider == Provider::Codex
+                && self.taken_over(Provider::Codex, &request.session_id))
+                || (request.provider == Provider::Claude
+                    && self.claude_sessions.owns(&request.session_id))
+                || self.to_server(request.provider, &request.session_id)
+        };
         let service_on =
             closed_entirely(self.access, Provider::Antigravity, Use::LocalService).is_none();
         let on = |switch: &agent_hud_agents::brand::Switch| {
@@ -202,6 +255,9 @@ impl LocalClients {
         };
         let way = way_of(request, ours, &on);
         let sent = match request.provider {
+            _ if required.is_some_and(|route| !ours || way != Some(Ok(route))) => {
+                Err(Failure::Unavailable("Managed route is unavailable".into()))
+            }
             Provider::Gemini => match way {
                 Some(Ok(Means::Accessibility))
                     if request.model.is_none()
@@ -229,13 +285,16 @@ impl LocalClients {
                 )),
             },
             Provider::Claude => match way {
-                Some(Ok(Means::Run)) => self.claude_sessions.send(request).map(|(state, turn)| {
-                    receipt.state = state;
-                    receipt.turn_id = turn;
-                    receipt.channel = Some(Means::Run);
-                    receipt.reason = None;
-                    receipt.clone()
-                }),
+                Some(Ok(Means::Run)) => self
+                    .claude_sessions
+                    .send_in(request, Some(&self.manager_folders))
+                    .map(|(state, turn)| {
+                        receipt.state = state;
+                        receipt.turn_id = turn;
+                        receipt.channel = Some(Means::Run);
+                        receipt.reason = None;
+                        receipt.clone()
+                    }),
                 Some(Ok(Means::Plugin)) => ClaudeChannel::new(self.paths.claude_channel.clone())
                     .leave(request, now)
                     .map(|(state, turn)| {
@@ -266,6 +325,8 @@ impl LocalClients {
                         receipt.clone()
                     })
                 }
+                // Do not let a concurrent hand-back switch this send to the desktop queue.
+                _ if required.is_some() => self.send_to_owned_codex(target, request),
                 _ => self.send_to_codex(target, request),
             },
             // Its ACP server for the sessions Agent HUD started with it;
@@ -358,67 +419,6 @@ impl LocalClients {
                 Some("Submission outcome could not be saved; do not retry automatically".into());
         }
         Ok(receipt)
-    }
-    pub fn receipt(
-        &self,
-        provider: Provider,
-        session_id: &str,
-        request_id: &str,
-    ) -> Result<Option<Receipt>> {
-        if !(valid_name(session_id) || valid_session_id(provider, session_id))
-            || !valid_name(request_id)
-        {
-            return Err(Failure::InvalidInput("identity".into()));
-        }
-        let gate = self.gate(provider, session_id);
-        let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
-        let file = self.attempt_path(provider, session_id, request_id);
-        read_attempt(&file)?
-            .map(|attempt| self.refresh_receipt(attempt, &file, SystemTime::now()))
-            .transpose()
-    }
-    pub fn cancel(
-        &self,
-        provider: Provider,
-        session_id: &str,
-        request_id: &str,
-    ) -> Result<Receipt> {
-        if !(valid_name(session_id) || valid_session_id(provider, session_id))
-            || !valid_name(request_id)
-        {
-            return Err(Failure::InvalidInput("identity".into()));
-        }
-        let gate = self.gate(provider, session_id);
-        let _guard = gate.lock().unwrap_or_else(PoisonError::into_inner);
-        let file = self.attempt_path(provider, session_id, request_id);
-        let mut attempt =
-            read_attempt(&file)?.ok_or_else(|| Failure::Unavailable("Unknown request".into()))?;
-        attempt.receipt.state = match provider {
-            _ if self.withdraw_waiting(&file) => {
-                attempt.receipt.reason = None;
-                DeliveryState::Cancelled
-            }
-            Provider::Claude => ClaudeChannel::new(self.paths.claude_channel.clone())
-                .cancel(session_id, request_id)?,
-            Provider::DeepSeek => self.deepseek()?.cancel(session_id, request_id)?,
-            Provider::Cursor
-            | Provider::Trae
-            | Provider::WorkBuddy
-            | Provider::ZCode
-            | Provider::Qoder
-            | Provider::Kimi
-            | Provider::Pi
-            | Provider::OpenCode => {
-                let key = hook_session_key(provider, session_id)
-                    .ok_or_else(|| Failure::InvalidInput("identity".into()))?;
-                self.hook_channel().cancel(&key, request_id)?
-            }
-            Provider::Gemini | Provider::Codex | Provider::Antigravity => {
-                return Err(Failure::Unsupported("Accepted Codex input cannot be withdrawn; interrupt its exact current turn with a new request identity".into()));
-            }
-        };
-        write_attempt(&file, &attempt, false)?;
-        Ok(attempt.receipt)
     }
     /// The session's gate: sends, reads and withdrawals of one session go
     /// one at a time, in order.

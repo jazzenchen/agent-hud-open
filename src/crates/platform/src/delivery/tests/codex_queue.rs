@@ -281,6 +281,9 @@ for line in sys.stdin:
     if "id" not in msg: continue
     result = {}
     method = msg["method"]
+    if method in ("thread/resume", "turn/start"):
+        with open("manager-cwd", "a") as out:
+            print(json.dumps([method, msg["params"]["threadId"], msg["params"].get("cwd")]), file=out)
     if method == "thread/resume":
         thread = msg["params"]["threadId"]
         lock = open("thread-writer-locks/" + thread + ".lock", "w")
@@ -331,13 +334,15 @@ for line in sys.stdin:
     let drivers = Arc::new(SessionDrivers::new(&clients, &starts));
     clients.take_over_with(&drivers);
     let now = SystemTime::now();
-    let send = |id: &str| {
+    let message = |id: &str| {
         let mut message = request(Provider::Codex);
         message.request_id = id.into();
         message.text = id.into();
         message.permission = Some("read-only".into());
-        clients.send_at(message, now).unwrap().state
+        message
     };
+    let send = |id: &str| clients.send_at(message(id), now).unwrap().state;
+    let managed = |id: &str| clients.send_managed(message(id), Asked::default(), now);
     let wait_for = |order: &str| {
         let start = std::time::Instant::now();
         while fs::read_to_string(data.join("order")).unwrap_or_default() != order {
@@ -346,9 +351,47 @@ for line in sys.stdin:
             std::thread::sleep(Duration::from_millis(25));
         }
     };
-    assert_eq!(send("one"), DeliveryState::Started);
+    // The second turn must resume the same thread through the managed writer,
+    // even after the first stdio server has gone away.
+    fs::write(data.join("initial"), "").unwrap();
+    let first = managed("initial").unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(6);
+    while clients.codex_turn(SESSION).is_some() || codex::thread_open(&data, SESSION) {
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    // Loading the workspace between turns affects the existing thread only.
+    let folder = fixture.0.join(".agenthud/workspaces/manager");
+    private_dir(&folder).unwrap();
+    clients.set_manager_folders(vec![(Provider::Codex, SESSION.into(), folder.clone())]);
+    let next = managed("one").unwrap();
+    let calls = fs::read_to_string(data.join("manager-cwd")).unwrap();
+    let calls: Vec<Value> = calls
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            json!(["thread/resume", SESSION, null]),
+            json!(["turn/start", SESSION, null]),
+            json!(["thread/resume", SESSION, folder]),
+            json!(["turn/start", SESSION, folder]),
+        ]
+    );
+    for receipt in [first, next] {
+        assert_eq!(receipt.state, DeliveryState::Started);
+        assert_eq!(receipt.thread_id.as_deref(), Some(SESSION));
+        assert_eq!(receipt.channel, Some(agent_hud_agents::brand::Means::Run));
+    }
+    assert_eq!(managed("one").unwrap().state, DeliveryState::Started);
+    // The ordinary queue can try other clients later. Managed messages must never enter it.
+    assert_eq!(
+        managed("busy").unwrap_err().code(),
+        undelivered::SESSION_BUSY
+    );
     assert_eq!(send("two"), DeliveryState::Waiting);
-    wait_for("one\n");
+    wait_for("initial\none\n");
     assert!(codex::thread_open(&data, SESSION));
     assert!(drivers.taken_over(Provider::Codex, SESSION));
     assert_eq!(send("three"), DeliveryState::Waiting);
@@ -382,9 +425,9 @@ for line in sys.stdin:
     );
     assert!(clients.codex_turn(SESSION).is_none());
     assert!(!clients.codex_turns().contains_key(SESSION));
-    wait_for("one\ntwo\n");
+    wait_for("initial\none\ntwo\n");
     fs::write(data.join("two"), "").unwrap();
-    wait_for("one\ntwo\nthree\n");
+    wait_for("initial\none\ntwo\nthree\n");
     fs::write(data.join("three"), "").unwrap();
     assert_eq!(send("three"), DeliveryState::Started);
 }

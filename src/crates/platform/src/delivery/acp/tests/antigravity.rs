@@ -258,6 +258,46 @@ fn a_message_goes_into_a_session_agent_hud_started() {
     clients.stop();
 }
 
+#[test]
+fn a_manager_folder_changes_the_acp_load_without_claiming_a_session() {
+    let fixture = StartFixture::new();
+    let fake = Fake::new(Offers {
+        ask: true,
+        ..Offers::default()
+    });
+    let clients = clients(&fixture, &fake, Access::with_route(Some(&AGY)));
+    let folder = fixture.home().join(".agenthud/workspaces/manager");
+    private_dir(&folder).unwrap();
+    clients.set_manager_folders(vec![(
+        Provider::Antigravity,
+        CONVERSATION.into(),
+        folder.clone(),
+    )]);
+    let send = |id| {
+        clients.send_managed(
+            message(id, Operation::Automatic),
+            Asked::default(),
+            SystemTime::now(),
+        )
+    };
+    assert!(matches!(send("unowned"), Err(Failure::Unavailable(_))));
+    assert!(fake.log().is_empty());
+    let acp = clients.acp().unwrap();
+    acp.started(
+        Provider::Antigravity,
+        CONVERSATION,
+        &fixture.home().join("project"),
+    )
+    .unwrap();
+    let receipt = send("owned").unwrap();
+    assert_eq!(receipt.state, DeliveryState::Started);
+    assert_eq!(receipt.session_id, format!("antigravity:{CONVERSATION}"));
+    assert_eq!(fake.count(&format!("open {CONVERSATION}")), 1);
+    let turn: Value = serde_json::from_slice(&std::fs::read(turn_note(&fixture)).unwrap()).unwrap();
+    assert_eq!(turn["folder"], json!(folder));
+    clients.stop();
+}
+
 /// A page offers its box only where a message can go in: on agy alone, in
 /// the sessions Agent HUD started; with the language server on, in the
 /// apps' conversations too. One of the apps' says the switch that opens it.

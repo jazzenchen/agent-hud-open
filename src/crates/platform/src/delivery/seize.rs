@@ -370,8 +370,15 @@ impl LocalClients {
             attempt.receipt.reason = Some(why.to_string());
             return write_attempt(&file, &attempt, false);
         }
-        self.hand(&kept.request, &kept.target, asked, (&file, attempt), now)
-            .map(drop)
+        self.hand(
+            &kept.request,
+            &kept.target,
+            asked,
+            (&file, attempt),
+            now,
+            None,
+        )
+        .map(drop)
     }
 }
 

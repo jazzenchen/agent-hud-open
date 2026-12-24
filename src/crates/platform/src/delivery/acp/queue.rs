@@ -43,6 +43,7 @@ impl AcpDriver {
         let acp = Arc::downgrade(&self.acp);
         let (config, executable) = (self.config.clone(), self.executable.clone());
         let (kept, waiting) = (self.kept.clone(), self.waiting.clone());
+        let manager_folders = self.manager_folders.clone();
         let (old, live) = (self.old.clone(), self.live.clone());
         let modes = self.modes.clone();
         let found = self.found.clone();
@@ -55,6 +56,7 @@ impl AcpDriver {
                 config: config.clone(),
                 executable: executable.clone(),
                 kept: kept.clone(),
+                manager_folders: manager_folders.clone(),
                 waiting: waiting.clone(),
                 old: old.clone(),
                 live: live.clone(),

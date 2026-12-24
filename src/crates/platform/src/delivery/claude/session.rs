@@ -113,6 +113,7 @@ pub(in crate::delivery) struct SessionDriver {
     /// The folder the plugin in the app's sessions shares with Agent HUD.
     pub(super) channel: crate::claude_plugin::ClaudeChannel,
     managed: Arc<managed::Pool>,
+    manager_folders: Arc<crate::delivery::manager_folders::ManagerFolders>,
 }
 
 impl SessionDriver {
@@ -122,7 +123,13 @@ impl SessionDriver {
         let ready = || {
             self.config.claude().is_some() && installed(config) && enabled(config).unwrap_or(true)
         };
-        if !valid_uuid(session) {
+        // Binding a manager is never permission to end another writer.
+        if !valid_uuid(session)
+            || !matches!(
+                self.manager_folders.get(Provider::Claude, session),
+                Ok(None)
+            )
+        {
             return Seize::No;
         }
         let sleeping_worker = matches!(processes, [p] if !p.background && p.idle
@@ -152,6 +159,7 @@ impl SessionDriver {
         runner: Arc<dyn ProcessRunner>,
         channel: crate::claude_plugin::ClaudeChannel,
         managed: Arc<managed::Pool>,
+        manager_folders: Arc<crate::delivery::manager_folders::ManagerFolders>,
     ) -> Self {
         Self {
             config,
@@ -159,6 +167,7 @@ impl SessionDriver {
             runner,
             channel,
             managed,
+            manager_folders,
         }
     }
     pub(super) fn claude_config(&self) -> &Path {
@@ -314,14 +323,27 @@ fn printed_job(printed: &str) -> Option<String> {
 }
 
 impl SessionDriver {
-    /// Opens `session` as a background job; answers where it stands then.
+    /// Resume a workspace manager only in its assigned folder, through
+    /// Agent HUD's managed writer. Ordinary jobs keep their project folder.
     fn take_in(&self, session: &str, named: Option<&Path>) -> Result<Hold> {
         let executable = self.executable()?;
-        let folder = job_folder(&self.config.claude_config, session, named)?;
+        let assigned = self.manager_folders.get(Provider::Claude, session)?;
+        let manager = assigned.is_some();
+        let folder = match assigned {
+            Some(folder) => folder,
+            None => job_folder(&self.config.claude_config, session, named)?,
+        };
         // Print mode does not ask for directory trust. Never start it in a
         // directory Claude has not already trusted. Older installations keep
         // using Claude's background job, with its own trust check.
-        if trusted(&self.config, &folder)
+        let is_trusted = trusted(&self.config, &folder);
+        if manager && !is_trusted {
+            return Err(Failure::Unavailable(format!(
+                "Run `claude` in {} and accept the trust prompt before resuming this manager.",
+                folder.display()
+            )));
+        }
+        if is_trusted
             && managed::supported(
                 &*self.runner,
                 &plan(
@@ -345,6 +367,11 @@ impl SessionDriver {
             );
             self.managed.start(session, &command)?;
             return Ok(Hold::Ours);
+        }
+        if manager {
+            return Err(Failure::Unavailable(
+                "Update Claude Code to resume this manager through Agent HUD.".into(),
+            ));
         }
         let run = |arguments: Vec<String>, directory: Option<&Path>| {
             self.runner

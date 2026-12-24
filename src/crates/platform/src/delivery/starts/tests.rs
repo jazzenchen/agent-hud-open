@@ -151,6 +151,45 @@ fn managed_start_rejects_background_jobs_and_keeps_receipt_identity_distinct() {
 }
 
 #[test]
+fn manager_starts_are_scoped_to_one_provisioned_folder_and_request() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    let offers = starts.update_offers(&fixture.sessions());
+    let home = fixture.home();
+    let root = home.join(".agenthud/workspaces");
+    let chief = root.join("chief");
+    let other = root.join("other");
+    crate::os::private_directory(&chief).unwrap();
+    crate::os::private_directory(&other).unwrap();
+    let mut req = StartRequest {
+        app: Some(StartApp::Cli),
+        ..fixture.request()
+    };
+    let launch = |req: &StartRequest, path: &Path| {
+        starts.start_manager(req.clone(), &offers, By::Remote, path)
+    };
+    assert!(matches!(launch(&req, &chief), Err(Failure::Rejected(_))));
+    req.folder.clear();
+    for invalid in [home.join("project"), root.join("missing"), root.join("..")] {
+        assert!(matches!(launch(&req, &invalid), Err(Failure::Rejected(_))));
+    }
+    // The fake Claude doesn't support a managed turn. It must leave the
+    // directory in place, keep the receipt and never try a background job.
+    assert_eq!(launch(&req, &chief).unwrap().state, "rejected");
+    assert!(chief.is_dir());
+    assert_eq!(launch(&req, &chief).unwrap().state, "rejected");
+    assert!(matches!(
+        launch(&req, &other),
+        Err(Failure::IdentityConflict)
+    ));
+    assert!(matches!(
+        starts.start_managed(req, &offers, By::Remote),
+        Err(Failure::IdentityConflict)
+    ));
+    assert_eq!(fixture.fake.ran("--bg"), 0);
+}
+
+#[test]
 fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     let fixture = StartFixture::new();
     let mut starts = fixture.starts();

@@ -140,6 +140,7 @@ impl SessionDrivers {
                     Arc::clone(runner),
                     crate::claude_plugin::ClaudeChannel::new(clients.paths.claude_channel.clone()),
                     clients.claude_sessions.clone(),
+                    clients.manager_folders.clone(),
                 )),
             ),
             (

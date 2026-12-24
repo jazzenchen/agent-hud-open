@@ -246,6 +246,45 @@ fn a_job_in_a_turn_or_another_programs_session_is_not_stopped() {
 }
 
 #[test]
+fn claude_manager_folder_must_be_trusted_and_never_falls_back_to_background() {
+    let fixture = StartFixture::new();
+    let (drivers, claude, _) = drivers(&fixture, "");
+    let folder = fixture.home().join(".agenthud/workspaces/manager");
+    private_dir(&folder).unwrap();
+    let clients = LocalClients::new(
+        LocalClientPaths {
+            claude_channel: fixture.root.join("claude-channel"),
+            codex_data: fixture.config().codex_data,
+            receipts: fixture.receipts(),
+        },
+        vec![],
+    )
+    .unwrap();
+    clients.set_manager_folders(vec![(Provider::Claude, SESSION.into(), folder.clone())]);
+    let old = session(&fixture.home().join("project"));
+    let (came, _) = drivers.take(Provider::Claude, &old);
+    let Came::Refused { said: Some(why) } = came else {
+        panic!("{came:?}")
+    };
+    assert!(
+        why.contains("trust prompt") && why.contains(&*folder.to_string_lossy()),
+        "{why}"
+    );
+    assert!(claude.commands().is_empty());
+    atomic_json(
+        &fixture.home().join(".claude.json"),
+        &json!({"projects":{(folder.to_str().unwrap()):{"hasTrustDialogAccepted":true}}}),
+    )
+    .unwrap();
+    // This fixture has no managed stream. It must not start a background job.
+    let (came, _) = drivers.take(Provider::Claude, &old);
+    assert!(
+        matches!(came, Came::Refused { said: Some(why) } if why.contains("Update Claude Code"))
+    );
+    assert!(claude.commands().is_empty());
+}
+
+#[test]
 fn a_claude_session_whose_folder_is_gone_is_taken_where_its_conversation_began() {
     let fixture = StartFixture::new();
     let (drivers, claude, _) = drivers(
@@ -478,4 +517,57 @@ fn takeover_preserves_the_first_origin_and_checks_the_folder_before_release() {
         Came::Refused { .. }
     ));
     assert!(drivers.taken_over(Provider::Codex, SESSION));
+}
+
+#[cfg(unix)]
+mod unix {
+    use super::*;
+    #[test]
+    fn trusted_claude_manager_resumes_in_its_folder() {
+        let fixture = StartFixture::new();
+        let folder = fixture.home().join(".agenthud/workspaces/manager");
+        private_dir(&folder).unwrap();
+        let clients = LocalClients::new(
+            LocalClientPaths {
+                claude_channel: fixture.root.join("claude-channel"),
+                codex_data: fixture.config().codex_data,
+                receipts: fixture.receipts(),
+            },
+            vec![],
+        )
+        .unwrap();
+        clients.set_manager_folders(vec![(Provider::Claude, SESSION.into(), folder.clone())]);
+        let old = session(&fixture.home().join("project"));
+        atomic_json(
+            &fixture.home().join(".claude.json"),
+            &json!({"projects":{(folder.to_str().unwrap()):{"hasTrustDialogAccepted":true}}}),
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        let config = fixture.config();
+        let script = config.claude_executable.as_ref().unwrap();
+        fs::write(
+            script,
+            r#"#!/bin/sh
+if [ "$1" = "--version" ]; then echo "99.0.0"; exit 0; fi
+printf '%s\n' "$@" > resume-arguments
+read -r init
+echo '{"type":"control_response","response":{"request_id":"init","subtype":"success"}}'
+while read -r line; do :; done
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(script, fs::Permissions::from_mode(0o755)).unwrap();
+        let starts = SessionStarts::new(config, fixture.receipts()).unwrap();
+        let native = SessionDrivers::new(&clients, &starts);
+        let (came, taken) = native.take(Provider::Claude, &old);
+        assert_eq!(came, Came::Done);
+        assert_eq!(taken.unwrap().hold, Hold::Ours);
+        let args = fs::read_to_string(folder.join("resume-arguments")).unwrap();
+        assert!(
+            args.starts_with(&format!("-p\n--resume\n{SESSION}\n")),
+            "{args}"
+        );
+        native.release(Provider::Claude, SESSION).unwrap();
+    }
 }

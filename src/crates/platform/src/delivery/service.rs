@@ -33,6 +33,7 @@ impl LocalClients {
         private_dir(&paths.receipts)?;
         Ok(Self {
             claude_sessions: claude::managed::for_channel(&paths.claude_channel),
+            manager_folders: manager_folders::for_channel(&paths.claude_channel),
             paths,
             targets: Mutex::new(targets),
             gates: Mutex::new(HashMap::new()),

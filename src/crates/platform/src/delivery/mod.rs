@@ -26,6 +26,7 @@ mod gemini;
 mod handoffs;
 mod journal;
 mod lifecycle;
+mod manager_folders;
 pub use lifecycle::Lifecycle;
 pub mod kap;
 pub mod models;
@@ -264,6 +265,7 @@ pub struct LocalClientPaths {
 /// per-session gate preserves send order without serializing unrelated clients.
 pub struct LocalClients {
     paths: LocalClientPaths,
+    manager_folders: Arc<manager_folders::ManagerFolders>,
     targets: Mutex<Vec<SessionTarget>>,
     gates: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     codex: Arc<dyn CodexTransport>,

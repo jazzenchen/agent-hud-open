@@ -214,8 +214,8 @@ impl AcpDriver {
     }
 
     /// `text` into the HUD's session `session`, where Agent HUD started it
-    /// with this server (`started`), and opened in the folder it was
-    /// started in; nothing goes to a session it did not start. The server
+    /// with this server (`started`), in the manager's current folder or
+    /// the original one. Nothing goes to a session it did not start. The server
     /// is not asked for its list of sessions, which has Antigravity's open
     /// every conversation its other programs keep in the same Gemini
     /// folder (`acp-beside-desktop`).
@@ -246,10 +246,19 @@ impl AcpDriver {
                 return Err(AcpError::Failed(words.into()));
             }
         };
-        self.send(provider, session, &folder, text)?;
+        let manager = self
+            .manager_folders
+            .get()
+            .map(|folders| folders.get(provider, session))
+            .transpose()
+            .map_err(|e| AcpError::Failed(e.to_string()))?
+            .flatten();
+        let cwd = manager.as_deref().unwrap_or(&folder);
+        self.send(provider, session, cwd, text)?;
         // Written again, so that a session in use is not forgotten.
         if let Some(server) = server {
-            self.turn_began(provider, server, &folder, record);
+            self.turn_began(provider, server, cwd, record);
+            // Keep the original start note as proof of ownership.
             let _ = self.started(provider, server, &folder);
         }
         Ok(())

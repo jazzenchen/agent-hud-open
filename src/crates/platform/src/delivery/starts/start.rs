@@ -32,7 +32,7 @@ impl SessionStarts {
         by: By,
         message_id: Option<&str>,
     ) -> Result<StartReceipt> {
-        self.start_checked(request, offers, by, message_id, false)
+        self.start_checked(request, offers, by, message_id, false, None)
     }
 
     /// Start through Agent HUD's own writer only. A normal CLI start may
@@ -43,7 +43,26 @@ impl SessionStarts {
         offers: &[StartOffer],
         by: By,
     ) -> Result<StartReceipt> {
-        self.start_checked(request, offers, by, None, true)
+        self.start_checked(request, offers, by, None, true, None)
+    }
+
+    /// A stable, host-provisioned working directory for a workspace manager.
+    /// This path is never accepted as part of a remote start request.
+    pub fn start_manager(
+        &self,
+        request: StartRequest,
+        offers: &[StartOffer],
+        by: By,
+        folder: &Path,
+    ) -> Result<StartReceipt> {
+        if !request.folder.is_empty()
+            || !crate::delivery::manager_folders::valid(folder, Some(&self.config.home))
+        {
+            return Err(Failure::Rejected(
+                "Invalid manager working directory".into(),
+            ));
+        }
+        self.start_checked(request, offers, by, None, true, Some(folder))
     }
 
     fn start_checked(
@@ -53,6 +72,7 @@ impl SessionStarts {
         by: By,
         message_id: Option<&str>,
         managed: bool,
+        manager_folder: Option<&Path>,
     ) -> Result<StartReceipt> {
         if managed
             && (request.app != Some(StartApp::Cli) || !choices::managed_cli(request.provider))
@@ -79,7 +99,9 @@ impl SessionStarts {
         let key = receipt_path(&self.receipts, request.provider, &request.request_id);
         // A previously accepted background start must never count as a
         // managed one. Preserve the identity of all ordinary starts.
-        let identity = if managed {
+        let identity = if let Some(folder) = manager_folder {
+            serde_json::to_vec(&("manager", folder, &request))
+        } else if managed {
             serde_json::to_vec(&("managed", &request))
         } else {
             serde_json::to_vec(&request)
@@ -170,10 +192,12 @@ impl SessionStarts {
                     "Independent tasks are not offered".into(),
                 ));
             }
-            self.config
-                .task_root
-                .join(request.provider.as_str())
-                .join(&request.request_id)
+            manager_folder.map(Path::to_owned).unwrap_or_else(|| {
+                self.config
+                    .task_root
+                    .join(request.provider.as_str())
+                    .join(&request.request_id)
+            })
         } else {
             let known = self
                 .offered_named(&request.folder, &offer.folders)
@@ -184,7 +208,8 @@ impl SessionStarts {
                 .filter(|path| path.is_dir())
                 .ok_or_else(|| Failure::Unavailable("The offered folder no longer exists".into()))?
         };
-        if independent {
+        let temporary = independent && manager_folder.is_none();
+        if temporary {
             if request.provider == Provider::Claude {
                 self.trust_task_folder()?;
             }
@@ -227,8 +252,8 @@ impl SessionStarts {
                 Err(error) => return Err(error.into()),
             }
         }
-        let created = independent && !folder.exists();
-        if independent {
+        let created = temporary && !folder.exists();
+        if temporary {
             private_dir(&folder)?;
         }
         // One engine alone chosen for the agent, which cannot start this:

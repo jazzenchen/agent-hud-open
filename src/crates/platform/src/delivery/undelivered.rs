@@ -10,6 +10,7 @@ pub const NOT_TAKEN: &str = "notTaken";
 pub const MESSAGES_OFF: &str = "messagesOff";
 /// Also match the reason persisted by earlier versions.
 pub(super) const REOPENED: &str = "Another program opened the thread again";
+pub(super) const MANAGED_BUSY: &str = "The managed session is busy";
 pub(crate) const GEMINI_BUSY: &str = "Another Gemini message is in progress. Wait for its reply.";
 pub const SESSION_BUSY: &str = "sessionBusy";
 /// The client is not running, or does not have the session open.
@@ -104,6 +105,7 @@ impl Failure {
                 LANGUAGE_SERVER_OFF
             }
             Failure::Unavailable(why) if why == REOPENED || why == GEMINI_BUSY => SESSION_BUSY,
+            Failure::Unavailable(why) if why == MANAGED_BUSY => SESSION_BUSY,
             Failure::Unavailable(_) => CLIENT_CLOSED,
             Failure::Rejected(why) if why.starts_with(TURN_ELSEWHERE) => TURN_ELSEWHERE,
             Failure::Rejected(why) if why.starts_with(TAKE_OVER_FAILED) => TAKE_OVER_FAILED,

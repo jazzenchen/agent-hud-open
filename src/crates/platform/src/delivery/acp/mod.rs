@@ -53,6 +53,8 @@ pub struct AcpDriver {
     /// for the messages that follow; none, and none is kept. Every copy of
     /// the driver has the same.
     kept: Arc<Mutex<Option<PathBuf>>>,
+    /// Shared with the idle listener, which is installed before with_acp.
+    manager_folders: Arc<std::sync::OnceLock<Arc<super::manager_folders::ManagerFolders>>>,
     /// The messages that wait for a turn of Agent HUD's to end (`queue`).
     waiting: queue::Waiting,
     /// The servers refused as older than is driven (`own`).
@@ -114,6 +116,7 @@ impl AcpDriver {
             config,
             executable,
             kept: Arc::default(),
+            manager_folders: Arc::default(),
             waiting: queue::Waiting::default(),
             old: Arc::default(),
             live: Arc::default(),

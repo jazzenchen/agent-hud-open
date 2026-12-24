@@ -59,17 +59,29 @@ pub(in crate::delivery) fn control(data: &Path, request: &SendRequest) -> Result
 }
 
 pub(in crate::delivery) fn start(
-    mut server: StdioServer,
+    server: StdioServer,
     data: &Path,
     thread: &str,
     text: &str,
     requests: Option<agent_hud_core::requests::Requests>,
 ) -> Result<String> {
+    start_in(server, data, thread, text, requests, None)
+}
+
+pub(super) fn start_in(
+    mut server: StdioServer,
+    data: &Path,
+    thread: &str,
+    text: &str,
+    requests: Option<agent_hud_core::requests::Requests>,
+    folder: Option<&Path>,
+) -> Result<String> {
     server.begin_turn();
-    let value = server.mutation(
-        "turn/start",
-        json!({"threadId":thread,"input":[{"type":"text","text":text}]}),
-    )?;
+    let mut params = json!({"threadId":thread,"input":[{"type":"text","text":text}]});
+    if let Some(cwd) = folder {
+        params["cwd"] = json!(cwd);
+    }
+    let value = server.mutation("turn/start", params)?;
     let turn = value["turn"]["id"]
         .as_str()
         .filter(|s| !s.is_empty())

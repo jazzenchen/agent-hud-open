@@ -18,7 +18,10 @@ impl LocalClients {
     /// HUD's data folder, so set that (`recording_deliveries`) first.
     pub fn with_acp(mut self, acp: Option<AcpDriver>) -> Self {
         let kept = self.data().join("acp-sessions");
-        self.acp = acp.map(|acp| acp.keeping(kept));
+        self.acp = acp.map(|acp| {
+            let _ = acp.manager_folders.set(self.manager_folders.clone());
+            acp.keeping(kept)
+        });
         self
     }
 

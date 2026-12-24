@@ -70,6 +70,20 @@ pub trait CodexTransport: Send + Sync {
     ) -> Result<Receipt> {
         self.deliver(data, target, request, timeout)
     }
+    /// Resume an owned thread under an explicit working directory. Never
+    /// silently ignore a manager binding on transports that cannot do this.
+    fn deliver_own_in(
+        &self,
+        _data: &Path,
+        _target: &SessionTarget,
+        _request: &SendRequest,
+        _folder: &Path,
+        _timeout: Duration,
+    ) -> Result<Receipt> {
+        Err(Failure::Unsupported(
+            "Codex manager working directory".into(),
+        ))
+    }
     /// Whether threads can be archived in Codex through this transport.
     fn archives(&self) -> bool {
         false
@@ -122,6 +136,23 @@ impl CodexTransport for NativeCodexTransport {
             request,
             self.queue.as_ref(),
             self.requests.clone(),
+        )
+    }
+    fn deliver_own_in(
+        &self,
+        data: &Path,
+        target: &SessionTarget,
+        request: &SendRequest,
+        folder: &Path,
+        _timeout: Duration,
+    ) -> Result<Receipt> {
+        deliver_own_in(
+            data,
+            target,
+            request,
+            self.queue.as_ref(),
+            self.requests.clone(),
+            Some(folder),
         )
     }
     fn archives(&self) -> bool {
@@ -293,6 +324,17 @@ pub(super) fn deliver_own(
     queue: Option<&QueueRoute>,
     requests: Option<agent_hud_core::requests::Requests>,
 ) -> Result<Receipt> {
+    deliver_own_in(data, target, request, queue, requests, None)
+}
+
+fn deliver_own_in(
+    data: &Path,
+    target: &SessionTarget,
+    request: &SendRequest,
+    queue: Option<&QueueRoute>,
+    requests: Option<agent_hud_core::requests::Requests>,
+    folder: Option<&Path>,
+) -> Result<Receipt> {
     // A thread Agent HUD has takes a model, thinking level and permission
     // level with each message; live controls go directly to the owner.
     if matches!(request.operation, Operation::Steer | Operation::Interrupt) {
@@ -315,6 +357,9 @@ pub(super) fn deliver_own(
         Duration::from_secs(20),
     )?;
     let mut params = serde_json::json!({"threadId":thread});
+    if let Some(cwd) = folder {
+        params["cwd"] = serde_json::json!(cwd);
+    }
     model_list::thread_options(
         &mut params,
         request.model.as_deref(),
@@ -325,7 +370,7 @@ pub(super) fn deliver_own(
     if resumed["thread"]["id"] != thread {
         return Err(Failure::Rejected("staleThread".into()));
     }
-    let turn = managed::start(server, data, thread, &request.text, requests)?;
+    let turn = managed::start_in(server, data, thread, &request.text, requests, folder)?;
     Ok(Receipt {
         channel: Some(agent_hud_agents::brand::Means::Run),
         provider: Provider::Codex,
@@ -342,6 +387,23 @@ pub(super) fn deliver_own(
 }
 
 impl LocalClients {
+    pub(super) fn send_to_owned_codex(
+        &self,
+        target: &SessionTarget,
+        request: &SendRequest,
+    ) -> Result<Receipt> {
+        let data = &self.paths.codex_data;
+        match self
+            .manager_folders
+            .get(Provider::Codex, &target.session_id)?
+        {
+            Some(folder) => self
+                .codex
+                .deliver_own_in(data, target, request, &folder, self.timeout),
+            None => self.codex.deliver_own(data, target, request, self.timeout),
+        }
+    }
+
     /// Hands `request` to its Codex thread: through Agent HUD's own `codex
     /// exec resume` where Agent HUD took the thread over, else the usual way.
     pub(super) fn send_to_codex(
@@ -351,7 +413,7 @@ impl LocalClients {
     ) -> Result<Receipt> {
         let data = &self.paths.codex_data;
         if self.taken_over(Provider::Codex, &request.session_id) {
-            return self.codex.deliver_own(data, target, request, self.timeout);
+            return self.send_to_owned_codex(target, request);
         }
         self.codex.deliver(data, target, request, self.timeout)
     }

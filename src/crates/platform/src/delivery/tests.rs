@@ -331,6 +331,42 @@ fn the_agy_route_sends_to_its_own_server_alone_and_the_language_servers_to_its()
     assert_eq!(calls.load(Ordering::SeqCst), 3);
 }
 
+#[test]
+fn managed_sends_never_use_a_plugin_or_desktop_queue() {
+    let fixture = Fixture::new();
+    fixture.checkin();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let clients = LocalClients::with_transport(
+        fixture.paths(),
+        vec![target(Provider::Codex), target(Provider::Claude)],
+        Arc::new(FakeCodex {
+            calls: calls.clone(),
+            uncertain: false,
+        }),
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    let now = SystemTime::now();
+    for provider in [Provider::Claude, Provider::Codex] {
+        assert!(matches!(
+            clients.send_managed(request(provider), Asked::default(), now),
+            Err(Failure::Unavailable(_))
+        ));
+        assert!(clients
+            .receipt(provider, SESSION, REQUEST)
+            .unwrap()
+            .is_none());
+    }
+    assert!(!fixture.prompt().exists());
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    clients.send(request(Provider::Codex)).unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(matches!(
+        clients.send_managed(request(Provider::Codex), Asked::default(), now),
+        Err(Failure::IdentityConflict)
+    ));
+}
+
 /// With both of Antigravity's routes on, a session Agent HUD started with
 /// `agy acp` goes to that server, and every other session to the language
 /// server, as with its route alone.
@@ -389,16 +425,41 @@ fn with_both_routes_on_each_session_goes_to_what_has_it() {
             ..MessageChoices::default()
         }
     );
+    let managed = || {
+        let mut message = request(Provider::Antigravity);
+        message.request_id = "managed".into();
+        service.send_managed(message, Asked::default(), SystemTime::now())
+    };
+    assert_eq!(managed().unwrap().state, DeliveryState::Started);
+    assert_eq!(managed().unwrap().state, DeliveryState::Started);
+    // The language server could select a model. ACP cannot, so fail closed.
+    let mut named = request(Provider::Antigravity);
+    named.request_id = "model".into();
+    named.model = Some("test-model".into());
+    let refused = service
+        .send_managed(named, Asked::default(), SystemTime::now())
+        .unwrap();
+    assert_eq!(refused.state, DeliveryState::Failed);
+    assert_eq!(fake.count(&format!("open {SESSION}")), 3);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
     service.stop();
     // One the apps have: the language server, and the server is not asked.
     let theirs = Fixture::new();
     let service = both(&theirs);
     assert!(!service.started_here(Provider::Antigravity, SESSION));
+    assert!(matches!(
+        service.send_managed(
+            request(Provider::Antigravity),
+            Asked::default(),
+            SystemTime::now()
+        ),
+        Err(Failure::Unavailable(_))
+    ));
     let sent = service.send(request(Provider::Antigravity)).unwrap();
     assert_eq!(sent.state, DeliveryState::Started);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    // Still the two opens of the session ours sent to, none more.
-    assert_eq!(fake.count(&format!("open {SESSION}")), 2);
+    // No more opens of the session ours sent to.
+    assert_eq!(fake.count(&format!("open {SESSION}")), 3);
     // The language server's route alone never asks the server for its own.
     let alone = theirs
         .service(Provider::Antigravity)
