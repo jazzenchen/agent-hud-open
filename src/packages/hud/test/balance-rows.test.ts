@@ -6,6 +6,8 @@ import {
   knowsDayCost,
   visibleBalances,
 } from "../src/balance-rows.ts";
+import { meterLabel, vendorsFromSnapshot } from "../src/model.ts";
+import type { Snapshot } from "@agent-hud/protocol";
 
 const rows = [
   {
@@ -27,6 +29,34 @@ const rows = [
     notice: null,
   },
 ];
+
+test("a pinned standalone API shows on the HUD even without its CLI detected", () => {
+  const snapshot = {
+    language: "zh-Hans",
+    settings: {},
+    quotas: [],
+    providers: [{ id: "qwen", enabled: true, detected: false }],
+    sessions: [],
+    approvals: [],
+    billing: [
+      { ...rows[1], amount: 28.03 },
+      {
+        ...rows[1],
+        id: "relay:local",
+        vendor: "qwen",
+        amount: 14.44,
+        standalone: true,
+      },
+    ],
+  } as unknown as Snapshot;
+  const marks = vendorsFromSnapshot(snapshot, "simple");
+  assert.deepEqual(
+    marks.map((m) => m.key),
+    ["deepseek", "qwen"],
+  );
+  assert.equal(meterLabel(marks[0]), "¥28");
+  assert.equal(meterLabel(marks[1]), "¥14");
+});
 
 test("balance row settings hide and order currencies independently within an account", () => {
   assert.deepEqual(

@@ -13,7 +13,7 @@
 //! own figures stay, marked as standing in for it.
 use serde_json::{json, Value};
 
-/// The setting: `{"names": {id: name}, "merged": {id: target}}`.
+/// Names and merges by profile id, plus display-only marks for unused APIs.
 pub const SETTING: &str = "apiProfiles";
 
 /// Whether `value` is a valid `apiProfiles` setting.
@@ -28,22 +28,43 @@ pub fn valid(value: &Value) -> bool {
                     })
             })
     };
+    let mut marks = std::collections::HashSet::new();
     value.as_object().is_some_and(|saved| {
-        saved.keys().all(|key| key == "names" || key == "merged")
+        saved
+            .keys()
+            .all(|key| matches!(key.as_str(), "names" | "merged" | "hud"))
             && texts(&value["names"])
             && texts(&value["merged"])
+            && texts(&value["hud"])
+            && value["hud"].as_object().is_none_or(|map| {
+                map.iter().all(|(id, agent)| {
+                    id.starts_with("relay:")
+                        && agent
+                            .as_str()
+                            .filter(|agent| agent_hud_agents::by_id(agent).is_some())
+                            .is_some_and(|agent| marks.insert(agent))
+                })
+            })
     })
 }
 
 /// `saved` with profile `id` renamed (`name`: text, or null for its own
-/// name) and merged into `merged` (an account's or a profile's id, or null
-/// to keep it apart); a field that is not there stays as it was.
+/// name), merged into `merged` (an account's or a profile's id, or null
+/// to keep it apart), and optionally assigned a display-only HUD mark
+/// (`hudAgent`); a field that is not there stays as it was.
 pub fn changed(saved: &Value, id: &str, change: &Value) -> Result<Value, String> {
     if id.is_empty() || id.len() > 200 {
         return Err("API profile is required".into());
     }
     let mut next = json!({"names": saved["names"], "merged": saved["merged"]});
-    for (field, key) in [("name", "names"), ("mergedInto", "merged")] {
+    if !saved["hud"].is_null() || change.get("hudAgent").is_some() {
+        next["hud"] = saved["hud"].clone();
+    }
+    for (field, key) in [
+        ("name", "names"),
+        ("mergedInto", "merged"),
+        ("hudAgent", "hud"),
+    ] {
         let Some(value) = change.get(field) else {
             continue;
         };
@@ -60,6 +81,9 @@ pub fn changed(saved: &Value, id: &str, change: &Value) -> Result<Value, String>
             }
             _ => return Err(format!("{field} must be text or null")),
         }
+    }
+    if !valid(&next) {
+        return Err("Invalid API profile or HUD agent".into());
     }
     Ok(next)
 }
@@ -303,5 +327,11 @@ mod tests {
         assert!(changed(&json!({}), "", &json!({"name": "x"})).is_err());
         assert!(!valid(&json!({"keys": {}})) && !valid(&json!({"names": {"a": 1}})));
         assert!(valid(&json!({})) && valid(&json!({"names": {"a": "b"}})));
+        assert!(valid(&json!({"hud": {"relay:a.example": "qwen"}})));
+        assert!(!valid(&json!({"hud": {"deepseek:key": "qwen"}})));
+        assert!(!valid(&json!({"hud": {"relay:a.example": "unknown-app"}})));
+        assert!(!valid(
+            &json!({"hud": {"relay:a.example": "qwen", "relay:b.example": "qwen"}})
+        ));
     }
 }

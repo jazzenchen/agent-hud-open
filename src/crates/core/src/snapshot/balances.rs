@@ -4,14 +4,17 @@ use super::*;
 
 impl crate::AgentHudCore {
     /// The balances of enabled clients with their metrics and level; a
-    /// relay's balance once under each agent that uses it.
+    /// relay's balance once under each agent that uses it, plus any display-only
+    /// mark assigned to an unused manual relay whose chosen mark is free.
     pub(super) fn billing_rows(
         &self,
         at: i64,
         pending_meter: &HashMap<&str, Option<i64>>,
         relay_users: &HashMap<String, Vec<String>>,
+        quotas: &[Value],
     ) -> Vec<Value> {
-        self.accounts
+        let mut rows = self
+            .accounts
             .billing
             .iter()
             .flat_map(|value| under_agents(value, relay_users))
@@ -28,7 +31,61 @@ impl crate::AgentHudCore {
                 }
                 row
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        // A display choice is not evidence that the agent used this API.
+        // Keep it out of relay_users, consumption estimates and client routing,
+        // and never crowd out an agent that already has a quota or balance.
+        let profiles = &self.settings[apis::SETTING];
+        if let Some(marks) = profiles["hud"].as_object() {
+            let mut occupied: std::collections::HashSet<String> = quotas
+                .iter()
+                .chain(rows.iter())
+                .filter_map(|row| row["vendor"].as_str().map(str::to_owned))
+                .collect();
+            for service in &self.accounts.services {
+                if service["product"] != "relay"
+                    || service["manual"] != true
+                    || service["consented"] != true
+                {
+                    continue;
+                }
+                let Some(host) = service["provider"].as_str() else {
+                    continue;
+                };
+                let id = format!("relay:{host}");
+                let Some(agent) = marks.get(&id).and_then(Value::as_str) else {
+                    continue;
+                };
+                if !relay_users.get(host).is_some_and(Vec::is_empty)
+                    || !self.agent_on(agent)
+                    || agent_hud_agents::by_id(agent).is_none()
+                    || !occupied.insert(agent.to_owned())
+                {
+                    continue;
+                }
+                let balance = &service["balance"];
+                let Some(level) = billing_metrics::balance_level(balance) else {
+                    continue;
+                };
+                let label = profiles["names"][&id]
+                    .as_str()
+                    .or_else(|| balance["label"].as_str())
+                    .unwrap_or(host);
+                rows.push(json!({
+                    "id": id,
+                    "vendor": agent,
+                    "label": label,
+                    "standalone": true,
+                    "amount": balance["amount"],
+                    "currency": balance["currency"],
+                    "level": level,
+                    "available": true,
+                    "notice": null,
+                    "readFrom": agent_hud_agents::relays::source::origin(host, Some(label)),
+                }));
+            }
+        }
+        rows
     }
 
     /// The agents that use each relay, by its host: the clients configured

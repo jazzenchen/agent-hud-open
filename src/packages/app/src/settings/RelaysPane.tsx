@@ -8,7 +8,7 @@ import {
 } from "@agent-hud/ui/format";
 import { useT } from "@agent-hud/ui/format-context";
 import type { RelaySource } from "@agent-hud/protocol";
-import { LinkButton, SmallButton, Unavailable } from "./SettingsControls";
+import { LinkButton, Menu, SmallButton, Unavailable } from "./SettingsControls";
 import {
   Notice,
   Page,
@@ -45,6 +45,20 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
   const keyed = apis.filter((profile) => profile.vendor !== "relay");
   const profileOf = (relay: RelaySource) =>
     apis.find((profile) => profile.host === relay.provider);
+  const marks = snapshot.settings.apiProfiles?.hud ?? {};
+  const occupied = new Set([
+    ...snapshot.quotas.map((q) => q.vendor),
+    ...snapshot.billing.filter((b) => !b.standalone).map((b) => b.vendor),
+    ...Object.values(marks),
+  ]);
+  const markOptions = (selected?: string): [string, string][] => [
+    ["off", t("Off")],
+    ...snapshot.providers
+      .filter(
+        ({ id, enabled }) => id === selected || (enabled && !occupied.has(id)),
+      )
+      .map(({ id, name }): [string, string] => [id, name]),
+  ];
   const consented = snapshot.settings.relayReading ?? [];
   const agentName = (id: string) =>
     snapshot.providers.find((provider) => provider.id === id)?.name ?? id;
@@ -176,6 +190,7 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
         ))}
         {relays.map((relay) => {
           const profile = profileOf(relay);
+          const mark = profile && marks[profile.id];
           const agreed = relay.manual || consented.includes(relay.provider);
           // The type is chosen by hand only when sniffing found none, or to
           // change a choice made before.
@@ -237,6 +252,30 @@ export function RelaysPane({ snapshot, action }: SettingsPaneProps) {
                   />
                 )}
               </Row>
+              {profile && relay.manual && !relay.agents?.length && (
+                <Row
+                  title={t("Balance on HUD")}
+                  detail={t(
+                    "Choose an unused icon. This does not change where requests go or how usage is counted.",
+                  )}
+                >
+                  <Menu
+                    label={t("Balance on HUD")}
+                    width={164}
+                    disabled={pending}
+                    value={mark ?? "off"}
+                    options={markOptions(mark)}
+                    change={(value) =>
+                      void perform(() =>
+                        action("set_api_profile", {
+                          id: profile.id,
+                          hudAgent: value === "off" ? null : value,
+                        }),
+                      )
+                    }
+                  />
+                </Row>
+              )}
               {profile && naming === relay.provider && (
                 <ApiRename
                   t={t}

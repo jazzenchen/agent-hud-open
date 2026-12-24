@@ -261,7 +261,7 @@ impl crate::AgentHudCore {
         });
         let quotas = self.quota_rows(at, now, &pending_meter);
         let relay_users = self.relay_users(at);
-        let mut billing = self.billing_rows(at, &pending_meter, &relay_users);
+        let mut billing = self.billing_rows(at, &pending_meter, &relay_users, &quotas);
         let mut accounts = self.account_rows();
         let relays = self.relay_rows(&relay_users);
         // What each key read, before any merge: an agent's own page still

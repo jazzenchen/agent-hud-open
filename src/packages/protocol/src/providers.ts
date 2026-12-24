@@ -303,6 +303,8 @@ export interface BillingPeriod {
 }
 export interface BillingAccount {
   id: string;
+  /** A manually displayed API, without an inferred link to the agent's usage. */
+  standalone?: boolean;
   accountId?: string | null;
   vendor: string;
   label: string;

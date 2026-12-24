@@ -1793,6 +1793,8 @@
   "Quota in the panel": "Kontingente im Panel",
   "Add an API": "API hinzufügen",
   "No APIs yet": "Noch keine APIs",
+  "Balance on HUD": "Guthaben im HUD anzeigen",
+  "Choose an unused icon. This does not change where requests go or how usage is counted.": "Wähle ein ungenutztes Symbol. Dies ändert weder das Ziel von Anfragen noch die Nutzungszählung.",
   "API settings": "API-Einstellungen",
   "Not read. Allow reading it on the API page.": "Nicht gelesen. Erlaube das Lesen auf der Seite „API“.",
   "The APIs and relays your agents go through, and their balances.": "Die APIs und Relays, über die deine Agenten laufen, und ihre Guthaben.",
