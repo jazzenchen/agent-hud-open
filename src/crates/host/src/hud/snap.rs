@@ -85,7 +85,7 @@ pub(super) fn drop_placement(drag: &DragState, pointer: Point, display: &Display
     // The dock's middle as it would rest on the top edge, not the pointer: a dock
     // resting beside the notch is often picked up right next to it.
     let screen = &display.measured.screen;
-    let stand_in = (drag.chosen_notch && display.measured.notch.is_none()).then(|| LogicalRect {
+    let stand_in = (drag.chosen_notch && display.measured.notch.is_none()).then_some(LogicalRect {
         x: screen.x + (screen.width - STAND_IN_WIDTH) / 2.0,
         y: screen.y,
         width: STAND_IN_WIDTH,
