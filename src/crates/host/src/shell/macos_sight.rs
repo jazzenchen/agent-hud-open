@@ -8,7 +8,8 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
-    NSWindow, NSWindowDidChangeOcclusionStateNotification, NSWindowOcclusionState,
+    NSWindow, NSWindowCollectionBehavior, NSWindowDidChangeOcclusionStateNotification,
+    NSWindowOcclusionState,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObjectProtocol};
 use std::cell::RefCell;
@@ -77,6 +78,13 @@ pub(super) fn watch(window: &tauri::WebviewWindow, native: &NSWindow) {
         let seen = window
             .occlusionState()
             .contains(NSWindowOcclusionState::Visible);
+        // A permanent MoveToActiveSpace lets another app come in front
+        // when returning from full screen. Restore normal ordering without
+        // activating the app or raising the window.
+        let moving = NSWindowCollectionBehavior::MoveToActiveSpace;
+        if seen && window.isOnActiveSpace() && window.collectionBehavior().contains(moving) {
+            window.setCollectionBehavior(window.collectionBehavior() - moving);
+        }
         set(&named, Some(seen));
         crate::activity::notify(&app, &named);
     });

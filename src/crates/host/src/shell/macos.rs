@@ -47,11 +47,15 @@ pub(crate) fn window_opened(window: &tauri::WebviewWindow) {
         }
         // The cloned Tauri window keeps the native window alive for this callback.
         let native = unsafe { &*pointer.cast::<objc2_app_kit::NSWindow>() };
-        native.setCollectionBehavior(
-            native.collectionBehavior()
-                | objc2_app_kit::NSWindowCollectionBehavior::MoveToActiveSpace,
-        );
         sight::watch(&handle, native);
+        // Only an explicit open on another desktop needs a move. AppKit
+        // completes it asynchronously; sight clears the flag on arrival.
+        if !native.isOnActiveSpace() {
+            native.setCollectionBehavior(
+                native.collectionBehavior()
+                    | objc2_app_kit::NSWindowCollectionBehavior::MoveToActiveSpace,
+            );
+        }
     });
 }
 
