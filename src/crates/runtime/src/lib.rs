@@ -40,11 +40,11 @@ pub use agent_hud_platform::instance;
 pub use agent_hud_platform::local_tools;
 pub use agent_hud_platform::open_link_in;
 pub use agent_hud_platform::packaged;
-#[cfg(target_os = "macos")]
-pub use agent_hud_platform::registered_applications;
 #[cfg(target_os = "windows")]
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
+#[cfg(target_os = "macos")]
+pub use agent_hud_platform::{gemini_accessibility, registered_applications};
 pub use open::{open_cached_session, CachedOpen};
 /// An agent's name as the windows show it, by its id.
 pub fn agent_name(id: &str) -> Option<&'static str> {
@@ -88,6 +88,8 @@ pub struct Runtime {
     accounts: Option<AccountService>,
     legacy_database: Option<PathBuf>,
     hooks: Arc<Mutex<hooks::Hooks>>,
+    #[cfg(target_os = "macos")]
+    gemini_tasks: agent_hud_platform::GeminiTasks,
     log_reminders: log_reminders::LogReminders,
     gate: CollectionGate,
     demo: Option<demo::Demo>,
@@ -169,6 +171,8 @@ impl Runtime {
             accounts,
             legacy_database,
             hooks,
+            #[cfg(target_os = "macos")]
+            gemini_tasks: Default::default(),
             log_reminders: log_reminders::LogReminders::default(),
             gate,
             demo: None,
@@ -195,6 +199,8 @@ impl Runtime {
             accounts: None,
             legacy_database: None,
             hooks,
+            #[cfg(target_os = "macos")]
+            gemini_tasks: Default::default(),
             log_reminders: log_reminders::LogReminders::default(),
             gate: CollectionGate::default(),
             demo: None,
@@ -298,6 +304,16 @@ impl Runtime {
     /// The look between passes (`AgentHudCore::look`): true when a pass is due.
     pub fn look(&mut self) -> bool {
         self.core.look()
+    }
+    /// Called on the same clock even when other clients keep the collector busy.
+    pub fn look_task_permissions(&mut self) -> bool {
+        #[cfg(target_os = "macos")]
+        if self.discover_host && !self.is_demo() {
+            if let Some(waiting) = self.gemini_tasks.look(self.core.gemini_window_enabled()) {
+                return self.core.gemini_task_permission(waiting);
+            }
+        }
+        false
     }
     /// When a pass is due with no event (`AgentHudCore::next_pass_due`).
     pub fn next_pass_due(&self) -> Option<std::time::Instant> {

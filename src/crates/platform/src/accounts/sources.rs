@@ -138,6 +138,14 @@ impl AccountService {
             .state
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        // A global refresh, a saved pace and a pending request must all
+        // respect this Mac's opt-in. Session ingestion is independent.
+        if !agents::gemini::window_access(&snapshot["settings"]) {
+            let id = agents::gemini::AGENT.id;
+            enabled.remove(id);
+            state.force.remove(id);
+            state.entries.remove(id);
+        }
         if state.account_homes != account_homes {
             let changed = state
                 .account_homes

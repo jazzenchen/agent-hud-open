@@ -130,7 +130,7 @@ impl Pace {
 /// it has always had.
 pub fn default(clock: &str) -> Pace {
     let every = match clock {
-        ANTIGRAVITY_USAGE => Every::Manual,
+        ANTIGRAVITY_USAGE | "gemini" => Every::Manual,
         CLAUDE_DESKTOP => Every::M5,
         _ => Every::M3,
     };

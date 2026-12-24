@@ -302,6 +302,7 @@ fn vendor_name(source: &str) -> String {
         "claude" => "Claude",
         "openai" => "OpenAI",
         "antigravity" => "Antigravity",
+        "gemini" => "Gemini Desktop",
         "deepseek" => "DeepSeek",
         "grok" => "Grok",
         "grok-bot" => "Grok Bot",

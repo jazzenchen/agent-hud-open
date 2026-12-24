@@ -43,7 +43,11 @@ export function HooksReviewAlertView({
         event={event}
         name={name}
         under={null}
-        news={t("allow its hooks")}
+        news={
+          event.kind === "task-permission"
+            ? t("Needs attention")
+            : t("allow its hooks")
+        }
         accentFill={alertFill("warning", ground)}
         accentText={alertText("warning", ground)}
         light={light}

@@ -71,6 +71,7 @@ impl AgentHudCore {
                     agent_hud_agents::hermes::transcript::read(&reader.connection, path, cursor)
                 }
                 "devin" => agent_hud_agents::devin::transcript::read(&reader.connection, cursor),
+                "gemini" => agent_hud_agents::gemini::read(&reader.connection, path, cursor),
                 "alma" => agent_hud_agents::alma::transcript::read(&reader.connection, cursor),
                 "goose" => agent_hud_agents::goose::transcript::read(&reader.connection, cursor),
                 "cursor" => agent_hud_agents::cursor::sessions::read(&reader.connection, cursor),

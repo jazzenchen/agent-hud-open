@@ -1,8 +1,8 @@
 //! The worker: one reading at a time, of an account or a status page, each
 //! under the collection gate, saving the restart copy as readings land.
 use super::{
-    restart_copy, schedule::due_after, settle::settle, status, AccountContext, CollectionGate,
-    PageReading, Providers, Shared,
+    restart_copy, settle::settle, status, AccountContext, CollectionGate, PageReading, Providers,
+    Shared,
 };
 use agent_hud_agents as agents;
 use agents::account::{Host, Occasion, Provider};
@@ -54,10 +54,7 @@ pub(super) fn run(
                     if !state.enabled.contains(provider) {
                         continue;
                     }
-                    let wait = state
-                        .entries
-                        .get(provider)
-                        .map_or(Duration::ZERO, |entry| due_after(facts, entry, &state));
+                    let wait = super::schedule::next_read(facts, &state);
                     if wait.is_zero() {
                         due = Some((provider, facts));
                         break;

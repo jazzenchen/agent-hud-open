@@ -166,6 +166,37 @@ fn a_start_on_its_route_goes_to_its_server_first() {
     acp.stop();
 }
 
+#[test]
+fn managed_start_requires_an_acp_writer_even_when_it_turns_out_to_be_too_old() {
+    for old in [false, true] {
+        let fixture = StartFixture::new();
+        let fake = Fake::new(Offers::default());
+        if old {
+            fake.refuse("session_1", crate::acp::AcpError::Old("1.5.20".into()));
+        }
+        let acp = driver(&fixture, &fake);
+        let mut starts = starts(&fixture, Some(acp.clone()), Access::with_route(Some(&AGY)));
+        let offers = starts.update_offers(&[]);
+        let provider = Provider::Antigravity;
+        let offer = offers.iter().find(|offer| offer.provider == provider);
+        let choices = starts.choices(offer, provider, false).unwrap();
+        assert_eq!(serde_json::to_value(choices).unwrap()["managedStart"], true);
+        let request = StartRequest {
+            provider,
+            app: Some(StartApp::Cli),
+            folder: String::new(),
+            ..fixture.request()
+        };
+        let receipt = starts.start_managed(request, &offers, By::Remote).unwrap();
+        assert_eq!(receipt.state, if old { "rejected" } else { "started" });
+        assert!(fixture.fake.launches().is_empty());
+        if !old {
+            waited(&fake, "prompt session_1 Look at the failing test");
+        }
+        acp.stop();
+    }
+}
+
 /// With no route on nothing starts, and on the language server's route the
 /// command line's server is never started.
 #[test]

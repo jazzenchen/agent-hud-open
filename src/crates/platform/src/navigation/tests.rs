@@ -251,3 +251,15 @@ fn cursor_app_link_is_offered_only_where_it_is_registered() {
         );
     }
 }
+
+#[test]
+fn gemini_opens_only_local_chat_ids_on_mac() {
+    let target = serde_json::json!({"kind":"gemini-conversation","id":"c_abcdef0123456789"});
+    assert_eq!(
+        super::session_url_on(&target, agent_hud_agents::Os::MacOs, |_| true).as_deref(),
+        Some("googlegemini://conversation/c_abcdef0123456789")
+    );
+    assert!(super::session_url_on(&target, agent_hud_agents::Os::Windows, |_| true).is_none());
+    let bad = serde_json::json!({"kind":"gemini-conversation","id":"c_abcdef0123456789?x"});
+    assert!(super::session_url_on(&bad, agent_hud_agents::Os::MacOs, |_| true).is_none());
+}

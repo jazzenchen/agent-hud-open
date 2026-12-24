@@ -134,6 +134,9 @@ fn session_url_on(target: &Value, os: Os, registered: impl Fn(&str) -> bool) -> 
     }
     let id = target["id"].as_str()?;
     match kind {
+        "gemini-conversation" if os == Os::MacOs && agent_hud_agents::gemini::valid_id(id) => {
+            Some(format!("googlegemini://conversation/{id}"))
+        }
         "claude-project-thread" if os == Os::MacOs => {
             let project = claude_project_id(target["projectId"].as_str()?, "chan_")?;
             let thread = claude_project_id(id, "cmsg_")?;

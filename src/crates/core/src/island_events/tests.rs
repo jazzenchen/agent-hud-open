@@ -371,3 +371,18 @@ fn repeated_session_actions_are_distinct_and_have_no_conversation_content() {
         assert!(ids.insert(data["event_id"].as_str().unwrap().to_string()));
     }
 }
+
+#[test]
+fn gemini_task_permissions_notify_once_and_rearm_when_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut core = AgentHudCore::new(vec![], dir.path().into());
+    assert!(!core.gemini_task_permission(false));
+    assert!(core.gemini_task_permission(true));
+    assert!(!core.gemini_task_permission(true));
+    let event = core.island_events.events.back().unwrap();
+    assert_eq!(event["kind"], "task-permission");
+    assert_eq!(event["islandAlert"], true);
+    assert!(core.gemini_task_permission(false));
+    assert!(core.island_events.events.is_empty());
+    assert!(core.gemini_task_permission(true));
+}

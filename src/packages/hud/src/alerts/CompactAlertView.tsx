@@ -92,7 +92,8 @@ export function CompactAlertView({
     ? undefined
     : event?.kind === "completion" ||
         event?.kind === "sign-in-needed" ||
-        event?.kind === "hooks-review-needed"
+        event?.kind === "hooks-review-needed" ||
+        event?.kind === "task-permission"
       ? onOpen
       : onDismissAndStats;
 
@@ -111,7 +112,8 @@ export function CompactAlertView({
         ? { Icon: MessageSquareText, color: turnText, stroke: 2.2 }
         : event?.kind === "sign-in-needed"
           ? { Icon: KeyRound, color: warnAccent, stroke: 2.4 }
-          : event?.kind === "hooks-review-needed"
+          : event?.kind === "hooks-review-needed" ||
+              event?.kind === "task-permission"
             ? { Icon: ShieldAlert, color: warnAccent, stroke: 2.4 }
             : event?.kind === "reset-credits" || event?.kind === "quota-reset"
               ? { Icon: RotateCcw, color: calmAccent, stroke: 2.4 }

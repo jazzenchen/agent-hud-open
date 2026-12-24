@@ -181,5 +181,13 @@
   "Send this message to a new {{client}} session without the original conversation history?": "Send this message to a new {{client}} session without the original conversation history?",
   "Waiting for this session. Agent HUD will send the message once it is available.": "Waiting for this session. Agent HUD will send the message once it is available.",
   "A new session could not be started. The original message is still here.": "A new session could not be started. The original message is still here.",
-  "Agent HUD does not drive Antigravity CLI here": "Agent HUD does not drive Antigravity CLI here"
+  "Agent HUD does not drive Antigravity CLI here": "Agent HUD does not drive Antigravity CLI here",
+  "A task is waiting for permission. Review the request in Gemini Desktop.": "A task is waiting for permission. Review the request in Gemini Desktop.",
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.",
+  "Open Settings → Usage limits in Gemini Desktop and refresh again.": "Open Settings → Usage limits in Gemini Desktop and refresh again.",
+  "Quota and Task approval alerts": "Quota and Task approval alerts",
+  "Read quota and notify you when a visible Gemini Task asks for folder access. Session history and shortcuts work with this off.": "Read quota and notify you when a visible Gemini Task asks for folder access. Session history and shortcuts work with this off.",
+  "Allow Agent HUD in System Settings → Privacy & Security → Accessibility. Agent HUD checks automatically when you return.": "Allow Agent HUD in System Settings → Privacy & Security → Accessibility. Agent HUD checks automatically when you return.",
+  "For quota, open Settings → Usage limits in Gemini in English, then refresh here. Review Task requests in Gemini.": "For quota, open Settings → Usage limits in Gemini in English, then refresh here. Review Task requests in Gemini.",
+  "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. It does not read chat text or approve requests. Turning it off stops these checks. You can revoke access in System Settings.": "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. It does not read chat text or approve requests. Turning it off stops these checks. You can revoke access in System Settings."
 }

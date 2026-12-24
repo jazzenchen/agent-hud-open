@@ -118,7 +118,9 @@ export interface IslandEvent {
     | "sign-in-needed"
     /** The agent skips Agent HUD's hooks until the user allows them in the
      * agent itself; `hooks` names the events, as the agent does. */
-    | "hooks-review-needed";
+    | "hooks-review-needed"
+    /** Informational only. Review the task in its native app. */
+    | "task-permission";
   at: string;
   startedAt?: string | null;
   source: string;

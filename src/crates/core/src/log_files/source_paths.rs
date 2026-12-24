@@ -84,7 +84,7 @@ pub(crate) fn accepts_source(path: &Path, source: &str) -> bool {
                         && !name.ends_with(".tmp")))
         }
         "hermes" | "zcode" | "devin" | "grok-bot" | "cursor" | "droid" | "cline" | "roo-code"
-        | "goose" => false,
+        | "goose" | "gemini" => false,
         "antigravity" => {
             name == "transcript.jsonl" && path.components().any(|p| p.as_os_str() == "brain")
         }

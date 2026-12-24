@@ -32,6 +32,35 @@ impl SessionStarts {
         by: By,
         message_id: Option<&str>,
     ) -> Result<StartReceipt> {
+        self.start_checked(request, offers, by, message_id, false)
+    }
+
+    /// Start through Agent HUD's own writer only. A normal CLI start may
+    /// instead use a background job or a one-shot command.
+    pub fn start_managed(
+        &self,
+        request: StartRequest,
+        offers: &[StartOffer],
+        by: By,
+    ) -> Result<StartReceipt> {
+        self.start_checked(request, offers, by, None, true)
+    }
+
+    fn start_checked(
+        &self,
+        request: StartRequest,
+        offers: &[StartOffer],
+        by: By,
+        message_id: Option<&str>,
+        managed: bool,
+    ) -> Result<StartReceipt> {
+        if managed
+            && (request.app != Some(StartApp::Cli) || !choices::managed_cli(request.provider))
+        {
+            return Err(Failure::Unsupported(
+                "This launch cannot be managed by Agent HUD".into(),
+            ));
+        }
         if request.provider.abilities().starts == crate::delivery::Starts::Nobody {
             return Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
@@ -48,8 +77,14 @@ impl SessionStarts {
             ));
         }
         let key = receipt_path(&self.receipts, request.provider, &request.request_id);
-        let fingerprint =
-            digest(&serde_json::to_vec(&request).map_err(|e| Failure::Protocol(e.to_string()))?);
+        // A previously accepted background start must never count as a
+        // managed one. Preserve the identity of all ordinary starts.
+        let identity = if managed {
+            serde_json::to_vec(&("managed", &request))
+        } else {
+            serde_json::to_vec(&request)
+        };
+        let fingerprint = digest(&identity.map_err(|e| Failure::Protocol(e.to_string()))?);
         if let Ok(bytes) = fs::read(&key) {
             let value: Value =
                 serde_json::from_slice(&bytes).map_err(|e| Failure::Protocol(e.to_string()))?;
@@ -206,7 +241,9 @@ impl SessionStarts {
             // Claude starts the way its brand says: a run of its command
             // line, the first way that starts a session.
             Provider::Claude => match start_way(request.provider, request.model.is_some()) {
-                Some(agent_hud_agents::brand::Means::Run) => self.start_claude(&folder, &request),
+                Some(agent_hud_agents::brand::Means::Run) => {
+                    self.start_claude(&folder, &request, managed)
+                }
                 _ => Err(Failure::Unsupported(
                     "Agent HUD has no way to start a Claude session here".into(),
                 )),
@@ -217,6 +254,12 @@ impl SessionStarts {
                     "Agent HUD has no way to start a Codex session here".into(),
                 )),
             },
+            Provider::Antigravity if managed && self.managed_start_available(request.provider) => {
+                self.start_over_acp(&folder, &request)
+            }
+            _ if managed => Err(Failure::Unsupported(
+                "This client cannot start a session managed by Agent HUD".into(),
+            )),
             Provider::Antigravity => self.start_antigravity(&folder, &request),
             Provider::DeepSeek => match start_way(request.provider, request.model.is_some()) {
                 Some(agent_hud_agents::brand::Means::Plugin) => {

@@ -11,6 +11,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
+pub(crate) mod gemini;
 mod git;
 pub(crate) use git::git_command;
 mod app_cookies;

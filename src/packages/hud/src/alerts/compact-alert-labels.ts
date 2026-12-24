@@ -58,10 +58,16 @@ export function compactAlertLabels(
       status: t("Sign in again"),
     };
   }
-  if (event.kind === "hooks-review-needed") {
+  if (
+    event.kind === "hooks-review-needed" ||
+    event.kind === "task-permission"
+  ) {
     return {
       who: event.title ?? agentVendorName(event.source),
-      status: t("Allow its hooks"),
+      status:
+        event.kind === "task-permission"
+          ? t("Needs attention")
+          : t("Allow its hooks"),
     };
   }
   if (event.kind === "reset-credits") {

@@ -1525,3 +1525,84 @@ fn a_refresh_asks_only_for_what_the_worker_reads() {
     service.refresh(None);
     assert!(service.projection().asking.is_empty());
 }
+
+#[test]
+fn manual_gemini_waits_for_refresh_even_without_a_restart_copy() {
+    let mut state = control();
+    assert!(super::schedule::next_read(facts("gemini"), &state) > Duration::from_secs(86400));
+    assert_eq!(
+        super::schedule::next_read(facts("codex"), &state),
+        Duration::ZERO
+    );
+    state.force.insert("gemini".into());
+    assert_eq!(
+        super::schedule::next_read(facts("gemini"), &state),
+        Duration::ZERO
+    );
+}
+
+#[test]
+fn gemini_before_manual_refresh_is_not_perpetually_loading() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = AccountService::with_readers(
+        dir.path().into(),
+        dir.path().into(),
+        HashSet::new(),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    service
+        .shared
+        .state
+        .lock()
+        .unwrap()
+        .enabled
+        .insert("gemini".into());
+    assert_eq!(
+        service.projection().providers["gemini"]["status"],
+        "unavailable"
+    );
+    service.shared.state.lock().unwrap().asking = Some("gemini");
+    assert_eq!(
+        service.projection().providers["gemini"]["status"],
+        "loading"
+    );
+}
+
+#[test]
+fn gemini_window_access_gates_scheduled_and_global_refresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = AccountService::with_readers(
+        dir.path().into(),
+        dir.path().into(),
+        HashSet::new(),
+        CollectionGate::default(),
+        &[],
+    )
+    .unwrap();
+    let mut snapshot =
+        json!({"providers":[{"id":"gemini","enabled":true,"detected":true}],"settings":{}});
+    service.update_sources(&snapshot);
+    assert!(!service
+        .shared
+        .state
+        .lock()
+        .unwrap()
+        .enabled
+        .contains("gemini"));
+    snapshot["settings"][agents::gemini::WINDOW_ACCESS] = json!(true);
+    service.update_sources(&snapshot);
+    {
+        let mut state = service.shared.state.lock().unwrap();
+        assert!(state.enabled.contains("gemini"));
+        state.force.insert("gemini".into());
+        state.asked.insert("gemini".into());
+    }
+    snapshot["settings"][agents::gemini::WINDOW_ACCESS] = json!(false);
+    service.update_sources(&snapshot);
+    let state = service.shared.state.lock().unwrap();
+    assert!(!state.enabled.contains("gemini"));
+    assert!(!state.force.contains("gemini"));
+    assert!(!state.asked.contains("gemini"));
+}

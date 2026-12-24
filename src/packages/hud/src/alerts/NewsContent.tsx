@@ -48,7 +48,10 @@ export function NewsContent({
       />
     );
   }
-  if (event.kind === "hooks-review-needed") {
+  if (
+    event.kind === "hooks-review-needed" ||
+    event.kind === "task-permission"
+  ) {
     return (
       <HooksReviewAlertView
         event={event}

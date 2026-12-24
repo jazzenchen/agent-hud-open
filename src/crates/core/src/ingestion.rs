@@ -180,6 +180,7 @@ impl AgentHudCore {
     /// Codex's index. Read from memory; stat-checked by passes and looks.
     pub(crate) fn active_logs(&self) -> Vec<PathBuf> {
         let cutoff = Utc::now().timestamp_millis() - 86_400_000;
+        let mut paths = Vec::new();
         let recent: Vec<(&PathBuf, i64)> = self
             .logs
             .values()
@@ -196,6 +197,13 @@ impl AgentHudCore {
                 // session at work (2026-12-06, a Codex rollout under 453
                 // of Antigravity's).
                 let container = source_db::accepts(&log.path, &log.source);
+                // Gemini holds one SQLite WAL open per profile. The Mac can
+                // defer its events until the five-minute reconciliation.
+                // Check the container's stamp outside the recent-session cap.
+                if container && log.source == "gemini" {
+                    paths.push(log.path.clone());
+                    return None;
+                }
                 let begun = (!container && (log.waiting_for_more || !log.observed))
                     .then_some(log.modified)
                     .flatten()
@@ -208,10 +216,7 @@ impl AgentHudCore {
                     .map(|at| (&log.path, at))
             })
             .collect();
-        let mut paths = top_recent_paths(recent, 64)
-            .into_iter()
-            .cloned()
-            .collect::<Vec<_>>();
+        paths.extend(top_recent_paths(recent, 64).into_iter().cloned());
         paths.extend(
             self.provider_roots
                 .iter()

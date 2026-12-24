@@ -91,7 +91,7 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
   </picture>
 </p>
 
-安装并登录想要关注的 agent，Agent HUD 会自动发现它们。28 款都能看到 Token 与会话，下面四款功能齐全：
+安装并登录想要关注的 agent，Agent HUD 会自动发现它们。下面四款功能齐全：
 
 | Agent | 额度 | 实时状态 | 批准 | 提问 | 回复 | 回到会话 | 互发消息 |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -108,7 +108,7 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 无论开启哪种方式或都不开启，「回到会话」都只能打开 Antigravity 或会话所在的文件夹，不能定位到具体对话；Agent HUD 也不会读取 Antigravity 保存的登录信息。两种方式都不开启时，会话、Token、实时状态以及来自 CLI 状态栏的额度仍可使用；Windows 上装不了状态栏，需要开启其中一种方式才能看到额度。详情见[我们向 Google 提的问题](https://github.com/google-antigravity/antigravity-cli/issues/2053)和 [#214](https://github.com/jazzenchen/agent-hud-open/issues/214)。
 
 <details>
-<summary><strong>其余 24 款 agent，以及每一款支持什么</strong></summary>
+<summary><strong>其余 25 款 agent，以及每一款支持什么</strong></summary>
 
 | Agent | Token 与会话 | 额度 | 实时状态 | 批准 | 提问 | 回复 | 回到会话 | 轮次与调用 | 互发消息 |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -116,6 +116,7 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **DeepSeek&nbsp;Harness** | ✓ | 余额 | ✓ | ✓ | ✓ | ✓ | 窗口 | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | ✓ | 需开启 | 需开启 | 需开启 | 应用 | ✓ | 需开启 |
+| **Gemini&nbsp;Desktop** | 仅会话 | 手动 |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | 受限 |
 | **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
@@ -140,6 +141,8 @@ npx @agenthud/install                            # Mac、Windows 或 Linux，用
 | **Roo&nbsp;Code** | ✓ |  |  |  |  |  |  |  |  |
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
 | **Alma** | ✓ |  |  |  |  |  |  |  |  |
+
+macOS 上的 **Gemini Desktop** 按本地 ID 列出缓存的会话，可一键回到原对话。有本地任务目录的会话会标为 Task。Gemini 加密了标题和正文。「额度读取与 Task 授权提醒」默认关闭。在 Agent HUD 的「设置 → 智能体 → Gemini Desktop」中开启后，按提示授予辅助功能权限。读取额度时，在英文版 Gemini 打开 **Settings → Usage limits**，再在 Agent HUD 刷新。内置代码模式与 Antigravity 共用会话，用量只在 Antigravity 下统计一次。开启辅助功能后，HUD 也会提醒当前 Gemini 窗口中显示的 Task 文件夹授权请求。请在 Gemini 内批准或取消。
 
 互发消息标着**受限**的，消息只在这一轮结束时送到：空闲的会话收不到，要等你在那里再发起一轮。
 

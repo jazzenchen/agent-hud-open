@@ -135,6 +135,7 @@ pub fn run_with_options(
                 picture::picture_resize,
                 capture::native_capture_webview,
                 system::native_system_status,
+                system::native_gemini_accessibility,
                 activity::window_activity,
                 hud::hud_monitors,
                 hud::hud_geometry,

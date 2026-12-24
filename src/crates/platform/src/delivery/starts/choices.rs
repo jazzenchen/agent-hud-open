@@ -11,6 +11,10 @@ fn start_way(provider: Provider, desktop: bool) -> Option<&'static Way> {
     by_id(provider.as_str())?.start_way(if desktop { Kind::Desktop } else { Kind::Cli })
 }
 
+pub(super) fn managed_cli(provider: Provider) -> bool {
+    start_way(provider, false).is_some_and(Way::starts_managed)
+}
+
 /// One permission level a client offers a new session, by the client's own
 /// name for it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +54,9 @@ pub struct AppChoices {
 #[serde(rename_all = "camelCase")]
 pub struct ClientChoices {
     pub client: Provider,
+    /// The CLI can start a session that Agent HUD itself continues.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub managed_start: bool,
     /// The model a session gets when none is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<String>,
@@ -65,6 +72,26 @@ pub struct ClientChoices {
 }
 
 impl SessionStarts {
+    /// Require a declared managed writer and its local driver. A launch
+    /// checks again: the CLI or its server may have changed since listing.
+    pub(super) fn managed_start_available(&self, provider: Provider) -> bool {
+        if !managed_cli(provider) {
+            return false;
+        }
+        match provider {
+            Provider::Codex => self.config.codex().is_some(),
+            Provider::Claude => self.config.claude().is_some_and(|path| {
+                self.managed_claude_pool(&path, None)
+                    .ok()
+                    .flatten()
+                    .is_some()
+            }),
+            Provider::Antigravity => {
+                self.agy_starts() && self.agy().is_ok() && self.starts_over_acp(provider)
+            }
+            _ => false,
+        }
+    }
     /// The ways a new session of `provider` may start when the client has
     /// both here. Claude Code's background job runs either as it is (the
     /// command line) or until its first turn ends and then in the desktop
@@ -275,7 +302,10 @@ impl SessionStarts {
                 app
             })
             .collect();
-        let anything = per_message
+        let managed_start = apps.iter().any(|way| way.app == StartApp::Cli)
+            && self.managed_start_available(provider);
+        let anything = managed_start
+            || per_message
             || apps.len() > 1
             || apps
                 .iter()
@@ -293,6 +323,7 @@ impl SessionStarts {
         };
         Some(ClientChoices {
             client: provider,
+            managed_start,
             default,
             default_reasoning_effort,
             models,

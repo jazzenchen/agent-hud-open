@@ -1163,3 +1163,52 @@ fn a_database_read_again_with_nothing_new_keeps_its_sessions_and_the_meter_view(
     assert_eq!(refresh(&mut fresh)["totals"]["total"], total);
     assert_eq!(timed_calls(&fresh), calls);
 }
+
+#[test]
+fn gemini_refreshes_cached_sessions_without_counting_prefetch_as_usage() {
+    let root = tempfile::tempdir().unwrap();
+    let cache = root
+        .path()
+        .join("Library/Caches/com.google.GeminiMacOS/Gemini");
+    let profile = cache.join("user1");
+    std::fs::create_dir_all(&profile).unwrap();
+    let db = Connection::open(profile.join("ChatInfo2.store")).unwrap();
+    db.execute_batch("PRAGMA journal_mode=WAL;
+        CREATE TABLE ZCHATINFOSTOREDMODEL(ZCHATUUID TEXT,ZROBINCONVERSATIONID TEXT,ZLASTUPDATEDTIME REAL);
+        INSERT INTO ZCHATINFOSTOREDMODEL VALUES
+        ('c_1234567890abcdef','c_ffffffffffffffff',unixepoch()-978307210),
+        ('c_0000000000000000','',unixepoch()-978307200),
+        ('c_bad?redirect','x',unixepoch()-978307200);").unwrap();
+    let mut backend = AgentHudCore::new(
+        vec![SourceRoot {
+            path: cache,
+            provider: "gemini",
+        }],
+        root.path().join("hud"),
+    );
+    let sessions = |core: &mut AgentHudCore| {
+        refresh(core);
+        let page = core.request("sessions", json!({"scope":"all"})).unwrap();
+        assert_eq!(page["total"], 1);
+        page["items"][0].clone()
+    };
+    let chat = sessions(&mut backend);
+    assert_eq!(chat["id"], "gemini:c_1234567890abcdef");
+    assert_eq!(chat["tokens"], 0);
+    assert_eq!(chat["title"], "Gemini Chat · 90abcdef");
+    assert_eq!(chat["navigationTarget"]["id"], "c_1234567890abcdef");
+    std::fs::create_dir_all(
+        root.path()
+            .join(".gemini/tasks/users/user1/c_1234567890abcdef"),
+    )
+    .unwrap();
+    db.execute_batch("UPDATE ZCHATINFOSTOREDMODEL SET ZLASTUPDATEDTIME=ZLASTUPDATEDTIME+5")
+        .unwrap();
+    // No filesystem event while the client holds its WAL open.
+    backend.file_changes(Some(Default::default()));
+    assert!(backend.look());
+    let task = sessions(&mut backend);
+    assert_eq!(task["title"], "Gemini Task · 90abcdef");
+    assert_ne!(task["updatedAt"], chat["updatedAt"]);
+    assert_eq!(sessions(&mut backend)["id"], chat["id"]);
+}

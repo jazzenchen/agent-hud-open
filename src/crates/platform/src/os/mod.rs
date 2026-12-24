@@ -32,6 +32,13 @@ mod unix;
 #[cfg(target_os = "macos")]
 pub use target::registered_applications;
 pub(crate) use target::*;
+#[cfg(not(target_os = "macos"))]
+pub(crate) mod gemini {
+    pub(crate) fn usage(_: bool) -> Result<serde_json::Value, String> {
+        Err("Gemini Desktop usage is available only on macOS".into())
+    }
+}
+
 #[cfg(target_os = "windows")]
 pub(crate) use target::{bring_window_forward, is_main_window};
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
@@ -273,12 +280,28 @@ mod tests {
         let home = &temp.path().join("home");
         let all = agent_source_roots(home, &Environment::new());
         let app_data = app_support(home, &Environment::new());
+        let gemini = all
+            .iter()
+            .filter(|root| root.provider == "gemini")
+            .map(|root| root.path.clone())
+            .collect::<Vec<_>>();
+        let expected = if OS == agent_hud_agents::Os::MacOs {
+            vec![home.join("Library/Caches/com.google.GeminiMacOS/Gemini")]
+        } else {
+            vec![]
+        };
+        assert_eq!(gemini, expected);
         let in_editor = |root: &agent_hud_core::SourceRoot| {
             matches!(root.provider, "cline" | "roo-code") && root.path.starts_with(&app_data)
         };
         let roots = all
             .iter()
-            .filter(|root| !matches!(root.provider, "grok-bot" | "cursor" | "goose" | "alma"))
+            .filter(|root| {
+                !matches!(
+                    root.provider,
+                    "grok-bot" | "cursor" | "goose" | "alma" | "gemini"
+                )
+            })
             .filter(|root| !in_editor(root))
             .map(|root| {
                 let path = root.path.strip_prefix(home).unwrap().to_owned();

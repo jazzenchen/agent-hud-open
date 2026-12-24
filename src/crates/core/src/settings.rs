@@ -8,6 +8,10 @@ impl crate::AgentHudCore {
         self.settings["launchAtLogin"] == true
     }
 
+    pub fn gemini_window_enabled(&self) -> bool {
+        agent_hud_agents::gemini::window_access(&self.settings) && self.agent_on("gemini")
+    }
+
     pub fn antigravity_cli_settings(&self) -> Vec<PathBuf> {
         self.settings["antigravityCliSettings"]
             .as_array()
@@ -147,6 +151,7 @@ impl crate::AgentHudCore {
             | "agentMessagesAsUser"
             | "claudeMessages"
             | "deepseekMessages"
+            | agent_hud_agents::gemini::WINDOW_ACCESS
             | "readCopilotQuota"
             | agent_hud_agents::grok::account::CONSENT
             | "liveStatus"
@@ -370,6 +375,21 @@ mod tests {
         core.apply_setting("quotaDisplay", &json!("consumed"))
             .unwrap();
         assert_eq!(core.settings["quotaDisplay"], "consumed");
+    }
+
+    #[test]
+    fn gemini_window_access_is_opt_in_and_persists() {
+        let home = tempfile::tempdir().unwrap();
+        let key = agent_hud_agents::gemini::WINDOW_ACCESS;
+        let mut core = AgentHudCore::new(vec![], home.path().into());
+        assert!(!core.gemini_window_enabled());
+        assert!(core.apply_setting(key, &json!("true")).is_err());
+        core.apply_setting(key, &json!(true)).unwrap();
+        let mut reopened = AgentHudCore::new(vec![], home.path().into());
+        assert!(reopened.gemini_window_enabled());
+        reopened.apply_setting(key, &json!(false)).unwrap();
+        assert!(!reopened.gemini_window_enabled());
+        assert!(reopened.agent_on("gemini"));
     }
 
     #[test]

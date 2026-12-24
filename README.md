@@ -91,7 +91,7 @@ Or download the [release](https://agenthud.app/mac). If Agent HUD is useful to y
   </picture>
 </p>
 
-Install and sign in to the agents you want to follow; Agent HUD finds them by itself. All 28 show tokens and sessions. These four do everything:
+Install and sign in to the agents you want to follow; Agent HUD finds them by itself. These four do everything:
 
 | Agent | Quota | Live status | Approvals | Questions | Replies | One click back | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -108,7 +108,7 @@ Install and sign in to the agents you want to follow; Agent HUD finds them by it
 With either route or none, One click back opens Antigravity or the session's folder, not the exact conversation, and Agent HUD never reads Antigravity's saved sign-in. With no route on, sessions, tokens, live status and the quota from the CLI's status line still work; on Windows, where the status line cannot be installed, the quota needs one of the routes. More: [our question to Google](https://github.com/google-antigravity/antigravity-cli/issues/2053) and [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
-<summary><strong>The other 24 agents, and what works with each</strong></summary>
+<summary><strong>The other 25 agents, and what works with each</strong></summary>
 
 | Agent | Tokens and sessions | Quota | Live status | Approvals | Questions | Replies | One click back | Turns and calls | Agent messages |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -116,6 +116,7 @@ With either route or none, One click back opens Antigravity or the session's fol
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **DeepSeek&nbsp;Harness** | ✓ | Balance | ✓ | ✓ | ✓ | ✓ | Window | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | ✓ | Opt-in | Opt-in | Opt-in | App | ✓ | Opt-in |
+| **Gemini&nbsp;Desktop** | Sessions | Manual |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Limited |
 | **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
@@ -140,6 +141,8 @@ With either route or none, One click back opens Antigravity or the session's fol
 | **Roo&nbsp;Code** | ✓ |  |  |  |  |  |  |  |  |
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
 | **Alma** | ✓ |  |  |  |  |  |  |  |  |
+
+Gemini Desktop on macOS lists cached conversations by local ID and opens them in Gemini. A local task folder identifies a Task. Gemini encrypts titles and messages. **Quota and Task approval alerts** is off by default. Enable it in Agent HUD under **Settings → Agents → Gemini Desktop** and grant Accessibility access when prompted. To read quota, open **Settings → Usage limits** in Gemini’s English interface and refresh in Agent HUD. Code mode shares Antigravity’s sessions, counted once under Antigravity. With Accessibility enabled, HUD also alerts you to Task folder permission cards visible in Gemini. Approve or cancel in Gemini.
 
 **Limited** messaging means a message goes in only when one of the session's turns ends: an idle session does not get it until you start another turn there.
 

@@ -14,10 +14,26 @@ use super::*;
 pub(in crate::delivery) const CLAUDE_CLI_NEEDED: &str = "Claude Code's command line, installed and signed in (the copy inside the Claude desktop app has no sign-in of its own)";
 
 impl SessionStarts {
+    pub(super) fn managed_claude_pool(
+        &self,
+        executable: &Path,
+        folder: Option<&Path>,
+    ) -> Result<Option<&claude::managed::Pool>> {
+        let Some(pool) = self.claude_sessions.get() else {
+            return Ok(None);
+        };
+        let supported = claude::managed::supported(
+            &*self.runner,
+            &self.plan(executable, vec!["--version".into()], folder, 5),
+        )?;
+        Ok(supported.then_some(pool))
+    }
+
     pub(super) fn start_claude(
         &self,
         folder: &Path,
         request: &StartRequest,
+        managed: bool,
     ) -> Result<StartReceipt> {
         let executable = self
             .config
@@ -31,15 +47,8 @@ impl SessionStarts {
             arguments.extend(["--permission-mode".into(), level.clone()]);
         }
         // start_linked has already verified the offered folder and Claude trust.
-        if let Some(pool) = self
-            .claude_sessions
-            .get()
-            .filter(|_| request.app == Some(StartApp::Cli))
-        {
-            if claude::managed::supported(
-                &*self.runner,
-                &self.plan(&executable, vec!["--version".into()], Some(folder), 5),
-            )? {
+        if request.app == Some(StartApp::Cli) {
+            if let Some(pool) = self.managed_claude_pool(&executable, Some(folder))? {
                 let id = uuid::Uuid::new_v4().to_string();
                 arguments.extend(claude::managed::arguments(&id, false));
                 pool.start(&id, &self.plan(&executable, arguments, Some(folder), 30))?;
@@ -77,6 +86,11 @@ impl SessionStarts {
                     permission: None,
                 });
             }
+        }
+        if managed {
+            return Err(Failure::Unsupported(
+                "This Claude Code cannot start a session managed by Agent HUD".into(),
+            ));
         }
         if let Some(effort) = &request.reasoning_effort {
             arguments.extend(["--effort".into(), effort.clone()]);

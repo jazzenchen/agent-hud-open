@@ -68,7 +68,11 @@ export function reconcileIslandCards(
     }
   }
   for (const event of visible) {
-    if (next[0]?.type === "request" && event.kind !== "completion") continue;
+    if (next[0]?.type === "request" && event.kind !== "completion") {
+      if (event.kind === "task-permission")
+        next.push({ type: "news", id: event.id, at: event.at, event });
+      continue;
+    }
     next.push({
       type: "news",
       id: event.id,
@@ -116,17 +120,21 @@ export function useIslandNews(
     seen = useRef<Set<string> | null>(null),
     seenRequests = useRef<Set<string> | null>(null);
   const [queue, setQueue] = useState<IslandCard[]>([]);
+  const items = snapshot.islandEvents?.items ?? [];
+  const resolved = (event: IslandEvent) =>
+    event.kind === "task-permission" &&
+    !items.some((item) => item.id === event.id);
   const parked = useParkedEnds({
     requests,
     hovered: ends?.hovered ?? null,
     link: services?.ends,
     fadeMs: ends?.fadeMs,
-    leavesOut: ends?.hidesQuotaAlerts ? isQuotaNews : undefined,
+    leavesOut: (event) =>
+      resolved(event) || (!!ends?.hidesQuotaAlerts && isQuotaNews(event)),
     sessions: snapshot.sessions,
   });
   const latestRequests = useRef(requests);
   latestRequests.current = requests;
-  const items = snapshot.islandEvents?.items ?? [];
   const requestIDs = requests.map((request) => request.id).join("\0");
   useEffect(() => {
     const fresh =
@@ -168,7 +176,8 @@ export function useIslandNews(
             event.islandAlert !== false &&
             shown.includes(vendorKey(event.source)) &&
             !(ends?.hidesQuotaAlerts && isQuotaNews(event)) &&
-            (event.kind !== "completion" ||
+            ((event.kind !== "completion" &&
+              event.kind !== "task-permission") ||
               remindsOf(event.source, event.sessionId)),
         );
     const coming = startup ? [] : freshRequests;
@@ -196,7 +205,9 @@ export function useIslandNews(
       reconcileIslandCards(
         silenced
           ? previous.filter((card) => card.type === "request")
-          : previous,
+          : previous.filter(
+              (card) => card.type !== "news" || !resolved(card.event),
+            ),
         requests,
         visible,
         underPointer ? coming : [],
@@ -305,9 +316,11 @@ export const newsTitle = (event: IslandEvent, t: Translate) =>
         ? t("Usage resets added")
         : event.kind === "sign-in-needed"
           ? t("Sign in again")
-          : event.kind === "hooks-review-needed"
-            ? t("Allow its hooks")
-            : t("Running low");
+          : event.kind === "task-permission"
+            ? t("Needs attention")
+            : event.kind === "hooks-review-needed"
+              ? t("Allow its hooks")
+              : t("Running low");
 
 export const compactDuration = (seconds: number) => {
   const total = Math.max(0, Math.round(seconds)),

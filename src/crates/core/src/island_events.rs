@@ -386,3 +386,32 @@ impl Tracker {
 
 #[cfg(test)]
 mod tests;
+
+impl AgentHudCore {
+    /// A visible native permission card has no trustworthy session ID or
+    /// reply channel. Keep its notice out of the actionable approval queue.
+    pub fn gemini_task_permission(&mut self, waiting: bool) -> bool {
+        let tracker = &mut self.island_events;
+        let pending = tracker
+            .events
+            .iter()
+            .position(|row| row["kind"] == "task-permission" && row["source"] == "gemini");
+        match (pending, waiting) {
+            (None, true) => {
+                let now = Utc::now().timestamp_millis();
+                let message = crate::l10n::tr!(
+                    "A task is waiting for permission. Review the request in Gemini Desktop."
+                );
+                tracker.push(&format!("gemini:task-permission:{now}"),
+                    json!({"kind":"task-permission","source":"gemini","islandAlert":true,"at":iso(now),"title":agent_hud_agents::gemini::AGENT.name,"message":message}));
+                true
+            }
+            (Some(index), false) => {
+                tracker.events.remove(index);
+                tracker.revision = tracker.revision.wrapping_add(1);
+                true
+            }
+            _ => false,
+        }
+    }
+}

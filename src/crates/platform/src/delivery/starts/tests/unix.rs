@@ -80,26 +80,38 @@ fn requests(log: &Path, method: &str) -> Vec<Value> {
 /// desktop queue when explicitly requested.
 #[test]
 fn a_codex_start_keeps_the_cli_turn_or_uses_the_desktop_queue() {
-    for app in [false, true] {
+    for (app, managed) in [(false, false), (true, false), (false, true)] {
         let fixture = StartFixture::new();
         let log = codex_app_server(&fixture);
         fixture.install("Codex.app", false, true);
         let mut starts = fixture.starts();
-        starts.update_offers(&[]);
+        let offers = starts.update_offers(&[]);
         let request = StartRequest {
             provider: Provider::Codex,
-            app: app.then_some(StartApp::Desktop),
+            app: if managed {
+                Some(StartApp::Cli)
+            } else {
+                app.then_some(StartApp::Desktop)
+            },
             model: (!app).then(|| "model".to_string()),
             folder: String::new(),
             ..fixture.request()
         };
-        let receipt = starts.start(request.clone()).unwrap();
+        let launch = |request| {
+            if managed {
+                starts.start_managed(request, &offers, By::Remote)
+            } else {
+                starts.start(request)
+            }
+        };
+        let receipt = launch(request.clone()).unwrap();
         assert_eq!(receipt.state, "started", "{:?}", receipt.reason);
         assert_eq!(receipt.thread_id.as_deref(), Some(THREAD));
         use agent_hud_agents::brand::Means;
         let expected = if app { Means::Queue } else { Means::Run };
         assert_eq!(receipt.channel, Some(expected));
-        assert_eq!(starts.start(request).unwrap().channel, receipt.channel);
+        assert_eq!(launch(request).unwrap().channel, receipt.channel);
+        assert_eq!(requests(&log, "thread/start").len(), 1);
         let started = requests(&log, "thread/start");
         assert_eq!(started[0]["params"]["approvalPolicy"], "on-request");
         assert_eq!(started[0]["params"]["sandbox"], "workspace-write");

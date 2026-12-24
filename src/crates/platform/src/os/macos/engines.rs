@@ -99,7 +99,7 @@ pub(crate) fn engine_places(
                 "Contents/Resources/app/bin/agy",
                 "Contents/Resources/app/bin/antigravity",
                 "Contents/Resources/bin/agy",
-                // Gemini.app (Antigravity 2.0 Desktop) keeps its own copy here.
+                // Gemini Desktop bundles agy for its Antigravity mode.
                 "Contents/Helpers/agy",
             ]
             .map(|tail| app.join(tail))
@@ -110,7 +110,7 @@ pub(crate) fn engine_places(
             }
         }
         if !paths.iter().any(|path| unix::executable(path)) {
-            for id in ["com.google.antigravity", "com.google.GeminiMacOS"] {
+            for id in ["com.google.antigravity", agent_hud_agents::gemini::BUNDLE] {
                 for app in registered_applications(id) {
                     paths.extend(bundled(app));
                 }

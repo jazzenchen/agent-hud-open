@@ -24,6 +24,7 @@ export function glowAlert(
       | "reset-credits"
       | "sign-in-needed"
       | "hooks-review-needed"
+      | "task-permission"
       | "request";
     vendor: string;
     /** A completion's outcome: one that ended without a reply warns. */
@@ -36,6 +37,7 @@ export function glowAlert(
     alert.kind === "quota-exhaustion" ||
     alert.kind === "sign-in-needed" ||
     alert.kind === "hooks-review-needed" ||
+    alert.kind === "task-permission" ||
     alert.kind === "request" ||
     (alert.kind === "completion" &&
       (alert.outcome === "failed" ||

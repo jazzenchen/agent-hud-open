@@ -193,6 +193,7 @@ impl AgentHudCore {
         settings["takeOver"] = json!(true);
         settings["takeOverOn"] = json!([]);
         settings["takeOverOff"] = json!([]);
+        settings[agent_hud_agents::gemini::WINDOW_ACCESS] = json!(false);
         settings[agent_hud_agents::grok::account::CONSENT] = json!(false);
         // The way each provider's quota is read through, and whether its
         // accounts show apart or as one (agents `ways`, `together`).

@@ -14,7 +14,8 @@ import { AgentMessagesRow } from "../agent-plugins/AgentMessagesRow";
 import { usePerform } from "../agents/use-perform";
 import { Menu, Segments, ToggleRow } from "../SettingsControls";
 import { Collapsible, Notice, Page, Row, Section } from "../SettingsPrimitives";
-import { agentItems, brandProblem, brandQuota } from "./agent-items";
+import { GeminiAccess } from "./GeminiAccess";
+import { agentItems, brandOn, brandProblem, brandQuota } from "./agent-items";
 import { BrandMessages } from "./BrandMessages";
 import { BrandQuota, RefreshButton } from "./BrandQuota";
 import { BrandSplit, type BrandListItem } from "./BrandSplit";
@@ -230,30 +231,41 @@ export function AgentsPage({
                   />
                 </>
               )}
-              {row.quota.length > 0 && (
-                <>
-                  <h3 className="brand-part">{t("Quota")}</h3>
-                  {quota ? (
-                    <BrandQuota
-                      t={t}
-                      snapshot={snapshot}
-                      action={action}
-                      item={quota}
-                      brand={row}
-                      layout={layout}
-                      onLayout={onLayout}
-                    />
-                  ) : (
-                    <Notice>
-                      {row.here
-                        ? t("Nothing read yet")
-                        : t(
-                            "Not on this computer, so there is nothing of it to read yet.",
-                          )}
-                    </Notice>
-                  )}
-                </>
-              )}
+              {row.id === "gemini" &&
+                snapshot.connection.platformCapabilities?.os === "macos" &&
+                snapshot.mode !== "demo" && (
+                  <GeminiAccess
+                    enabled={settings.geminiWindowAccess === true}
+                    active={brandOn(snapshot, row)}
+                    save={(value) => set("geminiWindowAccess", value)}
+                  />
+                )}
+              {row.quota.length > 0 &&
+                (row.id !== "gemini" ||
+                  settings.geminiWindowAccess === true) && (
+                  <>
+                    <h3 className="brand-part">{t("Quota")}</h3>
+                    {quota ? (
+                      <BrandQuota
+                        t={t}
+                        snapshot={snapshot}
+                        action={action}
+                        item={quota}
+                        brand={row}
+                        layout={layout}
+                        onLayout={onLayout}
+                      />
+                    ) : (
+                      <Notice>
+                        {row.here
+                          ? t("Nothing read yet")
+                          : t(
+                              "Not on this computer, so there is nothing of it to read yet.",
+                            )}
+                      </Notice>
+                    )}
+                  </>
+                )}
             </>
           );
         }}

@@ -85,6 +85,19 @@ impl System {
 }
 
 #[tauri::command]
+pub fn native_gemini_accessibility(prompt: bool) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        agent_hud_runtime::gemini_accessibility(prompt)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = prompt;
+        false
+    }
+}
+
+#[tauri::command]
 pub async fn native_system_status(app: tauri::AppHandle) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || app.state::<System>().refresh())
         .await

@@ -23,10 +23,12 @@ impl AccountService {
                 continue;
             }
             let Some(entry) = state.entries.get(provider) else {
-                result.providers.insert(
-                    provider.into(),
-                    json!({"status":"loading","checkedAt":null,"notice":tr!("Reading account usage")}),
-                );
+                let status = if super::schedule::waits_for_refresh(facts, &state) {
+                    json!({"status":"unavailable","checkedAt":null,"notice":tr!("No quota or balance read yet")})
+                } else {
+                    json!({"status":"loading","checkedAt":null,"notice":tr!("Reading account usage")})
+                };
+                result.providers.insert(provider.into(), status);
                 continue;
             };
             let mut quotas: Vec<Value> = entry

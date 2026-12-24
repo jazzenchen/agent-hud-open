@@ -167,7 +167,7 @@ export function AgentMark({
             />
           )}
         <BotMark
-          source={vendor.name}
+          source={vendor.key}
           size={metrics.logo}
           light={light}
           enabled={config.botLogos}

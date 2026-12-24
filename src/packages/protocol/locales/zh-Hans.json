@@ -2063,5 +2063,13 @@
   "Send this message to a new {{client}} session without the original conversation history?": "将这条消息发到新的 {{client}} 会话？新会话不继承原对话上下文。",
   "Waiting for this session. Agent HUD will send the message once it is available.": "正在排队，原会话恢复可用后将自动发送。",
   "A new session could not be started. The original message is still here.": "无法开启新会话，原消息已保留。",
-  "Agent HUD does not drive Antigravity CLI here": "Agent HUD 当前无法连接 Antigravity CLI。"
+  "Agent HUD does not drive Antigravity CLI here": "Agent HUD 当前无法连接 Antigravity CLI。",
+  "A task is waiting for permission. Review the request in Gemini Desktop.": "有任务正在等待授权，请在 Gemini Desktop 中查看并处理。",
+  "To read usage and detect Task approvals, allow Agent HUD in System Settings → Privacy & Security → Accessibility, then refresh.": "如需读取额度和接收 Task 授权提醒，请在「系统设置 → 隐私与安全性 → 辅助功能」中允许 Agent HUD，然后刷新。",
+  "Open Settings → Usage limits in Gemini Desktop and refresh again.": "请在英文版 Gemini Desktop 中打开 Settings → Usage limits，然后再次刷新。",
+  "Quota and Task approval alerts": "额度读取与 Task 授权提醒",
+  "Read quota and notify you when a visible Gemini Task asks for folder access. Session history and shortcuts work with this off.": "读取 Gemini 额度，并在窗口中出现 Task 文件夹授权请求时提醒你。关闭后仍可查看和跳转会话。",
+  "Allow Agent HUD in System Settings → Privacy & Security → Accessibility. Agent HUD checks automatically when you return.": "请在「系统设置 → 隐私与安全性 → 辅助功能」中允许 Agent HUD。返回这里时，Agent HUD 会自动检查权限。",
+  "For quota, open Settings → Usage limits in Gemini in English, then refresh here. Review Task requests in Gemini.": "请在英文版 Gemini 中打开 Settings → Usage limits，然后在这里刷新额度。Task 授权请求请在 Gemini 中处理。",
+  "macOS grants Accessibility access to Agent HUD across apps. This feature reads Gemini’s Usage limits, uses Reload when you refresh, and checks for folder approval buttons. It does not read chat text or approve requests. Turning it off stops these checks. You can revoke access in System Settings.": "此功能需要 macOS 辅助功能权限。系统会允许 Agent HUD 读取和操作其他应用的界面，授权范围无法限定为 Gemini。此功能只读取 Gemini 的额度、在你刷新时点按 Reload，并检查文件夹授权按钮。它不会读取聊天正文或代你批准请求。关闭开关会停止这些操作，系统权限可在「系统设置」中撤销。"
 }

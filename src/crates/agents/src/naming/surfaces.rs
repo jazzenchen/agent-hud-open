@@ -137,6 +137,7 @@ pub fn client_category(agent: &str, client: &str) -> (Category, Option<String>) 
 fn agent_category(agent: &str) -> (Category, Option<&'static str>) {
     match agent {
         "antigravity" => (Category::Ide, Some("antigravity")),
+        "gemini" => (Category::Desktop, Some("gemini")),
         "cursor" => (Category::Ide, Some("cursor")),
         "qoder" | "qoder-cn" => (Category::Ide, Some("qoder")),
         "qoder-work" => (Category::Desktop, Some("qoderwork")),

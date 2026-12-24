@@ -10,13 +10,13 @@ ChatGPT's mark is tinted `#10a37f`; Grok, Cursor, Kimi, Pi, GitHub Copilot, Herm
 and ZCode are template images tinted to their foreground. The source bitmaps
 are preserved here without applying those rendering transformations.
 
-Eight marks were added later, unchanged from LobeHub's
+Nine marks were added later, unchanged from LobeHub's
 `@lobehub/icons-static-png` 2.6.0 (MIT, the notice in `LobeIcons-LICENSE.txt`):
-`minimax.png` (`light/minimax-color.png`), `ark.png` (Volcengine's mark, for
+`gemini.png` (`light/gemini-color.png`), `minimax.png` (`light/minimax-color.png`), `ark.png` (Volcengine's mark, for
 Volcengine Ark, `light/volcengine-color.png`), `cline.png`, `roo-code.png` and
 `goose.png` (their `light/` marks), `kilocode.png` (`light/kilocode.png`),
 `xiaomimimo.png` (`light/xiaomimimo.png`, for MiMo Code) and `trae.png`
-(`light/trae.png`, for TRAE and TRAE CN). All but MiniMax's and Volcengine's
+(`light/trae.png`, for TRAE and TRAE CN). All but Gemini’s, MiniMax’s and Volcengine’s
 are single-colour and are tinted to the foreground, as the original Grok and
 Cursor marks are.
 

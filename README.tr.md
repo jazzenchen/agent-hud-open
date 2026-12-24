@@ -91,7 +91,7 @@ Veya [sürümü](https://agenthud.app/mac) indirin. Agent HUD işinize yarıyors
   </picture>
 </p>
 
-Takip etmek istediğiniz ajanları kurun ve oturum açın; Agent HUD onları kendisi bulur. 28 ajanın tümü token'ları ve oturumları gösterir. Şu dördü her şeyi yapar:
+Takip etmek istediğiniz ajanları kurun ve oturum açın; Agent HUD onları kendisi bulur. Şu dördü her şeyi yapar:
 
 | Ajan | Kota | Canlı durum | Onaylar | Sorular | Yanıtlar | Tek tıkla geri dönüş | Ajan mesajları |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -108,7 +108,7 @@ Takip etmek istediğiniz ajanları kurun ve oturum açın; Agent HUD onları ken
 Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri dönüş tam sohbeti değil, Antigravity'yi veya oturumun klasörünü açar ve Agent HUD, Antigravity'nin kayıtlı giriş bilgilerini hiçbir zaman okumaz. Hiçbir yol açık değilken oturumlar, token'lar, canlı durum ve CLI'ın durum satırından gelen kota yine çalışır; durum satırının kurulamadığı Windows'ta kota için yollardan biri gerekir. Daha fazlası: [Google'a sorduğumuz soru](https://github.com/google-antigravity/antigravity-cli/issues/2053) ve [#214](https://github.com/jazzenchen/agent-hud-open/issues/214).
 
 <details>
-<summary><strong>Diğer 24 ajan ve her biriyle neler çalıştığı</strong></summary>
+<summary><strong>Diğer 25 ajan ve her biriyle neler çalıştığı</strong></summary>
 
 | Ajan | Token'lar ve oturumlar | Kota | Canlı durum | Onaylar | Sorular | Yanıtlar | Tek tıkla geri dönüş | Turlar ve çağrılar | Ajan mesajları |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -116,6 +116,7 @@ Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri d
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **DeepSeek&nbsp;Harness** | ✓ | Bakiye | ✓ | ✓ | ✓ | ✓ | Pencere | ✓ | ✓ |
 | **Antigravity** | ✓ | ✓ | ✓ | İsteğe bağlı | İsteğe bağlı | İsteğe bağlı | Uygulama | ✓ | İsteğe bağlı |
+| **Gemini&nbsp;Desktop** | Oturumlar | Elle |  |  |  |  | ✓ |  |  |
 | **Cursor** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | Sınırlı |
 | **Grok&nbsp;CLI** | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
 | **Grok&nbsp;Bot** | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
@@ -140,6 +141,8 @@ Hangi yol açık olursa olsun, hatta hiçbiri açık olmasa da Tek tıkla geri d
 | **Roo&nbsp;Code** | ✓ |  |  |  |  |  |  |  |  |
 | **Goose** | ✓ |  |  |  |  |  |  |  |  |
 | **Alma** | ✓ |  |  |  |  |  |  |  |  |
+
+macOS’te **Gemini Desktop**, önbellekteki sohbetleri yerel kimlikleriyle listeler ve Gemini’de açar. Yerel görev klasörü olan sohbetler Task olarak gösterilir. Gemini başlıkları ve mesajları şifreler. Kota okuma ve görev izni bildirimleri varsayılan olarak kapalıdır. Agent HUD’da **Ayarlar → Akıllı aracılar → Gemini Desktop** bölümünden açın ve istendiğinde Erişilebilirlik izni verin. Kotayı okumak için İngilizce Gemini arayüzünde **Settings → Usage limits** bölümünü açın ve Agent HUD’da yenileyin. Kod modundaki oturumlar yalnızca Antigravity altında sayılır. Erişilebilirlik açıkken HUD, Gemini penceresinde görünen Task klasör izni isteklerini de bildirir. İsteği Gemini’de onaylayın veya iptal edin.
 
 **Sınırlı** mesajlaşma, bir mesajın yalnızca oturumun turlarından biri bittiğinde içeri girmesi anlamına gelir: boşta olan bir oturum, siz orada başka bir tur başlatana kadar onu almaz.
 

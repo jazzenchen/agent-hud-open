@@ -256,6 +256,11 @@ impl Host for AccountContext {
         self.cancelled.load(Ordering::Acquire)
     }
     fn native(&self, agent: &str, method: &str, params: &Value) -> Result<Value, String> {
+        if agent == agent_hud_agents::gemini::AGENT.id && method == "UsageLimits" {
+            return crate::os::gemini::usage(
+                self.occasion() == agent_hud_agents::account::Occasion::Asked,
+            );
+        }
         if agent == agent_hud_agents::antigravity::AGENT.id {
             if method == "ReadAccounts" {
                 crate::clients::antigravity::service::read_accounts(params)

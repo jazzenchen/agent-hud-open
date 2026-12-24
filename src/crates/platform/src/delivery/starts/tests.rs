@@ -117,6 +117,40 @@ fn desktop_apps_are_looked_for_at_every_start() {
 }
 
 #[test]
+fn managed_start_rejects_background_jobs_and_keeps_receipt_identity_distinct() {
+    let fixture = StartFixture::new();
+    let mut starts = fixture.starts();
+    let offers = starts.update_offers(&fixture.sessions());
+    let launch = |app| StartRequest {
+        app,
+        ..fixture.request()
+    };
+    for app in [None, Some(StartApp::Desktop)] {
+        assert!(matches!(
+            starts.start_managed(launch(app), &offers, By::Remote),
+            Err(Failure::Unsupported(_))
+        ));
+    }
+    let cli = launch(Some(StartApp::Cli));
+    let receipt = starts
+        .start_managed(cli.clone(), &offers, By::Remote)
+        .unwrap();
+    assert_eq!(receipt.state, "rejected");
+    assert_eq!(fixture.fake.ran("--bg"), 0);
+    assert!(matches!(starts.start(cli), Err(Failure::IdentityConflict)));
+    let normal = StartRequest {
+        request_id: uuid::Uuid::new_v4().to_string(),
+        ..launch(Some(StartApp::Cli))
+    };
+    assert_eq!(starts.start(normal.clone()).unwrap().state, "started");
+    assert!(matches!(
+        starts.start_managed(normal, &offers, By::Remote),
+        Err(Failure::IdentityConflict)
+    ));
+    assert_eq!(fixture.fake.ran("--bg"), 1);
+}
+
+#[test]
 fn a_claude_start_moves_only_where_the_desktop_app_is_installed() {
     let fixture = StartFixture::new();
     let mut starts = fixture.starts();

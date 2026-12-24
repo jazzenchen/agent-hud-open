@@ -172,6 +172,7 @@ export interface AppSettings {
    * (Copilot CLI's, which Copilot asks before its own rules); it goes in
    * while client hooks are on. */
   optInApprovals?: string[];
+  geminiWindowAccess?: boolean;
   readCopilotQuota?: boolean;
   /** Allow the Bot's own macOS sign-in for its weekly meter. Off by default. */
   useGrokBotSignIn?: boolean;
