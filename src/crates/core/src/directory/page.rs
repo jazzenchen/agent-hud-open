@@ -1,14 +1,17 @@
 //! What the directory answers: every listed session, a page at a time and
 //! in few words each, so a list of every age stays light; and one session
 //! in full, with its children.
-use super::{came_from, opened, State};
+use super::{came_from, excerpt, opened, State};
 use crate::{
-    iso, metering, presentation::Presentation, sessions::search::FoldedQuery,
-    snapshot::wall_clock_ms, AgentHudCore, LogHead,
+    iso, metering, presentation::Presentation, session_breakdown::Family,
+    sessions::search::FoldedQuery, snapshot::wall_clock_ms, AgentHudCore, LogHead, UsageProjection,
 };
 use agent_hud_agents::sessions::Link;
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    hash::{DefaultHasher, Hash, Hasher},
+};
 
 /// How many sessions one page holds at most.
 const PAGE: u64 = 2_000;
@@ -18,7 +21,50 @@ fn child(head: &LogHead) -> bool {
     head.live.is_subagent || head.live.parent_id.is_some()
 }
 
+fn identity(row: &Value) -> (&str, &str) {
+    (
+        row["source"].as_str().unwrap_or_default(),
+        row["id"].as_str().unwrap_or_default(),
+    )
+}
+
+/// Covers the whole list before paging. New messages and title changes
+/// leave both the order and the revision alone.
+fn membership_revision(rows: &[(i64, Value)]) -> String {
+    let mut hash = DefaultHasher::new();
+    for (_, row) in rows {
+        identity(row).hash(&mut hash);
+        row["folder"]
+            .as_str()
+            .or_else(|| row["cwd"].as_str())
+            .hash(&mut hash);
+    }
+    format!("{:016x}", hash.finish())
+}
+
 impl AgentHudCore {
+    pub(super) fn membership_ready(&self) -> bool {
+        self.listed_once
+            && self.indexing_run.is_none()
+            && self.database.is_some()
+            && self.storage_issue.is_none()
+            && self.historical_reads().next().is_none()
+    }
+
+    /// Only these sessions can be listed or read as workspace evidence.
+    pub(super) fn directory_root(
+        &self,
+        head: &LogHead,
+        projection: &UsageProjection,
+    ) -> Option<State> {
+        if !projection.counts_as_session(head) || child(head) || self.is_claude_project_worker(head)
+        {
+            return None;
+        }
+        let state = projection.directory.state(&head.path);
+        state.visible().then_some(state)
+    }
+
     // A short managed turn can finish before the watcher reports its new
     // rollout. Hint the regular collector rather than waiting for a full walk.
     fn remind_new_codex(&mut self, id: &str) {
@@ -55,8 +101,14 @@ impl AgentHudCore {
     /// own leaves out as well, so `unlisted` names such sessions active
     /// since `held` (`before`, unless given), as far back as the lists go.
     /// `search` finds these too, of any age. A child is no row of its own:
-    /// its parent says how many it has.
+    /// its parent says how many it has. A `membership` request gets null
+    /// until the first listing and historical reads are complete, then a
+    /// stable order and a revision common to all pages.
     pub(crate) fn session_directory(&mut self, params: &Value) -> Result<Value, String> {
+        let membership = params["membership"] == true;
+        if membership && !self.membership_ready() {
+            return Ok(Value::Null);
+        }
         let now = wall_clock_ms();
         self.refresh_sessions_revision(now);
         let before = params["before"].as_i64();
@@ -67,6 +119,7 @@ impl AgentHudCore {
         let projection = self.usage_projection.as_ref().expect("just prepared");
         let presentation = self.presentation(now);
         let logs = self.selected();
+        let family = membership.then(|| Family::new(&logs));
         let mut children = HashMap::<(&str, &str), usize>::new();
         for head in &logs {
             if let Some(parent) = head.live.parent_id.as_deref() {
@@ -78,18 +131,11 @@ impl AgentHudCore {
         let mut unlisted = Vec::new();
         let mut rows = Vec::<(i64, Value)>::new();
         for head in &logs {
-            if !projection.counts_as_session(head)
-                || child(head)
-                || self.is_claude_project_worker(head)
-            {
+            let Some(state) = self.directory_root(head, projection) else {
                 continue;
-            }
-            let state = projection.directory.state(&head.path);
+            };
             let at = presentation.activity_at(head, None).unwrap_or(0);
             let later = before.is_some_and(|before| at >= before);
-            if !state.visible() {
-                continue;
-            }
             // The overlap with recent records is intentional. Keep the marker
             // for readers that label sessions omitted by the client.
             if state == State::Unlisted && search.is_empty() && held.is_some_and(|held| at >= held)
@@ -100,35 +146,48 @@ impl AgentHudCore {
                 continue;
             }
             let many = children.get(&(head.source.as_str(), head.id.as_str()));
-            let row =
+            let mut row =
                 self.directory_row(head, at, state, many.copied().unwrap_or(0), &presentation);
+            if let Some(family) = &family {
+                row["stamp"] = json!(excerpt::stamp(&family.own(head)));
+            }
             rows.push((at, row));
         }
-        for extra in self.directory_extras(now) {
+        for mut extra in self.directory_extras(now) {
             let at = extra["at"].as_i64().unwrap_or(0);
             let words = ["id", "source", "title", "cwd", "client"].map(|key| extra[key].as_str());
             if before.is_none_or(|before| at < before) && search.matches_any(words) {
+                if membership {
+                    // A transcript arriving later always changes this stamp.
+                    extra["stamp"] = json!(format!("unlogged-{at}"));
+                }
                 rows.push((at, extra));
             }
         }
-        rows.sort_by(|(at, a), (other, b)| {
-            let key = |row: &Value| {
-                let text = |key: &str| row[key].as_str().unwrap_or_default().to_owned();
-                (text("source"), text("id"))
-            };
-            other.cmp(at).then_with(|| key(a).cmp(&key(b)))
-        });
+        if membership {
+            rows.sort_by(|(_, a), (_, b)| identity(a).cmp(&identity(b)));
+        } else {
+            rows.sort_by(|(at, a), (other, b)| {
+                other.cmp(at).then_with(|| identity(a).cmp(&identity(b)))
+            });
+        }
+        let revision = membership.then(|| membership_revision(&rows));
         let total = rows.len();
         let sessions = rows.into_iter().map(|(_, row)| row);
         let sessions = sessions.skip(offset).take(limit).collect::<Vec<_>>();
         let next = offset + sessions.len();
-        Ok(json!({
+        let mut page = json!({
             "kind": "sessionDirectory",
             "sessions": sessions,
             "total": total,
             "nextOffset": (next < total).then_some(next),
             "unlisted": unlisted,
-        }))
+        });
+        if let Some(revision) = revision {
+            page["offset"] = json!(offset);
+            page["revision"] = json!(revision);
+        }
+        Ok(page)
     }
 
     /// One session in few words: what is absent is not so.

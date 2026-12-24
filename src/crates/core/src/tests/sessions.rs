@@ -662,6 +662,15 @@ fn a_codex_conversation_split_across_rollouts_counts_every_segment_and_lists_onc
         "All green.",
     ];
     assert_eq!(texts(&detail), whole);
+    let excerpt = backend
+        .request("session_excerpt", json!({"source":"codex","id":id}))
+        .unwrap();
+    assert_eq!(
+        excerpt,
+        json!({
+            "first":"Fix the build","lastUser":"Go on","last":"All green.","role":"assistant","truncated":false
+        })
+    );
     assert_eq!(detail["messagesComplete"], true);
     let (mut cursor, mut read, mut ids) = (0, Vec::new(), std::collections::HashSet::new());
     for _ in 0..10 {

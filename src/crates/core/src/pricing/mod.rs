@@ -238,6 +238,29 @@ pub fn checked_on() -> &'static str {
     &catalog().checked_on
 }
 
+/// Estimate one uncached call using the same model IDs, rates and regional
+/// settings as Statistics. A list price is not a subscription quota debit.
+pub fn estimate_model_cost(
+    source: &str,
+    model: &str,
+    tokens_in: u64,
+    tokens_out: u64,
+    at_ms: i64,
+) -> Option<ModelCost> {
+    cost_at(
+        source,
+        model,
+        &PriceTokens {
+            tokens_in,
+            tokens_out,
+            ..PriceTokens::default()
+        },
+        true,
+        overrides::region_of(source, model),
+        Some(at_ms),
+    )
+}
+
 /// Exact source normalization, not a display-name or family-name heuristic.
 /// In particular, `openai/gpt-5.5` stays gateway-qualified and is unpriced.
 pub fn normalized_model_name(model: &str) -> Option<String> {

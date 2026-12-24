@@ -148,8 +148,19 @@ const RECOVER_CHUNK: u64 = 1024 * 1024;
 pub(super) struct Contexts {
     by_path: HashMap<PathBuf, (u64, Context)>,
     uses: u64,
+    /// A directory excerpt needs no turn ids or non-text rows.
+    words_only: bool,
+    /// At least one message may have been skipped by the bounded reader.
+    pub(super) incomplete: bool,
 }
 impl Contexts {
+    pub(super) fn words_only() -> Self {
+        Self {
+            words_only: true,
+            ..Self::default()
+        }
+    }
+
     const KEPT: usize = 256;
     fn take(&mut self, path: &Path, cursor: u64) -> Option<Context> {
         match self.by_path.get(path) {

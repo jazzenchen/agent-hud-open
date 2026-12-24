@@ -41,6 +41,7 @@ mod plan_value;
 mod presentation;
 mod prices;
 mod pricing;
+pub use pricing::{estimate_model_cost, ModelCost};
 pub mod projects;
 mod quota_history;
 pub mod replies;

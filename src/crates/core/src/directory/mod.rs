@@ -15,9 +15,11 @@ use agent_hud_agents::sessions::{Above, Link, OwnLists, There};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
 mod can;
+mod excerpt;
 mod page;
 
 #[cfg(test)]
@@ -120,6 +122,9 @@ impl AgentHudCore {
 /// for the sessions that are not simply listed.
 pub(crate) struct Directory {
     states: HashMap<PathBuf, State>,
+    /// Positions in this projection's selected paths, built only when asked
+    /// for excerpts. A batch need not scan every other project for each id.
+    by_id: OnceLock<HashMap<String, Vec<usize>>>,
 }
 
 impl Directory {
@@ -141,6 +146,7 @@ impl Directory {
         });
         Self {
             states: states.collect(),
+            by_id: OnceLock::new(),
         }
     }
 

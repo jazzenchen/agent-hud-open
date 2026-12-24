@@ -69,6 +69,15 @@ fn a_long_session_is_read_back_a_stretch_at_a_time_and_whole() {
     let home = tempfile::tempdir().unwrap();
     log(home.path(), 12, 600 * 1024);
     let mut core = core(home.path());
+    let excerpt = core
+        .request("session_excerpt", json!({"source":"claude","id":ID}))
+        .unwrap();
+    assert_eq!(
+        excerpt,
+        json!({
+            "first":"Ask 0", "lastUser":"Ask 11","last":"Answer 11","role":"assistant","truncated":false
+        })
+    );
     let mut all = Vec::<String>::new();
     let mut before = Value::Null;
     let mut stretches = 0;

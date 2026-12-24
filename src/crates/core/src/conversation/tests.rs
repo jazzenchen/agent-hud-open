@@ -176,6 +176,31 @@ fn reply(page: &Value) -> &Value {
 }
 
 #[test]
+fn thinking_is_distinct_from_an_assistant_reply_on_a_message_page() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("transcript_full.jsonl");
+    let line =
+        json!({"type":"PLANNER_RESPONSE","step_index":1,"thinking":"draft","content":"reply"});
+    fs::write(&path, format!("{line}\n")).unwrap();
+    let tail = page(
+        &path,
+        "antigravity",
+        "session",
+        0,
+        10,
+        true,
+        &mut compressed::Archives::default(),
+        &mut Contexts::default(),
+    )
+    .unwrap();
+    let messages = &tail["messages"];
+    assert_eq!(messages[0]["role"], "assistant");
+    assert_eq!(messages[0]["isThinking"], true);
+    assert_eq!(messages[1]["text"], "reply");
+    assert!(messages[1].get("isThinking").is_none());
+}
+
+#[test]
 fn a_compressed_tail_is_the_tail_its_plain_text_gives() {
     // The message's turn starting inside the tail, before it, and a log
     // shorter than a tail.
@@ -183,13 +208,10 @@ fn a_compressed_tail_is_the_tail_its_plain_text_gives() {
         let text = harness_log(before, after);
         let (_temp, plain, archive) = both(&text);
         for limit in [200, 1] {
-            let mut compressed = tail(&archive, limit).unwrap();
-            let mut same = tail(&plain, limit).unwrap();
-            // A plain tail's budget runs out right at the end, before
-            // it reads that nothing follows.
+            let compressed = tail(&archive, limit).unwrap();
+            let same = tail(&plain, limit).unwrap();
             assert_eq!(compressed["messagesComplete"], true);
-            compressed["messagesComplete"].take();
-            same["messagesComplete"].take();
+            assert_eq!(same["messagesComplete"], true);
             assert_eq!(compressed, same);
             assert_eq!(compressed["endMessageCursor"], text.len());
             assert_eq!(

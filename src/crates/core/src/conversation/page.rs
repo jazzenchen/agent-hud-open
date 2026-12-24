@@ -10,8 +10,48 @@ fn row(item: LineItem) -> Value {
         let name = (!tool.name.is_empty()).then_some(tool.name);
         json!({"id":tool.id,"name":name,"arguments":tool.arguments})
     });
-    json!({"id":item.id,"parentId":item.parent,"role":item.role.as_str(),"text":item.text,"timestamp":item.timestamp,"toolCallId":item.tool_call_id,"toolCall":tool,"isPrompt":item.is_prompt})
+    let mut row = json!({"id":item.id,"parentId":item.parent,"role":item.role.as_str(),"text":item.text,"timestamp":item.timestamp,"toolCallId":item.tool_call_id,"toolCall":tool,"isPrompt":item.is_prompt});
+    if item.kind == items::LineKind::Thinking {
+        row["isThinking"] = json!(true);
+    }
+    row
 }
+
+/// Filter at the reader, before applying the page limit. A long sequence of
+/// tool calls must not evict the last words from a directory excerpt.
+fn push(messages: &mut Vec<Value>, item: LineItem, context: &Context, words_only: bool) {
+    if words_only {
+        let said = match item.role {
+            items::LineRole::User => item.is_prompt,
+            items::LineRole::Assistant => true,
+            _ => false,
+        };
+        if said
+            && item.kind == items::LineKind::Text
+            && item.text.as_deref().is_some_and(|s| !s.trim().is_empty())
+        {
+            messages.push(json!({"role":item.role.as_str(),"text":item.text}));
+        }
+    } else {
+        let mut entry = row(item);
+        entry["turnId"] = json!(context.turn_id);
+        entry["turnStartedAt"] = json!(context.started);
+        messages.push(entry);
+    }
+}
+
+fn decode(bytes: &[u8], contexts: &mut Contexts) -> Option<Value> {
+    if bytes.len() <= MAX_LINE {
+        if let Ok(value) = serde_json::from_slice(bytes) {
+            return Some(value);
+        }
+    }
+    if contexts.words_only && !bytes.iter().all(u8::is_ascii_whitespace) {
+        contexts.incomplete = true;
+    }
+    None
+}
+
 pub(crate) fn page(
     path: &Path,
     source: &str,
@@ -27,7 +67,16 @@ pub(crate) fn page(
     if let agent_hud_agents::transcript::native::Source::Database(read) =
         items::of(source).native.source
     {
-        return database_page(path, source, id, cursor, limit, tail, read);
+        return database_page(
+            path,
+            source,
+            id,
+            cursor,
+            limit,
+            tail,
+            read,
+            contexts.words_only,
+        );
     }
     if source_db::accepts(path, source) {
         return Err(tr!("Message paging is not available for this compact source; usage and calls remain available"));
@@ -52,7 +101,7 @@ pub(crate) fn page(
     // A page that goes on where this transcript's last page ended keeps its
     // turn; any other page looks back for it once it knows its first line.
     let remembered = (!tail).then(|| contexts.take(path, cursor)).flatten();
-    let look_back = remembered.is_none() && !archive;
+    let look_back = remembered.is_none() && !archive && !contexts.words_only;
     let rule = turns::of(source);
     let reader_items = items::of(source);
     let mut context = remembered.unwrap_or_else(|| Context {
@@ -102,27 +151,27 @@ pub(crate) fn page(
         let (bytes, count, ended) =
             line(reader).map_err(|_| tr!("Could not read the selected session transcript"))?;
         if count == 0 || !ended {
+            contexts.incomplete |= contexts.words_only && count > 0;
             complete = true;
             break;
         }
         let start = position;
         position += count;
         budget = budget.saturating_sub(count);
-        if bytes.len() > MAX_LINE {
-            continue;
-        }
-        if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
+        if let Some(value) = decode(&bytes, contexts) {
             context.read(rule, &value);
             for item in (reader_items.read)(&value, start) {
-                let mut entry = row(item);
-                entry["turnId"] = json!(context.turn_id);
-                entry["turnStartedAt"] = json!(context.started);
-                messages.push(entry);
+                push(&mut messages, item, &context, contexts.words_only);
             }
             if tail && messages.len() > limit {
                 messages.drain(..messages.len() - limit);
             }
         }
+    }
+    // A plain tail can spend the whole budget at the last byte, without
+    // another read to observe EOF. Its end was known when the page began.
+    if tail && !archive && position >= metadata.len() {
+        complete = true;
     }
     context.cursor = position;
     contexts.keep(context);
@@ -147,6 +196,7 @@ fn database_page(
     limit: usize,
     tail: bool,
     read: agent_hud_agents::transcript::native::ReadRows,
+    words_only: bool,
 ) -> Result<Value, String> {
     let read = read(path, id, (!tail).then_some(cursor), limit)
         .map_err(|_| tr!("Could not read the selected session transcript"))?;
@@ -163,10 +213,7 @@ fn database_page(
     for (place, value) in &read.lines {
         context.read(rule, value);
         for item in (reader_items.read)(value, *place) {
-            let mut entry = row(item);
-            entry["turnId"] = json!(context.turn_id);
-            entry["turnStartedAt"] = json!(context.started);
-            messages.push(entry);
+            push(&mut messages, item, &context, words_only);
         }
     }
     let start = if tail { first } else { cursor };
@@ -212,7 +259,7 @@ pub(super) fn archive_tail(
     };
     let mut kept = VecDeque::<(u64, Vec<u8>)>::new();
     let pass = |context: &mut Context, bytes: &[u8]| {
-        if bytes.len() <= MAX_LINE && (rule.may_name)(bytes) {
+        if !contexts.words_only && bytes.len() <= MAX_LINE && (rule.may_name)(bytes) {
             if let Ok(value) = serde_json::from_slice::<Value>(bytes) {
                 context.read(rule, &value);
             }
@@ -224,11 +271,15 @@ pub(super) fn archive_tail(
         let (bytes, count, ended) = match line(&mut reader) {
             Ok(read) => read,
             // A frame still being written: the text ends where it begins.
-            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => break,
+            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => {
+                contexts.incomplete |= contexts.words_only;
+                break;
+            }
             Err(_) => return Err(undecodable()),
         };
         length = position + count;
         if count == 0 || !ended {
+            contexts.incomplete |= contexts.words_only && count > 0;
             break;
         }
         if length > reach + TAIL {
@@ -258,16 +309,10 @@ pub(super) fn archive_tail(
     let reader_items = items::of(source);
     let mut messages = Vec::new();
     for (start, bytes) in kept {
-        if bytes.len() > MAX_LINE {
-            continue;
-        }
-        if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
+        if let Some(value) = decode(&bytes, contexts) {
             context.read(rule, &value);
             for item in (reader_items.read)(&value, start) {
-                let mut entry = row(item);
-                entry["turnId"] = json!(context.turn_id);
-                entry["turnStartedAt"] = json!(context.started);
-                messages.push(entry);
+                push(&mut messages, item, &context, contexts.words_only);
             }
             if messages.len() > limit {
                 messages.drain(..messages.len() - limit);

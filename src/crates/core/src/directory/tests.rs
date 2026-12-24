@@ -176,6 +176,209 @@ fn a_page_goes_on_where_the_last_one_ended() {
 }
 
 #[test]
+fn membership_pages_include_recent_roots_and_follow_identity_across_activity() {
+    let home = Home::new();
+    home.claude(1, 90, "cli", None);
+    home.claude(2, 0, "cli", None);
+    home.claude(3, 1, "cli", None);
+    home.claude(4, 1, "cli", Some(3));
+    home.claude(5, 1, "claude-desktop", None);
+    home.tab(5, true, None);
+    let mut core = home.core();
+    let (ordinary, page) = read(&mut core, json!({}));
+    assert_eq!(ordinary, [id(2), id(3), id(1)]);
+    assert!(page.get("revision").is_none());
+    let page = |core: &mut AgentHudCore, offset| {
+        core.session_directory(&json!({"membership":true,"limit":2,"offset":offset}))
+            .unwrap()
+    };
+    let first = page(&mut core, 0);
+    assert_eq!(first["total"], 3);
+    assert_eq!(first["nextOffset"], 2);
+    assert_eq!(first["sessions"][0]["id"], id(1));
+    assert_eq!(first["sessions"][1]["id"], id(2));
+    assert!(first["revision"].is_string());
+
+    let path = home
+        .temp
+        .path()
+        .join(format!(".claude/projects/p/{}.jsonl", id(3)));
+    let head = core.logs.get_mut(&path).unwrap();
+    head.updated = crate::iso(home.now + 10_000).as_str().unwrap().to_owned();
+    head.title = "New title".into();
+    let last = page(&mut core, 2);
+    assert_eq!(last["revision"], first["revision"]);
+    assert_eq!(last["offset"], 2);
+    assert_eq!(last["sessions"][0]["id"], id(3));
+    assert_eq!(last["nextOffset"], Value::Null);
+
+    // The first page still has the same rows, but the membership of a
+    // folder on the next page has changed.
+    core.logs.get_mut(&path).unwrap().cwd = Some("/w/other".into());
+    let changed = page(&mut core, 0);
+    assert_eq!(first["sessions"], changed["sessions"]);
+    assert_ne!(first["revision"], changed["revision"]);
+}
+
+#[test]
+fn excerpts_require_visible_roots_and_follow_transcript_stamps_not_membership_changes() {
+    let home = Home::new();
+    home.claude(1, 90, "cli", None);
+    home.claude(2, 90, "claude-desktop", None);
+    home.tab(2, true, None);
+    home.claude(3, 90, "cli", Some(1));
+    let mut core = home.core();
+    let (_, ordinary) = read(&mut core, json!({}));
+    assert!(ordinary["sessions"][0].get("stamp").is_none());
+    let (_, page) = read(&mut core, json!({"membership":true}));
+    assert_eq!(page["total"], 1);
+    let row = &page["sessions"][0];
+    assert!(row["stamp"].is_string());
+    let excerpt =
+        |core: &mut AgentHudCore, params| core.request("session_excerpt", params).unwrap();
+    assert_eq!(
+        excerpt(&mut core, row.clone()),
+        json!({
+            "first":"Task 1", "lastUser":"Task 1", "last":"Done", "role":"assistant", "truncated":false
+        })
+    );
+    let child = core
+        .logs
+        .values()
+        .find(|log| log.live.is_subagent)
+        .unwrap()
+        .id
+        .clone();
+    for hidden in [
+        json!({"source":"claude","id":id(2)}),
+        json!({"source":"claude","id":child}),
+        json!({"source":"codex","id":id(1)}),
+    ] {
+        assert_eq!(excerpt(&mut core, hidden), Value::Null);
+    }
+    let path = home
+        .temp
+        .path()
+        .join(format!(".claude/projects/p/{}.jsonl", id(1)));
+    let mut lines = fs::read_to_string(&path).unwrap();
+    let tool = json!([{"type":"tool_result","tool_use_id":"t","content":"irrelevant"}]);
+    let rows = std::iter::once(json!("Please verify"))
+        .chain(std::iter::repeat_n(tool, 220))
+        .chain([json!("[Request interrupted by user]")]);
+    for (i, content) in rows.enumerate() {
+        let line = json!({"sessionId":id(1),"type":"user","uuid":format!("u{i}"),
+                       "timestamp":crate::iso(home.now-90*DAY+1_000),
+                       "message":{"role":"user","content":content}});
+        lines.push_str(&format!("{line}\n"));
+    }
+    fs::write(&path, lines).unwrap();
+    core.file_changes(None);
+    let (_, changed) = read(&mut core, json!({"membership":true}));
+    let updated = &changed["sessions"][0];
+    assert_eq!(changed["revision"], page["revision"]);
+    assert_eq!(updated["at"], row["at"]);
+    assert_ne!(updated["stamp"], row["stamp"]);
+    assert!(excerpt(&mut core, row.clone()).is_null());
+    assert_eq!(
+        excerpt(&mut core, updated.clone()),
+        json!({
+            "first":"Task 1", "lastUser":"Please verify", "last":"Please verify", "role":"user", "truncated":false
+        })
+    );
+    core.request("set_provider", json!({"id":"claude","enabled":false}))
+        .unwrap();
+    assert!(excerpt(&mut core, updated.clone()).is_null());
+}
+
+#[test]
+fn excerpts_prefer_the_full_antigravity_transcript_and_bound_unicode_text() {
+    let home = Home::new();
+    let mut core = home.core();
+    let brain = home.temp.path().join(".gemini/antigravity/brain");
+    let folder = brain.join(id(1)).join(".system_generated/logs");
+    fs::create_dir_all(&folder).unwrap();
+    core.provider_roots.push((brain, "antigravity"));
+    let write = |file, text: &str| {
+        let at = crate::iso(home.now);
+        let lines = [
+            json!({"step_index":0,"type":"USER_INPUT","source":"SYSTEM","created_at":at,"content":"ignore"}),
+            json!({"step_index":1,"type":"USER_INPUT","source":"USER_EXPLICIT","created_at":at,"content":"Explore"}),
+            json!({"step_index":2,"type":"PLANNER_RESPONSE","source":"MODEL","created_at":at,"content":text}),
+            json!({"step_index":3,"type":"PLANNER_RESPONSE","source":"MODEL","created_at":at,"thinking":"hidden"}),
+        ];
+        fs::write(
+            folder.join(file),
+            lines.map(|line| line.to_string()).join("\n") + "\n",
+        )
+        .unwrap();
+    };
+    write("transcript.jsonl", "before <truncated 500 bytes> after");
+    let (_, compact) = read(&mut core, json!({"membership":true}));
+    let request = |core: &mut AgentHudCore, page: &Value| {
+        core.request("session_excerpt", page["sessions"][0].clone())
+            .unwrap()
+    };
+    let fallback = request(&mut core, &compact);
+    assert_eq!(fallback["last"], "before <truncated 500 bytes> after");
+    assert_eq!(fallback["truncated"], true);
+    write(
+        "transcript_full.jsonl",
+        &format!("完整{}结论", "文".repeat(4000)),
+    );
+    core.file_changes(None);
+    let (_, full) = read(&mut core, json!({"membership":true}));
+    assert_ne!(
+        full["sessions"][0]["stamp"],
+        compact["sessions"][0]["stamp"]
+    );
+    let got = request(&mut core, &full);
+    assert_eq!(got["first"], "Explore");
+    assert_eq!(got["role"], "assistant");
+    assert_eq!(got["truncated"], true);
+    let last = got["last"].as_str().unwrap();
+    assert!(last.starts_with("完整") && last.ends_with("结论"));
+    assert_eq!(last.chars().count(), 768);
+}
+
+#[test]
+fn membership_waits_for_a_complete_index_including_paused_reads() {
+    let home = Home::new();
+    home.claude(1, 0, "cli", None);
+    let mut core = home.core();
+    let page =
+        |core: &mut AgentHudCore| core.session_directory(&json!({"membership":true})).unwrap();
+    assert!(page(&mut core).is_null());
+    core.request("snapshot", json!({})).unwrap();
+    assert_eq!(page(&mut core)["total"], 1);
+    let mut core = home.core();
+    assert!(page(&mut core).is_null(), "even with a ledger at launch");
+    assert!(core
+        .session_excerpt(&json!({"source":"claude","id":id(1)}))
+        .is_err());
+    core.request("snapshot", json!({})).unwrap();
+    assert_eq!(page(&mut core)["total"], 1);
+
+    let pending = home.temp.path().join("waiting.jsonl");
+    core.reads.pending.insert(pending.clone());
+    assert!(page(&mut core).is_null());
+    core.reads
+        .failed
+        .failed(&pending, "unread".into(), home.now);
+    assert!(!core.indexing());
+    assert!(page(&mut core).is_null());
+    assert_eq!(core.session_directory(&json!({})).unwrap()["total"], 1);
+    core.reads.pending.clear();
+    core.indexing_run = Some(crate::data_version::Run::Again);
+    assert!(page(&mut core).is_null());
+    core.indexing_run = None;
+    core.storage_issue = Some("unavailable".into());
+    assert!(page(&mut core).is_null());
+    core.storage_issue = None;
+    core.database = None;
+    assert!(page(&mut core).is_null());
+}
+
+#[test]
 fn a_parent_has_its_children_of_any_age() {
     let home = Home::new();
     home.claude(1, 0, "claude-desktop", None);

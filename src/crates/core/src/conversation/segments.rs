@@ -72,6 +72,8 @@ pub(crate) fn segmented_page(
         if let Some(length) = text_length(path) {
             parts.push((*path, base));
             base += length;
+        } else if contexts.words_only {
+            contexts.incomplete = true;
         }
     }
     parts.push((*newest, base));
