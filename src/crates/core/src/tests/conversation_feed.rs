@@ -643,7 +643,8 @@ fn antigravity_switches_existing_sessions_without_losing_calls_or_replaying_comp
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .unwrap();
-        assert_eq!(calls, (1, path.to_string_lossy().into_owned()));
+        assert_eq!(calls.0, 1);
+        assert_eq!(Path::new(&calls.1), path);
     };
     assert_eq!(
         core.request("refresh", json!({})).unwrap()["totals"]["total"],
