@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <a href="https://trendshift.io/repositories/321411?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-321411" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/321411" alt="jazzenchen/agent-hud-open | Trendshift" width="250" height="55"/></a>
+</p>
+
+<p align="center">
   <img src="docs/art/workbench.png" alt="Bir tarayıcı penceresinde, bu bilgisayarın kendi adresinde açılmış Agent HUD sayfası. Solda bilgisayarın oturumları projeye göre gruplanmış, her biri kendi ajanının logosuyla; başka bir oturumdan başlatılan oturum onun altında listelenmiş, ikisinde 1 bekliyor işareti var. Ortada bir Claude Code sohbeti: ödeme testlerini çalıştırma isteği ve Reddet ile İzin ver düğmeleri, yanıt kutusunun altında da model, düşünme ve izin seçenekleri. Sağda Zaman çizelgesi sekmesi: oturumun turları tek bir çizgide, diğer ajanlarla mesajları bu çizgiden dallanıyor, birlikte katlanan dalların yerinde +2 yazıyor. Sol altta her ajanın kotası veya bakiyesi." width="838"><br>
   <sub>Her ajanın oturumları tek sayfada, kendi bilgisayarınızdan sunulur · Örnek veri</sub>
 </p>

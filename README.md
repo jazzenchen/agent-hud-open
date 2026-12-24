@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <a href="https://trendshift.io/repositories/321411?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-321411" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/321411" alt="jazzenchen/agent-hud-open | Trendshift" width="250" height="55"/></a>
+</p>
+
+<p align="center">
   <img src="docs/art/workbench.png" alt="Agent HUD's page in a browser window at this computer's own address. On the left, the computer's sessions grouped by project, each with its agent's logo, a session started from another listed under it, and two marked 1 waiting. In the middle, a Claude Code conversation with a request to run the checkout tests and its Deny and Allow buttons, and under the reply box the model, thinking and permission choices. On the right, the Timeline tab: the session's turns on one line and its messages with other agents branching off it, with a +2 where more branches are folded together. At the lower left, each agent's quota or balance." width="838"><br>
   <sub>Every agent's sessions in one page, served by your own computer · Sample data</sub>
 </p>

@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <a href="https://trendshift.io/repositories/321411?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-321411" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/321411" alt="jazzenchen/agent-hud-open | Trendshift" width="250" height="55"/></a>
+</p>
+
+<p align="center">
   <img src="docs/art/workbench.zh-CN.png" alt="浏览器窗口里的 Agent HUD 页面，地址是这台电脑自己。左边是电脑上的会话，按项目分组，每条前面是各自 agent 的标志，由另一个会话发起的会话列在它下面，其中两条标着「1 个请求」。中间是一段 Claude Code 的对话，有一张请求运行结账测试的卡片，带「拒绝」与「允许」；回复框下方可以选模型、思考程度和权限。右边是「时间线」：会话的各轮在一条线上，与其他 agent 的往来消息从线上分出去，叠在一起的分支显示为 +2。左下角是各个 agent 的额度或余额。" width="838"><br>
   <sub>所有 agent 的会话在同一页，由你自己的电脑提供 · 示例数据</sub>
 </p>
