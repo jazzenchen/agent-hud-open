@@ -91,6 +91,9 @@ pub struct Message {
     /// When its own turn ended with no reply, while a follow-up may be due.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_at_ms: Option<i64>,
+    /// The sender's one reminder was scheduled or is no longer relevant.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reply_timeout_handled: bool,
     /// The check steered into its turn while that turn still ran was sent.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub checked: bool,
@@ -143,6 +146,16 @@ impl Message {
     /// answered anyway, by which time its delivery was read.
     pub fn notice_unread(&self) -> bool {
         self.from.client == agent_hud_core::naming::surfaces::AGENT_HUD && self.capture_due()
+    }
+    /// A transcript answer ends the HUD flight, but only an explicit reply
+    /// settles the sender's request. Never time out a still-queued delivery.
+    pub fn awaits_reply(&self) -> bool {
+        self.asked
+            && !self.pick_up
+            && !self.reply_timeout_handled
+            && self.replied_by.is_none()
+            && !self.stands_still()
+            && (self.turn.is_some() || matches!(self.state.as_str(), "started" | "steered"))
     }
     /// Its turn ended with no reply and the follow-up is still to send.
     pub fn follow_up_due(&self) -> bool {
@@ -224,7 +237,10 @@ impl Journal {
     /// forgets it.
     pub fn pending(&self) -> bool {
         self.messages.iter().any(|message| {
-            (!message.answered || message.follow_up_due() || message.notice_unread())
+            (!message.answered
+                || message.follow_up_due()
+                || message.notice_unread()
+                || message.awaits_reply())
                 && !message.stands_still()
         })
     }

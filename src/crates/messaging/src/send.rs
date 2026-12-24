@@ -314,6 +314,7 @@ impl Messaging {
             call: self.calling.clone(),
             asked: ask && !own_steer,
             ended_at_ms: None,
+            reply_timeout_handled: false,
             checked: false,
             followed: false,
             follows: None,

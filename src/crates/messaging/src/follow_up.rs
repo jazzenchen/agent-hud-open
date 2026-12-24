@@ -52,7 +52,7 @@ impl Messaging {
             if message.follow_up_due() {
                 let waited = now - message.ended_at_ms.unwrap_or(now);
                 if !owed || waited > FOLLOW_UP_LATEST_MS {
-                    let_go.push(message.id.clone());
+                    let_go.push((message.id.clone(), owed));
                 } else if waited > ANSWER_WAIT_MS {
                     due.push((message.id.clone(), false));
                 }
@@ -68,12 +68,15 @@ impl Messaging {
             }
         }
         // Owed no more: marked followed, so nothing waits on it.
-        for kept in self
-            .journal
-            .messages_mut()
-            .filter(|m| let_go.contains(&m.id))
-        {
-            kept.followed = true;
+        for (id, owed) in &let_go {
+            if let Some(kept) = self.journal.messages_mut().find(|m| &m.id == id) {
+                kept.followed = true;
+                // Missing the recipient's short follow-up window does not
+                // cancel the sender's separate one-hour reminder.
+                if !owed {
+                    kept.reply_timeout_handled = true;
+                }
+            }
         }
         let mut changed = !let_go.is_empty();
         for (id, steer) in due {
@@ -205,6 +208,7 @@ impl Messaging {
             call: None,
             asked: false,
             ended_at_ms: None,
+            reply_timeout_handled: false,
             checked: false,
             followed: false,
             follows: Some(message.id.clone()),

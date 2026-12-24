@@ -126,19 +126,17 @@ fn pinned(language: Language, reason: &str) -> bool {
     })
 }
 
-/// What a sender is told once the person decided: each message's id, where
-/// it was going and what they chose.
+/// One delivery update per sender, naming the affected messages.
 pub fn told(language: Language, id: &str, told: &[(&str, &Party, Outcome)]) -> String {
     let label = fill(
         &tr_in(language, "[Agent HUD · notice · {{id}}]"),
         &[("id", &id)],
     );
-    let mut lines = vec![tr_in(
-        language,
-        "The user decided about messages you sent that were waiting for them:",
-    )];
+    let mut lines = vec![tr_in(language, "Updates on messages you sent:")];
     for (id, to, outcome) in told {
         let line = match outcome {
+            Outcome::Expired => tr_in(language, "{{id}} to {{client}}: not delivered. The message expired and is held for the user."),
+            Outcome::NoReply => tr_in(language, "{{id}} to {{client}}: no reply received after an hour. Check the session before taking further action."),
             Outcome::Sent => tr_in(language, "{{id}} to {{client}}: sent"),
             Outcome::Cancelled => tr_in(
                 language,

@@ -4,6 +4,8 @@ use super::*;
 use held::HELD;
 use serde::Serialize;
 
+pub(crate) const TRACK_MS: i64 = 2 * 3_600_000;
+
 impl Messaging {
     /// Throws the plane back once for each message whose answer arrived: the
     /// collector's live facts say a turn ended (nothing is read while one
@@ -23,7 +25,7 @@ impl Messaging {
             if message.answered || message.to.session_id.is_empty() || message.stands_still() {
                 continue;
             }
-            if now - message.sent_at_ms > 2 * 3_600_000 {
+            if now - message.sent_at_ms > TRACK_MS {
                 message.answered = true;
                 changed = true;
                 continue;

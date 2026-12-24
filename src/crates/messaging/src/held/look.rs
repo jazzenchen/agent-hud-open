@@ -231,8 +231,13 @@ impl Messaging {
             row.message.code = code.map(str::to_owned);
         }
         let (id, to) = (row.message.id.clone(), row.message.to.clone());
+        let expired = (stage == Stage::Parked && code == Some(undelivered::NOT_TAKEN))
+            .then(|| row.message.clone());
         if self.held.put(row).is_err() {
             return false;
+        }
+        if let Some(message) = expired {
+            self.tell(&message, Outcome::Expired, now);
         }
         if appears {
             (self.fly)(flights::to_bubble(&to, &id));

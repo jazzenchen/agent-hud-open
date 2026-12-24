@@ -2570,7 +2570,7 @@ fn an_answer_that_never_reads_is_given_up_a_minute_after_its_own_turn() {
         "still looking, within the minute"
     );
     world.maintain(sent + 151_000);
-    assert!(!world.messaging.waiting(), "given up");
+    assert!(world.messaging.waiting(), "the sender still awaits a reply");
     assert_eq!(flown(&world).len(), 1, "no plane back");
 }
 
@@ -2936,7 +2936,7 @@ fn harness_answers_come_back_through_open_s_pending_pages() {
     // Neither answered with a reply: each is owed its follow-up a minute on.
     assert!(world.messaging.waiting());
     world.maintain(sent + 65_000);
-    assert!(!world.messaging.waiting());
+    assert!(world.messaging.waiting(), "the sender still awaits a reply");
     // Read in turn, each read starting the decoder over for its own log.
     for _ in 0..2 {
         assert_eq!(world.read(&json!(one))["answer"], "Ported.");
@@ -3297,10 +3297,10 @@ fn an_answer_whose_turn_ended_while_the_next_runs_still_flies_back() {
     );
     world.maintain(now + 4_000);
     assert_eq!(flown(&world).len(), 2, "sent and back");
-    // Answered with no reply: settled once its follow-up went a minute on.
+    // A transcript answer still leaves the sender waiting for an explicit reply.
     assert!(world.messaging.waiting(), "a follow-up is owed");
     world.maintain(now + 64_000);
-    assert!(!world.messaging.waiting(), "settled");
+    assert!(world.messaging.waiting(), "the sender still awaits a reply");
 }
 
 /// OpenCode 2 names its session in each MCP call without the prefix the
@@ -3658,7 +3658,7 @@ fn a_turn_that_ends_without_the_asked_reply_is_followed_up_once_and_the_reply_se
     // Once only.
     world.maintain(sent + 120_000);
     assert_eq!(follow_up_of(&mut world, &id).len(), 1);
-    assert!(!world.messaging.waiting());
+    assert!(world.messaging.waiting(), "the sender still awaits a reply");
     // The follow-up began the recipient's next turn; its reply names the
     // message and settles it, counted as a reply to it would be.
     world.transcripts.prompt(QUIET, "q2", &words);
@@ -3843,7 +3843,7 @@ fn a_reply_that_asked_for_an_answer_is_followed_up_and_one_that_did_not_is_not()
             follow_up_of(&mut world, &id).len(),
             usize::from(require_reply)
         );
-        assert!(!world.messaging.waiting());
+        assert_eq!(world.messaging.waiting(), require_reply);
     }
 }
 

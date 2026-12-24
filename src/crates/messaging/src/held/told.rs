@@ -1,4 +1,4 @@
-//! What the person decided about a message, told to the agent that sent it:
+//! User decisions, expired deliveries and missing replies, told to the sender:
 //! one notice for each sender, once the person has gone on to something
 //! else, so ten clicks make one turn. It is no pass of its own, but stays in
 //! the chain and at the pass of what it tells of: a sender that answers it
@@ -7,12 +7,16 @@
 use super::super::*;
 use serde::Serialize;
 
+const REPLY_TIMEOUT_MS: i64 = 60 * 60_000;
+
 /// How long after the person's last decision the notice goes.
 pub(crate) const QUIET_MS: i64 = 10_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Outcome {
+    Expired,
+    NoReply,
     Sent,
     Cancelled,
     /// Let go with nobody knowing whether it went in.
@@ -54,9 +58,32 @@ impl ToldStore {
 }
 
 impl Messaging {
-    /// Notes what the person decided about `message`, for its sender.
+    /// Schedule once, after delivery reconciliation. Skip stale reminders
+    /// outside the same two hours used to track the recipient's turn.
+    pub(crate) fn reply_timeouts(&mut self, now: i64) -> bool {
+        let mut changed = false;
+        let mut due = Vec::new();
+        for message in self.journal.messages_mut().filter(|m| m.awaits_reply()) {
+            let age = now - message.sent_at_ms;
+            if age < REPLY_TIMEOUT_MS && self.preferences.enabled {
+                continue;
+            }
+            message.reply_timeout_handled = true;
+            changed = true;
+            if self.preferences.enabled && age <= crate::flights::TRACK_MS {
+                due.push(message.clone());
+            }
+        }
+        for message in due {
+            self.tell(&message, Outcome::NoReply, now);
+        }
+        changed
+    }
+
+    /// Keep only the latest outcome if the user acts during the quiet period.
     pub(crate) fn tell(&mut self, message: &Message, outcome: Outcome, now: i64) {
         let mut rows = std::mem::take(&mut self.told.rows);
+        rows.retain(|row| row.id != message.id);
         rows.push(Told {
             id: message.id.clone(),
             from: message.from.clone(),
@@ -80,7 +107,14 @@ impl Messaging {
         if self.told.is_empty() {
             return;
         }
-        let rows = std::mem::take(&mut self.told.rows);
+        let mut rows = std::mem::take(&mut self.told.rows);
+        rows.retain(|row| {
+            row.outcome != Outcome::NoReply
+                || self
+                    .journal
+                    .find(&row.id)
+                    .is_some_and(|m| m.replied_by.is_none() && !m.stands_still())
+        });
         if !self.preferences.enabled {
             return self.told.keep(Vec::new());
         }
@@ -185,6 +219,7 @@ impl Messaging {
             call: None,
             asked: false,
             ended_at_ms: None,
+            reply_timeout_handled: false,
             checked: false,
             followed: false,
             follows: None,

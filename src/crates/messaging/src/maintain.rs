@@ -24,7 +24,8 @@ impl Messaging {
         }
         // While agent messages are off, only what the person has goes on.
         if !self.preferences.enabled {
-            if self.look_at_held(host, now) {
+            let held_changed = self.look_at_held(host, now);
+            if self.reply_timeouts(now) || held_changed {
                 self.journal.save();
             }
             self.plan_told(host, now, &mut planned);
@@ -94,6 +95,7 @@ impl Messaging {
         }
         changed |= self.note_hook_failures();
         changed |= self.look_at_held(host, now);
+        changed |= self.reply_timeouts(now);
         if changed {
             self.journal.save();
         }

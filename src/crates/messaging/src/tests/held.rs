@@ -54,7 +54,9 @@ impl World {
     }
     /// The message `id` waited out its hour.
     fn cursor_expires(&self, id: &str) {
-        let file = self.cursor_file(id);
+        Self::expire_prompt(self.cursor_file(id));
+    }
+    fn expire_prompt(file: PathBuf) {
         let mut left: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         left["expiresAt"] = json!(1);
         std::fs::write(file, left.to_string()).unwrap();
@@ -1104,4 +1106,92 @@ fn redirect_from_an_unoffered_sender_folder_uses_the_clients_task_directory() {
     world.act(&id, "newSession", SENT + SECOND).unwrap();
     assert_eq!(world.record(&id).to.session_id, STARTED);
     assert_eq!(world.fixture.fake.calls.lock().unwrap().len(), 1);
+}
+
+// #334: the worker remains busy while the coordinator ends its turn.
+#[test]
+fn opencode_expiry_notifies_the_sender_once_without_resending() {
+    let mut world = World::on();
+    let worker = "opencode:ses_worker";
+    let coordinator = "opencode:ses_coordinator";
+    for session in [worker, coordinator] {
+        world.snapshot["sessions"].as_array_mut().unwrap().push(json!(
+            {"id":session,"source":"opencode","title":session,"cwd":"/p","state":"running","parentId":null,"updatedAt":"2026-10-22T01:00:00Z","liveFacts":{}}
+        ));
+    }
+    let sent = world.send(("opencode", "ses_coordinator"), worker, "Status?");
+    world.state(coordinator, "idle");
+    assert_eq!(sent["state"], "queued", "{sent}");
+    let id = sent["id"].as_str().unwrap();
+    let file = world.fixture.root.join(format!(
+        "client-receipts/hook-channel/prompts/opencode--ses_worker/{id}.json"
+    ));
+    World::expire_prompt(file);
+    let later = SENT + 3_600_000;
+    world.maintain(later);
+    assert_eq!(world.stage(id), Some(Stage::Parked));
+    world.restarts();
+    world.maintain(later + 10 * SECOND);
+    world.maintain(later + 30 * SECOND);
+    let notices = world.notices(coordinator);
+    assert_eq!(notices.len(), 1);
+    let (notice_id, words) = world
+        .hooks()
+        .take_next("opencode--ses_coordinator", SystemTime::now())
+        .unwrap()
+        .unwrap();
+    assert_eq!(notice_id, notices[0].id);
+    assert!(
+        words.contains(&format!("{id} to OpenCode: not delivered")),
+        "{words}"
+    );
+    assert_eq!(world.stage(id), Some(Stage::Parked));
+    assert!(!notices[0].asked);
+}
+
+#[test]
+fn a_running_turn_with_no_reply_reminds_the_sender_once_across_restarts() {
+    let mut world = World::on();
+    world.check_in(QUIET);
+    let sent = world.send(("claude", CLAUDE), QUIET, "Check this");
+    let id = sent["id"].as_str().unwrap();
+    world.plugin_began(QUIET, id);
+    world.state(QUIET, "running");
+    let due = SENT + 3_600_000;
+    world.maintain(due - 1);
+    assert!(world.notices(CLAUDE).is_empty());
+    world.maintain(due);
+    world.restarts();
+    world.maintain(due + 10 * SECOND);
+    world.restarts();
+    world.maintain(due + 30 * SECOND);
+    world.maintain(due + 45 * SECOND);
+    let notices = world.notices(CLAUDE);
+    assert_eq!(notices.len(), 1);
+    let words = world.claude_words(CLAUDE, &notices[0].id);
+    assert!(
+        words.contains(&format!("{id} to Claude Code: no reply received")),
+        "{words}"
+    );
+    assert!(!notices[0].asked);
+    assert!(world
+        .messaging
+        .journal
+        .find(id)
+        .unwrap()
+        .replied_by
+        .is_none());
+}
+
+#[test]
+fn a_reply_during_notice_batching_cancels_the_reminder() {
+    let (mut world, id, sent) = ended_without_reply();
+    world.maintain(sent + 5_000);
+    world.maintain(sent + 65_000);
+    let due = sent + 3_600_000;
+    world.maintain(due);
+    world.messaging.journal.settle(&id, "late");
+    world.maintain(due + 10 * SECOND);
+    assert!(world.notices(CLAUDE).is_empty());
+    assert!(!world.messaging.waiting());
 }

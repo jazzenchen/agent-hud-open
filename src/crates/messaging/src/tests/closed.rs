@@ -229,7 +229,7 @@ fn a_message_from_a_now_closed_client_is_not_followed_up() {
             followed,
             "{sender}"
         );
-        assert!(!world.messaging.waiting(), "{sender}");
+        assert_eq!(world.messaging.waiting(), followed, "{sender}");
     }
 }
 

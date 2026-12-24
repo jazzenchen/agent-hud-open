@@ -531,6 +531,7 @@ fn the_looks_go_on_until_a_queued_follow_up_went_in() {
     let id = world.queue(KIMI, "Look at the tests");
     for message in world.messaging.journal.messages_mut() {
         message.answered = true;
+        message.asked = false; // A follow-up never asks on its own behalf.
     }
     assert!(world.messaging.waiting());
     world.maintain(LOOK);
