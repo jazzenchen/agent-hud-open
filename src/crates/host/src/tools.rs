@@ -452,4 +452,93 @@ mod tests {
             claude
         );
     }
+
+    #[test]
+    fn cursor_requires_unique_call_note_and_never_falls_back_to_hook_caller() {
+        use agent_hud_runtime::deepseek_plugin::DeepSeekChannel;
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let channel = DeepSeekChannel::new(temp.path().join("ds"));
+        let now = std::time::SystemTime::now();
+        let at = now
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let args = json!({"to":"codex:target-1","text":"hello"});
+        // Snapshot shows one running Cursor chat on PID 950: hook_caller alone
+        // would guess it, so with_caller must NOT fall back for Cursor.
+        let snapshot = json!({"sessions":[
+            {"id":"cursor:chat-beta","source":"cursor","state":"running","parentId":null,"hooks":{"pids":[950],"state":"running"}}
+        ]});
+        let call = || json!({"name":"send_message","arguments":args,"caller":null,"parent":950});
+
+        // 1) No call note at all -> refuses anonymously (does not guess cursor:chat-beta).
+        assert_eq!(
+            with_caller((&channel, Some(&data)), Some(&snapshot), call(), now)["caller"],
+            Value::Null
+        );
+
+        // 2) Mismatched call note -> Conflict -> refuses anonymously without fallback.
+        let pid_dir = data.join("hook-channel/calls/950");
+        std::fs::create_dir_all(&pid_dir).unwrap();
+        std::fs::write(
+            pid_dir.join("c-other.json"),
+            json!({"tool":"send_message","arguments":{"to":"codex:target-1","text":"diff"},"sessionId":"cursor:chat-alpha","at":at}).to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            with_caller((&channel, Some(&data)), Some(&snapshot), call(), now)["caller"],
+            Value::Null
+        );
+
+        // 3) Exact unique call note -> resolves exact session (not the snapshot's other chat).
+        std::fs::write(
+            pid_dir.join("c-exact.json"),
+            json!({"tool":"send_message","arguments":args,"sessionId":"cursor:chat-alpha","at":at})
+                .to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            with_caller((&channel, Some(&data)), Some(&snapshot), call(), now)["caller"],
+            json!({"client":"cursor","sessionId":"cursor:chat-alpha","turnId":null})
+        );
+
+        // 4) Concurrent same-argument call note from another chat -> Conflict -> refuses anonymously.
+        std::fs::write(
+            pid_dir.join("c-race.json"),
+            json!({"tool":"send_message","arguments":args,"sessionId":"cursor:chat-beta","at":at})
+                .to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            with_caller((&channel, Some(&data)), Some(&snapshot), call(), now)["caller"],
+            Value::Null
+        );
+
+        // 5) After clearing both exact notes (or expiry), refuses anonymously again.
+        std::fs::remove_file(pid_dir.join("c-exact.json")).unwrap();
+        std::fs::remove_file(pid_dir.join("c-race.json")).unwrap();
+        assert_eq!(
+            with_caller((&channel, Some(&data)), Some(&snapshot), call(), now)["caller"],
+            Value::Null
+        );
+
+        // 6) Regression: non-Cursor notes_calls clients (e.g. WorkBuddy) preserve
+        // their original fallback to hook_caller when no call-note matches.
+        let wb_snapshot = json!({"sessions":[
+            {"id":"workbuddy:wb-1","source":"workbuddy","state":"running","parentId":null,"hooks":{"pids":[960],"state":"running"}}
+        ]});
+        let wb_dir = data.join("hook-channel/calls/960");
+        std::fs::create_dir_all(&wb_dir).unwrap();
+        std::fs::write(
+            wb_dir.join("wb-other.json"),
+            json!({"tool":"send_message","arguments":{"to":"codex:1","text":"other"},"sessionId":"workbuddy:wb-2","at":at}).to_string(),
+        )
+        .unwrap();
+        let wb_call = json!({"name":"send_message","arguments":args,"caller":null,"parent":960});
+        assert_eq!(
+            with_caller((&channel, Some(&data)), Some(&wb_snapshot), wb_call, now)["caller"],
+            json!({"client":"workbuddy","sessionId":"workbuddy:wb-1","turnId":null})
+        );
+    }
 }

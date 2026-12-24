@@ -24,27 +24,36 @@ pub(super) fn with_caller(
         .and_then(|params| params.remove("parent"))
         .and_then(|parent| parent.as_u64())
         .and_then(|parent| u32::try_from(parent).ok());
-    // Pi and OpenCode: Agent HUD's observer in the process that started the
-    // relay noted which of its sessions is calling this tool.
-    let noted = parent.zip(data).and_then(|(parent, data)| {
-        let session = agent_hud_runtime::hooks::mailbox::caller(
+    // Pi, OpenCode, WorkBuddy, ZCode and Cursor: check call notes / observers
+    // under the relay's direct parent process. A conflict or mismatched
+    // call-note blocks fallback to `hook_caller`.
+    let note_result = parent.zip(data).and_then(|(parent, data)| {
+        let name = params["name"].as_str()?;
+        Some(agent_hud_runtime::hooks::mailbox::caller_note(
             data,
             parent,
-            params["name"].as_str()?,
+            name,
             &params["arguments"],
             now,
-        )?;
-        let client = session.split_once(':')?.0.to_owned();
-        Some(json!({"client": client, "sessionId": session, "turnId": null}))
+        ))
     });
-    let hooked = noted.or_else(|| {
-        parent.zip(snapshot).and_then(|(parent, snapshot)| {
-            let chain = std::iter::once(parent)
-                .chain(agent_hud_runtime::app_ancestors(parent))
-                .collect::<Vec<_>>();
-            hook_caller(&chain, snapshot)
-        })
-    });
+    let hooked = match note_result {
+        Some(agent_hud_runtime::hooks::mailbox::CallerNote::Found(session)) => session
+            .split_once(':')
+            .map(|(client, _)| json!({"client": client, "sessionId": session, "turnId": null})),
+        Some(agent_hud_runtime::hooks::mailbox::CallerNote::Conflict) => None,
+        Some(agent_hud_runtime::hooks::mailbox::CallerNote::None) | None => parent
+            .zip(snapshot)
+            .and_then(|(parent, snapshot)| {
+                let chain = std::iter::once(parent)
+                    .chain(agent_hud_runtime::app_ancestors(parent))
+                    .collect::<Vec<_>>();
+                hook_caller(&chain, snapshot)
+            })
+            // Cursor requires an exact call-note match and must never fall back
+            // to guessing an active desktop chat via `hook_caller`.
+            .filter(|caller| caller["client"] != "cursor"),
+    };
     // A caller a call names in its `_meta` (Codex, Antigravity) stays.
     // Claude Code's session comes from the relay's environment, which any
     // app started from a Claude Code session inherits: an agent run in its

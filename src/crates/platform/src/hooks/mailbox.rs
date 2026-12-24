@@ -76,13 +76,29 @@ pub(crate) fn standing(data: &Path, client: &str, session: &str, now: SystemTime
 /// as the caller would credit the session of a call that never reached the
 /// relay with one that did. An observer's word still stands for its process,
 /// so a lone observer note names its session.
-pub fn caller(
+/// Result of resolving a caller from call-notes or observers under the
+/// relay's direct parent process.
+#[derive(Debug, PartialEq, Eq)]
+pub enum CallerNote {
+    /// No call-note or observer note matched under `parent`.
+    None,
+    /// Every matching note under `parent` agreed on this single session.
+    Found(String),
+    /// Conflicting sessions matched under `parent`, or a call-note client had
+    /// active notes for this tool without a unique exact-argument match.
+    /// Callers MUST be refused anonymously and MUST NOT fall back to `hook_caller`.
+    Conflict,
+}
+
+/// Resolves the session calling Agent HUD's MCP tool `tool` from the process
+/// `parent` (the relay's direct parent).
+pub fn caller_note(
     data: &Path,
     parent: u32,
     tool: &str,
     arguments: &Value,
     now: SystemTime,
-) -> Option<String> {
+) -> CallerNote {
     let now = millis(now);
     let notes = json_files(&channel(data).join("calls").join(parent.to_string()))
         .filter(|(_, note)| {
@@ -105,9 +121,15 @@ pub fn caller(
             Some((session.to_owned(), provider.notes_calls(), exact))
         })
         .collect::<Vec<_>>();
-    let only = |sessions: Vec<&String>| match sessions.as_slice() {
-        [first, rest @ ..] if rest.iter().all(|s| s == first) => Some((*first).clone()),
-        _ => None,
+    let only = |sessions: Vec<&String>, block_on_conflict: bool| -> CallerNote {
+        match sessions.as_slice() {
+            [] => CallerNote::None,
+            [first, rest @ ..] if rest.iter().all(|s| s == first) => {
+                CallerNote::Found((*first).clone())
+            }
+            _ if block_on_conflict => CallerNote::Conflict,
+            _ => CallerNote::None,
+        }
     };
     let same = notes
         .iter()
@@ -115,7 +137,16 @@ pub fn caller(
         .map(|(session, _, _)| session)
         .collect::<Vec<_>>();
     if !same.is_empty() {
-        return only(same);
+        let has_cursor = same.iter().any(|s| s.starts_with("cursor:"));
+        return only(same, has_cursor);
+    }
+    // Only Cursor blocks fallback on an active unmatched call-note; other
+    // notes_calls clients (WorkBuddy/ZCode) keep their existing fallback semantics.
+    if notes
+        .iter()
+        .any(|(session, notes_calls, _)| *notes_calls && session.starts_with("cursor:"))
+    {
+        return CallerNote::Conflict;
     }
     // Without a note naming these arguments, only an observer's word stands.
     only(
@@ -124,7 +155,21 @@ pub fn caller(
             .filter(|(_, notes_calls, _)| !notes_calls)
             .map(|(session, _, _)| session)
             .collect(),
+        false,
     )
+}
+
+pub fn caller(
+    data: &Path,
+    parent: u32,
+    tool: &str,
+    arguments: &Value,
+    now: SystemTime,
+) -> Option<String> {
+    match caller_note(data, parent, tool, arguments, now) {
+        CallerNote::Found(session) => Some(session),
+        CallerNote::None | CallerNote::Conflict => None,
+    }
 }
 
 #[cfg(test)]
@@ -293,8 +338,59 @@ mod tests {
         put(
             &calls,
             "x.json",
-            json!({"tool":"start_session","arguments":{},"sessionId":"cursor:conv-1","at":at}),
+            json!({"tool":"start_session","arguments":{},"sessionId":"trae:conv-1","at":at}),
         );
         assert_eq!(caller(&data, 4242, "start_session", &json!({}), now), None);
+    }
+
+    #[test]
+    fn caller_note_resolves_shared_node_parent_and_blocks_conflicts_and_expiry() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let now = SystemTime::now();
+        let at = millis(now);
+        let send = json!({"to":"codex:target-1","text":"hello"});
+
+        // Observed on Windows 3.36.4: Cursor's node.exe is direct parent of
+        // both MCP relay and hook PowerShell -> unique match resolves.
+        put(
+            &data.join("hook-channel/calls/4200"),
+            "c1.json",
+            json!({"tool":"send_message","arguments":send,"sessionId":"cursor:chat-alpha","at":at}),
+        );
+        assert_eq!(
+            caller_note(&data, 4200, "send_message", &send, now),
+            CallerNote::Found("cursor:chat-alpha".into())
+        );
+
+        // Argument mismatch on call-note client -> Conflict (blocks fallback).
+        assert_eq!(
+            caller_note(
+                &data,
+                4200,
+                "send_message",
+                &json!({"to":"codex:target-1","text":"other"}),
+                now
+            ),
+            CallerNote::Conflict
+        );
+
+        // Concurrent same-argument conflict under shared parent -> Conflict.
+        put(
+            &data.join("hook-channel/calls/4200"),
+            "c2.json",
+            json!({"tool":"send_message","arguments":send,"sessionId":"cursor:chat-beta","at":at}),
+        );
+        assert_eq!(
+            caller_note(&data, 4200, "send_message", &send, now),
+            CallerNote::Conflict
+        );
+
+        // Expired notes (>120s) are ignored -> None.
+        let later = now + Duration::from_secs(121);
+        assert_eq!(
+            caller_note(&data, 4200, "send_message", &send, later),
+            CallerNote::None
+        );
     }
 }

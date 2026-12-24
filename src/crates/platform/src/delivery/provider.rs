@@ -123,7 +123,7 @@ impl Provider {
     /// and environment name no session and whose sessions share one relay
     /// process.
     pub fn notes_calls(self) -> bool {
-        matches!(self, Self::WorkBuddy | Self::ZCode)
+        matches!(self, Self::Cursor | Self::WorkBuddy | Self::ZCode)
     }
     /// Whether a message may go into the session's turn in progress
     /// (`Abilities::steer`).

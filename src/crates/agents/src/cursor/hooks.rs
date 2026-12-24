@@ -30,7 +30,12 @@ pub static HOOKS: Hooks = Hooks {
         }),
     }),
     origin: None,
-    call_note: None,
+    call_note: Some(crate::hooks::CallNote {
+        begin: "beforeMCPExecution",
+        end: &["afterMCPExecution"],
+        matcher: crate::hooks::CALL_NOTE_MATCHER,
+        timeout: 5,
+    }),
     attention: false,
     compaction: None,
     rewake: None,
