@@ -171,16 +171,22 @@ pub(super) fn handle_around(
     // tools, or that such a call ended. It answers nothing and never
     // blocks: a call's end event only prunes the note its beginning left.
     if flag == "--call-note-hook" {
-        if payload["hook_event_name"] == "PreToolUse" {
-            super::call_note::record(
-                data,
-                source,
-                &payload,
-                parents,
-                std::time::SystemTime::now(),
-            );
-        } else {
-            super::call_note::clear(data, source, &payload);
+        if let Some(note) = agent_hud_agents::hooks::hooks_of(source)
+            .ok()
+            .and_then(|(_, hooks)| hooks.call_note.as_ref())
+        {
+            let event = payload["hook_event_name"].as_str();
+            if event == Some(note.begin) {
+                super::call_note::record(
+                    data,
+                    source,
+                    &payload,
+                    parents,
+                    std::time::SystemTime::now(),
+                );
+            } else if event.is_some_and(|name| note.end.contains(&name)) {
+                super::call_note::clear(data, source, &payload);
+            }
         }
         let _ = serde_json::to_writer(&mut *output, &json!({}));
         let _ = output.write_all(b"\n");
@@ -653,5 +659,55 @@ mod tests {
         assert_eq!(zcode(true)["reason"], "message 2");
         assert_eq!(zcode(true), json!({}));
         assert_eq!(zcode(false)["reason"], "message 3");
+    }
+
+    #[test]
+    fn cursor_call_note_hook_always_replies_neutral_empty_json_without_permission() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let args = [
+            "agent-hud".to_owned(),
+            "--call-note-hook".to_owned(),
+            "cursor".to_owned(),
+        ];
+        let run = |payload: Value| {
+            let input = serde_json::to_vec(&payload).unwrap();
+            let mut out = Vec::new();
+            handle_with_io(&args, &data, &mut input.as_slice(), &mut out);
+            serde_json::from_slice::<Value>(&out).unwrap()
+        };
+        let valid_args = json!({"to":"codex:1","text":"hi"}).to_string();
+        for payload in [
+            // 1) Valid agent-hud beforeMCPExecution
+            json!({
+                "hook_event_name": "beforeMCPExecution",
+                "conversation_id": "11111111-1111-4111-8111-111111111111",
+                "mcp_server_name": "agent-hud",
+                "tool_use_id": "call-1",
+                "tool_name": "send_message",
+                "tool_input": valid_args,
+            }),
+            // 2) Unmatched tool / missing fields
+            json!({
+                "hook_event_name": "beforeMCPExecution",
+                "conversation_id": "11111111-1111-4111-8111-111111111111",
+                "mcp_server_name": "agent-hud",
+                "tool_name": "list_sessions",
+                "tool_input": "{}",
+            }),
+            // 3) Unrelated third-party MCP server
+            json!({
+                "hook_event_name": "beforeMCPExecution",
+                "conversation_id": "11111111-1111-4111-8111-111111111111",
+                "mcp_server_name": "other-mcp",
+                "tool_use_id": "call-2",
+                "tool_name": "send_message",
+                "tool_input": "{}",
+            }),
+        ] {
+            let reply = run(payload);
+            assert_eq!(reply, json!({}));
+            assert!(reply.get("permission").is_none());
+        }
     }
 }

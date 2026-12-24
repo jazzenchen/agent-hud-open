@@ -48,12 +48,25 @@ fn tool(name: &str) -> Option<&'static str> {
     TOOLS.iter().copied().find(|&candidate| candidate == bare)
 }
 
+/// Maximum byte length accepted for Cursor's opaque `tool_use_id`.
+const MAX_CURSOR_CALL_ID_BYTES: usize = 512;
+
 /// The client's own id for the call, safe as a file name, if the payload
-/// carries one.
+/// carries one (used by non-Cursor clients whose filenames embed the id).
 fn call(payload: &Value) -> Option<&str> {
     payload["tool_use_id"]
         .as_str()
         .filter(|id| crate::claude_plugin::valid_name(id))
+}
+
+/// Cursor's `tool_use_id` treated as an opaque byte string (never placed in
+/// paths or logs — only hashed via length-prefixed SHA-256). Accepts any
+/// non-blank string within `MAX_CURSOR_CALL_ID_BYTES` without trimming or
+/// normalizing.
+fn cursor_call_id(payload: &Value) -> Option<&str> {
+    let id = payload["tool_use_id"].as_str()?;
+    let bytes = id.len();
+    (bytes > 0 && bytes <= MAX_CURSOR_CALL_ID_BYTES && !id.trim().is_empty()).then_some(id)
 }
 
 /// A note's file name: the client's id for the call when it gives one, so
@@ -70,10 +83,90 @@ fn folders(data: &Path) -> PathBuf {
     data.join("hook-channel/calls")
 }
 
-/// Writes the note for `payload`, a `PreToolUse` of a messaging tool, under
-/// each process that may have started the relay. A payload of another event,
-/// a tool that sends nothing, or a session the payload does not name safely,
-/// writes nothing.
+/// Exact MCP server names accepted for Cursor's `beforeMCPExecution` /
+/// `afterMCPExecution` payloads (no arbitrary prefix/suffix matching).
+const CURSOR_MCP_SERVERS: &[&str] = &["agent-hud", "agent_hud", "user-agent-hud"];
+
+/// Resolves the messaging tool for `source`:
+/// - Cursor's `beforeMCPExecution` / `afterMCPExecution` carry bare `tool_name`
+///   plus `mcp_server_name`; `mcp_server_name` must match `CURSOR_MCP_SERVERS`
+///   exactly. Payloads without `mcp_server_name` (such as `preToolUse`'s
+///   `MCP:send_message`) are strictly refused.
+/// - Other clients use the existing `mcp__agent-hud__<tool>` naming check.
+fn tool_for(source: &str, payload: &Value) -> Option<&'static str> {
+    if source == "cursor" {
+        let server = payload["mcp_server_name"].as_str()?;
+        if !CURSOR_MCP_SERVERS.contains(&server) {
+            return None;
+        }
+        let bare = payload["tool_name"].as_str()?;
+        return TOOLS.iter().copied().find(|&candidate| candidate == bare);
+    }
+    payload["tool_name"].as_str().and_then(tool)
+}
+
+/// Cursor identifies its desktop chat by conversation_id even if a separate
+/// session_id is present. Never substitute one for the other.
+fn session_raw(source: &str, payload: &Value) -> Option<String> {
+    let field = if source == "cursor" {
+        "conversation_id"
+    } else {
+        "session_id"
+    };
+    let raw = payload[field].as_str()?;
+    crate::claude_plugin::valid_name(raw).then(|| raw.to_owned())
+}
+
+/// Normalizes `tool_input`: Cursor's `beforeMCPExecution` / `afterMCPExecution`
+/// carry `tool_input` as a JSON-encoded object string (refused if invalid JSON
+/// or missing). Other clients keep `payload["tool_input"]` untouched.
+fn arguments(source: &str, payload: &Value) -> Option<Value> {
+    if source == "cursor" {
+        return match &payload["tool_input"] {
+            Value::String(text) => {
+                let parsed: Value = serde_json::from_str(text).ok()?;
+                parsed.is_object().then_some(parsed)
+            }
+            Value::Object(_) => Some(payload["tool_input"].clone()),
+            _ => None,
+        };
+    }
+    Some(payload["tool_input"].clone())
+}
+
+/// Collision-free, case-insensitive-safe file name for Cursor notes using
+/// length-prefixed `(raw, id)` SHA-256 digest, avoiding both hyphen ambiguity
+/// (`a-b`+`c` vs `a`+`b-c`) and Windows case-folding collisions (`Abc` vs `abc`).
+fn cursor_file_name(raw: &str, id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(format!("{}:{raw}:{}:{id}", raw.len(), id.len()).as_bytes());
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(64);
+    for byte in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut hex, "{byte:02x}");
+    }
+    format!("cursor-{hex}.json")
+}
+
+/// A note's file name:
+/// - For Cursor, always isolate by length-prefixed `(session, call_id)` hash
+///   so two chats under a shared parent can never collide or overwrite each
+///   other, and missing/invalid `tool_use_id` is refused.
+/// - For other clients, preserve the existing `<id>.json` / `note-<at>-<pid>.json` naming.
+fn name_for(source: &str, raw: &str, payload: &Value, at: i64) -> Option<String> {
+    if source == "cursor" {
+        let id = cursor_call_id(payload)?;
+        return Some(cursor_file_name(raw, id));
+    }
+    Some(name(payload, at))
+}
+
+/// Writes the note for `payload`, a `PreToolUse` / `beforeMCPExecution` of a
+/// messaging tool, under each process that may have started the relay. A
+/// payload of another event, a tool that sends nothing, or a session the
+/// payload does not name safely, writes nothing.
 pub(super) fn record(
     data: &Path,
     source: &str,
@@ -81,23 +174,25 @@ pub(super) fn record(
     parents: &dyn Fn() -> Vec<ProcessAncestor>,
     now: SystemTime,
 ) {
-    let Some(tool) = payload["tool_name"].as_str().and_then(tool) else {
+    let Some(tool) = tool_for(source, payload) else {
         return;
     };
-    let Some(raw) = payload["session_id"]
-        .as_str()
-        .filter(|id| crate::claude_plugin::valid_name(id))
-    else {
+    let Some(raw) = session_raw(source, payload) else {
+        return;
+    };
+    let Some(arguments) = arguments(source, payload) else {
         return;
     };
     let at = millis(now);
+    let Some(file) = name_for(source, &raw, payload, at) else {
+        return;
+    };
     let note = json!({
         "tool": tool,
-        "arguments": payload["tool_input"].clone(),
-        "sessionId": agent_hud_agents::hooks::session_id(source, raw),
+        "arguments": arguments,
+        "sessionId": agent_hud_agents::hooks::session_id(source, &raw),
         "at": at,
     });
-    let file = name(payload, at);
     let mut pids = super::entry::ancestor_pids(&parents());
     pids.dedup();
     take_gone(data, &pids);
@@ -154,23 +249,36 @@ fn notes(data: &Path) -> impl Iterator<Item = PathBuf> {
 /// same tool in the same session keeps its own. An already cleared call is a
 /// no-op. Only an event without a call id can match by tool, session and arguments.
 pub(super) fn clear(data: &Path, source: &str, payload: &Value) {
-    let Some(tool) = payload["tool_name"].as_str().and_then(tool) else {
+    let Some(tool) = tool_for(source, payload) else {
         return;
     };
-    let Some(raw) = payload["session_id"]
-        .as_str()
-        .filter(|id| crate::claude_plugin::valid_name(id))
-    else {
+    let Some(raw) = session_raw(source, payload) else {
         return;
     };
+    let session = agent_hud_agents::hooks::session_id(source, &raw);
+    if source == "cursor" {
+        // Cursor requires a valid opaque tool_use_id and clears only its own
+        // length-prefixed session+call isolated file; missing/invalid IDs never bulk-delete.
+        let Some(id) = cursor_call_id(payload) else {
+            return;
+        };
+        let file = cursor_file_name(&raw, id);
+        for path in notes(data) {
+            if path.file_name().is_some_and(|n| n == file.as_str()) {
+                let _ = fs::remove_file(path);
+            }
+        }
+        return;
+    }
     if let Some(id) = call(payload) {
         for path in named(data, id) {
             let _ = fs::remove_file(path);
         }
         return;
     }
-    let session = agent_hud_agents::hooks::session_id(source, raw);
-    let arguments = &payload["tool_input"];
+    let Some(arguments) = arguments(source, payload) else {
+        return;
+    };
     for path in notes(data) {
         let matched = fs::read(&path)
             .ok()
@@ -178,7 +286,7 @@ pub(super) fn clear(data: &Path, source: &str, payload: &Value) {
             .is_some_and(|n| {
                 n["tool"].as_str() == Some(tool)
                     && n["sessionId"].as_str() == Some(&session)
-                    && n["arguments"] == *arguments
+                    && n["arguments"] == arguments
             });
         if matched {
             let _ = fs::remove_file(&path);
@@ -487,5 +595,309 @@ mod tests {
             assert_eq!(wrote(&data, pid).len(), 1, "pid {pid}");
         }
     }
+    #[test]
+    fn cursor_before_mcp_execution_requires_server_and_conversation_and_clears_by_call_and_session()
+    {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let now = SystemTime::now();
+        let args = json!({"to":"codex:33333333-3333-4333-8333-333333333333","text":"hello"});
+        // Realistic Grok Build 3.36.4 beforeMCPExecution payload: user-level MCP
+        // reports `mcp_server_name: "user-agent-hud"`.
+        let begin = json!({
+            "hook_event_name": "beforeMCPExecution",
+            "conversation_id": "11111111-1111-4111-8111-111111111111",
+            "session_id": "11111111-1111-4111-8111-111111111111",
+            "mcp_server_name": "user-agent-hud",
+            "tool_use_id": "call-example",
+            "tool_name": "send_message",
+            "tool_input": args.to_string(),
+        });
+        record(&data, "cursor", &begin, &ancestors, now);
+        assert_eq!(
+            crate::hooks::mailbox::caller_note(&data, 5759, "send_message", &args, now),
+            crate::hooks::mailbox::CallerNote::Found(
+                "cursor:11111111-1111-4111-8111-111111111111".into()
+            )
+        );
+        // Legacy exact allowlist entries ("agent-hud", "agent_hud") remain accepted.
+        for legacy in ["agent-hud", "agent_hud"] {
+            let legacy_payload = json!({
+                "hook_event_name": "beforeMCPExecution",
+                "conversation_id": "11111111-1111-4111-8111-111111111111",
+                "mcp_server_name": legacy,
+                "tool_use_id": format!("call-{legacy}"),
+                "tool_name": "send_message",
+                "tool_input": args.to_string(),
+            });
+            record(&data, "cursor", &legacy_payload, &ancestors, now);
+            clear(&data, "cursor", &legacy_payload);
+        }
+        // preToolUse's MCP:send_message carries no mcp_server_name -> strictly refused.
+        let pre_no_server = json!({
+            "hook_event_name": "preToolUse",
+            "conversation_id": "11111111-1111-4111-8111-111111111111",
+            "tool_use_id": "call-pre",
+            "tool_name": "MCP:send_message",
+            "tool_input": args,
+        });
+        record(&data, "cursor", &pre_no_server, &ancestors, now);
+        // Similar third-party server names (prefix/suffix/variants) -> strictly refused.
+        for foreign_server in [
+            "other-server",
+            "fake-user-agent-hud",
+            "user-agent-hud-evil",
+            "project-agent-hud",
+            "my-agent-hud",
+            "user_agent_hud",
+            "agent-hud-2",
+        ] {
+            let other_server = json!({
+                "hook_event_name": "beforeMCPExecution",
+                "conversation_id": "11111111-1111-4111-8111-111111111111",
+                "mcp_server_name": foreign_server,
+                "tool_use_id": format!("call-{foreign_server}"),
+                "tool_name": "send_message",
+                "tool_input": args.to_string(),
+            });
+            record(&data, "cursor", &other_server, &ancestors, now);
+        }
+        // Missing conversation_id (even with session_id) -> refused.
+        let missing_conv = json!({
+            "hook_event_name": "beforeMCPExecution",
+            "session_id": "11111111-1111-4111-8111-111111111111",
+            "mcp_server_name": "agent-hud",
+            "tool_use_id": "call-no-conv",
+            "tool_name": "send_message",
+            "tool_input": args.to_string(),
+        });
+        record(&data, "cursor", &missing_conv, &ancestors, now);
+        // Malformed tool_input JSON string -> refused.
+        let bad_input = json!({
+            "hook_event_name": "beforeMCPExecution",
+            "conversation_id": "11111111-1111-4111-8111-111111111111",
+            "mcp_server_name": "agent-hud",
+            "tool_use_id": "call-bad-json",
+            "tool_name": "send_message",
+            "tool_input": "{not-json",
+        });
+        record(&data, "cursor", &bad_input, &ancestors, now);
+        assert_eq!(wrote(&data, 5759).len(), 1);
+
+        // Missing or invalid tool_use_id is refused for Cursor (never writes a temp note).
+        let missing_id = json!({
+            "hook_event_name": "beforeMCPExecution",
+            "conversation_id": "11111111-1111-4111-8111-111111111111",
+            "mcp_server_name": "agent-hud",
+            "tool_name": "send_message",
+            "tool_input": args.to_string(),
+        });
+        record(&data, "cursor", &missing_id, &ancestors, now);
+        assert_eq!(wrote(&data, 5759).len(), 1);
+
+        // Missing tool_use_id on afterMCPExecution must NOT bulk-delete existing notes.
+        let missing_id_end = json!({
+            "hook_event_name": "afterMCPExecution",
+            "conversation_id": "11111111-1111-4111-8111-111111111111",
+            "mcp_server_name": "agent-hud",
+            "tool_name": "send_message",
+            "tool_input": args.to_string(),
+        });
+        clear(&data, "cursor", &missing_id_end);
+        assert_eq!(wrote(&data, 5759).len(), 1);
+
+        // Two different Cursor chats sharing the SAME tool_use_id under the same parent
+        // write distinct session+call files without overwriting each other, and conflict.
+        let second_chat_same_id = json!({
+            "hook_event_name": "beforeMCPExecution",
+            "conversation_id": "22222222-2222-4222-8222-222222222222",
+            "mcp_server_name": "agent-hud",
+            "tool_use_id": "call-example",
+            "tool_name": "send_message",
+            "tool_input": args.to_string(),
+        });
+        record(&data, "cursor", &second_chat_same_id, &ancestors, now);
+        assert_eq!(wrote(&data, 5759).len(), 2);
+        assert_eq!(
+            crate::hooks::mailbox::caller_note(&data, 5759, "send_message", &args, now),
+            crate::hooks::mailbox::CallerNote::Conflict
+        );
+
+        // Missing afterMCPExecution expires cleanly after 120s TTL.
+        assert_eq!(
+            crate::hooks::mailbox::caller_note(
+                &data,
+                5759,
+                "send_message",
+                &args,
+                now + Duration::from_secs(121)
+            ),
+            crate::hooks::mailbox::CallerNote::None
+        );
+
+        // Clearing the second chat's call leaves the first chat's note intact and uniquely resolvable.
+        let second_chat_end = json!({
+            "hook_event_name": "afterMCPExecution",
+            "conversation_id": "22222222-2222-4222-8222-222222222222",
+            "mcp_server_name": "agent-hud",
+            "tool_use_id": "call-example",
+            "tool_name": "send_message",
+            "tool_input": args.to_string(),
+        });
+        clear(&data, "cursor", &second_chat_end);
+        assert_eq!(wrote(&data, 5759).len(), 1);
+        assert_eq!(
+            crate::hooks::mailbox::caller_note(&data, 5759, "send_message", &args, now),
+            crate::hooks::mailbox::CallerNote::Found(
+                "cursor:11111111-1111-4111-8111-111111111111".into()
+            )
+        );
+
+        // afterMCPExecution with matching call_id AND conversation_id clears the first chat too.
+        let end = json!({
+            "hook_event_name": "afterMCPExecution",
+            "conversation_id": "11111111-1111-4111-8111-111111111111",
+            "mcp_server_name": "user-agent-hud",
+            "tool_use_id": "call-example",
+            "tool_name": "send_message",
+            "tool_input": args.to_string(),
+        });
+        clear(&data, "cursor", &end);
+        assert_eq!(
+            crate::hooks::mailbox::caller_note(&data, 5759, "send_message", &args, now),
+            crate::hooks::mailbox::CallerNote::None
+        );
+    }
+
+    #[test]
+    fn cursor_note_filenames_avoid_hyphen_ambiguity_and_windows_case_collisions() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let now = SystemTime::now();
+        let args = json!({"to":"codex:1","text":"collision-test"});
+
+        // Hyphen ambiguity: ("a-b", "c") vs ("a", "b-c")
+        assert_ne!(cursor_file_name("a-b", "c"), cursor_file_name("a", "b-c"));
+        // Windows case-insensitivity: ("Conv-A", "Call-1") vs ("conv-a", "call-1")
+        assert_ne!(
+            cursor_file_name("Conv-A", "Call-1").to_ascii_lowercase(),
+            cursor_file_name("conv-a", "call-1").to_ascii_lowercase()
+        );
+
+        let pairs = [
+            ("a-b", "c"),
+            ("a", "b-c"),
+            ("Conv-A", "Call-1"),
+            ("conv-a", "call-1"),
+        ];
+        for (conv, call_id) in pairs {
+            let p = json!({
+                "hook_event_name": "beforeMCPExecution",
+                "conversation_id": conv,
+                "mcp_server_name": "user-agent-hud",
+                "tool_use_id": call_id,
+                "tool_name": "send_message",
+                "tool_input": args.to_string(),
+            });
+            record(&data, "cursor", &p, &ancestors, now);
+        }
+        assert_eq!(wrote(&data, 5759).len(), 4);
+
+        // Clearing each pair removes only its own file without touching the others.
+        for (remaining, (conv, call_id)) in [3usize, 2, 1, 0].into_iter().zip(pairs) {
+            let p = json!({
+                "hook_event_name": "afterMCPExecution",
+                "conversation_id": conv,
+                "mcp_server_name": "user-agent-hud",
+                "tool_use_id": call_id,
+                "tool_name": "send_message",
+                "tool_input": args.to_string(),
+            });
+            clear(&data, "cursor", &p);
+            assert_eq!(wrote(&data, 5759).len(), remaining);
+        }
+    }
+
+    #[test]
+    fn cursor_opaque_tool_use_id_supports_spaces_newlines_punctuation_and_rejects_invalid() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let now = SystemTime::now();
+        let conv = "11111111-1111-4111-8111-111111111111";
+        let args = json!({"to":"codex:target-1","text":"opaque-id-test"});
+
+        // 85-byte opaque ASCII id containing spaces, newline, tab, colons, slashes and dots.
+        let opaque_id = "call:opaque/with spaces\tand\nnewline..#1234567890-abcdefghijklmnopqrstuvwxyz-end-85chr";
+        assert_eq!(opaque_id.len(), 85);
+        assert!(!crate::claude_plugin::valid_name(opaque_id));
+
+        let begin = |id: Value| {
+            json!({
+                "hook_event_name": "beforeMCPExecution",
+                "conversation_id": conv,
+                "mcp_server_name": "user-agent-hud",
+                "tool_use_id": id,
+                "tool_name": "send_message",
+                "tool_input": args.to_string(),
+            })
+        };
+        let end = |id: Value| {
+            json!({
+                "hook_event_name": "afterMCPExecution",
+                "conversation_id": conv,
+                "mcp_server_name": "user-agent-hud",
+                "tool_use_id": id,
+                "tool_name": "send_message",
+                "tool_input": args.to_string(),
+            })
+        };
+
+        // 1) Opaque 85-byte id records cleanly, matches caller_note, and never leaks into filename.
+        record(&data, "cursor", &begin(json!(opaque_id)), &ancestors, now);
+        assert_eq!(wrote(&data, 5759).len(), 1);
+        let dir_entries: Vec<String> = fs::read_dir(data.join("hook-channel/calls/5759"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(dir_entries.len(), 1);
+        let fname = &dir_entries[0];
+        assert!(fname.starts_with("cursor-") && fname.ends_with(".json") && fname.len() == 76);
+        assert_eq!(
+            crate::hooks::mailbox::caller_note(&data, 5759, "send_message", &args, now),
+            crate::hooks::mailbox::CallerNote::Found(format!("cursor:{conv}"))
+        );
+
+        // 2) Distinct raw bytes (no trimming/normalization): "id", "id ", " id" never collide.
+        for variant in ["id", "id ", " id"] {
+            record(&data, "cursor", &begin(json!(variant)), &ancestors, now);
+        }
+        assert_eq!(wrote(&data, 5759).len(), 4);
+
+        // 3) Invalid ids (missing/null/number/empty/whitespace-only/over-limit) are rejected
+        //    on both record and clear (never writing or deleting existing notes).
+        let over_limit = "x".repeat(MAX_CURSOR_CALL_ID_BYTES + 1);
+        for bad in [
+            Value::Null,
+            json!(12345),
+            json!(""),
+            json!("   \t\r\n "),
+            json!(over_limit),
+        ] {
+            record(&data, "cursor", &begin(bad.clone()), &ancestors, now);
+            clear(&data, "cursor", &end(bad));
+        }
+        assert_eq!(wrote(&data, 5759).len(), 4);
+
+        // 4) Clearing each distinct raw id removes only its own note; clearing all reaches None.
+        for (left, raw_id) in [(3usize, "id"), (2, "id "), (1, " id"), (0, opaque_id)] {
+            clear(&data, "cursor", &end(json!(raw_id)));
+            assert_eq!(wrote(&data, 5759).len(), left);
+        }
+        assert_eq!(
+            crate::hooks::mailbox::caller_note(&data, 5759, "send_message", &args, now),
+            crate::hooks::mailbox::CallerNote::None
+        );
+    }
+
     mod concurrent_calls;
 }
