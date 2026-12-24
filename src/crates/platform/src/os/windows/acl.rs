@@ -280,6 +280,16 @@ fn create_directory(path: &[u16], descriptor: &Local) -> Result<(), String> {
 /// process otherwise creates Administrators-owned files that our reader must
 /// reject. Supply both at creation without taking ownership of existing files.
 pub(crate) fn private_file(path: &Path, create_new: bool) -> io::Result<std::fs::File> {
+    open_private(path, create_new, GENERIC_READ | GENERIC_WRITE)
+}
+
+/// Append at write time even if another Cursor conversation finishes first.
+pub(super) fn append_file(path: &Path) -> io::Result<std::fs::File> {
+    use windows_sys::Win32::Storage::FileSystem::FILE_APPEND_DATA;
+    open_private(path, false, GENERIC_READ | FILE_APPEND_DATA)
+}
+
+fn open_private(path: &Path, create_new: bool, access: u32) -> io::Result<std::fs::File> {
     use std::os::windows::{fs::MetadataExt, io::FromRawHandle};
     let descriptor = security(false).map_err(io::Error::other)?;
     let attributes = SECURITY_ATTRIBUTES {
@@ -290,7 +300,7 @@ pub(crate) fn private_file(path: &Path, create_new: bool) -> io::Result<std::fs:
     let handle = unsafe {
         CreateFileW(
             wide(path.as_os_str()).as_ptr(),
-            GENERIC_READ | GENERIC_WRITE,
+            access,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             &attributes,
             if create_new { CREATE_NEW } else { OPEN_ALWAYS },

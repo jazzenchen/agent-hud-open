@@ -1,6 +1,8 @@
 //! Cursor's completion hook, in its version-1 settings.
-use crate::hooks::{Began, Begin, Completed, Completion, Handler, Hooks, Layout, POSIX_ONLY};
-use crate::text;
+use crate::hooks::{
+    Began, Begin, Completed, Completion, Handler, Hooks, Launch, Layout, POSIX_ONLY,
+};
+use crate::{text, PerOs, Support};
 use crate::{HookEvent, Location, Usage};
 use serde_json::Value;
 
@@ -34,7 +36,11 @@ pub static HOOKS: Hooks = Hooks {
     rewake: None,
     prefixed_sessions: true,
     session: None,
-    launch: POSIX_ONLY,
+    // https://docs.grok.com/build/agents-window/hooks (Command hooks)
+    launch: PerOs {
+        windows: Support::Unverified(Launch::PowerShellPipeline),
+        ..POSIX_ONLY
+    },
 };
 
 /// A generation under way: the prompt that starts it, and the tool calls and

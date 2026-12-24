@@ -100696,7 +100696,33 @@
     },
     "output": {
       "install": {
-        "error": "cursor has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "afterAgentResponse": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ],
+          "beforeSubmitPrompt": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ],
+          "postToolUse": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ],
+          "stop": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ]
+        },
+        "version": 1
       },
       "remove": {
         "hooks": {},
@@ -101672,7 +101698,33 @@
     },
     "output": {
       "install": {
-        "error": "cursor has no verified Windows hook launch contract; its configuration was not changed"
+        "hooks": {
+          "afterAgentResponse": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ],
+          "beforeSubmitPrompt": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ],
+          "postToolUse": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ],
+          "stop": [
+            {
+              "command": "& { $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $input | & 'C:\\Program Files\\Agent HUD\\agent-hud.exe' @args } --completion-hook cursor",
+              "timeout": 5
+            }
+          ]
+        },
+        "version": 1
       },
       "remove": {
         "hooks": {},

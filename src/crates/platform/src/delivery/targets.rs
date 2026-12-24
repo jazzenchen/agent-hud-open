@@ -355,7 +355,7 @@ mod tests {
     use super::*;
     use agent_hud_agents::Os;
 
-    const POSIX_HOOK_PROVIDERS: [Provider; 3] = [Provider::Cursor, Provider::Trae, Provider::Kimi];
+    const POSIX_HOOK_PROVIDERS: [Provider; 2] = [Provider::Trae, Provider::Kimi];
 
     #[test]
     fn hook_capabilities_match_hook_launch_support_on_every_os() {
@@ -376,6 +376,7 @@ mod tests {
                 }
             }
             for provider in [
+                Provider::Cursor,
                 Provider::Pi,
                 Provider::OpenCode,
                 Provider::WorkBuddy,
@@ -401,6 +402,7 @@ mod tests {
         let targets = POSIX_HOOK_PROVIDERS
             .into_iter()
             .chain([
+                Provider::Cursor,
                 Provider::Pi,
                 Provider::OpenCode,
                 Provider::WorkBuddy,
