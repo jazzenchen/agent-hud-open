@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { dateFormat, type Translate } from "@agent-hud/ui/format";
+import { Switch } from "@agent-hud/ui/components/switch";
 import { LinkButton } from "../SettingsControls";
 import { Pill, Row } from "../SettingsPrimitives";
 
@@ -17,8 +18,12 @@ interface BrowserStatus {
 
 export function BrowserRow({
   active,
+  enabled,
+  change,
   t,
 }: {
+  enabled: boolean;
+  change: (enabled: boolean) => void;
   /** The window is on screen: the status is read again as it comes back,
    * and follows the extension while it stays. */
   active: boolean;
@@ -33,7 +38,7 @@ export function BrowserRow({
       .finally(() => setOpening(false));
   };
   useEffect(() => {
-    if (!active || !isTauri()) return;
+    if (!active || !enabled || !isTauri()) return;
     // Subscribed before the read, so a hello between the two isn't missed.
     const subscription = listen<BrowserStatus>(
       "inspect:browser",
@@ -44,7 +49,7 @@ export function BrowserRow({
       params: {},
     }).then(setStatus, () => {});
     return () => void subscription.then((unlisten) => unlisten());
-  }, [active]);
+  }, [active, enabled]);
   const seen = status?.seen;
   return (
     <Row
@@ -53,7 +58,7 @@ export function BrowserRow({
         "Pick an element or an area of a page and send it through the inspector.",
       )}
       detail={
-        seen ? (
+        !enabled ? null : seen ? (
           <Pill tone="green" dot>
             {t("Reached Agent HUD from {{browser}}, {{when}}", {
               browser: seen.browser,
@@ -70,11 +75,16 @@ export function BrowserRow({
         )
       }
     >
-      {status?.storeUrl && (
+      {enabled && status?.storeUrl && (
         <LinkButton onClick={openStore} disabled={opening}>
           {t("Chrome Web Store")}
         </LinkButton>
       )}
+      <Switch
+        aria-label={t("Browser extension")}
+        checked={enabled}
+        onCheckedChange={change}
+      />
     </Row>
   );
 }

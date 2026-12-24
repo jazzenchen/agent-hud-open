@@ -31,6 +31,7 @@ const GLOBAL: &[&str] = &[
     "hoverDelayMs",
     "collapseDelayMs",
     "messageFadeSeconds",
+    "browserIntegration",
     "clipboardBubble",
     "clipboardFadeSeconds",
     "clipboardShortcut",
