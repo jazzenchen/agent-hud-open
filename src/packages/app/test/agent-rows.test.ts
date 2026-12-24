@@ -194,11 +194,12 @@ test("a path the person set is an issue only as a reminder about it", () => {
   );
 });
 
-test("a row shows the first account's first two windows", () => {
+test("a row shows the first account's first two windows before their reset", () => {
   const quota = (
     name: string,
     usedPercent: number | null,
     accountId: string,
+    extra: Partial<Quota> = {},
   ): Quota => ({
     id: accountId + ":" + name,
     vendor: "claude",
@@ -208,6 +209,7 @@ test("a row shows the first account's first two windows", () => {
     name,
     usedPercent,
     accountId,
+    ...extra,
   });
   assert.equal(
     quotaLine([
@@ -219,4 +221,25 @@ test("a row shows the first account's first two windows", () => {
     "5h 42% · Weekly 18%",
   );
   assert.equal(quotaLine([]), null);
+  assert.equal(
+    quotaLine([
+      quota("Expired", 90, "a", { resetAt: "2000-01-01T00:00:00Z" }),
+      quota("ExpiredStale", 100, "a", {
+        status: "stale",
+        resetAt: "2000-01-01T00:00:00Z",
+      }),
+    ]),
+    null,
+  );
+  assert.equal(
+    quotaLine(
+      [
+        quota("Old", 100, "a", { status: "stale" }),
+        quota("Expired", 90, "a", { resetAt: "2000-01-01T00:00:00Z" }),
+        quota("Weekly", 18, "a", { status: "normal" }),
+      ],
+      Date.now(),
+    ),
+    "Old 100% · Weekly 18%",
+  );
 });

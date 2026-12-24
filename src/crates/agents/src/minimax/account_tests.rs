@@ -90,6 +90,117 @@ fn used_and_total_percentages_and_a_boost_read_against_the_boost() {
 }
 
 #[test]
+fn zero_capacity_and_reset_only_answers_do_not_become_true_zero_usage() {
+    for root in [
+        json!({"model_remains": [{"model_name": "general",
+            "current_interval_used_percent": "0%", "current_interval_total_percent": "0%"}]}),
+        json!({"base_resp": {"status_code": 0, "status_msg": "success"}, "model_remains": [{
+            "model_name": "general", "start_time": 1_800_000_000_000_i64,
+            "end_time": 1_800_018_000_000_i64, "remains_time": 18_000_000,
+            "weekly_start_time": 1_800_000_000_000_i64,
+            "weekly_end_time": 1_800_604_800_000_i64, "weekly_remains_time": 604_800_000
+        }]}),
+    ] {
+        let parsed = parse(&root, 0).unwrap();
+        assert!(parsed.windows.is_empty());
+        assert!(parsed.unverifiable);
+    }
+
+    let unlimited = json!({"model_remains": [{"model_name": "general",
+        "current_interval_status": 3, "current_weekly_status": 3}]});
+    let parsed = parse(&unlimited, 0).unwrap();
+    assert!(parsed.windows.is_empty());
+    assert!(!parsed.unverifiable);
+
+    let zero = json!({"model_remains": [{"model_name": "general",
+        "current_interval_used_percent": "0%", "current_interval_total_percent": "100%",
+        "current_interval_status": 1}]});
+    let parsed = parse(&zero, 0).unwrap();
+    assert_eq!(parsed.windows.len(), 1);
+    assert_eq!(parsed.windows[0].used, 0.0);
+    assert!(!parsed.unverifiable);
+}
+
+#[test]
+fn remaining_percent_takes_precedence_over_counts_while_zero_capacity_is_ignored() {
+    let root = json!({"model_remains": [{"model_name": "general",
+        "current_interval_total_count": 100, "current_interval_usage_count": 25,
+        "current_interval_remaining_percent": 90}]});
+    let parsed = parse(&root, 0).unwrap();
+    assert_eq!(parsed.windows.len(), 1);
+    assert_eq!(parsed.windows[0].used, 10.0);
+    assert_eq!(parsed.windows[0].counts, None);
+
+    let zero_capacity = json!({"model_remains": [{"model_name": "general",
+        "current_interval_total_count": 100, "current_interval_usage_count": 25,
+        "current_interval_used_percent": "0%", "current_interval_total_percent": "0%"}]});
+    let parsed = parse(&zero_capacity, 0).unwrap();
+    assert_eq!(parsed.windows.len(), 1);
+    assert_eq!(parsed.windows[0].used, 75.0);
+    assert_eq!(parsed.windows[0].counts, Some((75.0, 100.0)));
+}
+
+#[test]
+fn reset_only_and_unlimited_api_key_answers_keep_the_reading_with_notice() {
+    let reset_only = json!({
+        "base_resp": {"status_code": 0, "status_msg": "success"},
+        "data": {
+            "current_subscribe_title": "Token Plan Plus",
+            "model_remains": [{
+                "model_name": "general",
+                "start_time": 1_800_000_000_000_i64,
+                "end_time": 1_800_018_000_000_i64,
+                "remains_time": 18_000_000
+            }]
+        }
+    });
+    let host = FakeHost::new("/u")
+        .file("/u/.claude/settings.json", CLAUDE_CHINA)
+        .answer(CHINA, Ok(reset_only.clone()))
+        .answer(
+            "https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains",
+            Err(HttpFailure::Status(404)),
+        );
+    let reading = read(&host).unwrap();
+    assert_eq!(reading.account.unwrap()["plan"], "Token Plan Plus");
+    assert!(reading.quotas.is_empty());
+    assert_eq!(reading.notice, Some(no_usage()));
+
+    // When the older endpoint has real windows, they win over reset-only.
+    let fallback_wins = FakeHost::new("/u")
+        .file("/u/.claude/settings.json", CLAUDE_CHINA)
+        .answer(CHINA, Ok(reset_only))
+        .answer(
+            "https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains",
+            Ok(json!({"model_remains": [{"model_name": "MiniMax-M2",
+                "current_interval_total_count": 100, "current_interval_usage_count": 40}]})),
+        );
+    let reading = read(&fallback_wins).unwrap();
+    assert_eq!(reading.quotas.len(), 1);
+    assert_eq!(reading.quotas[0]["usedPercent"], 60.0);
+    assert!(reading.notice.is_none());
+
+    // Explicitly unlimited plans keep their own notice.
+    let unlimited = FakeHost::new("/u")
+        .file("/u/.claude/settings.json", CLAUDE_CHINA)
+        .answer(
+            CHINA,
+            Ok(
+                json!({"data": {"current_subscribe_title": "Token Plan Plus",
+                "model_remains": [{"model_name": "general",
+                    "current_interval_status": 3, "current_weekly_status": 3}]}}),
+            ),
+        );
+    let reading = read(&unlimited).unwrap();
+    assert_eq!(reading.account.unwrap()["plan"], "Token Plan Plus");
+    assert!(reading.quotas.is_empty());
+    assert_eq!(
+        reading.notice.as_deref(),
+        Some("The MiniMax plan reports no limited window right now")
+    );
+}
+
+#[test]
 fn refusals_and_statuses_are_told_apart() {
     let refused = json!({"base_resp": {"status_code": 1004, "status_msg": "login fail"}});
     assert_eq!(parse(&refused, 0).err(), Some(Answer::Refused));

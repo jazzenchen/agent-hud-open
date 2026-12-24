@@ -17,6 +17,8 @@ import { UsageRing } from "../../usage-meter/UsageRing";
 import type { RingStyle } from "../../usage-meter/arcs";
 import { tabular } from "../theme";
 import { mostUsed } from "../QuotaRingCard";
+import { resetPassed } from "../../held-reading";
+import { quotaMetric } from "../../quota-metrics";
 import { sameAgent } from "./custom-collections";
 import { formatted, type Scope } from "./custom-data";
 import { Clickable } from "./Clickable";
@@ -51,6 +53,7 @@ export function RingCell({
   const drawing = useContext(DrawingContext)!;
   const format = useFormat();
   const reduceMotion = useReducedMotionConfig() ?? false;
+  const now = Date.now();
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number>();
   useLayoutEffect(() => {
@@ -66,7 +69,7 @@ export function RingCell({
     size === "fill"
       ? Math.max(32, Math.min(FILL_LIMIT, Math.floor(room ?? 60)))
       : RING_PX[size];
-  const most = mostUsed(rows);
+  const most = mostUsed(rows, now);
   const agent = rows[0]?.vendor;
   const name =
     drawing.snapshot.providers.find((p) => sameAgent(p.id, agent))?.name ??
@@ -77,7 +80,7 @@ export function RingCell({
     ...rows.map((row) =>
       [
         row.shortLabel ?? row.name,
-        quotaPercentLabel(row.usedPercent, format.quotaDisplay),
+        quotaMetric(row, "quota", now, format).value,
         row.resetAt
           ? formatted(row.resetAt, "window.resetsAt", "countdown", scope)
           : null,
@@ -108,7 +111,9 @@ export function RingCell({
         <UsageRing
           style={style}
           items={rows.map((row) => ({
-            percent: quotaPercent(row.usedPercent, format.quotaDisplay),
+            percent: resetPassed(row, now)
+              ? null
+              : quotaPercent(row.usedPercent, format.quotaDisplay),
             color: color ?? levelColor(row.status, drawing.colors, false),
           }))}
           spec={{ size: ring, width: ring / 10, hole: ring * 0.56, gap: 3 }}

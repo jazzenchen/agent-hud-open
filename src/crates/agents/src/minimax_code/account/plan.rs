@@ -15,12 +15,19 @@ const PATH: &str = "/backend/account/token_plan/remains_percent";
 /// MiniMax's status for an account with no plan.
 const NO_PLAN: i64 = 2062;
 
-/// The plan's windows, or None when the account has no plan to read.
-pub(super) fn windows(
-    host: &dyn Host,
-    global: bool,
-    bearer: &str,
-) -> Result<Option<Parsed>, Unread> {
+/// What the plan endpoint answered.
+pub(super) enum Plan {
+    /// A `model_remains` answer (its windows, or an explicitly unlimited or
+    /// usage-less plan when `parsed.unverifiable` is true).
+    Parsed(Parsed),
+    /// Status 2062: the account has no active plan.
+    Absent,
+    /// A successful envelope without `model_remains`.
+    Unrecognized,
+}
+
+/// The plan's windows, or why none were returned.
+pub(super) fn windows(host: &dyn Host, global: bool, bearer: &str) -> Result<Plan, Unread> {
     let url = format!("{}{PATH}", if global { API_EN } else { API_CN });
     let body = host
         .http_json(&HttpRequest {
@@ -35,9 +42,10 @@ pub(super) fn windows(
             other => other.unread(),
         })?;
     match parse(&body, chrono::Utc::now().timestamp_millis()) {
-        Ok(parsed) => Ok(Some(parsed)),
+        Ok(parsed) => Ok(Plan::Parsed(parsed)),
         Err(Answer::Refused) => Err(super::signed_out()),
-        Err(Answer::Status(NO_PLAN) | Answer::Unrecognized) => Ok(None),
+        Err(Answer::Status(NO_PLAN)) => Ok(Plan::Absent),
+        Err(Answer::Unrecognized) => Ok(Plan::Unrecognized),
         Err(Answer::Status(code)) => {
             Err(tr!("MiniMax plan quota returned status {{code}}", code = code).into())
         }

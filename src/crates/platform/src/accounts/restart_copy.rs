@@ -25,9 +25,18 @@ pub(super) const SAVE_INTERVAL: Duration = Duration::from_secs(300);
 
 #[derive(Default)]
 pub(super) struct Restored {
-    pub readings: Vec<(AccountReading, String)>,
+    pub readings: Vec<RestoredReading>,
     /// Scope of the cached readings, compared with current settings before use.
     pub account_homes: HashMap<String, Vec<PathBuf>>,
+}
+
+pub(super) struct RestoredReading {
+    pub reading: AccountReading,
+    pub checked_at: String,
+    pub failed: bool,
+    pub failure: Option<&'static str>,
+    pub notice: Option<String>,
+    pub failing_since: Option<i64>,
 }
 
 fn path(data_dir: &Path) -> PathBuf {
@@ -69,7 +78,29 @@ pub(super) fn load(data_dir: &Path, readers: Providers) -> Restored {
                 tried: rows(&saved["tried"]),
             };
             super::settle::discard_shadowed_fallback(facts, &mut reading);
-            Some((reading, checked_at))
+            let failed = saved["failed"].as_bool().unwrap_or(false);
+            let failure = match saved["failure"].as_str() {
+                Some("signedOut") => Some("signedOut"),
+                Some("transient") => Some("transient"),
+                Some("failed") => Some("failed"),
+                _ => None,
+            };
+            let notice = if failed {
+                saved["failureNotice"]
+                    .as_str()
+                    .or_else(|| saved["notice"].as_str())
+            } else {
+                saved["notice"].as_str()
+            }
+            .map(str::to_owned);
+            Some(RestoredReading {
+                reading,
+                checked_at,
+                failed,
+                failure,
+                notice,
+                failing_since: saved["failingSince"].as_i64(),
+            })
         })
         .collect();
     Restored {
@@ -97,6 +128,10 @@ pub(super) fn copy(
                 "account": reading.account,
                 "additionalAccounts": reading.additional_accounts,
                 "notice": reading.notice,
+                "failed": entry.failed,
+                "failure": entry.failure,
+                "failureNotice": entry.notice,
+                "failingSince": entry.failing_since,
                 "sessionRecords": reading.session_records,
                 "services": reading.services,
                 "tried": reading.tried,

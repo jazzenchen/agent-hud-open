@@ -460,10 +460,11 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
 
     let restored = restart_copy::load(directory.path(), &FAKE).readings;
     assert_eq!(restored.len(), 1);
-    let (reading, checked_at) = &restored[0];
+    let saved = &restored[0];
+    let reading = &saved.reading;
     assert_eq!(reading.provider, "second");
     assert_eq!(
-        checked_at, "2026-10-20T10:00:00+00:00",
+        saved.checked_at, "2026-10-20T10:00:00+00:00",
         "a kept reading keeps the time it was read"
     );
     assert_eq!(reading.quotas[0]["usedPercent"], 42);
@@ -491,6 +492,62 @@ fn the_restart_copy_keeps_each_last_good_reading_with_its_time() {
             .is_empty(),
         "a copy in another format restores nothing"
     );
+}
+
+#[test]
+fn the_restart_copy_keeps_a_failed_reading_failed_on_restore() {
+    let directory = tempfile::tempdir().unwrap();
+    let data = directory.path().join("data");
+    let mut reading = AccountReading::empty("second");
+    reading.quotas = vec![json!({"id":"second:5h","usedPercent":100,"status":"normal"})];
+    let mut failed = entry(reading, Some("2026-10-20T10:00:00+00:00"), false);
+    failed.failed = true;
+    failed.failure = Some("signedOut");
+    failed.notice = Some("Sign in again".into());
+    failed.failing_since = Some(1234);
+    restart_copy::save(
+        &data,
+        &restart_copy::copy(&BTreeMap::from([("second", failed)]), &HashMap::new()),
+    );
+
+    let service = AccountService::with_readers(
+        directory.path().join("home"),
+        data.clone(),
+        HashSet::new(),
+        CollectionGate::default(),
+        &FAKE,
+    )
+    .unwrap();
+    let state = service.shared.state.lock().unwrap();
+    let restored = &state.entries["second"];
+    assert!(restored.failed);
+    assert_eq!(restored.failure, Some("signedOut"));
+    assert_eq!(restored.notice.as_deref(), Some("Sign in again"));
+    assert_eq!(restored.failing_since, Some(1234));
+    drop(state);
+    service.stop();
+
+    // Counter-example: an older restart copy without failure fields restores as non-failed.
+    std::fs::write(
+        data.join("last-account-readings.json"),
+        json!({
+            "version": 1,
+            "providers": [{
+                "provider": "second",
+                "checkedAt": "2026-10-20T10:00:00+00:00",
+                "quotas": [{"id": "second:5h", "usedPercent": 42, "status": "normal"}],
+                "notice": "Kept notice"
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let legacy = restart_copy::load(&data, &FAKE).readings;
+    assert_eq!(legacy.len(), 1);
+    assert!(!legacy[0].failed);
+    assert_eq!(legacy[0].failure, None);
+    assert_eq!(legacy[0].failing_since, None);
+    assert_eq!(legacy[0].notice.as_deref(), Some("Kept notice"));
 }
 
 #[test]
@@ -919,7 +976,7 @@ fn antigravity_usage_is_a_fallback_even_after_failure_and_restart() {
     std::fs::write(data.join("last-account-readings.json"), copy.to_string()).unwrap();
     static READERS: Providers = &[&agents::antigravity::account::PROVIDER];
     let restored = restart_copy::load(&data, READERS);
-    let kept = &restored.readings[0].0;
+    let kept = &restored.readings[0].reading;
     assert_eq!(kept.quotas.len(), 2);
     assert_eq!(kept.additional_accounts.len(), 1);
 

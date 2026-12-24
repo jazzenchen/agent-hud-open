@@ -13,6 +13,7 @@ import {
   type HUDEdge,
   type HUDVendor,
 } from "../model";
+import { resetPassed } from "../held-reading";
 
 export interface PeekItem {
   id: string;
@@ -30,6 +31,7 @@ export function peekItems(
   display?: QuotaDisplay,
 ): PeekItem[] {
   const t = translator(language);
+  const now = Date.now();
   const seen = new Set<string>();
   const items: PeekItem[] = vendor.quotas
     .filter((q) => {
@@ -38,15 +40,15 @@ export function peekItems(
       seen.add(label);
       return true;
     })
-    .map((q) => ({
-      id: q.id,
-      label: quotaShortName(q),
-      value:
-        q.usedPercent == null
-          ? "--"
-          : quotaPercentLabel(q.usedPercent, display),
-      color: q.usedPercent == null ? undefined : color(q.status),
-    }));
+    .map((q) => {
+      const missing = q.usedPercent == null || resetPassed(q, now);
+      return {
+        id: q.id,
+        label: quotaShortName(q),
+        value: missing ? "--" : quotaPercentLabel(q.usedPercent, display),
+        color: missing ? undefined : color(q.status),
+      };
+    });
   if (vendor.balance)
     items.push({
       id: "balance",
@@ -145,6 +147,7 @@ export function AgentPeek({
       </div>
     );
   }
+  const now = Date.now();
   return (
     <div
       className="hud-agent-peek-bubble"
@@ -166,30 +169,31 @@ export function AgentPeek({
       >
         {vendor.name}
       </div>
-      {vendor.quotas.map((q) => (
-        <div
-          key={q.id}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            gap: 8,
-            height: 18 * scale,
-            alignItems: "center",
-          }}
-        >
-          <span style={{ opacity: 0.55 }}>{quotaShortName(q)}</span>
-          <strong
+      {vendor.quotas.map((q) => {
+        const missing = q.usedPercent == null || resetPassed(q, now);
+        return (
+          <div
+            key={q.id}
             style={{
-              color: q.usedPercent == null ? undefined : color(q.status),
-              fontSize: 12 * scale,
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 8,
+              height: 18 * scale,
+              alignItems: "center",
             }}
           >
-            {q.usedPercent == null
-              ? "--"
-              : quotaPercentLabel(q.usedPercent, quotaDisplay)}
-          </strong>
-        </div>
-      ))}
+            <span style={{ opacity: 0.55 }}>{quotaShortName(q)}</span>
+            <strong
+              style={{
+                color: missing ? undefined : color(q.status),
+                fontSize: 12 * scale,
+              }}
+            >
+              {missing ? "--" : quotaPercentLabel(q.usedPercent, quotaDisplay)}
+            </strong>
+          </div>
+        );
+      })}
       {!vendor.quotas.length && !vendor.balance && (
         <div
           style={{

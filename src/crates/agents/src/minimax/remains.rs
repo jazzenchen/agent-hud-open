@@ -20,6 +20,10 @@ pub(crate) enum Answer {
 pub(crate) struct Parsed {
     pub(crate) plan: Option<String>,
     pub(crate) windows: Vec<Window>,
+    /// True when `model_remains` carried no verifiable usage fields (such as
+    /// reset timestamps alone or an explicit zero capacity) rather than an
+    /// explicitly unlimited plan (status 3).
+    pub(crate) unverifiable: bool,
 }
 
 #[derive(Debug)]
@@ -179,6 +183,8 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
         })
         .count();
     let mut windows = Vec::new();
+    let mut explicitly_unlimited = false;
+    let mut unverifiable = false;
     for item in remains {
         let Some(model) = item["model_name"].as_str().filter(|m| !m.trim().is_empty()) else {
             continue;
@@ -196,10 +202,14 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
             let left = number(field("usage_count"));
             let remaining_percent = number(field("remaining_percent")).or_else(|| {
                 let used = number(field("used_percent")).filter(|used| *used >= 0.0)?;
-                let limit = number(field("total_percent"))
-                    .filter(|n| *n > 0.0)
-                    .unwrap_or(100.0);
-                Some((100.0 - used / limit * 100.0).clamp(0.0, 100.0))
+                match number(field("total_percent")) {
+                    Some(limit) if limit > 0.0 => {
+                        Some((100.0 - used / limit * 100.0).clamp(0.0, 100.0))
+                    }
+                    // An explicit zero capacity is not the default 100%.
+                    Some(_) => None,
+                    None => Some((100.0 - used).clamp(0.0, 100.0)),
+                }
             });
             let counted = total.filter(|total| *total > 0.0).zip(left);
             // Status 3 with nothing to count is a lane the plan leaves out
@@ -208,6 +218,7 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
                 && counted.is_none()
                 && remaining_percent.is_none_or(|left| left >= 100.0)
             {
+                explicitly_unlimited = true;
                 continue;
             }
             let (used, counts) = match (remaining_percent, counted) {
@@ -219,7 +230,10 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
                         Some((used, total)),
                     )
                 }
-                (None, None) => continue,
+                (None, None) => {
+                    unverifiable = true;
+                    continue;
+                }
             };
             let start = instant(&item[lane.start]);
             let end = instant(&item[lane.end]);
@@ -265,5 +279,14 @@ pub(crate) fn parse(root: &Value, now: i64) -> Result<Parsed, Answer> {
             });
         }
     }
-    Ok(Parsed { plan, windows })
+    // A successful envelope with only reset timestamps says nothing about
+    // usage. Keep the reading so callers can attach a notice rather than fail
+    // the whole account, while telling it apart from an explicitly unlimited
+    // plan (status 3).
+    let unverifiable = windows.is_empty() && (unverifiable || !explicitly_unlimited);
+    Ok(Parsed {
+        plan,
+        windows,
+        unverifiable,
+    })
 }
