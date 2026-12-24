@@ -251,6 +251,19 @@ never shown as 0. The plan comes from `oauthAccount` (`organizationType`, then
 the rate-limit tier). Reading the record this way follows QuotaView
 ([third-party notes](third-party.md)).
 
+## Kimi Code's sign-in
+
+Agent HUD leaves token renewal to Kimi Code. It never sends a refresh token or
+writes to Kimi Code's credential files. For an expired sign-in in the active
+Kimi Code home and region, it asks Kimi Code's local server to read usage via
+its internal endpoint `GET /api/v1/oauth/usage`. Kimi Code can renew the
+sign-in under its own lock. Agent HUD then reads the credential file again.
+
+Scheduled checks only use a running server. If you refresh manually and no
+server is running, Agent HUD can start `kimi web --port 0 --json` for this
+request and stop it afterwards. An old sign-in under `~/.kimi` does not
+trigger renewal unless you selected that directory with `KIMI_CODE_HOME`.
+
 ## Antigravity accounts
 
 In **Settings → Agents → Antigravity → Antigravity CLI accounts**, add the

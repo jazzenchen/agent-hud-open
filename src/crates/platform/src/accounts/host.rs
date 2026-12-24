@@ -5,7 +5,7 @@ use agent_hud_agents::account::{
     Answer, DatabaseFailure, Engine, EngineStart, FileInfo, Host, HttpFailure, HttpRequest,
     WebSession,
 };
-use agent_hud_agents::{Base, Os};
+use agent_hud_agents::{kimi, Base, Os};
 use reqwest::header::HeaderValue;
 use serde_json::Value;
 use std::{
@@ -254,6 +254,14 @@ impl Host for AccountContext {
     }
     fn cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
+    }
+    fn renew_sign_in(&self, agent: &str, start: bool) -> Result<(), String> {
+        if agent != kimi::AGENT.id {
+            return Err(format!("{agent} is not asked to renew its sign-in here"));
+        }
+        crate::delivery::kap::KapDriver::new(&self.home)
+            .renew_account(&self.home, start)
+            .map_err(|error| error.to_string())
     }
     fn native(&self, agent: &str, method: &str, params: &Value) -> Result<Value, String> {
         if agent == agent_hud_agents::gemini::AGENT.id && method == "UsageLimits" {

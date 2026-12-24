@@ -1,6 +1,6 @@
 //! The requests Agent HUD makes of a KAP server: the workspaces, to put a
 //! new session where the person's are; a new session; a prompt; a session
-//! archived or restored.
+//! archived or restored; the account's usage, for the sign-in it renews.
 //! Every answer is Kimi's envelope, `{code, msg, data}`, `code` 0 for one
 //! that went through. A request that may have reached the server and got no
 //! readable answer is uncertain, and is never made again.
@@ -113,6 +113,20 @@ impl Server {
                 Ok(false)
             }
             Err(error) => Err(error),
+        }
+    }
+
+    /// Has Kimi Code read its account's usage, for which it renews its
+    /// sign-in first where that has expired, under its own lock and into its
+    /// own file. The usage is left: the file's sign-in is read as ever.
+    pub fn renew_sign_in(&self) -> Result<(), KapError> {
+        let data = self.call(self.client.get(self.url("/oauth/usage")))?;
+        // Its own words on a failure may quote an answer: they go nowhere.
+        match data["kind"].as_str() {
+            Some("ok") => Ok(()),
+            _ => Err(KapError::Failed(
+                "Kimi Code could not read its account".into(),
+            )),
         }
     }
 

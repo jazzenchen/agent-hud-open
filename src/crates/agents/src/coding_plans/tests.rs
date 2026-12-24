@@ -705,3 +705,87 @@ fn an_expired_kimi_oauth_beside_a_working_credential_does_not_pollute_the_readin
         Some("No active Coding Plan subscription on this account")
     );
 }
+
+const KIMI_FILE: &str = "/u/.kimi-code/credentials/kimi-code.json";
+
+/// Kimi Code signed in, its access token past its 15 minutes.
+fn expired_kimi() -> FakeHost {
+    FakeHost::new("/u").file(
+        KIMI_FILE,
+        &json!({"access_token": "old", "refresh_token": "secret", "expires_at": 1}).to_string(),
+    )
+}
+
+#[test]
+fn kimi_code_renews_its_expired_sign_in_and_the_quota_is_read_with_it() {
+    let mut host = expired_kimi().answer(KIMI_USAGES, Ok(kimi_usages()));
+    let renewed =
+        json!({"access_token": "new", "refresh_token": "next", "expires_at": 4_000_000_000_u64});
+    host.renewed
+        .insert(KIMI_FILE.into(), renewed.to_string().into_bytes());
+    let reading = kimi(&host).unwrap();
+    assert_eq!(reading.quotas.len(), 2);
+    assert_eq!(reading.notice, None);
+    // On the schedule no server is started for it.
+    assert_eq!(*host.renewals.borrow(), [("kimi".to_owned(), false)]);
+    // Neither the expired token nor a refresh token was sent anywhere.
+    for (headers, body) in host.sent.borrow().iter() {
+        assert_eq!(headers[0].1, "Bearer new");
+        assert_eq!(*body, None);
+    }
+}
+
+#[test]
+fn a_server_may_be_started_for_the_sign_in_only_when_the_person_asked() {
+    let mut host = expired_kimi();
+    host.occasion = crate::account::Occasion::Asked;
+    // It could not be renewed: the last reading waits for Kimi Code, as before.
+    assert!(matches!(kimi(&host).err(), Some(Unread::Transient { .. })));
+    assert_eq!(*host.renewals.borrow(), [("kimi".to_owned(), true)]);
+    assert!(host.asked.borrow().is_empty());
+}
+
+#[test]
+fn a_current_or_signed_out_kimi_code_is_not_asked_to_renew() {
+    let files = [
+        json!({"access_token": "tok", "refresh_token": "ref", "expires_at": 4_000_000_000_u64}),
+        // As Kimi Code leaves it once Kimi refused the sign-in.
+        json!({"access_token": "", "refresh_token": "", "expires_at": 0}),
+        json!({"access_token": "tok", "expires_at": 1}),
+    ];
+    for file in files {
+        let host = FakeHost::new("/u").file(KIMI_FILE, &file.to_string());
+        let _ = kimi(&host);
+        assert!(host.renewals.borrow().is_empty(), "{file}");
+    }
+    // Pi's own sign-in is not Kimi Code's to renew, and another plan's
+    // reading asks for nothing.
+    let pi =
+        json!({"kimi-coding": {"type": "oauth", "access": "tok", "refresh": "r", "expires": 1}});
+    let host = FakeHost::new("/u").file("/u/.pi/agent/auth.json", &pi.to_string());
+    assert!(matches!(kimi(&host).err(), Some(Unread::Transient { .. })));
+    assert!(host.renewals.borrow().is_empty());
+    let host = expired_kimi();
+    let _ = glm(&host);
+    assert!(host.renewals.borrow().is_empty());
+}
+
+#[test]
+fn stale_kimi_files_outside_the_selected_sign_in_do_not_trigger_renewal() {
+    use crate::account::Occasion;
+    let current = json!({"access_token":"current","expires_at":4_000_000_000_u64}).to_string();
+    let old = json!({"access_token":"old","refresh_token":"ref","expires_at":1}).to_string();
+    for path in [
+        "/u/.kimi/credentials/kimi-code.json",
+        "/u/.kimi-code/credentials/kimi-code-env-0e4f99c69cc27850.json",
+    ] {
+        for occasion in [Occasion::Schedule, Occasion::Asked] {
+            let mut host = FakeHost::new("/u")
+                .file(KIMI_FILE, &current)
+                .file(path, &old);
+            host.occasion = occasion;
+            let _ = kimi(&host);
+            assert!(host.renewals.borrow().is_empty());
+        }
+    }
+}
