@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import type { Snapshot } from "@agent-hud/protocol";
 export { HUDArtwork as HUDLogo } from "./HUDArtwork";
@@ -51,7 +44,6 @@ import type { HUDRect } from "./geometry";
 import { useHoverMachine } from "./hover";
 import {
   HUD_METRICS,
-  configuredVendors,
   type HUDConfig,
   type HUDDecision,
   type HUDUpdateNotice,
@@ -146,7 +138,8 @@ export function HUDScene({
   flights,
   guide,
 }: HUDSceneProps) {
-  const { sourceConfig, config, chosenMode, movable } = useSceneConfig(
+  const { sourceConfig, config, chosenMode, movable, vendors } = useSceneConfig(
+    snapshot,
     supplied,
     dragPreview,
     onDragStart,
@@ -173,10 +166,6 @@ export function HUDScene({
   const suppressHover = useRef(false);
   const hover = useHoverMachine(config);
   const panelServices = usePanelServices();
-  const vendors = useMemo(
-    () => configuredVendors(snapshot, config),
-    [snapshot, config.mode, config.panelLayout.order, config.panelLayout.hud],
-  );
   const { holdActive, endHold, enter, leave } = useEditHold({
     hover,
     panelServices,

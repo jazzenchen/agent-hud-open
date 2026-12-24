@@ -1,5 +1,11 @@
 import { useMemo } from "react";
-import { defaultHUDConfig, drawnConfig, type HUDConfig } from "../model";
+import type { Snapshot } from "@agent-hud/protocol";
+import {
+  configuredVendors,
+  defaultHUDConfig,
+  drawnConfig,
+  type HUDConfig,
+} from "../model";
 import type { HUDDragPreview, HUDDragStartArgs } from "./useHUDDrag";
 import { glassLook } from "./hud-ground";
 import { useReducesTransparency } from "./useReducesTransparency";
@@ -11,6 +17,7 @@ import { useReducesTransparency } from "./useReducesTransparency";
  * dragged out keeps its look at its edge, and dragging never switches the
  * mode the person chose. */
 export function useSceneConfig(
+  snapshot: Snapshot,
   supplied: HUDConfig,
   dragPreview: HUDDragPreview | null | undefined,
   onDragStart?: (args: HUDDragStartArgs) => void | Promise<void>,
@@ -35,7 +42,12 @@ export function useSceneConfig(
       reduces,
     );
   }, [chosen, sourceConfig, dragPreview, reduces]);
+  const vendors = useMemo(
+    () => configuredVendors(snapshot, config),
+    [snapshot, config.mode, config.panelLayout.order, config.panelLayout.hud],
+  );
   return {
+    vendors,
     sourceConfig,
     config,
     chosenMode: chosen.mode,
