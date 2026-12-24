@@ -1109,3 +1109,41 @@ html[data-colorblind="on"] [data-theme="dark"] {
 html[data-colorblind="on"] [data-theme="light"] {
   --level-critical: #c2410c;
 }
+/* The picture the person chose on General, behind this window as it is behind
+ * the settings window: it takes no clicks. */
+.statistics-window {
+  position: relative;
+  background: transparent;
+}
+.statistics-window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--app-background-image, none);
+  background-size: cover;
+  background-position: center;
+}
+/* The app's own ground, laid over the picture: this is what the transparency
+ * slider turns, so the words always keep a ground to read against. */
+.statistics-window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--background);
+  opacity: calc(1 - var(--app-background-opacity, 0) * 0.72);
+}
+.statistics-window > * {
+  position: relative;
+  z-index: 2;
+}
+.statistics-toolbar {
+  background: color-mix(
+    in srgb,
+    var(--background) calc((1 - var(--app-background-opacity, 0) * 0.55) * 100%),
+    transparent
+  );
+}

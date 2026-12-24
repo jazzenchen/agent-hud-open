@@ -83,6 +83,16 @@ impl Runtime {
         if method == "answer_request" {
             return self.core.request(method, params);
         }
+        // The picture behind the app's windows is a file beside settings:
+        // reading it back is not a collection pass, and replacing or clearing
+        // it completes by returning the settings snapshot.
+        if method == "background_image" {
+            return self.core.request(method, params);
+        }
+        if matches!(method, "set_background_image" | "clear_background_image") {
+            let result = self.core.request(method, params)?;
+            return Ok(self.decorate_snapshot(result, true));
+        }
         if method == "antigravity_cli_status" {
             return Ok(self
                 .hooks

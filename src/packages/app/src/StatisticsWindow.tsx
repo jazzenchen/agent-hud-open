@@ -9,6 +9,7 @@ import { useFormat, useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
 import { useOverlayScrollbars } from "./lib/use-overlay-scrollbars";
+import { useAppearance } from "./lib/use-appearance";
 import { themeFor } from "./statistics/StatsTheme";
 import { PagePlaceholder } from "./statistics/dashboard/Placeholder";
 import { WindowCaption } from "./window-caption/WindowCaption";
@@ -44,6 +45,7 @@ export function StatisticsWindow({
 }) {
   const t = useT();
   const { language } = useFormat();
+  useAppearance(snapshot);
   const [statisticsTab, setStatisticsTab] = useState("tokens");
   const [windowRoot, setWindowRoot] = useState<HTMLDivElement | null>(null);
   useOverlayScrollbars(windowRoot);

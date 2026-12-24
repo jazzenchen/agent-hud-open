@@ -489,6 +489,50 @@
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  position: relative;
+}
+/* The picture behind the whole window, when the person chose one on General:
+ * under the sidebar and the page alike, so one picture runs behind both. It
+ * takes no clicks, and is drawn whole: how much of it shows is the ground
+ * laid over it below, not the picture thinning out. */
+.apple-app::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--app-background-image, none);
+  background-size: cover;
+  background-position: center;
+}
+/* The app's own ground, laid over the picture: this is what the transparency
+ * slider turns, so the words always keep a ground to read against and a
+ * picture never has to thin out to be gentle. */
+.apple-app::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--background);
+  opacity: calc(1 - var(--app-background-opacity, 0) * 0.72);
+}
+.apple-app > * {
+  position: relative;
+  z-index: 2;
+}
+/* The picture the person chose, as a small copy beside its row. */
+.settings-picture-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-picture-thumb {
+  width: 44px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid var(--border);
 }
 /* The sidebar is a column of the window, not fixed on top of it: if the page
  * is ever drawn shifted, the sidebar and where it takes clicks move together. */
@@ -841,4 +885,42 @@ html[data-colorblind="on"] [data-theme="light"] .settings-pill.is-red {
 }
 html[data-colorblind="on"] .settings-notice.is-error {
   background: #ff8a3d1f;
+}
+
+/* The sidebar's own ground is a shade apart from the page's, so it stays
+ * until a picture is chosen. With one, it lays nothing of its own over the
+ * window's ground, which already lies over the picture, so the picture reads
+ * the same behind the sidebar as behind the page. `--app-background-opacity`
+ * is 0 until a picture is chosen, so a window without one keeps its shade. */
+.apple-app > .apple-sidebar {
+  background: color-mix(
+    in srgb,
+    var(--sidebar) calc((1 - var(--app-background-opacity, 0)) * 100%),
+    transparent
+  );
+  border-right-color: color-mix(in srgb, var(--border) 60%, transparent);
+}
+/* The page lays none of its own over the window's ground, which already lies
+ * over the picture (`::after`). */
+.apple-app > .apple-content {
+  background: transparent;
+}
+/* A sidebar and a page over one picture: the window's ground is all that lies
+ * between the words and the picture, so it takes the shade the sidebar would
+ * have had where the sidebar is, and the picture shows through both alike. */
+.apple-app::after {
+  background: linear-gradient(
+    to right,
+    var(--sidebar) 212px,
+    var(--background) 212px
+  );
+}
+
+/* With a picture showing, the page's words take a faint edge of the app's own
+ * ground, so a bright patch of the picture behind them never washes them
+ * out. It is scaled by how much of the picture shows, so a window without
+ * one reads as it always did. */
+.apple-app > .apple-content {
+  text-shadow: 0 0 calc(var(--app-background-opacity, 0) * 6px)
+    color-mix(in srgb, var(--background) 70%, transparent);
 }

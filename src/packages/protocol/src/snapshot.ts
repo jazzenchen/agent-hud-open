@@ -168,6 +168,12 @@ export type NativeMethod =
   | "refresh"
   | "reindex"
   | "set_setting"
+  /** The picture behind the app's windows, kept as a file beside settings:
+   * `{image}` with a JPEG data URI to replace it, `{}` to take it away. */
+  | "set_background_image"
+  | "clear_background_image"
+  /** Reads the kept picture back as `{image}` for the windows that draw it. */
+  | "background_image"
   | "antigravity_cli_status"
   | "agent_route_notice"
   | "agent_route_program"

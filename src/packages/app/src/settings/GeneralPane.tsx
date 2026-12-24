@@ -10,7 +10,7 @@ import {
   ToggleRow,
 } from "./SettingsControls";
 import { GlassRow } from "./display/GlassRow";
-import { ColorblindRow } from "./AppearanceExtras";
+import { BackgroundImageRow, ColorblindRow } from "./AppearanceExtras";
 import { languages } from "@agent-hud/ui/format";
 import { indexingText, runTime } from "@agent-hud/ui/text/indexing";
 import { useFormat, useT } from "@agent-hud/ui/format-context";
@@ -128,6 +128,7 @@ export function GeneralPane({
                 change={setting("language")}
               />
             </Row>
+            <BackgroundImageRow snapshot={snapshot} action={action} />
             <ColorblindRow snapshot={snapshot} action={action} />
             {problem(appearanceKeys)}
           </Section>

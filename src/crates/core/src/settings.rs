@@ -133,6 +133,15 @@ impl crate::AgentHudCore {
             "appearance" if ["dark", "light", "system"].contains(&value.as_str().unwrap_or("")) => {
             }
             "quotaDisplay" if matches!(value.as_str(), Some("consumed" | "remaining")) => {}
+            // A short name for the picture kept beside settings.json; none
+            // when it is taken away. The bytes never enter settings.
+            "appBackgroundImage"
+                if value.is_null() || value.as_str().is_some_and(Self::is_background_name) => {}
+            // How see-through that picture is, from solid to clear.
+            "appBackgroundOpacity"
+                if value
+                    .as_f64()
+                    .is_some_and(|v| v.is_finite() && (0.0..=1.0).contains(&v)) => {}
             // Colours that do not tell levels apart by hue alone.
             "colorblindMode" if matches!(value.as_str(), Some("off" | "on")) => {}
             "codexHomes" | "claudeHomes" | "antigravityCliSettings"
@@ -521,6 +530,39 @@ mod tests {
             }
             core.apply_setting(key, &json!([])).unwrap();
             assert_eq!(core.settings[key], json!([]));
+        }
+    }
+
+    /// How see-through the picture is stays between solid and clear; a number
+    /// outside that, or one that is not a number at all, is refused.
+    #[test]
+    fn a_background_pictures_transparency_persists_and_stays_between_solid_and_clear() {
+        let home = tempfile::tempdir().unwrap();
+        let mut core = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(core.settings["appBackgroundOpacity"], json!(0.5));
+        core.apply_setting("appBackgroundOpacity", &json!(0.25))
+            .unwrap();
+        let reopened = AgentHudCore::new(vec![], home.path().to_owned());
+        assert_eq!(reopened.settings["appBackgroundOpacity"], json!(0.25));
+        for valid in [json!(0.0), json!(1.0)] {
+            core.apply_setting("appBackgroundOpacity", &valid).unwrap();
+            assert_eq!(core.settings["appBackgroundOpacity"], valid);
+        }
+        core.apply_setting("appBackgroundOpacity", &json!(0.25))
+            .unwrap();
+        for invalid in [
+            json!(-0.1),
+            json!(1.1),
+            json!("0.5"),
+            json!(null),
+            json!(true),
+        ] {
+            assert!(
+                core.apply_setting("appBackgroundOpacity", &invalid)
+                    .is_err(),
+                "{invalid}"
+            );
+            assert_eq!(core.settings["appBackgroundOpacity"], json!(0.25));
         }
     }
 

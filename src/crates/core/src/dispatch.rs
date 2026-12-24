@@ -54,6 +54,18 @@ impl AgentHudCore {
                 self.apply_setting(key, value)?;
                 self.render_snapshot()
             }
+            // The picture behind the app's windows is a file beside settings;
+            // only its short name goes into settings and the snapshot.
+            "set_background_image" => {
+                let image = params["image"].as_str().ok_or("A picture is required")?;
+                self.set_background_image(image)?;
+                self.render_snapshot()
+            }
+            "clear_background_image" => {
+                self.clear_background_image()?;
+                self.render_snapshot()
+            }
+            "background_image" => self.background_image(),
             // An API profile renamed, merged into an account or another
             // profile the person knows to be the same, or set apart again.
             "set_api_profile" => {
