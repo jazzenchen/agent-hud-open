@@ -45,14 +45,14 @@ Requires an Apple Silicon Mac running macOS 14 or later.
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
     <item>
-      <title>0.7.18</title>
-      <pubDate>Thu, 24 Dec 2026 23:26:44 +0800</pubDate>
-      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.18</link>
-      <sparkle:version>535</sparkle:version>
-      <sparkle:shortVersionString>0.7.18</sparkle:shortVersionString>
+      <title>0.7.19</title>
+      <pubDate>Fri, 25 Dec 2026 01:39:04 +0800</pubDate>
+      <link>https://github.com/jazzenchen/agent-hud-open/releases/tag/v0.7.19</link>
+      <sparkle:version>536</sparkle:version>
+      <sparkle:shortVersionString>0.7.19</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="markdown"># Agent HUD 0.7.18
+      <description sparkle:format="markdown"># Agent HUD 0.7.19
 
 ## Compatibility
 
@@ -64,12 +64,12 @@ Requires an Apple Silicon Mac running macOS 14 or later.
 
 ## Changes
 
-- In Web Remote, give a workspace manager a goal, follow assignments and progress on the dashboard, and keep notes and history with the project.
-- Pause local network access in Settings &gt; Remote without forgetting paired devices. This closes both local listeners, including Tailscale access, while keeping the relay and iCloud available.
-- On macOS, send messages to Gemini Desktop with window access enabled. Restore window order after leaving full screen and keep the HUD cutout within the canvas.
-- Notify senders when queued messages expire or requested replies are overdue. Prefer the full Antigravity transcript when available and avoid duplicate turns when the log changes.
+- See registered custom agents and their latest reports in Settings. The setup tour explains automatic integrations and how to remove them.
+- Choose a HUD background picture or a palette that does not rely on red and green. Pin manual API balances to HUD marks.
+- Keep Antigravity turns active while background tasks run. Improve Cursor hooks on Windows and agent setup on Linux AppImage.
+- Find phone pairing next to local network access. Turning off local access closes the pairing window.
 </description>
-      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.18/Agent-HUD-0.7.18-arm64.dmg" length="65870179" type="application/octet-stream" sparkle:edSignature="jqKWnWx80ZFqUC64eHFVGjggH0WZmyozMzG5lEKo2kU1X0QdytULnE3bLDgO2mOiJEis0NAWFdGggLv8OrThDw==" />
+      <enclosure url="https://github.com/jazzenchen/agent-hud-open/releases/download/v0.7.19/Agent-HUD-0.7.19-arm64.dmg" length="66039488" type="application/octet-stream" sparkle:edSignature="aaKw8O9NvoO+TRpaL1FDdr5xibd55hR2L0StofXoFTdsc/Ko7nG6pagQ1lABV+nYlUp0yCyIiNspza+R2NTyCA==" />
       <agenthudMacOnly>false</agenthudMacOnly>
       <agenthudMinimumIOSVersion>1.7.2</agenthudMinimumIOSVersion>
     </item>
