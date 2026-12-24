@@ -212,11 +212,9 @@ What the release sends to your iPhone and Apple Watch, and how it is encrypted: 
 
 ## Community
 
-Questions, ideas and bug reports are welcome on [Discord](https://discord.gg/cpTPDgWwXR), on [X (@Jazzen_Chen)](https://x.com/Jazzen_Chen), in the WeChat group, or in [issues](https://github.com/jazzenchen/agent-hud-open/issues). Scan the code with WeChat to join the group:
+Questions, ideas and bug reports are welcome on [Discord](https://discord.gg/cpTPDgWwXR), on [X (@Jazzen_Chen)](https://x.com/Jazzen_Chen), in the WeChat group, or in [issues](https://github.com/jazzenchen/agent-hud-open/issues).
 
-<p><img src="https://agenthud.app/assets/community/wechat-group.png" alt="QR code to join the Agent HUD WeChat group" width="220"></p>
-
-The code changes every week. If it has expired, find me on Discord.
+The WeChat group is invitation-only.
 
 ## More
 

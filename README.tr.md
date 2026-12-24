@@ -212,11 +212,9 @@ Sürümün iPhone ve Apple Watch'unuza ne gönderdiği ve bunun nasıl şifrelen
 
 ## Topluluk
 
-Sorular, fikirler ve hata bildirimleri [Discord](https://discord.gg/cpTPDgWwXR)'da, [X'te (@Jazzen_Chen)](https://x.com/Jazzen_Chen), WeChat grubunda veya [sorunlarda](https://github.com/jazzenchen/agent-hud-open/issues) memnuniyetle karşılanır. Gruba katılmak için kodu WeChat ile tarayın:
+Sorular, fikirler ve hata bildirimleri [Discord](https://discord.gg/cpTPDgWwXR)'da, [X'te (@Jazzen_Chen)](https://x.com/Jazzen_Chen), WeChat grubunda veya [sorunlarda](https://github.com/jazzenchen/agent-hud-open/issues) memnuniyetle karşılanır.
 
-<p><img src="https://agenthud.app/assets/community/wechat-group.png" alt="Agent HUD WeChat grubuna katılmak için QR kodu" width="220"></p>
-
-Kod her hafta değişir. Süresi dolmuşsa beni Discord'da bulun.
+WeChat grubuna yalnızca davetle katılabilirsiniz.
 
 ## Daha fazlası
 

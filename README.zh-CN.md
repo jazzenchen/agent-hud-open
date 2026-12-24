@@ -212,11 +212,9 @@ macOS 上的 **Gemini Desktop** 按本地 ID 列出缓存的会话，可一键�
 
 ## 社区
 
-有问题、想法或 bug，欢迎到 [Discord](https://discord.gg/cpTPDgWwXR)、[X（@Jazzen_Chen）](https://x.com/Jazzen_Chen)、微信群或 [issues](https://github.com/jazzenchen/agent-hud-open/issues) 找我。用微信扫码加入微信群：
+有问题、想法或 bug，欢迎到 [Discord](https://discord.gg/cpTPDgWwXR)、[X（@Jazzen_Chen）](https://x.com/Jazzen_Chen)、微信群或 [issues](https://github.com/jazzenchen/agent-hud-open/issues) 找我。
 
-<p><img src="https://agenthud.app/assets/community/wechat-group.png" alt="Agent HUD 微信交流群二维码" width="220"></p>
-
-二维码每周更新。如果已过期，可以先到 Discord 找我。
+微信群仅限邀请加入。
 
 ## 更多
 
