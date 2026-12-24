@@ -1,5 +1,9 @@
 # Local network protocol
 
+This guide describes the open build. In the distributed desktop app, look for **Settings → Remote → Allow local network access**. Where available, this switch defaults to on and stops both the phone listener and the local web server when turned off. It keeps existing pairings. Desktop releases 0.7.16 and 0.7.17 start both listeners automatically and have no such switch.
+
+## Open build
+
 With **Share with paired phones** on (Settings → Local Network), the app serves what it reads to paired devices on the same network: the iPhone app, or a client of your own. This page covers the four calls such a client needs: pairing, the snapshot, changes and events. The server is `src/crates/lan` (`server.rs`, `cache.rs`, `http.rs`).
 
 Sharing is off until it is turned on in Settings. There is no command-line flag, environment variable or supported settings key for it. While it is off, the app listens on no port.

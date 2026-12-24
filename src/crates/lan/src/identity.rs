@@ -39,12 +39,12 @@ impl Identity {
     }
 }
 
-#[cfg(any(test, target_os = "macos", target_os = "windows"))]
+#[cfg(any(test, feature = "fixtures", target_os = "macos", target_os = "windows"))]
 mod certificate;
 
 /// Use the native certificate format with an in-memory key for loopback clients.
-#[cfg(test)]
-pub(crate) fn test_identity() -> Identity {
+#[cfg(any(test, feature = "fixtures"))]
+pub fn test_identity() -> Identity {
     use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
     let random = ring::rand::SystemRandom::new();
     let algorithm = &ECDSA_P256_SHA256_ASN1_SIGNING;
