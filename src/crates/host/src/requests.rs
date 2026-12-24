@@ -145,6 +145,13 @@ pub(crate) async fn native_request(
             let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
             return backend.set_program_path(&app, &params);
         }
+        // The picture behind the app's windows is kept as a file beside
+        // settings; only the Settings window may replace or take it away.
+        if matches!(method.as_str(), "set_background_image" | "clear_background_image")
+            && !in_settings
+        {
+            return Err("The background picture is chosen in Settings".into());
+        }
         let mut params=params;
         // The demo never reaches outside its own folder: no login item, no
         // client's hooks.

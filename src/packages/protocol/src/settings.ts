@@ -159,6 +159,11 @@ export interface AppSettings {
   takeOverOff?: string[];
   /** Display quota percentages as used or available; readings remain usedPercent. */
   quotaDisplay?: "consumed" | "remaining";
+  /** A short name for the picture kept beside the settings file; none when it
+   * is taken away. The picture's bytes never enter settings. */
+  appBackgroundImage?: string | null;
+  /** How see-through that picture is, from solid (0) to clear (1). */
+  appBackgroundOpacity?: number;
   /** Colours that tell levels apart without relying on hue; off unless the
    * person turns it on. */
   colorblindMode?: "off" | "on";

@@ -191,6 +191,7 @@ export function Slide({
   max,
   step,
   change,
+  commit,
   format,
   disabled = false,
 }: {
@@ -200,6 +201,10 @@ export function Slide({
   max: number;
   step: number;
   change: (value: number) => void;
+  /** The drag has ended, at `value`. A slider whose every step costs more
+   * than showing it (saving a large setting, say) shows each step through
+   * `change` and saves through this, once. */
+  commit?: (value: number) => void;
   format: (value: number) => string;
   disabled?: boolean;
 }) {
@@ -215,6 +220,7 @@ export function Slide({
           value={[value]}
           disabled={disabled}
           onValueChange={(values) => change(values[0])}
+          onValueCommit={(values) => commit?.(values[0])}
           className="settings-slider"
         />
         <output className="settings-slider-value">{format(value)}</output>

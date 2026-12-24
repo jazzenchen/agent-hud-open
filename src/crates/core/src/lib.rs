@@ -15,6 +15,7 @@ use std::{
 mod accounts;
 mod agent_routes;
 mod archive;
+mod background;
 mod billing_metrics;
 mod client_spends;
 mod client_switches;
@@ -194,8 +195,12 @@ impl AgentHudCore {
         settings["takeOverOn"] = json!([]);
         settings["takeOverOff"] = json!([]);
         settings[agent_hud_agents::grok::account::CONSENT] = json!(false);
-        // Colours that tell levels apart by hue as they always have, until
-        // the person turns on the colour-blind palette.
+        // The app's own look: no picture behind its windows until one is
+        // chosen, that picture at half strength, and colours that tell levels
+        // apart by hue as they always have. The picture itself is kept as a
+        // file beside settings.json; only a short name is saved here.
+        settings["appBackgroundImage"] = json!(null);
+        settings["appBackgroundOpacity"] = json!(0.5);
         settings["colorblindMode"] = json!("off");
         // The way each provider's quota is read through, and whether its
         // accounts show apart or as one (agents `ways`, `together`).

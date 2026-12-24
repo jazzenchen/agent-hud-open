@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { NativeMethod, Snapshot } from "@agent-hud/protocol";
 
-async function nativeRequest(
+export async function nativeRequest(
   method: NativeMethod,
   params: Record<string, unknown> = {},
 ) {
